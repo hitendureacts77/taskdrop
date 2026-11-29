@@ -73,8 +73,8 @@ begin
     ('copyright_notices', 'logged_by'), ('crm_leads', 'created_by'), ('crm_leads', 'user_id'),
     ('crm_owners', 'assigned_by'), ('crm_rules', 'created_by'), ('crm_rules', 'updated_by'),
     ('crm_tasks', 'completed_by'), ('crm_tasks', 'created_by'), ('crm_tasks', 'task_id'),
-    ('message_moderation', 'hidden_by'), ('reports', 'handled_by'), ('review_moderation', 'hidden_by'),
-    ('task_moderation', 'hidden_by'), ('user_warnings', 'report_id'), ('user_warnings', 'warned_by')) as m(t, col)
+    ('reports', 'handled_by'),
+    ('user_warnings', 'report_id'), ('user_warnings', 'warned_by')) as m(t, col)
   loop
     if not exists (
       select 1 from pg_index i

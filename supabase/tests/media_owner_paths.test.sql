@@ -130,11 +130,11 @@ begin
     'worker_proof_photos lists only the worker''s own files';
   perform pg_temp.as_operator();
 
-  insert into public.task_moderation (task_id, reason) values (v_done, 'test');
+  insert into public.content_hidden (task_id, reason) values (v_done, 'test');
   perform pg_temp.become(v_stranger);
   assert not exists (select 1 from public.worker_proof_photos(v_attacker)), 'worker_proof_photos skips a hidden task';
   perform pg_temp.as_operator();
-  delete from public.task_moderation where task_id = v_done;
+  delete from public.content_hidden where task_id = v_done;
 
   update public.profiles set deleted_at = now() where id = v_attacker;
   perform pg_temp.become(v_stranger);

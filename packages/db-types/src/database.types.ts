@@ -598,6 +598,36 @@ export type Database = {
           },
         ]
       }
+      content_hidden: {
+        Row: {
+          hidden_at: string
+          hidden_by: string | null
+          id: number
+          message_id: string | null
+          reason: string
+          review_id: string | null
+          task_id: string | null
+        }
+        Insert: {
+          hidden_at?: string
+          hidden_by?: string | null
+          id?: never
+          message_id?: string | null
+          reason: string
+          review_id?: string | null
+          task_id?: string | null
+        }
+        Update: {
+          hidden_at?: string
+          hidden_by?: string | null
+          id?: never
+          message_id?: string | null
+          reason?: string
+          review_id?: string | null
+          task_id?: string | null
+        }
+        Relationships: []
+      }
       copyright_notices: {
         Row: {
           complainant: string
@@ -1907,42 +1937,6 @@ export type Database = {
             foreignKeyName: "task_disputes_task_id_fkey"
             columns: ["task_id"]
             isOneToOne: false
-            referencedRelation: "tasks"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      task_moderation: {
-        Row: {
-          hidden_at: string
-          hidden_by: string | null
-          reason: string
-          task_id: string
-        }
-        Insert: {
-          hidden_at?: string
-          hidden_by?: string | null
-          reason: string
-          task_id: string
-        }
-        Update: {
-          hidden_at?: string
-          hidden_by?: string | null
-          reason?: string
-          task_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "task_moderation_task_id_fkey"
-            columns: ["task_id"]
-            isOneToOne: true
-            referencedRelation: "refunds_outstanding"
-            referencedColumns: ["task_id"]
-          },
-          {
-            foreignKeyName: "task_moderation_task_id_fkey"
-            columns: ["task_id"]
-            isOneToOne: true
             referencedRelation: "tasks"
             referencedColumns: ["id"]
           },
