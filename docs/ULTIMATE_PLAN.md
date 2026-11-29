@@ -2382,7 +2382,9 @@ done 1.18
 - [x] Turn on v2 on staging · Done 29 Nov: `NEXT_PUBLIC_ADMIN_V2` set on the staging Vercel project only; admin.taskdrop.in serves v2; production unchanged
 - [x] Full admin ↔ customer test · Done 29 Nov: pass 1 94 PASS / 6 FAIL / 3 BLOCKED (admin PR 94), pass 2 after the fixes 100 PASS / 6 FAIL / 0 BLOCKED (admin PR 97); report admin repo `docs/admin-redesign/08-test-report.md`
 - [x] Bugs B1–B9 from pass 1 fixed · Done 29 Nov (B1, B2: user PR 646, migration 256; B9: user PR 647; B3–B8: admin PR 95), all checked fixed in pass 2
-- [ ] New from pass 2: B10 (Low) a refund sent by staff is invisible to the poster; B11 (Medium) stopping a promotion says the unused part comes back but nothing does: waiting for your decision (give it back, or change the words); B12 (Low) a given-back payout page scrolls sideways at 1280 px
+- [x] B10 (Low) a refund sent by staff was invisible to the poster · Done 29 Nov: every Razorpay refund now tells the payer ("Refund sent", amount, back to the account they paid from) and adds a Refunded line to their money record and wallet activity (migration 257, user PR for B10/B11)
+- [x] B11 (Medium) stopping a promotion said the unused part comes back but nothing did · Done 29 Nov: your decision 6 kept; staff Stop now refunds paid minus spent through Razorpay to the payment it came from (Plan B holds no balance, so no wallet credit), once only, with a notice and a ledger line; a natural end still keeps what is left, as the Promote screen says (migration 257, razorpay refund-promotion, admin Send refund retry)
+- [ ] New from pass 2: B12 (Low) a given-back payout page scrolls sideways at 1280 px
 - [ ] P1 shell (8 sections, top bar, search, staging ribbon, dark mode, hide test data, role-aware menu) + Inbox + Money holds & moves + task dispute page
 - [ ] P2 person page + app switches and settings (confirm tiers + authenticator code) + audit log in plain sentences
 - [ ] P3 Safety, Support, Feedback board, Growth, Reports
