@@ -6987,7 +6987,21 @@ Prices were checked between 26 October and 15 November 2026. Check again when yo
 
 ## Tools to study {open}
 
-Tools worth a look later. Studying one is not a task and does not count toward your progress. A tool moves into a Step only when you decide to use it.
+Your learning list: the tech stack and tools worth studying to grow your own knowledge as the owner. Studying is not a task and does not count toward your progress. A new tool moves into a Step only when you decide to use it.
+
+### The stack TaskDrop runs on (know these first)
+
+| Tool | What it does for TaskDrop | What to learn |
+|---|---|---|
+| [Supabase](https://supabase.com/docs) | Database, sign-in, files and server functions | Tables and row rules (RLS), the dashboard, backups, logs |
+| [Expo](https://docs.expo.dev) and React Native | One app for Android, iPhone and web | How OTA updates and EAS builds work, and when each is needed |
+| [Vercel](https://vercel.com/docs) | Hosts the website and admin | Deploys, previews, domains, the free-plan build limit |
+| [Razorpay](https://razorpay.com/docs) | Takes payments and pays workers (Plan B) | Route, held money, refunds, test mode vs live mode |
+| [Inngest](https://www.inngest.com/docs) | Background jobs that call outside services | Events, retries, the run history, plan limits |
+| [Sentry](https://docs.sentry.io) and [PostHog](https://posthog.com/docs) | Crash reports and product numbers | Reading an error, funnels and drop-off |
+| [GitHub](https://docs.github.com) | Code, pull requests, the release workflow | Pull requests, checks, Actions |
+
+### Tools to study for later
 
 | Tool | What it is | Why study it | Fit for TaskDrop today |
 |---|---|---|---|
@@ -7052,7 +7066,7 @@ Tools worth a look later. Studying one is not a task and does not count toward y
 
 ## Changelog
 
-- **2026-11-29 (Tools to study page · Done 29 Nov):** you asked for a new "Tools to study" page in the plan. It sits under "Know your setup" in the side menu, with Polar.sh as the first tool: what it is, why it is worth a look, and why it does not replace Razorpay. Plan only: nothing in the app changed.
+- **2026-11-29 (Tools to study page · Done 29 Nov):** you asked for a new "Tools to study" page in the plan: the tech stack and tools to study to grow your own knowledge. It sits under "Know your setup" in the side menu: first the stack TaskDrop runs on (Supabase, Expo, Vercel, Razorpay, Inngest, Sentry and PostHog, GitHub) with what to learn in each, then tools for later, starting with Polar.sh (what it is, why it is worth a look, and why it does not replace Razorpay). Plan only: nothing in the app changed.
 - **2026-11-29 (admin v2: all 12 test bugs fixed, task 1.22):** B10 and B11 fixed (user PR 653, migration 257) and B12, the payout page layout, fixed (admin PR 98), so all 12 bugs from the two test passes are fixed. Admin PRs 95–99 and user PRs 646, 647, 653 are merged; admin.taskdrop.in and taskdrop.in are rebuilt once Vercel's 100-builds-a-day free limit resets. Waiting for your look at admin.taskdrop.in, then "release admin to production".
 - **2026-11-29 (admin v2 tested on staging, task 1.22 · Done 29 Nov):** v2 is on for the staging admin only (`NEXT_PUBLIC_ADMIN_V2` on the staging Vercel project; admin.taskdrop.in serves it; production unchanged). Full admin ↔ customer test with five test staff sign-ins and fake seed people: pass 1 94 PASS / 6 FAIL / 3 BLOCKED (admin PR 94) found B1–B9, all fixed (user PRs 646, 647, migration 256; admin PR 95); pass 2 100 PASS / 6 FAIL / 0 BLOCKED (admin PR 97): refund, retry of a stuck payment move and stop promotion now tested with Razorpay test payments. New: B10 (staff refund not shown to the poster), B11 (stopping a promotion gives nothing back though it says so; your decision), B12 (payout page layout). Report: admin repo `docs/admin-redesign/08-test-report.md`. Waiting for your look at admin.taskdrop.in, then "release admin to production".
 - **2026-11-29 (November snapshot of the plan page · Done 29 Nov):** you asked for a frozen copy of the plan page as it stood today. `docs/november_snapshotof_ultimeplan.html` is an exact copy of `docs/ULTIMATE_PLAN.html` taken before this line was added. Plan only: nothing in the app, database or settings changed.
