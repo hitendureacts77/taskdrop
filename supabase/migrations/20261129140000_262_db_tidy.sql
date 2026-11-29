@@ -30,6 +30,7 @@ create table if not exists public.content_hidden (
   hidden_at  timestamptz not null default now(),
   constraint content_hidden_one_item check (num_nonnulls(task_id, review_id, message_id) = 1)
 );
+create index if not exists content_hidden_hidden_by_idx on public.content_hidden (hidden_by);
 alter table public.content_hidden enable row level security;
 revoke all on table public.content_hidden from public, anon, authenticated;
 grant select on table public.content_hidden to authenticated;
