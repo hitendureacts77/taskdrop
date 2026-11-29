@@ -2354,7 +2354,7 @@ done 1.18
 </details>
 
 <details id="t1-22" data-short="Admin redesign">
-<summary>[CLAUDE] <b>1.22</b> Admin panel redesign (design + staging build) <small>· added 28 Nov · design brief and clickable design done 28 Nov · design v2 (today's admin improved, all 446 features, no two-step sign-in) done 28 Nov · waiting for your review of the admin design v2 (say "build the admin design")</small></summary>
+<summary>[CLAUDE] <b>1.22</b> Admin panel redesign (design + staging build) <small>· added 28 Nov · design brief and clickable design done 28 Nov · design v2 (today's admin improved, all 446 features, no two-step sign-in) done 28 Nov · design approved 28 Nov · built 29 Nov · waiting for your OK on test staff accounts (staging)</small></summary>
 
 **In plain words:** the admin gets a calmer, safer layout: 8 sections instead of 25 menu items and 9 tabs, one Inbox for everything waiting on you, three confirm levels (tap, confirm, type a word + authenticator code) on every risky action, and every November app feature covered (Plan B holds and money moves, chat, counter-offers, skills, City Hunt, guest mode). It is built on staging first; production keeps the old admin until you say "promote the admin design".
 
@@ -2365,7 +2365,22 @@ done 1.18
 - [x] [sonnet] Live staging walk (live-walk-28-nov) · Done 28 Nov (admin repo `docs/admin-redesign/live-walk-28-nov.md`)
 - [x] [opus] Design v2 built: same pages and routes, every feature kept, improved look, no authenticator for now · Done 28 Nov (admin repo `docs/admin-redesign/design/admin-design-v2.html`)
 - [ ] Owner decisions v2 1–8 (see 06-design-v2-notes.md)
-- [ ] **Waiting for your review of the admin design**: open the design file, then say "build the admin design" (with any changes to the decisions below)
+- [x] Design approved 28 Nov ("build the admin design")
+- [x] WP0 foundation (admin PR 81) · Done 29 Nov
+- [x] WP1 money, payouts and refunds (admin PR 86, user PR 632, migrations 250–251) · Done 29 Nov
+- [x] WP2 disputes, job page and split (admin PR 85, user PR 630, migration 255) · Done 29 Nov
+- [x] WP3 people and devices (admin PR 87) · Done 29 Nov
+- [x] WP4 dashboard and Needs you (admin PR 91) · Done 29 Nov
+- [x] WP5 support, flagged content, copyright and alerts (admin PR 88) · Done 29 Nov
+- [x] WP6 CRM (admin PR 83) · Done 29 Nov
+- [x] WP7 reports (admin PR 84) · Done 29 Nov
+- [x] WP8a settings, switches, launch areas and walkthrough (admin PR 89, user PR 633, migrations 260–261) · Done 29 Nov
+- [x] WP8b rules, integrations, health and audit (admin PR 90) · Done 29 Nov
+- [x] WP9 catalog, feedback and promotions (admin PR 82) · Done 29 Nov
+- [x] WP10 search, badges and sign-in (admin PR 92) · Done 29 Nov
+- [x] [sonnet] Combined check of all 11 packages (typecheck, lint, 335 unit tests, gate-off and gate-on builds, gate checked on staging control) · Done 29 Nov (admin PR 93)
+- [ ] Turn on v2 on staging (NEXT_PUBLIC_ADMIN_V2 on staging admin project) — blocked by Vercel build rate limit
+- [ ] Full admin ↔ customer test — waiting for your OK on test staff accounts
 - [ ] P1 shell (8 sections, top bar, search, staging ribbon, dark mode, hide test data, role-aware menu) + Inbox + Money holds & moves + task dispute page
 - [ ] P2 person page + app switches and settings (confirm tiers + authenticator code) + audit log in plain sentences
 - [ ] P3 Safety, Support, Feedback board, Growth, Reports
@@ -7021,6 +7036,7 @@ Prices were checked between 26 October and 15 November 2026. Check again when yo
 
 - **2026-11-29 (staging and production finish, your steps):** you asked Claude to complete the four steps. Done: taskdrop.in nameservers moved to Cloudflare (zone Active, sites and mail checked), DNSSEC on with the DS record at Spaceship; three UptimeRobot production monitors; the Vercel deploy hook `release` made and saved (GitHub secret + `.env.all-secrets`); "Release to production" run 46177116612 green with the admin step (tag production-20261129-0234). Fixed on the way: the release guard used a lagging GitHub filter and refused three runs (PR 631). Left for you: one sign-in on the production website and admin, and a test email to admin@taskdrop.in.
 - **2026-11-29 (posting keeps all 8 steps; map last in How TaskDrop works, task 1.21 row F3):** you asked why posting went down to 5 steps and wanted every step back. The 28 Nov board fix (PR 602) had folded "Where, and how to hire" and "Options" into Review; both are their own steps again (What, Details, Your post, Close by, Budget, Where, Options, Review; Details only shows when the request has questions, as before). Kept from that fix: the date picked from your words and the weekend choice. In "How TaskDrop works" the Hire map screen ("See who is near you") moved from second to last, so the posting story is not broken, and Earn gained a sixth screen, "See work on the map" (a real Earn map picture), as its last. Done 29 Nov; phone users get it with the next OTA (waiting for your OK to publish).
+- **2026-11-29 (admin v2 built, task 1.22):** all 11 work packages WP0 to WP10 merged (admin PRs 81 to 92, user PRs 630, 632, 633, migrations 250–251, 255, 260–261). Combined check (admin PR 93): typecheck, lint, 335 unit tests, and both builds pass; with the switch on and the staging control set to `staging`, the new look shows, and with the switch off the admin looks exactly as before. Still open: turn v2 on for the staging admin (blocked by the Vercel build limit) and the full admin ↔ customer test, waiting for your OK on test staff accounts.
 - **2026-11-28 (staging and production finish, workers W1 to W3):** you asked for every staging/production item Claude can do. W3 (Sonnet): all 5.11 server-side proofs pass again after the release; Gate 5 audit found the production web key without a website limit, which Claude then fixed (5.3). W2 (Opus): the production admin joins "Release to production" (PR 627, admin PR 79); Vercel production builds outside a release are switched off; waits for your deploy hook. W1 (Opus): Cloudflare zone for `taskdrop.in` made and checked; stopped at the Spaceship and UptimeRobot sign-ins. Your four steps are under "Waiting on you" (4).
 - **2026-11-28 (admin design v2: current admin improved, task 1.22):** full feature list of today's admin (446 features, `05-full-feature-list.md`), a live staging walk (`live-walk-28-nov.md`) and design v2 (`design/admin-design-v2.html`): same pages and routes, every feature kept, improved look, no authenticator for now. Owner decisions v2 1–8 in `06-design-v2-notes.md`. Docs only (admin repo `docs/admin-redesign/`). Waiting for your review; say "build the admin design".
 - **2026-11-28 (admin panel redesign, task 1.22):** Opus wrote the admin design brief (8 sections instead of 25 menu items and 9 tabs, one Inbox, three confirm levels, every November feature covered) and a clickable design (light and dark, desktop and phone, role switcher); Sonnet wrote the staging build plan, phases P1 to P5 with a production gate so production keeps the old admin until you promote it. All in the admin repo `docs/admin-redesign/`. Plan and design only: nothing built. Waiting for your review; say "build the admin design" to start.
