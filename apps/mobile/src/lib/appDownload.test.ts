@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   apkDownloadUrl,
+  bannerKind,
   BANNER_HIDE_DAYS,
   GET_PATH,
   isAndroidWeb,
@@ -115,4 +116,15 @@ test('storage helpers never throw without a browser, and round-trip with one', (
   } finally {
     delete g.localStorage;
   }
+});
+
+test('the Get-the-app top bar: Android phones and desktops, never iPhone/iPad or /get', () => {
+  const WIN_CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+  assert.equal(bannerKind(ANDROID, 5, '/'), 'android');
+  assert.equal(bannerKind(WIN_CHROME, 0, '/'), 'desktop');
+  assert.equal(bannerKind(IPAD_DESKTOP, 0, '/'), 'desktop');
+  assert.equal(bannerKind(IPAD_DESKTOP, 5, '/'), null);
+  assert.equal(bannerKind(IPHONE, 5, '/'), null);
+  assert.equal(bannerKind(ANDROID, 5, GET_PATH), null);
+  assert.equal(bannerKind(WIN_CHROME, 0, GET_PATH + '/'), null);
 });

@@ -53,7 +53,7 @@ export function AppGate({ children }: { children: ReactNode }) {
   const topUsed = ribbon || Boolean(banner);
   return (
     <View style={{ flex: 1 }}>
-      {/* Android phone browsers only (web): a slim "TaskDrop for Android" bar above everything. */}
+      {/* Every browser but iPhone/iPad (web): a slim "Get the Android app" bar above everything. */}
       <AppBanner />
       {ribbon ? <StagingRibbon topInset={insets.top} /> : null}
       {banner ? <Banner banner={banner} onDismiss={() => setDismissed(banner.text)} topInset={ribbon ? 0 : insets.top} /> : null}

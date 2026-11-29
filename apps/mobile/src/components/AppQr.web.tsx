@@ -86,7 +86,7 @@ export function GetAppButton() {
 }
 
 /** The larger code, in a card over a dimmed page; `place` puts the card next to the button that opened it. */
-function AppQrPopover({
+export function AppQrPopover({
   open,
   onClose,
   place,

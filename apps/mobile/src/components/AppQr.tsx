@@ -10,3 +10,11 @@ export function SideNavAppCard() {
 export function GetAppButton() {
   return null;
 }
+
+export function AppQrPopover(_props: {
+  open: boolean;
+  onClose: () => void;
+  place: { left?: number; right?: number; top?: number; bottom?: number };
+}) {
+  return null;
+}
