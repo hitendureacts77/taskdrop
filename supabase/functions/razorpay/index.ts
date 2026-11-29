@@ -162,6 +162,13 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
     // The campaign a promotion link is for, kept on the payment so the webhook can switch it on (migration 177).
     let paymentPromotionId: string | null = null;
 
+    // "Pause all money" (admin, migration 195) stops new payments here too (B1, migration 256): no new link
+    // for a top-up, a promotion or a task. A payment already made is still booked by the webhook.
+    const { data: pausedRow } = await admin.from("settings").select("value").eq("key", "money_paused").maybeSingle();
+    if (pausedRow?.value === true) {
+      return json({ error: "Payments are paused for a few minutes. Nothing was charged. Please try again soon.", code: "MONEY_PAUSED" }, 409);
+    }
+
     // The admin panel's "top-ups" switch (migration 092), decided here: the
     // money comes in through this function, not the api one. If the switches
     // cannot be read the top-up goes ahead.
