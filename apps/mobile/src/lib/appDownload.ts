@@ -48,6 +48,24 @@ export function isGetPath(pathname: string | null | undefined): boolean {
   return pathname === GET_PATH || pathname === `${GET_PATH}/`;
 }
 
+/** Which top bar a browser gets: the Android phone bar, the desktop bar (with a QR code), or none. */
+export type BannerKind = 'android' | 'desktop';
+
+/**
+ * The "Get the Android app" top bar shows on every browser (Android phones and
+ * desktops alike) except iPhones and iPads (the app is Android-only for now)
+ * and the download page itself.
+ */
+export function bannerKind(
+  ua: string | null | undefined,
+  maxTouchPoints: number,
+  pathname: string | null | undefined,
+): BannerKind | null {
+  if (isGetPath(pathname)) return null;
+  if (isAppleMobile(ua, maxTouchPoints)) return null;
+  return isAndroidWeb(ua) ? 'android' : 'desktop';
+}
+
 /**
  * The top bar shows unless it was closed in the last 14 days. A time in the
  * future (a clock that moved, or a damaged value) never hides it.
