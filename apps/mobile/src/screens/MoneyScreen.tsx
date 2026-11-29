@@ -20,16 +20,18 @@ import { useMode } from '../providers/ModeProvider';
 import { useApp } from '../providers/AppStateProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { reportError } from '../lib/errors';
-import { getMoneyLedger, getProfile, type MoneyLedger, type MoneyLedgerRow } from '../data/api';
+import { getMoneyLedger, getProfile, listPayouts, type MoneyLedger, type MoneyLedgerRow, type Payout } from '../data/api';
 import { countMyReferrals } from '../data/extras';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { useFees } from '../lib/useFees';
-import { ledgerIncoming, ledgerLabel, payeeCard } from '../lib/moneyText';
+import { ledgerIncoming, ledgerLabel, payeeCard, withdrawalLine, type WithdrawalTone } from '../lib/moneyText';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
 import { WeekEarningsChart } from '../components/WeekEarningsChart';
 
 /** How many ledger rows the Wallet reads (the server caps at 300). */
 const LEDGER_LIMIT = 100;
+/** How many withdrawals the Wallet reads (old wallet payouts, newest first). */
+const PAYOUT_LIMIT = 20;
 
 const WALLET_LINE = 'Each task is paid for on its own and held by Razorpay until the work is approved.';
 
@@ -76,12 +78,16 @@ export function MoneyScreen() {
   const [joined, setJoined] = useState(0);
   const [txTab, setTxTab] = useState(0);
   const [txAll, setTxAll] = useState(false);
+  // Withdrawals from the old wallet (B9): Plan B has no withdraw, but one asked for before the switch is still
+  // paid or given back by the team, and the worker must see which. Only the signed-in person's own rows.
+  const [payouts, setPayouts] = useState<Payout[]>([]);
   useEffect(() => setTxAll(false), [txTab, worker]);
 
   const load = async () => {
     try {
-      const l = await getMoneyLedger(LEDGER_LIMIT);
+      const [l, p] = await Promise.all([getMoneyLedger(LEDGER_LIMIT), listPayouts(PAYOUT_LIMIT).catch(() => null)]);
       setData(l);
+      if (p) setPayouts(p);
       setFailed(false);
     } catch (e) {
       reportError(e, 'money');
@@ -425,6 +431,62 @@ export function MoneyScreen() {
     </>
   );
 
+  // ---- Withdrawals (B9): old wallet payouts and what the team did with them. Earn side only, and only when
+  // there is one, so a worker who never withdrew sees no empty section. ----
+  const chipTone = (k: WithdrawalTone) =>
+    k === 'paid'
+      ? { ink: t.colors.accentDeep, bg: t.colors.accentSoft }
+      : k === 'returned'
+        ? { ink: t.colors.signalDeep, bg: t.colors.signalSoft }
+        : k === 'waiting'
+          ? { ink: t.colors.goldInk, bg: t.colors.goldSoft }
+          : { ink: t.colors.muted, bg: t.colors.surface2 };
+  const withdrawals =
+    worker && payouts.length > 0 ? (
+      <View nativeID="walletWithdrawals" style={{ marginTop: desktop ? 28 : 32 }}>
+        <SectionTitle title="Withdrawals" icon="send" />
+        <RNText style={tx('400', 12, t.colors.muted, { marginTop: 4, lineHeight: 17 })}>
+          Money you asked to take out of your old TaskDrop wallet, and what our team did with it.
+        </RNText>
+        <View style={desktop ? { ...cardSurface(t, 18), marginTop: 12, paddingHorizontal: 16 } : { marginTop: 4 }}>
+          {payouts.map((p, i) => {
+            const w = withdrawalLine(p, dateOf);
+            const c = chipTone(w.tone);
+            return (
+              <View
+                key={p.id}
+                style={{
+                  paddingVertical: 14,
+                  borderBottomWidth: i === payouts.length - 1 ? 0 : 1,
+                  borderBottomColor: t.colors.line,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <RNText style={tx('800', 15, t.colors.ink, { flex: 1, fontVariant: ['tabular-nums'] })}>
+                    {formatINR(p.amount_minor)}
+                  </RNText>
+                  <RNText
+                    style={tx('700', 11, c.ink, {
+                      backgroundColor: c.bg,
+                      paddingHorizontal: 9,
+                      paddingVertical: 4,
+                      borderRadius: 999,
+                      overflow: 'hidden',
+                    })}
+                  >
+                    {w.label}
+                  </RNText>
+                </View>
+                <RNText style={tx('400', 12, w.tone === 'returned' ? t.colors.signalDeep : t.colors.muted, { marginTop: 4, lineHeight: 17 })}>
+                  {w.detail}
+                </RNText>
+              </View>
+            );
+          })}
+        </View>
+      </View>
+    ) : null;
+
   // ---- Desktop page: three cards across, the buttons, the tabs as a list beside a table ----
   const dFigure = tx('800', 30, t.colors.ink, { letterSpacing: -1, marginTop: 4, fontVariant: ['tabular-nums'] });
   const dLabel = tx('700', 13, t.colors.muted);
@@ -576,6 +638,7 @@ export function MoneyScreen() {
           {txMore}
         </View>
       </View>
+      {withdrawals}
       {dMore.length > 0 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginTop: 28, alignItems: 'flex-start' }}>
           {dMore.map((node, i) => (
@@ -628,6 +691,7 @@ export function MoneyScreen() {
             {heldNote}
             {feesCard}
             {phoneTransactions}
+            {withdrawals}
             {referral}
           </>
         )}

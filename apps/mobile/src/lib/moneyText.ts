@@ -1,4 +1,4 @@
-import type { MoneyLedgerRow, PayeeStatus, TaskHoldStatus } from '../data/api';
+import type { MoneyLedgerRow, PayeeStatus, Payout, TaskHoldStatus } from '../data/api';
 
 /**
  * Plain words for Plan B money (pay per task). No React Native imports, so this can be tested from Node.
@@ -90,4 +90,35 @@ export function payeeCard(
 /** A refusal when hiring, in words for the poster. Other messages pass through unchanged. */
 export function hireRefusal(message: string): string {
   return /not set up payments/i.test(message) ? 'Can be hired once they add their bank or UPI.' : message;
+}
+
+/** How a withdrawal reads on the Wallet: Waiting, Paid, Returned (the team gave it back) or Cancelled. */
+export type WithdrawalTone = 'waiting' | 'paid' | 'returned' | 'cancelled';
+
+/**
+ * One withdrawal (a payout from the old wallet) in plain words for the worker: the status chip and the line
+ * under it. Paid shows the day it was sent and the UPI or bank reference (UTR) the team typed; Returned shows
+ * the team's reason. `day` formats a date; passed in so this stays testable from Node.
+ */
+export function withdrawalLine(
+  p: Pick<Payout, 'status' | 'reference' | 'failure_note' | 'created_at' | 'updated_at' | 'sent_at'>,
+  day: (iso: string) => string,
+): { tone: WithdrawalTone; label: string; detail: string } {
+  switch (p.status) {
+    case 'paid': {
+      const ref = p.reference?.trim();
+      const on = `Sent ${day(p.sent_at ?? p.updated_at)}`;
+      // The admin keeps the channel with the reference ("UPI · 6241…"); a bare reference gets the UTR label.
+      if (!ref) return { tone: 'paid', label: 'Paid', detail: on };
+      return { tone: 'paid', label: 'Paid', detail: `${on} · ${ref.includes('·') ? ref : `UTR ${ref}`}` };
+    }
+    case 'failed': {
+      const why = p.failure_note?.trim();
+      return { tone: 'returned', label: 'Returned', detail: why ? `Given back ${day(p.updated_at)} · ${why}` : `Given back ${day(p.updated_at)}` };
+    }
+    case 'cancelled':
+      return { tone: 'cancelled', label: 'Cancelled', detail: `Cancelled ${day(p.updated_at)}` };
+    default:
+      return { tone: 'waiting', label: 'Waiting', detail: `Asked ${day(p.created_at)} · our team sends it soon` };
+  }
 }

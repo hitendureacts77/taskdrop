@@ -600,6 +600,8 @@ export type Payout = {
   reference: string | null;
   created_at: string;
   updated_at: string;
+  /** When it left (RazorpayX); manual payouts leave it empty, so the paid day falls back to updated_at. */
+  sent_at?: string | null;
 };
 
 export const listPayouts = (limit = 20) => ask<Payout[]>('listPayouts', { limit }, []);
