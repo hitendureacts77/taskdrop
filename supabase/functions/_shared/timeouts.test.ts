@@ -19,6 +19,6 @@ test("a signal that has run out aborts the call", async () => {
 test("the calls a person waits for carry the timeout", () => {
   const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
   assert.equal((read("phone-auth/index.ts").match(/signal: outsideCall\(\)/g) ?? []).length, 2, "the SMS send and the account lookup");
-  assert.equal((read("razorpay/index.ts").match(/signal: outsideCall\(\)/g) ?? []).length, 2, "the two payment-link status checks");
+  assert.equal((read("razorpay/index.ts").match(/signal: outsideCall\(\)/g) ?? []).length, 3, "the three payment-link status checks (refund-promotion reads its link too, migration 257)");
   assert.match(read("places-search/index.ts"), /body: JSON\.stringify\(\{ textQuery: q, maxResultCount: 6 \}\),\s*signal: AbortSignal\.timeout\(6000\)/);
 });

@@ -1029,7 +1029,22 @@ export const READ_OPS: Record<string, Op> = {
       });
     }
 
-    for (const p of rows<{ id: string; purpose: string; amount_minor: number; paid_at: string | null; created_at: string }>(payments)) {
+    const posterTitles = new Map<string, string>();
+    for (const t of rows<{ id: string; title: string }>(asPoster)) posterTitles.set(t.id, t.title);
+    for (const p of rows<{
+      id: string; purpose: string; amount_minor: number; paid_at: string | null; created_at: string;
+      task_id: string | null; refunded_minor: number | null; refunded_at: string | null;
+    }>(payments)) {
+      // A Razorpay refund (staff or the poster's own button, or a stopped promotion's unused part, migration
+      // 257) goes back to the card or UPI it came from, not to the wallet; listed so it is not invisible (B10).
+      const refunded = Number(p.refunded_minor ?? 0);
+      if (refunded > 0 && (p.purpose === "escrow" || p.purpose === "promotion")) {
+        const what = p.purpose === "promotion" ? "Promotion, unused part" : (p.task_id && posterTitles.get(p.task_id)) || "Task";
+        events.push({
+          id: "rf-" + p.id, kind: "topup", title: "Refunded", meta: what + " · back to the account you paid from",
+          amountMinor: refunded, incoming: true, at: p.refunded_at ?? p.paid_at ?? p.created_at,
+        });
+      }
       // An escrow payment is already listed as its task's event; only top-ups stand alone.
       if (p.purpose !== "topup") continue;
       events.push({ id: "c-" + p.id, kind: "topup", title: "Deposit via Razorpay", meta: "Added to your wallet", amountMinor: p.amount_minor, incoming: true, at: p.paid_at ?? p.created_at });
