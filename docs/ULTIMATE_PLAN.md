@@ -6985,6 +6985,16 @@ Prices were checked between 26 October and 15 November 2026. Check again when yo
 
 ---
 
+## Tools to study {open}
+
+Tools worth a look later. Studying one is not a task and does not count toward your progress. A tool moves into a Step only when you decide to use it.
+
+| Tool | What it is | Why study it | Fit for TaskDrop today |
+|---|---|---|---|
+| [Polar.sh](https://polar.sh) (added 29 Nov) | Open-source billing platform for software makers. It acts as the merchant of record: it sells on your behalf and handles worldwide sales tax, fraud and refunds. Covers one-time sales, subscriptions, credits and usage-based billing, with SDKs and a CLI | A model for any future paid plan sold to people (for example a helper Pro plan) without running tax and billing yourself; a good example of clean checkout and billing pages | Not a replacement for Razorpay. Polar sells digital products and subscriptions; it does not hold a poster's money and pay a local worker. Plan B money flow stays Razorpay only |
+
+---
+
 ## Skipped on purpose (so you never have to think about them) {open}
 
 | Idea | Why not |
@@ -7042,6 +7052,7 @@ Prices were checked between 26 October and 15 November 2026. Check again when yo
 
 ## Changelog
 
+- **2026-11-29 (Tools to study page · Done 29 Nov):** you asked for a new "Tools to study" page in the plan. It sits under "Know your setup" in the side menu, with Polar.sh as the first tool: what it is, why it is worth a look, and why it does not replace Razorpay. Plan only: nothing in the app changed.
 - **2026-11-29 (admin v2: all 12 test bugs fixed, task 1.22):** B10 and B11 fixed (user PR 653, migration 257) and B12, the payout page layout, fixed (admin PR 98), so all 12 bugs from the two test passes are fixed. Admin PRs 95–99 and user PRs 646, 647, 653 are merged; admin.taskdrop.in and taskdrop.in are rebuilt once Vercel's 100-builds-a-day free limit resets. Waiting for your look at admin.taskdrop.in, then "release admin to production".
 - **2026-11-29 (admin v2 tested on staging, task 1.22 · Done 29 Nov):** v2 is on for the staging admin only (`NEXT_PUBLIC_ADMIN_V2` on the staging Vercel project; admin.taskdrop.in serves it; production unchanged). Full admin ↔ customer test with five test staff sign-ins and fake seed people: pass 1 94 PASS / 6 FAIL / 3 BLOCKED (admin PR 94) found B1–B9, all fixed (user PRs 646, 647, migration 256; admin PR 95); pass 2 100 PASS / 6 FAIL / 0 BLOCKED (admin PR 97): refund, retry of a stuck payment move and stop promotion now tested with Razorpay test payments. New: B10 (staff refund not shown to the poster), B11 (stopping a promotion gives nothing back though it says so; your decision), B12 (payout page layout). Report: admin repo `docs/admin-redesign/08-test-report.md`. Waiting for your look at admin.taskdrop.in, then "release admin to production".
 - **2026-11-29 (November snapshot of the plan page · Done 29 Nov):** you asked for a frozen copy of the plan page as it stood today. `docs/november_snapshotof_ultimeplan.html` is an exact copy of `docs/ULTIMATE_PLAN.html` taken before this line was added. Plan only: nothing in the app, database or settings changed.
