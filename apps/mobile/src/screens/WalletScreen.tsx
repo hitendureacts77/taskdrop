@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text as RNText, Animated, ScrollView, RefreshControl, Pressable, Share } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text as RNText, ScrollView, RefreshControl, Pressable, Share } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Screen, formatINR, cardSurface } from '../components/ui';
 import { HeroCard } from '../components/Hero';
@@ -17,6 +17,7 @@ import { clearingLine } from '../lib/walletClearing';
 import { useFees } from '../lib/useFees';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { MoneyScreen } from './MoneyScreen';
+import { SlideIn } from '../components/SlideIn';
 import { GuestNote, GuestScreen } from '../components/GuestBits';
 import {
   getProfile,
@@ -38,26 +39,6 @@ import { LoadFailed, Pill, SectionTitle, TopBar, UnderlineTabs } from '../compon
 import { MoneyBars, type MoneyBar } from '../components/MoneyBars';
 import { DataTable } from '../components/DataTable';
 import { countMyReferrals, feesSince, platformFees } from '../data/extras';
-
-/** Staggered row entrance, ~ the markup's tdIn keyframe with animation-delay. */
-function SlideIn({ delay, children }: { delay: number; children: React.ReactNode }) {
-  const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const anim = Animated.timing(v, { toValue: 1, duration: 340, delay, useNativeDriver: true });
-    anim.start();
-    return () => anim.stop();
-  }, [v, delay]);
-  return (
-    <Animated.View
-      style={{
-        opacity: v,
-        transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }],
-      }}
-    >
-      {children}
-    </Animated.View>
-  );
-}
 
 /**
  * `insights` is the poster's spending view (chart, fees, periods), opened from
