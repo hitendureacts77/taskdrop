@@ -22,6 +22,8 @@ import { PLATFORM_HEADER, VERSION_HEADER, parseControls, readClient, featureOffM
  *                  How much is owed is decided in Postgres, never by the
  *                  caller, and the refund is written down only after Razorpay
  *                  has accepted it.
+ *   refund-promotion -> staff only: sends the unused part of a promotion staff
+ *                  stopped back to the advertiser's payment (migration 257).
  *
  * Payment Links are used deliberately: the same flow works in the browser and
  * in Expo Go, with no native SDK or custom dev build.
@@ -570,6 +572,123 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
         await logServer("error", "razorpay", "REFUND SENT BUT NOT AUDITED", { task_id: taskId, payment_id: due.payment_id, error: auditErr.message, user_id: userId });
         await captureServerError(new Error(`refund sent but not audited: ${auditErr.message}`), { fn: "razorpay", step: "admin_log_event", task_id: String(taskId) });
       }
+    }
+
+    return json({ ok: true, refundedMinor: amount, refundRef: refund.id ?? null });
+  }
+
+  // ---- refund-promotion ---------------------------------------------------
+  // B11 (migration 257): staff stopped a paid promotion, so the part it had not used goes back the way it
+  // was paid, as a partial Razorpay refund of the promotion's Payment Link payment (Plan B holds no balance,
+  // so never a wallet credit). How much is owed is decided in Postgres (promotion_refund_due), the payment
+  // is claimed first and the amount re-read under the claim, and the refund is written down only after
+  // Razorpay accepts it, exactly like refund-escrow. Staff only.
+  if (body.action === "refund-promotion") {
+    const promotionId = String(body.promotionId ?? "");
+    if (!/^[0-9a-f-]{36}$/i.test(promotionId)) return json({ error: "Which promotion?" }, 400);
+
+    const asUser = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY")!,
+      {
+        auth: { persistSession: false },
+        global: { headers: { Authorization: `Bearer ${jwt}`, ...(await gatewayHeaders()) } },
+      },
+    );
+    // Money staff with the authenticator code, asked as the caller (the service key would see no person).
+    const { error: staffErr } = await asUser.rpc("check_money_staff");
+    if (staffErr) {
+      await logServer("warn", "razorpay", "promotion refund refused: not money staff", { promotion_id: promotionId, user_id: userId });
+      return json({ error: staffErr.message }, 403);
+    }
+
+    const readDue = async () => {
+      const { data, error } = await admin.rpc("promotion_refund_due", { p_promotion_id: promotionId });
+      const row = (Array.isArray(data) ? data[0] : data) as
+        | { payment_id: string | null; provider_payment_id: string | null; provider_ref: string | null; due_minor: number | string; reason: string | null }
+        | null;
+      return { row, error };
+    };
+
+    const first = await readDue();
+    if (first.error) return json({ error: first.error.message }, 400);
+    if (!first.row?.payment_id || Number(first.row.due_minor ?? 0) <= 0) {
+      return json({ ok: true, refundedMinor: 0, reason: first.row?.reason ?? "Nothing to refund" });
+    }
+    const paymentId = first.row.payment_id;
+
+    const { data: claimed, error: claimErr } = await admin.rpc("claim_escrow_refund", { p_payment_id: paymentId });
+    if (claimErr) return json({ error: claimErr.message }, 500);
+    if (!claimed) {
+      return json({ error: "A refund for this payment is already being sent. Check again in a few minutes." }, 409);
+    }
+    const releaseClaim = () => admin.rpc("release_escrow_refund_claim", { p_payment_id: paymentId });
+
+    const fresh = await readDue();
+    const amount = Number(fresh.row?.due_minor ?? 0);
+    if (fresh.error || fresh.row?.payment_id !== paymentId || amount <= 0) {
+      await releaseClaim();
+      if (fresh.error) return json({ error: fresh.error.message }, 400);
+      return json({ ok: true, refundedMinor: 0, reason: fresh.row?.reason ?? "Nothing to refund" });
+    }
+
+    // The Razorpay payment id, read off the link when it was not stored at payment time.
+    let payId: string | null = fresh.row?.provider_payment_id ?? null;
+    if (!payId && fresh.row?.provider_ref) {
+      const lr = await fetch(`${RZP}/payment_links/${fresh.row.provider_ref}`, {
+        headers: rzpHeaders(RZP_ID, RZP_SECRET),
+        signal: outsideCall(),
+      });
+      const linkRow = await lr.json();
+      payId = linkRow?.payments?.[0]?.payment_id ?? null;
+      if (payId) await admin.from("payments").update({ provider_payment_id: payId }).eq("id", paymentId);
+    }
+    if (!payId) {
+      await releaseClaim();
+      await logServer("error", "razorpay", "promotion refund blocked: no Razorpay payment id", { promotion_id: promotionId, payment_id: paymentId });
+      return json({ error: "Could not find the Razorpay payment behind this promotion. Refund it from the dashboard." }, 502);
+    }
+
+    const res = await fetch(`${RZP}/payments/${payId}/refund`, {
+      method: "POST",
+      headers: rzpHeaders(RZP_ID, RZP_SECRET),
+      body: JSON.stringify({
+        amount,
+        speed: "normal",
+        notes: { promotion_id: promotionId, reason: "TaskDrop — promotion stopped, unused part" },
+      }),
+      // No timeout here, as in refund-escrow: giving up early could leave a refund sent but not recorded.
+    });
+    const refund = await res.json();
+    if (!res.ok) {
+      await releaseClaim();
+      await logServer("error", "razorpay", "Razorpay refused the promotion refund", { promotion_id: promotionId, payment_id: paymentId, amount_minor: amount, http_status: res.status, reason: refund?.error?.description ?? null });
+      return json({ error: refund?.error?.description ?? "Razorpay refused the refund" }, 502);
+    }
+
+    // Recording it also tells the advertiser and adds their money-record line (trigger, migration 257).
+    const { error: recErr } = await admin.rpc("record_escrow_refund", {
+      p_payment_id: paymentId,
+      p_ref: refund.id ?? null,
+      p_amount_minor: amount,
+    });
+    if (recErr) {
+      await logServer("error", "razorpay", "PROMOTION REFUND SENT BUT NOT RECORDED", { promotion_id: promotionId, payment_id: paymentId, refund_ref: refund.id ?? null, amount_minor: amount, error: recErr.message });
+      await captureServerError(new Error(`PROMOTION REFUND SENT BUT NOT RECORDED: ${recErr.message}`), { fn: "razorpay", step: "record_escrow_refund", promotion_id: promotionId }, "fatal");
+      // Held forever so nobody sends it again until a person records it by hand.
+      await admin.from("payments").update({ refund_claimed_at: "infinity" }).eq("id", paymentId);
+      return json({ error: "The refund was sent but not recorded. Tell support before retrying." }, 500);
+    }
+    await releaseClaim();
+    await logServer("info", "razorpay", "promotion refunded", { promotion_id: promotionId, payment_id: paymentId, amount_minor: amount, refund_ref: refund.id ?? null });
+
+    const { error: auditErr } = await asUser.rpc("admin_log_event", {
+      p_action: "promotion_refund",
+      p_target: promotionId,
+      p_detail: `payment ${paymentId}, ${amount} paise, refund ${refund.id ?? "no ref"}`,
+    });
+    if (auditErr) {
+      await logServer("error", "razorpay", "PROMOTION REFUND SENT BUT NOT AUDITED", { promotion_id: promotionId, error: auditErr.message, user_id: userId });
     }
 
     return json({ ok: true, refundedMinor: amount, refundRef: refund.id ?? null });
