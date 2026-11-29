@@ -17,7 +17,8 @@ Every bug the debug loop has seen, in one place. Round reports: ROUND-4.md, ROUN
 | 4 | 13 Nov 2026 | e579a29 / db0161b (admin) | live web walk, backend collect + staging recheck of B30-B86, admin code review + partial live admin walk, sweep (checks, e2e); Android explorer to be added | 54 so far (B87-B140: 4 High, 23 Medium, 27 Low); Android from B141 | 0 yet (fixes in progress); 18 of the B30-B86 bugs rechecked and Verified on staging (some structure only) | 0 | counts after the fixes: to be filled in | none seen (e2e only partly run) | No |
 | 5 | 14 Nov 2026 | 445995f / 253f18a (admin, after PR 51) | started, not finished: sweep x2 (green), backend collect, recheck of B87-B94, admin fixes reviewed and merged, guest walk on the website (1920, 390, 768 px); admin roles, golden path, forms, security part 2 and Android not run (see ROUND-5.md) | 11 (B142-B152: 1 High fixed, 1 Medium cannot reproduce, 9 Low) + 10 from the signed-in web walk (B153-B162: 4 Medium, 6 Low) | 6 verified (B87, B88, B90, B91, B92, B94); 14 fixed, not rechecked (admin PR 51) | 0 | no open High known (B95 applied 14 Nov, awaiting recheck); the rest in ROUND-5.md | e2e pending, no flaky seen in the sweep | No |
 | 6 | 15 Nov 2026 | a76b9d8 / d8762b7 (admin) | fix round + charter J (money forms, 375 px) + charter K part 2 (backend advisors, logs); admin recheck of round 4 fixes (round 5 add-on) | 7 (B163-B169: 1 Medium, 6 Low; B162 closed) | 6 Verified live (B113, B119, B130, B156 web, B167, B168); 30 fixed in admin PR 52-54 and app PR 350-356, the rest not rechecked | B113 and B167 (both fixed again) | 0 / 0 / see ROUND-6 / see ROUND-6 | none (both sweeps green) | No |
-| 8 | 16 to 17 Nov 2026 | 177573f / admin main | find only, nothing fixed: 7 code audits (S1 to S7) + 4 live signed-in walks (L1 website Hire, L2 website Earn, L3 Android phone, L4 admin); payments left out | 367 so far, not yet de-duplicated and without B numbers (0 Critical, 7 High, 90 Medium, 223 Low, 47 Info; L1, L2, L3 still running) | 0 | 0 | see ROUND-8.md | none | No |
+| 8 | 16 to 17 Nov 2026 | 177573f / admin main | find only, nothing fixed: 7 code audits (S1 to S7) + 4 live signed-in walks (L1 website Hire, L2 website Earn, L3 Android phone, L4 admin); payments left out | 367 so far, not yet de-duplicated and without B numbers (0 Critical, 7 High, 90 Medium, 223 Low, 47 Info; L1, L2, L3 still running) | 0 | 0 | see ROUND-8.md | none | No |
+| 9 | 29 Nov 2026 | 6ebb1954 / 35d5b5c (admin) | Pin, Collect, Sweep only, nothing fixed: Supabase staging logs (24 h) and advisors, sweep x2 (user check, test:contract; admin typecheck, lint, test, build); Sentry, test:db and e2e skipped | 5 (B180-B184) | 0 | 0 | 0 / 0 / 1 / 4 (new) | none | No |
 
 ## Round 1 results (12 Nov 2026, PR 336)
 
@@ -692,7 +693,37 @@ Round 7's findings are kept in their own files under `docs/debug-loop/round-7/` 
 - **Medium, open:** W3-3 earnings clearing not shown, W3-5 no way to withdraw an offer, W3-6 the 5% fine named only after it happens, W3-10 sign-out is global, P1-3 the "+" covers Apply, P1-11 web links do not open the app.
 - **Low:** about 55 more; see the walk files. Level, steps and status are in each entry.
 
-**Round 8 (16 to 17 Nov): every bug written down, nothing fixed yet.** The owner asked for every functionality except payments to be checked and every bug noted. Findings live in `docs/debug-loop/round-8/` (S1 to S7 code, L1 to L4 live) and the counted list is `ROUND-8.md` (367 so far: 7 High, 90 Medium, 223 Low, 47 Info). They get B numbers from B180 after duplicates are removed; until then the helper ids (S2-2, L3-12 ...) are the ids. Fixing happens all at once, then one phone update.
+**Round 8 (16 to 17 Nov): every bug written down, nothing fixed yet.** The owner asked for every functionality except payments to be checked and every bug noted. Findings live in `docs/debug-loop/round-8/` (S1 to S7 code, L1 to L4 live) and the counted list is `ROUND-8.md` (367 so far: 7 High, 90 Medium, 223 Low, 47 Info). They get B numbers from B180 after duplicates are removed; until then the helper ids (S2-2, L3-12 ...) are the ids. Fixing happens all at once, then one phone update. **29 Nov:** round 9 used B180 to B184 (none of round 8 had been numbered yet), so round 8's real new bugs get numbers from **B185**.
+
+### Round 9 (29 Nov 2026): Pin, Collect, Sweep only, nothing fixed
+
+Report: `ROUND-9.md`. Pinned user `6ebb1954`, admin `35d5b5c`. Sentry not reachable this round; Supabase staging logs (24 hours) and both advisors read.
+
+### B180 · The staging database stalled twice on 29 Nov; an Android sign-in failed after 49.7 seconds
+- Level: Medium · Status: Confirmed (logs) · Area: backend, sign-in · Repo: app · Class: Backend · Rung: 2 (logs only, cause not found yet)
+- Current: 29 Nov 05:45-05:49 and 07:14-07:15 UTC: 16 Postgres statement timeouts, 4 auth 504 "context deadline exceeded", light `pg_stat_statements` reads taking 11-18 s, and an Android phone sign-in (`okhttp`) got `phone-auth` 500 after 49.7 s ("store code failed ... statement timeout"); Inngest then reported the pg_cron `job-watchdog` failed. Expected: sign-in works, or fails fast with a clear retry
+- Next: the Supabase dashboard's query-performance and health graphs for those minutes (free-plan compute, a lock, or a heavy test run)
+- Seen first: 29 Nov round 9 (Supabase logs)
+
+### B181 · `places-search` asks the auth service about every guest call first
+- Level: Low · Status: Confirmed · Area: area search (guests) · Repo: app · Class: Backend
+- Current: `supabase/functions/places-search/index.ts` calls `auth.getUser()` before it checks for the guest key; 308 refused `GET /auth/v1/user` (403 "missing sub claim") in 24 hours, one wasted round trip per guest search. Expected: recognise the guest key first, as `api` does
+- Seen first: 29 Nov round 9 (auth and edge logs)
+
+### B182 · Two new database functions have no fixed `search_path`
+- Level: Low · Status: Confirmed · Area: database hygiene · Repo: app · Class: Backend · Needs: a migration (owner's yes)
+- Current: advisor WARN `function_search_path_mutable` on `private.money_ledger_append_only` (195) and `private.chat_grace` (215); neither is `SECURITY DEFINER`. Expected: a fixed `search_path` like every other function
+- Seen first: 29 Nov round 9 (security advisor)
+
+### B183 · Smart search depends on Supabase's built-in `gte-small` model, which Supabase says may be removed
+- Level: Low · Status: Confirmed · Area: search, own skills · Repo: app · Class: Backend
+- Current: 92 `api` warnings a day, "Built-in ONNX inference is being considered for deprecation"; `api/search.ts` would quietly drop the meaning match if it goes. Expected: an outside embeddings plan, or the risk accepted in the plan
+- Seen first: 29 Nov round 9 (function logs)
+
+### B184 · The production-release test fails on a Windows checkout
+- Level: Low · Status: Confirmed (both sweep runs) · Area: tests (release safety) · Repo: app · Class: test code
+- Current: `scripts/prod-safety.test.mjs:264` uses `(?:.*\n)*?`, which cannot cross `\r\n` lines, so `npm run check` is red on Windows (`core.autocrlf=true`); Linux CI passes. Expected: normalise `\r\n` before matching, so it passes on both
+- Seen first: 29 Nov round 9 sweep
 
 ### Android explorer findings: to be added (B141 onward)
 
