@@ -25,7 +25,7 @@ export type Concept = {
 };
 
 export const CONCEPTS: Concept[] = [
-  { id: "plumbing", label: "Plumbing", says: ["tap", "taps", "nal", "nalka", "plumber", "plumbing", "leak", "leaking", "leakage", "pipe", "pipes", "faucet", "sink", "drain", "blocked drain", "clogged", "toilet", "flush", "commode", "washbasin", "water tank", "tanki", "motor pump", "paani"], terms: ["plumber", "plumbing", "leak", "leaking", "pipe", "tap", "sink", "drain", "faucet", "bathroom", "washer"], near: ["electrical", "handyman"] },
+  { id: "plumbing", label: "Plumbing", says: ["tap", "taps", "nal", "nalka", "plumber", "plumbing", "leak", "leaking", "leakage", "pipe", "pipes", "faucet", "sink", "drain", "blocked drain", "clogged", "toilet", "flush", "commode", "washbasin", "water tank", "tanki", "motor pump", "paani"], terms: ["plumber", "plumbing", "leak", "leaking", "pipe", "tap", "sink", "drain", "faucet", "bathroom", "washer"], near: ["handyman", "electrical"] },
   { id: "electrical", label: "Electrician", says: ["bijli", "electrician", "electric", "electrical", "wiring", "wire", "switch", "socket", "plug", "mcb", "fuse", "light", "tubelight", "fan", "ceiling fan", "regulator", "inverter", "geyser", "short circuit", "trips", "power cut"], terms: ["electrician", "electrical", "wiring", "switch", "socket", "fan", "light", "geyser", "inverter"], near: ["appliance", "handyman"] },
   { id: "ac", label: "AC repair", says: ["ac", "a/c", "aircon", "air conditioner", "air conditioning", "thanda", "cooling", "not cooling", "gas refill", "gas top up", "split ac", "window ac", "ac service"], terms: ["ac", "air conditioner", "cooling", "service", "gas", "refill", "split", "repair"], near: ["appliance", "electrical"] },
   { id: "appliance", label: "Appliance repair", says: ["fridge", "refrigerator", "washing machine", "microwave", "oven", "mixer", "grinder", "ro", "water purifier", "chimney", "dishwasher", "appliance"], terms: ["appliance", "repair", "fridge", "washing machine", "microwave", "service"], near: ["ac", "electrical"] },
@@ -130,6 +130,136 @@ export type Understanding = {
 
 const hasPhrase = (padded: string, phrase: string) => padded.includes(` ${phrase} `);
 
+/** Every way a kind of work is said: the built-in words plus the catalog phrases staff keep (see catalogSynonyms). */
+const saysOf = (c: Concept): string[] => {
+  const extra = catalogSays.get(c.id);
+  return extra ? [...c.says, ...extra] : c.says;
+};
+
+/**
+ * The kinds of work some words point to, in CONCEPTS order. A kind met only through a vague word ("fix", "drop")
+ * gives way to one met through a specific word.
+ */
+function conceptsIn(words: readonly string[], drop: ReadonlySet<string> = new Set()): Concept[] {
+  const padded = ` ${words.join(" ")} `;
+  const matched: Concept[] = [];
+  for (const c of CONCEPTS) {
+    if (drop.has(c.id)) continue;
+    // Plural and "-ing" forms count: "pipes", "leaking".
+    if (saysOf(c).some((s) => hasPhrase(padded, s) || (!s.includes(" ") && words.some((w) => w === `${s}s` || w === `${s}ing`)))) matched.push(c);
+  }
+  const specific = matched.filter((c) => saysOf(c).some((s) => hasPhrase(padded, s) && !FILLER.has(s)));
+  return specific.length ? specific : matched;
+}
+
+// ---- catalog phrases (plan 1.19 row T): the other words staff keep for a skill or category ----
+
+/** Catalog phrases learnt so far, by kind of work. Filled by refreshCatalogSynonyms; empty until then. */
+let catalogSays = new Map<string, string[]>();
+
+/** Catalog terms whose name alone does not say which kind of work they are (keys as termKey makes them). */
+const TERM_CONCEPT: Record<string, string> = {
+  "content writing": "writing",
+  "event planning": "event",
+  "graphic design": "design",
+  "admin data entry": "dataentry",
+  "design creative": "design",
+  "tutoring education": "tutor",
+  "writing content": "writing",
+};
+
+/** The same key the database uses for a term (private.catalog_norm): lower case, a-z 0-9, no "and", no plural s. */
+export function termKey(label: string): string {
+  return label.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ")
+    .filter((w) => w && w !== "and")
+    .map((w) => (w.length > 3 && /[^s]s$/.test(w) ? w.slice(0, -1) : w))
+    .join(" ");
+}
+
+/** The one kind of work a catalog term stands for, or null when it is broad ("Repairs & Maintenance") or unknown. */
+export function conceptOfTerm(label: string): string | null {
+  const key = termKey(label);
+  if (!key) return null;
+  if (TERM_CONCEPT[key]) return TERM_CONCEPT[key];
+  for (const c of CONCEPTS) {
+    if (termKey(c.label) === key || c.says.some((s) => termKey(s) === key)) return c.id;
+  }
+  return null;
+}
+
+export type CatalogPhrase = { phrase: string; label: string; status?: string | null };
+
+/**
+ * Catalog phrases as extra words for the kinds of work: "mistri" (a phrase of the skill Repairs) then finds
+ * Handyman. A phrase the built-in words already place is left alone, so a broad term's phrases ("mobile repair"
+ * under Repairs) never pull a search away from the specific kind (Phone repair). Pure; tested in search.test.ts.
+ */
+export function catalogSynonyms(rows: readonly CatalogPhrase[]): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const r of rows) {
+    if (!r || typeof r.phrase !== "string" || typeof r.label !== "string") continue;
+    if (r.status != null && r.status !== "live") continue;
+    const id = conceptOfTerm(r.label);
+    const phrase = normalize(r.phrase).slice(0, 60);
+    if (!id || phrase.length < 2) continue;
+    if (staticConceptsIn(phrase.split(" ")).length) continue;
+    const list = out.get(id) ?? [];
+    if (!list.includes(phrase)) list.push(phrase);
+    out.set(id, list);
+  }
+  return out;
+}
+
+/** conceptsIn with the built-in words only. */
+function staticConceptsIn(words: readonly string[]): Concept[] {
+  const saved = catalogSays;
+  catalogSays = new Map();
+  try {
+    return conceptsIn(words);
+  } finally {
+    catalogSays = saved;
+  }
+}
+
+/** Use these catalog phrases from now on (tests pass [] to reset). */
+export function setCatalogPhrases(rows: readonly CatalogPhrase[]) {
+  catalogSays = catalogSynonyms(rows);
+}
+
+const SYNONYMS_TTL_MS = 10 * 60 * 1000;
+let synonymLoader: (() => Promise<CatalogPhrase[]>) | null = null;
+let synonymsAt = 0;
+let synonymsLoading: Promise<void> | null = null;
+
+/** The api hands over how to read catalog phrases (service role). Absent in tests and without the service key. */
+export function setCatalogLoader(loader: (() => Promise<CatalogPhrase[]>) | null) {
+  synonymLoader = loader;
+  synonymsAt = 0;
+}
+
+/**
+ * Re-read catalog phrases when they are older than 10 minutes, waiting at most `ms` (a slow read only means this
+ * search uses the phrases it already has). A failed read is tried again a minute later.
+ */
+export async function refreshCatalogSynonyms(ms = 600): Promise<void> {
+  if (!synonymLoader || Date.now() - synonymsAt < SYNONYMS_TTL_MS) return;
+  const loader = synonymLoader;
+  synonymsLoading ??= loader()
+    .then((rows) => {
+      setCatalogPhrases(rows);
+      synonymsAt = Date.now();
+    })
+    .catch(() => {
+      synonymsAt = Date.now() - SYNONYMS_TTL_MS + 60_000;
+    })
+    .finally(() => {
+      synonymsLoading = null;
+    });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([synonymsLoading, new Promise<void>((resolve) => (timer = setTimeout(resolve, ms)))]);
+  clearTimeout(timer);
+}
+
 /**
  * Read a search. `drop` removes chips the searcher took off; `exact` keeps their spelling as typed.
  */
@@ -139,18 +269,7 @@ export function understand(raw: string, opts: { drop?: readonly string[]; exact?
   const fixed = opts.exact ? typed : typed.map(fixWord);
   const corrected = !opts.exact && fixed.join(" ") !== typed.join(" ") ? fixed.join(" ") : null;
   const text = fixed.join(" ");
-  const padded = ` ${text} `;
-  const drop = new Set(opts.drop ?? []);
-
-  const matched: Concept[] = [];
-  for (const c of CONCEPTS) {
-    if (drop.has(c.id)) continue;
-    // Plural and "-ing" forms count: "pipes", "leaking".
-    if (c.says.some((s) => hasPhrase(padded, s) || (!s.includes(" ") && fixed.some((w) => w === `${s}s` || w === `${s}ing`)))) matched.push(c);
-  }
-  // A kind of work met only through a vague word ("fix", "drop") gives way to one met through a specific word.
-  const specific = matched.filter((c) => c.says.some((s) => hasPhrase(padded, s) && !FILLER.has(s)));
-  const chosen = (specific.length ? specific : matched).slice(0, 3);
+  const chosen = conceptsIn(fixed, new Set(opts.drop ?? [])).slice(0, 3);
 
   const meaningful = fixed.filter((w) => !FILLER.has(w) && w.length >= 2);
   const words = meaningful.length ? meaningful : fixed.filter((w) => w.length >= 2);
@@ -170,7 +289,7 @@ export function suggestConcepts(raw: string, max = 3): Concept[] {
   if (last.length >= 3) {
     for (const c of CONCEPTS) {
       if (out.length >= max) break;
-      if (!out.includes(c) && (c.label.toLowerCase().startsWith(last) || c.says.some((s) => s.startsWith(last)))) out.push(c);
+      if (!out.includes(c) && (c.label.toLowerCase().startsWith(last) || saysOf(c).some((s) => s.startsWith(last)))) out.push(c);
     }
   }
   return out.slice(0, max);
@@ -205,6 +324,52 @@ export function whyLine(row: { title?: unknown; description?: unknown; category?
   if (own.length) return `Has your words: ${own.slice(0, 2).join(", ")}`;
   if (u.chips.length) return `Related: ${u.chips[0].label.toLowerCase()}`;
   return "Close in meaning to your search";
+}
+
+type PostText = { title?: unknown; description?: unknown; category?: unknown };
+
+/** The kinds of work a post is about: read from its title and category, else from its description. */
+export function postConcepts(row: PostText): string[] {
+  const head = normalize(`${row.title ?? ""} ${row.category ?? ""}`);
+  let found = head ? conceptsIn(head.split(" ")) : [];
+  if (!found.length) {
+    const body = normalize(String(row.description ?? "")).slice(0, 600);
+    if (body) found = conceptsIn(body.split(" "));
+  }
+  return found.map((c) => c.id);
+}
+
+/**
+ * How a post fits a search that was understood as some kinds of work (plan 1.19 row T: "fix my tap" showed a
+ * cleaner, because "bathroom" is a plumbing word too):
+ *   match  the post is about one of them;
+ *   near   it is about a close kind (Plumbing -> Handyman, Electrician), shown after the matches and labelled;
+ *   off    it is plainly about something else (Cleaning): left out, whatever its words or meaning scored;
+ *   open   the search or the post names no kind of work, so words and meaning decide alone.
+ */
+export type Fit = "match" | "near" | "off" | "open";
+
+export function fitOf(row: PostText, u: Understanding): Fit {
+  if (!u.chips.length) return "open";
+  const mine = postConcepts(row);
+  if (!mine.length) return "open";
+  const want = new Set(u.chips.map((c) => c.id));
+  if (mine.some((id) => want.has(id))) return "match";
+  const close = new Set(u.chips.flatMap((c) => BY_ID.get(c.id)?.near ?? []));
+  return mine.some((id) => close.has(id)) ? "near" : "off";
+}
+
+/** The why line for a "near" post: says plainly it is not what was asked for. */
+export function nearLine(row: PostText, u: Understanding): string {
+  const close = new Set(u.chips.flatMap((c) => BY_ID.get(c.id)?.near ?? []));
+  const its = postConcepts(row).map((id) => BY_ID.get(id)).find((c) => c && close.has(c.id));
+  const asked = u.chips[0]?.label.toLowerCase() ?? "this";
+  return its ? `Not ${asked}, but close: ${its.label.toLowerCase()}` : `Not ${asked}, but close`;
+}
+
+/** Leaves out the posts that are plainly about another kind of work (fitOf "off"). */
+export function relevantOnly<T extends PostText>(list: T[], u: Understanding): T[] {
+  return u.chips.length ? list.filter((t) => fitOf(t, u) !== "off") : list;
 }
 
 // ---- meaning fingerprints (gte-small, built into Supabase Edge Functions) ----
@@ -291,6 +456,7 @@ type RpcDb = {
  * search_posts yet (migration 223 not applied): the caller then searches the old way.
  */
 export async function rankedSearch(db: RpcDb, a: RankArgs): Promise<{ ids: { id: string; score: number }[]; u: Understanding } | null> {
+  await refreshCatalogSynonyms();
   const u = understand(a.text, { drop: a.drop, exact: a.exact });
   const vector = await embed(u.embedText);
   const res = await db.rpc("search_posts", {
