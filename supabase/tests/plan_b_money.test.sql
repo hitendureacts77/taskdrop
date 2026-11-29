@@ -348,6 +348,16 @@ begin
   perform pg_temp.become(v_admin);
   perform public.admin_resolve_dispute(v_task, 'worker', 'planb test');
   assert (pg_temp.hold_of(v_task)).status = 'release_asked', 'worker wins = release';
+  -- B2 (migration 256): TaskDrop decided it, so both people hear that and why; nobody hears "approved your work".
+  perform pg_temp.as_operator();
+  assert exists (select 1 from public.notifications where task_id = v_task and user_id = v_poster and kind = 'dispute'
+                  and title like 'The problem was decided%' and body like '%TaskDrop decided%Reason: planb test%'),
+    'pay the worker: the poster must be told TaskDrop decided, with the reason';
+  assert exists (select 1 from public.notifications where task_id = v_task and user_id = v_worker and kind = 'dispute'
+                  and title like 'The problem was decided%' and body like '%TaskDrop decided%Reason: planb test%'),
+    'pay the worker: the worker must be told TaskDrop decided, with the reason';
+  assert not exists (select 1 from public.notifications where task_id = v_task and kind = 'released'),
+    'pay the worker: no "approved your work" notice for a decision the poster did not make';
 
   v_task := pg_temp.hire(v_poster, v_worker, v_price, 'planb dispute poster');
   perform pg_temp.pay(v_task);
@@ -363,6 +373,11 @@ begin
   perform public.admin_resolve_dispute(v_task, 'poster', 'planb test');
   v_hold := pg_temp.hold_of(v_task);
   assert v_hold.status = 'refund_asked' and v_hold.refund_minor = v_charged, 'poster wins = full refund';
+  perform pg_temp.as_operator();
+  assert (select count(*) from public.notifications where task_id = v_task and kind = 'dispute'
+           and title = 'The problem was decided: refund' and body like '%Reason: planb test%'
+           and user_id in (v_poster, v_worker)) = 2,
+    'refund: both people are told TaskDrop decided, with the reason';
 
   -- ---- row 8b: a dispute decided as a split (migration 255) ---------------------------------
   v_task := pg_temp.hire(v_poster, v_worker, v_price, 'planb dispute split');
@@ -455,6 +470,48 @@ begin
   exception when others then v_failed := true;
   end;
   assert v_failed, 'only a full admin may switch the money stop';
+
+  -- ---- B1 (migration 256): the money stop also stops withdrawals and wallet payments -----------
+  perform pg_temp.as_operator();
+  assert private.money_paused(), 'the stop is still on';
+  update public.wallets set balance_minor = 50000 where user_id = v_worker;
+  insert into public.payout_destinations (user_id, kind, label, upi_id)
+  values (v_worker, 'upi', 'UPI', 'planb.worker@okaxis') returning id into v_bid;
+  perform pg_temp.become(v_worker);
+  v_err := null;
+  begin
+    perform public.request_withdrawal(10000, null, v_bid);
+  exception when others then v_err := sqlerrm;
+  end;
+  assert v_err ilike '%paused%', format('a withdrawal must be refused while money is paused, got %s', coalesce(v_err, 'success'));
+  perform pg_temp.as_operator();
+  assert (select balance_minor from public.wallets where user_id = v_worker) = 50000, 'a refused withdrawal takes nothing';
+  assert not exists (select 1 from public.payouts where user_id = v_worker), 'a refused withdrawal writes no payout';
+
+  -- a withdrawal asked for before the stop is not handed to the bank while it is on
+  insert into public.payouts (user_id, amount_minor, destination, destination_id, via)
+  values (v_worker, 10000, 'UPI · planb.worker@okaxis', v_bid, 'razorpayx') returning id into v_task;
+  assert (public.claim_payout_for_sending(v_task)).id is null, 'nothing is sent to the bank while money is paused';
+  assert (select status from public.payouts where id = v_task) = 'requested', 'the withdrawal waits';
+
+  -- the old wallet flow's pay-from-wallet is stopped with checkout's words
+  update public.settings set value = to_jsonb('wallet'::text) where key = 'money_flow';
+  perform pg_temp.become(v_poster);
+  v_err := null;
+  begin
+    perform public.pay_task_from_wallet(gen_random_uuid());
+  exception when others then v_err := sqlerrm;
+  end;
+  assert v_err ilike 'Payments are paused%', format('paying from the wallet must be refused while paused, got %s', coalesce(v_err, 'success'));
+  perform pg_temp.as_operator();
+  update public.settings set value = to_jsonb('plan_b'::text) where key = 'money_flow';
+
+  -- switched back on, the same withdrawal goes through
+  update public.settings set value = 'false'::jsonb where key = 'money_paused';
+  perform pg_temp.become(v_worker);
+  perform public.request_withdrawal(10000, null, v_bid);
+  perform pg_temp.as_operator();
+  assert (select balance_minor from public.wallets where user_id = v_worker) = 40000, 'unpaused, a withdrawal works again';
 
   raise notice 'plan_b_money: all checks passed';
 end;

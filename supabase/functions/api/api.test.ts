@@ -1325,6 +1325,17 @@ await t("a withdrawal is handed to the payout function after the debit", async (
   assert.deepEqual(handed, [["razorpayx-payouts", { action: "send", payoutId: "p1" }]]);
 });
 
+await t("while money is paused a withdrawal is refused before anything is asked or sent (B1)", async () => {
+  const handed: unknown[] = [];
+  const f = fake((c) => (c.rpc === "my_money_mode" ? { data: { flow: "wallet", paused: true }, error: null } : { data: { id: "p1" }, error: null }));
+  const r = await runOp("requestWithdrawal", { amountMinor: 500, destinationId: null }, ctx(f, { callFunction: async (n: string, b: unknown) => { handed.push([n, b]); } }));
+  assert.ok(!r.ok);
+  assert.equal(r.error.code, "MONEY_PAUSED");
+  assert.match(r.error.message, /paused/);
+  assert.ok(!f.calls.some((c) => c.rpc === "request_withdrawal"), "the withdrawal must not be asked for");
+  assert.deepEqual(handed, []);
+});
+
 await t("deleting an account passes the confirmation through and removes the files the database lists", async () => {
   const removed: string[][] = [];
   const f = fake((c) =>

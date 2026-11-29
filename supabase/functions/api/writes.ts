@@ -59,6 +59,8 @@ function profileRefusal(err: DbError): OpError {
  * step by contacts.test.ts).
  */
 const CONTACT_CODE = "CONTACT_DETAILS";
+/** The same words request_withdrawal uses while money is paused (migration 256). */
+export const WITHDRAWALS_PAUSED = "Withdrawals are paused for a few minutes. Nothing was taken from your earnings. Please try again soon.";
 
 /** A post, a service or a bio: any contact detail or address is refused, with the reason. */
 function refuseContacts(text: unknown, wording: "post" | "profile" = "post"): void {
@@ -341,11 +343,18 @@ export const WRITE_OPS: Record<string, Op> = {
    * the request simply waits for an admin -- it is never lost.
    */
   requestWithdrawal: async (ctx, a) => {
-    const row = take<{ id: string }>(await ctx.db.rpc("request_withdrawal", {
+    const args = {
       p_amount_minor: int(a, "amountMinor", 1, MONEY_MAX),
       p_destination: strOrNull(a, "destination", 200),
       p_destination_id: uuidOrNull(a, "destinationId"),
-    }));
+    };
+    // "Pause all money" (admin, migration 195) stops withdrawals too (B1, migration 256). The database refuses
+    // as well; this only gives the app a code it can act on.
+    const mode = await ctx.db.rpc("my_money_mode");
+    if (!mode.error && (mode.data as { paused?: unknown } | null)?.paused === true) {
+      throw new OpError(WITHDRAWALS_PAUSED, "MONEY_PAUSED");
+    }
+    const row = take<{ id: string }>(await ctx.db.rpc("request_withdrawal", args));
     if (row?.id && ctx.callFunction) await ctx.callFunction("razorpayx-payouts", { action: "send", payoutId: row.id });
     return row;
   },
