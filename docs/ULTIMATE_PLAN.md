@@ -4917,7 +4917,7 @@ Add admin.taskdrop.in to the staging allow-lists.
 </details>
 
 <details id="t5-0c" data-short="Staging Android app">
-<summary>[BOTH] <b>5.0c</b> Staging Android app: TaskDrop Staging (an APK) <small>· your time: about 20 minutes · APK built 27 Nov on this PC · waiting for your phone checks (step 8) and the App Check debug token (step 4)</small></summary>
+<summary>[BOTH] <b>5.0c</b> Staging Android app: TaskDrop Staging (an APK) <small>· your time: about 10 minutes · APK r29 rebuilt 29 Nov (commit 8a3b12b) and installed on your phone: opens with the Staging ribbon, no crash · waiting for your sign-in and step 8 checks, and the App Check debug token (step 4)</small></summary>
 
 **Why a new app and not the old one:** Android allows only one app per package on a phone. If staging and production both used `com.taskdrop.app`, you could never have both on one phone, and a sign-in, push token or link from one could land in the other. A separate package keeps them apart for good. The price is one more install for your testers. Their accounts and data live on the server, so nothing is lost.
 
@@ -4925,6 +4925,7 @@ Add admin.taskdrop.in to the staging allow-lists.
 
 **Progress 27 Nov (Claude):**
 
+- **29 Nov (Claude):** rebuilt as `C:\td-tools\taskdrop-staging-r29.apk` from `redesigned-2.0` at 8a3b12b (native packages had changed since r27), fingerprint `6e98edf2`. Checked: package `com.taskdrop.app.staging`, channel `staging`, staging server only, no Razorpay keys; the staging App Check debug token is inside, as planned. Installed over USB on your phone: it opens to the sign-in screen with the "Staging: fake money and fake data" ribbon, no crash.
 - Step 2 done: the signing key for `com.taskdrop.app.staging` already existed (made in the staging Expo project on 8 Nov; names in `.env.all-secrets`). Backed up to `C:\TaskDrop-safe\staging\` with the google-services.json. SHA-1 `44:4D:11:BC:72:5D:30:3B:86:CD:4D:9A:9E:D1:F5:34:CC:20:A4:2E`, SHA-256 `DB:47:74:C3:6D:82:A1:F1:37:67:6A:DD:8D:77:1F:03:86:71:47:89:1C:31:C9:75:2B:2B:3C:8B:DF:33:7F:95`.
 - Step 3 done: Firebase app "TaskDrop Staging" is registered with both fingerprints; the `GOOGLE_SERVICES_JSON` file in the staging Expo project (preview) lists both apps.
 - Step 4 part done: the app is registered in App Check (Play Integrity). Waiting for your debug token: Firebase → App Check → Apps → TaskDrop Staging → ⋮ → Manage debug tokens → Add debug token → paste `EXPO_PUBLIC_APP_CHECK_DEBUG_TOKEN` from `.env.all-secrets` → Save. Staging App Check is in monitor mode, so the app works without it; the token only makes the checks show "valid".
@@ -4959,7 +4960,7 @@ Build the staging APK.
 </details>
 
 <details id="t5-0d" data-short="Production APK and store file">
-<summary>[BOTH] <b>5.0d</b> Production Android app: the production APK and the store file <small>· your time: about 30 minutes · APK built 27 Nov on this PC (not from the release button yet) · waiting for your install and checks (step 2)</small></summary>
+<summary>[BOTH] <b>5.0d</b> Production Android app: the production APK and the store file <small>· your time: about 20 minutes · production APK r29 rebuilt 29 Nov from the released commit (tag production-20261129-0234) and installed on your phone (it replaced the beta app): opens with no ribbon, no crash · waiting for your Google sign-in and checks (step 2), then the Play internal test</small></summary>
 
 **What you get:** a production APK you can install on your own phone to rehearse the real thing before Google's review, and the store file (AAB) that 6.6 uploads. Both are built from the commit last released to production (the release button, decision 57), so what you rehearse is the code that ships.
 
@@ -4971,6 +4972,7 @@ Build the staging APK.
 
 **Progress 27 Nov (Claude):**
 
+- **29 Nov (Claude):** rebuilt as `C:\td-tools\taskdrop-production-r29.apk` from the commit released to production (tag `production-20261129-0234`, d3fae7b), fingerprint `c5578ae3`. Checked: package `com.taskdrop.app`, name TaskDrop, channel `production`, production server only, no debug token, no Razorpay keys. Installed over USB on your phone, replacing the beta app: it opens to the sign-in screen with no ribbon, no crash. Next: sign in with Google and do the step 2 checks.
 - Built on this PC (Expo cloud builds are used up until 1 Dec) from `redesigned-2.0` at c0bfd19, through the production Expo project and its production variables: `C:	d-tools	askdrop-production-r27.apk`. Checked: package `com.taskdrop.app`, name "TaskDrop", channel `production`, update address = the production Expo project, signed with the Play upload key (SHA-1 `1F:22:C8:0B:77:D1:C9:36:D2:B2:F6:C0:CF:35:09:B1:72:2B:E5:D1`), the app talks only to the production server, no App Check debug token, no Razorpay test key.
 - The build guard ran inside the build and passed.
 - The production Firebase app `com.taskdrop.app` already lists the upload-key SHA-1. The Play app-signing SHA is added in 5.3 once Google shows it.
@@ -5189,7 +5191,7 @@ Sign in to https://supabase.com/dashboard as **hitendureacts@gmail.com**.
 </details>
 
 <details id="t5-6b" data-short="Production PostHog">
-<summary>[BOTH] <b>5.6b</b> Production PostHog project <small>· 15 minutes · free to start · project <code>taskdrop-production</code> exists (checked 23 Nov); waiting for your sign-in to confirm the organisation name, and for the key once 3.3c is built</small></summary>
+<summary>[BOTH] <b>5.6b</b> Production PostHog project <small>· Done 29 Nov · project <code>taskdrop-production</code> (ID 351004, EU) in your organization "TaskDrop" (you are owner); its key is saved in <code>.env.all-secrets</code>; the funnel (step 3) comes with the PostHog code</small></summary>
 
 **Why separate:** real users' funnels are never mixed with the testers' and your own test clicks. Sign in at https://posthog.com as **hitendureacts@gmail.com** (the same login as staging, 3.3c). PostHog's free plan allows **one project per organization** (PostHog's projects page, checked 15 Nov), so production gets its own free organization, not a second project next to staging (decision 52).
 
@@ -7035,6 +7037,7 @@ Prices were checked between 26 October and 15 November 2026. Check again when yo
 ## Changelog
 
 - **2026-11-29 (Get the Android app bar back on every browser, D17 · Done 29 Nov):** you saw no "get the Android app" banner and asked for it on desktop and phone browsers. The bar only showed on Android phone browsers, and the desktop **Get the app** button had been dropped from Home in the D31 desktop redesign (only a small side-menu button was left). Now the slim top bar shows on every website page in every browser except iPhone/iPad and `/get`: on an Android phone **Get app** opens `/get`; on a computer it opens the QR code to scan with the phone. Closing it still hides it for 7 days. Checked on a local web build at desktop and Android phone size; unit test added (`bannerKind`). Nothing else in the app changed. If you see other old features missing, name them and they come back. **APK:** a new phone APK from the latest code (commit 0ae3a246, JS-only rebuild, runtime 27dcc051) is at `C:/complete taskdrop/apk/taskdrop-r29-banner.apk`; installed on your phone over USB 29 Nov 10:59; it opens to the sign-in screen with no crash.
+- **2026-11-29 (Android APKs and PostHog):** 5.6b done: the production PostHog project checked after signing in again with Google; the key matches the secrets file. 5.0c and 5.0d: both APKs rebuilt on this PC (staging from 8a3b12b, production from the released commit) and installed on your phone; both open with no crash, and the staging ribbon shows only in TaskDrop Staging. Waiting for your sign-in and phone checks, the staging debug token in Firebase, and the Play internal test.
 - **2026-11-29 (production sign-in and mail test):** you asked Claude to finish the last two steps. Google sign-in with hitendureacts@gmail.com worked on the production website (new account, set-up steps left for you) and on the production admin (dashboard opened). A test email from your Gmail to admin@taskdrop.in arrived back in your inbox, so mail forwarding works after the Cloudflare DNS move. Phone sign-in on production was not tried (it sends a real text message and needs your code).
 - **2026-11-29 (staging and production finish, your steps):** you asked Claude to complete the four steps. Done: taskdrop.in nameservers moved to Cloudflare (zone Active, sites and mail checked), DNSSEC on with the DS record at Spaceship; three UptimeRobot production monitors; the Vercel deploy hook `release` made and saved (GitHub secret + `.env.all-secrets`); "Release to production" run 46177116612 green with the admin step (tag production-20261129-0234). Fixed on the way: the release guard used a lagging GitHub filter and refused three runs (PR 631). Left for you: one sign-in on the production website and admin, and a test email to admin@taskdrop.in.
 - **2026-11-29 (posting keeps all 8 steps; map last in How TaskDrop works, task 1.21 row F3):** you asked why posting went down to 5 steps and wanted every step back. The 28 Nov board fix (PR 602) had folded "Where, and how to hire" and "Options" into Review; both are their own steps again (What, Details, Your post, Close by, Budget, Where, Options, Review; Details only shows when the request has questions, as before). Kept from that fix: the date picked from your words and the weekend choice. In "How TaskDrop works" the Hire map screen ("See who is near you") moved from second to last, so the posting story is not broken, and Earn gained a sixth screen, "See work on the map" (a real Earn map picture), as its last. Done 29 Nov; phone users get it with the next OTA (waiting for your OK to publish).
