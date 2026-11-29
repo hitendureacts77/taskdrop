@@ -9,7 +9,7 @@ import {
 import { noKeep } from "./publicMemo.ts";
 import { type PromotableRow, crewFilled, isPromotable, pageOf, toPromotable } from "./promotable.ts";
 import { chatStateFrom, readChatStates } from "./chat.ts";
-import { type Understanding, nearConcepts, rankedSearch, suggestConcepts, understand, whyLine } from "./search.ts";
+import { type Understanding, fitOf, nearConcepts, nearLine, rankedSearch, refreshCatalogSynonyms, relevantOnly, suggestConcepts, understand, whyLine } from "./search.ts";
 import { findContactIssue } from "../_shared/contacts.ts";
 import { embedText, toVectorLiteral } from "../_shared/meaning.ts";
 import {
@@ -250,6 +250,8 @@ const dropArg = (a: Args): string[] =>
 /**
  * Ranked rows, best first. With a point: only those within the exact radius, and a small nudge for being closer
  * (up to half the weight of the freshness part), so two equally good matches show the nearer one first.
+ * When the search names a kind of work, posts plainly about another kind are left out and close kinds come after
+ * the real matches with a line saying so (fitOf in ./search.ts).
  */
 export function orderRanked<T extends { id: string; loc_lat: unknown; loc_lng: unknown; title?: unknown; description?: unknown; category?: unknown }>(
   found: T[],
@@ -259,13 +261,17 @@ export function orderRanked<T extends { id: string; loc_lat: unknown; loc_lng: u
   const score = new Map(ranked.ids.map((r) => [r.id, r.score]));
   return found
     .map((t) => {
+      const fit = fitOf(t, ranked.u);
+      if (fit === "off") return null;
       let s = score.get(t.id) ?? 0;
+      // A close kind of work never outranks a real match.
+      if (fit === "near") s -= 10;
       if (near) {
         const km = distanceKm(near, { lat: t.loc_lat as number | null, lng: t.loc_lng as number | null });
         if (km === null || km > near.radius) return null;
         s += 0.05 * (1 - km / Math.max(near.radius, 0.1));
       }
-      return { t: { ...t, match_why: whyLine(t, ranked.u) }, s };
+      return { t: { ...t, match_why: fit === "near" ? nearLine(t, ranked.u) : whyLine(t, ranked.u) }, s };
     })
     .filter((x): x is { t: T & { match_why: string | null }; s: number } => x !== null)
     .sort((x, y) => y.s - x.s)
@@ -286,13 +292,13 @@ export function searchHintOps(rowsFor: RowsFor, viewer: (ctx: Ctx) => string | n
     const ranked = await rankedSearch(ctx.db as never, { kind, text, viewer: viewer(ctx), box: near ? nearBox(near, near.radius) : null, limit: 200 });
     if (!ranked || ranked.ids.length === 0) return 0;
     const list = await rowsFor(ctx, kind, ranked.ids.map((r) => r.id));
-    return near ? orderRanked(list, ranked, near).length : list.length;
+    return near ? orderRanked(list, ranked, near).length : relevantOnly(list, ranked.u).length;
   };
   /** How many remote posts (no pin) a search finds anywhere. */
   const remoteCount = async (ctx: Ctx, kind: "request" | "service", text: string): Promise<number> => {
     const ranked = await rankedSearch(ctx.db as never, { kind, text, viewer: viewer(ctx), limit: 200 });
     if (!ranked || ranked.ids.length === 0) return 0;
-    return (await rowsFor(ctx, kind, ranked.ids.map((r) => r.id))).filter((t) => t.loc_lat == null).length;
+    return relevantOnly(await rowsFor(ctx, kind, ranked.ids.map((r) => r.id)), ranked.u).filter((t) => t.loc_lat == null).length;
   };
   return {
     /**
@@ -301,6 +307,7 @@ export function searchHintOps(rowsFor: RowsFor, viewer: (ctx: Ctx) => string | n
      * `counts: false` skips the counts, for every keystroke.
      */
     searchSuggest: async (ctx, a) => {
+      await refreshCatalogSynonyms();
       const near = nearArgOf(a);
       const text = typeof a.q === "string" ? a.q.trim().slice(0, 200) : "";
       const kind = kindArg(a);
@@ -313,6 +320,7 @@ export function searchHintOps(rowsFor: RowsFor, viewer: (ctx: Ctx) => string | n
     },
     /** Next steps when a search finds nothing: how many within 25 km, how many remote, close kinds of work. */
     searchFallbacks: async (ctx, a) => {
+      await refreshCatalogSynonyms();
       const near = nearArgOf(a);
       const text = typeof a.q === "string" ? a.q.trim().slice(0, 200) : "";
       if (!text) return { wider: null, remote: 0, related: null };
