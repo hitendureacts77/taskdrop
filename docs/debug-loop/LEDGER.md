@@ -706,12 +706,12 @@ Report: `ROUND-9.md`. Pinned user `6ebb1954`, admin `35d5b5c`. Sentry not reacha
 - Seen first: 29 Nov round 9 (Supabase logs)
 
 ### B181 · `places-search` asks the auth service about every guest call first
-- Level: Low · Status: Confirmed · Area: area search (guests) · Repo: app · Class: Backend
+- Level: Low · Status: **Fixed (PR 657)**, not rechecked (live after the staging deploy) · Fix path: A · Area: area search (guests) · Repo: app · Class: Backend
 - Current: `supabase/functions/places-search/index.ts` calls `auth.getUser()` before it checks for the guest key; 308 refused `GET /auth/v1/user` (403 "missing sub claim") in 24 hours, one wasted round trip per guest search. Expected: recognise the guest key first, as `api` does
 - Seen first: 29 Nov round 9 (auth and edge logs)
 
 ### B182 · Two new database functions have no fixed `search_path`
-- Level: Low · Status: Confirmed · Area: database hygiene · Repo: app · Class: Backend · Needs: a migration (owner's yes)
+- Level: Low · Status: **Fixed (PR 657)**: migration 264 applied on staging, advisor warning gone · Fix path: A · Area: database hygiene · Repo: app · Class: Backend · Needs: a migration (owner's yes)
 - Current: advisor WARN `function_search_path_mutable` on `private.money_ledger_append_only` (195) and `private.chat_grace` (215); neither is `SECURITY DEFINER`. Expected: a fixed `search_path` like every other function
 - Seen first: 29 Nov round 9 (security advisor)
 
@@ -721,7 +721,7 @@ Report: `ROUND-9.md`. Pinned user `6ebb1954`, admin `35d5b5c`. Sentry not reacha
 - Seen first: 29 Nov round 9 (function logs)
 
 ### B184 · The production-release test fails on a Windows checkout
-- Level: Low · Status: Confirmed (both sweep runs) · Area: tests (release safety) · Repo: app · Class: test code
+- Level: Low · Status: **Fixed (PR 657)**: `npm run check` green on Windows · Fix path: A · Area: tests (release safety) · Repo: app · Class: test code
 - Current: `scripts/prod-safety.test.mjs:264` uses `(?:.*\n)*?`, which cannot cross `\r\n` lines, so `npm run check` is red on Windows (`core.autocrlf=true`); Linux CI passes. Expected: normalise `\r\n` before matching, so it passes on both
 - Seen first: 29 Nov round 9 sweep
 
