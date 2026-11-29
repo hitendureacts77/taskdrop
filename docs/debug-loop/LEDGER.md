@@ -692,7 +692,37 @@ Round 7's findings are kept in their own files under `docs/debug-loop/round-7/` 
 - **Medium, open:** W3-3 earnings clearing not shown, W3-5 no way to withdraw an offer, W3-6 the 5% fine named only after it happens, W3-10 sign-out is global, P1-3 the "+" covers Apply, P1-11 web links do not open the app.
 - **Low:** about 55 more; see the walk files. Level, steps and status are in each entry.
 
-**Round 8 (16 to 17 Nov): every bug written down, nothing fixed yet.** The owner asked for every functionality except payments to be checked and every bug noted. Findings live in `docs/debug-loop/round-8/` (S1 to S7 code, L1 to L4 live) and the counted list is `ROUND-8.md` (367 so far: 7 High, 90 Medium, 223 Low, 47 Info). They get B numbers from B180 after duplicates are removed; until then the helper ids (S2-2, L3-12 ...) are the ids. Fixing happens all at once, then one phone update.
+**Round 8 (16 to 17 Nov): every bug written down, nothing fixed yet.** The owner asked for every functionality except payments to be checked and every bug noted. Findings live in `docs/debug-loop/round-8/` (S1 to S7 code, L1 to L4 live) and the counted list is `ROUND-8.md` (367 so far: 7 High, 90 Medium, 223 Low, 47 Info). They get B numbers from B180 after duplicates are removed; until then the helper ids (S2-2, L3-12 ...) are the ids. Fixing happens all at once, then one phone update. **29 Nov:** round 9 used B180 to B184 (none of round 8 had been numbered yet), so round 8's real new bugs get numbers from **B185**.
+
+### Round 9 (29 Nov 2026): Pin, Collect, Sweep only, nothing fixed
+
+Report: `ROUND-9.md`. Pinned user `6ebb1954`, admin `35d5b5c`. Sentry not reachable this round; Supabase staging logs (24 hours) and both advisors read.
+
+### B180 · The staging database stalled twice on 29 Nov; an Android sign-in failed after 49.7 seconds
+- Level: Medium · Status: Confirmed (logs) · Area: backend, sign-in · Repo: app · Class: Backend · Rung: 2 (logs only, cause not found yet)
+- Current: 29 Nov 05:45-05:49 and 07:14-07:15 UTC: 16 Postgres statement timeouts, 4 auth 504 "context deadline exceeded", light `pg_stat_statements` reads taking 11-18 s, and an Android phone sign-in (`okhttp`) got `phone-auth` 500 after 49.7 s ("store code failed ... statement timeout"); Inngest then reported the pg_cron `job-watchdog` failed. Expected: sign-in works, or fails fast with a clear retry
+- Next: the Supabase dashboard's query-performance and health graphs for those minutes (free-plan compute, a lock, or a heavy test run)
+- Seen first: 29 Nov round 9 (Supabase logs)
+
+### B181 · `places-search` asks the auth service about every guest call first
+- Level: Low · Status: Confirmed · Area: area search (guests) · Repo: app · Class: Backend
+- Current: `supabase/functions/places-search/index.ts` calls `auth.getUser()` before it checks for the guest key; 308 refused `GET /auth/v1/user` (403 "missing sub claim") in 24 hours, one wasted round trip per guest search. Expected: recognise the guest key first, as `api` does
+- Seen first: 29 Nov round 9 (auth and edge logs)
+
+### B182 · Two new database functions have no fixed `search_path`
+- Level: Low · Status: Confirmed · Area: database hygiene · Repo: app · Class: Backend · Needs: a migration (owner's yes)
+- Current: advisor WARN `function_search_path_mutable` on `private.money_ledger_append_only` (195) and `private.chat_grace` (215); neither is `SECURITY DEFINER`. Expected: a fixed `search_path` like every other function
+- Seen first: 29 Nov round 9 (security advisor)
+
+### B183 · Smart search depends on Supabase's built-in `gte-small` model, which Supabase says may be removed
+- Level: Low · Status: Confirmed · Area: search, own skills · Repo: app · Class: Backend
+- Current: 92 `api` warnings a day, "Built-in ONNX inference is being considered for deprecation"; `api/search.ts` would quietly drop the meaning match if it goes. Expected: an outside embeddings plan, or the risk accepted in the plan
+- Seen first: 29 Nov round 9 (function logs)
+
+### B184 · The production-release test fails on a Windows checkout
+- Level: Low · Status: Confirmed (both sweep runs) · Area: tests (release safety) · Repo: app · Class: test code
+- Current: `scripts/prod-safety.test.mjs:264` uses `(?:.*\n)*?`, which cannot cross `\r\n` lines, so `npm run check` is red on Windows (`core.autocrlf=true`); Linux CI passes. Expected: normalise `\r\n` before matching, so it passes on both
+- Seen first: 29 Nov round 9 sweep
 
 ### Android explorer findings: to be added (B141 onward)
 
