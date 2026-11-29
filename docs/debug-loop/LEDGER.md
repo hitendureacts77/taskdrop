@@ -700,9 +700,11 @@ Round 7's findings are kept in their own files under `docs/debug-loop/round-7/` 
 Report: `ROUND-9.md`. Pinned user `6ebb1954`, admin `35d5b5c`. Sentry not reachable this round; Supabase staging logs (24 hours) and both advisors read.
 
 ### B180 · The staging database stalled twice on 29 Nov; an Android sign-in failed after 49.7 seconds
-- Level: Medium · Status: Confirmed (logs) · Area: backend, sign-in · Repo: app · Class: Backend · Rung: 2 (logs only, cause not found yet)
+- Level: Medium · Status: **Fixed 29 Nov (migration 265, staging)** · Area: backend, sign-in · Repo: app · Class: Backend · Rung: 3 (cause proven, measured)
 - Current: 29 Nov 05:45-05:49 and 07:14-07:15 UTC: 16 Postgres statement timeouts, 4 auth 504 "context deadline exceeded", light `pg_stat_statements` reads taking 11-18 s, and an Android phone sign-in (`okhttp`) got `phone-auth` 500 after 49.7 s ("store code failed ... statement timeout"); Inngest then reported the pg_cron `job-watchdog` failed. Expected: sign-in works, or fails fast with a clear retry
-- Next: the Supabase dashboard's query-performance and health graphs for those minutes (free-plan compute, a lock, or a heavy test run)
+- Cause: both stalls came while the admin v2 harness clicked through the panel as five staff (edge requests rose from about 50 to 1,000-1,700 a minute; 6,070 `GET /auth/v1/user` from the admin middleware in 10 minutes). The panel's badge counts hit `tasks`, `payouts` and `admin_alerts`, whose RLS policies called `private.is_admin()` bare, so it ran once per row (each run reads `user_roles`, two settings and `auth.sessions`). Top query by total time in `pg_stat_statements`: the `HEAD /tasks?status=eq.…` count, 8,659 calls, 562 ms mean, 4,871 s total, on about 1,550 rows. The small free-plan CPU saturated, so even one-row inserts (`auth_codes`) and trivial SQL functions "during startup" timed out. No lock chain (one 2.8 s `api_rate` row wait) and no slow cron job (the cron jobs were victims, not the cause).
+- Fix: migration 265 wraps every bare `private.is_admin()` / `private.is_money_blind()` in a public policy (73 policies) as `(select ...)`, so it runs once per query. Measured as an admin on staging: counting all tasks went from 270 ms to 22 ms, same rows. Test `supabase/tests/rls_admin_check_once.test.sql` blocks new bare calls.
+- Left open: the admin repo's Next.js middleware calls `auth.getUser()` on every request (about 10 a second under the harness); checking the token locally (`getClaims`) or narrowing the middleware matcher would cut most of that auth load. It is still the free plan: a heavy parallel e2e run can saturate it again, so run the harness with one or two staff at a time on staging.
 - Seen first: 29 Nov round 9 (Supabase logs)
 
 ### B181 · `places-search` asks the auth service about every guest call first
@@ -716,8 +718,9 @@ Report: `ROUND-9.md`. Pinned user `6ebb1954`, admin `35d5b5c`. Sentry not reacha
 - Seen first: 29 Nov round 9 (security advisor)
 
 ### B183 · Smart search depends on Supabase's built-in `gte-small` model, which Supabase says may be removed
-- Level: Low · Status: Confirmed · Area: search, own skills · Repo: app · Class: Backend
+- Level: Low · Status: **Assessed 29 Nov, waiting for your call** (no change made) · Area: search, own skills · Repo: app · Class: Backend
 - Current: 92 `api` warnings a day, "Built-in ONNX inference is being considered for deprecation"; `api/search.ts` would quietly drop the meaning match if it goes. Expected: an outside embeddings plan, or the risk accepted in the plan
+- Recommendation: keep gte-small for now (it is a log warning only; the Supabase docs page "Running AI Models" still lists `gte-small` with no removal date). If it goes, run the same `Supabase/gte-small` weights through Transformers.js inside the Edge Function: same 384 numbers, so no re-embedding and no new bill, about half a day (two call sites: `api/search.ts`, `_shared/meaning.ts`); cost is a slower cold start and more function memory. An outside API (for example OpenAI `text-embedding-3-small` at 384 dimensions, about $0.02 per million tokens, pennies a month at our size) needs a new key, a re-embed of every post and catalog term and a re-tune of the 0.90 threshold (migration 263): about 1-2 days. Details in ROUND-9.md.
 - Seen first: 29 Nov round 9 (function logs)
 
 ### B184 · The production-release test fails on a Windows checkout
