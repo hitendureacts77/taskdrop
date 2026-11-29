@@ -6598,6 +6598,29 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
 </tbody>
 </table></div>
 <hr>
+<h2 id="tools-to-study" class="open-sec">Tools to study</h2>
+<p>Your learning list: the tech stack and tools worth studying to grow your own knowledge as the owner. Studying is not a task and does not count toward your progress. A new tool moves into a Step only when you decide to use it.</p>
+<h3 id="the-stack-taskdrop-runs-on-know-these-first">The stack TaskDrop runs on (know these first)</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>Tool</th><th>What it does for TaskDrop</th><th>What to learn</th></tr></thead>
+<tbody>
+<tr><td><a href="https://supabase.com/docs" target="_blank" rel="noopener">Supabase</a></td><td>Database, sign-in, files and server functions</td><td>Tables and row rules (RLS), the dashboard, backups, logs</td></tr>
+<tr><td><a href="https://docs.expo.dev" target="_blank" rel="noopener">Expo</a> and React Native</td><td>One app for Android, iPhone and web</td><td>How OTA updates and EAS builds work, and when each is needed</td></tr>
+<tr><td><a href="https://vercel.com/docs" target="_blank" rel="noopener">Vercel</a></td><td>Hosts the website and admin</td><td>Deploys, previews, domains, the free-plan build limit</td></tr>
+<tr><td><a href="https://razorpay.com/docs" target="_blank" rel="noopener">Razorpay</a></td><td>Takes payments and pays workers (Plan B)</td><td>Route, held money, refunds, test mode vs live mode</td></tr>
+<tr><td><a href="https://www.inngest.com/docs" target="_blank" rel="noopener">Inngest</a></td><td>Background jobs that call outside services</td><td>Events, retries, the run history, plan limits</td></tr>
+<tr><td><a href="https://docs.sentry.io" target="_blank" rel="noopener">Sentry</a> and <a href="https://posthog.com/docs" target="_blank" rel="noopener">PostHog</a></td><td>Crash reports and product numbers</td><td>Reading an error, funnels and drop-off</td></tr>
+<tr><td><a href="https://docs.github.com" target="_blank" rel="noopener">GitHub</a></td><td>Code, pull requests, the release workflow</td><td>Pull requests, checks, Actions</td></tr>
+</tbody>
+</table></div>
+<h3 id="tools-to-study-for-later">Tools to study for later</h3>
+<div class="tablewrap"><table>
+<thead><tr><th>Tool</th><th>What it is</th><th>Why study it</th><th>Fit for TaskDrop today</th></tr></thead>
+<tbody>
+<tr><td><a href="https://polar.sh" target="_blank" rel="noopener">Polar.sh</a> (added 29 Nov)</td><td>Open-source billing platform for software makers. It acts as the merchant of record: it sells on your behalf and handles worldwide sales tax, fraud and refunds. Covers one-time sales, subscriptions, credits and usage-based billing, with SDKs and a CLI</td><td>A model for any future paid plan sold to people (for example a helper Pro plan) without running tax and billing yourself; a good example of clean checkout and billing pages</td><td>Not a replacement for Razorpay. Polar sells digital products and subscriptions; it does not hold a poster's money and pay a local worker. Plan B money flow stays Razorpay only</td></tr>
+</tbody>
+</table></div>
+<hr>
 <h2 id="skipped-on-purpose-so-you-never-have-to-think-about-them" class="open-sec">Skipped on purpose (so you never have to think about them)</h2>
 <div class="tablewrap"><table>
 <thead><tr><th>Idea</th><th>Why not</th></tr></thead>
@@ -6655,6 +6678,7 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
 <hr>
 <h2 id="changelog">Changelog</h2>
 <ul>
+<li><strong>2026-11-29 (Tools to study page · Done 29 Nov):</strong> you asked for a new "Tools to study" page in the plan: the tech stack and tools to study to grow your own knowledge. It sits under "Know your setup" in the side menu: first the stack TaskDrop runs on (Supabase, Expo, Vercel, Razorpay, Inngest, Sentry and PostHog, GitHub) with what to learn in each, then tools for later, starting with Polar.sh (what it is, why it is worth a look, and why it does not replace Razorpay). Plan only: nothing in the app changed.</li>
 <li><strong>2026-11-29 (admin v2: all 12 test bugs fixed, task 1.22):</strong> B10 and B11 fixed (user PR 653, migration 257) and B12, the payout page layout, fixed (admin PR 98), so all 12 bugs from the two test passes are fixed. Admin PRs 95–99 and user PRs 646, 647, 653 are merged; admin.taskdrop.in and taskdrop.in are rebuilt once Vercel's 100-builds-a-day free limit resets. Waiting for your look at admin.taskdrop.in, then "release admin to production".</li>
 <li><strong>2026-11-29 (admin v2 tested on staging, task 1.22 · Done 29 Nov):</strong> v2 is on for the staging admin only (<code>NEXT_PUBLIC_ADMIN_V2</code> on the staging Vercel project; admin.taskdrop.in serves it; production unchanged). Full admin ↔ customer test with five test staff sign-ins and fake seed people: pass 1 94 PASS / 6 FAIL / 3 BLOCKED (admin PR 94) found B1–B9, all fixed (user PRs 646, 647, migration 256; admin PR 95); pass 2 100 PASS / 6 FAIL / 0 BLOCKED (admin PR 97): refund, retry of a stuck payment move and stop promotion now tested with Razorpay test payments. New: B10 (staff refund not shown to the poster), B11 (stopping a promotion gives nothing back though it says so; your decision), B12 (payout page layout). Report: admin repo <code>docs/admin-redesign/08-test-report.md</code>. Waiting for your look at admin.taskdrop.in, then "release admin to production".</li>
 <li><strong>2026-11-29 (November snapshot of the plan page · Done 29 Nov):</strong> you asked for a frozen copy of the plan page as it stood today. <code>docs/november_snapshotof_ultimeplan.html</code> is an exact copy of <code>docs/ULTIMATE_PLAN.html</code> taken before this line was added. Plan only: nothing in the app, database or settings changed.</li>
