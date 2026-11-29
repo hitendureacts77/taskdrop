@@ -61,11 +61,13 @@ Deno.serve(guarded("places-search", async (req: Request) => {
     global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
     auth: { persistSession: false },
   });
+  // Guest mode (B100): exactly the project's public key with nobody behind it, recognised as the api does.
+  const sentJwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const jwt = sentJwt || (req.headers.get("apikey") === anonKey ? anonKey : "");
+  // The public key alone names nobody, so do not ask the auth service about it first (B181: one refused call per guest search).
+  if (jwt && jwt === anonKey) return await handleGuest(req, url);
   const { data: who } = await asCaller.auth.getUser();
   if (!who?.user) {
-    // Guest mode (B100): exactly the project's public key with nobody behind it, recognised as the api does.
-    const sentJwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-    const jwt = sentJwt || (req.headers.get("apikey") === anonKey ? anonKey : "");
     const claims = jwt ? await asCaller.auth.getClaims(jwt).catch(() => null) : null;
     if (jwt && isGuestToken(jwt, anonKey, claims)) return await handleGuest(req, url);
     return json({ error: "Sign in first" }, 401);

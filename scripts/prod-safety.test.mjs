@@ -243,7 +243,8 @@ test('the alarm sends one fatal event naming codes only, grouped by the set of c
 // ------------------------------------------------------------- workflows --
 
 
-const wf = (name) => readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8');
+// \r\n turned into \n first: a Windows checkout (core.autocrlf=true) has \r\n endings and `.` never crosses \r (B184).
+const wf = (name) => readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 test('the production deploy waits for the approval environment, runs from redesigned-2.0 only, and passes every function secret', () => {
   const y = wf('production-database.yml');

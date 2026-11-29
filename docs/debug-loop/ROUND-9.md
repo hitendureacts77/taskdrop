@@ -71,12 +71,12 @@ Worktrees `C:\complete taskdrop\wt-r9-user` (branch `docs/debug-round-9`) and `w
 - Cause: not known yet. Candidates to check first: the free-plan compute running out while the admin v2 harness and other sessions ran heavy tests, a long lock, or a slow job. Next step is rung 2 on the Supabase dashboard (query performance and the database health graphs for those minutes).
 
 ### B181 · `places-search` asks the auth service about every guest call first
-- Level: Low · Area: area search (guests) · Repo: app · Class: Backend
+- Level: Low · **Fixed (PR 657)**, not rechecked · Area: area search (guests) · Repo: app · Class: Backend
 - Steps / Proof: Supabase auth logs show 308 `GET /auth/v1/user` answered 403 "invalid claim: missing sub claim" in 24 hours, all from the Edge Runtime. `supabase/functions/places-search/index.ts` calls `asCaller.auth.getUser()` before it checks for the guest key, so every guest area search makes one wasted round trip to the auth service (refused) before the guest path runs.
 - Current: guest area search is slower than it needs to be and fills the auth log with refusals. Expected: recognise the guest key first (as `api` does) and ask the auth service only for a real signed-in token.
 
 ### B182 · Two new database functions have no fixed `search_path`
-- Level: Low · Area: database hygiene · Repo: app · Class: Backend
+- Level: Low · **Fixed (PR 657)**, migration 264 on staging, advisor clean · Area: database hygiene · Repo: app · Class: Backend
 - Steps / Proof: security advisor WARN `function_search_path_mutable` for `private.money_ledger_append_only` (migration 195) and `private.chat_grace` (migration 215). Every other function sets its `search_path`.
 - Current: the two functions resolve names through the caller's `search_path`. Neither is `SECURITY DEFINER`, so the risk is small, but it breaks the project's own rule. Expected: `set search_path = ''` (or `public, pg_temp`) like the rest. Needs a migration (owner's yes).
 
@@ -86,7 +86,7 @@ Worktrees `C:\complete taskdrop\wt-r9-user` (branch `docs/debug-round-9`) and `w
 - Current: works today. If Supabase removes it, the code falls back to no meaning fingerprints (`session = null`), so search would quietly lose its meaning match. Expected: a plan for an outside embeddings service, or an accepted risk written in the plan.
 
 ### B184 · The production-release test fails on a Windows checkout
-- Level: Low · Area: tests (release safety) · Repo: app · Class: test code
+- Level: Low · **Fixed (PR 657)** · Area: tests (release safety) · Repo: app · Class: test code
 - Steps / Proof: `npm run check` on Windows (`core.autocrlf=true`): `scripts/prod-safety.test.mjs:264`, "production moves as one release ...", fails both runs. The regex `database:\r?\n(?:.*\n)*?    needs: guard` cannot step over lines that end in `\r\n`, because `.` does not match `\r`.
 - Current: `npm run check` is red on the owner's Windows machine and in every local worktree, so a real failure can hide behind it. GitHub CI (Linux, `\n` endings) passes. Expected: the test reads the file with `\r\n` turned into `\n` first (or uses `[^\n]*\n`), so it passes on both.
 
