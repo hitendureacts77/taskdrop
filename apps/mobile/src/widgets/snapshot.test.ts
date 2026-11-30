@@ -6,10 +6,23 @@ import {
   buildEarn,
   buildHire,
   distanceText,
+  earnMediumSub,
   earnRowSub,
-  earnSubLine,
+  earnSmallSub,
+  BIG_MAX,
+  BIG_MIN,
+  BIG_SPACING_EM,
+  MEDIUM_LEFT_WIDTH,
+  SMALL_TEXT_WIDTH,
+  WIDGET_ROWS,
+  WIDGET_TASK_LIMIT,
+  fitSize,
   isStale,
-  offersWord,
+  lowestText,
+  offerSub,
+  offersCount,
+  offersText,
+  textWidth,
   parseSnapshot,
   parseWidgetLink,
   pickHireTask,
@@ -52,7 +65,7 @@ test('names shorten to first name and last initial', () => {
   assert.equal(shortName('Ravi 123'), 'Ravi');
 });
 
-test('earn total, count and urgent-first rows', () => {
+test('earn top pay, nearest, count and urgent-first rows', () => {
   const s = buildEarn(AREA, [
     { id: 'a', title: 'Stand in a queue', benchmark_minor: 25000, km: 0.3, flag: 'none' },
     { id: 'b', title: 'Help move a sofa', benchmark_minor: 60000, km: 1.1, flag: null },
@@ -63,16 +76,35 @@ test('earn total, count and urgent-first rows', () => {
   if (s.state !== 'ok') return;
   assert.equal(s.count, 4);
   assert.equal(s.urgentCount, 1);
-  assert.equal(s.totalMinor, 150000);
-  assert.deepEqual(s.rows.map((r) => r.id), ['c', 'a', 'b']);
+  assert.equal(s.capped, false);
+  assert.equal(s.top.id, 'b');
+  assert.equal(s.top.priceMinor, 60000);
+  assert.equal(s.nearestKm, 0.3);
+  assert.deepEqual(s.rows.map((r) => r.id), ['c', 'a']);
   assert.equal(earnRowSub(s.rows[0]!), 'Now · 800 m');
   assert.equal(earnRowSub(s.rows[1]!), '300 m');
-  assert.deepEqual(earnSubLine(s), { lead: '4 tasks · ', urgent: '1 urgent' });
+  assert.equal(earnSmallSub(s), '4 tasks nearby');
+  assert.equal(earnMediumSub(s), '4 tasks within 5 km');
 });
 
-test('earn sub-line without urgent shows the reach', () => {
-  assert.deepEqual(earnSubLine({ count: 6, urgentCount: 0, radiusKm: 5 }), { lead: '6 tasks · 5 km', urgent: null });
-  assert.deepEqual(earnSubLine({ count: 1, urgentCount: 0, radiusKm: 5 }), { lead: '1 task · 5 km', urgent: null });
+test('earn top pay: nearest of equal prices; no distances', () => {
+  const s = buildEarn(AREA, [
+    { id: 'a', title: 'A', benchmark_minor: 50000, km: 2 },
+    { id: 'b', title: 'B', benchmark_minor: 50000, km: 0.5 },
+  ]);
+  assert.equal(s.state === 'ok' && s.top.id, 'b');
+  const n = buildEarn(AREA, [{ id: 'a', title: 'A', benchmark_minor: 500 }]);
+  assert.equal(n.state === 'ok' && earnSmallSub(n), '1 task nearby');
+});
+
+test('earn count is honest: 50+ when the read hit its cap', () => {
+  const many = Array.from({ length: WIDGET_TASK_LIMIT }, (_, i) => ({ id: `t${i}`, title: `T${i}`, benchmark_minor: 100, km: i / 10 }));
+  const s = buildEarn(AREA, many);
+  assert.equal(s.state === 'ok' && s.capped, true);
+  if (s.state !== 'ok') return;
+  assert.equal(earnSmallSub(s), '50+ tasks nearby');
+  assert.equal(earnMediumSub(s), '50+ tasks within 5 km');
+  assert.equal(buildEarn(AREA, many.slice(1)).state === 'ok' && (buildEarn(AREA, many.slice(1)) as { capped: boolean }).capped, false);
 });
 
 test('earn empty states', () => {
@@ -103,14 +135,38 @@ test('hire offers cheapest first, best marked, three rows, short names', () => {
   assert.equal(s.state, 'ok');
   if (s.state !== 'ok') return;
   assert.equal(s.count, 4);
-  assert.equal(s.bestMinor, 30000);
+  assert.equal(s.lowestMinor, 30000);
+  assert.equal(WIDGET_ROWS, 2);
   assert.deepEqual(s.offers, [
-    { name: 'Ravi K.', priceMinor: 30000, best: true },
-    { name: 'Sana M.', priceMinor: 32000, best: false },
-    { name: 'Arun P.', priceMinor: 35000, best: false },
+    { name: 'Ravi K.', priceMinor: 30000, gapMinor: 0, best: true },
+    { name: 'Sana M.', priceMinor: 32000, gapMinor: 2000, best: false },
   ]);
-  assert.equal(offersWord(1), 'offer received');
-  assert.equal(offersWord(3), 'offers received');
+  assert.equal(offerSub(s.offers[0]!), 'Lowest price');
+  assert.equal(offerSub(s.offers[1]!), '₹20 more');
+  assert.equal(offerSub({ name: 'X', priceMinor: 30000, gapMinor: 0, best: false }), 'Same price');
+  assert.equal(lowestText(s.lowestMinor), 'Lowest offer ₹300');
+});
+
+test('offer count words: 1 offer, 3 offers', () => {
+  assert.deepEqual(offersCount(1), { num: '1', word: 'offer' });
+  assert.deepEqual(offersCount(3), { num: '3', word: 'offers' });
+  assert.equal(offersText(1), '1 offer');
+  assert.equal(offersText(3), '3 offers');
+});
+
+test('big figure size comes from the text length and always fits', () => {
+  const size = (t: string, w = SMALL_TEXT_WIDTH) => fitSize(t, w, BIG_MAX, BIG_MIN, BIG_SPACING_EM);
+  assert.equal(size('3'), BIG_MAX);
+  assert.ok(size('₹4,750') <= BIG_MAX);
+  assert.ok(size('₹76,430') < size('₹4,750'));
+  assert.ok(size('₹12,34,567') < size('₹76,430'));
+  for (const t of ['₹0', '₹950', '₹4,750', '₹76,430', '₹1,23,456', '₹12,34,567']) {
+    for (const w of [SMALL_TEXT_WIDTH, MEDIUM_LEFT_WIDTH]) {
+      const fs = size(t, w);
+      assert.ok(fs >= BIG_MIN);
+      assert.ok(textWidth(t, fs, BIG_SPACING_EM) <= w, `${t} at ${fs} fits ${w}`);
+    }
+  }
 });
 
 test('hire empty states', () => {
@@ -123,6 +179,8 @@ test('stored snapshot read back safely', () => {
   assert.equal(parseSnapshot(null), null);
   assert.equal(parseSnapshot('not json'), null);
   assert.equal(parseSnapshot(JSON.stringify({ v: 2 })), null);
+  // An older stored shape is thrown away, not misread.
+  assert.equal(parseSnapshot(JSON.stringify({ ...SIGNED_OUT, v: 1 })), null);
   assert.deepEqual(parseSnapshot(JSON.stringify(SIGNED_OUT)), SIGNED_OUT);
   assert.equal(isStale(null), true);
   assert.equal(isStale({ ...SIGNED_OUT, at: 1000 }, 1000 + WIDGET_STALE_MS - 1), false);
