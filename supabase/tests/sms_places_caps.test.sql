@@ -44,8 +44,8 @@ declare
   n integer;
   i integer;
 begin
-  delete from public.sms_daily where day = private.sms_today();
-  delete from private.sms_phone_daily;
+  delete from private.day_counts where name in ('sms_sent', 'sms_verified', 'sms_refused') and day = private.sms_today();
+  delete from private.day_counts where name = 'sms_phone';
   delete from public.admin_alerts where kind in ('sms_cap_80', 'sms_cap_reached', 'sms_new_number_cap');
   update public.settings set value = '500'::jsonb where key = 'sms_daily_cap';
   update public.settings set value = '3'::jsonb where key = 'sms_phone_daily_cap';
@@ -60,11 +60,11 @@ begin
   if r <> 'phone_cap' then raise exception 'FAIL: the cap on one number did not apply to a number with no account (%)', r; end if;
 
   -- Nothing was counted for the refusals; another number is untouched.
-  select sent into n from private.sms_phone_daily where day = private.sms_today() and phone_key = a;
+  select private.day_count('sms_phone', private.sms_today(), a) into n;
   if n <> 3 then raise exception 'FAIL: refused codes changed the number''s count to %', n; end if;
-  select sent into n from public.sms_daily where day = private.sms_today();
+  select private.day_count('sms_sent', private.sms_today()) into n;
   if n <> 3 then raise exception 'FAIL: the day''s sent count should be 3 (real sends only), found %', n; end if;
-  select refused into n from public.sms_daily where day = private.sms_today();
+  select private.day_count('sms_refused', private.sms_today()) into n;
   if n <> 2 then raise exception 'FAIL: expected 2 refused, found %', n; end if;
   if public.take_sms_send(b, true) <> 'ok' then raise exception 'FAIL: another number was held back by the first number''s cap'; end if;
 end;
@@ -78,8 +78,8 @@ declare
   i        integer;
   k        text;
 begin
-  delete from public.sms_daily where day = private.sms_today();
-  delete from private.sms_phone_daily;
+  delete from private.day_counts where name in ('sms_sent', 'sms_verified', 'sms_refused') and day = private.sms_today();
+  delete from private.day_counts where name = 'sms_phone';
   delete from public.admin_alerts where kind in ('sms_cap_80', 'sms_cap_reached', 'sms_new_number_cap');
   update public.settings set value = '10'::jsonb where key = 'sms_daily_cap';
   update public.settings set value = '0.2'::jsonb where key = 'sms_account_reserve_pct';
@@ -93,7 +93,7 @@ begin
   k := pg_temp.hkey('new9');
   r := public.take_sms_send(k, false);
   if r <> 'day_cap' then raise exception 'FAIL: the 9th new number got a code (%) although 2 of 10 are held for accounts', r; end if;
-  select sent into n from private.sms_phone_daily where day = private.sms_today() and phone_key = k;
+  select private.day_count('sms_phone', private.sms_today(), k) into n;
   if coalesce(n, 0) <> 0 then raise exception 'FAIL: a refused new number was counted (%)', n; end if;
   select count(*) into n from public.admin_alerts where kind = 'sms_new_number_cap';
   if n <> 1 then raise exception 'FAIL: expected one new-number alert, found %', n; end if;
@@ -110,7 +110,7 @@ begin
   if public.take_sms_send(pg_temp.hkey('acct2'), true) <> 'ok' then raise exception 'FAIL: account number 2 refused'; end if;
   r := public.take_sms_send(pg_temp.hkey('acct3'), true);
   if r <> 'day_cap' then raise exception 'FAIL: the day''s total of 10 was passed (%)', r; end if;
-  select sent into n from public.sms_daily where day = private.sms_today();
+  select private.day_count('sms_sent', private.sms_today()) into n;
   if n <> 10 then raise exception 'FAIL: the day''s total should stop at 10, found %', n; end if;
   select count(*) into n from public.admin_alerts where kind = 'sms_cap_reached';
   if n <> 1 then raise exception 'FAIL: expected one cap-reached alert, found %', n; end if;
@@ -118,14 +118,14 @@ begin
   if n <> 1 then raise exception 'FAIL: expected one 80%% alert, found %', n; end if;
 
   -- A reserve of 0 gives everyone the whole allowance; 0.9 is the most that can be held back.
-  delete from public.sms_daily where day = private.sms_today();
-  delete from private.sms_phone_daily;
+  delete from private.day_counts where name in ('sms_sent', 'sms_verified', 'sms_refused') and day = private.sms_today();
+  delete from private.day_counts where name = 'sms_phone';
   update public.settings set value = '0'::jsonb where key = 'sms_account_reserve_pct';
   for i in 1..10 loop
     if public.take_sms_send(pg_temp.hkey('z' || i), false) <> 'ok' then raise exception 'FAIL: a reserve of 0 held a send back'; end if;
   end loop;
-  delete from public.sms_daily where day = private.sms_today();
-  delete from private.sms_phone_daily;
+  delete from private.day_counts where name in ('sms_sent', 'sms_verified', 'sms_refused') and day = private.sms_today();
+  delete from private.day_counts where name = 'sms_phone';
   update public.settings set value = '5'::jsonb where key = 'sms_account_reserve_pct';
   if public.take_sms_send(pg_temp.hkey('y1'), false) <> 'ok' then raise exception 'FAIL: a silly reserve closed the door for good'; end if;
   update public.settings set value = '0.2'::jsonb where key = 'sms_account_reserve_pct';
@@ -139,21 +139,21 @@ declare
   n integer;
   d integer;
 begin
-  delete from public.sms_daily where day = private.sms_today();
-  delete from private.sms_phone_daily;
+  delete from private.day_counts where name in ('sms_sent', 'sms_verified', 'sms_refused') and day = private.sms_today();
+  delete from private.day_counts where name = 'sms_phone';
   update public.settings set value = '500'::jsonb where key = 'sms_daily_cap';
 
   perform public.take_sms_send(k, true);
   perform public.take_sms_send(k, true);
   perform public.release_sms_send(k);
-  select sent into n from private.sms_phone_daily where day = private.sms_today() and phone_key = k;
-  select sent into d from public.sms_daily where day = private.sms_today();
+  select private.day_count('sms_phone', private.sms_today(), k) into n;
+  select private.day_count('sms_sent', private.sms_today()) into d;
   if n <> 1 or d <> 1 then raise exception 'FAIL: release should leave 1 and 1, found % and %', n, d; end if;
 
   perform public.release_sms_send(k);
   perform public.release_sms_send(k);   -- nothing left to take back
-  select sent into n from private.sms_phone_daily where day = private.sms_today() and phone_key = k;
-  select sent into d from public.sms_daily where day = private.sms_today();
+  select private.day_count('sms_phone', private.sms_today(), k) into n;
+  select private.day_count('sms_sent', private.sms_today()) into d;
   if n <> 0 or d <> 0 then raise exception 'FAIL: release went below zero or missed (% and %)', n, d; end if;
 end;
 $$;
@@ -184,7 +184,7 @@ begin
   exception when sqlstate '22023' then
     null;
   end;
-  select count(*) into n from private.sms_phone_daily where phone_key !~ '^[0-9a-f]{64}$';
+  select count(*) into n from private.day_counts where name = 'sms_phone' and key !~ '^[0-9a-f]{64}$';
   if n <> 0 then raise exception 'FAIL: a key that is not a hash was stored'; end if;
 end;
 $$;
@@ -196,8 +196,8 @@ declare
   r text;
   k text := pg_temp.hkey('settings');
 begin
-  delete from public.sms_daily where day = private.sms_today();
-  delete from private.sms_phone_daily;
+  delete from private.day_counts where name in ('sms_sent', 'sms_verified', 'sms_refused') and day = private.sms_today();
+  delete from private.day_counts where name = 'sms_phone';
 
   -- Not a number: the default (10 a number) applies, so a bad edit cannot switch the limit off or to zero.
   update public.settings set value = '"lots"'::jsonb where key = 'sms_phone_daily_cap';
@@ -207,7 +207,7 @@ begin
   if public.take_sms_send(k, true) <> 'phone_cap' then raise exception 'FAIL: the default of 10 a number was not enforced'; end if;
 
   -- Missing row: same default.
-  delete from private.sms_phone_daily;
+  delete from private.day_counts where name = 'sms_phone';
   delete from public.settings where key = 'sms_phone_daily_cap';
   for i in 1..10 loop
     if public.take_sms_send(k, true) <> 'ok' then raise exception 'FAIL: a missing setting refused code %', i; end if;
@@ -215,7 +215,7 @@ begin
   if public.take_sms_send(k, true) <> 'phone_cap' then raise exception 'FAIL: a missing setting did not fall back to 10'; end if;
 
   -- Zero or negative never closes the door entirely: at least one a day.
-  delete from private.sms_phone_daily;
+  delete from private.day_counts where name = 'sms_phone';
   insert into public.settings (key, value) values ('sms_phone_daily_cap', '0'::jsonb)
     on conflict (key) do update set value = '0'::jsonb;
   if public.take_sms_send(k, true) <> 'ok' then raise exception 'FAIL: a cap of 0 refused the first code'; end if;
@@ -240,8 +240,8 @@ declare
   n  integer;
   i  integer;
 begin
-  delete from private.places_daily;
-  delete from private.places_user_daily;
+  delete from private.day_counts where name = 'places_total';
+  delete from private.day_counts where name = 'places_user';
   delete from public.admin_alerts where kind = 'places_cap_reached';
   update public.settings set value = '3'::jsonb where key = 'places_user_daily_cap';
   update public.settings set value = '5'::jsonb where key = 'places_daily_cap';
@@ -252,9 +252,9 @@ begin
   end loop;
   r := public.take_places_daily(u1);
   if r <> 'user_cap' then raise exception 'FAIL: the 4th search for one person was not refused (%)', r; end if;
-  select calls into n from private.places_daily where day = private.sms_today();
+  select private.day_count('places_total', private.sms_today()) into n;
   if n <> 3 then raise exception 'FAIL: a person''s refused search used the total (%)', n; end if;
-  select calls into n from private.places_user_daily where day = private.sms_today() and user_id = u1;
+  select private.day_count('places_user', private.sms_today(), u1::text) into n;
   if n <> 3 then raise exception 'FAIL: a refused search changed the person''s count to %', n; end if;
 
   -- Another person has their own allowance, up to the day's total of 5.
@@ -264,9 +264,9 @@ begin
   end loop;
   r := public.take_places_daily(u2);
   if r <> 'total_cap' then raise exception 'FAIL: the day''s total of 5 was passed (%)', r; end if;
-  select calls into n from private.places_daily where day = private.sms_today();
+  select private.day_count('places_total', private.sms_today()) into n;
   if n <> 5 then raise exception 'FAIL: the day''s total should stop at 5, found %', n; end if;
-  select calls into n from private.places_user_daily where day = private.sms_today() and user_id = u2;
+  select private.day_count('places_user', private.sms_today(), u2::text) into n;
   if n <> 2 then raise exception 'FAIL: a search refused for the total kept the person''s count at %, expected 2', n; end if;
 
   perform public.take_places_daily(u2);
@@ -303,7 +303,7 @@ begin
       raise exception 'FAIL: the service role cannot call %', f;
     end if;
   end loop;
-  foreach t in array array['private.sms_phone_daily', 'private.places_daily', 'private.places_user_daily'] loop
+  foreach t in array array['private.day_counts'] loop
     if has_table_privilege('anon', t, 'select') or has_table_privilege('authenticated', t, 'select') then
       raise exception 'FAIL: % is readable by the app''s roles', t;
     end if;

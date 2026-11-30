@@ -21,7 +21,7 @@ declare
   i    integer;
   n    integer;
 begin
-  delete from public.sms_daily where day = private.sms_today();
+  delete from private.day_counts where name in ('sms_sent', 'sms_verified', 'sms_refused') and day = private.sms_today();
   delete from public.admin_alerts where kind in ('sms_cap_80', 'sms_cap_reached', 'sms_pumping');
   update public.settings set value = '10'::jsonb where key = 'sms_daily_cap';
 
@@ -45,9 +45,9 @@ begin
 
   select count(*) into n from public.admin_alerts where kind = 'sms_cap_reached';
   if n <> 1 then raise exception 'FAIL: expected one cap-reached alert for four refused requests, found %', n; end if;
-  select sent into n from public.sms_daily where day = private.sms_today();
+  select private.day_count('sms_sent', private.sms_today()) into n;
   if n <> 10 then raise exception 'FAIL: refused requests changed the sent count to %', n; end if;
-  select refused into n from public.sms_daily where day = private.sms_today();
+  select private.day_count('sms_refused', private.sms_today()) into n;
   if n <> 4 then raise exception 'FAIL: expected 4 refused, found %', n; end if;
 end;
 $$;
@@ -64,7 +64,7 @@ begin
   end if;
 
   -- Not a number: the safe default of 500 applies, so a bad edit cannot switch the limit off or to zero.
-  delete from public.sms_daily where day = private.sms_today();
+  delete from private.day_counts where name in ('sms_sent', 'sms_verified', 'sms_refused') and day = private.sms_today();
   update public.settings set value = '"lots"'::jsonb where key = 'sms_daily_cap';
   if public.hit_sms_daily_cap() is not true then
     raise exception 'FAIL: a non-numeric cap setting refused a first code';
@@ -85,23 +85,22 @@ begin
   delete from public.admin_alerts where kind = 'sms_pumping';
 
   -- Nothing sent: quiet.
-  delete from public.sms_daily where day = private.sms_today();
+  delete from private.day_counts where name in ('sms_sent', 'sms_verified', 'sms_refused') and day = private.sms_today();
   v_out := public.run_sms_pumping_watch();
   if (v_out->>'alerted')::boolean then raise exception 'FAIL: the watch alerted with nothing sent: %', v_out; end if;
 
   -- Few codes: quiet, even if none were used (a handful of people who did not read the SMS).
-  insert into public.sms_daily (day, sent, verified) values (private.sms_today(), 19, 0)
-    on conflict (day) do update set sent = 19, verified = 0;
+insert into private.day_counts (name, day, key, n)    values ('sms_sent', private.sms_today(), '', 19), ('sms_verified', private.sms_today(), '', 0)    on conflict (name, day, key) do update set n = excluded.n;
   v_out := public.run_sms_pumping_watch();
   if (v_out->>'alerted')::boolean then raise exception 'FAIL: 19 codes with none used raised the alarm: %', v_out; end if;
 
   -- 25 sent, 10 used: normal.
-  update public.sms_daily set sent = 25, verified = 10 where day = private.sms_today();
+  update private.day_counts set n = case name when 'sms_sent' then 25 else 10 end where name in ('sms_sent', 'sms_verified') and day = private.sms_today();
   v_out := public.run_sms_pumping_watch();
   if (v_out->>'alerted')::boolean then raise exception 'FAIL: 10 of 25 used raised the alarm: %', v_out; end if;
 
   -- 25 sent, 2 used: bulk requests.
-  update public.sms_daily set verified = 2 where day = private.sms_today();
+  update private.day_counts set n = 2 where name = 'sms_verified' and day = private.sms_today();
   v_out := public.run_sms_pumping_watch();
   if not (v_out->>'alerted')::boolean then raise exception 'FAIL: 2 of 25 used did not raise the alarm: %', v_out; end if;
 
@@ -113,7 +112,7 @@ begin
 
   -- A used code is counted.
   perform public.record_sms_verified();
-  if (select verified from public.sms_daily where day = private.sms_today()) <> 3 then
+  if private.day_count('sms_verified', private.sms_today()) <> 3 then
     raise exception 'FAIL: record_sms_verified did not add one';
   end if;
 end;
@@ -132,8 +131,8 @@ begin
       raise exception 'FAIL: the service role cannot call %', f;
     end if;
   end loop;
-  if has_table_privilege('anon', 'public.sms_daily', 'select') or has_table_privilege('authenticated', 'public.sms_daily', 'select') then
-    raise exception 'FAIL: sms_daily is readable by the app''s roles';
+  if has_table_privilege('anon', 'private.day_counts', 'select') or has_table_privilege('authenticated', 'private.day_counts', 'select') then
+    raise exception 'FAIL: day_counts is readable by the app''s roles';
   end if;
 end;
 $$;
