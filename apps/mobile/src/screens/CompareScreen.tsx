@@ -26,7 +26,7 @@ import { AvatarPresence, PresenceLabel } from '../components/PresenceDot';
 import { KeyboardSafe } from '../components/KeyboardSafe';
 import { hoursLabel } from '../lib/hoursLabel';
 import { offerKey, pickOffer } from '../lib/pickOffer';
-import { claimCheckoutWindow, dropCheckoutWindow, handOffCheckoutWindow } from '../lib/checkoutWindow';
+import { claimCheckoutWindow, dropCheckoutWindow, handOffCheckoutWindow, newAutoPayToken } from '../lib/checkoutWindow';
 import { listView, offerChosenToast } from '../lib/payStep';
 
 type Quote = {
@@ -198,7 +198,7 @@ export function CompareScreen() {
           // Pay per task: the offer is chosen, and the payment opens straight away. Nobody is hired until it is held.
           handOffCheckoutWindow(win);
           celebrate(offerChosenToast(pickRow.who, true));
-          go('escrow', { taskId, title, who: pickRow.who, priceMinor: pickRow.priceMinor, autoPay: true });
+          go('escrow', { taskId, title, who: pickRow.who, priceMinor: pickRow.priceMinor, autoPay: newAutoPayToken() });
           return;
         }
         celebrate(offerChosenToast(pickRow.who, false));

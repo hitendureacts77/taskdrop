@@ -20,7 +20,7 @@ import {
 import { FEES, planBSplit, posterEscrowCharge } from '@taskdrop/rules';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { paymentReturnUrl } from '../lib/links';
-import { claimCheckoutWindow, dropCheckoutWindow, fillCheckoutWindow, takeHandedCheckoutWindow } from '../lib/checkoutWindow';
+import { claimCheckoutWindow, dropCheckoutWindow, fillCheckoutWindow, spendAutoPayToken, takeHandedCheckoutWindow } from '../lib/checkoutWindow';
 import { canTapPay, payButtonMode, payWaitExpired } from '../lib/payStep';
 import { PaymentSheet } from '../components/PaymentSheet';
 import { hireFineNote } from '../lib/closeTaskText';
@@ -243,12 +243,17 @@ export function EscrowScreen() {
 
   // Hire-and-pay in one confirm (review A6): arriving from "Hire and pay", the payment opens at once,
   // and this screen is only seen if that first try is closed. Runs once per visit.
-  const autoPay = params.autoPay === true;
+  // A one-time token (checkoutWindow.ts): Back to this screen later shows the Pay button, it does not reopen the payment.
+  const autoPay = params.autoPay;
   const autoStarted = useRef(false);
   useEffect(() => {
     if (!autoPay || autoStarted.current || !modeLoaded) return;
     autoStarted.current = true;
     const handed = takeHandedCheckoutWindow();
+    if (!spendAutoPayToken(autoPay)) {
+      dropCheckoutWindow(handed);
+      return;
+    }
     if (!planB || lockedMinor === null || !taskId) {
       dropCheckoutWindow(handed);
       return;

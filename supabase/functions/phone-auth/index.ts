@@ -188,6 +188,9 @@ async function accountExists(email: string): Promise<boolean> {
  * MSG91 purely as a transport: passing `otp` makes it send our value instead of
  * minting its own.
  */
+/** MSG91 answered and said no. Only then is it certain no SMS went out (a timeout may still have delivered one). */
+class SmsRefused extends Error {}
+
 async function sendSms(phone: string, code: string): Promise<void> {
   // v5/otp takes its parameters on the query string; the JSON body is only for
   // extra template variables, which our template does not have.
@@ -207,7 +210,7 @@ async function sendSms(phone: string, code: string): Promise<void> {
   // outside the DLT scrub list, so the status line alone proves nothing.
   const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok || body.type !== "success") {
-    throw new Error(String(body.message ?? `MSG91 refused the send (${res.status})`));
+    throw new SmsRefused(String(body.message ?? `MSG91 refused the send (${res.status})`));
   }
 }
 
@@ -409,6 +412,10 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
       background(captureSecurityEvent("sms_code_sent", "phone-auth"));
     } catch (e) {
       releaseCount();
+      background(logServer("error", "phone-auth", "SMS provider failed", { error: e instanceof Error ? e.message : String(e) }));
+      // A timeout or dropped connection may still have delivered the SMS, so only a clear refusal from MSG91 gives the
+      // count and the wait back; otherwise both stay, and a slow MSG91 cannot be used to flood a number every 10 s.
+      if (!(e instanceof SmsRefused)) return json({ error: "We could not send the code. Try again in a minute." }, 502);
       // Nothing reached the phone: give back the per-number count and most of the 60-second wait (review F4,
       // _shared/smsUndo.ts). Only where the row is still this send's, so a send that worked meanwhile stays.
       const undo = undoFailedSend(prior ?? null, fresh, now, SEND_COOLDOWN_SEC);
@@ -419,7 +426,6 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
         .eq("code", code)
         .eq("last_sent_at", sentAt);
       if (undoErr) background(logServer("warn", "phone-auth", "could not undo a failed send", { error: undoErr.message }));
-      background(logServer("error", "phone-auth", "SMS provider failed", { error: e instanceof Error ? e.message : String(e) }));
       // The provider's own words stay in the log above; the person gets a plain sentence (S1-18).
       return json({ error: `We could not send the code. Try again in ${FAILED_SEND_PAUSE_SEC} seconds.` }, 502);
     }

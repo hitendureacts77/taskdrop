@@ -50,6 +50,23 @@ export function takeHandedCheckoutWindow(): Window | null {
   return w;
 }
 
+/**
+ * The hire-and-pay hand-off runs once. Coming Back to the payment screen (web remounts it with the same params)
+ * must not open the payment again by itself, so each hand-off carries a one-time token.
+ */
+let autoPaySeq = 0;
+const spentAutoPay = new Set<string>();
+export function newAutoPayToken(): string {
+  autoPaySeq += 1;
+  return `${Date.now()}-${autoPaySeq}`;
+}
+/** True the first time a token is seen, false on every later visit. */
+export function spendAutoPayToken(token: unknown): boolean {
+  if (typeof token !== 'string' || !token || spentAutoPay.has(token)) return false;
+  spentAutoPay.add(token);
+  return true;
+}
+
 export function dropCheckoutWindow(w: Window | null): void {
   try {
     if (w && !w.closed) w.close();

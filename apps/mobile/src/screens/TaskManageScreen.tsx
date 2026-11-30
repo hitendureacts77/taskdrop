@@ -58,7 +58,7 @@ import { messageWithoutTiming, offerTimingLine } from '../lib/offerTiming';
 import { dueFor } from '../lib/taskBrief';
 import { openDatePassed } from '../lib/myTasksBoard';
 import { useFees } from '../lib/useFees';
-import { claimCheckoutWindow, dropCheckoutWindow, handOffCheckoutWindow } from '../lib/checkoutWindow';
+import { claimCheckoutWindow, dropCheckoutWindow, handOffCheckoutWindow, newAutoPayToken } from '../lib/checkoutWindow';
 import { offerChosenToast } from '../lib/payStep';
 import { saveTemplate } from '../lib/postTemplatesStore';
 import { reportError } from '../lib/errors';
@@ -296,7 +296,7 @@ export function TaskManageScreen() {
         // Pay per task: the offer is chosen, and the payment opens straight away. Nobody is hired until it is held.
         handOffCheckoutWindow(win);
         celebrate(offerChosenToast(pick.name, true));
-        go('escrow', { taskId: task.id, title: task.title, who: pick.name, priceMinor: pick.priceMinor, autoPay: true });
+        go('escrow', { taskId: task.id, title: task.title, who: pick.name, priceMinor: pick.priceMinor, autoPay: newAutoPayToken() });
         return;
       }
       celebrate(offerChosenToast(pick.name, false));
