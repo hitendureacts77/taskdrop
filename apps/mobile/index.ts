@@ -21,4 +21,9 @@ if (process.env.EXPO_OS === 'web') {
   // iOS and Android start in Expo Router (src/app/_layout.tsx), which gives the
   // five main tabs the system's native tab bar. It registers the root itself.
   require('expo-router/entry');
+  // Android home-screen widgets: the task the launcher wakes to draw or refresh them (src/widgets). The
+  // platform file makes this a no-op on iOS, and the web branch above never reaches it.
+  if (process.env.EXPO_OS === 'android') {
+    (require('./src/widgets/nativeWidgets') as typeof import('./src/widgets/nativeWidgets')).registerWidgets();
+  }
 }

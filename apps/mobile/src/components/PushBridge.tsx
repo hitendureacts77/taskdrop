@@ -5,6 +5,7 @@ import { subscribeToNotifications } from '../data/extras';
 import { onNotificationTap, setupPush, showLocal } from '../lib/push';
 import { appPlatform, appVersion, installId, osVersion } from '../lib/appInfo';
 import { callApi } from '../lib/gateway';
+import { syncWidgets } from '../widgets/nativeWidgets';
 
 /**
  * Puts TaskDrop's notifications on the phone: a quote arrived, you were
@@ -22,7 +23,11 @@ export function PushBridge() {
       .then((id) => callApi('recordDevice', { installId: id, platform: appPlatform, appVersion, osVersion: osVersion() }))
       .catch(() => {});
     void setupPush();
-    return subscribeToNotifications(userId, (n) => void showLocal(n));
+    // A notification (a new offer, a task picked) may change what the home-screen widgets show (Android only).
+    return subscribeToNotifications(userId, (n) => {
+      void showLocal(n);
+      void syncWidgets({ force: true });
+    });
   }, [userId]);
 
   useEffect(() => onNotificationTap(() => go('notifications')), [go]);
