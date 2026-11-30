@@ -41,6 +41,7 @@ import { NOT_ALLOWED_LINE } from '../legal/disputePolicy';
 import type { TaskMedia } from '../lib/media';
 import { useVoiceInput } from '../lib/speech';
 import { contactIssueMessage, findContactIssue } from '../lib/mask';
+import { aiWritePost } from '../lib/aiHelper';
 import { useFees } from '../lib/useFees';
 import { useLayout } from '../lib/layout';
 import { ActionBar, FormPage } from '../components/FormPage';
@@ -210,6 +211,14 @@ export function AiPostScreen() {
   // it is only rewritten when one of those actually changed.
   const [brief, setBrief] = useState<Brief | null>(null);
   const [writtenFrom, setWrittenFrom] = useState<string | null>(null);
+  // The free AI helper (plan F.18): waiting for it, whether it wrote the text, uses left today,
+  // "Write again" presses on this post, and the one muted line once today's help is used up.
+  const [aiBusy, setAiBusy] = useState(false);
+  const [byAi, setByAi] = useState(false);
+  const [aiLeft, setAiLeft] = useState(0);
+  const [aiRewrites, setAiRewrites] = useState(0);
+  const [aiUsedUp, setAiUsedUp] = useState(false);
+  const aiReq = useRef(0);
   const [title, setTitle] = useState(similar?.title ?? '');
   const [description, setDescription] = useState(similar?.description ?? '');
   const [category, setCategory] = useState<string>(similar?.category ?? 'Other');
@@ -562,12 +571,63 @@ export function AiPostScreen() {
   };
 
   const writeBrief = (with_: Answer[], nextStyle: WritingStyle = style) => {
+    aiReq.current += 1;
+    setAiBusy(false);
+    setByAi(false);
     const b = askBrief(prompt.trim(), with_, nextStyle);
     setBrief(b);
     setWrittenFrom(JSON.stringify([prompt.trim(), with_, nextStyle]));
     setTitle(b.title);
     setDescription(briefToDescription(b));
     setCategory(b.category);
+  };
+
+  /**
+   * The same moments as writeBrief, but a signed-in person gets the AI helper first. The rules still
+   * fill everything but the two texts at once; any "no" from the helper falls back to writeBrief.
+   */
+  const writePost = (with_: Answer[], nextStyle: WritingStyle = style) => {
+    if (!userId) return writeBrief(with_, nextStyle);
+    const id = ++aiReq.current;
+    const b = askBrief(prompt.trim(), with_, nextStyle);
+    setBrief(b);
+    setWrittenFrom(JSON.stringify([prompt.trim(), with_, nextStyle]));
+    setCategory(b.category);
+    setByAi(false);
+    setAiUsedUp(false);
+    setAiBusy(true);
+    void aiWritePost({ prompt: prompt.trim(), answers: with_, style: nextStyle }).then((r) => {
+      if (id !== aiReq.current) return;
+      if ('no' in r) return writeBrief(with_, nextStyle);
+      setAiBusy(false);
+      setTitle(r.title);
+      setDescription(r.description);
+      setByAi(true);
+      setAiLeft(r.left);
+    });
+  };
+
+  /** "Write again": the same input, the text replaced. A "no" keeps the text; only the daily limit says so. */
+  const writeAgain = () => {
+    if (aiBusy || !userId) return;
+    const id = ++aiReq.current;
+    setAiBusy(true);
+    setAiUsedUp(false);
+    void aiWritePost({ prompt: prompt.trim(), answers: liveAnswers(), style }).then((r) => {
+      if (id !== aiReq.current) return;
+      setAiBusy(false);
+      if ('no' in r) {
+        if (r.no === 'limit_you') {
+          setAiUsedUp(true);
+          setAiLeft(0);
+        }
+        return;
+      }
+      setTitle(r.title);
+      setDescription(r.description);
+      setAiLeft(r.left);
+      setAiRewrites((n) => n + 1);
+    });
   };
 
   /** Ask -> Details. The questions are only asked again if the request changed. */
@@ -592,7 +652,7 @@ export function AiPostScreen() {
       setAnswers([]);
       setOtherOpen({});
       if (qs.length === 0) {
-        writeBrief([]);
+        writePost([]);
         setPhase('brief');
         return;
       }
@@ -605,7 +665,7 @@ export function AiPostScreen() {
   /** Details -> Post. The post is only rewritten if the request or an answer changed. */
   const fromDetails = () => {
     const given = liveAnswers();
-    if (!brief || writtenFrom !== JSON.stringify([prompt.trim(), given, style])) writeBrief(given);
+    if (!brief || writtenFrom !== JSON.stringify([prompt.trim(), given, style])) writePost(given);
     // Work the answers place online starts as Remote on the Place step; hands-on work as At a place.
     const online = answersSayOnline(given);
     if (online !== null) setRemote(online);
@@ -630,7 +690,7 @@ export function AiPostScreen() {
 
   const restyle = (s: WritingStyle) => {
     setStyle(s);
-    writeBrief(liveAnswers(), s);
+    writePost(liveAnswers(), s);
   };
 
   // An open task (plan 1.19 K) posts with no date; `due` stays a date so the date sheet has a start.
@@ -644,7 +704,7 @@ export function AiPostScreen() {
   const titleIssue = findContactIssue(title);
   const descIssue = findContactIssue(description);
   const canLeaveBrief =
-    title.trim().length >= 4 && description.trim().length >= 10 && !titleIssue && !descIssue;
+    !aiBusy && title.trim().length >= 4 && description.trim().length >= 10 && !titleIssue && !descIssue;
   const topUpPct = TOP_UP_STOPS[topUpStop] ?? 0;
   // What is posted: the poster's own amount plus the top-up.
   const price = Math.round((budget ?? 0) * (1 + topUpPct / 100));
@@ -1274,9 +1334,38 @@ export function AiPostScreen() {
   if (phase === 'brief') {
     body = (
       <>
-        {heading('Your post', 'We wrote it from what you told us. Change anything — this is what workers will read.')}
+        {heading('Your post', aiBusy ? 'Writing your post…' : 'We wrote it from what you told us. Change anything — this is what workers will read.')}
+        {byAi && !aiBusy ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              alignSelf: 'flex-start',
+              gap: 6,
+              marginTop: 12,
+              paddingVertical: 5,
+              paddingHorizontal: 10,
+              borderRadius: 999,
+              backgroundColor: t.colors.aiSoft,
+            }}
+          >
+            <Icon name="sparkle" size={13} color={t.colors.aiInk} strokeWidth={2} />
+            <RNText style={tx('700', 12, t.colors.aiInk)}>Written with AI</RNText>
+          </View>
+        ) : null}
         <View style={{ marginTop: 20 }}>
           {card(
+            aiBusy ? (
+              <View accessibilityLabel="Writing your post" accessibilityLiveRegion="polite">
+                <RNText style={tx('600', 12, t.colors.muted)}>Title</RNText>
+                <View style={{ height: 16, width: '85%', borderRadius: 8, backgroundColor: t.colors.surface2, marginTop: 12 }} />
+                <RNText style={tx('600', 12, t.colors.muted, { marginTop: 22 })}>Description</RNText>
+                {(['100%', '95%', '100%', '70%'] as const).map((w, i) => (
+                  <View key={i} style={{ height: 12, width: w, borderRadius: 6, backgroundColor: t.colors.surface2, marginTop: 12 }} />
+                ))}
+                <View style={{ height: 60 }} />
+              </View>
+            ) : (
             <>
               <Field
                 label="Title"
@@ -1301,9 +1390,33 @@ export function AiPostScreen() {
                 maxLength={1500}
                 error={descIssue ? contactIssueMessage(descIssue) : null}
               />
-            </>,
+            </>
+            ),
           )}
         </View>
+        {byAi && !aiBusy && Math.min(aiLeft, 3 - aiRewrites) > 0 ? (
+          <Pressy
+            onPress={writeAgain}
+            label={`Write again, ${Math.min(aiLeft, 3 - aiRewrites)} left`}
+            style={{
+              alignSelf: 'flex-start',
+              marginTop: 12,
+              paddingVertical: 9,
+              paddingHorizontal: 14,
+              borderRadius: 999,
+              borderWidth: 1.5,
+              borderColor: t.colors.line,
+              backgroundColor: t.colors.surface,
+            }}
+          >
+            <RNText style={tx('700', 13, t.colors.text)}>{`Write again · ${Math.min(aiLeft, 3 - aiRewrites)} left`}</RNText>
+          </Pressy>
+        ) : null}
+        {aiUsedUp ? (
+          <RNText style={tx('400', 12, t.colors.muted, { marginTop: 10 })} accessibilityLiveRegion="polite">
+            You have used today's AI help.
+          </RNText>
+        ) : null}
         {label('CATEGORY')}
         <CategoryPicker value={category} onChange={setCategory} />
         {SHOW_TONE && !similar ? (
