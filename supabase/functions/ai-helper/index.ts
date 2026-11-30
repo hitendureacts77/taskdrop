@@ -8,7 +8,6 @@ import {
   type Ask,
   type NoReason,
   type Provider,
-  TermsCache,
   chatBody,
   jobsMessages,
   parsePost,
@@ -58,7 +57,6 @@ const PROVIDER_TIMEOUT_MS = 4500;
 /** Far above what the app sends (one call per post or search), far below a flood. */
 const REQUESTS_PER_MINUTE = 20;
 
-const termsCache = new TermsCache();
 
 async function provider(): Promise<Provider | null> {
   const [key, base, model] = await Promise.all([secret("AI_HELPER_API_KEY"), secret("AI_HELPER_BASE_URL"), secret("AI_HELPER_MODEL")]);
@@ -116,12 +114,6 @@ Deno.serve(guarded("ai-helper", async (req: Request) => {
   const p = await provider();
   if (!p) return no("not_set");
 
-  // The same search words were worked out moments ago: answer from memory, spend nothing.
-  if (ask.kind === "jobs") {
-    const kept = termsCache.get(ask.text);
-    if (kept) return json({ ai: true, terms: kept, cached: true });
-  }
-
   // Counted right before the call. Anything but exactly "ok" (the counter being unreachable included) sends nothing.
   const { data: take, error: takeErr } = await admin.rpc("take_ai_use", { p_user: userId });
   if (takeErr) {
@@ -178,6 +170,5 @@ Deno.serve(guarded("ai-helper", async (req: Request) => {
     await logServer("info", "ai-helper", "AI reply had no search words", { kind: "jobs" });
     return no("unsafe", left);
   }
-  termsCache.set(ask.text, terms);
   return json({ ai: true, terms, left });
 }));

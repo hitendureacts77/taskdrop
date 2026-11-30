@@ -207,26 +207,3 @@ export function replyText(answer: unknown): string | null {
   const content = Array.isArray(choices) ? choices[0]?.message?.content : null;
   return typeof content === "string" && content.trim() ? content : null;
 }
-
-/** A small "same question, same answer" store for job-search words, so a repeated search spends nothing. */
-export class TermsCache {
-  private readonly map = new Map<string, string[]>();
-  constructor(private readonly max = 300) {}
-  static key(text: string): string {
-    return text.toLowerCase().replace(/\s+/g, " ").trim();
-  }
-  get(text: string): string[] | null {
-    const k = TermsCache.key(text);
-    const hit = this.map.get(k);
-    if (!hit) return null;
-    this.map.delete(k);
-    this.map.set(k, hit);
-    return hit;
-  }
-  set(text: string, terms: string[]): void {
-    const k = TermsCache.key(text);
-    this.map.delete(k);
-    this.map.set(k, terms);
-    if (this.map.size > this.max) this.map.delete(this.map.keys().next().value as string);
-  }
-}

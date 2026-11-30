@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   PROMPT_MAX,
-  TermsCache,
   chatBody,
   cleanForAi,
   jobsMessages,
@@ -134,16 +133,4 @@ test("the reply text is read from the first choice only", () => {
   assert.equal(replyText({ choices: [{ message: { content: "  " } }] }), null);
   assert.equal(replyText({ error: "nope" }), null);
   assert.equal(replyText(null), null);
-});
-
-test("the same search is answered from memory, and the oldest entry leaves first", () => {
-  const cache = new TermsCache(2);
-  cache.set("I can do  Carpenter work", ["Carpentry"]);
-  assert.deepEqual(cache.get("i can do carpenter work "), ["Carpentry"]);
-  cache.set("painting", ["Painting"]);
-  cache.get("I can do carpenter work");
-  cache.set("plumbing", ["Plumbing"]);
-  assert.equal(cache.get("painting"), null);
-  assert.deepEqual(cache.get("i can do carpenter work"), ["Carpentry"]);
-  assert.deepEqual(cache.get("plumbing"), ["Plumbing"]);
 });
