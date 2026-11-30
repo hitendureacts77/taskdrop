@@ -51,8 +51,10 @@ const json = (body: unknown, status = 200) =>
 
 const no = (reason: NoReason, left?: number) => json(left === undefined ? { ai: false, reason } : { ai: false, reason, left });
 
-/** The provider has 4.5 seconds; the app waits 5 and then writes with its own rules. */
+/** The provider has 4.5 seconds for search words; the app waits 5 and then carries on with its own rules. */
 const PROVIDER_TIMEOUT_MS = 4500;
+/** A post is longer and the person waits on purpose (Enhance button): 9 seconds; the app waits 12. */
+const POST_PROVIDER_TIMEOUT_MS = 9000;
 /** Not worth starting another model with less time than this left. */
 const MIN_ATTEMPT_MS = 700;
 
@@ -136,7 +138,8 @@ Deno.serve(guarded("ai-helper", async (req: Request) => {
   // One model after another, inside one time budget: a free model that is busy, or has used up its own daily
   // allowance, hands over to the next one on the list (AI_HELPER_MODEL may name up to three, best first).
   const messages = ask.kind === "post" ? postMessages(ask) : jobsMessages(ask);
-  const deadline = Date.now() + PROVIDER_TIMEOUT_MS;
+  // Only the Enhance button (it sends the draft) waits longer; an older app that asks without one still gives up at 5 s.
+  const deadline = Date.now() + (ask.kind === "post" && ask.draft ? POST_PROVIDER_TIMEOUT_MS : PROVIDER_TIMEOUT_MS);
   let content: string | null = null;
   let lastStatus = 0; // 0 = no answer at all (too slow, or the network)
   for (const model of p.models) {

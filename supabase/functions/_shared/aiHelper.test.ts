@@ -126,7 +126,7 @@ test("the request asks for a short JSON answer", () => {
   assert.equal(body.model, "model-1");
   assert.equal(body.max_tokens, 80);
   assert.deepEqual(body.response_format, { type: "json_object" });
-  assert.equal(chatBody("m", [], "post").max_tokens, 400);
+  assert.equal(chatBody("m", [], "post").max_tokens, 700);
 });
 
 test("the reply text is read from the first choice only", () => {
@@ -135,4 +135,52 @@ test("the reply text is read from the first choice only", () => {
   assert.equal(replyText({ choices: [{ message: { content: "  " } }] }), null);
   assert.equal(replyText({ error: "nope" }), null);
   assert.equal(replyText(null), null);
+});
+
+test("a draft is kept when it has a real description, cleaned like the rest, and dropped otherwise", () => {
+  const base = { kind: "post", prompt: "Fix my tap", answers: [], style: "short" };
+  const kept = readAsk({ ...base, draft: { title: "Fix a tap", description: "Tap drips.\n• Where: kitchen, call 98765 43210" } });
+  assert.ok(kept && kept.kind === "post" && kept.draft);
+  assert.equal(kept.draft.title, "Fix a tap");
+  assert.match(kept.draft.description, /kitchen/);
+  assert.doesNotMatch(kept.draft.description, /98765|43210|\n/);
+  const short = readAsk({ ...base, draft: { title: "x", description: "too short" } });
+  assert.ok(short && short.kind === "post");
+  assert.equal(short.draft, undefined);
+  const none = readAsk(base);
+  assert.ok(none && none.kind === "post");
+  assert.equal("draft" in none, false);
+  const bad = readAsk({ ...base, draft: "nope" });
+  assert.ok(bad && bad.kind === "post");
+  assert.equal(bad.draft, undefined);
+});
+
+test("with a draft the model is told to keep every detail, and the draft travels as data in its own tags", () => {
+  const ask = readAsk({
+    kind: "post",
+    prompt: "Fix my tap",
+    answers: [{ question: "Where?", answer: "Kitchen" }],
+    style: "professional",
+    draft: { title: "Fix a tap", description: "Tap drips in the kitchen, come at 5 pm" },
+  });
+  assert.ok(ask && ask.kind === "post");
+  const [system, user] = postMessages(ask);
+  assert.match(system!.content, /already has a draft/);
+  assert.match(system!.content, /EVERY fact/);
+  assert.match(system!.content, /<draft_title>/);
+  assert.match(system!.content, /<draft>/);
+  assert.match(system!.content, /at most 1200 characters/);
+  assert.match(user!.content, /<draft_title>Fix a tap<\/draft_title>/);
+  assert.match(user!.content, /<draft>Tap drips in the kitchen, come at 5 pm<\/draft>/);
+  assert.match(user!.content, /- Where\?: Kitchen/);
+});
+
+test("without a draft the post is still written, and every answer must appear", () => {
+  const ask = readAsk({ kind: "post", prompt: "Fix my tap", answers: [{ question: "Where?", answer: "Kitchen" }], style: "casual" });
+  assert.ok(ask && ask.kind === "post");
+  const [system, user] = postMessages(ask);
+  assert.match(system!.content, /Every answer the person gave must appear/);
+  assert.doesNotMatch(system!.content, /already has a draft/);
+  assert.doesNotMatch(user!.content, /<draft/);
+  assert.match(user!.content, /<request>Fix my tap<\/request>/);
 });

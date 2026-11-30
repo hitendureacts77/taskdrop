@@ -18,6 +18,7 @@ import {
   NOW_MINUTES,
   NOW_PRICE_DEFAULT,
   NOW_PRICE_MIN,
+  looksLikeEmergency,
   nowDraft,
   stepNowPrice,
 } from '../lib/nowTask';
@@ -30,9 +31,10 @@ import { Pressy, tx } from './primitives';
 type Place = { label: string; lat: number; lng: number };
 
 /**
- * The Now sheet (docs/design/now-button/NowSheet.dc.html): "What do you need right now?". One tap on a choice,
- * an optional line, where, a price, then "Post now". It posts a normal task with the urgent flag (a Now task),
- * through the same createTask the other post screens use.
+ * The Emergency sheet (docs/design/now-button/NowSheet.dc.html): "What is the emergency?". One tap on a choice,
+ * an optional line, where, a price, then "Post emergency". It posts a normal task with the emergency flag,
+ * through the same createTask the other post screens use. "Other emergency" words that do not read like an
+ * emergency are not posted: the sheet offers the normal composer instead.
  */
 export function NowSheet({ visible, onClose, initialChoice = null }: { visible: boolean; onClose: () => void; initialChoice?: string | null }) {
   const t = useTheme();
@@ -46,6 +48,8 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
   const [pickPlace, setPickPlace] = useState(false);
   const [busy, setBusy] = useState(false);
   const [safetyOpen, setSafetyOpen] = useState(false);
+  // Shown when "Other emergency" words do not read like an emergency; cleared when the line or choice changes.
+  const [notEmergency, setNotEmergency] = useState(false);
   const placeRef = useRef(place);
   placeRef.current = place;
   const postRef = useRef<() => Promise<void>>(async () => {});
@@ -56,6 +60,7 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
     setChoice(initialChoice);
     setLine('');
     setPrice(NOW_PRICE_DEFAULT);
+    setNotEmergency(false);
   }, [visible, initialChoice]);
 
   // Where: the same saved place the other post screens start from (Home address, profile, a guest's area).
@@ -83,6 +88,10 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
       flash(choice === 'other' ? 'Say in a few words what you need' : 'Pick what you need');
       return;
     }
+    if (choice === 'other' && !looksLikeEmergency(line)) {
+      setNotEmergency(true);
+      return;
+    }
     if (!place) {
       flash('Set where you are');
       setPickPlace(true);
@@ -97,7 +106,7 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
       flash('Sign in to post a task');
       return;
     }
-    // A Now task is always at a place, so a first-time poster reads the safety card first, as on the other post screens.
+    // An emergency task is always at a place, so a first-time poster reads the safety card first, as on the other post screens.
     if (!safetySeen && (await needsSafetyCard(userId))) {
       setSafetyOpen(true);
       return;
@@ -112,7 +121,7 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
         description: draft.description,
         benchmarkMinor: price * 100,
         timeLimitMinutes: NOW_MINUTES,
-        flag: 'urgent',
+        flag: 'emergency',
         kind: 'request',
         category: draft.category,
         skills: [],
@@ -124,7 +133,7 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
         locLng: place.lng,
       });
       onClose();
-      celebrate('Now task posted');
+      celebrate('Emergency task posted');
       reset('myTasks');
       go('taskManage', { taskId: task.id, posted: true });
     } catch (e) {
@@ -175,10 +184,10 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
             <Pressy
               onPress={() => void post()}
               disabled={busy}
-              label="Post now"
+              label="Post emergency"
               style={{ height: 58, borderRadius: 18, backgroundColor: t.colors.nowFill, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.7 : 1 }}
             >
-              <RNText style={tx('800', 17, t.colors.onNow)}>{busy ? 'Posting…' : 'Post now'}</RNText>
+              <RNText style={tx('800', 17, t.colors.onNow)}>{busy ? 'Posting…' : 'Post emergency'}</RNText>
             </Pressy>
             <RNText style={tx('400', 12, t.colors.muted, { textAlign: 'center' })}>Your task shows in red on the map and in the list.</RNText>
           </View>
@@ -190,7 +199,7 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
               <Icon name="bolt" size={18} color={t.colors.onNow} />
             </View>
             <RNText accessibilityRole="header" style={tx('800', 22, t.colors.ink, { letterSpacing: -0.5, flex: 1 })}>
-              What do you need right now?
+              What is the emergency?
             </RNText>
           </View>
 
@@ -200,7 +209,10 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
               return (
                 <Pressable
                   key={c.key}
-                  onPress={() => setChoice(c.key)}
+                  onPress={() => {
+                    setChoice(c.key);
+                    setNotEmergency(false);
+                  }}
                   accessibilityRole="button"
                   accessibilityLabel={c.label}
                   accessibilityState={{ selected: on }}
@@ -228,7 +240,10 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
             <RNText style={tx('700', 13, t.colors.text)}>{choice === 'other' ? 'Say what you need' : 'Add one line (optional)'}</RNText>
             <TextInput
               value={line}
-              onChangeText={setLine}
+              onChangeText={(v) => {
+                setLine(v);
+                setNotEmergency(false);
+              }}
               maxLength={NOW_LINE_MAX}
               placeholder="Where exactly, what happened"
               placeholderTextColor={t.colors.muted}
@@ -246,6 +261,38 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
               }}
             />
           </View>
+
+          {notEmergency ? (
+            <View
+              accessibilityLiveRegion="polite"
+              style={{ gap: 10, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: t.colors.signal, backgroundColor: t.colors.signalSoft }}
+            >
+              <RNText style={tx('700', 13, t.colors.signalDeep, { lineHeight: 18 })}>
+                This does not read like an emergency. Emergency is only for things that cannot wait, like a puncture, a lock-out or urgent medicine.
+              </RNText>
+              <Pressable
+                onPress={() => {
+                  const prompt = line.trim();
+                  onClose();
+                  go('aiPost', { prompt });
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Post it as a normal task"
+                style={({ pressed }) => ({
+                  minHeight: 44,
+                  borderRadius: 12,
+                  borderWidth: 1.5,
+                  borderColor: t.colors.signalDeep,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  paddingHorizontal: 14,
+                  transform: [{ scale: pressed ? 0.97 : 1 }],
+                })}
+              >
+                <RNText style={tx('800', 14, t.colors.signalDeep)}>Post it as a normal task</RNText>
+              </Pressable>
+            </View>
+          ) : null}
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: t.colors.line, backgroundColor: t.colors.surface }}>
             <Icon name="pin" size={22} color={t.colors.accentDeep} />
@@ -276,6 +323,8 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
               {stepper('Raise the price', '+', 1)}
             </View>
           </View>
+
+          <RNText style={tx('400', 12, t.colors.muted)}>In danger or badly hurt? Call 112 first.</RNText>
         </View>
       </BottomSheet>
       <SafetyCardSheet

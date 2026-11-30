@@ -31,7 +31,7 @@ export function taskToFeedRow(task: TaskWithPoster): FeedRow {
     // The same words as the list card (B179: a request said SERVICES here and Tutoring & Education there).
     category: categoryLabel(task),
     title: task.title,
-    meta: task.flag === 'urgent' ? 'Urgent' : (place ?? 'Location not shared'),
+    meta: task.flag === 'emergency' ? 'Emergency' : task.flag === 'urgent' ? 'Urgent' : (place ?? 'Location not shared'),
     amountMinor: task.benchmark_minor,
     hasMedia: Boolean(task.media_path),
     glyph: task.media_kind === 'video' ? '▶' : task.media_path ? '▤' : '',

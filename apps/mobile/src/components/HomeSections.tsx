@@ -154,7 +154,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
   const [trending, setTrending] = useState<TrendingCategory[]>([]);
   const [liveOpen, setLiveOpen] = useState(false);
   const [safeOpen, setSafeOpen] = useState(false);
-  // The Now button's sheet (docs/design/now-button): open when set; a chip on the card pre-selects its choice.
+  // The Emergency button's sheet (docs/design/now-button): open when set; a chip on the card pre-selects its choice.
   const [nowSheet, setNowSheet] = useState<{ choice: string | null } | null>(null);
   // Starts from the area already known this session (P1-13): the same one Earn Home and Explore show.
   const [place, setPlace] = useState<string | null>(() => peekArea(userId ?? (guest ? 'guest' : null))?.label ?? null);
@@ -322,11 +322,11 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
           </Pressable>
           {/* Pick a day first (A6): the composer opens with that day already chosen. */}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 12 }}>
-            {/* The Now control (docs/design/now-button): a small red pill, first in the row. Opens the Now sheet. */}
+            {/* The Emergency control (docs/design/now-button): a small red pill, first in the row. Opens the Emergency sheet. */}
             <Pressable
               onPress={() => setNowSheet({ choice: null })}
               accessibilityRole="button"
-              accessibilityLabel="Need help right now"
+              accessibilityLabel="Emergency: need help right now"
               testID="now-button"
               hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
               style={({ pressed }) => ({
@@ -343,7 +343,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
               })}
             >
               <Icon name="bolt" size={13} color={t.colors.onNow} />
-              <RNText style={tx('800', 12.5, t.colors.onNow)}>Now</RNText>
+              <RNText style={tx('800', 12.5, t.colors.onNow)}>Emergency</RNText>
             </Pressable>
             {DAY_CHIPS.map((d) => (
               <Pressable

@@ -41,7 +41,7 @@ import { NOT_ALLOWED_LINE } from '../legal/disputePolicy';
 import type { TaskMedia } from '../lib/media';
 import { useVoiceInput } from '../lib/speech';
 import { contactIssueMessage, findContactIssue } from '../lib/mask';
-import { aiWritePost } from '../lib/aiHelper';
+import { aiWritePost, withAllDetails } from '../lib/aiHelper';
 import { useFees } from '../lib/useFees';
 import { useLayout } from '../lib/layout';
 import { ActionBar, FormPage } from '../components/FormPage';
@@ -218,7 +218,11 @@ export function AiPostScreen() {
   const [aiLeft, setAiLeft] = useState(0);
   const [aiRewrites, setAiRewrites] = useState(0);
   const [aiUsedUp, setAiUsedUp] = useState(false);
+  const [aiGone, setAiGone] = useState(false);
+  // The post as the rules wrote it, kept for "Back to my text" once the AI has rewritten it.
+  const [beforeAi, setBeforeAi] = useState<{ title: string; description: string } | null>(null);
   const aiReq = useRef(0);
+  const aiPressesLeft = aiUsedUp ? 0 : Math.max(0, byAi ? Math.min(aiLeft, 3 - aiRewrites) : 3 - aiRewrites);
   const [title, setTitle] = useState(similar?.title ?? '');
   const [description, setDescription] = useState(similar?.description ?? '');
   const [category, setCategory] = useState<string>(similar?.category ?? 'Other');
@@ -574,6 +578,7 @@ export function AiPostScreen() {
     aiReq.current += 1;
     setAiBusy(false);
     setByAi(false);
+    setBeforeAi(null);
     const b = askBrief(prompt.trim(), with_, nextStyle);
     setBrief(b);
     setWrittenFrom(JSON.stringify([prompt.trim(), with_, nextStyle]));
@@ -583,48 +588,53 @@ export function AiPostScreen() {
   };
 
   /**
-   * The same moments as writeBrief, and the rules always write the whole post first, at once: the saved
-   * draft is never left half-written if the app closes while the helper is still thinking. A signed-in
-   * person then gets the AI helper, which replaces the two texts; any "no" keeps what the rules wrote.
+   * "Enhance my post with AI": only when the person taps it, after the rules wrote the post. The AI gets the
+   * current text and the answers; every answer it leaves out is added back. Any "no" leaves the text as it is.
    */
-  const writePost = (with_: Answer[], nextStyle: WritingStyle = style) => {
-    writeBrief(with_, nextStyle);
-    if (!userId) return;
-    const id = ++aiReq.current;
-    setAiUsedUp(false);
-    setAiBusy(true);
-    void aiWritePost({ prompt: prompt.trim(), answers: with_, style: nextStyle }).then((r) => {
-      if (id !== aiReq.current) return;
-      setAiBusy(false);
-      if ('no' in r) return;
-      setTitle(r.title);
-      setDescription(r.description);
-      setByAi(true);
-      setAiLeft(r.left);
-    });
-  };
-
-  /** "Write again": the same input, the text replaced. A "no" keeps the text; only the daily limit says so. */
-  const writeAgain = () => {
+  const enhance = () => {
     if (aiBusy || !userId) return;
+    // What "Back to my text" returns to: the text as it stood before the first rewrite that worked.
+    const before = { title, description };
     const id = ++aiReq.current;
     setAiBusy(true);
     setAiUsedUp(false);
-    void aiWritePost({ prompt: prompt.trim(), answers: liveAnswers(), style }).then((r) => {
+    const answers = liveAnswers();
+    void aiWritePost({ prompt: prompt.trim() || title.trim(), answers, style, draft: { title, description } }).then((r) => {
       if (id !== aiReq.current) return;
       setAiBusy(false);
       if ('no' in r) {
         if (r.no === 'limit_you') {
           setAiUsedUp(true);
           setAiLeft(0);
+        } else if (r.no === 'off' || r.no === 'not_set' || r.no === 'blocked' || r.no === 'limit_all') {
+          setAiGone(true);
+          flash('AI help is not available right now. Your post is unchanged.');
+        } else {
+          flash('AI could not improve this just now. Your post is unchanged.');
         }
         return;
       }
+      const full = withAllDetails(r.title, r.description, answers);
+      if (full === null) {
+        flash('AI could not improve this just now. Your post is unchanged.');
+        return;
+      }
+      setBeforeAi((cur) => cur ?? before);
       setTitle(r.title);
-      setDescription(r.description);
+      setDescription(full);
+      setByAi(true);
       setAiLeft(r.left);
       setAiRewrites((n) => n + 1);
     });
+  };
+
+  /** "Back to my text": the post as it was before the AI touched it. Does not give a press back. */
+  const backToMyText = () => {
+    if (!beforeAi) return;
+    setTitle(beforeAi.title);
+    setDescription(beforeAi.description);
+    setByAi(false);
+    setBeforeAi(null);
   };
 
   /** Ask -> Details. The questions are only asked again if the request changed. */
@@ -649,7 +659,7 @@ export function AiPostScreen() {
       setAnswers([]);
       setOtherOpen({});
       if (qs.length === 0) {
-        writePost([]);
+        writeBrief([]);
         setPhase('brief');
         return;
       }
@@ -662,7 +672,7 @@ export function AiPostScreen() {
   /** Details -> Post. The post is only rewritten if the request or an answer changed. */
   const fromDetails = () => {
     const given = liveAnswers();
-    if (!brief || writtenFrom !== JSON.stringify([prompt.trim(), given, style])) writePost(given);
+    if (!brief || writtenFrom !== JSON.stringify([prompt.trim(), given, style])) writeBrief(given);
     // Work the answers place online starts as Remote on the Place step; hands-on work as At a place.
     const online = answersSayOnline(given);
     if (online !== null) setRemote(online);
@@ -687,7 +697,7 @@ export function AiPostScreen() {
 
   const restyle = (s: WritingStyle) => {
     setStyle(s);
-    writePost(liveAnswers(), s);
+    writeBrief(liveAnswers(), s);
   };
 
   // An open task (plan 1.19 K) posts with no date; `due` stays a date so the date sheet has a start.
@@ -1331,7 +1341,7 @@ export function AiPostScreen() {
   if (phase === 'brief') {
     body = (
       <>
-        {heading('Your post', aiBusy ? 'Writing your post…' : 'We wrote it from what you told us. Change anything — this is what workers will read.')}
+        {heading('Your post', aiBusy ? 'Enhancing your post…' : 'We wrote it from what you told us. Change anything — this is what workers will read.')}
         {byAi && !aiBusy ? (
           <View
             style={{
@@ -1347,13 +1357,13 @@ export function AiPostScreen() {
             }}
           >
             <Icon name="sparkle" size={13} color={t.colors.aiInk} strokeWidth={2} />
-            <RNText style={tx('700', 12, t.colors.aiInk)}>Written with AI</RNText>
+            <RNText style={tx('700', 12, t.colors.aiInk)}>Enhanced with AI</RNText>
           </View>
         ) : null}
         <View style={{ marginTop: 20 }}>
           {card(
             aiBusy ? (
-              <View accessibilityLabel="Writing your post" accessibilityLiveRegion="polite">
+              <View accessibilityLabel="Enhancing your post" accessibilityLiveRegion="polite">
                 <RNText style={tx('600', 12, t.colors.muted)}>Title</RNText>
                 <View style={{ height: 16, width: '85%', borderRadius: 8, backgroundColor: t.colors.surface2, marginTop: 12 }} />
                 <RNText style={tx('600', 12, t.colors.muted, { marginTop: 22 })}>Description</RNText>
@@ -1391,22 +1401,42 @@ export function AiPostScreen() {
             ),
           )}
         </View>
-        {byAi && !aiBusy && Math.min(aiLeft, 3 - aiRewrites) > 0 ? (
+        {userId && !aiGone && !aiBusy && aiPressesLeft > 0 ? (
+          <>
+            <Pressy
+              onPress={enhance}
+              label={byAi ? `Enhance again, ${aiPressesLeft} left` : 'Enhance my post with AI'}
+              style={{
+                alignSelf: 'flex-start',
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                marginTop: 12,
+                minHeight: 44,
+                paddingHorizontal: 16,
+                borderRadius: 999,
+                backgroundColor: t.colors.aiSoft,
+              }}
+            >
+              <Icon name="sparkle" size={15} color={t.colors.aiInk} strokeWidth={2} />
+              <RNText style={tx('700', 13, t.colors.aiInk)}>
+                {byAi ? `Enhance again · ${aiPressesLeft} left` : 'Enhance my post with AI'}
+              </RNText>
+            </Pressy>
+            {!byAi ? (
+              <RNText style={tx('400', 12, t.colors.muted, { marginTop: 8 })}>
+                Optional. AI tidies the wording and keeps every detail you gave.
+              </RNText>
+            ) : null}
+          </>
+        ) : null}
+        {byAi && !aiBusy && beforeAi ? (
           <Pressy
-            onPress={writeAgain}
-            label={`Write again, ${Math.min(aiLeft, 3 - aiRewrites)} left`}
-            style={{
-              alignSelf: 'flex-start',
-              marginTop: 12,
-              paddingVertical: 9,
-              paddingHorizontal: 14,
-              borderRadius: 999,
-              borderWidth: 1.5,
-              borderColor: t.colors.line,
-              backgroundColor: t.colors.surface,
-            }}
+            onPress={backToMyText}
+            label="Back to my text"
+            style={{ alignSelf: 'flex-start', marginTop: 8, minHeight: 44, justifyContent: 'center' }}
           >
-            <RNText style={tx('700', 13, t.colors.text)}>{`Write again · ${Math.min(aiLeft, 3 - aiRewrites)} left`}</RNText>
+            <RNText style={tx('700', 13, t.colors.muted)}>Back to my text</RNText>
           </Pressy>
         ) : null}
         {aiUsedUp ? (

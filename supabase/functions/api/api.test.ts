@@ -835,6 +835,25 @@ await t("B156: urgentTasks with near leaves out urgent jobs in other cities, soo
   assert.deepEqual((all.data as { id: string }[]).map((x) => x.id), ["pune", "kl", "gurugram", "kondapur", "remote"]);
 });
 
+await t("migration 267: only a request can be an emergency, and an emergency stays in the urgent list", async () => {
+  const task = { pillar: "x", title: "Puncture", benchmarkMinor: 25000, timeLimitMinutes: 120 };
+  const f = fake(() => ({ data: [{ id: "t1" }], error: null }));
+  assert.ok((await runOp("createTask", { ...task, flag: "emergency" }, ctx(f))).ok);
+  const saved = f.calls.find((c) => c.table === "tasks" && steps(c, "insert").length > 0)!;
+  assert.equal(inserted(saved).flag, "emergency");
+  const g = fake(() => ({ data: [{ id: "t1" }], error: null }));
+  const service = await runOp("createTask", { ...task, kind: "service", flag: "emergency" }, ctx(g));
+  assert.ok(!service.ok && service.error.code === "BAD_ARGS");
+  assert.ok(!g.calls.some((c) => c.table === "tasks" && steps(c, "insert").length > 0), "the listing is not saved");
+  const tasks = [
+    ...B156_TASKS,
+    { ...B156_TASKS[0]!, id: "emergency", flag: "emergency", due_at: "2026-10-05T10:30:00Z" },
+    { ...B156_TASKS[0]!, id: "plain", flag: "none", due_at: "2026-10-05T10:00:00Z" },
+  ];
+  const all = await runOp("urgentTasks", { limit: 8 }, ctx(tableFake({ tasks })));
+  assert.deepEqual((all.data as { id: string }[]).map((x) => x.id), ["emergency", "pune", "kl", "gurugram", "kondapur", "remote"]);
+});
+
 await t("B156: a near job behind 70 newer far-away ones still matches the worker's skills", async () => {
   const f = tableFake({ tasks: farAndNear(70, { title: "Errand", skills: ["errands"], description: "" }) });
   const r = await runOp("recommendedTasks", { skills: ["errands"], near: { ...KONDAPUR, radiusKm: 5 } }, ctx(f));

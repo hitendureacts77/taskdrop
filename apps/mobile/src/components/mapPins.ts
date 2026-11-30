@@ -3,6 +3,7 @@ import type { NearbyWorker } from '../data/extras';
 import { isFresh } from '../lib/mapMotion';
 import { presenceOf } from '../lib/presence';
 import { roughPlace } from '../lib/place';
+import { isNowTask } from '../lib/nowTask';
 import { rupees } from './kit';
 import type { JobPin } from './JobsMap';
 import type { IconName } from './Icon';
@@ -34,7 +35,7 @@ export function jobPin(task: Task, now: number, label?: string): JobPin | null {
     label: label ?? (task.hunt_until ? `Hunt ${rupees(task.benchmark_minor / 100)}` : rupees(task.benchmark_minor / 100)),
     amount: task.benchmark_minor / 100,
     fresh: isFresh(task.created_at, now),
-    ...(task.flag === 'urgent' ? { now: true } : null),
+    ...(isNowTask(task) ? { now: true } : null),
     area: areaName(task.loc_label),
     what: categoryLabel(task),
     face: { initials: '', live: false, icon: taskIcon(task) },

@@ -13,11 +13,15 @@ export type AiPostInput = {
   prompt: string;
   answers: { question: string; answer: string }[];
   style: AiStyle;
+  /** The post as it stands now, when the person asked the AI to improve it. */
+  draft?: { title: string; description: string };
 };
 export type AiPostResult = { title: string; description: string; left: number } | { no: AiNoReason; left?: number };
 export type AiTermsResult = { terms: string[]; left?: number } | { no: AiNoReason; left?: number };
 
 const TIMEOUT_MS = 5000;
+// The post call is longer and the person waits on purpose; the server gives the models 9 seconds.
+const POST_TIMEOUT_MS = 12000;
 const REMEMBER_MS = 10 * 60 * 1000;
 const CACHE_MAX = 50;
 const LIMITS = { prompt: 600, answers: 8, answer: 200, text: 200, title: 80, description: 1500, terms: 4, term: 30 };
@@ -30,6 +34,7 @@ export type AiDeps = {
   invoke: (body: Record<string, unknown>) => Promise<unknown>;
   now: () => number;
   timeoutMs: number;
+  postTimeoutMs?: number;
 };
 
 const realDeps: AiDeps = {
@@ -42,6 +47,7 @@ const realDeps: AiDeps = {
   },
   now: () => Date.now(),
   timeoutMs: TIMEOUT_MS,
+  postTimeoutMs: POST_TIMEOUT_MS,
 };
 let deps: AiDeps = realDeps;
 
@@ -84,13 +90,13 @@ function remember(no: AiNoReason) {
 }
 
 /** One call to the server, with the timeout; resolves to the raw answer or null for any failure. */
-async function ask(body: Record<string, unknown>): Promise<unknown> {
+async function ask(body: Record<string, unknown>, timeoutMs: number = deps.timeoutMs): Promise<unknown> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
       deps.invoke(body),
       new Promise<null>((resolve) => {
-        timer = setTimeout(() => resolve(null), deps.timeoutMs);
+        timer = setTimeout(() => resolve(null), timeoutMs);
       }),
     ]);
   } catch {
@@ -115,7 +121,7 @@ export async function aiWritePost(input: AiPostInput): Promise<AiPostResult> {
   try {
     const blocked = await gate();
     if (blocked) return blocked;
-    const body = {
+    const body: Record<string, unknown> = {
       kind: 'post',
       prompt: clip(input.prompt, LIMITS.prompt),
       answers: (input.answers ?? [])
@@ -123,7 +129,8 @@ export async function aiWritePost(input: AiPostInput): Promise<AiPostResult> {
         .map((a) => ({ question: clip(a.question, LIMITS.answer), answer: clip(a.answer, LIMITS.answer) })),
       style: input.style,
     };
-    const data = await ask(body);
+    if (input.draft) body.draft = { title: clip(input.draft.title, LIMITS.title), description: clip(input.draft.description, LIMITS.description) };
+    const data = await ask(body, deps.postTimeoutMs ?? POST_TIMEOUT_MS);
     const no = noOf(data);
     if (no) {
       remember(no.no);
@@ -146,6 +153,32 @@ export async function aiWritePost(input: AiPostInput): Promise<AiPostResult> {
     return { no: 'busy' };
   } catch {
     return { no: 'busy' };
+  }
+}
+
+const squeeze = (s: string) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * The description with every answer the person gave still in it: an answer that the AI's text (or the title)
+ * does not contain is added back as a bullet line. Null when the result would be too long to post.
+ */
+export function withAllDetails(
+  title: string,
+  description: string,
+  answers: { question: string; answer: string }[],
+): string | null {
+  try {
+    const haystack = squeeze(`${title} ${description}`);
+    let out = String(description ?? '');
+    for (const a of answers ?? []) {
+      const answer = squeeze(a?.answer ?? '');
+      if (!answer || haystack.includes(answer)) continue;
+      const question = String(a.question ?? '').trim().replace(/\?+$/, '').trim();
+      out += `\n• ${question}: ${String(a.answer).trim()}`;
+    }
+    return out.length > LIMITS.description ? null : out;
+  } catch {
+    return null;
   }
 }
 

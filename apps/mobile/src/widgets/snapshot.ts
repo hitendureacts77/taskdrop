@@ -226,7 +226,7 @@ export function buildEarn(
     title: clip(String(t.title ?? '').trim() || 'Task'),
     km: typeof t.km === 'number' && Number.isFinite(t.km) ? t.km : null,
     priceMinor: Math.max(0, Number(t.benchmark_minor) || 0),
-    urgent: t.flag === 'urgent',
+    urgent: t.flag === 'emergency',
   }));
   // Top pay: the highest price, the nearest of equals ("best" means highest here).
   const top = rows.reduce((best, r) =>

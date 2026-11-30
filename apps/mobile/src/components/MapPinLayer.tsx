@@ -38,7 +38,7 @@ export type JobPin = {
   area?: string;
   /** A live promotion (task 1.19 row C): a bigger, side-coloured pin drawn above the others. */
   promoted?: boolean;
-  /** A Now task (flag urgent, the Now button): a bigger red pin with a bolt and a soft pulse, above the others. */
+  /** An emergency task (flag emergency, the Emergency button): a bigger red pin with a bolt and a soft pulse, above the others. */
   now?: boolean;
 };
 
@@ -443,7 +443,7 @@ export function MapPinLayer({ pins, tone, selectedId, onSelect, dim, callout, le
           );
         }
         if (pin.now) {
-          // A Now task: bigger, red, pulsing and above the others (same box as a price pin).
+          // An emergency task: bigger, red, pulsing and above the others (same box as a price pin).
           return (
             <View key={'n-' + it.id} pointerEvents="box-none" style={{ position: 'absolute', left: 0, top: 0, zIndex: on ? 7 : 6 }}>
               <Pressable

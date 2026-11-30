@@ -69,7 +69,7 @@ test('earn top pay, nearest, count and urgent-first rows', () => {
   const s = buildEarn(AREA, [
     { id: 'a', title: 'Stand in a queue', benchmark_minor: 25000, km: 0.3, flag: 'none' },
     { id: 'b', title: 'Help move a sofa', benchmark_minor: 60000, km: 1.1, flag: null },
-    { id: 'c', title: 'Puncture', benchmark_minor: 25000, km: 0.8, flag: 'urgent' },
+    { id: 'c', title: 'Puncture', benchmark_minor: 25000, km: 0.8, flag: 'emergency' },
     { id: 'd', title: 'Set up a new TV', benchmark_minor: 40000, km: 1.8 },
   ]);
   assert.equal(s.state, 'ok');

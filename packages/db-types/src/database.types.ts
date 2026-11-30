@@ -4416,7 +4416,7 @@ export type Database = {
         | "failed"
         | "cancelled"
       pillar: "services" | "procurement" | "local_intel"
-      task_flag: "none" | "urgent" | "unique"
+      task_flag: "none" | "urgent" | "unique" | "emergency"
       task_status:
         | "OPEN"
         | "LOCKED"
@@ -4564,7 +4564,7 @@ export const Constants = {
       payout_mode: ["one_time", "milestones"],
       payout_status: ["requested", "processing", "paid", "failed", "cancelled"],
       pillar: ["services", "procurement", "local_intel"],
-      task_flag: ["none", "urgent", "unique"],
+      task_flag: ["none", "urgent", "unique", "emergency"],
       task_status: [
         "OPEN",
         "LOCKED",
