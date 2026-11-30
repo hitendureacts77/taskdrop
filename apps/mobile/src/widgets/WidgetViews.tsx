@@ -121,8 +121,21 @@ function EarnTop({ s, p, medium }: { s: Extract<EarnSnapshot, { state: 'ok' }>; 
   );
 }
 
-function EarnTaskRow({ row, p, scheme, first }: { row: EarnRow; p: WidgetPalette; scheme: string; first: boolean }) {
+/**
+ * How wide the rows column of a medium widget is, in dp: the widget less its padding (18 each side), the left
+ * column and the gap. The launcher tells the widget its width; 300 is a usual 4-cell width when it does not.
+ */
+const rowsWidth = (widgetWidth?: number) => Math.max(96, Math.round(widgetWidth && widgetWidth > 0 ? widgetWidth : 300) - 36 - MEDIUM_LEFT_WIDTH - 20);
+
+/**
+ * The width left for a row's title once its price is drawn in full. The title is cut with an ellipsis; a price is
+ * never cut (on a phone a long title used to push the price out of the row).
+ */
+const rowTitleWidth = (rowWidth: number, price: string) => Math.max(40, rowWidth - Math.ceil(textWidth(price, 14) * 1.1) - 12);
+
+function EarnTaskRow({ row, p, scheme, first, width }: { row: EarnRow; p: WidgetPalette; scheme: string; first: boolean; width: number }) {
   const sub = earnRowSub(row);
+  const price = rupeesText(row.priceMinor);
   return (
     <FlexWidget
       {...openUri(widgetUri(scheme, { side: 'worker', taskId: row.id }))}
@@ -136,7 +149,7 @@ function EarnTaskRow({ row, p, scheme, first }: { row: EarnRow; p: WidgetPalette
         ...(first ? {} : { borderTopWidth: 1, borderTopColor: p.line }),
       }}
     >
-      <FlexWidget style={{ flex: 1, flexDirection: 'column', marginRight: 10 }}>
+      <FlexWidget style={{ width: rowTitleWidth(width, price), flexDirection: 'column' }}>
         <TextWidget text={row.title} maxLines={1} truncate="END" style={{ fontSize: 13, fontFamily: SEMI, color: p.ink }} />
         {sub ? (
           <TextWidget
@@ -146,12 +159,12 @@ function EarnTaskRow({ row, p, scheme, first }: { row: EarnRow; p: WidgetPalette
           />
         ) : null}
       </FlexWidget>
-      <TextWidget text={rupeesText(row.priceMinor)} maxLines={1} style={{ fontSize: 14, fontFamily: SEMI, color: p.ink }} />
+      <TextWidget text={price} maxLines={1} style={{ fontSize: 14, fontFamily: SEMI, color: p.ink }} />
     </FlexWidget>
   );
 }
 
-function EarnWidget({ s, p, scheme, medium }: { s: EarnSnapshot; p: WidgetPalette; scheme: string; medium: boolean }) {
+function EarnWidget({ s, p, scheme, medium, widgetWidth }: { s: EarnSnapshot; p: WidgetPalette; scheme: string; medium: boolean; widgetWidth?: number }) {
   const message = earnMessage(s);
   if (message || s.state !== 'ok') {
     const tap = s.state === 'signedOut' ? OPEN_APP : openUri(widgetUri(scheme, { side: 'worker', taskId: null }));
@@ -181,7 +194,7 @@ function EarnWidget({ s, p, scheme, medium }: { s: EarnSnapshot; p: WidgetPalett
       <FlexWidget style={{ flex: 1, height: 'match_parent', flexDirection: 'column', marginLeft: 20 }}>
         <RowsHeader text={WIDGET_TEXT.earnRows} p={p} />
         {s.rows.map((row, i) => (
-          <EarnTaskRow key={row.id} row={row} p={p} scheme={scheme} first={i === 0} />
+          <EarnTaskRow key={row.id} row={row} p={p} scheme={scheme} first={i === 0} width={rowsWidth(widgetWidth)} />
         ))}
       </FlexWidget>
     </Card>
@@ -190,7 +203,8 @@ function EarnWidget({ s, p, scheme, medium }: { s: EarnSnapshot; p: WidgetPalett
 
 // --------------------------------------------------------------------- hire --
 
-function OfferLine({ o, p, first }: { o: OfferRow; p: WidgetPalette; first: boolean }) {
+function OfferLine({ o, p, first, width }: { o: OfferRow; p: WidgetPalette; first: boolean; width: number }) {
+  const price = rupeesText(o.priceMinor);
   return (
     <FlexWidget
       style={{
@@ -202,7 +216,7 @@ function OfferLine({ o, p, first }: { o: OfferRow; p: WidgetPalette; first: bool
         ...(first ? {} : { borderTopWidth: 1, borderTopColor: p.line }),
       }}
     >
-      <FlexWidget style={{ flex: 1, flexDirection: 'column', marginRight: 10 }}>
+      <FlexWidget style={{ width: rowTitleWidth(width, price), flexDirection: 'column' }}>
         <TextWidget text={o.name} maxLines={1} truncate="END" style={{ fontSize: 13, fontFamily: SEMI, color: p.ink }} />
         <TextWidget
           text={offerSub(o)}
@@ -210,7 +224,7 @@ function OfferLine({ o, p, first }: { o: OfferRow; p: WidgetPalette; first: bool
           style={{ fontSize: 11, fontFamily: o.best ? SEMI : MEDIUM, color: o.best ? p.hire : p.muted, marginTop: 2 }}
         />
       </FlexWidget>
-      <TextWidget text={rupeesText(o.priceMinor)} maxLines={1} style={{ fontSize: 14, fontFamily: SEMI, color: o.best ? p.hire : p.ink }} />
+      <TextWidget text={price} maxLines={1} style={{ fontSize: 14, fontFamily: SEMI, color: o.best ? p.hire : p.ink }} />
     </FlexWidget>
   );
 }
@@ -239,7 +253,7 @@ function LowestLine({ minor, p, width }: { minor: number; p: WidgetPalette; widt
   return <Sub text={text} color={p.hire} width={width} font={SEMI} />;
 }
 
-function HireWidget({ s, p, scheme, medium }: { s: HireSnapshot; p: WidgetPalette; scheme: string; medium: boolean }) {
+function HireWidget({ s, p, scheme, medium, widgetWidth }: { s: HireSnapshot; p: WidgetPalette; scheme: string; medium: boolean; widgetWidth?: number }) {
   const tap = s.state === 'signedOut' ? OPEN_APP : openUri(widgetUri(scheme, { side: 'poster', taskId: s.taskId }));
   const width = medium ? MEDIUM_LEFT_WIDTH : SMALL_TEXT_WIDTH;
   if (s.state !== 'ok') {
@@ -292,7 +306,7 @@ function HireWidget({ s, p, scheme, medium }: { s: HireSnapshot; p: WidgetPalett
       <FlexWidget style={{ flex: 1, height: 'match_parent', flexDirection: 'column', marginLeft: 20 }}>
         <RowsHeader text={WIDGET_TEXT.hireRows} p={p} />
         {s.offers.map((o, i) => (
-          <OfferLine key={`${i}-${o.name}`} o={o} p={p} first={i === 0} />
+          <OfferLine key={`${i}-${o.name}`} o={o} p={p} first={i === 0} width={rowsWidth(widgetWidth)} />
         ))}
       </FlexWidget>
     </Card>
@@ -301,20 +315,21 @@ function HireWidget({ s, p, scheme, medium }: { s: HireSnapshot; p: WidgetPalett
 
 // -------------------------------------------------------------------- entry --
 
-function one(name: WidgetName, snap: WidgetSnapshot, p: WidgetPalette, scheme: string) {
+function one(name: WidgetName, snap: WidgetSnapshot, p: WidgetPalette, scheme: string, widgetWidth?: number) {
   switch (name) {
     case 'EarnSmall':
       return <EarnWidget s={snap.earn} p={p} scheme={scheme} medium={false} />;
     case 'EarnMedium':
-      return <EarnWidget s={snap.earn} p={p} scheme={scheme} medium />;
+      return <EarnWidget s={snap.earn} p={p} scheme={scheme} medium widgetWidth={widgetWidth} />;
     case 'HireSmall':
       return <HireWidget s={snap.hire} p={p} scheme={scheme} medium={false} />;
     case 'HireMedium':
-      return <HireWidget s={snap.hire} p={p} scheme={scheme} medium />;
+      return <HireWidget s={snap.hire} p={p} scheme={scheme} medium widgetWidth={widgetWidth} />;
   }
 }
 
 /** Both looks of one widget; the launcher shows the one that matches the phone's light/dark setting. */
-export function widgetFor(name: WidgetName, snap: WidgetSnapshot, scheme: string): WidgetRepresentation {
-  return { light: one(name, snap, WIDGET_LIGHT, scheme), dark: one(name, snap, WIDGET_DARK, scheme) };
+/** `widgetWidth` is the widget's width in dp as the launcher reports it; the medium widgets size their rows from it. */
+export function widgetFor(name: WidgetName, snap: WidgetSnapshot, scheme: string, widgetWidth?: number): WidgetRepresentation {
+  return { light: one(name, snap, WIDGET_LIGHT, scheme, widgetWidth), dark: one(name, snap, WIDGET_DARK, scheme, widgetWidth) };
 }
