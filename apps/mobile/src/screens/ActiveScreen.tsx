@@ -32,11 +32,13 @@ import {
   confirmRelease,
   getProof,
   getTaskDetail,
+  getTaskHold,
   markWorkDone,
   requestRevision,
   submitProof,
   type Proof,
   type TaskDetail,
+  type TaskHold,
 } from '../data/api';
 import {
   pickDocument,
@@ -52,6 +54,9 @@ import { Pressy, tx } from '../components/primitives';
 import { agreedMinor, pctWords, releaseMessage, workerEarnsMinor } from '../lib/heldWords';
 import { useFees } from '../lib/useFees';
 import { useLayout } from '../lib/layout';
+import { useMoneyMode } from '../lib/useMoneyMode';
+import { afterWorkNote, earningsNote, jobOnWallet } from '../lib/moneyText';
+import { proofStillNeeded } from '../lib/proofNeeds';
 
 /** "2h 14m", "3d 4h", "45m", "40s". */
 function span(ms: number): string {
@@ -97,9 +102,12 @@ export function ActiveScreen() {
   const { twoPane: split, contentWidth } = useLayout();
   const worker = mode === 'worker';
   const fees = useFees();
+  const { mode: money } = useMoneyMode();
   const taskId = typeof params.taskId === 'string' ? params.taskId : null;
 
   const [detail, setDetail] = useState<TaskDetail | null | undefined>(undefined);
+  // The task's Plan B hold: null when it has none, undefined while not known. Only picks the money words.
+  const [hold, setHold] = useState<TaskHold | null | undefined>(undefined);
   // True when the load itself failed (offline, server hiccup), as opposed to a job that is really gone.
   const [failed, setFailed] = useState(false);
   const [proof, setProof] = useState<Proof | null>(null);
@@ -117,8 +125,9 @@ export function ActiveScreen() {
 
   const load = useCallback(async () => {
     if (!taskId) return setDetail(null);
-    const [d, p] = await Promise.all([getTaskDetail(taskId), getProof(taskId)]);
+    const [d, p, h] = await Promise.all([getTaskDetail(taskId), getProof(taskId), getTaskHold(taskId).catch(() => undefined)]);
     setDetail(d);
+    setHold(h);
     setProof(p);
     setFailed(false);
     const paths = (p?.files ?? []).filter((f) => f.kind !== 'file').map((f) => f.path);
@@ -223,6 +232,8 @@ export function ActiveScreen() {
   const cancelled = status === 'CANCELLED';
   const disputed = status === 'DISPUTED';
   const funded = Boolean(task.funded_at);
+  // Wallet words only for a job whose money goes through the old wallet; the server decides where it goes.
+  const onWallet = jobOnWallet(money?.flow ?? null, hold, funded);
   const overdue = !doneAt && remaining < 0;
   const late = running && (status === 'OVERDUE' || overdue);
   const dueText = when(new Date(deadline).toISOString());
@@ -284,15 +295,18 @@ export function ActiveScreen() {
     if (url) void Linking.openURL(url);
   };
 
-  // What a job that asked for them needs before it can be marked done.
-  const photosReady =
-    (!task.want_photos || (files.some((f) => f.label === 'before') && files.some((f) => f.label === 'after'))) &&
-    (!task.live_answer || files.some((f) => f.kind === 'image'));
+  // What is still missing before the job can be marked done; said under the button.
+  const stillNeeded = proofStillNeeded({
+    wantPhotos: Boolean(task.want_photos),
+    liveAnswer: Boolean(task.live_answer),
+    files,
+    summary,
+    uploading,
+  });
 
   const finishWork = async () => {
     if (!userId) return;
-    if (!photosReady) return flash(task.live_answer ? 'Add a live photo first' : 'Add the before and after photos first');
-    if (summary.trim().length < 10) return flash('Write at least 10 characters about what you did');
+    if (stillNeeded) return flash(stillNeeded);
     setBusy(true);
     try {
       await submitProof({ taskId: task.id, workerId: userId, summary: maskContacts(summary).text, files });
@@ -381,7 +395,7 @@ export function ActiveScreen() {
         title: status === 'AUTO_COMPLETED' ? 'Released automatically' : 'Approved and paid',
         body:
           (status === 'AUTO_COMPLETED' ? 'Released automatically after the review window. ' : '') +
-          (worker ? 'Your earnings are on the way to your wallet.' : 'Thanks for using TaskDrop.'),
+          (worker ? earningsNote(onWallet) : 'Thanks for using TaskDrop.'),
       };
     if (status === 'WORK_DONE') {
       if (worker)
@@ -590,7 +604,12 @@ export function ActiveScreen() {
           </View>
           <RNText style={tx('400', 11, t.colors.muted, { marginTop: 8 })}>PDF, Word, Excel, PowerPoint or text · up to 50 MB each</RNText>
         </View>
-        <PrimaryAction label="Mark work done" busy={busy} disabled={summary.trim().length < 10 || uploading || !photosReady} onPress={() => void finishWork()} />
+        <PrimaryAction label="Mark work done" busy={busy} disabled={Boolean(stillNeeded)} onPress={() => void finishWork()} />
+        {stillNeeded ? (
+          <RNText style={tx('600', 12, t.colors.muted, { marginTop: 8, textAlign: 'center', lineHeight: 18 })} accessibilityLiveRegion="polite">
+            {stillNeeded}
+          </RNText>
+        ) : null}
       </>
     ) : null;
 
@@ -600,7 +619,7 @@ export function ActiveScreen() {
   ) : cancelled ? (
     <MoneyNote tone="neutral" icon="close">This task was cancelled.</MoneyNote>
   ) : finished ? (
-    worker ? <MoneyNote icon="check">Your earnings are on the way to your wallet.</MoneyNote> : null
+    worker ? <MoneyNote icon="check">{earningsNote(onWallet)}</MoneyNote> : null
   ) : !funded ? (
     worker ? <MoneyNote tone="neutral" icon="clock">The customer has not paid yet.</MoneyNote> : null
   ) : (
@@ -705,8 +724,7 @@ export function ActiveScreen() {
     worker && !finished && !cancelled && !disputed ? (
       <SectionCard caption="What happens next">
         <RNText style={tx('400', 13, t.colors.text, { marginTop: 6, lineHeight: 20 })}>
-          The customer has {TIMING.REVIEW_WINDOW_DAYS} days to approve. If they don’t, the payment is released to you
-          automatically. Earnings clear after {fees.clearingDays} days, then withdraw to UPI or bank.
+          {afterWorkNote(onWallet, TIMING.REVIEW_WINDOW_DAYS, fees.clearingDays)}
         </RNText>
       </SectionCard>
     ) : null;

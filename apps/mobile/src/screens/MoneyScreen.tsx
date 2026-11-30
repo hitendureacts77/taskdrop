@@ -195,7 +195,7 @@ export function MoneyScreen() {
   // ---- The two buttons under the card: the old Add money / Withdraw look, with today's actions ----
   const primary = worker
     ? { label: 'Find work', onPress: () => go('explore') }
-    : { label: '+ Post a task', onPress: () => go('create') };
+    : { label: '+ Post a task', onPress: () => go('aiPost') };
   const secondary = worker
     ? {
         label: 'Bank or UPI',

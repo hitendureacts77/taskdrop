@@ -620,7 +620,7 @@ export function AccountScreen() {
         busy={signingOutAll}
         icon="logout"
         title="Sign out of all devices?"
-        message="Every phone and browser signed in to your account is signed out, including this one. Use this if a phone is lost or someone else has used your account. Your tasks and wallet stay safe."
+        message="Every phone and browser signed in to your account is signed out, including this one. Use this if a phone is lost or someone else has used your account. Your tasks and money stay safe."
         confirmLabel="Sign out everywhere"
         cancelLabel="Stay signed in"
         onCancel={() => setConfirmSignOutAll(false)}

@@ -4,6 +4,35 @@ import type { MoneyLedgerRow, PayeeStatus, Payout, TaskHoldStatus } from '../dat
  * Plain words for Plan B money (pay per task). No React Native imports, so this can be tested from Node.
  */
 
+/**
+ * Whether one job's money still goes through the old wallet. A task keeps the flow it was paid under
+ * (migration 195): with a Plan B hold the worker is paid to their bank or UPI; one paid with no hold (before
+ * the switch) is still credited to the wallet. Not paid yet, or the hold not read: the flow in force now.
+ * `hold` is null when the task has none and undefined when that is not known.
+ */
+export function jobOnWallet(
+  flow: 'wallet' | 'plan_b' | null,
+  hold: { status: TaskHoldStatus } | null | undefined,
+  funded: boolean,
+): boolean {
+  if (hold && hold.status !== 'expired') return false;
+  if (flow === 'wallet') return true;
+  return funded && hold !== undefined;
+}
+
+/** What the worker is told about their earnings once the job is approved. */
+export function earningsNote(wallet: boolean): string {
+  return wallet ? 'Your earnings are on the way to your wallet.' : 'Your earnings go to your bank or UPI.';
+}
+
+/** "What happens next" for a worker whose job is not approved yet. */
+export function afterWorkNote(wallet: boolean, reviewDays: number, clearingDays: number): string {
+  const first = `The customer has ${reviewDays} days to approve. If they don’t, the payment is released to you automatically`;
+  return wallet
+    ? `${first}. Earnings clear after ${clearingDays} days, then withdraw to UPI or bank.`
+    : `${first}, to your bank or UPI.`;
+}
+
 /** The line for one row of the money record. */
 export function ledgerLabel(row: Pick<MoneyLedgerRow, 'kind' | 'task_title'>): string {
   const task = row.task_title?.trim() || 'your task';

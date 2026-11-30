@@ -84,7 +84,7 @@ export function PromotionsScreen() {
           <PromotePicker
             kind={worker ? 'service' : 'request'}
             onPick={(p) => go('promote', { taskId: p.id })}
-            onPost={() => go('create')}
+            onPost={() => go(worker ? 'listing' : 'aiPost')}
           />
         </PersonTheme>
 

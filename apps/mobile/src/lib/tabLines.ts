@@ -24,6 +24,15 @@ export function walletLine(c: { loaded: boolean; held: string; heldMinor: number
   return c.available ? `${c.available} available · ${held}` : held;
 }
 
+/**
+ * The old wallet's one "held" figure: the line under the tab name says what the card below it says (J5). The
+ * worker's card counts both sides ("frozen in ongoing tasks"); the poster's "Held safely" is only what they
+ * paid in (money coming to them from their own work is named separately).
+ */
+export function walletHeldMinor(worker: boolean, posterHeldMinor: number, earningHeldMinor: number): number {
+  return worker ? posterHeldMinor + earningHeldMinor : posterHeldMinor;
+}
+
 /** Explore / Find work on the map: the map's own count words, then the place. */
 export function mapLine(countWords: string, place: string, tail = ''): string {
   return place ? `${countWords} · ${place}${tail}` : `${countWords}${tail}`;

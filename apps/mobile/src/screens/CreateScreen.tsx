@@ -47,19 +47,16 @@ export function CreateScreen() {
       glyph: '⚒',
       title: 'Services',
       sub: worker ? 'Hands-on work you can do for others' : 'Repairs, moving, errands, anything hands-on',
-      stat: '412 open · avg ₹1,450',
     },
     {
       glyph: '◈',
       title: 'Products',
       sub: worker ? 'Goods you can source or hunt down' : 'Goods to source, hunt down or buy for you',
-      stat: '86 open · avg ₹5,200',
     },
     {
       glyph: '◉',
       title: 'Local Intel',
       sub: worker ? 'On-the-ground checks near you' : 'Answers only a local would know',
-      stat: '54 open · avg ₹600',
     },
   ];
 
@@ -98,10 +95,7 @@ export function CreateScreen() {
                     </View>
                     <RNText style={tx('700', 17, t.colors.ink, { marginTop: 14 })}>{p.title}</RNText>
                     <RNText style={tx('400', 13, t.colors.muted, { marginTop: 4, lineHeight: 18.2, flex: 1 })}>{p.sub}</RNText>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 13 }}>
-                      <RNText style={tx('400', 12, t.colors.muted, { flex: 1 })}>{p.stat}</RNText>
-                      <RNText style={tx('400', 16, t.colors.muted)}>›</RNText>
-                    </View>
+                    <RNText style={tx('400', 16, t.colors.muted, { alignSelf: 'flex-end', marginTop: 13 })}>›</RNText>
                   </Pressable>
                 </CardIn>
               </View>
@@ -165,7 +159,6 @@ export function CreateScreen() {
                   </View>
                   <RNText style={tx('400', 16, t.colors.muted)}>›</RNText>
                 </View>
-                <RNText style={tx('400', 12, t.colors.muted, { marginTop: 13 })}>{p.stat}</RNText>
               </Pressable>
             </CardIn>
           ))}
