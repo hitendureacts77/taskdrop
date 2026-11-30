@@ -50,6 +50,9 @@ const COMMON = [
   "SENTRY_ENVIRONMENT",
   "EXPO_BUILDS_TOKEN", // read-only Expo token; lets app-download find the newest Android build (not EXPO_TOKEN, which can publish)
   "GOOGLE_MAPS_API_KEY",
+  "AI_HELPER_API_KEY", // free-plan AI key with no billing behind it (plan F.18); blank = the AI helper is off
+  "AI_HELPER_BASE_URL", // a setting: the provider's OpenAI-style address, for example https://api.groq.com/openai/v1
+  "AI_HELPER_MODEL", // a setting: the model name at that provider
   "FIREBASE_PROJECT_NUMBER",
   "ALLOWED_ORIGINS", // browser origins the functions answer; differs per environment
 ];
