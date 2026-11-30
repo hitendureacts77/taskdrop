@@ -83,7 +83,7 @@ test('earn top pay, nearest, count and urgent-first rows', () => {
   assert.deepEqual(s.rows.map((r) => r.id), ['c', 'a']);
   assert.equal(earnRowSub(s.rows[0]!), 'Now · 800 m');
   assert.equal(earnRowSub(s.rows[1]!), '300 m');
-  assert.equal(earnSmallSub(s), 'Nearest 300 m · 4 tasks');
+  assert.equal(earnSmallSub(s), '4 tasks nearby');
   assert.equal(earnMediumSub(s), '4 tasks within 5 km');
 });
 
@@ -94,7 +94,7 @@ test('earn top pay: nearest of equal prices; no distances', () => {
   ]);
   assert.equal(s.state === 'ok' && s.top.id, 'b');
   const n = buildEarn(AREA, [{ id: 'a', title: 'A', benchmark_minor: 500 }]);
-  assert.equal(n.state === 'ok' && earnSmallSub(n), '1 task');
+  assert.equal(n.state === 'ok' && earnSmallSub(n), '1 task nearby');
 });
 
 test('earn count is honest: 50+ when the read hit its cap', () => {
@@ -102,7 +102,7 @@ test('earn count is honest: 50+ when the read hit its cap', () => {
   const s = buildEarn(AREA, many);
   assert.equal(s.state === 'ok' && s.capped, true);
   if (s.state !== 'ok') return;
-  assert.equal(earnSmallSub(s), 'Nearest 100 m · 50+ tasks');
+  assert.equal(earnSmallSub(s), '50+ tasks nearby');
   assert.equal(earnMediumSub(s), '50+ tasks within 5 km');
   assert.equal(buildEarn(AREA, many.slice(1)).state === 'ok' && (buildEarn(AREA, many.slice(1)) as { capped: boolean }).capped, false);
 });

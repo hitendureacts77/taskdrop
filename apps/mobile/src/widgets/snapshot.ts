@@ -92,10 +92,12 @@ export function tasksText(count: number, capped: boolean): string {
   return count === 1 ? '1 task' : `${count} tasks`;
 }
 
-/** Under the Earn small widget's top-pay task: "Nearest 300 m · 50+ tasks". */
-export function earnSmallSub(s: { nearestKm: number | null; count: number; capped: boolean }): string {
-  const near = distanceText(s.nearestKm);
-  return `${near ? `Nearest ${near} · ` : ''}${tasksText(s.count, s.capped)}`;
+/**
+ * Under the Earn small widget's top-pay task: "50+ tasks nearby". Kept this short so it stays on one line in the
+ * small widget (about 110 dp wide); the medium widget's rows already show what is nearest.
+ */
+export function earnSmallSub(s: { count: number; capped: boolean }): string {
+  return `${tasksText(s.count, s.capped)} nearby`;
 }
 
 /** Under the Earn medium widget's top-pay task: "50+ tasks within 5 km". */
