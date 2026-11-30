@@ -1535,7 +1535,7 @@ Plan: IN PLAN (plan line 896, item 10: one accepted warning), expiry date itself
 
 [H15] Uptime checks cover the website and admin only; no alert on slow `api` or money functions
 What the user feels: the site is up but paying fails and the owner is not told.
-Evidence: plan lines 602, 655 and 746: Uptime Robot has "staging website" and "staging admin" monitors by email (hitendureacts@gmail.com); the production alarm (hourly) only reads settings and test shortcuts. No monitor on the `api` health endpoint, `money` function or Razorpay webhook was found in the workflows. Sentry alert emails reach the owner's inbox, not phone push.
+Evidence: plan lines 602, 655 and 746: Uptime Robot has "staging website" and "staging admin" monitors by email (the owner's Gmail); the production alarm (hourly) only reads settings and test shortcuts. No monitor on the `api` health endpoint, `money` function or Razorpay webhook was found in the workflows. Sentry alert emails reach the owner's inbox, not phone push.
 Change: add 3 Uptime Robot (free, 50 monitors) checks: api `health`, money-webhook reachable (expects 401/405), Supabase auth; send to a phone push (Uptime Robot app or Telegram) not only email.
 Gain: Medium      Effort: S
 Plan: IN PLAN BUT WEAKER (task 5.11 has three monitors, not the money path, no phone push)
