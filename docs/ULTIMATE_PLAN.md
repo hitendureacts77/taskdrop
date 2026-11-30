@@ -6251,6 +6251,25 @@ These are recorded so nothing is lost. **None of them is needed to launch, and n
 **Done when:** the user app, the admin site and the landing pages use the new look and all checks pass.
 </details>
 
+<details id="tF-18" data-short="Free AI helper for posts">
+<summary>[LATER] <b>F.18</b> Free AI helper that writes the post, with an off switch in admin <small>· after launch · free to start · added 30 Nov · design shown, nothing built · waiting for your approval of the design</small></summary>
+
+**What it is:** a small AI step inside Post a task. On the "Your post" step the title and description are written by an AI model instead of the app's own rules. You asked for this on 30 Nov, and for a switch in the admin app to turn it off when someone misuses the AI key.
+
+1. One place only: the "Your post" step of Post a task (`AiPostScreen`, phase `brief`). A small "Written with AI" tag and a "Write again" button show there. Nothing else in the app changes.
+2. If the AI is off, slow (over 4 seconds), fails, or the day's limit is reached, the app writes the post with today's rules (`lib/taskBrief.ts`). Nobody sees an error.
+3. Free tier first: Groq or the Gemini free tier while testing (limits checked 30 Nov: Groq gives 1,000 calls a day per model). At launch move to a cheap paid model (about $1.30 for 10,000 short calls), because a free tier is shared by the whole app and Gemini's free tier uses the text to improve Google's products.
+4. The key stays on the server only (`.env.all-secrets` and the server function), never in the app.
+5. Limits against misuse: signed-in people only; 5 AI posts a person a day and 3 "Write again" a post; one cap a day for the whole app, set below the provider's free limit; when the cap is reached the AI stops by itself until midnight; short input and short output only.
+6. Privacy: phone numbers, emails and links are removed before the text is sent (the same check the post form uses today); no name, phone number or location is sent. The Privacy page gets one line.
+7. Admin: a new "AI helper" card on Settings → App switches: the on/off switch (with a reason, kept in the switch history), today's use against the cap, the two limits, and the heaviest users today with "Stop AI for this person". Off takes effect on the next call.
+8. Order: your approval of the design, then the server part with the switch and limits, then the app screen, then the admin card.
+
+**Done when:** a post is written by the AI on staging, the admin switch turns it off and the app falls back to its own rules, and the limits are tested.
+
+To start building say "approve AI helper".
+</details>
+
 ---
 
 ## Architecture and system design
@@ -7092,6 +7111,7 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 
 ## Changelog
 
+- **2026-11-30 (Free AI helper, added as F.18):** you asked whether a free AI API exists for light use, then asked for a design with an off switch in the admin app. **Added:** future task **F.18**: the AI writes the post on the "Your post" step, the app falls back to today's rules when the AI is off or over its limit, and the admin gets an "AI helper" card on App switches (the switch, the daily cap, the heaviest users). The design was shown in chat on 30 Nov and is waiting for your approval; to start building say "approve AI helper". Plan only: nothing in the app changed.
 - **2026-11-30 (S.6 SMS: cheapest route chosen):** you asked whether the Udyam registration is enough and for the cheapest SMS service. Udyam is enough for DLT (with your PAN and a signed letter; no GST needed), but your own DLT now costs ₹5,900 every year. Cheapest is Message Central VerifyNow: no DLT, no documents, free starting credits, about ₹0.20 to ₹0.30 a code; the SMS does not carry the TaskDrop name. S.6 is rewritten around it, with the own-DLT route (Fast2SMS or MSG91) kept for later. Checked the same day: `phone-auth` and the release are ready for MSG91 only, and no SMS account or key exists yet. Nothing built. Waiting for your Message Central account ("done S.6 account").
 - **2026-11-29 (Hero ideas, design only):** Hero ideas: Now button (urgent task shown in red on the map, in the list and on the task card; no radar, no special helper screens) + Money widget (Android home screen) · Design drawn 29 Nov, redrawn 30 Nov · waiting for your sign-off on the design (canvas: https://claude.ai/artifact/XmvgGZ6XNRUCVBWr6jjSJR). Not built; build only when the owner says so.
 - **2026-11-29 (Tools to study page · Done 29 Nov):** you asked for a new "Tools to study" page in the plan: the tech stack and tools to study to grow your own knowledge. It sits under "Know your setup" in the side menu: first the stack TaskDrop runs on (Supabase, Expo, Vercel, Razorpay, Inngest, Sentry and PostHog, GitHub) with what to learn in each, then tools for later, starting with Polar.sh (what it is, why it is worth a look, and why it does not replace Razorpay). Plan only: nothing in the app changed.
