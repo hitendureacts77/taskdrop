@@ -13,14 +13,15 @@ The one place that shows how far the whole-app review has got: what was analysed
 | Findings in the report | 179 |
 | Lines in the order of work | 8 |
 | Lines you have approved | 8 |
-| Lines built | 1 (line 3) |
-| Findings built | 13 |
+| Lines built | 2 (lines 3 and 7) |
+| Findings built | 19 (E6 except assigning) |
 | Checks still to run | 5 |
 
-**Approved 30 Nov:** you approved the whole improvement list: all 8 lines, "Not yet in a line" and "Later". The first wave is being built: 13 findings are merged so far. A box is ticked only when its finding is merged.
+**Approved 30 Nov:** you approved the whole improvement list: all 8 lines, "Not yet in a line" and "Later". The first wave is being built: 19 findings are merged so far. A box is ticked only when its finding is merged.
 
 **Still open from the first wave:**
 
+- E6, assigning help requests to staff: needs a new field in the database.
 - I8 (Verified badge on other people's profiles): needs a database change.
 - The "Unique" post flag cannot be set in the new posting flow: waiting for your design choice (where it goes, and which flag wins, since a post has only one: urgent, unique or emergency).
 - Existing gap found while building, not fixed: City Hunt finds cannot be accepted under pay per task (the server refuses every accept, migration 227). The accept box now says so.
@@ -31,6 +32,7 @@ The one place that shows how far the whole-app review has got: what was analysed
 - **30 Nov 2026: this progress file added.** No improvement built yet.
 - **30 Nov 2026: whole list approved.** You said "complete everything in that". First wave being built; no box ticked yet.
 - **30 Nov 2026: first fixes merged (PRs 680, 682, 684).** 13 boxes ticked: all of line 3, five of line 2 and A6 from line 8. PR 684 also changed leftover wallet words and gave back ways to old posting-form features (category group, photos or video on a new service listing, promote). For I4 only the Play text in the repo changed; the Play Console was not touched. Not yet checked in a browser or on a phone, payment e2e not run, no phone update sent.
+- **30 Nov 2026: admin items merged (admin PR 102, PR 683).** 6 boxes ticked: E4, E5, E7, E14 (line 7 complete), E1 (Admin and Support roles only) and E6 (except assigning requests to staff). Migrations 270-272 are on staging. Not clicked through in a browser after the migrations; not released to the production admin.
 
 ## What was analysed
 
@@ -110,10 +112,10 @@ Tick a box when the line is merged, and add `· Done <date> (PR n)`. Mark a line
 
 ### Line 7: admin quick wins (about one day) · Approved 30 Nov
 
-- [ ] E5: "send and resolve" and "next request" in support
-- [ ] E7: saved replies
-- [ ] E14: sticky table headers and CSV export
-- [ ] E4: dashboard shows the same four counts twice
+- [x] E5: "send and resolve" and "next request" in support · Done 30 Nov (admin PR 102)
+- [x] E7: saved replies · Done 30 Nov (admin PR 102, PR 683)
+- [x] E14: sticky table headers and CSV export · Done 30 Nov (admin PR 102)
+- [x] E4: dashboard shows the same four counts twice · Done 30 Nov (admin PR 102)
 
 ### Line 8: bigger bets (each its own task, in this order) · Approved 30 Nov
 
@@ -123,7 +125,7 @@ Tick a box when the line is merged, and add `· Done <date> (PR n)`. Mark a line
 - [x] A6: hire-and-pay as one confirm · Done 30 Nov (PR 680)
 - [ ] F1 (with F2): one Inngest run per push
 - [ ] G1: rewrite the three `tasks` read rules as one set-based rule
-- [ ] E1: admin search by phone or email
+- [x] E1: admin search by phone or email · Done 30 Nov (admin PR 102, PR 683). Admin and Support roles only
 - [ ] D1 (with I6): a preview card for every shared task and profile link
 
 ### Not yet in a line · Approved 30 Nov
@@ -150,7 +152,7 @@ Tick a box when the line is merged, and add `· Done <date> (PR n)`. Mark a line
 - L6: cancellation policy page with a worked example
 - L4: price-guide pages per kind of task
 - L2: referral reward paid after a completed task
-- E6: bulk actions in the admin
+- [x] E6: bulk actions in the admin · Done 30 Nov (admin PR 102, PR 683). Done except assigning requests to staff, which needs a new field and is open
 - D15: installable web app
 
 ## Checks still to run
