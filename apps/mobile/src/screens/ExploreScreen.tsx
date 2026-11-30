@@ -46,6 +46,7 @@ import { DropFilters, FiltersButton, FiltersPanel, JobChips, QuickChip, WorkSwit
 import { FIND_WORK_LIMIT, REMOTE_LIMIT, capped, findWorkSearches, joinFindWork } from '../lib/findWorkRead';
 import { SORT_LABELS, changedFilters, clearJobFilters, filterList, jobsSummary, narrowsJobs, taskKm, type MapFilters } from '../lib/mapFilters';
 import { setJobFilters, useJobFilters } from '../lib/jobFiltersStore';
+import { aiJobTerms, looksLikeSentence } from '../lib/aiHelper';
 import { LooksLikeYouMean, SearchEmpty, SearchLoading, SearchUnderstood, TypoNote } from '../components/SmartSearch';
 import { useRecentSearches, useSearchUnderstood, useTypingSuggestions } from '../lib/useSmartSearch';
 import { WIDER_KM } from '../lib/smartSearch';
@@ -731,8 +732,13 @@ function FindWork({
   const [failed, setFailed] = useState(false);
   const focusTick = useFocusTick();
   const searchRef = useRef<TextInputInstance>(null);
+  // The free AI helper (plan F.18): search words for a sentence, and the one term searched for an empty answer.
+  const [aiTerms, setAiTerms] = useState<{ origin: string; terms: string[] } | null>(null);
+  const [autoTerm, setAutoTerm] = useState<string | null>(null);
+  const aiSkip = useRef<string | null>(null);
   const runSearch = (word: string) => {
     const w = word.trim();
+    setAutoTerm(null);
     setQ(word);
     setQuery(w);
     setFocused(false);
@@ -740,6 +746,12 @@ function FindWork({
     if (w) {
       remember(w);
     }
+  };
+  // A tap on a related term searches it; the row stays, the terms belong to the sentence searched.
+  const searchTerm = (term: string, auto: boolean) => {
+    aiSkip.current = term.trim() !== query.trim() ? term.trim() : null;
+    runSearch(term);
+    if (auto) setAutoTerm(term);
   };
   const applyFilters = (f: MapFilters) => {
     setJobFilters(f);
@@ -848,6 +860,34 @@ function FindWork({
   const typing = useTypingSuggestions(q, focused && q.trim().length >= 2, 'earn', nearArg);
   // Nothing found: ask what to try instead (wider area, remote jobs, close matches).
   const nothing = query !== '' && rows !== null && rows.length === 0 && !failed;
+  // The sentence is searched as today; in the background the AI helper offers search words (never for guests).
+  useEffect(() => {
+    if (aiSkip.current !== null && aiSkip.current === query.trim()) {
+      aiSkip.current = null;
+      return;
+    }
+    aiSkip.current = null;
+    setAiTerms(null);
+    if (!userId || guest || !query.trim() || !looksLikeSentence(query)) return;
+    let alive = true;
+    void aiJobTerms(query).then((r) => {
+      if (alive && 'terms' in r) setAiTerms({ origin: query, terms: r.terms });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [query, userId, guest]);
+  // An empty box takes the row away.
+  useEffect(() => {
+    if (!q.trim()) {
+      setAiTerms(null);
+      setAutoTerm(null);
+    }
+  }, [q]);
+  // Nothing found for the worker's own words: search the best AI term once.
+  useEffect(() => {
+    if (nothing && aiTerms && aiTerms.origin === query && autoTerm === null && aiTerms.terms[0]) searchTerm(aiTerms.terms[0], true);
+  }, [nothing, aiTerms, query]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     setFallbacks(null);
     if (!nothing) return;
@@ -995,6 +1035,25 @@ function FindWork({
         <SearchUnderstood role="earn" chips={understood.chips} onDrop={(id) => setDrop((d) => [...d, id])} />
       </View>
     ) : null;
+  const aiRow =
+    aiTerms && q.trim() ? (
+      <View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          <View style={{ paddingVertical: 3, paddingHorizontal: 8, borderRadius: 999, backgroundColor: t.colors.aiSoft }}>
+            <RNText style={tx('800', 11, t.colors.aiInk, { letterSpacing: 0.6 })}>AI</RNText>
+          </View>
+          <RNText style={tx('600', 12, t.colors.muted)}>Related work</RNText>
+          {aiTerms.terms.map((term) => (
+            <QuickChip key={term} label={term} on={term === query.trim()} onPress={() => searchTerm(term, false)} />
+          ))}
+        </View>
+        {autoTerm ? (
+          <RNText style={tx('400', 12, t.colors.muted, { marginTop: 8 })} accessibilityLiveRegion="polite">
+            {`Showing work for "${autoTerm}"`}
+          </RNText>
+        ) : null}
+      </View>
+    ) : null;
   const noResults =
     shown === null || shown.length > 0 ? null : failed ? (
       <LoadFailed onRetry={() => void refresh()} />
@@ -1079,6 +1138,7 @@ function FindWork({
               <JobsNearHero onOpenMap={onMap} />
             </View>
             {tab === 0 && (looksLike || understoodRows) ? <View style={{ marginBottom: 16 }}>{looksLike ?? understoodRows}</View> : null}
+            {tab === 0 && aiRow ? <View style={{ marginBottom: 16 }}>{aiRow}</View> : null}
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap', marginBottom: 16 }}>
               <View style={{ flex: 1, minWidth: 280 }}>
                 <UnderTabs tabs={['Jobs', 'Busy now', 'How it works']} active={tab} onPick={setTab} />
@@ -1154,6 +1214,7 @@ function FindWork({
         </View>
         {searchBox}
         {looksLike || understoodRows ? <View style={{ paddingHorizontal: 20 }}>{looksLike ?? understoodRows}</View> : null}
+        {aiRow ? <View style={{ paddingHorizontal: 20, marginTop: 10 }}>{aiRow}</View> : null}
         <View style={{ marginTop: 16 }}>
           <UnderlineTabs tabs={['Jobs', 'Busy now', 'How it works']} active={tab} onPick={setTab} />
         </View>
