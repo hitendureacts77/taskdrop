@@ -35,6 +35,21 @@ export async function fillCheckoutWindow(w: Window | null, checkout: { url?: str
   }
 }
 
+/**
+ * Hire-and-pay in one tap (review A6): the hire screen claims the tab inside the confirm tap, then the
+ * payment screen opens and fills it. The tab is handed over here, not through navigation params.
+ */
+let handed: Window | null = null;
+export function handOffCheckoutWindow(w: Window | null): void {
+  if (handed && handed !== w) dropCheckoutWindow(handed);
+  handed = w;
+}
+export function takeHandedCheckoutWindow(): Window | null {
+  const w = handed;
+  handed = null;
+  return w;
+}
+
 export function dropCheckoutWindow(w: Window | null): void {
   try {
     if (w && !w.closed) w.close();

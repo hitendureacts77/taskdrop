@@ -12,7 +12,8 @@ import {
   Pressable,
   RefreshControl,
 } from 'react-native';
-import { Grid, UnderlineTabs } from '../components/kit';
+import { Grid, LoadFailed, UnderlineTabs } from '../components/kit';
+import { reportError } from '../lib/errors';
 import { ListPage, SegmentedTabs } from '../components/ListPage';
 import { CONTENT_INSET } from '../navigation/DesktopPage';
 import { useLayout } from '../lib/layout';
@@ -155,6 +156,8 @@ export function OrdersScreen() {
   // assignments they hold as a worker. Status drives the label, tone and the
   // action a tap performs.
   const [rows, setRows] = useState<ViewRow[]>([]);
+  // The list failed to load: show that with Retry, never "Nothing here yet" (review A9).
+  const [failed, setFailed] = useState(false);
   // The posted tasks behind the rows, so Delete can show the keep-it sheet and the exact refund words.
   const postedRef = useRef<Map<string, Task>>(new Map());
   const [loading, setLoading] = useState(true);
@@ -185,8 +188,11 @@ export function OrdersScreen() {
           ...bids.filter((b) => !assignedTaskIds.has(b.task_id)).map(workerBidRow),
         ]);
       }
-    } catch {
-      setRows([]);
+      setFailed(false);
+    } catch (e) {
+      reportError(e, 'orders.load');
+      // Keep whatever was already on screen; an empty list would read as "you have none".
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -316,7 +322,11 @@ export function OrdersScreen() {
           />
         ))}
 
-      {!loading && orderRows.length === 0 && (
+      {!loading && orderRows.length === 0 && failed && rows.length === 0 && (
+        <LoadFailed title={worker ? 'Couldn’t load your work' : 'Couldn’t load your requests'} onRetry={() => void load()} style={{ marginTop: 24 }} />
+      )}
+
+      {!loading && orderRows.length === 0 && !(failed && rows.length === 0) && (
         <FadeIn duration={400} style={{ paddingVertical: 70, alignItems: 'center' }}>
           <EmptyBoxIcon t={t} />
           <RNText style={tx('800', 18, t.colors.ink, { marginTop: 18, letterSpacing: -0.3 })}>Nothing here yet</RNText>
@@ -324,11 +334,11 @@ export function OrdersScreen() {
             {emptyLine}
           </RNText>
           <Pressy
-            onPress={() => go('home')}
+            onPress={() => (worker ? go('home') : go('aiPost'))}
             scaleTo={0.96}
             style={{ marginTop: 20, backgroundColor: t.colors.btn, borderRadius: 999, paddingVertical: 12, paddingHorizontal: 22 }}
           >
-            <RNText style={tx('700', 14, t.colors.onBtn)}>Browse jobs</RNText>
+            <RNText style={tx('700', 14, t.colors.onBtn)}>{worker ? 'Browse jobs' : 'Post a task'}</RNText>
           </Pressy>
         </FadeIn>
       )}

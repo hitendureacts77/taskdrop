@@ -5,6 +5,7 @@ import { outsideCall } from "../_shared/timeouts.ts";
 import { signInRefusal } from "../_shared/signInSwitches.ts";
 import { acceptsPhone } from "../_shared/indianMobile.ts";
 import { accountFromMode, phoneCounterKey, smsRefusal } from "../_shared/sendCaps.ts";
+import { FAILED_SEND_PAUSE_SEC, undoFailedSend } from "../_shared/smsUndo.ts";
 
 /**
  * Phone sign-in for TaskDrop.
@@ -326,7 +327,7 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
 
     const { data: prior } = await admin
       .from("auth_codes")
-      .select("attempts, sends_in_window, window_started_at, last_sent_at")
+      .select("attempts, sends_in_window, window_started_at, last_sent_at, code, expires_at")
       .eq("phone", phone)
       .maybeSingle();
 
@@ -374,6 +375,7 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
     // Under the bypass, store the fixed code so the normal verify path matches
     // it with no special-casing downstream.
     const code = DEV_BYPASS ? DEV_OTP : sixDigits();
+    const sentAt = new Date(now).toISOString();
 
     const { error } = await admin.from("auth_codes").upsert(
       {
@@ -385,7 +387,7 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
         expires_at: new Date(now + CODE_TTL_MIN * 60_000).toISOString(),
         sends_in_window: fresh ? prior!.sends_in_window + 1 : 1,
         window_started_at: fresh ? prior!.window_started_at : new Date(now).toISOString(),
-        last_sent_at: new Date(now).toISOString(),
+        last_sent_at: sentAt,
       },
       { onConflict: "phone" },
     );
@@ -407,9 +409,19 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
       background(captureSecurityEvent("sms_code_sent", "phone-auth"));
     } catch (e) {
       releaseCount();
+      // Nothing reached the phone: give back the per-number count and most of the 60-second wait (review F4,
+      // _shared/smsUndo.ts). Only where the row is still this send's, so a send that worked meanwhile stays.
+      const undo = undoFailedSend(prior ?? null, fresh, now, SEND_COOLDOWN_SEC);
+      const { error: undoErr } = await admin
+        .from("auth_codes")
+        .update(undo)
+        .eq("phone", phone)
+        .eq("code", code)
+        .eq("last_sent_at", sentAt);
+      if (undoErr) background(logServer("warn", "phone-auth", "could not undo a failed send", { error: undoErr.message }));
       background(logServer("error", "phone-auth", "SMS provider failed", { error: e instanceof Error ? e.message : String(e) }));
       // The provider's own words stay in the log above; the person gets a plain sentence (S1-18).
-      return json({ error: "We could not send the code. Try again in a minute." }, 502);
+      return json({ error: `We could not send the code. Try again in ${FAILED_SEND_PAUSE_SEC} seconds.` }, 502);
     }
 
     return json({ ok: true });

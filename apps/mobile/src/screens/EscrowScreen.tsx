@@ -20,7 +20,8 @@ import {
 import { FEES, planBSplit, posterEscrowCharge } from '@taskdrop/rules';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { paymentReturnUrl } from '../lib/links';
-import { claimCheckoutWindow, dropCheckoutWindow, fillCheckoutWindow } from '../lib/checkoutWindow';
+import { claimCheckoutWindow, dropCheckoutWindow, fillCheckoutWindow, takeHandedCheckoutWindow } from '../lib/checkoutWindow';
+import { canTapPay, payButtonMode, payWaitExpired } from '../lib/payStep';
 import { PaymentSheet } from '../components/PaymentSheet';
 import { hireFineNote } from '../lib/closeTaskText';
 import { useFees } from '../lib/useFees';
@@ -78,6 +79,8 @@ export function EscrowScreen() {
   const [payOpen, setPayOpen] = useState(false);
   const [testPay, setTestPay] = useState(false);
   const [waiting, setWaiting] = useState(false);
+  // The two-minute check ended without seeing the money (review A7): say so, never go quiet.
+  const [stale, setStale] = useState(false);
   const winRef = useRef<Window | null>(null);
   const finished = useRef(false);
   const [shortBy, setShortBy] = useState<number | null>(null);
@@ -170,10 +173,12 @@ export function EscrowScreen() {
     go('taskManage', { taskId });
   };
 
-  const payPlanB = async () => {
+  const payPlanB = async (handed?: Window | null) => {
     if (busy || !taskId) return;
     setBusy(true);
-    winRef.current = claimCheckoutWindow(); // web: claimed inside the tap, filled below
+    setStale(false);
+    // web: claimed inside the tap, filled below. Hire-and-pay hands over the tab its confirm tap claimed (A6).
+    winRef.current = handed !== undefined ? handed : claimCheckoutWindow();
     try {
       const out = await moneyCheckout(taskId, paymentReturnUrl());
       if (out.status === 'held') return paidAndHeld();
@@ -215,9 +220,12 @@ export function EscrowScreen() {
     let alive = true;
     const started = Date.now();
     const timer = setInterval(() => {
-      if (Date.now() - started > 120000) {
+      if (payWaitExpired(started, Date.now())) {
         clearInterval(timer);
-        if (alive) setWaiting(false);
+        if (alive) {
+          setWaiting(false);
+          setStale(true);
+        }
         return;
       }
       void moneySync(taskId)
@@ -232,6 +240,41 @@ export function EscrowScreen() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planB, waiting, taskId]);
+
+  // Hire-and-pay in one confirm (review A6): arriving from "Hire and pay", the payment opens at once,
+  // and this screen is only seen if that first try is closed. Runs once per visit.
+  const autoPay = params.autoPay === true;
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!autoPay || autoStarted.current || !modeLoaded) return;
+    autoStarted.current = true;
+    const handed = takeHandedCheckoutWindow();
+    if (!planB || lockedMinor === null || !taskId) {
+      dropCheckoutWindow(handed);
+      return;
+    }
+    void payPlanB(handed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoPay, modeLoaded, planB]);
+
+  const mode = payButtonMode({ busy, waiting, stale });
+  /** Stop waiting and look for the money again, for another two minutes. */
+  const checkAgain = () => {
+    if (!taskId) return;
+    setStale(false);
+    setWaiting(true);
+    void moneySync(taskId)
+      .then((r) => r.status === 'held' && paidAndHeld())
+      .catch(() => {
+        /* the timed checks keep trying */
+      });
+  };
+  /** Open the same payment again (the server re-uses one order per hire, so this cannot charge twice). */
+  const openAgain = () => {
+    if (busy || !taskId) return;
+    setWaiting(false);
+    void payPlanB();
+  };
 
   if (lockedMinor === null || !taskId) {
     return (
@@ -359,11 +402,17 @@ export function EscrowScreen() {
     <Pressy
       onPress={() =>
         planB
-          ? void payPlanB()
+          ? mode === 'stale'
+            ? checkAgain()
+            : canTapPay(mode)
+              ? void payPlanB()
+              : undefined
           : enough || balanceMinor === null
             ? void pay()
             : setShortBy(totalMinor - (balanceMinor ?? 0))
       }
+      // A7: while the payment page is open, Pay is not tappable (one try at a time).
+      disabled={planB && (mode === 'starting' || mode === 'waiting')}
       scaleTo={0.96}
       style={{
         backgroundColor: t.colors.btn,
@@ -372,16 +421,18 @@ export function EscrowScreen() {
         // Desktop: the button is its natural width in the action bar, not full width.
         ...(desktop ? { paddingHorizontal: 28, minWidth: 160 } : null),
         alignItems: 'center',
-        opacity: busy ? 0.7 : 1,
+        opacity: busy || (planB && waiting) ? 0.7 : 1,
       }}
     >
       <RNText style={tx('700', 16, t.colors.onAccent)}>
         {planB
-          ? busy
+          ? mode === 'starting'
             ? 'Starting…'
-            : waiting
+            : mode === 'waiting'
               ? 'Waiting for your payment…'
-              : `Pay ${formatINR(totalMinor)}`
+              : mode === 'stale'
+                ? 'Check my payment again'
+                : `Pay ${formatINR(totalMinor)}`
           : busy
           ? 'Paying…'
           : enough || balanceMinor === null
@@ -391,6 +442,35 @@ export function EscrowScreen() {
     </Pressy>
   );
   const phoneNumbersNote = 'Phone numbers are shared once the work starts.';
+
+  // A7: while waiting, a way back into the same payment; after two minutes, say what is happening.
+  const linkStyle = { paddingVertical: 8, paddingHorizontal: 6, alignItems: 'center' as const };
+  const payStatus =
+    planB && (mode === 'waiting' || mode === 'stale') ? (
+      <View style={{ marginTop: 10 }}>
+        {mode === 'stale' ? (
+          <View
+            accessibilityLiveRegion="polite"
+            style={{ borderWidth: 1, borderColor: t.colors.line, backgroundColor: t.colors.surface, borderRadius: 12, padding: 14, marginBottom: 6 }}
+          >
+            <RNText style={tx('700', 14, t.colors.ink)}>Still checking your payment</RNText>
+            <RNText style={tx('400', 13, t.colors.muted, { marginTop: 4, lineHeight: 19 })}>
+              If money left your account, it will show on the task page. Please do not pay a second time.
+            </RNText>
+          </View>
+        ) : null}
+        <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 14 }}>
+          <Pressy onPress={openAgain} style={linkStyle}>
+            <RNText style={tx('600', 13, t.colors.accentDeep)}>Open payment again</RNText>
+          </Pressy>
+          {mode === 'stale' ? (
+            <Pressy onPress={() => go('taskManage', { taskId })} style={linkStyle}>
+              <RNText style={tx('600', 13, t.colors.accentDeep)}>Open the task page</RNText>
+            </Pressy>
+          ) : null}
+        </View>
+      </View>
+    ) : null;
 
   const addFunds = planB ? (
     <>
@@ -460,6 +540,7 @@ export function EscrowScreen() {
           <FormSection>
             {rowsView}
             {walletBox}
+            {payStatus}
           </FormSection>
         </FormPage>
         {addFunds}
@@ -483,6 +564,7 @@ export function EscrowScreen() {
 
       <KeyboardSafe style={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 24 }}>
         {payButton}
+        {payStatus}
         <RNText style={tx('400', 12, t.colors.muted, { textAlign: 'center', marginTop: 10 })}>{phoneNumbersNote}</RNText>
       </KeyboardSafe>
 

@@ -58,6 +58,8 @@ import { messageWithoutTiming, offerTimingLine } from '../lib/offerTiming';
 import { dueFor } from '../lib/taskBrief';
 import { openDatePassed } from '../lib/myTasksBoard';
 import { useFees } from '../lib/useFees';
+import { claimCheckoutWindow, dropCheckoutWindow, handOffCheckoutWindow } from '../lib/checkoutWindow';
+import { offerChosenToast } from '../lib/payStep';
 import { saveTemplate } from '../lib/postTemplatesStore';
 import { reportError } from '../lib/errors';
 import { countOf } from '../lib/plural';
@@ -284,20 +286,24 @@ export function TaskManageScreen() {
   const lockPick = async (pick: { bidId: string; name: string; priceMinor: number; dueAt?: string | null }) => {
     if (locking) return;
     setLocking(true);
+    // Plan B, one confirm (review A6): web claims the payment tab inside this tap, before any wait.
+    const win = planB ? claimCheckoutWindow() : null;
     try {
       // The price and finish date shown are the ones hired on: a changed offer is refused (B53, 227).
       await lockBid(pick.bidId, 'one_time', pick.priceMinor, pick.dueAt);
       setSelecting(null);
       if (planB) {
-        // Pay per task: hired, now pay for this one task.
-        celebrate(`${pick.name} is hired`);
-        go('escrow', { taskId: task.id, title: task.title, who: pick.name, priceMinor: pick.priceMinor });
+        // Pay per task: the offer is chosen, and the payment opens straight away. Nobody is hired until it is held.
+        handOffCheckoutWindow(win);
+        celebrate(offerChosenToast(pick.name, true));
+        go('escrow', { taskId: task.id, title: task.title, who: pick.name, priceMinor: pick.priceMinor, autoPay: true });
         return;
       }
-      celebrate(`${pick.name} is hired · paid from your wallet`);
+      celebrate(offerChosenToast(pick.name, false));
       // The hire went through; if the screen cannot refresh now, the next pull-down will.
       await load().catch((e) => reportError(e, 'task-manage'));
     } catch (e) {
+      dropCheckoutWindow(win);
       if (e instanceof WalletShortError && !planB) {
         setSelecting(null);
         setShortBy({ minor: e.shortMinor, pick });
