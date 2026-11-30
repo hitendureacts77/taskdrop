@@ -10,6 +10,7 @@ import { pickDefaultPlace } from '../lib/homePlace';
 import { loadRecentPlaces } from '../lib/recentPlaces';
 import { readGuestArea } from '../lib/guestAreaStore';
 import { roughPlace } from '../lib/place';
+import { markSafetyCardSeen, needsSafetyCard } from '../lib/safetyCard';
 import { MAX_PRICE_INR } from '../lib/limits';
 import {
   NOW_CHOICES,
@@ -23,6 +24,7 @@ import {
 import { BottomSheet, rupees } from './kit';
 import { Icon } from './Icon';
 import { LocationSheet, type PickedPlace } from './LocationSheet';
+import { SafetyCardSheet } from './SafetyCardSheet';
 import { Pressy, tx } from './primitives';
 
 type Place = { label: string; lat: number; lng: number };
@@ -43,6 +45,7 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
   const [place, setPlace] = useState<Place | null>(null);
   const [pickPlace, setPickPlace] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [safetyOpen, setSafetyOpen] = useState(false);
   const placeRef = useRef(place);
   placeRef.current = place;
   const postRef = useRef<() => Promise<void>>(async () => {});
@@ -73,7 +76,7 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
     };
   }, [visible, userId, guest]);
 
-  const post = async () => {
+  const post = async (safetySeen = false) => {
     if (busy) return;
     const draft = nowDraft(choice, line);
     if (!draft) {
@@ -92,6 +95,11 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
     if (guest) return needAccount('post', () => postRef.current());
     if (!userId) {
       flash('Sign in to post a task');
+      return;
+    }
+    // A Now task is always at a place, so a first-time poster reads the safety card first, as on the other post screens.
+    if (!safetySeen && (await needsSafetyCard(userId))) {
+      setSafetyOpen(true);
       return;
     }
     setBusy(true);
@@ -270,6 +278,16 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
           </View>
         </View>
       </BottomSheet>
+      <SafetyCardSheet
+        visible={safetyOpen}
+        doneLabel="Got it, post my request"
+        onClose={() => setSafetyOpen(false)}
+        onDone={() => {
+          setSafetyOpen(false);
+          if (userId) void markSafetyCardSeen(userId);
+          void post(true);
+        }}
+      />
       <LocationSheet visible={pickPlace} onCancel={() => setPickPlace(false)} onPick={onPick} askForDetails />
     </>
   );
