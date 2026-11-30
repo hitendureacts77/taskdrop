@@ -13,11 +13,11 @@ The one place that shows how far the whole-app review has got: what was analysed
 | Findings in the report | 179 |
 | Lines in the order of work | 8 |
 | Lines you have approved | 8 |
-| Lines built | 2 (lines 3 and 7) |
-| Findings built | 19 (E6 except assigning) |
+| Lines built | 3 (lines 3, 5 and 7) |
+| Findings built | 25 (E6 except assigning) |
 | Checks still to run | 5 |
 
-**Approved 30 Nov:** you approved the whole improvement list: all 8 lines, "Not yet in a line" and "Later". The first wave is being built: 19 findings are merged so far. A box is ticked only when its finding is merged.
+**Approved 30 Nov:** you approved the whole improvement list: all 8 lines, "Not yet in a line" and "Later". The first wave is being built: 25 findings are merged so far. A box is ticked only when its finding is merged.
 
 **Still open from the first wave:**
 
@@ -33,6 +33,8 @@ The one place that shows how far the whole-app review has got: what was analysed
 - **30 Nov 2026: whole list approved.** You said "complete everything in that". First wave being built; no box ticked yet.
 - **30 Nov 2026: first fixes merged (PRs 680, 682, 684).** 13 boxes ticked: all of line 3, five of line 2 and A6 from line 8. PR 684 also changed leftover wallet words and gave back ways to old posting-form features (category group, photos or video on a new service listing, promote). For I4 only the Play text in the repo changed; the Play Console was not touched. Not yet checked in a browser or on a phone, payment e2e not run, no phone update sent.
 - **30 Nov 2026: admin items merged (admin PR 102, PR 683).** 6 boxes ticked: E4, E5, E7, E14 (line 7 complete), E1 (Admin and Support roles only) and E6 (except assigning requests to staff). Migrations 270-272 are on staging. Not clicked through in a browser after the migrations; not released to the production admin.
+- **30 Nov 2026: helper pay clarity merged (PR 686).** 6 boxes ticked: I9, B10, B2, B3 (line 5 complete), B9 and B8. It also fixed a wrong "You're hired" message on auto-hire tasks. Checked on a local web build as a guest only: signed-in flows and the phone are not checked, and the Earn picture baselines of the browser tests (e2e) need re-recording.
+- **30 Nov 2026: speed work waiting for a phone test (PR 688).** Built and code-reviewed, not merged: it is held until it has been tested on a phone. No boxes ticked.
 
 ## What was analysed
 
@@ -92,10 +94,10 @@ Tick a box when the line is merged, and add `· Done <date> (PR n)`. Mark a line
 
 ### Line 5: helper pay clarity (about one day) · Approved 30 Nov
 
-- [ ] I9: "You get ₹X after the 10% fee" on the offer sheet
-- [ ] B10: the same on Earn cards
-- [ ] B2: ask for payout details at the first offer, not only from Wallet
-- [ ] B3: confirm before a one-tap offer is sent
+- [x] I9: "You get ₹X after the 10% fee" on the offer sheet · Done 30 Nov (PR 686)
+- [x] B10: the same on Earn cards · Done 30 Nov (PR 686)
+- [x] B2: ask for payout details at the first offer, not only from Wallet · Done 30 Nov (PR 686)
+- [x] B3: confirm before a one-tap offer is sent · Done 30 Nov (PR 686)
 
 ### Line 6: website front door (about one day) · Approved 30 Nov
 
@@ -131,8 +133,8 @@ Tick a box when the line is merged, and add `· Done <date> (PR n)`. Mark a line
 ### Not yet in a line · Approved 30 Nov
 
 - [ ] A2, A3, A5: lighter guest wall and shorter setup
-- [ ] B9: Earn Home "your jobs and next step" strip
-- [ ] B8: search uses the shared filter set
+- [x] B9: Earn Home "your jobs and next step" strip · Done 30 Nov (PR 686)
+- [x] B8: search uses the shared filter set · Done 30 Nov (PR 686)
 - [ ] G7: move chat and notifications to Broadcast
 - [ ] F9, F10: cache place search and smart-search results
 - [ ] E2, E10: dashboard totals worked out in the database
