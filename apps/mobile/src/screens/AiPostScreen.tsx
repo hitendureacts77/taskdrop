@@ -9,7 +9,8 @@ import { CategoryPicker } from '../components/CategoryPicker';
 import { LocationSheet, type PickedPlace } from '../components/LocationSheet';
 import { DateTimeSheet, formatDeadline } from '../components/DateTimeSheet';
 import { Field, IconButton, PrimaryButton, rupees } from '../components/kit';
-import { removeDraft, saveDraft } from '../lib/drafts';
+import { listDrafts, markDraftAiUsed, removeDraft, saveDraft } from '../lib/drafts';
+import { keptAiCarries, offerEnhance } from '../lib/postAiOnce';
 import { listTemplates, type PostTemplate } from '../lib/postTemplatesStore';
 import { markBigDayPosted } from '../lib/bigDayStore';
 import { bigDayParam } from '../lib/bigDays';
@@ -184,6 +185,7 @@ export function AiPostScreen() {
   const { setMode } = useMode();
   // Desktop web (>= 1024): the steps sit on a FormPage card with a live preview beside it. Layout only.
   const { desktop } = useLayout();
+  const reducedMotion = useReducedMotion();
 
   const similar = isTask(params.similar) ? params.similar : null;
   // Set when this request was picked up from Drafts, so posting it clears the draft.
@@ -211,18 +213,37 @@ export function AiPostScreen() {
   // it is only rewritten when one of those actually changed.
   const [brief, setBrief] = useState<Brief | null>(null);
   const [writtenFrom, setWrittenFrom] = useState<string | null>(null);
-  // The free AI helper (plan F.18): waiting for it, whether it wrote the text, uses left today,
-  // "Write again" presses on this post, and the one muted line once today's help is used up.
+  // The free AI helper (plan F.18): waiting for it, whether it wrote the text, whether this post has had
+  // its one rewrite (owner, 30 Nov), and the one muted line once today's help is used up.
   const [aiBusy, setAiBusy] = useState(false);
   const [byAi, setByAi] = useState(false);
-  const [aiLeft, setAiLeft] = useState(0);
-  const [aiRewrites, setAiRewrites] = useState(0);
+  // Only ever goes from false to true: kept with the saved steps and the draft, never given back.
+  const [aiUsed, setAiUsed] = useState(false);
   const [aiUsedUp, setAiUsedUp] = useState(false);
   const [aiGone, setAiGone] = useState(false);
   // The post as the rules wrote it, kept for "Back to my text" once the AI has rewritten it.
   const [beforeAi, setBeforeAi] = useState<{ title: string; description: string } | null>(null);
   const aiReq = useRef(0);
-  const aiPressesLeft = aiUsedUp ? 0 : Math.max(0, byAi ? Math.min(aiLeft, 3 - aiRewrites) : 3 - aiRewrites);
+  // Taken on the tap itself, so a second tap before the screen redraws sends nothing.
+  const aiSending = useRef(false);
+  // A reply that arrives after the screen has closed is dropped: nothing was enhanced, so nothing is used up.
+  useEffect(
+    () => () => {
+      aiReq.current += 1;
+    },
+    [],
+  );
+  // A post picked up from Drafts brings its mark with it.
+  useEffect(() => {
+    if (!draftOwner || !draftId) return;
+    let alive = true;
+    void listDrafts(draftOwner).then((rows) => {
+      if (alive && rows.some((d) => d.id === draftId && d.aiUsed)) setAiUsed(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [draftOwner, draftId]);
   const [title, setTitle] = useState(similar?.title ?? '');
   const [description, setDescription] = useState(similar?.description ?? '');
   const [category, setCategory] = useState<string>(similar?.category ?? 'Other');
@@ -361,6 +382,7 @@ export function AiPostScreen() {
           remote,
           opts,
           draftId,
+          aiUsed,
           submitAfterAuth: false,
         }
       : null;
@@ -391,6 +413,7 @@ export function AiPostScreen() {
     setRemote(s.remote);
     setOpts(s.opts);
     setDraftId(s.draftId);
+    setAiUsed((used) => used || s.aiUsed);
   };
 
   /** Stops any save still waiting: the post is about to be saved by hand, posted or dropped. */
@@ -433,9 +456,10 @@ export function AiPostScreen() {
       // A new post replaces the kept one; an older one with words in it goes to Drafts rather than being lost.
       void loadWizard().then((old) => {
         const o = usable(old);
+        if (keptAiCarries(o, { prompt, draftId: paramDraftId })) setAiUsed(true);
         if (!o || !viewer || o.prompt.trim().length < 3 || o.prompt.trim() === prompt.trim()) return;
         if (o.draftId && o.draftId === paramDraftId) return;
-        void saveDraft(viewer, o.prompt, o.draftId);
+        void saveDraft(viewer, o.prompt, o.draftId, o.aiUsed);
       });
       setHydrated(true);
       return;
@@ -482,7 +506,7 @@ export function AiPostScreen() {
     };
     // `snapshot` reads exactly these.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, viewer, phase, reached, prompt, questions, askedFor, answers, brief, writtenFrom, title, description, category, style, media, whenKey, customDue, budget, topUpStop, split, mode, place, placeSource, remote, opts, draftId]);
+  }, [hydrated, viewer, phase, reached, prompt, questions, askedFor, answers, brief, writtenFrom, title, description, category, style, media, whenKey, customDue, budget, topUpStop, split, mode, place, placeSource, remote, opts, draftId, aiUsed]);
 
   // Closing under a save still waiting (a tab tapped, a screen opened on top): save it now.
   useEffect(
@@ -576,6 +600,7 @@ export function AiPostScreen() {
 
   const writeBrief = (with_: Answer[], nextStyle: WritingStyle = style) => {
     aiReq.current += 1;
+    aiSending.current = false;
     setAiBusy(false);
     setByAi(false);
     setBeforeAi(null);
@@ -588,24 +613,29 @@ export function AiPostScreen() {
   };
 
   /**
-   * "Enhance my post with AI": only when the person taps it, after the rules wrote the post. The AI gets the
-   * current text and the answers; every answer it leaves out is added back. Any "no" leaves the text as it is.
+   * "Enhance my post with AI": only when the person taps it, after the rules wrote the post, and once per post.
+   * The AI gets the current text and the answers; every answer it leaves out is added back. Any "no" leaves the
+   * text as it is and does not use up the one rewrite.
    */
   const enhance = () => {
-    if (aiBusy || !userId) return;
-    // What "Back to my text" returns to: the text as it stood before the first rewrite that worked.
+    if (aiSending.current || aiBusy || aiUsed || !userId) return;
+    aiSending.current = true;
+    // What "Back to my text" returns to: the text as it stood before the rewrite.
     const before = { title, description };
     const id = ++aiReq.current;
     setAiBusy(true);
-    setAiUsedUp(false);
+    // The button is at the end of the step; the waiting and the new text show at the top.
+    scrollRef.current?.scrollTo({ y: 0, animated: !reducedMotion });
     const answers = liveAnswers();
     void aiWritePost({ prompt: prompt.trim() || title.trim(), answers, style, draft: { title, description } }).then((r) => {
       if (id !== aiReq.current) return;
+      aiSending.current = false;
       setAiBusy(false);
       if ('no' in r) {
         if (r.no === 'limit_you') {
           setAiUsedUp(true);
-          setAiLeft(0);
+          // The line stays at the end of the step; the screen is at the top now, so say it there too.
+          flash("You have used today's AI help.");
         } else if (r.no === 'off' || r.no === 'not_set' || r.no === 'blocked' || r.no === 'limit_all') {
           setAiGone(true);
           flash('AI help is not available right now. Your post is unchanged.');
@@ -619,16 +649,16 @@ export function AiPostScreen() {
         flash('AI could not improve this just now. Your post is unchanged.');
         return;
       }
-      setBeforeAi((cur) => cur ?? before);
+      setBeforeAi(before);
       setTitle(r.title);
       setDescription(full);
       setByAi(true);
-      setAiLeft(r.left);
-      setAiRewrites((n) => n + 1);
+      setAiUsed(true);
+      if (draftOwner && draftId) void markDraftAiUsed(draftOwner, draftId);
     });
   };
 
-  /** "Back to my text": the post as it was before the AI touched it. Does not give a press back. */
+  /** "Back to my text": the post as it was before the AI touched it. Does not give the rewrite back. */
   const backToMyText = () => {
     if (!beforeAi) return;
     setTitle(beforeAi.title);
@@ -905,7 +935,7 @@ export function AiPostScreen() {
   const leave = () => {
     forget();
     if (draftOwner && prompt.trim().length >= 3) {
-      void saveDraft(draftOwner, prompt, draftId);
+      void saveDraft(draftOwner, prompt, draftId, aiUsed);
       flash('Draft saved. Find it under Drafts in My Tasks.');
     }
     back();
@@ -1401,49 +1431,6 @@ export function AiPostScreen() {
             ),
           )}
         </View>
-        {userId && !aiGone && !aiBusy && aiPressesLeft > 0 ? (
-          <>
-            <Pressy
-              onPress={enhance}
-              label={byAi ? `Enhance again, ${aiPressesLeft} left` : 'Enhance my post with AI'}
-              style={{
-                alignSelf: 'flex-start',
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 6,
-                marginTop: 12,
-                minHeight: 44,
-                paddingHorizontal: 16,
-                borderRadius: 999,
-                backgroundColor: t.colors.aiSoft,
-              }}
-            >
-              <Icon name="sparkle" size={15} color={t.colors.aiInk} strokeWidth={2} />
-              <RNText style={tx('700', 13, t.colors.aiInk)}>
-                {byAi ? `Enhance again · ${aiPressesLeft} left` : 'Enhance my post with AI'}
-              </RNText>
-            </Pressy>
-            {!byAi ? (
-              <RNText style={tx('400', 12, t.colors.muted, { marginTop: 8 })}>
-                Optional. AI tidies the wording and keeps every detail you gave.
-              </RNText>
-            ) : null}
-          </>
-        ) : null}
-        {byAi && !aiBusy && beforeAi ? (
-          <Pressy
-            onPress={backToMyText}
-            label="Back to my text"
-            style={{ alignSelf: 'flex-start', marginTop: 8, minHeight: 44, justifyContent: 'center' }}
-          >
-            <RNText style={tx('700', 13, t.colors.muted)}>Back to my text</RNText>
-          </Pressy>
-        ) : null}
-        {aiUsedUp ? (
-          <RNText style={tx('400', 12, t.colors.muted, { marginTop: 10 })} accessibilityLiveRegion="polite">
-            You have used today's AI help.
-          </RNText>
-        ) : null}
         {label('CATEGORY')}
         <CategoryPicker value={category} onChange={setCategory} />
         {SHOW_TONE && !similar ? (
@@ -1457,6 +1444,51 @@ export function AiPostScreen() {
         ) : null}
         {label('PHOTO OR VIDEO · OPTIONAL')}
         <MediaAttach value={media} onChange={setMedia} />
+        {/* The AI comes last, after every field of the post (owner, 30 Nov): one button, one rewrite per post. */}
+        {hydrated && offerEnhance({ signedIn: !!userId, used: aiUsed, busy: aiBusy, unavailable: aiGone || aiUsedUp }) ? (
+          <>
+            <Pressy
+              onPress={enhance}
+              label="Enhance my post with AI"
+              style={{
+                alignSelf: 'flex-start',
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                marginTop: 22,
+                minHeight: 44,
+                paddingHorizontal: 16,
+                borderRadius: 999,
+                backgroundColor: t.colors.aiSoft,
+              }}
+            >
+              <Icon name="sparkle" size={15} color={t.colors.aiInk} strokeWidth={2} />
+              <RNText style={tx('700', 13, t.colors.aiInk)}>Enhance my post with AI</RNText>
+            </Pressy>
+            <RNText style={tx('400', 12, t.colors.muted, { marginTop: 8 })}>
+              Optional. AI tidies the wording and keeps every detail you gave.
+            </RNText>
+          </>
+        ) : null}
+        {aiUsed && !aiBusy ? (
+          <RNText style={tx('400', 12, t.colors.muted, { marginTop: 22 })} accessibilityLiveRegion="polite">
+            AI was used on this post.
+          </RNText>
+        ) : null}
+        {byAi && !aiBusy && beforeAi ? (
+          <Pressy
+            onPress={backToMyText}
+            label="Back to my text"
+            style={{ alignSelf: 'flex-start', marginTop: 8, minHeight: 44, justifyContent: 'center' }}
+          >
+            <RNText style={tx('700', 13, t.colors.muted)}>Back to my text</RNText>
+          </Pressy>
+        ) : null}
+        {aiUsedUp ? (
+          <RNText style={tx('400', 12, t.colors.muted, { marginTop: 22 })} accessibilityLiveRegion="polite">
+            You have used today's AI help.
+          </RNText>
+        ) : null}
       </>
     );
   }
