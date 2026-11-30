@@ -64,7 +64,7 @@ async function drawAll(snap: WidgetSnapshot): Promise<void> {
   const sch = scheme();
   const { requestWidgetUpdate } = lib();
   for (const name of WIDGET_NAMES) {
-    await requestWidgetUpdate({ widgetName: name, renderWidget: () => widgetFor(name, snap, sch) }).catch(() => {});
+    await requestWidgetUpdate({ widgetName: name, renderWidget: (info) => widgetFor(name, snap, sch, info.width) }).catch(() => {});
   }
 }
 
@@ -85,11 +85,11 @@ async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<void> {
           log.warn('Widget refresh failed', { error: e instanceof Error ? e.message : String(e) });
         }
       }
-      props.renderWidget(widgetFor(name, snap ?? SIGNED_OUT, scheme()));
+      props.renderWidget(widgetFor(name, snap ?? SIGNED_OUT, scheme(), props.widgetInfo.width));
       return;
     }
     case 'WIDGET_RESIZED':
-      props.renderWidget(widgetFor(name, (await loadSnapshot()) ?? SIGNED_OUT, scheme()));
+      props.renderWidget(widgetFor(name, (await loadSnapshot()) ?? SIGNED_OUT, scheme(), props.widgetInfo.width));
       return;
     default:
       // WIDGET_DELETED needs nothing; every tap is an OPEN_URI / OPEN_APP the library opens itself.
