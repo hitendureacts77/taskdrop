@@ -478,7 +478,7 @@ footer { margin-top: 48px; color: var(--muted); font-size: .85rem; }
 <tr><td>Maps: MapLibre with OpenFreeMap</td><td>Keep</td><td>Free</td><td>Free</td><td>OpenFreeMap allows business use with no limit. MapTiler's and Stadia's free plans do not</td></tr>
 <tr><td>Place search: Google</td><td>Keep</td><td>Free monthly allowance</td><td>Capped at 2,000 a day (5.3)</td><td>The ₹1,000 budget alert</td></tr>
 <tr><td>Android builds: Expo (EAS)</td><td>Keep, <strong>build on this PC first</strong></td><td>Free (15 cloud builds a month)</td><td>Free; own project</td><td>$19 a month above 1,000 people getting app updates</td></tr>
-<tr><td>Sign-in text messages</td><td>MSG91 after S.6, about ₹0.25 each</td><td>Code shown on screen</td><td>Google sign-in first until S.6 is done</td><td>Firebase's own SMS costs about ₹6 each: do not use it</td></tr>
+<tr><td>Sign-in text messages</td><td>Message Central after S.6 (cheapest, no DLT fee), about ₹0.20 to ₹0.30 each</td><td>Code shown on screen</td><td>Google sign-in first until S.6 is done</td><td>Firebase's own SMS costs about ₹6 each: do not use it</td></tr>
 <tr><td>Sign-in emails</td><td>Add before launch, only if any sign-in email is sent</td><td>Not needed</td><td>Resend's free plan (3,000 a month) as Supabase's mail sender. Supabase's own sender is 2 an hour, team addresses only</td><td>$20 a month above 3,000</td></tr>
 <tr><td>Payments: Razorpay</td><td>Keep (decision 3)</td><td>Test mode</td><td>Live mode: 2% + GST a payment, Route 0.25% a transfer</td><td>See decision 59</td></tr>
 <tr><td>Code: GitHub</td><td>Keep. Public today, which is why checks cost nothing</td><td></td><td></td><td>Decision 60</td></tr>
@@ -1559,10 +1559,34 @@ Typical tickets are small, around ₹150 to ₹1,000 per task. All users are 18+
 <p><strong>Done when:</strong> the trademark is filed and the handles are yours.</p>
 </details>
 <details id="tS-6" data-short="SMS registration">
-<summary>[YOU] <b>S.6</b> SMS registration (DLT) and MSG91 <small>· days · about ₹5,000 once + ₹1,250 + GST</small></summary>
-<p><strong>Why:</strong> in India, an SMS from an unregistered sender is silently blocked. Real phone sign-in needs this. Do it after S.2, because it asks for PAN and GST.</p>
+<summary>[YOU] <b>S.6</b> SMS sign-in codes: cheapest route first, own DLT later <small>· Route chosen 30 Nov (cheapest: no DLT fee) · waiting for your Message Central account · 10 minutes · free to start, then about ₹0.20 to ₹0.30 a code</small></summary>
+<p><strong>Why:</strong> in India, an SMS from an unregistered sender is silently blocked. Real phone sign-in needs a registered sender: your own (DLT), or a provider's that is already registered.</p>
+<p><strong>Update, 30 Nov (you asked for the cheapest; prices read on the providers' own pages that day):</strong></p>
+<ul>
+<li><strong>Is Udyam enough?</strong> Yes. For a sole proprietorship the DLT portals take a Udyam certificate as the business proof, with your own PAN and a signed authorisation letter. GST is not needed for this. S.2 no longer blocks S.6.</li>
+<li><strong>Your own DLT now costs ₹5,900 every year</strong> (₹5,000 + GST, the same on Jio, Airtel, Vi and BSNL), not one time as this task said before.</li>
+</ul>
+<div class="tablewrap"><table>
+<thead><tr><th>Route</th><th>Fixed cost</th><th>Each code</th><th>5,000 codes in year 1</th><th>The SMS says</th></tr></thead>
+<tbody>
+<tr><td><strong>A. Message Central VerifyNow (chosen)</strong></td><td>none; free starting credits</td><td>about ₹0.20 to ₹0.30 (their two pages differ)</td><td>about ₹1,000 to ₹1,500, less the free credits</td><td>Message Central's fixed text and sender, not "TaskDrop"</td></tr>
+<tr><td>B. Own DLT + Fast2SMS</td><td>₹5,900 a year</td><td>₹0.25, down to ₹0.11 with big recharges</td><td>about ₹7,150</td><td>"TaskDrop", sender <code>TSKDRP</code></td></tr>
+<tr><td>C. Own DLT + MSG91 (the old plan)</td><td>₹5,900 a year</td><td>₹0.25 (5,000 pack, ₹1,250 + GST)</td><td>about ₹7,400</td><td>"TaskDrop", sender <code>TSKDRP</code></td></tr>
+<tr><td>Not these</td><td></td><td>Fast2SMS without DLT is ₹7 a code; Firebase about ₹6</td><td></td><td></td></tr>
+</tbody>
+</table></div>
+<p><strong>Decision (you, 30 Nov): go for the cheapest, so route A.</strong> Google sign-in stays first on the screen, which keeps the number of codes low. Move to route B only when the SMS must carry the TaskDrop name, or codes pass about 50,000 a year. Steps 1 to 7 below are that later route and are not needed now.</p>
+<p><strong>What route A changes:</strong> Message Central makes and checks the code itself, so <code>phone-auth</code> needs a small change (today it makes its own code and MSG91 only carries it). Every limit from 2.8 stays in front of it. Not built yet.</p>
+<p><strong>Your steps for route A (about 10 minutes):</strong></p>
 <ol start="1">
-<li>CLICK: pick one DLT portal (Jio, Airtel or Vi; one is enough). Register your business (the "entity") with PAN, GST and a letter of authorisation on your letterhead. The fee is about ₹5,000, one time. Approval takes a few working days. Note your <strong>Entity ID</strong>.</li>
+<li>CLICK: <a href="https://www.messagecentral.com" target="_blank" rel="noopener">https://www.messagecentral.com</a> → <strong>Sign up</strong> with <strong>hitendureacts@gmail.com</strong>. No documents are asked for. Type the password yourself and turn on 2-step sign-in.</li>
+<li>Save the <strong>Customer ID</strong> and the <strong>password</strong> in the <code>PROD_</code> section of <code>.env.all-secrets</code> as <code>PROD_MESSAGECENTRAL_CUSTOMER_ID</code> and <code>PROD_MESSAGECENTRAL_PASSWORD</code>. Never in the chat. Leave automatic top-up off.</li>
+<li>TELL Claude: "done S.6 account". Claude then writes the one-page brief (<code>docs/integrations/message-central.md</code>), sends one test code to your phone with the free credits so you see the real text, builds the change on staging, and it goes to production with a release.</li>
+</ol>
+<p><strong>Still to check with the real account (Claude):</strong> the exact SMS text and sender, how long a code stays valid, how long the sign-in token lasts, and the true price per code.</p>
+<p><strong>Later route (own DLT, sender <code>TSKDRP</code>):</strong></p>
+<ol start="1">
+<li>CLICK: pick one DLT portal (Jio, Airtel or Vi; one is enough). Register your business (the "entity") with your PAN, the Udyam certificate (or GST) and a letter of authorisation on your letterhead. The fee is ₹5,900 a year. Approval takes a few working days. Note your <strong>Entity ID</strong>.</li>
 <li>CLICK: register a <strong>header</strong> (the sender name), 6 letters such as <code>TSKDRP</code>. Choose <strong>transactional</strong>, not promotional. Promotional SMS does not reach people on Do-Not-Disturb.</li>
 <li>CLICK: register this <strong>template</strong>, exactly as written, character for character:</li>
 </ol>
@@ -1573,7 +1597,7 @@ Typical tickets are small, around ₹150 to ₹1,000 per task. All users are 18+
 <li>CLICK: in MSG91 → <strong>Settings</strong> → <strong>API</strong> → copy the <strong>Auth Key</strong> straight into the <code>PROD_</code> section of <code>.env.all-secrets</code>. It goes into production in task 6.1. Never put it into staging or the chat.</li>
 <li>TELL Claude the template ID and the header (these are not secrets).</li>
 </ol>
-<p><strong>Done when:</strong> the template is approved, the credits are bought, and the key is saved in <code>.env.all-secrets</code>.</p>
+<p><strong>Done when (route A):</strong> a real code reaches your phone from the production app. <strong>Done when (later route):</strong> the template is approved, the credits are bought, and the key is saved in <code>.env.all-secrets</code>.</p>
 </details>
 <details id="tS-7" data-short="Legal contacts">
 <summary>[YOU] <b>S.7</b> Legal contacts: DMCA agent and grievance officer <small>· 15 minutes · $6</small></summary>
@@ -6678,6 +6702,7 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
 <hr>
 <h2 id="changelog">Changelog</h2>
 <ul>
+<li><strong>2026-11-30 (S.6 SMS: cheapest route chosen):</strong> you asked whether the Udyam registration is enough and for the cheapest SMS service. Udyam is enough for DLT (with your PAN and a signed letter; no GST needed), but your own DLT now costs ₹5,900 every year. Cheapest is Message Central VerifyNow: no DLT, no documents, free starting credits, about ₹0.20 to ₹0.30 a code; the SMS does not carry the TaskDrop name. S.6 is rewritten around it, with the own-DLT route (Fast2SMS or MSG91) kept for later. Checked the same day: <code>phone-auth</code> and the release are ready for MSG91 only, and no SMS account or key exists yet. Nothing built. Waiting for your Message Central account ("done S.6 account").</li>
 <li><strong>2026-11-29 (Hero ideas, design only):</strong> Hero ideas: Now button (urgent task shown in red on the map, in the list and on the task card; no radar, no special helper screens) + Money widget (Android home screen) · Design drawn 29 Nov, redrawn 30 Nov · waiting for your sign-off on the design (canvas: <a href="https://claude.ai/artifact/XmvgGZ6XNRUCVBWr6jjSJR" target="_blank" rel="noopener">https://claude.ai/artifact/XmvgGZ6XNRUCVBWr6jjSJR</a>). Not built; build only when the owner says so.</li>
 <li><strong>2026-11-29 (Tools to study page · Done 29 Nov):</strong> you asked for a new "Tools to study" page in the plan: the tech stack and tools to study to grow your own knowledge. It sits under "Know your setup" in the side menu: first the stack TaskDrop runs on (Supabase, Expo, Vercel, Razorpay, Inngest, Sentry and PostHog, GitHub) with what to learn in each, then tools for later, starting with Polar.sh (what it is, why it is worth a look, and why it does not replace Razorpay). Plan only: nothing in the app changed.</li>
 <li><strong>2026-11-29 (admin v2: all 12 test bugs fixed, task 1.22):</strong> B10 and B11 fixed (user PR 653, migration 257) and B12, the payout page layout, fixed (admin PR 98), so all 12 bugs from the two test passes are fixed. Admin PRs 95–99 and user PRs 646, 647, 653 are merged; admin.taskdrop.in and taskdrop.in are rebuilt once Vercel's 100-builds-a-day free limit resets. Waiting for your look at admin.taskdrop.in, then "release admin to production".</li>

@@ -67,7 +67,7 @@ So "the application is complete" is a fair sentence on Sunday night. "TaskDrop i
 | Maps: MapLibre with OpenFreeMap | Keep | Free | Free | OpenFreeMap allows business use with no limit. MapTiler's and Stadia's free plans do not |
 | Place search: Google | Keep | Free monthly allowance | Capped at 2,000 a day (5.3) | The ₹1,000 budget alert |
 | Android builds: Expo (EAS) | Keep, **build on this PC first** | Free (15 cloud builds a month) | Free; own project | $19 a month above 1,000 people getting app updates |
-| Sign-in text messages | MSG91 after S.6, about ₹0.25 each | Code shown on screen | Google sign-in first until S.6 is done | Firebase's own SMS costs about ₹6 each: do not use it |
+| Sign-in text messages | Message Central after S.6 (cheapest, no DLT fee), about ₹0.20 to ₹0.30 each | Code shown on screen | Google sign-in first until S.6 is done | Firebase's own SMS costs about ₹6 each: do not use it |
 | Sign-in emails | Add before launch, only if any sign-in email is sent | Not needed | Resend's free plan (3,000 a month) as Supabase's mail sender. Supabase's own sender is 2 an hour, team addresses only | $20 a month above 3,000 |
 | Payments: Razorpay | Keep (decision 3) | Test mode | Live mode: 2% + GST a payment, Route 0.25% a transfer | See decision 59 |
 | Code: GitHub | Keep. Public today, which is why checks cost nothing | | | Decision 60 |
@@ -1274,11 +1274,37 @@ This usually takes 1 to 3 weeks. One thing to check with a CA: GST law has speci
 </details>
 
 <details id="tS-6" data-short="SMS registration">
-<summary>[YOU] <b>S.6</b> SMS registration (DLT) and MSG91 <small>· days · about ₹5,000 once + ₹1,250 + GST</small></summary>
+<summary>[YOU] <b>S.6</b> SMS sign-in codes: cheapest route first, own DLT later <small>· Route chosen 30 Nov (cheapest: no DLT fee) · waiting for your Message Central account · 10 minutes · free to start, then about ₹0.20 to ₹0.30 a code</small></summary>
 
-**Why:** in India, an SMS from an unregistered sender is silently blocked. Real phone sign-in needs this. Do it after S.2, because it asks for PAN and GST.
+**Why:** in India, an SMS from an unregistered sender is silently blocked. Real phone sign-in needs a registered sender: your own (DLT), or a provider's that is already registered.
 
-1. CLICK: pick one DLT portal (Jio, Airtel or Vi; one is enough). Register your business (the "entity") with PAN, GST and a letter of authorisation on your letterhead. The fee is about ₹5,000, one time. Approval takes a few working days. Note your **Entity ID**.
+**Update, 30 Nov (you asked for the cheapest; prices read on the providers' own pages that day):**
+
+- **Is Udyam enough?** Yes. For a sole proprietorship the DLT portals take a Udyam certificate as the business proof, with your own PAN and a signed authorisation letter. GST is not needed for this. S.2 no longer blocks S.6.
+- **Your own DLT now costs ₹5,900 every year** (₹5,000 + GST, the same on Jio, Airtel, Vi and BSNL), not one time as this task said before.
+
+| Route | Fixed cost | Each code | 5,000 codes in year 1 | The SMS says |
+|---|---|---|---|---|
+| **A. Message Central VerifyNow (chosen)** | none; free starting credits | about ₹0.20 to ₹0.30 (their two pages differ) | about ₹1,000 to ₹1,500, less the free credits | Message Central's fixed text and sender, not "TaskDrop" |
+| B. Own DLT + Fast2SMS | ₹5,900 a year | ₹0.25, down to ₹0.11 with big recharges | about ₹7,150 | "TaskDrop", sender `TSKDRP` |
+| C. Own DLT + MSG91 (the old plan) | ₹5,900 a year | ₹0.25 (5,000 pack, ₹1,250 + GST) | about ₹7,400 | "TaskDrop", sender `TSKDRP` |
+| Not these | | Fast2SMS without DLT is ₹7 a code; Firebase about ₹6 | | |
+
+**Decision (you, 30 Nov): go for the cheapest, so route A.** Google sign-in stays first on the screen, which keeps the number of codes low. Move to route B only when the SMS must carry the TaskDrop name, or codes pass about 50,000 a year. Steps 1 to 7 below are that later route and are not needed now.
+
+**What route A changes:** Message Central makes and checks the code itself, so `phone-auth` needs a small change (today it makes its own code and MSG91 only carries it). Every limit from 2.8 stays in front of it. Not built yet.
+
+**Your steps for route A (about 10 minutes):**
+
+1. CLICK: https://www.messagecentral.com → **Sign up** with **hitendureacts@gmail.com**. No documents are asked for. Type the password yourself and turn on 2-step sign-in.
+2. Save the **Customer ID** and the **password** in the `PROD_` section of `.env.all-secrets` as `PROD_MESSAGECENTRAL_CUSTOMER_ID` and `PROD_MESSAGECENTRAL_PASSWORD`. Never in the chat. Leave automatic top-up off.
+3. TELL Claude: "done S.6 account". Claude then writes the one-page brief (`docs/integrations/message-central.md`), sends one test code to your phone with the free credits so you see the real text, builds the change on staging, and it goes to production with a release.
+
+**Still to check with the real account (Claude):** the exact SMS text and sender, how long a code stays valid, how long the sign-in token lasts, and the true price per code.
+
+**Later route (own DLT, sender `TSKDRP`):**
+
+1. CLICK: pick one DLT portal (Jio, Airtel or Vi; one is enough). Register your business (the "entity") with your PAN, the Udyam certificate (or GST) and a letter of authorisation on your letterhead. The fee is ₹5,900 a year. Approval takes a few working days. Note your **Entity ID**.
 2. CLICK: register a **header** (the sender name), 6 letters such as `TSKDRP`. Choose **transactional**, not promotional. Promotional SMS does not reach people on Do-Not-Disturb.
 3. CLICK: register this **template**, exactly as written, character for character:
 
@@ -1291,7 +1317,7 @@ This usually takes 1 to 3 weeks. One thing to check with a CA: GST law has speci
 6. CLICK: in MSG91 → **Settings** → **API** → copy the **Auth Key** straight into the `PROD_` section of `.env.all-secrets`. It goes into production in task 6.1. Never put it into staging or the chat.
 7. TELL Claude the template ID and the header (these are not secrets).
 
-**Done when:** the template is approved, the credits are bought, and the key is saved in `.env.all-secrets`.
+**Done when (route A):** a real code reaches your phone from the production app. **Done when (later route):** the template is approved, the credits are bought, and the key is saved in `.env.all-secrets`.
 </details>
 
 <details id="tS-7" data-short="Legal contacts">
@@ -7066,6 +7092,7 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 
 ## Changelog
 
+- **2026-11-30 (S.6 SMS: cheapest route chosen):** you asked whether the Udyam registration is enough and for the cheapest SMS service. Udyam is enough for DLT (with your PAN and a signed letter; no GST needed), but your own DLT now costs ₹5,900 every year. Cheapest is Message Central VerifyNow: no DLT, no documents, free starting credits, about ₹0.20 to ₹0.30 a code; the SMS does not carry the TaskDrop name. S.6 is rewritten around it, with the own-DLT route (Fast2SMS or MSG91) kept for later. Checked the same day: `phone-auth` and the release are ready for MSG91 only, and no SMS account or key exists yet. Nothing built. Waiting for your Message Central account ("done S.6 account").
 - **2026-11-29 (Hero ideas, design only):** Hero ideas: Now button (urgent task shown in red on the map, in the list and on the task card; no radar, no special helper screens) + Money widget (Android home screen) · Design drawn 29 Nov, redrawn 30 Nov · waiting for your sign-off on the design (canvas: https://claude.ai/artifact/XmvgGZ6XNRUCVBWr6jjSJR). Not built; build only when the owner says so.
 - **2026-11-29 (Tools to study page · Done 29 Nov):** you asked for a new "Tools to study" page in the plan: the tech stack and tools to study to grow your own knowledge. It sits under "Know your setup" in the side menu: first the stack TaskDrop runs on (Supabase, Expo, Vercel, Razorpay, Inngest, Sentry and PostHog, GitHub) with what to learn in each, then tools for later, starting with Polar.sh (what it is, why it is worth a look, and why it does not replace Razorpay). Plan only: nothing in the app changed.
 - **2026-11-29 (admin v2: all 12 test bugs fixed, task 1.22):** B10 and B11 fixed (user PR 653, migration 257) and B12, the payout page layout, fixed (admin PR 98), so all 12 bugs from the two test passes are fixed. Admin PRs 95–99 and user PRs 646, 647, 653 are merged; admin.taskdrop.in and taskdrop.in are rebuilt once Vercel's 100-builds-a-day free limit resets. Waiting for your look at admin.taskdrop.in, then "release admin to production".
