@@ -12,16 +12,17 @@ The one place that shows how far the whole-app review has got: what was analysed
 |---|---|
 | Findings in the report | 179 |
 | Lines in the order of work | 8 |
-| Lines you have approved | 0 |
+| Lines you have approved | 8 |
 | Lines built | 0 |
 | Checks still to run | 5 |
 
-**Waiting for your pick:** which lines below to build. Say "do line 1" (or "do lines 1 to 3"), or name a finding ("do J5").
+**Approved 30 Nov:** you approved the whole improvement list: all 8 lines, "Not yet in a line" and "Later". The first wave is being built. A box is ticked only when its finding is merged.
 
 ## Progress log
 
 - **30 Nov 2026: analysis done.** Prompt written. Review run on the user app (Android + website), admin app, server code, the live staging database, the live site at desktop and phone width, the build and test pipeline, costs, and attraction and growth. Report merged (PR 668). Nothing in the app, database or settings was changed.
 - **30 Nov 2026: this progress file added.** No improvement built yet.
+- **30 Nov 2026: whole list approved.** You said "complete everything in that". First wave being built; no box ticked yet.
 
 ## What was analysed
 
@@ -42,14 +43,14 @@ The one place that shows how far the whole-app review has got: what was analysed
 
 Tick a box when the line is merged, and add `· Done <date> (PR n)`. Mark a line you approve with `· Approved <date>`.
 
-### Line 1: put the safety nets back (about half a day)
+### Line 1: put the safety nets back (about half a day) · Approved 30 Nov
 
 - [ ] H1: browser tests red since 21 Nov; `e2e/auth.setup.ts:232` matches two "Close" buttons
 - [ ] H3: two-person test never installs its packages
 - [ ] H2: block "Release to production" while either test is red
 - [ ] H7: tag Sentry errors with the update id, not only the app version
 
-### Line 2: money words and Wallet numbers (about half a day)
+### Line 2: money words and Wallet numbers (about half a day) · Approved 30 Nov
 
 - [ ] B1: Active job, Support and Account still say "wallet" and "withdraw"
 - [ ] I10: "How fees work" page still describes a wallet
@@ -58,7 +59,7 @@ Tick a box when the line is merged, and add `· Done <date> (PR n)`. Mark a line
 - [ ] J5: Wallet shows two different "held safely" amounts
 - [ ] I8: Verified badge shows only on your own profile
 
-### Line 3: wrong or missing messages (about one day)
+### Line 3: wrong or missing messages (about one day) · Approved 30 Nov
 
 - [ ] A8: a failed offer list says "No offers yet"
 - [ ] A9: a failed Orders list says "Nothing here yet"
@@ -68,7 +69,7 @@ Tick a box when the line is merged, and add `· Done <date> (PR n)`. Mark a line
 - [ ] I14: empty Find work feed gives no next step
 - [ ] F4: a failed SMS still locks the person out for 60 seconds
 
-### Line 4: cheap speed wins (about one day, then measure on the phone)
+### Line 4: cheap speed wins (about one day, then measure on the phone) · Approved 30 Nov
 
 - [ ] C1: turn on inline requires so screens load when opened
 - [ ] C3: 15 font files ship, 5 are used; do not block the app on fonts
@@ -79,14 +80,14 @@ Tick a box when the line is merged, and add `· Done <date> (PR n)`. Mark a line
 - [ ] G4: cache `app-config` and call it once per start
 - [ ] G2: admin money check re-reads the ledger about 190 times per call
 
-### Line 5: helper pay clarity (about one day)
+### Line 5: helper pay clarity (about one day) · Approved 30 Nov
 
 - [ ] I9: "You get ₹X after the 10% fee" on the offer sheet
 - [ ] B10: the same on Earn cards
 - [ ] B2: ask for payout details at the first offer, not only from Wallet
 - [ ] B3: confirm before a one-tap offer is sent
 
-### Line 6: website front door (about one day)
+### Line 6: website front door (about one day) · Approved 30 Nov
 
 - [ ] D2: share-preview tags, icons, theme colour
 - [ ] D3: sitemap and a production robots file
@@ -99,14 +100,14 @@ Tick a box when the line is merged, and add `· Done <date> (PR n)`. Mark a line
 - [ ] J3: floating buttons cover content at phone width
 - [ ] J4: five strips above the post box on a phone
 
-### Line 7: admin quick wins (about one day)
+### Line 7: admin quick wins (about one day) · Approved 30 Nov
 
 - [ ] E5: "send and resolve" and "next request" in support
 - [ ] E7: saved replies
 - [ ] E14: sticky table headers and CSV export
 - [ ] E4: dashboard shows the same four counts twice
 
-### Line 8: bigger bets (each its own task, in this order)
+### Line 8: bigger bets (each its own task, in this order) · Approved 30 Nov
 
 - [ ] J1 (with C2, D5): split the app into screens loaded on demand
 - [ ] J2 (with C8, C6): Home in one or two server calls
@@ -117,7 +118,7 @@ Tick a box when the line is merged, and add `· Done <date> (PR n)`. Mark a line
 - [ ] E1: admin search by phone or email
 - [ ] D1 (with I6): a preview card for every shared task and profile link
 
-### Not yet in a line (pick when you want them)
+### Not yet in a line · Approved 30 Nov
 
 - [ ] A2, A3, A5: lighter guest wall and shorter setup
 - [ ] B9: Earn Home "your jobs and next step" strip
@@ -134,7 +135,7 @@ Tick a box when the line is merged, and add `· Done <date> (PR n)`. Mark a line
 - [ ] H12: tidy about 100 orphan worktree folders, 195 remote branches, 501 MB of APKs
 - [ ] G10: find the stall behind ten failed timed-job runs this week
 
-### Later (new features, parked until after the freeze)
+### Later (new features, parked until after the freeze) · Approved 30 Nov
 
 - L5: WhatsApp messages when push is off
 - L3: fixed-price starter packs
