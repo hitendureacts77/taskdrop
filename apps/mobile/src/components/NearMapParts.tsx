@@ -7,6 +7,8 @@ import { presenceOf } from '../lib/presence';
 import { areaName, farText, firstName, initialsOf, offerOf, taskIcon } from './mapPins';
 import { mapWords, type MapTone } from './JobsMap';
 import { TopUpBadge } from './TopUpBadge';
+import { NowBadge } from './NowParts';
+import { isNowTask } from '../lib/nowTask';
 import { hireColours } from './MapMarkers';
 import { Icon } from './Icon';
 import { rupees } from './kit';
@@ -168,12 +170,14 @@ export function JobRow({ job: j, on, onPress }: { job: MapJob; on: boolean; onPr
   const t = useTheme();
   const c = useTone('jobs');
   const price = rupees(j.benchmark_minor / 100);
+  // A Now task (urgent): a red card, white text, the NOW badge (docs/design/now-button).
+  const now = isNowTask(j);
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
-      accessibilityLabel={`${j.title}, ${price}, ${jobMeta(j)}${j.fresh ? ', just posted' : ''}`}
+      accessibilityLabel={`${now ? 'Needs help now. ' : ''}${j.title}, ${price}, ${jobMeta(j)}${j.fresh ? ', just posted' : ''}`}
       style={({ pressed }) => ({
         height: ROW_H,
         flexDirection: 'row',
@@ -182,23 +186,29 @@ export function JobRow({ job: j, on, onPress }: { job: MapJob; on: boolean; onPr
         paddingHorizontal: 10,
         borderRadius: 16,
         borderWidth: 1.5,
-        borderColor: on ? c.hue : 'transparent',
-        backgroundColor: on ? c.soft : pressed ? t.colors.surface2 : 'transparent',
+        borderColor: now ? (on ? t.colors.onNow : t.colors.nowFill) : on ? c.hue : 'transparent',
+        backgroundColor: now ? t.colors.nowFill : on ? c.soft : pressed ? t.colors.surface2 : 'transparent',
       })}
     >
       {/* The Earn list keeps the Earn blue for every job, remote ones too (owner rule: never the Hire jade here). */}
-      <IconTile name={j.remote ? 'home' : taskIcon(j)} tone="jobs" />
+      {now ? (
+        <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: t.colors.onNow, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="bolt" size={20} color={t.colors.nowDeep} />
+        </View>
+      ) : (
+        <IconTile name={j.remote ? 'home' : taskIcon(j)} tone="jobs" />
+      )}
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-        <RNText style={tx('700', 13.5, t.colors.ink)} numberOfLines={1}>
+        <RNText style={tx('700', 13.5, now ? t.colors.onNow : t.colors.ink)} numberOfLines={1}>
           {j.title}
         </RNText>
-        <RNText style={tx('600', 11.5, t.colors.muted)} numberOfLines={1}>
+        <RNText style={tx('600', 11.5, now ? t.colors.onNowSoft : t.colors.muted)} numberOfLines={1}>
           {jobMeta(j)}
         </RNText>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 3 }}>
-        <RNText style={tx('800', 15, t.colors.ink, { fontVariant: ['tabular-nums'] })}>{price}</RNText>
-        {j.fresh ? <JustPosted tone="jobs" /> : <TopUpBadge pct={j.topup_pct} compact />}
+        <RNText style={tx('800', 15, now ? t.colors.onNow : t.colors.ink, { fontVariant: ['tabular-nums'] })}>{price}</RNText>
+        {now ? <NowBadge /> : j.fresh ? <JustPosted tone="jobs" /> : <TopUpBadge pct={j.topup_pct} compact />}
       </View>
     </Pressable>
   );

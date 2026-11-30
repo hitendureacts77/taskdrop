@@ -450,7 +450,10 @@ function PricePinImpl({
   place,
   count,
   hidePlace = false,
+  now = false,
 }: {
+  /** The area holds a Now task: drawn red with a bolt (the Now button). */
+  now?: boolean;
   price: string;
   /** The task's service icon (the biggest offer's, for a group). */
   icon?: IconName;
@@ -462,17 +465,17 @@ function PricePinImpl({
   hidePlace?: boolean;
 }) {
   const t = useTheme();
-  const bg = best ? t.colors.btn : t.colors.ink;
-  const fg = best ? t.colors.onBtn : t.colors.bg;
+  const bg = now ? t.colors.nowFill : best ? t.colors.btn : t.colors.ink;
+  const fg = now ? t.colors.onNow : best ? t.colors.onBtn : t.colors.bg;
   return (
     <View style={{ width: PRICE_PIN.w, height: PRICE_PIN.h, alignItems: 'center' }} collapsable={false}>
       <View
         style={[
-          { height: 34, paddingLeft: icon ? 5 : 12, paddingRight: 12, borderRadius: 17, backgroundColor: bg, borderWidth: on ? 2 : 0, borderColor: RIM, flexDirection: 'row', alignItems: 'center', gap: 5 },
+          { height: 34, paddingLeft: icon && !now ? 5 : 12, paddingRight: 12, borderRadius: 17, backgroundColor: bg, borderWidth: on || now ? 2 : 0, borderColor: RIM, flexDirection: 'row', alignItems: 'center', gap: 5 },
           lift,
         ]}
       >
-        {icon ? <ServiceDot icon={icon} size={24} /> : best ? <Icon name="trending" size={13} color={fg} /> : null}
+        {now ? <Icon name="bolt" size={13} color={fg} /> : icon ? <ServiceDot icon={icon} size={24} /> : best ? <Icon name="trending" size={13} color={fg} /> : null}
         <RNText style={tx('800', 15, fg, { fontVariant: ['tabular-nums'], letterSpacing: -0.2 })}>{price}</RNText>
       </View>
       <Pointer color={bg} />
@@ -481,6 +484,78 @@ function PricePinImpl({
           <RNText numberOfLines={1} style={tx('700', 11, t.colors.ink)}>
             {place}
             {count ? <RNText style={tx('600', 11, t.colors.muted)}>{` · ${count}`}</RNText> : null}
+          </RNText>
+        </Tag>
+      )}
+    </View>
+  );
+}
+
+/** A soft red ring that breathes round a Now pin (about 2 s). Off under reduced motion. */
+function NowPulse({ size, top }: { size: number; top: number }) {
+  const t = useTheme();
+  const reduced = useReducedMotion();
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduced) return;
+    const loop = Animated.loop(Animated.timing(v, { toValue: 1, duration: 2000, easing: Easing.out(Easing.quad), useNativeDriver: ND }));
+    loop.start();
+    return () => loop.stop();
+  }, [reduced, v]);
+  if (reduced) return null;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        top,
+        left: (PRICE_PIN.w - size) / 2,
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: t.colors.nowFill,
+        opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.4, 0] }),
+        transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) }],
+      }}
+    />
+  );
+}
+
+/**
+ * A Now task on the map (docs/design/now-button/NowMap.dc.html): bigger than the rest, red with a white border,
+ * a bolt and the price, and a soft pulse behind it. Drawn above the other pins by its caller. Same box as the
+ * price pin, so it lays out the same way.
+ */
+function NowPinImpl({ price, on, place, hidePlace = false }: { price: string; on: boolean; place: string; hidePlace?: boolean }) {
+  const t = useTheme();
+  return (
+    <View style={{ width: PRICE_PIN.w, height: PRICE_PIN.h, alignItems: 'center' }} collapsable={false}>
+      {/* The pill is 42 px tall: the pulse is centred on it, behind it. */}
+      <NowPulse size={96} top={-27} />
+      <View
+        style={[
+          {
+            height: 42,
+            paddingHorizontal: 15,
+            borderRadius: 21,
+            backgroundColor: t.colors.nowFill,
+            borderWidth: on ? 4 : 3,
+            borderColor: RIM,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 5,
+          },
+          lift,
+        ]}
+      >
+        <Icon name="bolt" size={15} color={t.colors.onNow} />
+        <RNText style={tx('800', 18, t.colors.onNow, { fontVariant: ['tabular-nums'], letterSpacing: -0.3 })}>{price}</RNText>
+      </View>
+      <Pointer color={t.colors.nowFill} />
+      {hidePlace ? null : (
+        <Tag max={PRICE_PIN.w}>
+          <RNText numberOfLines={1} style={tx('700', 11, t.colors.ink)}>
+            {place}
           </RNText>
         </Tag>
       )}
@@ -589,5 +664,6 @@ function PromotedPinImpl({ price, side, on, icon }: { price: string | null; side
 // Moving the map re-renders the pin layer every frame; these pins take plain values, so they only redraw when those change.
 export const FacePin = memo(FacePinImpl);
 export const PricePin = memo(PricePinImpl);
+export const NowPin = memo(NowPinImpl);
 export const TaskPin = memo(TaskPinImpl);
 export const PromotedPin = memo(PromotedPinImpl);

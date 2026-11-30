@@ -54,7 +54,7 @@ const PREVIEW_PILLARS = ['Services', 'Products', 'Local help'];
 // Chip order -> database enums.
 const PILLARS = ['services', 'procurement', 'local_intel'] as const;
 const FLAG_VALUES = ['none', 'urgent', 'unique'] as const;
-const FLAGS = ['None', 'Urgent', 'Unique'];
+const FLAGS = ['None', 'Now', 'Unique'];
 const DURATIONS = [
   { label: '1 day', days: 1 },
   { label: '3 days', days: 3 },
