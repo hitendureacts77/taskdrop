@@ -55,6 +55,7 @@ function snap(over: Partial<WizardSnapshot> = {}): WizardSnapshot {
     remote: false,
     opts: { flash: false, liveAnswer: false, crewSize: 0, repeat: 'week', preferWorker: null, wantPhotos: true, photosPublic: false, hunt: null },
     draftId: null,
+    aiUsed: false,
     submitAfterAuth: true,
     ...over,
   };
@@ -71,6 +72,13 @@ test('a Hunt choice survives the round trip, and an older snapshot without one r
   assert.deepEqual(validateSnapshot(JSON.stringify(hunted)), hunted);
   const { hunt: _hunt, ...older } = snap().opts;
   assert.equal(validateSnapshot({ ...snap(), opts: older })?.opts.hunt, null);
+});
+
+test('the one AI rewrite stays used through the round trip, and an older snapshot reads as not used', () => {
+  assert.equal(validateSnapshot(JSON.stringify(snap({ aiUsed: true })))?.aiUsed, true);
+  const { aiUsed: _, ...older } = snap();
+  assert.equal(validateSnapshot(JSON.stringify(older))?.aiUsed, false);
+  assert.equal(validateSnapshot({ ...snap(), aiUsed: 'yes' }), null);
 });
 
 test('a wrong version or a bad shape is refused', () => {

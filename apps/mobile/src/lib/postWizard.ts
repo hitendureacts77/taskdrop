@@ -57,6 +57,8 @@ export type WizardSnapshot = {
   remote: boolean;
   opts: PosterOptions;
   draftId: string | null;
+  /** This post has had its one "Enhance my post with AI" rewrite (a snapshot saved before this reads as false). */
+  aiUsed: boolean;
   /** Set when "Post my request" was pressed as a guest: post it once the account exists. */
   submitAfterAuth: boolean;
 };
@@ -189,9 +191,15 @@ export function validateSnapshot(raw: unknown): WizardSnapshot | null {
     typeof v.remote === 'boolean' &&
     opts !== null &&
     strOrNull(v.draftId) &&
+    (v.aiUsed === undefined || typeof v.aiUsed === 'boolean') &&
     typeof v.submitAfterAuth === 'boolean';
   if (!ok) return null;
-  return { ...(v as unknown as WizardSnapshot), placeSource: (v.placeSource as WizardSnapshot['placeSource']) ?? null, opts: opts! };
+  return {
+    ...(v as unknown as WizardSnapshot),
+    placeSource: (v.placeSource as WizardSnapshot['placeSource']) ?? null,
+    aiUsed: v.aiUsed === true,
+    opts: opts!,
+  };
 }
 
 /** Too old to offer back (or dated in the future, which a changed clock can do). */

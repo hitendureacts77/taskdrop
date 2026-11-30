@@ -1,0 +1,40 @@
+/**
+ * "Enhance my post with AI" works once per post (owner, 30 Nov 2026). The rules for that, pure so they can be
+ * unit tested (postAiOnce.test.ts). The flag itself is kept with the saved steps (lib/postWizard) and with
+ * the draft (lib/drafts), and only a rewrite that reached the post sets it.
+ */
+
+export type PostDraft = { id: string; prompt: string; savedAt: number; aiUsed?: boolean };
+
+/** Whether the button is offered: to a signed-in person whose post has not had its one rewrite. */
+export function offerEnhance(s: { signedIn: boolean; used: boolean; busy: boolean; unavailable: boolean }): boolean {
+  return s.signedIn && !s.used && !s.busy && !s.unavailable;
+}
+
+/**
+ * A post opened with words while another is still kept: whether it is that same post again (the same words, or
+ * the same draft) and that one has had its rewrite. A different post starts fresh.
+ */
+export function keptAiCarries(
+  kept: { prompt: string; draftId: string | null; aiUsed: boolean } | null,
+  next: { prompt: string; draftId: string | null },
+): boolean {
+  if (!kept?.aiUsed) return false;
+  return kept.prompt.trim() === next.prompt.trim() || (kept.draftId !== null && kept.draftId === next.draftId);
+}
+
+/**
+ * The drafts with this one put first. The same id, or the same words, is the same draft: it takes the older
+ * row's place and keeps its "AI used" mark.
+ */
+export function putDraft(rows: PostDraft[], draft: PostDraft): PostDraft[] {
+  const same = (d: PostDraft) => d.id === draft.id || d.prompt === draft.prompt;
+  const aiUsed = draft.aiUsed === true || rows.some((d) => same(d) && d.aiUsed === true);
+  const { aiUsed: _, ...row } = draft;
+  return [aiUsed ? { ...row, aiUsed } : row, ...rows.filter((d) => !same(d))];
+}
+
+/** The drafts with this one marked as having had its rewrite. */
+export function markDraftAi(rows: PostDraft[], id: string): PostDraft[] {
+  return rows.map((d) => (d.id === id ? { ...d, aiUsed: true } : d));
+}
