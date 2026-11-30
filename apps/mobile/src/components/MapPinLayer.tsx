@@ -8,7 +8,7 @@ import type { PinEnter } from './MapMarkers';
 import { bubbleRect, helperPinRects, planLabels, planSpread, stackRects, taskPinRects, youRect, type LabelItem, type LabelPlan, type Rect, type SpreadItem } from '../lib/mapLabels';
 import { useMapClock } from './useMapClock';
 import { usePinEpoch } from './usePinEpoch';
-import { FACE_PIN, FACE_STACK, FacePin, FaceStack, PRICE_PIN, PROMO_PIN, PinMotion, PricePin, PromotedPin, TASK_PIN, TaskPin, sideHue, type Face } from './MapMarkers';
+import { FACE_PIN, FACE_STACK, FacePin, FaceStack, NowPin, PRICE_PIN, PROMO_PIN, PinMotion, PricePin, PromotedPin, TASK_PIN, TaskPin, sideHue, type Face } from './MapMarkers';
 
 /**
  * One thing on the map. Jobs carry their price as `label` and in rupees as
@@ -38,6 +38,8 @@ export type JobPin = {
   area?: string;
   /** A live promotion (task 1.19 row C): a bigger, side-coloured pin drawn above the others. */
   promoted?: boolean;
+  /** A Now task (flag urgent, the Now button): a bigger red pin with a bolt and a soft pulse, above the others. */
+  now?: boolean;
 };
 
 /** Jobs are money (royal blue, Earn); helpers are service icons on jade (Hire). */
@@ -137,6 +139,16 @@ export function topPinOf(ids: string[], byId: Map<string, JobPin>): JobPin {
   for (const id of ids) {
     const p = byId.get(id)!;
     if ((p.amount ?? 0) > (pick.amount ?? 0)) pick = p;
+  }
+  return pick;
+}
+
+/** The Now pin with the biggest offer in a group, if the group holds one: the group is drawn red with its price. */
+export function nowPinOf(ids: string[], byId: Map<string, JobPin>): JobPin | undefined {
+  let pick: JobPin | undefined;
+  for (const id of ids) {
+    const p = byId.get(id);
+    if (p?.now && (!pick || (p.amount ?? 0) > (pick.amount ?? 0))) pick = p;
   }
   return pick;
 }
@@ -359,18 +371,19 @@ export function MapPinLayer({ pins, tone, selectedId, onSelect, dim, callout, le
               </Pressable>
             );
           }
-          const topPin = topPinOf(it.ids, byId);
+          const nowPin = nowPinOf(it.ids, byId);
+          const topPin = nowPin ?? topPinOf(it.ids, byId);
           const best = offers?.top[i] !== null && offers?.top[i] === offers?.best;
           return (
             <Pressable
               key={key}
               onPress={into}
               accessibilityRole="button"
-              accessibilityLabel={`${it.ids.length} ${words.many} in ${placeOf(it.ids, byId)} area, biggest offer ${topPin.label}. Zoom in`}
-              style={[{ position: 'absolute', left: p.x - PRICE_PIN.w / 2, top: p.y - PRICE_PIN.anchor, zIndex: best ? 2 : 1 }, drop]}
+              accessibilityLabel={`${it.ids.length} ${words.many} in ${placeOf(it.ids, byId)} area, ${nowPin ? 'one needs help now, ' : ''}biggest offer ${topPin.label}. Zoom in`}
+              style={[{ position: 'absolute', left: p.x - PRICE_PIN.w / 2, top: p.y - PRICE_PIN.anchor, zIndex: nowPin ? 6 : best ? 2 : 1 }, drop]}
             >
               <PinMotion box={PRICE_PIN} enter={enter}>
-                <PricePin price={topPin.label} icon={topPin.face?.icon} best={best} on={false} place={placeOf(it.ids, byId)} count={`${it.ids.length} ${words.many}`} hidePlace={!tagShown(it)} />
+                <PricePin price={topPin.label} icon={topPin.face?.icon} best={best} now={Boolean(nowPin)} on={false} place={placeOf(it.ids, byId)} count={`${it.ids.length} ${words.many}`} hidePlace={!tagShown(it)} />
               </PinMotion>
             </Pressable>
           );
@@ -424,6 +437,24 @@ export function MapPinLayer({ pins, tone, selectedId, onSelect, dim, callout, le
               >
                 <PinMotion box={PROMO_PIN} enter={enter}>
                   <PromotedPin side="earn" price={pin.label} on={on} icon={pin.face?.icon} />
+                </PinMotion>
+              </Pressable>
+            </View>
+          );
+        }
+        if (pin.now) {
+          // A Now task: bigger, red, pulsing and above the others (same box as a price pin).
+          return (
+            <View key={'n-' + it.id} pointerEvents="box-none" style={{ position: 'absolute', left: 0, top: 0, zIndex: on ? 7 : 6 }}>
+              <Pressable
+                onPress={pick}
+                accessibilityRole="button"
+                accessibilityLabel={`Needs help now. ${jobSays(pin)}`}
+                accessibilityState={{ selected: on }}
+                style={[{ position: 'absolute', left: p.x - PRICE_PIN.w / 2, top: p.y - PRICE_PIN.anchor }, drop]}
+              >
+                <PinMotion box={PRICE_PIN} enter={enter}>
+                  <NowPin price={pin.label} on={on} place={pin.area ?? 'Nearby'} hidePlace={!tagShown(it)} />
                 </PinMotion>
               </Pressable>
             </View>

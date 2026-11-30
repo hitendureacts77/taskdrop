@@ -86,6 +86,9 @@ import { Chip, ChipFade, ChipRow, LiveDot, LivePill, LiveRailCard, LiveSheet } f
 import { IdeasToPost, WaysToEarn } from './HomeIdeas';
 import { HomeNeedsNow, usePosterNeedPick, usePosterNeeds, useWorkerNeedPick, useWorkerNeeds } from './HomeNeeds';
 import { NeedsNow } from './myTasks/NeedsNow';
+import { NowHomeCard } from './NowHomeCard';
+import { nowFirst } from '../lib/nowTask';
+import { NowSheet } from './NowSheet';
 
 /**
  * Loads one of Home's sections when Home is in view and has not loaded for this focus tick: when it
@@ -152,6 +155,8 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
   const [trending, setTrending] = useState<TrendingCategory[]>([]);
   const [liveOpen, setLiveOpen] = useState(false);
   const [safeOpen, setSafeOpen] = useState(false);
+  // The Now button's sheet (docs/design/now-button): open when set; a chip on the card pre-selects its choice.
+  const [nowSheet, setNowSheet] = useState<{ choice: string | null } | null>(null);
   // Starts from the area already known this session (P1-13): the same one Earn Home and Explore show.
   const [place, setPlace] = useState<string | null>(() => peekArea(userId ?? (guest ? 'guest' : null))?.label ?? null);
   const [pickPlace, setPickPlace] = useState(false);
@@ -370,6 +375,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
 
   const sheets = (
     <>
+      <NowSheet visible={nowSheet !== null} onClose={() => setNowSheet(null)} initialChoice={nowSheet?.choice ?? null} />
       <SafeSheet visible={safeOpen} onClose={() => setSafeOpen(false)} worker={false} />
       <LiveSheet
         visible={liveOpen}
@@ -405,6 +411,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
         <DesktopColumns
           main={
             <>
+              <NowHomeCard wide onOpen={(choice) => setNowSheet({ choice: choice ?? null })} />
               {hero}
               {rows.length > 0 ? (
                 <PublishedTable rows={rows} total={active?.length ?? 0} onOpen={(task) => openPostedTask(task, go)} onManage={() => go('myTasks')} />
@@ -450,6 +457,8 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
   return (
     <>
       <View style={{ paddingHorizontal: 20 }}>
+        {/* The Now button: first on Hire Home, right under the top bar. */}
+        <NowHomeCard onOpen={(choice) => setNowSheet({ choice: choice ?? null })} />
         {areaBar(false)}
         <JustPosted tasks={posted} onOpen={postLike} onOpenList={() => setLiveOpen(true)} />
         {hero}
@@ -1036,7 +1045,7 @@ function EarnTop() {
       <View style={[cardSurface(t), { marginTop: 12, padding: 16 }]}>{empty}</View>
     ) : (
       <>
-        {cards(firstFew(key, rows).map((task, i) => card(task, i, task.km)))}
+        {cards(firstFew(key, nowFirst(rows)).map((task, i) => card(task, i, task.km)))}
         {more(key, rows.length)}
       </>
     );

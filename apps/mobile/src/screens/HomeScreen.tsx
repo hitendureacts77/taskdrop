@@ -44,6 +44,7 @@ import { reportError } from '../lib/errors';
 import { useLayout } from '../lib/layout';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
 import { HeaderSearch } from '../components/HomeDesktop';
+import { NowBadge } from '../components/NowParts';
 
 /**
  * Home feed — pixel parity with docs/design/_design_markup.html lines 35-139
@@ -949,6 +950,9 @@ export function HomeScreen() {
                       label={`${row.title}, ${formatINR(row.amountMinor)}`}
                       style={{
                         ...cardSurface(t, 18),
+                        // A Now task: the red card, white text.
+                        backgroundColor: t.colors.nowFill,
+                        borderColor: t.colors.nowFill,
                         padding: 15,
                       }}
                     >
@@ -958,34 +962,29 @@ export function HomeScreen() {
                             width: 32,
                             height: 32,
                             borderRadius: 999,
-                            backgroundColor: t.colors.surface2,
+                            backgroundColor: t.colors.onNow,
                             alignItems: 'center',
                             justifyContent: 'center',
                             flexShrink: 0,
                           }}
                         >
-                          <Icon name="user" size={14} color={t.colors.muted} />
+                          <Icon name="user" size={14} color={t.colors.nowDeep} />
                         </View>
-                        <RNText style={tx('700', 13, t.colors.ink)}>{row.who}</RNText>
-                        <RNText style={tx('400', 12, t.colors.muted)}>
+                        <RNText style={tx('700', 13, t.colors.onNow)}>{row.who}</RNText>
+                        <RNText style={tx('400', 12, t.colors.onNowSoft)}>
                           {row.rating === 'new' ? 'new here' : '★ ' + row.rating}
                         </RNText>
-                        <RNText
-                          style={tx('700', 9, t.colors.signalDeep, {
-                            letterSpacing: 1.26,
-                            marginLeft: 'auto',
-                          })}
-                        >
-                          URGENT
-                        </RNText>
+                        <View style={{ marginLeft: 'auto' }}>
+                          <NowBadge />
+                        </View>
                       </View>
                       <View
                         style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12, marginTop: 11 }}
                       >
-                        <RNText style={tx('700', 16, t.colors.ink, { flex: 1 })} numberOfLines={2}>
+                        <RNText style={tx('700', 16, t.colors.onNow, { flex: 1 })} numberOfLines={2}>
                           {row.title}
                         </RNText>
-                        <RNText style={tx('800', 16, t.colors.accentDeep)}>
+                        <RNText style={tx('800', 16, t.colors.onNow)}>
                           {formatINR(row.amountMinor)}
                         </RNText>
                       </View>

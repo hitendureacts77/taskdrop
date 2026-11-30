@@ -38,6 +38,7 @@ import { setJobFilters, useJobFilters } from '../lib/jobFiltersStore';
 import { REFRESH_DEBOUNCE_MS, createRefreshCache, refreshKey, shouldRefresh } from '../lib/mapRefresh';
 import { activeFirst, areaName, farText, jobPin, kmBetween, offerOf, personPin, taskIcon } from './mapPins';
 import { categoryLabel } from './WorkCard';
+import { countNow, nowFirst, withNowTail } from '../lib/nowTask';
 import { Icon } from './Icon';
 import { BottomSheet, rupees } from './kit';
 import { FadeIn, Pressy, tx } from './primitives';
@@ -671,7 +672,9 @@ export function NearMap({
   const sub = loading ? 'Looking around…' : `${placeName} · ${within}${mode === 'people' && live > 0 ? ` · ${live} active now` : ''}`;
   // Jobs: the one shared line ("62 jobs within 10 km · 20 remote"), the same as the Find work list and card (B170).
   const countWords =
-    mode === 'jobs' ? jobsSummary(nearJobs.length, homeCount, radius, filters.work, mapCaps) : `${count} ${count === 1 ? words.one : words.many}`;
+    mode === 'jobs'
+      ? withNowTail(jobsSummary(nearJobs.length, homeCount, radius, filters.work, mapCaps), countNow(nearJobs))
+      : `${count} ${count === 1 ? words.one : words.many}`;
   const withinTail = mode === 'jobs' ? '' : ` · ${within}`;
   const pillText = busy ? 'Looking around…' : fromHome ? 'Remote jobs are in the list, not on the map' : mapPillText(total, mode === 'jobs' ? nearJobs.length : count, radius, words);
   const nextReach = KM_STEPS.find((k) => k > radius) ?? null;
@@ -824,7 +827,7 @@ export function NearMap({
     ) : tab === 'areas' ? (
       areas.map((a, i) => <AreaRow key={a.name} area={a} best={areas[0]!.top.benchmark_minor} first={i === 0} onPress={() => pick(a.top.id)} />)
     ) : (
-      listJobs.map((j) => <JobRow key={j.id} job={j} on={picked === j.id} onPress={() => (j.remote ? openJob(j) : pick(j.id))} />)
+      nowFirst(listJobs).map((j) => <JobRow key={j.id} job={j} on={picked === j.id} onPress={() => (j.remote ? openJob(j) : pick(j.id))} />)
     ));
 
   // The tab row (jobs only): "Jobs · 15" / "Best-paying areas". From-home jobs have no area, so that tab goes then.

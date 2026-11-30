@@ -228,7 +228,8 @@ export async function closeStagingCard(page: Page): Promise<void> {
     () => undefined,
   );
   await expect(staging).toHaveCount(0);
-  const walk = page.getByRole("button", { name: "Close", exact: true });
+  // The install banner on a wide screen has its own Close in the page banner: the walkthrough one is the last.
+  const walk = page.getByRole("button", { name: "Close", exact: true }).last();
   const opened = await page.getByRole("heading", { name: "How TaskDrop works", exact: true }).waitFor({ timeout: 5_000 }).then(() => true, () => false);
   if (opened) await walk.click();
 }
@@ -244,7 +245,7 @@ export async function continueAsGuest(page: Page): Promise<void> {
   // protects that). Tests that only want the app behind it close it, like a person would.
   const walk = page.getByRole("heading", { name: "How TaskDrop works", exact: true }).first();
   if (await walk.waitFor({ state: "visible", timeout: 8000 }).then(() => true, () => false)) {
-    await page.getByRole("button", { name: "Close", exact: true }).first().click();
+    await page.getByRole("button", { name: "Close", exact: true }).last().click();
     await walk.waitFor({ state: "hidden", timeout: 5000 }).catch(() => undefined);
   }
 }

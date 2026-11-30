@@ -58,6 +58,15 @@ export type Palette = {
   onBtn: string;
   /** Presence: "Active now". */
   online: string;
+  /**
+   * Now tasks (the Now button, flag 'urgent'): the one place red is used. Fill behind white text; the deep
+   * shade for red text and icons on surface and nowSoft; the soft tint; light text on the red fill.
+   */
+  nowFill: string;
+  nowDeep: string;
+  nowSoft: string;
+  onNowSoft: string;
+  onNow: string;
   /** Soft drop shadow colour for cards in light; dark uses borders only. */
   shadow: string;
 };
@@ -101,6 +110,11 @@ export const light: Palette = {
   btn: '#0A6F58',
   onBtn: '#FFFFFF',
   online: '#12804A',
+  nowFill: '#C62828',
+  nowDeep: '#A61B1B',
+  nowSoft: '#FDECEC',
+  onNowSoft: '#FFE4E4',
+  onNow: '#FFFFFF',
   shadow: '#121417',
 };
 
@@ -142,6 +156,11 @@ export const dark: Palette = {
   btn: '#2FBF96',
   onBtn: '#04140D',
   online: '#4ADE9A',
+  nowFill: '#C62828',
+  nowDeep: '#FF9A9A',
+  nowSoft: '#2C1416',
+  onNowSoft: '#FFE4E4',
+  onNow: '#FFFFFF',
   shadow: '#000000',
 };
 

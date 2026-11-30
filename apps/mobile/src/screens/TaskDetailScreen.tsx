@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { NowBadge } from '../components/NowParts';
 import { Badge, BackButton, EmptyState, IconButton, TopBar, systemHeader, timeAgo, timeLeft } from '../components/kit';
 import { ReportSheet } from '../components/ReportSheet';
 import { TaskQuestions } from '../components/TaskQuestions';
@@ -242,6 +243,10 @@ function TaskDetailBody() {
     auto: boolean;
     /** Still OPEN (plan 1.19 J): a passed date never hides it. */
     open: boolean;
+    /** The task's flag: 'urgent' is a Now task (the Now button), drawn as a red card. */
+    flag: string | null;
+    /** The job's area name (never the street). */
+    place: string | null;
   } | null>(null);
   const [huntTask, setHuntTask] = useState<Task | null>(null);
 
@@ -281,6 +286,8 @@ function TaskDetailBody() {
             createdAt: td.task.created_at ?? null,
             auto: td.task.assignment_mode === 'auto',
             open: td.task.status === 'OPEN',
+            flag: td.task.flag ?? null,
+            place: roughPlace(td.task.loc_label),
           });
         }
         if (verdictNow) {
@@ -330,6 +337,8 @@ function TaskDetailBody() {
   }, [realId, userId, guest, worker, go]);
 
   const body = live?.body || detail.body;
+  // A Now task (urgent): the feed row says so until the task is read, then the task itself does.
+  const isNow = live ? live.flag === 'urgent' : (params.row as { meta?: string } | undefined)?.meta === 'Urgent';
   const mediaPath = live ? live.mediaPath : detail.mediaPath;
   const mediaKind = live ? live.mediaKind : detail.mediaKind;
   const mediaSeconds = live ? live.mediaSeconds : detail.mediaSeconds;
@@ -608,15 +617,62 @@ function TaskDetailBody() {
         </Pressable>
   );
 
+  // A Now task's top block (docs/design/now-button/NowCard.dc.html): the red card with the NOW badge, the title,
+  // the price big, the poster's note, and the place and distance. Everything below it is the normal page.
+  const nowHead = isNow ? (
+    <View
+      testID="now-task-card"
+      style={{
+        marginTop: desk ? 0 : 16,
+        backgroundColor: t.colors.nowFill,
+        borderRadius: 26,
+        padding: 20,
+        gap: 14,
+        shadowColor: t.colors.nowFill,
+        shadowOpacity: 0.3,
+        shadowRadius: 26,
+        shadowOffset: { width: 0, height: 12 },
+        elevation: 6,
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <NowBadge size="md" />
+        {live?.createdAt ? <RNText style={tx('700', 13, t.colors.onNowSoft)}>Posted {timeAgo(live.createdAt)}</RNText> : null}
+      </View>
+      <View style={{ gap: 6 }}>
+        <RNText accessibilityRole="header" style={tx('800', 30, t.colors.onNow, { letterSpacing: -0.8, lineHeight: 36 })}>{detail.title}</RNText>
+        <RNText style={tx('800', 56, t.colors.onNow, { letterSpacing: -2.2, lineHeight: 60, fontVariant: ['tabular-nums'] })}>{formatINR(detail.amountMinor)}</RNText>
+      </View>
+      {body ? <RNText style={tx('600', 15, t.colors.onNow, { lineHeight: 22 })}>{body}</RNText> : null}
+      <View style={{ gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Icon name="pin" size={20} color={t.colors.onNow} />
+          <RNText style={tx('700', 15, t.colors.onNow, { flex: 1 })}>
+            {[live?.place, distanceValue].filter(Boolean).join(' · ')}
+          </RNText>
+        </View>
+        {shownBy ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Icon name="clock" size={20} color={t.colors.onNow} />
+            <RNText style={tx('700', 15, t.colors.onNow, { flex: 1 })}>{noDate ? shownBy : `Needed by ${shownBy}`}</RNText>
+          </View>
+        ) : null}
+      </View>
+    </View>
+  ) : null;
+
   const titleBlock = (
         <>
+        {nowHead}
+        {isNow ? null : (
         <RNText style={tx('700', 10, tagInk(t, detail.tag), { letterSpacing: 1.6, marginTop: desk ? 0 : 16 })}>
           {detail.category ? detail.category.toUpperCase() : detail.tag}
         </RNText>
-        {titleInPage ? (
+        )}
+        {titleInPage && !isNow ? (
           <RNText style={tx('800', 25, t.colors.ink, { letterSpacing: -0.7, marginTop: 8, lineHeight: 30 })}>{detail.title}</RNText>
         ) : null}
-        {body ? (
+        {body && !isNow ? (
           <View style={{ marginTop: titleInPage ? 14 : 10 }}>
             <TaskDescription text={body} title={detail.title} />
           </View>

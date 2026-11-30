@@ -12,6 +12,7 @@ import { WorkCard, categoryLabel } from '../components/WorkCard';
 import { BidSheet } from '../components/BidSheet';
 import { useUnsaveConfirm } from '../components/UnsaveConfirm';
 import { FairRulesNote } from '../components/PromotedPill';
+import { NOW_LIST_NOTE, countNow, nowFirst } from '../lib/nowTask';
 import { SORT_PHRASES, fairRulesTasks, auctionIds, liftPromoted, pickPromotedItems } from '../lib/promoted';
 import { usePromotedLive } from '../lib/usePromotedLive';
 import { HowItWorks } from '../components/HowItWorks';
@@ -914,7 +915,10 @@ function FindWork({
     () => (shown ? pickPromotedItems({ items: shown, live: promoLive, keyOf: (r) => r.id }) : null),
     [shown, promoLive],
   );
-  const ordered = useMemo(() => (shown && promo ? liftPromoted(shown, promo.top) : shown), [shown, promo]);
+  // Now tasks (urgent) are red and stay on top, above promoted ones; the order inside each group is kept.
+  const ordered = useMemo(() => (shown ? nowFirst(promo ? liftPromoted(shown, promo.top) : shown) : shown), [shown, promo]);
+  const hasNow = countNow(ordered ?? []) > 0;
+  const nowNote = hasNow ? <RNText style={tx('600', 12, t.colors.muted, { marginTop: 2 })}>{NOW_LIST_NOTE}</RNText> : null;
   const topIds = useMemo(() => new Set((promo?.top ?? []).map((r) => r.id)), [promo]);
   const promoState = (id: string): 'top' | 'badge' | undefined =>
     topIds.has(id) ? 'top' : promo?.badged.has(id) ? 'badge' : undefined;
@@ -1146,6 +1150,7 @@ function FindWork({
                 </View>
               ) : null}
             </View>
+            {tab === 0 && hasNow ? <View style={{ marginTop: -8, marginBottom: 12 }}>{nowNote}</View> : null}
             {tab === 2 ? (
               <HowItWorks side="earn" />
             ) : tab === 1 ? (
@@ -1235,6 +1240,7 @@ function FindWork({
                 {clearAllButton}
               </View>
               <RNText style={tx('500', 12, t.colors.muted, { marginTop: 2 })}>Sorted by {SORT_LABELS[filters.sort].toLowerCase()}</RNText>
+              {nowNote}
               {areaNote}
 
               {shown === null ? loadingCards : noResults}

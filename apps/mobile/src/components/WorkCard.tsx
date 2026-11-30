@@ -16,6 +16,7 @@ import { huntPhase, isHunt } from '../lib/hunt';
 import { useLayout } from '../lib/layout';
 import { PromotedPill, promotedBorder } from './PromotedPill';
 import { WhyLine } from './SmartSearch';
+import { NowBadge } from './NowParts';
 
 const CATEGORY_ICON: Record<string, IconName> = {
   'Home Services': 'home',
@@ -85,6 +86,12 @@ export const WorkCard = memo(function WorkCard({
   const live = task.flag === 'urgent';
   // City Hunt (D19): a gold tag, the time left to find it, and I'm looking instead of Apply.
   const hunt = isHunt(task);
+  // A Now task (urgent, the Now button): the whole card is red with white text, and stays on top of the list.
+  const now = live && !hunt;
+  const cInk = now ? t.colors.onNow : t.colors.ink;
+  const cText = now ? t.colors.onNow : t.colors.text;
+  const cSub = now ? t.colors.onNowSoft : t.colors.muted;
+  const cPrice = now ? t.colors.onNow : t.colors.accentDeep;
   // An ended hunt (or one only reviewing finds) takes no new lookers: the button opens it instead (B151).
   const huntOpen = hunt && huntPhase(task) === 'live';
   const [looking, setLooking] = useState(false);
@@ -106,13 +113,13 @@ export const WorkCard = memo(function WorkCard({
   const option = optionLabels(task)[0];
   let tag: ReactNode = null;
   if (hunt) tag = <HuntTag task={task} />;
+  else if (now) tag = <NowBadge />;
   else if (task.topup_pct && task.topup_pct > 0) tag = <TopUpBadge pct={task.topup_pct} compact />;
-  else if (live) tag = <Badge label="Urgent" tone="signal" />;
   else if (option) tag = <Badge label={option.label} tone={option.tone} />;
   else if (task.difficulty) tag = <Badge label={task.difficulty} tone="blue" />;
   else if (task.assignment_mode === 'auto') tag = <Badge label="Auto-hire" tone="accent" />;
   // A promoted task shows the PROMOTED pill in the one tag spot (Earn blue; the Hire side never sees this card).
-  if (promoted) tag = <PromotedPill side="earn" />;
+  if (promoted && !now) tag = <PromotedPill side="earn" />;
 
   const place =
     km !== undefined && Number.isFinite(km)
@@ -130,9 +137,9 @@ export const WorkCard = memo(function WorkCard({
       <Pressy
         onPress={huntOpen ? () => void lookThenOpen() : hunt ? onOpen : onApply}
         label={huntOpen ? `I’m looking for ${task.title}` : hunt ? `See ${task.title}` : quoted ? `Edit your offer for ${task.title}` : `Apply for ${task.title}`}
-        style={{ backgroundColor: t.colors.btn, borderRadius: 10, height: 36, justifyContent: 'center', paddingHorizontal: 18 }}
+        style={{ backgroundColor: now ? t.colors.onNow : t.colors.btn, borderRadius: 10, height: 36, justifyContent: 'center', paddingHorizontal: 18 }}
       >
-        <RNText style={tx('800', 13, t.colors.onBtn)}>{huntOpen ? 'I’m looking' : hunt ? 'See it' : quoted ? 'Edit offer' : 'Apply'}</RNText>
+        <RNText style={tx('800', 13, now ? t.colors.nowDeep : t.colors.onBtn)}>{huntOpen ? 'I’m looking' : hunt ? 'See it' : quoted ? 'Edit offer' : 'Apply'}</RNText>
       </Pressy>
     );
     return (
@@ -149,32 +156,33 @@ export const WorkCard = memo(function WorkCard({
           borderTopWidth: index > 0 ? 1 : 0,
           borderTopColor: t.colors.line,
           ...(promoted === 'top' ? { backgroundColor: t.colors.purpleSoft } : null),
+          ...(now ? { backgroundColor: t.colors.nowFill, borderTopColor: t.colors.nowFill } : null),
         }}
       >
         <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 22 }}>
-            <RNText style={tx('700', 11.5, t.colors.muted, { flexShrink: 1 })} numberOfLines={1}>
+            <RNText style={tx('700', 11.5, cSub, { flexShrink: 1 })} numberOfLines={1}>
               {categoryLabel(task)}
             </RNText>
             {tag}
           </View>
-          <RNText style={tx('800', 15.5, t.colors.ink, { letterSpacing: -0.2 })} numberOfLines={1}>
+          <RNText style={tx('800', 15.5, cInk, { letterSpacing: -0.2 })} numberOfLines={1}>
             {task.title}
           </RNText>
           {task.description ? (
-            <RNText style={tx('400', 13, t.colors.text)} numberOfLines={1}>
+            <RNText style={tx('400', 13, cText)} numberOfLines={1}>
               {task.description}
             </RNText>
           ) : null}
-          <RNText style={tx('500', 12, t.colors.muted)} numberOfLines={1}>
+          <RNText style={tx('500', 12, cSub)} numberOfLines={1}>
             {meta}
           </RNText>
           <WhyLine role="earn" why={task.match_why} />
         </View>
         <View style={{ alignItems: 'flex-end', gap: 6 }}>
-          <RNText style={tx('800', 20, t.colors.accentDeep, { fontVariant: ['tabular-nums'], letterSpacing: -0.3 })}>{rupees(task.benchmark_minor / 100)}</RNText>
+          <RNText style={tx('800', 20, cPrice, { fontVariant: ['tabular-nums'], letterSpacing: -0.3 })}>{rupees(task.benchmark_minor / 100)}</RNText>
           {left && !hunt ? (
-            <RNText style={tx('700', 12, noDate ? t.colors.muted : left === 'overdue' ? t.colors.signalDeep : t.colors.goldInk)} numberOfLines={1}>
+            <RNText style={tx('700', 12, now ? t.colors.onNowSoft : noDate ? t.colors.muted : left === 'overdue' ? t.colors.signalDeep : t.colors.goldInk)} numberOfLines={1}>
               {left}
             </RNText>
           ) : null}
@@ -184,9 +192,9 @@ export const WorkCard = memo(function WorkCard({
                 onPress={onToggleSave}
                 accessibilityRole="button"
                 accessibilityLabel={saved ? 'Remove from saved' : 'Save for later'}
-                style={{ width: 36, height: 36, borderRadius: 10, borderWidth: 1, borderColor: t.colors.line, backgroundColor: t.colors.surface, alignItems: 'center', justifyContent: 'center' }}
+                style={{ width: 36, height: 36, borderRadius: 10, borderWidth: 1, borderColor: now ? t.colors.onNowSoft : t.colors.line, backgroundColor: now ? t.colors.nowFill : t.colors.surface, alignItems: 'center', justifyContent: 'center' }}
               >
-                <Icon name="bookmark" size={16} color={saved ? t.colors.accentDeep : t.colors.muted} strokeWidth={saved ? 2.6 : 1.8} />
+                <Icon name="bookmark" size={16} color={now ? t.colors.onNow : saved ? t.colors.accentDeep : t.colors.muted} strokeWidth={saved ? 2.6 : 1.8} />
               </Pressable>
             ) : null}
             {apply}
@@ -210,16 +218,17 @@ export const WorkCard = memo(function WorkCard({
             // meta line and the price row are never squeezed or clipped when the page is scaled.
             ...(desktop ? { minHeight: 184 } : { height: 176 }),
             gap: 8,
-            // Urgent work keeps a coral edge, softened into the line.
-            borderColor: live ? t.colors.signal : t.colors.line,
+            // A Now task is a red card (docs/design/now-button/NowList.dc.html).
+            borderColor: now ? t.colors.nowFill : t.colors.line,
+            ...(now ? { backgroundColor: t.colors.nowFill, shadowColor: t.colors.nowFill, shadowOpacity: 0.3, shadowRadius: 18, elevation: 4 } : null),
             padding: 16,
           },
           promotedBorder(t, 'earn', promoted === 'top'),
         ]}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 24 }}>
-          <Icon name={categoryIcon(task.category)} size={14} color={t.colors.accentDeep} strokeWidth={1.9} />
-          <RNText style={tx('700', 11.5, t.colors.muted, { flexShrink: 1 })} numberOfLines={1}>
+          <Icon name={categoryIcon(task.category)} size={14} color={now ? t.colors.onNowSoft : t.colors.accentDeep} strokeWidth={1.9} />
+          <RNText style={tx('700', 11.5, cSub, { flexShrink: 1 })} numberOfLines={1}>
             {categoryLabel(task)}
           </RNText>
           {tag}
@@ -233,33 +242,33 @@ export const WorkCard = memo(function WorkCard({
             >
               {/* B172: 18 px icon, 40 px to tap. */}
               <HitArea x={11} y={11} />
-              <Icon name="bookmark" size={18} color={saved ? t.colors.accentDeep : t.colors.muted} strokeWidth={saved ? 2.6 : 1.8} />
+              <Icon name="bookmark" size={18} color={now ? t.colors.onNow : saved ? t.colors.accentDeep : t.colors.muted} strokeWidth={saved ? 2.6 : 1.8} />
             </Pressable>
           ) : null}
         </View>
-        <RNText style={tx('800', 15, t.colors.ink, { letterSpacing: -0.2, lineHeight: 20, height: 40 })} numberOfLines={2}>
+        <RNText style={tx('800', 15, cInk, { letterSpacing: -0.2, lineHeight: 20, height: 40 })} numberOfLines={2}>
           {task.title}
         </RNText>
-        <RNText style={tx('600', 12, t.colors.muted)} numberOfLines={1}>
+        <RNText style={tx('600', 12, cSub)} numberOfLines={1}>
           {meta}
         </RNText>
         <WhyLine role="earn" why={task.match_why} />
         <View style={{ flex: 1 }} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <RNText style={tx('800', 20, t.colors.accentDeep, { fontVariant: ['tabular-nums'], letterSpacing: -0.3 })}>{rupees(task.benchmark_minor / 100)}</RNText>
+          <RNText style={tx('800', 20, cPrice, { fontVariant: ['tabular-nums'], letterSpacing: -0.3 })}>{rupees(task.benchmark_minor / 100)}</RNText>
           {left && !hunt ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 1 }}>
-              <Icon name="clock" size={12} color={noDate ? t.colors.muted : left === 'overdue' ? t.colors.signal : t.colors.gold} strokeWidth={2} />
-              <RNText style={tx('700', 11.5, noDate ? t.colors.muted : left === 'overdue' ? t.colors.signal : t.colors.goldInk)} numberOfLines={1}>{left}</RNText>
+              <Icon name="clock" size={12} color={now ? t.colors.onNowSoft : noDate ? t.colors.muted : left === 'overdue' ? t.colors.signal : t.colors.gold} strokeWidth={2} />
+              <RNText style={tx('700', 11.5, now ? t.colors.onNowSoft : noDate ? t.colors.muted : left === 'overdue' ? t.colors.signal : t.colors.goldInk)} numberOfLines={1}>{left}</RNText>
             </View>
           ) : null}
           <View style={{ flex: 1 }} />
           <Pressy
             onPress={huntOpen ? () => void lookThenOpen() : hunt ? onOpen : onApply}
             label={huntOpen ? `I’m looking for ${task.title}` : hunt ? `See ${task.title}` : quoted ? `Edit your offer for ${task.title}` : `Apply for ${task.title}`}
-            style={{ backgroundColor: t.colors.btn, borderRadius: 999, height: 36, justifyContent: 'center', paddingHorizontal: 16 }}
+            style={{ backgroundColor: now ? t.colors.onNow : t.colors.btn, borderRadius: 999, height: 36, justifyContent: 'center', paddingHorizontal: 16 }}
           >
-            <RNText style={tx('800', 13, t.colors.onBtn)}>{huntOpen ? 'I’m looking' : hunt ? 'See it' : quoted ? 'Edit offer' : 'Apply'}</RNText>
+            <RNText style={tx('800', 13, now ? t.colors.nowDeep : t.colors.onBtn)}>{huntOpen ? 'I’m looking' : hunt ? 'See it' : quoted ? 'Edit offer' : 'Apply'}</RNText>
           </Pressy>
         </View>
       </Pressy>
