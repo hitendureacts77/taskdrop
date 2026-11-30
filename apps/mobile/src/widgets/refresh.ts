@@ -4,6 +4,7 @@ import { areaFromProfile, peekArea } from '../lib/areaCache';
 import { currentUserId } from '../lib/supabase';
 import {
   SIGNED_OUT,
+  SNAPSHOT_VERSION,
   WIDGET_RADIUS_KM,
   WIDGET_TASK_LIMIT,
   buildEarn,
@@ -52,5 +53,5 @@ export async function readWidgetSnapshot(prev: WidgetSnapshot | null): Promise<W
     }
   })();
 
-  return { v: 1, at: failed ? (usable?.at ?? 0) : Date.now(), earn, hire };
+  return { v: SNAPSHOT_VERSION, at: failed ? (usable?.at ?? 0) : Date.now(), earn, hire };
 }

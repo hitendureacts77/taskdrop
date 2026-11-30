@@ -6,15 +6,31 @@
  *
  * The library draws each tree to a still image with tap areas over it; the launcher shows that image. Nothing moves
  * on the home screen: a widget is redrawn when its data changes (the mock-ups' number roll only illustrates that).
+ *
+ * Nothing may be cut off: the big figure and the lines under it pick their font size from the text length
+ * (snapshot.ts fitSize), titles end in an ellipsis, and a medium widget shows only the rows that fully fit.
  */
 import { FlexWidget, SvgWidget, TextWidget, type WidgetRepresentation } from 'react-native-android-widget';
 import { WIDGET_DARK, WIDGET_LIGHT, type WidgetName, type WidgetPalette } from './palette';
 import {
+  BIG_MAX,
+  BIG_MIN,
+  BIG_SPACING_EM,
   EMPTY_TEXT,
+  MEDIUM_LEFT_WIDTH,
+  SMALL_TEXT_WIDTH,
+  WIDGET_TEXT,
+  earnMediumSub,
   earnRowSub,
-  earnSubLine,
-  offersWord,
+  earnSmallSub,
+  fitSize,
+  fits,
+  lowestText,
+  offerSub,
+  offersCount,
+  offersText,
   rupeesText,
+  textWidth,
   widgetUri,
   type EarnRow,
   type EarnSnapshot,
@@ -55,21 +71,29 @@ function Card({ p, tap, label, children, row }: { p: WidgetPalette; tap: Tap; la
   );
 }
 
-function Label({ text, color }: { text: string; color: `#${string}` }) {
+/** The label: 13 down to 11 to fit the line beside the drop; if it still does not, it wraps to a second line. */
+function Label({ text, color, width }: { text: string; color: `#${string}`; width: number }) {
   return (
     <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
       <SvgWidget svg={drop(color)} style={{ width: 14, height: 14, marginRight: 6 }} />
-      <TextWidget text={text} maxLines={1} style={{ fontSize: 13, fontFamily: SEMI, color }} />
+      <TextWidget text={text} maxLines={2} truncate="END" style={{ fontSize: fitSize(text, width - 20, 13, 11), fontFamily: SEMI, color }} />
     </FlexWidget>
   );
 }
 
-const Big = ({ text, p }: { text: string; p: WidgetPalette }) => (
-  <TextWidget text={text} maxLines={1} style={{ fontSize: 36, fontFamily: BOLD, color: p.ink, letterSpacing: -1.2 }} />
+/** The big figure: its size comes from the text length so it always fits `width` (never cut off). */
+function Big({ text, p, width, max = BIG_MAX }: { text: string; p: WidgetPalette; width: number; max?: number }) {
+  const size = fitSize(text, width, max, BIG_MIN, BIG_SPACING_EM);
+  return <TextWidget text={text} maxLines={1} style={{ fontSize: size, fontFamily: BOLD, color: p.ink, letterSpacing: size * BIG_SPACING_EM }} />;
+}
+
+/** A line under the figure: 13 down to 11 to fit one line, else it wraps (up to `lines`). */
+const Sub = ({ text, color, width, font = MEDIUM, lines = 1 }: { text: string; color: `#${string}`; width: number; font?: string; lines?: number }) => (
+  <TextWidget text={text} maxLines={lines} truncate="END" style={{ fontSize: fitSize(text, width, 13, 11), fontFamily: font, color }} />
 );
 
-const Sub = ({ text, color, font = MEDIUM }: { text: string; color: `#${string}`; font?: string }) => (
-  <TextWidget text={text} maxLines={1} truncate="END" style={{ fontSize: 13, fontFamily: font, color }} />
+const RowsHeader = ({ text, p }: { text: string; p: WidgetPalette }) => (
+  <TextWidget text={text} maxLines={1} style={{ fontSize: 11, fontFamily: SEMI, color: p.muted, marginBottom: 4 }} />
 );
 
 /** An empty state's words: one or two short lines. */
@@ -86,15 +110,13 @@ function earnMessage(s: EarnSnapshot): string | null {
   return null;
 }
 
-function EarnTotal({ s, p }: { s: Extract<EarnSnapshot, { state: 'ok' }>; p: WidgetPalette }) {
-  const line = earnSubLine(s);
+function EarnTop({ s, p, medium }: { s: Extract<EarnSnapshot, { state: 'ok' }>; p: WidgetPalette; medium: boolean }) {
+  const width = medium ? MEDIUM_LEFT_WIDTH : SMALL_TEXT_WIDTH;
   return (
     <FlexWidget style={{ flexDirection: 'column' }}>
-      <Big text={rupeesText(s.totalMinor)} p={p} />
-      <FlexWidget style={{ flexDirection: 'row', marginTop: 2 }}>
-        <Sub text={line.lead} color={p.muted} />
-        {line.urgent ? <Sub text={line.urgent} color={p.urgent} font={SEMI} /> : null}
-      </FlexWidget>
+      <Big text={rupeesText(s.top.priceMinor)} p={p} width={width} />
+      <TextWidget text={s.top.title} maxLines={1} truncate="END" style={{ fontSize: 12, fontFamily: SEMI, color: p.ink, marginTop: 1 }} />
+      <Sub text={medium ? earnMediumSub(s) : earnSmallSub(s)} color={p.muted} width={width} lines={2} />
     </FlexWidget>
   );
 }
@@ -131,31 +153,33 @@ function EarnTaskRow({ row, p, scheme, first }: { row: EarnRow; p: WidgetPalette
 
 function EarnWidget({ s, p, scheme, medium }: { s: EarnSnapshot; p: WidgetPalette; scheme: string; medium: boolean }) {
   const message = earnMessage(s);
-  const tap = s.state === 'signedOut' ? OPEN_APP : openUri(widgetUri(scheme, { side: 'worker', taskId: null }));
   if (message || s.state !== 'ok') {
+    const tap = s.state === 'signedOut' ? OPEN_APP : openUri(widgetUri(scheme, { side: 'worker', taskId: null }));
     return (
-      <Card p={p} tap={tap} label={`TaskDrop, near you. ${message ?? ''}`}>
-        <Label text="Near you" color={p.earn} />
+      <Card p={p} tap={tap} label={`TaskDrop, ${WIDGET_TEXT.earnLabel}. ${message ?? ''}`}>
+        <Label text={WIDGET_TEXT.earnLabel} color={p.earn} width={SMALL_TEXT_WIDTH} />
         <Message text={message ?? ''} p={p} />
       </Card>
     );
   }
-  const label = `TaskDrop, near you: ${rupeesText(s.totalMinor)} in ${s.count} open tasks`;
+  const tap = openUri(widgetUri(scheme, { side: 'worker', taskId: s.top.id }));
+  const label = `TaskDrop, top pay near you: ${rupeesText(s.top.priceMinor)}, ${s.top.title}. ${medium ? earnMediumSub(s) : earnSmallSub(s)}`;
   if (!medium) {
     return (
       <Card p={p} tap={tap} label={label}>
-        <Label text="Near you" color={p.earn} />
-        <EarnTotal s={s} p={p} />
+        <Label text={WIDGET_TEXT.earnLabel} color={p.earn} width={SMALL_TEXT_WIDTH} />
+        <EarnTop s={s} p={p} medium={false} />
       </Card>
     );
   }
   return (
     <Card p={p} tap={tap} label={label} row>
-      <FlexWidget style={{ width: 132, height: 'match_parent', flexDirection: 'column', justifyContent: 'space-between' }}>
-        <Label text="Near you" color={p.earn} />
-        <EarnTotal s={s} p={p} />
+      <FlexWidget style={{ width: MEDIUM_LEFT_WIDTH, height: 'match_parent', flexDirection: 'column', justifyContent: 'space-between' }}>
+        <Label text={WIDGET_TEXT.earnLabel} color={p.earn} width={MEDIUM_LEFT_WIDTH} />
+        <EarnTop s={s} p={p} medium />
       </FlexWidget>
       <FlexWidget style={{ flex: 1, height: 'match_parent', flexDirection: 'column', marginLeft: 20 }}>
+        <RowsHeader text={WIDGET_TEXT.earnRows} p={p} />
         {s.rows.map((row, i) => (
           <EarnTaskRow key={row.id} row={row} p={p} scheme={scheme} first={i === 0} />
         ))}
@@ -180,59 +204,93 @@ function OfferLine({ o, p, first }: { o: OfferRow; p: WidgetPalette; first: bool
     >
       <FlexWidget style={{ flex: 1, flexDirection: 'column', marginRight: 10 }}>
         <TextWidget text={o.name} maxLines={1} truncate="END" style={{ fontSize: 13, fontFamily: SEMI, color: p.ink }} />
-        {o.best ? <TextWidget text="Best offer" maxLines={1} style={{ fontSize: 11, fontFamily: SEMI, color: p.hire, marginTop: 2 }} /> : null}
+        <TextWidget
+          text={offerSub(o)}
+          maxLines={1}
+          style={{ fontSize: 11, fontFamily: o.best ? SEMI : MEDIUM, color: o.best ? p.hire : p.muted, marginTop: 2 }}
+        />
       </FlexWidget>
       <TextWidget text={rupeesText(o.priceMinor)} maxLines={1} style={{ fontSize: 14, fontFamily: SEMI, color: o.best ? p.hire : p.ink }} />
     </FlexWidget>
   );
 }
 
-function HireHead({ s, p, lines }: { s: HireSnapshot; p: WidgetPalette; lines: number }) {
-  const title = s.state === 'signedOut' ? null : s.taskTitle;
+function HireTitle({ title, lines, p }: { title: string | null; lines: number; p: WidgetPalette }) {
+  if (!title) return null;
+  return <TextWidget text={title} maxLines={lines} truncate="END" style={{ fontSize: 12, fontFamily: MEDIUM, color: p.muted, marginTop: 2 }} />;
+}
+
+/** "3 offers": the number large, the word smaller beside it on the same baseline; the number is sized to what is left. */
+function OffersCount({ n, p, width, max }: { n: number; p: WidgetPalette; width: number; max: number }) {
+  const { num, word } = offersCount(n);
+  const wordSize = 14;
   return (
-    <FlexWidget style={{ flexDirection: 'column' }}>
-      <Label text="Offers" color={p.hire} />
-      {title ? <TextWidget text={title} maxLines={lines} truncate="END" style={{ fontSize: 13, fontFamily: MEDIUM, color: p.muted, marginTop: 4 }} /> : null}
+    <FlexWidget style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
+      <Big text={num} p={p} width={width - textWidth(word, wordSize) - 8} max={max} />
+      <TextWidget text={word} maxLines={1} style={{ fontSize: wordSize, fontFamily: SEMI, color: p.ink, marginLeft: 5, marginBottom: 3 }} />
     </FlexWidget>
   );
 }
 
+/** "Lowest offer ₹300" in the Hire accent; a long amount shrinks it, then falls back to "Lowest ₹3,500". */
+function LowestLine({ minor, p, width }: { minor: number; p: WidgetPalette; width: number }) {
+  const full = lowestText(minor);
+  const text = fits(full, 11, width) ? full : `Lowest ${rupeesText(minor)}`;
+  return <Sub text={text} color={p.hire} width={width} font={SEMI} />;
+}
+
 function HireWidget({ s, p, scheme, medium }: { s: HireSnapshot; p: WidgetPalette; scheme: string; medium: boolean }) {
   const tap = s.state === 'signedOut' ? OPEN_APP : openUri(widgetUri(scheme, { side: 'poster', taskId: s.taskId }));
+  const width = medium ? MEDIUM_LEFT_WIDTH : SMALL_TEXT_WIDTH;
   if (s.state !== 'ok') {
-    const message = s.state === 'signedOut' ? EMPTY_TEXT.signedOut : EMPTY_TEXT.noOffers;
+    const none = s.state === 'noOffers';
+    const title = s.state === 'noOffers' ? s.taskTitle : null;
     return (
-      <Card p={p} tap={tap} label={`TaskDrop, offers. ${message}`}>
-        <HireHead s={s} p={p} lines={medium ? 1 : 2} />
-        <Message text={message} p={p} />
+      <Card
+        p={p}
+        tap={tap}
+        label={`TaskDrop, ${WIDGET_TEXT.hireLabel}. ${none ? `${EMPTY_TEXT.noOffers}. ${WIDGET_TEXT.noOffersSub}` : EMPTY_TEXT.signedOut}`}
+      >
+        <FlexWidget style={{ flexDirection: 'column' }}>
+          <Label text={WIDGET_TEXT.hireLabel} color={p.hire} width={SMALL_TEXT_WIDTH} />
+          <HireTitle title={title} lines={1} p={p} />
+        </FlexWidget>
+        <FlexWidget style={{ flexDirection: 'column' }}>
+          <Message text={none ? EMPTY_TEXT.noOffers : EMPTY_TEXT.signedOut} p={p} />
+          {none ? <Sub text={WIDGET_TEXT.noOffersSub} color={p.muted} width={SMALL_TEXT_WIDTH} lines={2} /> : null}
+        </FlexWidget>
       </Card>
     );
   }
-  const label = `TaskDrop, ${s.count} ${offersWord(s.count)} for ${s.taskTitle}, best ${rupeesText(s.bestMinor)}`;
+  const label = `TaskDrop, ${offersText(s.count)} on ${s.taskTitle}, ${lowestText(s.lowestMinor)}`;
   if (!medium) {
     return (
       <Card p={p} tap={tap} label={label}>
-        <HireHead s={s} p={p} lines={1} />
         <FlexWidget style={{ flexDirection: 'column' }}>
-          <Big text={String(s.count)} p={p} />
-          <FlexWidget style={{ flexDirection: 'row', marginTop: 2 }}>
-            <Sub text="Best " color={p.muted} />
-            <Sub text={rupeesText(s.bestMinor)} color={p.hire} font={SEMI} />
-          </FlexWidget>
+          <Label text={WIDGET_TEXT.hireLabel} color={p.hire} width={width} />
+          <HireTitle title={s.taskTitle} lines={1} p={p} />
+        </FlexWidget>
+        <FlexWidget style={{ flexDirection: 'column' }}>
+          <OffersCount n={s.count} p={p} width={width} max={26} />
+          <LowestLine minor={s.lowestMinor} p={p} width={width} />
         </FlexWidget>
       </Card>
     );
   }
   return (
     <Card p={p} tap={tap} label={label} row>
-      <FlexWidget style={{ width: 132, height: 'match_parent', flexDirection: 'column', justifyContent: 'space-between' }}>
-        <HireHead s={s} p={p} lines={2} />
+      <FlexWidget style={{ width: MEDIUM_LEFT_WIDTH, height: 'match_parent', flexDirection: 'column', justifyContent: 'space-between' }}>
         <FlexWidget style={{ flexDirection: 'column' }}>
-          <Big text={String(s.count)} p={p} />
-          <Sub text={offersWord(s.count)} color={p.muted} />
+          <Label text={WIDGET_TEXT.hireLabel} color={p.hire} width={width} />
+          <HireTitle title={s.taskTitle} lines={2} p={p} />
+        </FlexWidget>
+        <FlexWidget style={{ flexDirection: 'column' }}>
+          <OffersCount n={s.count} p={p} width={width} max={24} />
+          <LowestLine minor={s.lowestMinor} p={p} width={width} />
         </FlexWidget>
       </FlexWidget>
       <FlexWidget style={{ flex: 1, height: 'match_parent', flexDirection: 'column', marginLeft: 20 }}>
+        <RowsHeader text={WIDGET_TEXT.hireRows} p={p} />
         {s.offers.map((o, i) => (
           <OfferLine key={`${i}-${o.name}`} o={o} p={p} first={i === 0} />
         ))}
