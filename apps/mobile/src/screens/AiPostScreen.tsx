@@ -583,23 +583,20 @@ export function AiPostScreen() {
   };
 
   /**
-   * The same moments as writeBrief, but a signed-in person gets the AI helper first. The rules still
-   * fill everything but the two texts at once; any "no" from the helper falls back to writeBrief.
+   * The same moments as writeBrief, and the rules always write the whole post first, at once: the saved
+   * draft is never left half-written if the app closes while the helper is still thinking. A signed-in
+   * person then gets the AI helper, which replaces the two texts; any "no" keeps what the rules wrote.
    */
   const writePost = (with_: Answer[], nextStyle: WritingStyle = style) => {
-    if (!userId) return writeBrief(with_, nextStyle);
+    writeBrief(with_, nextStyle);
+    if (!userId) return;
     const id = ++aiReq.current;
-    const b = askBrief(prompt.trim(), with_, nextStyle);
-    setBrief(b);
-    setWrittenFrom(JSON.stringify([prompt.trim(), with_, nextStyle]));
-    setCategory(b.category);
-    setByAi(false);
     setAiUsedUp(false);
     setAiBusy(true);
     void aiWritePost({ prompt: prompt.trim(), answers: with_, style: nextStyle }).then((r) => {
       if (id !== aiReq.current) return;
-      if ('no' in r) return writeBrief(with_, nextStyle);
       setAiBusy(false);
+      if ('no' in r) return;
       setTitle(r.title);
       setDescription(r.description);
       setByAi(true);
