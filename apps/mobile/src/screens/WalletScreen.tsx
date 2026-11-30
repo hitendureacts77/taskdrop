@@ -1031,8 +1031,8 @@ function WalletBody({ insights = false }: { insights?: boolean } = {}) {
         title={insights ? 'Spending insights' : 'Wallet'}
         reason="money"
         icon="wallet"
-        heading="Your wallet needs an account"
-        body="Money you add, pay and earn shows up here once your account is made."
+        heading="Your money needs an account"
+        body="Money you pay and earn shows up here once your account is made."
       />
     );
   }

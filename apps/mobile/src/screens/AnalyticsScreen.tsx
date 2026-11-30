@@ -12,6 +12,8 @@ import { FadeIn, Pressy, tx } from '../components/primitives';
 import type { Theme } from '../theme';
 import { useLayout } from '../lib/layout';
 import { SegmentedTabs } from '../components/ListPage';
+import { useMoneyMode } from '../lib/useMoneyMode';
+import { earningsStatusLine } from '../lib/moneyText';
 
 /**
  * What the business is doing, for whoever runs it.
@@ -142,6 +144,7 @@ export function AnalyticsScreen() {
 
   const { mode } = useMode();
   const worker = mode === 'worker';
+  const oldWallet = useMoneyMode().mode?.flow === 'wallet';
   const [days, setDays] = useState(30);
   const [stats, setStats] = useState<PlatformStats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -220,9 +223,7 @@ export function AnalyticsScreen() {
               </RNText>
               <RNText style={tx('400', 12, t.colors.accentDeep, { marginTop: 4, lineHeight: 18 })}>
                 {mine.role === 'worker'
-                  ? `${formatINR(mine.availableMinor)} ready to withdraw · ${formatINR(
-                      mine.clearingMinor,
-                    )} still on the way`
+                  ? earningsStatusLine(oldWallet, mine.availableMinor, mine.clearingMinor, formatINR)
                   : `${formatINR(mine.escrowHeldMinor)} held safely right now`}
               </RNText>
             </View>
@@ -234,7 +235,8 @@ export function AnalyticsScreen() {
                     { label: 'Offers won', value: String(mine.quotesWon) },
                     { label: 'Jobs in hand', value: String(mine.jobsLive) },
                     { label: 'Jobs finished', value: String(mine.jobsDone) },
-                    { label: 'Withdrawn', value: formatINR(mine.withdrawnMinor) },
+                    // Under pay per task only someone who really withdrew from the old wallet still sees it.
+                    ...(oldWallet || mine.withdrawnMinor > 0 ? [{ label: 'Withdrawn', value: formatINR(mine.withdrawnMinor) }] : []),
                     {
                       label: 'Your rating',
                       value: mine.ratingCount > 0 ? `★ ${Number(mine.rating).toFixed(1)}` : '—',

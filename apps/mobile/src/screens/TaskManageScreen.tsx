@@ -835,6 +835,9 @@ export function TaskManageScreen() {
           <MenuRow icon="share" label="Share this task" sub="Post its link on WhatsApp, Instagram or anywhere" onPress={() => { setMenu(false); shareTask(); }} />
         ) : null}
         <MenuRow icon="copy" label="Create similar" sub="Start a new post from this one" onPress={() => { setMenu(false); go('aiPost', { similar: task }); }} />
+        {task.status === 'OPEN' ? (
+          <MenuRow icon="trending" label="Promote this task" sub="Pay to show it to more people" onPress={() => { setMenu(false); go('promote', { taskId: task.id }); }} />
+        ) : null}
         {userId ? (
           <MenuRow
             icon="bookmark"

@@ -11,7 +11,10 @@ import { useAuth } from '../providers/AuthProvider';
 import { isNeedsAccount, needAccount } from '../lib/guest';
 import { useActions } from '../providers/AppStateProvider';
 import { createListing, getTask, removeListing, updateListing, type Task } from '../data/api';
+import { MediaAttach } from '../components/MediaAttach';
 import { SkillPicker } from '../components/SkillPicker';
+import type { TaskMedia } from '../lib/media';
+import { pillarFor } from '../lib/taskBrief';
 import { findContactIssue, contactIssueMessage } from '../lib/mask';
 import { roughPlace } from '../lib/place';
 import { LocationSheet } from '../components/LocationSheet';
@@ -30,7 +33,7 @@ const PREFIX = 'I will ';
 export function ListingEditScreen() {
   const t = useTheme();
   const { desktop } = useLayout();
-  const { back, params } = useNav();
+  const { back, go, params } = useNav();
   const { userId, guest } = useAuth();
   const saveRef = useRef<() => Promise<void>>(async () => {});
   const { flash, celebrate } = useActions();
@@ -41,6 +44,8 @@ export function ListingEditScreen() {
   const [price, setPrice] = useState('');
   const [days, setDays] = useState(3);
   const [category, setCategory] = useState<string | null>(null);
+  // A photo or video, added while listing (the server cannot change it on a later edit).
+  const [media, setMedia] = useState<TaskMedia | null>(null);
   // Where the gig is offered: remote, or around an area. Only the area name and
   // a pin rounded to about a kilometre are kept -- never the exact spot.
   const [remote, setRemote] = useState(true);
@@ -99,7 +104,8 @@ export function ListingEditScreen() {
         locLng: remote || !area ? null : round(area.lng),
       };
       if (loaded) await updateListing(loaded.id, input);
-      else await createListing(userId, input);
+      // The category also picks the group (services, products, local help) the listing is filed under.
+      else await createListing(userId, { ...input, pillar: pillarFor(category ?? 'Other'), media });
       celebrate(loaded ? 'Service updated' : 'Your service is live');
       back();
     } catch (e) {
@@ -155,16 +161,18 @@ export function ListingEditScreen() {
       onPress={() => {}}
     />
   );
+  const linkStyle = desktop
+    ? ({ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8 } as const)
+    : ({ alignSelf: 'center', marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 6 } as const);
+  const promote =
+    loaded && loaded.status === 'OPEN' ? (
+      <Pressable onPress={() => go('promote', { taskId: loaded.id })} accessibilityRole="button" style={linkStyle}>
+        <Icon name="trending" size={14} color={t.colors.accentDeep} />
+        <RNText style={tx('700', 13, t.colors.accentDeep)}>Promote this service</RNText>
+      </Pressable>
+    ) : null;
   const takeDown = loaded ? (
-    <Pressable
-      onPress={() => void remove()}
-      accessibilityRole="button"
-      style={
-        desktop
-          ? { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8 }
-          : { alignSelf: 'center', marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 6 }
-      }
-    >
+    <Pressable onPress={() => void remove()} accessibilityRole="button" style={linkStyle}>
       <Icon name="close" size={14} color={t.colors.signal} />
       <RNText style={tx('700', 13, t.colors.signalDeep)}>Take this service down</RNText>
     </Pressable>
@@ -201,8 +209,10 @@ export function ListingEditScreen() {
               }
             >
               <PrimaryButton label={loaded ? 'Save changes' : 'Publish service'} onPress={() => void save()} busy={busy} style={{ marginTop: gap(24) }} />
+              {desktop ? promote : null}
               {desktop ? takeDown : null}
             </ActionBar>
+            {desktop ? null : promote}
             {desktop ? null : takeDown}
           </>
         }
@@ -235,6 +245,15 @@ export function ListingEditScreen() {
             error={issue ? contactIssueMessage(issue) : null}
           />
         </FormSection>
+
+        {taskId ? null : (
+          <FormSection title="Photos or video" hint="Optional">
+            {desktop ? null : label('PHOTOS OR VIDEO · OPTIONAL')}
+            <View style={{ marginTop: gap(9) }}>
+              <MediaAttach value={media} onChange={setMedia} />
+            </View>
+          </FormSection>
+        )}
 
         <FormSection title="Price and where you offer this">
           <FieldRow>

@@ -234,7 +234,7 @@ export function refusalProblem(message: string, limits: Limits, service = false)
 /** The box for a payment that did not go through. Nothing is charged. */
 export const PAYMENT_FAILED: PromoteProblem = {
   title: "Payment didn't go through.",
-  body: 'Nothing was charged. Check your wallet balance or try another way to pay.',
+  body: 'Nothing was charged. Try again, or use another way to pay.',
 };
 
 /** "just now", "2 min ago", "3 h ago", "2 days ago". */

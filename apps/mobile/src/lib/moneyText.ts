@@ -33,6 +33,19 @@ export function afterWorkNote(wallet: boolean, reviewDays: number, clearingDays:
     : `${first}, to your bank or UPI.`;
 }
 
+/** The line under "Earned so far". Anything still left in the old wallet is always named. */
+export function earningsStatusLine(
+  wallet: boolean,
+  availableMinor: number,
+  clearingMinor: number,
+  money: (minor: number) => string,
+): string {
+  if (wallet) return `${money(availableMinor)} ready to withdraw · ${money(clearingMinor)} still on the way`;
+  const line = 'Released to your bank or UPI when each job is approved';
+  const left = availableMinor + clearingMinor;
+  return left > 0 ? `${line} · ${money(left)} left in your old wallet` : line;
+}
+
 /** The line for one row of the money record. */
 export function ledgerLabel(row: Pick<MoneyLedgerRow, 'kind' | 'task_title'>): string {
   const task = row.task_title?.trim() || 'your task';
