@@ -21,6 +21,7 @@ import { isHunt } from '../lib/hunt';
 import { isDuplicateOfferError } from '../lib/offerState';
 import { noteMyOffer, useMyOffers } from '../lib/useMyOffers';
 import { moveGuestSaves } from '../lib/guestSaves';
+import { useItemHandlers } from '../lib/itemHandlers';
 import { setSaved } from '../data/extras';
 import { type Theme } from '../theme';
 import type { Enums } from '@taskdrop/db-types';
@@ -487,12 +488,21 @@ export function HomeScreen() {
     return (await attachPosters(rows)) as unknown as LiveTask[];
   }, [searchQ, smart, searchPillar, searchMin, searchMax, nearLat, nearLng, radiusKm, worker, focusTick, searching, userId]);
 
+  // What the rows on screen answer. A re-read of the same question (a server ping, coming back to the tab)
+  // keeps them there and swaps them quietly: no skeleton, and no card fading in again (speed review C19).
+  const question = JSON.stringify([searchQ, smart, searchPillar, searchMin, searchMax, nearLat, nearLng, radiusKm, worker, searching, userId]);
+  const onScreen = useRef<string | null>(null);
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    const quiet = onScreen.current === question;
+    if (!quiet) {
+      onScreen.current = null;
+      setLoading(true);
+    }
     load()
       .then((rows) => {
         if (!active) return;
+        onScreen.current = question;
         // Outside a search an empty table falls back to the design's sample
         // feed; inside one, "no results" has to stay visible.
         setLiveTasks(rows);
@@ -501,6 +511,8 @@ export function HomeScreen() {
       .catch((e) => {
         if (!active) return;
         reportError(e, 'home.load');
+        // A quiet re-read that fails leaves what is on screen.
+        if (quiet) return;
         setLiveTasks([]);
         setFailed(true);
       })
@@ -697,6 +709,12 @@ export function HomeScreen() {
     }
   };
 
+  // Steady handlers per card, so FeedCard's memo can skip the cards nothing changed on.
+  const cardActions = useItemHandlers((row: FeedRow) => row.id, {
+    open: openRow,
+    accept: (row: FeedRow) => void onAccept(row),
+  });
+
   // Desktop: the search results keep the header's search bar, holding the words searched (the sections draw
   // their own header on the plain Home).
   const searchHeader = useDesktopHeaderPortal({
@@ -839,19 +857,22 @@ export function HomeScreen() {
       <ScreenList
         data={loading ? [] : feed}
         keyExtractor={(row) => row.id}
-        renderItem={({ item, index }) => (
-          <FeedCard
-            row={item}
-            index={index}
-            worker={worker}
-            onOpen={() => openRow(item)}
-            onCounter={() => openRow(item)}
-            onAccept={() => void onAccept(item)}
-            quoted={offers.has(item.id)}
-            mediaUrl={item.mediaPath ? (mediaUrls[item.mediaPath] ?? null) : undefined}
-            t={t}
-          />
-        )}
+        renderItem={({ item, index }) => {
+          const act = cardActions(item);
+          return (
+            <FeedCard
+              row={item}
+              index={index}
+              worker={worker}
+              onOpen={act.open}
+              onCounter={act.open}
+              onAccept={act.accept}
+              quoted={offers.has(item.id)}
+              mediaUrl={item.mediaPath ? (mediaUrls[item.mediaPath] ?? null) : undefined}
+              t={t}
+            />
+          );
+        }}
         header={header}
         empty={
           loading ? null : failed ? (

@@ -59,6 +59,7 @@ import { useLivePlace } from '../lib/useLivePlace';
 import { LOCATION_DISMISSED_KEY, dismissedRecently, locationAskedThisLaunch, markLocationAsked, shouldAskForLocation } from '../lib/locationAsk';
 import { pickedPlaceName, roughPlace } from '../lib/place';
 import { useReducedMotion } from '../lib/motion';
+import { useItemHandlers } from '../lib/itemHandlers';
 import { TABLET_CONTENT, useLayout } from '../lib/layout';
 import { ListPage } from '../components/ListPage';
 import { DesktopPageFrame, DesktopPageHeader, DesktopPageScope } from '../navigation/DesktopPage';
@@ -819,19 +820,30 @@ function FindWork({
     return joinFindWork(nearRows, wideRows);
   }, [query, drop, exact, focusTick, atLat, atLng, filters.km]);
 
+  // What the jobs on screen answer: a re-read of the same question (a server ping, coming back to the tab)
+  // keeps them there and swaps them quietly (speed review C19).
+  const question = JSON.stringify([query, drop, exact, atLat, atLng, filters.km]);
+  const onScreen = useRef<string | null>(null);
   useEffect(() => {
     let alive = true;
-    setRows(null);
-    setFailed(false);
+    const quiet = onScreen.current === question;
+    if (!quiet) {
+      onScreen.current = null;
+      setRows(null);
+      setFailed(false);
+    }
     load()
       .then((r) => {
         if (!alive) return;
+        onScreen.current = question;
         setRows(r);
         setFailed(false);
       })
       .catch((e) => {
         if (!alive) return;
         reportError(e, 'explore.load');
+        // A quiet re-read that fails leaves what is on screen.
+        if (quiet) return;
         setRows([]);
         setFailed(true);
       });
@@ -970,6 +982,13 @@ function FindWork({
   // Tasks this worker already sent an offer on: their button says Edit offer.
   const offers = useMyOffers(userId, (shown ?? []).map((r) => r.id), !guest);
 
+  // Steady handlers per card, so WorkCard's memo can skip the cards nothing changed on.
+  const cardActions = useItemHandlers((task: TaskWithPoster) => task.id, {
+    open,
+    apply: (task: TaskWithPoster) => setBidTask(task),
+    save: (task: TaskWithPoster) => toggleSave(task.id),
+  });
+
   // The pieces both layouts draw: the phone and tablet in one scrolling list (as ever), the desktop on a ListPage
   // (D31 board WebFindWork: filter column on the left, the jobs as rows of one list card).
   const card = (task: TaskWithPoster, i: number) => (
@@ -980,9 +999,9 @@ function FindWork({
       saved={saved.has(task.id)}
       quoted={offers.has(task.id)}
       km={taskKm(at, task)}
-      onOpen={() => open(task)}
-      onApply={() => setBidTask(task)}
-      onToggleSave={() => toggleSave(task.id)}
+      onOpen={cardActions(task).open}
+      onApply={cardActions(task).apply}
+      onToggleSave={cardActions(task).save}
       promoted={promoState(task.id)}
     />
   );
@@ -1188,9 +1207,9 @@ function FindWork({
                     saved={saved.has(task.id)}
                     quoted={offers.has(task.id)}
                     km={taskKm(at, task)}
-                    onOpen={() => open(task)}
-                    onApply={() => setBidTask(task)}
-                    onToggleSave={() => toggleSave(task.id)}
+                    onOpen={cardActions(task).open}
+                    onApply={cardActions(task).apply}
+                    onToggleSave={cardActions(task).save}
                     promoted={promoState(task.id)}
                   />
                 ))}

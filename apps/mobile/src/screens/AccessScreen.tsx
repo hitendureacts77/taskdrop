@@ -57,6 +57,33 @@ type Door = 'signin' | 'signup';
 
 const spaced = spacedMobile;
 
+/**
+ * "Ask again in 0:42", then the link. It keeps its own clock, so only this line is redrawn each second, and the
+ * clock stops at zero (it used to redraw the whole sign-in page, and went on after the count ended).
+ */
+function ResendLink({ at, onPress }: { at: number; onPress: () => void }) {
+  const t = useTheme();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    setNow(Date.now());
+    if (at <= Date.now()) return;
+    const id = setInterval(() => {
+      const next = Date.now();
+      setNow(next);
+      if (next >= at) clearInterval(id);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [at]);
+  const waitSec = Math.max(0, Math.ceil((at - now) / 1000));
+  return (
+    <Pressable onPress={onPress} disabled={waitSec > 0} hitSlop={8} accessibilityRole="button">
+      <RNText style={tx('700', 13, waitSec > 0 ? t.colors.muted : t.colors.accentDeep)}>
+        {waitSec > 0 ? `No code? Ask again in 0:${String(waitSec).padStart(2, '0')}` : 'No code? Send it again'}
+      </RNText>
+    </Pressable>
+  );
+}
+
 /** Desktop: the form (heading and the step's content) is centred in the panel, a little above the middle. Elsewhere it adds nothing. */
 function DeskCentered({ on, top, bottom, children }: { on: boolean; top: number; bottom: number; children: React.ReactNode }) {
   // In normal flow (a box that grows to fill what the heading and footer leave), so a short window or a taller step scrolls the page.
@@ -117,13 +144,6 @@ export function AccessScreen() {
   // The server refuses a second code within 60 seconds; count it down here
   // rather than letting a tap meet that refusal.
   const [resendAt, setResendAt] = useState(0);
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (resendAt <= Date.now()) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [resendAt]);
-  const waitSec = Math.max(0, Math.ceil((resendAt - now) / 1000));
 
   const phoneRef = useRef<TextInputInstance>(null);
   const codeRef = useRef<TextInputInstance>(null);
@@ -174,7 +194,6 @@ export function AccessScreen() {
     setOtp('');
     accepted.current = false;
     setResendAt(Date.now() + 60_000);
-    setNow(Date.now());
     // A test project hands the code back. It is shown in a box to be typed, not filled in.
     setDevCode(result.devCode ?? '');
     flash(result.devCode ? 'Test code shown below' : `Code sent to +91 ${spaced(phone)}`);
@@ -850,11 +869,7 @@ export function AccessScreen() {
                     <RNText style={tx('600', 13, t.colors.muted)}>{complete ? 'Checking…' : 'Sending…'}</RNText>
                   </View>
                 ) : (
-                  <Pressable onPress={() => void sendCode()} disabled={waitSec > 0} hitSlop={8} accessibilityRole="button">
-                    <RNText style={tx('700', 13, waitSec > 0 ? t.colors.muted : t.colors.accentDeep)}>
-                      {waitSec > 0 ? `No code? Ask again in 0:${String(waitSec).padStart(2, '0')}` : 'No code? Send it again'}
-                    </RNText>
-                  </Pressable>
+                  <ResendLink at={resendAt} onPress={() => void sendCode()} />
                 )}
               </View>
 

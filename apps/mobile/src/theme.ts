@@ -189,7 +189,16 @@ export const fonts = {
   extrabold: 'PlusJakartaSans_800ExtraBold',
 } as const;
 
+/**
+ * The family to put on a text style. On the website the system face is named behind it: the page draws before
+ * the font file arrives, and without a second name the browser would use its serif default meanwhile.
+ */
 export function fontFamilyFor(weight?: string): string {
+  const family = faceFor(weight);
+  return process.env.EXPO_OS === 'web' ? `${family}, system-ui, sans-serif` : family;
+}
+
+function faceFor(weight?: string): string {
   switch (weight) {
     case '900':
     case '800':

@@ -29,4 +29,14 @@ config.resolver.nodeModulesPaths = [
 // It did not show up on web, because react-native-web imports neither.
 config.resolver.disableHierarchicalLookup = false;
 
+// Phone apps: a module is read and run when something first uses it, not all at start-up, so a screen
+// nobody opens costs nothing on the way in (speed review C1). The website keeps Expo's default. A module
+// that must run at start needs a bare `import './x'` or a call; navigation/registry.tsx uses getters.
+const getTransformOptions = config.transformer.getTransformOptions;
+config.transformer.getTransformOptions = async (...args) => {
+  const base = (await getTransformOptions?.(...args)) ?? {};
+  if (args[1]?.platform === 'web') return base;
+  return { ...base, transform: { ...base.transform, inlineRequires: true } };
+};
+
 module.exports = config;
