@@ -43,6 +43,7 @@ import { Icon } from './Icon';
 import { ConfirmDialog, Grid, SectionTitle, Shimmer, rupees, timeAgo } from './kit';
 import { WorkCard } from './WorkCard';
 import { BidSheet } from './BidSheet';
+import { useFees } from '../lib/useFees';
 import { HelpersNearHero } from './HelpersNearHero';
 import { JobsNearHero } from './JobsNearHero';
 import { MapShortcuts } from './MapShortcuts';
@@ -694,6 +695,7 @@ const RADII = [5, 10, 25, 50];
 function EarnTop() {
   const t = useTheme();
   const { go } = useNav();
+  const { commission } = useFees();
   const { flash } = useActions();
   const { userId, guest } = useAuth();
   const [stats, setStats] = useState<MyStats | null>(null);
@@ -920,6 +922,7 @@ function EarnTop() {
       km={km}
       saved={saved.has(task.id)}
       quoted={offers.has(task.id)}
+      commission={commission}
       onOpen={() => go('taskDetail', { row: taskToFeedRow(task) })}
       onApply={() => setBidTask(task)}
       onToggleSave={() => void toggleSave(task.id)}
@@ -1198,7 +1201,7 @@ function EarnTop() {
         <DesktopColumns
           main={
             <>
-              <NeedsNow items={workerNeeds.items} onPick={pickNeed} desktop side="earn" />
+              <NeedsNow items={workerNeeds.items} onPick={pickNeed} desktop side="earn" title="Your jobs" />
               {sections}
             </>
           }

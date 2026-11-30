@@ -16,6 +16,8 @@ const ICON: Record<NeedKind, IconName> = {
   start: 'chevronRight',
   finish: 'send',
   offers: 'clock',
+  accepted: 'check',
+  waiting: 'clock',
 };
 
 /**
@@ -26,7 +28,20 @@ const ICON: Record<NeedKind, IconName> = {
  */
 const FIRST = { phone: 3, desktop: 3 };
 
-export function NeedsNow({ items, onPick, desktop, side }: { items: Need[]; onPick: (n: Need) => void; desktop: boolean; side: 'hire' | 'earn' }) {
+export function NeedsNow({
+  items,
+  onPick,
+  desktop,
+  side,
+  title = 'Needs you now',
+}: {
+  items: Need[];
+  onPick: (n: Need) => void;
+  desktop: boolean;
+  side: 'hire' | 'earn';
+  /** Earn Home says "Your jobs": its list also holds jobs waiting on the customer. */
+  title?: string;
+}) {
   const t = useTheme();
   const { scale } = useLayout();
   const [all, setAll] = useState(false);
@@ -53,17 +68,17 @@ export function NeedsNow({ items, onPick, desktop, side }: { items: Need[]; onPi
   return (
     <View
       nativeID="needsNow"
-      accessibilityLabel={`Needs you now, ${items.length}`}
+      accessibilityLabel={`${title}, ${items.length}`}
       style={[cardSurface(t, desktop ? 16 : 20), { overflow: 'hidden', marginHorizontal: desktop ? 0 : 20, marginTop: desktop ? 0 : 14, marginBottom: desktop ? 20 : 0 }]}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: desktop ? 20 : 16, paddingTop: 14, paddingBottom: desktop ? 12 : 4 }}>
         {desktop ? (
           <>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.colors.signal }} />
-            <RNText accessibilityRole="header" style={tx('800', 15, t.colors.ink)}>Needs you now</RNText>
+            <RNText accessibilityRole="header" style={tx('800', 15, t.colors.ink)}>{title}</RNText>
           </>
         ) : (
-          <RNText accessibilityRole="header" style={tx('800', 11, t.colors.accentDeep, { letterSpacing: 1.3 })}>NEEDS YOU NOW</RNText>
+          <RNText accessibilityRole="header" style={tx('800', 11, t.colors.accentDeep, { letterSpacing: 1.3 })}>{title.toUpperCase()}</RNText>
         )}
         {count}
       </View>

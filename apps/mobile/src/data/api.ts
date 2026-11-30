@@ -8,6 +8,7 @@ import { subscribeLive } from '../lib/live';
 import { count, log } from '../lib/monitoring';
 import { noteChange, reusePublic, reuseWhileFresh } from '../lib/freshness';
 import { isPlanB } from '../lib/moneyFlow';
+import { noteOfferSent } from '../lib/appPrompt';
 import { getAppConfig } from '../lib/appConfig';
 import { outsideAreaMessage } from '../lib/launchAreas';
 import { signInRouteFor, type SignInRoute } from '../lib/username';
@@ -470,8 +471,10 @@ export async function placeBid(input: {
   /** The worker's own finish date (plan 1.19 J); asked for when the task's date has passed. */
   proposedDueAt?: string | null;
 }): Promise<Bid> {
-  const { workerId: _worker, ...rest } = input;
-  return act<Bid>('placeBid', { ...rest });
+  const { workerId, ...rest } = input;
+  const bid = await act<Bid>('placeBid', { ...rest });
+  noteOfferSent(workerId);
+  return bid;
 }
 
 export const getMyBid = (taskId: string, _userId: string) => act<Bid | null>('getMyBid', { taskId });

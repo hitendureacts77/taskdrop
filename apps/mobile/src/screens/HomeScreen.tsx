@@ -39,7 +39,9 @@ import { recordPromoView, recordAdClick } from '../data/api';
 import { PromotedPill, promotedBorder } from '../components/PromotedPill';
 import { pickPromotedItems, liftPromoted, auctionIds } from '../lib/promoted';
 import { usePromotedLive } from '../lib/usePromotedLive';
-import { Grid, LoadFailed, Shimmer } from '../components/kit';
+import { ConfirmDialog, Grid, LoadFailed, Shimmer } from '../components/kit';
+import { useFees } from '../lib/useFees';
+import { takeHomeLine } from '../lib/heldWords';
 import { reportError } from '../lib/errors';
 import { useLayout } from '../lib/layout';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
@@ -248,6 +250,7 @@ const FeedCard = memo(function FeedCard({
   onAccept,
   quoted,
   mediaUrl,
+  takeHome,
   t,
 }: {
   row: FeedRow;
@@ -260,6 +263,8 @@ const FeedCard = memo(function FeedCard({
   quoted?: boolean;
   /** Signed once for the whole page, not once per card. */
   mediaUrl?: string | null;
+  /** Earn only: "You get ₹X after the N% fee" (review B10). */
+  takeHome?: string | null;
   t: Theme;
 }) {
   const priceLabel = worker ? 'THEIR OFFER' : 'THEIR RATE';
@@ -388,6 +393,7 @@ const FeedCard = memo(function FeedCard({
           </Pressy>
           </View>
         </View>
+        {takeHome ? <RNText style={tx('600', 12, t.colors.accentDeep, { marginTop: 8, fontVariant: ['tabular-nums'] })}>{takeHome}</RNText> : null}
       </Pressy>
     </FadeIn>
   );
@@ -655,6 +661,10 @@ export function HomeScreen() {
   };
 
   const [quoting, setQuoting] = useState<string | null>(null);
+  // A one-tap Accept waits for a yes before the offer goes out (review B3).
+  const [confirmRow, setConfirmRow] = useState<FeedRow | null>(null);
+  const { commission } = useFees();
+  const takeHomeOf = (row: FeedRow) => takeHomeLine(row.amountMinor, commission, formatINR);
   // Tasks this worker already sent an offer on: their card says Edit your offer.
   const offers = useMyOffers(userId, feed.map((row) => row.id), worker);
 
@@ -670,7 +680,11 @@ export function HomeScreen() {
     if (guest) return needAccount('offer', () => void onAccept(row));
     if (!userId) return flash('Sign in to send an offer');
     if (quoting) return;
+    setConfirmRow(row);
+  };
 
+  const sendOffer = async (row: FeedRow) => {
+    if (!userId || quoting) return;
     setQuoting(row.id);
     try {
       await placeBid({
@@ -680,8 +694,8 @@ export function HomeScreen() {
         timeLimitMinutes: 240,
       });
       noteMyOffer(userId, row.id);
+      // The feed stays where it is; the card now says Edit your offer.
       celebrate('Offer sent at ' + formatINR(row.amountMinor));
-      go('orders');
     } catch (e) {
       if (isNeedsAccount(e)) return;
       if (isDuplicateOfferError(e)) {
@@ -836,6 +850,7 @@ export function HomeScreen() {
       </FadeIn>
     );
     return (
+      <>
       <ScreenList
         data={loading ? [] : feed}
         keyExtractor={(row) => row.id}
@@ -848,6 +863,7 @@ export function HomeScreen() {
             onCounter={() => openRow(item)}
             onAccept={() => void onAccept(item)}
             quoted={offers.has(item.id)}
+            takeHome={worker ? takeHomeOf(item) : null}
             mediaUrl={item.mediaPath ? (mediaUrls[item.mediaPath] ?? null) : undefined}
             t={t}
           />
@@ -991,6 +1007,7 @@ export function HomeScreen() {
                           {formatINR(row.amountMinor)}
                         </RNText>
                       </View>
+                      <RNText style={tx('600', 12, t.colors.onNowSoft, { marginTop: 6 })}>{takeHomeOf(row)}</RNText>
                     </Pressy>
                   </FadeIn>
                 ))}
@@ -1001,6 +1018,27 @@ export function HomeScreen() {
         onRefresh={refresh}
         refreshing={refreshing}
       />
+      <ConfirmDialog
+        visible={worker && confirmRow !== null}
+        icon="send"
+        title="Send this offer?"
+        message={
+          confirmRow
+            ? [`${formatINR(confirmRow.amountMinor)} for “${confirmRow.title}”.`, takeHomeOf(confirmRow), 'You can edit your offer until the customer picks someone.']
+                .filter(Boolean)
+                .join('\n')
+            : ''
+        }
+        confirmLabel="Send offer"
+        cancelLabel="Not now"
+        onConfirm={() => {
+          const row = confirmRow;
+          setConfirmRow(null);
+          if (row) void sendOffer(row);
+        }}
+        onCancel={() => setConfirmRow(null)}
+      />
+      </>
     );
   }
 

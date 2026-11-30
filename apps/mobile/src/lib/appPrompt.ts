@@ -19,6 +19,44 @@ export function subscribeFirstAction(fn: () => void): () => void {
   };
 }
 
+// Every offer sent, from any screen: the "add where to send your money" sheet listens (review B2).
+const offerListeners = new Set<(workerId: string) => void>();
+
+export function noteOfferSent(workerId: string): void {
+  for (const l of [...offerListeners]) l(workerId);
+}
+
+export function subscribeOfferSent(fn: (workerId: string) => void): () => void {
+  offerListeners.add(fn);
+  return () => {
+    offerListeners.delete(fn);
+  };
+}
+
+// So a second sheet never opens on top of the web's "get the app" sheet.
+let appSheetUp = false;
+let afterSheet: (() => void) | null = null;
+
+export function setAppSheetUp(up: boolean): void {
+  appSheetUp = up;
+  if (up || !afterSheet) return;
+  const next = afterSheet;
+  afterSheet = null;
+  next();
+}
+
+/** Runs `fn` now, or once the "get the app" sheet is closed. Returns a cancel. */
+export function afterAppSheet(fn: () => void): () => void {
+  if (!appSheetUp) {
+    fn();
+    return () => {};
+  }
+  afterSheet = fn;
+  return () => {
+    if (afterSheet === fn) afterSheet = null;
+  };
+}
+
 /** Web only: a full page load, so /get opens before any sign-in; also starts the APK download. */
 export function goTo(url: string): void {
   if (typeof window !== 'undefined') window.location.assign(url);

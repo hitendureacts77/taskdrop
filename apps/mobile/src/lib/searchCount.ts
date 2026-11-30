@@ -13,3 +13,10 @@ export function searchCtaLabel(count: number | null, failed: boolean, limit = SE
   if (count >= limit) return `Show ${limit}+ tasks`;
   return `Show ${count} tasks`;
 }
+
+/** The categories Search offers and the pillar stored on a task (the names match CreateScreen). */
+export const SEARCH_PILLARS = [
+  { pillar: 'services', label: 'Services' },
+  { pillar: 'procurement', label: 'Products' },
+  { pillar: 'local_intel', label: 'Local Intel' },
+] as const;

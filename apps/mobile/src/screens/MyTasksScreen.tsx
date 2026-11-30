@@ -966,6 +966,7 @@ function MyWork() {
               index={i}
               saved={savedIds.has(task.id)}
               quoted={offers.has(task.id)}
+              commission={fees.commission}
               onOpen={() => go('taskDetail', { row: taskToFeedRow(task) })}
               onApply={() => setBidTask(task)}
               onToggleSave={() => unsaveConfirm.ask(() => void unsave(task.id))}

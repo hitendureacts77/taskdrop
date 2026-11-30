@@ -8,6 +8,7 @@ import { CONTENT_INSET } from '../navigation/DesktopPage';
 import { useLayout } from '../lib/layout';
 import { useTheme } from '../providers/ThemeProvider';
 import { WorkCard } from '../components/WorkCard';
+import { useFees } from '../lib/useFees';
 import { useUnsaveConfirm } from '../components/UnsaveConfirm';
 import { BidSheet } from '../components/BidSheet';
 import { useNav } from '../providers/NavProvider';
@@ -30,6 +31,7 @@ export function SavedScreen() {
   const { desktop } = useLayout();
   const { back, go } = useNav();
   const { flash } = useActions();
+  const { commission } = useFees();
   const { setMode } = useMode();
   const { guest, userId } = useAuth();
   const [rows, setRows] = useState<TaskWithPoster[] | null>(null);
@@ -65,6 +67,7 @@ export function SavedScreen() {
       index={i}
       saved
       quoted={offers.has(task.id)}
+      commission={commission}
       onOpen={() => go('taskDetail', { row: taskToFeedRow(task) })}
       onApply={() => setBidTask(task)}
       onToggleSave={() => unsaveConfirm.ask(() => void unsave(task.id))}

@@ -52,6 +52,8 @@ import { useRecentSearches, useSearchUnderstood, useTypingSuggestions } from '..
 import { WIDER_KM } from '../lib/smartSearch';
 import { emptyFeedNext } from '../lib/emptyFeed';
 import { LocationSheet } from '../components/LocationSheet';
+import { useFees } from '../lib/useFees';
+import { SEARCH_PILLARS } from '../lib/searchCount';
 import { LocationPrompt } from '../components/LocationPrompt';
 import { useMyArea } from '../lib/useMyArea';
 import { LaunchAreaNote } from '../components/LaunchAreaNote';
@@ -142,6 +144,14 @@ export function ExploreScreen() {
       intentSinceExit.current = false;
     }
   }, [screen, params]);
+
+  // Search hands over the place it looked around; without one, Find work is back on your own place.
+  const handoff = params.keepFilters;
+  useEffect(() => {
+    if (handoff === undefined) return;
+    const { lookLat, lookLng, lookLabel } = params;
+    setLookAt(typeof lookLat === 'number' && typeof lookLng === 'number' ? { lat: lookLat, lng: lookLng, label: String(lookLabel ?? 'Picked place') } : null);
+  }, [handoff]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Each side starts on its own layer, and starts over when the mode flips.
   useEffect(() => setLayer(defaultLayer(mode)), [mode]);
@@ -708,6 +718,8 @@ function FindWork({
   // Smart search: what was dropped from "Searching for", and "keep my spelling". New words start both over.
   const [drop, setDrop] = useState<string[]>([]);
   const [exact, setExact] = useState(false);
+  // The category handed over by the Search screen; this list only.
+  const [pillar, setPillar] = useState<string | null>(null);
   const setQuery = (v: string) => {
     setQueryRaw(v);
     setDrop([]);
@@ -723,6 +735,7 @@ function FindWork({
   };
   const [fallbacks, setFallbacks] = useState<SearchFallbacks | null>(null);
   const { recent, remember } = useRecentSearches('earn');
+  const { commission } = useFees();
   const filters = useJobFilters();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [rows, setRows] = useState<TaskWithPoster[] | null>(null);
@@ -759,6 +772,7 @@ function FindWork({
     setFiltersOpen(false);
   };
   const clearAll = () => {
+    setPillar(null);
     setJobFilters(clearJobFilters(filters));
     setQ('');
     setQuery('');
@@ -770,18 +784,23 @@ function FindWork({
   useEffect(() => {
     if (!focusSearch) return;
     setJobFilters(clearJobFilters(filters));
+    setPillar(null);
     setTab(0);
     setTimeout(() => searchRef.current?.focus(), 250);
   }, [focusSearch]);
-  // A search handed over with a query replaces the old one, filters cleared.
+  // A search handed over with a query replaces the old one, filters cleared. The Search screen is the exception
+  // (`keepFilters`, review B8): the filters were chosen there, in this same shared set, so they stay. Its category
+  // narrows this list only, until taken off.
   const handedQ = typeof params.q === 'string' ? params.q : null;
+  const handoff = params.keepFilters;
   useEffect(() => {
     if (handedQ === null) return;
     setQ(handedQ);
     setQuery(handedQ);
-    setJobFilters(clearJobFilters(filters));
+    if (handoff === undefined) setJobFilters(clearJobFilters(filters));
+    setPillar(handoff !== undefined && typeof params.pillar === 'string' ? params.pillar : null);
     setTab(0);
-  }, [handedQ]);
+  }, [handedQ, handoff]);
   const [saved, setSavedIds] = useState<Set<string>>(new Set());
   const unsaveConfirm = useUnsaveConfirm();
   const [bidTask, setBidTask] = useState<Task | null>(null);
@@ -900,9 +919,10 @@ function FindWork({
       alive = false;
     };
   }, [nothing, query, drop, filters.km, atLat, atLng]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pool = useMemo(() => (rows && pillar ? rows.filter((r) => r.pillar === pillar) : rows), [rows, pillar]);
   const shown = useMemo(
-    () => (rows ? filterList(rows, atLat != null && atLng != null ? { lat: atLat, lng: atLng } : null, filters) : null),
-    [rows, atLat, atLng, filters],
+    () => (pool ? filterList(pool, atLat != null && atLng != null ? { lat: atLat, lng: atLng } : null, filters) : null),
+    [pool, atLat, atLng, filters],
   );
   // Promoted tasks (task 1.19 row C): the server runs the auction for the posts in this filtered list and says
   // which 2 won the top places; the app lifts exactly those and badges every live promoted post.
@@ -936,8 +956,10 @@ function FindWork({
   const fairRules = promo && promo.badged.size > 0 ? <FairRulesNote side="earn" text={fairRulesTasks(SORT_PHRASES[filters.sort])} /> : null;
 
   // How many a draft of the filters would show, for the sheet's button and the one-tap ways out.
-  const countFor = (f: MapFilters) => (rows ? filterList(rows, at, f).length : 0);
-  const narrowed = narrowsJobs(filters);
+  const countFor = (f: MapFilters) => (pool ? filterList(pool, at, f).length : 0);
+  const narrowed = narrowsJobs(filters) || pillar !== null;
+  const pillarLabel = SEARCH_PILLARS.find((x) => x.pillar === pillar)?.label;
+  const pillarChip = pillarLabel ? <QuickChip label={pillarLabel} on clear onPress={() => setPillar(null)} /> : null;
 
   // Saving is one tap; unsaving asks first (owner, 28 Nov), for guests too.
   const toggleSave = (id: string) => {
@@ -979,6 +1001,7 @@ function FindWork({
       index={i}
       saved={saved.has(task.id)}
       quoted={offers.has(task.id)}
+      commission={commission}
       km={taskKm(at, task)}
       onOpen={() => open(task)}
       onApply={() => setBidTask(task)}
@@ -1160,6 +1183,7 @@ function FindWork({
               </View>
               {tab === 0 ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+                  {pillarChip}
                   <RNText style={tx('500', 13, t.colors.muted)} numberOfLines={1}>{countText}</RNText>
                   <SortSelect value={filters.sort} onChange={(sort) => setJobFilters({ ...filters, sort })} />
                 </View>
@@ -1187,6 +1211,7 @@ function FindWork({
                     index={i}
                     saved={saved.has(task.id)}
                     quoted={offers.has(task.id)}
+                    commission={commission}
                     km={taskKm(at, task)}
                     onOpen={() => open(task)}
                     onApply={() => setBidTask(task)}
@@ -1245,6 +1270,7 @@ function FindWork({
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10, marginHorizontal: -20 }} contentContainerStyle={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20 }}>
                 <FiltersButton count={changedFilters(filters)} onPress={() => setFiltersOpen(true)} />
                 {filters.work === 'remote' || !at ? null : <QuickChip label={`${filters.km} km`} open onPress={() => setFiltersOpen(true)} />}
+                {pillarChip}
                 <JobChips filters={filters} onChange={setJobFilters} />
               </ScrollView>
 

@@ -7,7 +7,7 @@ import { Badge, rupees, timeLeft } from './kit';
 import { FadeIn, HitArea, Pressy, tx } from './primitives';
 import { presenceOf } from '../lib/presence';
 import { roughPlace } from '../lib/place';
-import { cardSurface } from './ui';
+import { cardSurface, formatINR } from './ui';
 import { TopUpBadge } from './TopUpBadge';
 import { optionLabels } from './OptionBadges';
 import { HuntTag } from './HuntTag';
@@ -18,6 +18,7 @@ import { PromotedPill, promotedBorder } from './PromotedPill';
 import { WhyLine } from './SmartSearch';
 import { NowBadge } from './NowParts';
 import { isNowTask } from '../lib/nowTask';
+import { takeHomeLine } from '../lib/heldWords';
 
 const CATEGORY_ICON: Record<string, IconName> = {
   'Home Services': 'home',
@@ -60,8 +61,11 @@ export const WorkCard = memo(function WorkCard({
   quoted,
   row = false,
   promoted,
+  commission,
 }: {
   task: TaskWithPoster;
+  /** The live commission rate (lib/useFees, read once by the list): the card says what the worker is paid. */
+  commission: number;
   index?: number;
   saved?: boolean;
   onOpen: () => void;
@@ -132,6 +136,7 @@ export const WorkCard = memo(function WorkCard({
           : '';
   const poster = task.poster?.username ? '@' + task.poster.username : (task.poster?.display_name ?? 'someone');
   const meta = [place, 'by ' + poster, rating ? '★ ' + rating : '', presence.label].filter(Boolean).join(' · ');
+  const takeHome = takeHomeLine(task.benchmark_minor, commission, formatINR);
 
   if (row) {
     const apply = (
@@ -182,6 +187,7 @@ export const WorkCard = memo(function WorkCard({
         </View>
         <View style={{ alignItems: 'flex-end', gap: 6 }}>
           <RNText style={tx('800', 20, cPrice, { fontVariant: ['tabular-nums'], letterSpacing: -0.3 })}>{rupees(task.benchmark_minor / 100)}</RNText>
+          {takeHome ? <RNText style={tx('600', 11.5, cSub, { fontVariant: ['tabular-nums'] })} numberOfLines={1}>{takeHome}</RNText> : null}
           {left && !hunt ? (
             <RNText style={tx('700', 12, now ? t.colors.onNowSoft : noDate ? t.colors.muted : left === 'overdue' ? t.colors.signalDeep : t.colors.goldInk)} numberOfLines={1}>
               {left}
@@ -217,7 +223,7 @@ export const WorkCard = memo(function WorkCard({
             // Fixed height: every card in a row is the same height (design D21). On a desktop the
             // card is as tall as its content (title block fixed at 2 lines, one meta line), so the
             // meta line and the price row are never squeezed or clipped when the page is scaled.
-            ...(desktop ? { minHeight: 184 } : { height: 176 }),
+            ...(desktop ? { minHeight: 208 } : { height: 200 }),
             gap: 8,
             // An emergency task is a red card (docs/design/now-button/NowList.dc.html).
             borderColor: now ? t.colors.nowFill : t.colors.line,
@@ -255,6 +261,7 @@ export const WorkCard = memo(function WorkCard({
         </RNText>
         <WhyLine role="earn" why={task.match_why} />
         <View style={{ flex: 1 }} />
+        {takeHome ? <RNText style={tx('600', 11.5, cSub, { fontVariant: ['tabular-nums'] })} numberOfLines={1}>{takeHome}</RNText> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <RNText style={tx('800', 20, cPrice, { fontVariant: ['tabular-nums'], letterSpacing: -0.3 })}>{rupees(task.benchmark_minor / 100)}</RNText>
           {left && !hunt ? (
