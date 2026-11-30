@@ -13,16 +13,24 @@ The one place that shows how far the whole-app review has got: what was analysed
 | Findings in the report | 179 |
 | Lines in the order of work | 8 |
 | Lines you have approved | 8 |
-| Lines built | 0 |
+| Lines built | 1 (line 3) |
+| Findings built | 13 |
 | Checks still to run | 5 |
 
-**Approved 30 Nov:** you approved the whole improvement list: all 8 lines, "Not yet in a line" and "Later". The first wave is being built. A box is ticked only when its finding is merged.
+**Approved 30 Nov:** you approved the whole improvement list: all 8 lines, "Not yet in a line" and "Later". The first wave is being built: 13 findings are merged so far. A box is ticked only when its finding is merged.
+
+**Still open from the first wave:**
+
+- I8 (Verified badge on other people's profiles): needs a database change.
+- The "Unique" post flag cannot be set in the new posting flow: waiting for your design choice (where it goes, and which flag wins, since a post has only one: urgent, unique or emergency).
+- Existing gap found while building, not fixed: City Hunt finds cannot be accepted under pay per task (the server refuses every accept, migration 227). The accept box now says so.
 
 ## Progress log
 
 - **30 Nov 2026: analysis done.** Prompt written. Review run on the user app (Android + website), admin app, server code, the live staging database, the live site at desktop and phone width, the build and test pipeline, costs, and attraction and growth. Report merged (PR 668). Nothing in the app, database or settings was changed.
 - **30 Nov 2026: this progress file added.** No improvement built yet.
 - **30 Nov 2026: whole list approved.** You said "complete everything in that". First wave being built; no box ticked yet.
+- **30 Nov 2026: first fixes merged (PRs 680, 682, 684).** 13 boxes ticked: all of line 3, five of line 2 and A6 from line 8. PR 684 also changed leftover wallet words and gave back ways to old posting-form features (category group, photos or video on a new service listing, promote). For I4 only the Play text in the repo changed; the Play Console was not touched. Not yet checked in a browser or on a phone, payment e2e not run, no phone update sent.
 
 ## What was analysed
 
@@ -52,22 +60,22 @@ Tick a box when the line is merged, and add `· Done <date> (PR n)`. Mark a line
 
 ### Line 2: money words and Wallet numbers (about half a day) · Approved 30 Nov
 
-- [ ] B1: Active job, Support and Account still say "wallet" and "withdraw"
-- [ ] I10: "How fees work" page still describes a wallet
-- [ ] I4: Play text still says "withdraw"
-- [ ] A1: Wallet and Promotions open the old posting form with made-up stats
-- [ ] J5: Wallet shows two different "held safely" amounts
+- [x] B1: Active job, Support and Account still say "wallet" and "withdraw" · Done 30 Nov (PR 682, 684)
+- [x] I10: "How fees work" page still describes a wallet · Done 30 Nov (PR 682)
+- [x] I4: Play text still says "withdraw" · Done 30 Nov (PR 682)
+- [x] A1: Wallet and Promotions open the old posting form with made-up stats · Done 30 Nov (PR 682, 684)
+- [x] J5: Wallet shows two different "held safely" amounts · Done 30 Nov (PR 682)
 - [ ] I8: Verified badge shows only on your own profile
 
 ### Line 3: wrong or missing messages (about one day) · Approved 30 Nov
 
-- [ ] A8: a failed offer list says "No offers yet"
-- [ ] A9: a failed Orders list says "Nothing here yet"
-- [ ] A7: payment screen goes quiet after two minutes; Pay stays tappable
-- [ ] A10: approve screen can release money while the amount shows a dash
-- [ ] B11: "Mark work done" is disabled with no stated reason
-- [ ] I14: empty Find work feed gives no next step
-- [ ] F4: a failed SMS still locks the person out for 60 seconds
+- [x] A8: a failed offer list says "No offers yet" · Done 30 Nov (PR 680)
+- [x] A9: a failed Orders list says "Nothing here yet" · Done 30 Nov (PR 680)
+- [x] A7: payment screen goes quiet after two minutes; Pay stays tappable · Done 30 Nov (PR 680)
+- [x] A10: approve screen can release money while the amount shows a dash · Done 30 Nov (PR 680)
+- [x] B11: "Mark work done" is disabled with no stated reason · Done 30 Nov (PR 682)
+- [x] I14: empty Find work feed gives no next step · Done 30 Nov (PR 680)
+- [x] F4: a failed SMS still locks the person out for 60 seconds · Done 30 Nov (PR 680)
 
 ### Line 4: cheap speed wins (about one day, then measure on the phone) · Approved 30 Nov
 
@@ -112,7 +120,7 @@ Tick a box when the line is merged, and add `· Done <date> (PR n)`. Mark a line
 - [ ] J1 (with C2, D5): split the app into screens loaded on demand
 - [ ] J2 (with C8, C6): Home in one or two server calls
 - [ ] B4 (with C7, F6): chat that sends instantly, with retry
-- [ ] A6: hire-and-pay as one confirm
+- [x] A6: hire-and-pay as one confirm · Done 30 Nov (PR 680)
 - [ ] F1 (with F2): one Inngest run per push
 - [ ] G1: rewrite the three `tasks` read rules as one set-based rule
 - [ ] E1: admin search by phone or email
