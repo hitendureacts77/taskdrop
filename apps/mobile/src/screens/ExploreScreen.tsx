@@ -50,6 +50,7 @@ import { aiJobTerms, looksLikeSentence } from '../lib/aiHelper';
 import { LooksLikeYouMean, SearchEmpty, SearchLoading, SearchUnderstood, TypoNote } from '../components/SmartSearch';
 import { useRecentSearches, useSearchUnderstood, useTypingSuggestions } from '../lib/useSmartSearch';
 import { WIDER_KM } from '../lib/smartSearch';
+import { emptyFeedNext } from '../lib/emptyFeed';
 import { LocationSheet } from '../components/LocationSheet';
 import { LocationPrompt } from '../components/LocationPrompt';
 import { useMyArea } from '../lib/useMyArea';
@@ -1068,6 +1069,20 @@ function FindWork({
         onRemote={filters.work === 'local' ? () => setJobFilters({ ...filters, work: 'all' }) : undefined}
         onRelated={runSearch}
       />
+    ) : !query && !narrowed ? (
+      // No filter on and still nothing: the area is quiet, not "filtered out" (review I14).
+      (() => {
+        const next = emptyFeedNext({ km: filters.km, widerKm: WIDER_KM, located: at !== null && filters.work !== 'remote' });
+        return (
+          <EmptyState
+            icon="compass"
+            title={next.title}
+            body={next.body}
+            actionLabel={next.action?.label}
+            onAction={next.action ? () => setJobFilters({ ...filters, km: next.action!.km }) : undefined}
+          />
+        );
+      })()
     ) : (
       <View style={{ gap: 12 }}>
         <EmptyState

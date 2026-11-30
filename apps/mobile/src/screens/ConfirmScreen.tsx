@@ -9,6 +9,8 @@ import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { useApp } from '../providers/AppStateProvider';
 import { reportError } from '../lib/errors';
+import { releaseReady } from '../lib/payStep';
+import { LoadFailed } from '../components/kit';
 import {
   confirmRelease as confirmReleaseOnServer,
   requestRevision,
@@ -59,20 +61,32 @@ export function ConfirmScreen() {
   const [busy, setBusy] = useState(false);
   const [detail, setDetail] = useState<TaskDetail | null>(null);
   const [reporting, setReporting] = useState(false);
+  // The amount held comes from the server. Until it is known, nothing can be released (review A10).
+  const [loading, setLoading] = useState(taskId !== null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     if (!taskId) return;
     let alive = true;
+    setLoading(true);
+    setLoadFailed(false);
     getTaskDetail(taskId)
-      .then((d) => alive && setDetail(d))
+      .then((d) => {
+        if (!alive) return;
+        setDetail(d);
+        setLoading(false);
+      })
       .catch((e) => {
         reportError(e, 'money');
-        flash('Could not load this task');
+        if (!alive) return;
+        setLoadFailed(true);
+        setLoading(false);
       });
     return () => {
       alive = false;
     };
-  }, [taskId]);
+  }, [taskId, reloadTick]);
 
   const escrowMinor =
     detail?.assignment?.escrow_minor ??
@@ -109,6 +123,9 @@ export function ConfirmScreen() {
     if (!taskId) return flash('This is a sample task');
     setReporting(true);
   };
+  // Only the server's figure counts here: a dash next to a live release button is not allowed (A10).
+  const canRelease = releaseReady({ loading, failed: loadFailed, heldMinor: detail?.assignment?.escrow_minor });
+
   const handleConfirm = async () => {
     if (busy) return;
     // Without a real task there is nothing to release. It used to skip the
@@ -118,6 +135,7 @@ export function ConfirmScreen() {
       flash('This is a sample task — open a real one from your requests');
       return;
     }
+    if (!canRelease) return;
     setBusy(true);
     try {
       // The commission split happens in Postgres. Paying the worker never adds to the poster's balance; only the held escrow goes down.
@@ -158,7 +176,9 @@ export function ConfirmScreen() {
     </Card>
   );
 
-  const rowsCard = (
+  const rowsCard = loadFailed ? (
+    <LoadFailed title="Couldn’t load the amount held" onRetry={() => setReloadTick((n) => n + 1)} style={{ marginBottom: desktop ? 0 : t.spacing.lg }} />
+  ) : (
     <Card style={{ marginBottom: desktop ? 0 : t.spacing.lg }}>
       {releaseRows.map((row, i) => (
         <React.Fragment key={row.label}>
@@ -190,8 +210,9 @@ export function ConfirmScreen() {
 
   const confirmButton = (
     <Button
-      label={busy ? 'Releasing…' : 'Confirm and release payment'}
+      label={busy ? 'Releasing…' : 'Approve and release payment'}
       onPress={handleConfirm}
+      disabled={!!taskId && !canRelease}
     />
   );
   const changesButton = (
