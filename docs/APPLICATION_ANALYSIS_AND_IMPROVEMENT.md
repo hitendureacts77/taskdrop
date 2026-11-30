@@ -1,0 +1,160 @@
+# Application analysis and improvement
+
+The one place that shows how far the whole-app review has got: what was analysed, what was found, what you have approved, and what is built. The proof for every line is in the report; this file only tracks progress.
+
+- **Report (all 179 findings with proof):** `docs/audit/FULL_APP_REVIEW_2026-11-30.md`
+- **Prompt (to run the review again):** `docs/FULL_APP_REVIEW_PROMPT.md`, start words "run the full app review"
+- **Last updated:** 30 November 2026
+
+## Where it stands
+
+| | Count |
+|---|---|
+| Findings in the report | 179 |
+| Lines in the order of work | 8 |
+| Lines you have approved | 0 |
+| Lines built | 0 |
+| Checks still to run | 5 |
+
+**Waiting for your pick:** which lines below to build. Say "do line 1" (or "do lines 1 to 3"), or name a finding ("do J5").
+
+## Progress log
+
+- **30 Nov 2026: analysis done.** Prompt written. Review run on the user app (Android + website), admin app, server code, the live staging database, the live site at desktop and phone width, the build and test pipeline, costs, and attraction and growth. Report merged (PR 668). Nothing in the app, database or settings was changed.
+- **30 Nov 2026: this progress file added.** No improvement built yet.
+
+## What was analysed
+
+| Area | What | How | Findings |
+|---|---|---|---|
+| A | First run and the Hire (poster) path | code | 21 |
+| B | Earn (helper) path and shared screens | code | 22 |
+| C | Speed and smoothness of the user app | code + built bundle | 19 |
+| D | Desktop web, public pages, access | code | 20 |
+| E | Admin app | code | 22 |
+| F | Server code (Edge Functions, Inngest) | code | 19 |
+| G | Database | live staging | 11 |
+| H | Tools, delivery, running costs | code + GitHub run history | 20 |
+| I | Attraction and growth | code + rival check | 18 |
+| J | Live look at taskdrop.in | browser, desktop + phone width | 7 |
+
+## The improvement list
+
+Tick a box when the line is merged, and add `· Done <date> (PR n)`. Mark a line you approve with `· Approved <date>`.
+
+### Line 1: put the safety nets back (about half a day)
+
+- [ ] H1: browser tests red since 21 Nov; `e2e/auth.setup.ts:232` matches two "Close" buttons
+- [ ] H3: two-person test never installs its packages
+- [ ] H2: block "Release to production" while either test is red
+- [ ] H7: tag Sentry errors with the update id, not only the app version
+
+### Line 2: money words and Wallet numbers (about half a day)
+
+- [ ] B1: Active job, Support and Account still say "wallet" and "withdraw"
+- [ ] I10: "How fees work" page still describes a wallet
+- [ ] I4: Play text still says "withdraw"
+- [ ] A1: Wallet and Promotions open the old posting form with made-up stats
+- [ ] J5: Wallet shows two different "held safely" amounts
+- [ ] I8: Verified badge shows only on your own profile
+
+### Line 3: wrong or missing messages (about one day)
+
+- [ ] A8: a failed offer list says "No offers yet"
+- [ ] A9: a failed Orders list says "Nothing here yet"
+- [ ] A7: payment screen goes quiet after two minutes; Pay stays tappable
+- [ ] A10: approve screen can release money while the amount shows a dash
+- [ ] B11: "Mark work done" is disabled with no stated reason
+- [ ] I14: empty Find work feed gives no next step
+- [ ] F4: a failed SMS still locks the person out for 60 seconds
+
+### Line 4: cheap speed wins (about one day, then measure on the phone)
+
+- [ ] C1: turn on inline requires so screens load when opened
+- [ ] C3: 15 font files ship, 5 are used; do not block the app on fonts
+- [ ] C4: two blank dark screens at start-up; hold the splash instead
+- [ ] C5: warm the App Check token at launch
+- [ ] C10: Home card memo defeated by inline functions
+- [ ] C13: two screens redraw fully every second
+- [ ] G4: cache `app-config` and call it once per start
+- [ ] G2: admin money check re-reads the ledger about 190 times per call
+
+### Line 5: helper pay clarity (about one day)
+
+- [ ] I9: "You get ₹X after the 10% fee" on the offer sheet
+- [ ] B10: the same on Earn cards
+- [ ] B2: ask for payout details at the first offer, not only from Wallet
+- [ ] B3: confirm before a one-tap offer is sent
+
+### Line 6: website front door (about one day)
+
+- [ ] D2: share-preview tags, icons, theme colour
+- [ ] D3: sitemap and a production robots file
+- [ ] D6: Escape closes sheets and pop-ups
+- [ ] D8: visible focus ring for keyboard users
+- [ ] D9: light-mode jade and coral text contrast
+- [ ] D12: noindex on private screens in production
+- [ ] I1: desktop landing says "people nearby" only; add remote
+- [ ] I3: real Play title and short description
+- [ ] J3: floating buttons cover content at phone width
+- [ ] J4: five strips above the post box on a phone
+
+### Line 7: admin quick wins (about one day)
+
+- [ ] E5: "send and resolve" and "next request" in support
+- [ ] E7: saved replies
+- [ ] E14: sticky table headers and CSV export
+- [ ] E4: dashboard shows the same four counts twice
+
+### Line 8: bigger bets (each its own task, in this order)
+
+- [ ] J1 (with C2, D5): split the app into screens loaded on demand
+- [ ] J2 (with C8, C6): Home in one or two server calls
+- [ ] B4 (with C7, F6): chat that sends instantly, with retry
+- [ ] A6: hire-and-pay as one confirm
+- [ ] F1 (with F2): one Inngest run per push
+- [ ] G1: rewrite the three `tasks` read rules as one set-based rule
+- [ ] E1: admin search by phone or email
+- [ ] D1 (with I6): a preview card for every shared task and profile link
+
+### Not yet in a line (pick when you want them)
+
+- [ ] A2, A3, A5: lighter guest wall and shorter setup
+- [ ] B9: Earn Home "your jobs and next step" strip
+- [ ] B8: search uses the shared filter set
+- [ ] G7: move chat and notifications to Broadcast
+- [ ] F9, F10: cache place search and smart-search results
+- [ ] E2, E10: dashboard totals worked out in the database
+- [ ] E3: owner alerts by email or push, not only in an open admin tab
+- [ ] E13: remove the old admin dashboard once v2 is released
+- [ ] I13: new-job alerts for helpers before launch
+- [ ] I12: surface Regulars, Saved and Streaks; "Book again?"
+- [ ] H11, H19: run Edge Function tests in CI; one load test
+- [ ] H4: finish the hosting move, delete the Vercel leftovers
+- [ ] H12: tidy about 100 orphan worktree folders, 195 remote branches, 501 MB of APKs
+- [ ] G10: find the stall behind ten failed timed-job runs this week
+
+### Later (new features, parked until after the freeze)
+
+- L5: WhatsApp messages when push is off
+- L3: fixed-price starter packs
+- L6: cancellation policy page with a worked example
+- L4: price-guide pages per kind of task
+- L2: referral reward paid after a completed task
+- E6: bulk actions in the admin
+- D15: installable web app
+
+## Checks still to run
+
+- [ ] Android phone: start-up time, smoothness, keyboard, the map (phone was not attached on 30 Nov)
+- [ ] Website first-paint time with Lighthouse on a visible tab (bundle size is measured: one 5 MB script, 1.3 MB over the network)
+- [ ] Explore map at phone width on the real phone (drew black in the test browser only)
+- [ ] Guest view and one full post-to-paid run, clicked through live
+- [ ] Sentry error rates, Inngest and EAS usage pages
+
+## How to keep this file current
+
+1. When you approve a line, add `· Approved <date>` to its heading.
+2. When a finding is merged, tick its box and add `· Done <date> (PR n)`.
+3. Update the "Where it stands" counts and add one line to the progress log.
+4. After a re-run of the review, add new findings under the right line and note the date in the log.
