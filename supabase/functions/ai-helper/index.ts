@@ -149,6 +149,12 @@ Deno.serve(guarded("ai-helper", async (req: Request) => {
       return no("busy", left + 1);
     }
     content = replyText(await res.json());
+    if (content === null) {
+      // An empty answer is the provider's doing (for example a model that spent its whole answer thinking), not the person's.
+      await logServer("warn", "ai-helper", "the AI provider sent an empty answer", { kind: ask.kind });
+      await giveBack();
+      return no("busy", left + 1);
+    }
   } catch (e) {
     await logServer("warn", "ai-helper", "the AI provider did not answer", { error: e instanceof Error ? e.name : "unknown", kind: ask.kind });
     await giveBack();
