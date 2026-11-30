@@ -1049,10 +1049,15 @@ export type ListingInput = {
   locLng: number | null;
 };
 
-export async function createListing(userId: string, input: ListingInput): Promise<Task> {
+/** `pillar` and `media` are set only when a service is first listed; `updateListing` cannot change them. */
+export async function createListing(
+  userId: string,
+  input: ListingInput & Partial<Pick<NewTask, 'pillar' | 'media'>>,
+): Promise<Task> {
   return createTask({
     posterId: userId,
-    pillar: 'services',
+    pillar: input.pillar ?? 'services',
+    media: input.media,
     title: input.title,
     description: input.description,
     benchmarkMinor: input.priceMinor,

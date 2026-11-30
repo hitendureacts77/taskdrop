@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { afterWorkNote, earningsNote, jobOnWallet, withdrawalLine } from './moneyText.ts';
+import { afterWorkNote, earningsNote, earningsStatusLine, jobOnWallet, withdrawalLine } from './moneyText.ts';
 
 const day = (iso: string) => iso.slice(0, 10);
 const base = {
@@ -62,4 +62,14 @@ test('B1: pay per task never promises a wallet, a withdraw or clearing days', ()
   }
   assert.match(earningsNote(true), /wallet/);
   assert.match(afterWorkNote(true, 3, 7), /clear after 7 days, then withdraw/);
+});
+
+test('earnings line: pay per task names no withdraw, but never hides money left in the old wallet', () => {
+  const money = (n: number) => `₹${n / 100}`;
+  assert.equal(earningsStatusLine(false, 0, 0, money), 'Released to your bank or UPI when each job is approved');
+  assert.equal(
+    earningsStatusLine(false, 500, 1000, money),
+    'Released to your bank or UPI when each job is approved · ₹15 left in your old wallet',
+  );
+  assert.equal(earningsStatusLine(true, 500, 1000, money), '₹5 ready to withdraw · ₹10 still on the way');
 });

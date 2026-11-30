@@ -879,7 +879,8 @@ export function AiPostScreen() {
       const minutes = openEnded ? 7 * 24 * 60 : Math.max(60, Math.round((due.getTime() - Date.now()) / 60000));
       const task = await createTask({
         posterId: userId,
-        pillar: brief?.pillar ?? pillarFor(category),
+        // The group (services, products, local help) follows the category the poster left selected.
+        pillar: pillarFor(category),
         title: title.trim(),
         description: description.trim(),
         benchmarkMinor: price * 100,

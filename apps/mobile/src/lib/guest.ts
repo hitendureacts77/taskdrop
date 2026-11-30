@@ -80,7 +80,7 @@ export const ACCOUNT_COPY: Record<AccountReason, { title: string; body: string }
   offer: { title: 'Your offer is ready. One step left.', body: 'Make your account to send it. Takes a minute: your number, date of birth and a code.' },
   hire: { title: 'Make your account to hire.', body: 'Your money is held safely until you approve the work.' },
   chat: { title: 'Make your account to chat.', body: 'Messages and alerts need an account, so people know who they are talking to.' },
-  money: { title: 'Money needs an account.', body: 'Add money and withdraw once your account is made.' },
+  money: { title: 'Money needs an account.', body: 'Pay for tasks and get paid once your account is made.' },
   profile: { title: 'Make your account to set up your profile.', body: 'Your name, photo and skills go on your account.' },
   save: { title: 'Make your account first.', body: 'This needs an account.' },
   general: { title: 'Make your account first.', body: 'You can look around as much as you like. This step needs an account.' },

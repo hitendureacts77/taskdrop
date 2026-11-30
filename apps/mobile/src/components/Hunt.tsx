@@ -384,8 +384,13 @@ export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged
         visible={accepting !== null}
         icon="check"
         title={`This is it? Pay ${reward}`}
-        message={`${formatINR(Math.round(task.benchmark_minor * (1 + fees.posterFee)))} (the reward plus the ${Math.round(fees.posterFee * 100)}% service fee) is taken from your wallet and the finder is paid. The photo, the place and the pin unlock for you. The other finds are closed.`}
-        confirmLabel="Yes, pay from wallet"
+        message={
+          planB
+            ? // The server refuses a Hunt accept under pay per task for now (migration 227); say so before the tap.
+              'City Hunt finds cannot be accepted while payments move to pay-per-task, so nothing is charged yet. Try again soon.'
+            : `${formatINR(Math.round(task.benchmark_minor * (1 + fees.posterFee)))} (the reward plus the ${Math.round(fees.posterFee * 100)}% service fee) is taken from your wallet and the finder is paid. The photo, the place and the pin unlock for you. The other finds are closed.`
+        }
+        confirmLabel={planB ? 'Yes, this is it' : 'Yes, pay from wallet'}
         busy={busy !== null}
         onCancel={() => setAccepting(null)}
         onConfirm={() => accepting && void accept(accepting)}
