@@ -55,10 +55,6 @@ export const NOW_CHOICES: readonly NowChoice[] = [
   { key: 'other', label: 'Something else', category: 'Errands & Delivery' },
 ];
 
-/** The three chips on Hire Home (each pre-selects its choice). */
-export const NOW_CHIPS: readonly string[] = ['puncture', 'locked', 'queue'];
-/** Chip text, shorter than the choice where the choice is long. */
-export const NOW_CHIP_LABELS: Record<string, string> = { puncture: 'Puncture', locked: 'Locked out', queue: 'Urgent pickup' };
 
 export const NOW_PRICE_DEFAULT = 250;
 export const NOW_PRICE_STEP = 50;

@@ -86,7 +86,6 @@ import { Chip, ChipFade, ChipRow, LiveDot, LivePill, LiveRailCard, LiveSheet } f
 import { IdeasToPost, WaysToEarn } from './HomeIdeas';
 import { HomeNeedsNow, usePosterNeedPick, usePosterNeeds, useWorkerNeedPick, useWorkerNeeds } from './HomeNeeds';
 import { NeedsNow } from './myTasks/NeedsNow';
-import { NowHomeCard } from './NowHomeCard';
 import { nowFirst } from '../lib/nowTask';
 import { NowSheet } from './NowSheet';
 
@@ -323,6 +322,29 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
           </Pressable>
           {/* Pick a day first (A6): the composer opens with that day already chosen. */}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 12 }}>
+            {/* The Now control (docs/design/now-button): a small red pill, first in the row. Opens the Now sheet. */}
+            <Pressable
+              onPress={() => setNowSheet({ choice: null })}
+              accessibilityRole="button"
+              accessibilityLabel="Need help right now"
+              testID="now-button"
+              hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+              style={({ pressed }) => ({
+                height: 32,
+                borderRadius: 999,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                paddingHorizontal: 10,
+                backgroundColor: t.colors.nowFill,
+                borderWidth: 1.5,
+                borderColor: t.colors.onNow,
+                transform: [{ scale: pressed ? 0.96 : 1 }],
+              })}
+            >
+              <Icon name="bolt" size={13} color={t.colors.onNow} />
+              <RNText style={tx('800', 12.5, t.colors.onNow)}>Now</RNText>
+            </Pressable>
             {DAY_CHIPS.map((d) => (
               <Pressable
                 key={d.key}
@@ -334,7 +356,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
                   borderRadius: 999,
                   justifyContent: 'center',
                   backgroundColor: hovered ? onHero.chipHover : onHero.chip,
-                  paddingHorizontal: 13,
+                  paddingHorizontal: 10,
                   transform: [{ scale: pressed ? 0.96 : 1 }],
                 })}
               >
@@ -411,7 +433,6 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
         <DesktopColumns
           main={
             <>
-              <NowHomeCard wide onOpen={(choice) => setNowSheet({ choice: choice ?? null })} />
               {hero}
               {rows.length > 0 ? (
                 <PublishedTable rows={rows} total={active?.length ?? 0} onOpen={(task) => openPostedTask(task, go)} onManage={() => go('myTasks')} />
@@ -457,8 +478,6 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
   return (
     <>
       <View style={{ paddingHorizontal: 20 }}>
-        {/* The Now button: first on Hire Home, right under the top bar. */}
-        <NowHomeCard onOpen={(choice) => setNowSheet({ choice: choice ?? null })} />
         {areaBar(false)}
         <JustPosted tasks={posted} onOpen={postLike} onOpenList={() => setLiveOpen(true)} />
         {hero}
