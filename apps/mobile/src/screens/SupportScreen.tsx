@@ -7,6 +7,8 @@ import { tx } from '../components/primitives';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav, type ScreenName } from '../providers/NavProvider';
 import { useAuth } from '../providers/AuthProvider';
+import { TIMING } from '@taskdrop/rules';
+import { useMoneyMode } from '../lib/useMoneyMode';
 import { company } from '../legal/company';
 import { SECURITY_REPORT_INTRO, SECURITY_REPORT_PROMISES, SECURITY_REPORT_RULES, SECURITY_REPORT_TITLE, securityReportContact } from '../legal/securityReports';
 import { DISPUTE_POLICY, DISPUTE_POLICY_TITLE, NOT_ALLOWED, NOT_ALLOWED_ACTION, SAFETY_CARD, SAFETY_CARD_TITLE } from '../legal/disputePolicy';
@@ -36,7 +38,7 @@ const ANSWERS: Answer[] = [
   {
     id: 'pay',
     q: 'How is my money protected?',
-    a: 'When you accept an offer, the price and the hiring fee are paid to TaskDrop, which holds the money until you approve the work. If you do not approve or ask for changes within the review period shown on the job, the payment is released to the worker automatically.',
+    a: 'When you accept an offer, you pay the price and the service fee for that one task by UPI or card, and Razorpay holds the money until you approve the work. If you do not approve or ask for changes within the review period shown on the job, the payment is released to the worker automatically.',
     link: { label: 'How fees work', to: 'pricing', signedIn: true },
   },
   {
@@ -66,9 +68,9 @@ const ANSWERS: Answer[] = [
   },
   {
     id: 'withdraw',
-    q: 'How do I withdraw money?',
-    a: 'Open your wallet and choose Withdraw. Save a UPI ID or bank account first. The first time, we also ask for your name as on your PAN card, and your PAN. There is a minimum amount and no withdrawal fee. Earnings reach the wallet after the clearing period, and a withdrawal usually arrives within one working day.',
-    link: { label: 'Open wallet', to: 'wallet', signedIn: true },
+    q: 'How do I get paid?',
+    a: `Set up Get paid once, from Wallet on the Earn side: your name as on your PAN card, your PAN, and a UPI ID or bank account. When the customer approves the work, or does not answer within ${TIMING.REVIEW_WINDOW_DAYS} days, your share is released to your bank or UPI. Each task is paid for on its own, so there is no balance to top up or withdraw.`,
+    link: { label: 'Open Wallet', to: 'wallet', signedIn: true },
   },
   {
     id: 'report',
@@ -78,7 +80,7 @@ const ANSWERS: Answer[] = [
   {
     id: 'delete',
     q: 'How do I delete my account?',
-    a: 'Go to Account & settings and choose Delete account. It works once nothing is in progress: no money in the wallet or on its way to you, and no task under way or in dispute. The app tells you what is in the way. If you are stuck, write to us. What we keep afterwards is in the Privacy Policy.',
+    a: 'Go to Account & settings and choose Delete account. It works once nothing is in progress, such as a task under way or in dispute. The app tells you what is in the way. If you are stuck, write to us. What we keep afterwards is in the Privacy Policy.',
     link: { label: 'Account & settings', to: 'account', signedIn: true },
   },
   {
@@ -89,11 +91,31 @@ const ANSWERS: Answer[] = [
   },
 ];
 
+/**
+ * The answers that differ for someone the server still has on the old wallet (`money_flow = 'wallet'`).
+ * Everyone else, signed out included, reads the pay-per-task answers above.
+ */
+const OLD_WALLET: Record<string, Partial<Answer>> = {
+  pay: {
+    a: 'When you accept an offer, the price and the hiring fee are paid to TaskDrop, which holds the money until you approve the work. If you do not approve or ask for changes within the review period shown on the job, the payment is released to the worker automatically.',
+  },
+  withdraw: {
+    q: 'How do I withdraw money?',
+    a: 'Open your wallet and choose Withdraw. Save a UPI ID or bank account first. The first time, we also ask for your name as on your PAN card, and your PAN. There is a minimum amount and no withdrawal fee. Earnings reach the wallet after the clearing period, and a withdrawal usually arrives within one working day.',
+    link: { label: 'Open wallet', to: 'wallet', signedIn: true },
+  },
+  delete: {
+    a: 'Go to Account & settings and choose Delete account. It works once nothing is in progress: no money in the wallet or on its way to you, and no task under way or in dispute. The app tells you what is in the way. If you are stuck, write to us. What we keep afterwards is in the Privacy Policy.',
+  },
+};
+
 export function SupportScreen() {
   const t = useTheme();
   const { back, go } = useNav();
   const { userId } = useAuth();
   const [open, setOpen] = useState<string | null>(null);
+  const oldWallet = useMoneyMode().mode?.flow === 'wallet';
+  const answers = oldWallet ? ANSWERS.map((x) => ({ ...x, ...OLD_WALLET[x.id] })) : ANSWERS;
 
   const mail = (to: string) => {
     void Linking.openURL(`mailto:${to}?subject=${encodeURIComponent('TaskDrop support')}`).catch(() => {});
@@ -153,7 +175,7 @@ export function SupportScreen() {
 
         <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 1.2, marginTop: 26 })}>QUICK ANSWERS</RNText>
         <View style={{ marginTop: 10, gap: 8 }}>
-          {ANSWERS.map((x) => {
+          {answers.map((x) => {
             const on = open === x.id;
             const link = x.link && (!x.link.signedIn || userId) ? x.link : null;
             return (

@@ -8,6 +8,8 @@ import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { useMode } from '../providers/ModeProvider';
 import { platformFees, type Fees } from '../data/extras';
+import { TIMING } from '@taskdrop/rules';
+import { useMoneyMode } from '../lib/useMoneyMode';
 
 /**
  * How fees work, in plain words and from the live settings. There is one way
@@ -26,8 +28,11 @@ export function PricingScreen() {
 
   const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
   const worker = mode === 'worker';
+  // Wallet words only when the server says this person is on the old wallet; signed out reads pay per task.
+  const { mode: money, loaded: moneyKnown } = useMoneyMode();
+  const oldWallet = money?.flow === 'wallet';
 
-  const rows: { icon: IconName; title: string; body: string; highlight?: boolean }[] = fees
+  const rows: { icon: IconName; title: string; body: string; highlight?: boolean }[] = fees && moneyKnown
     ? [
         {
           icon: 'briefcase',
@@ -44,17 +49,27 @@ export function PricingScreen() {
         {
           icon: 'lock',
           title: 'Safe payment on every job',
-          body: 'The customer’s money is held safely until they approve the work, then released to the worker.',
+          body: oldWallet
+            ? 'The customer’s money is held safely until they approve the work, then released to the worker.'
+            : 'Razorpay holds the customer’s money until they approve the work, then the worker’s share is released.',
         },
-        {
-          icon: 'clock',
-          title: `Earnings reach your wallet in ${fees.clearingDays} days`,
-          body: 'After that they are yours to withdraw to UPI or your bank, with no withdrawal fee.',
-        },
+        oldWallet
+          ? {
+              icon: 'clock',
+              title: `Earnings reach your wallet in ${fees.clearingDays} days`,
+              body: 'After that they are yours to withdraw to UPI or your bank, with no withdrawal fee.',
+            }
+          : {
+              icon: 'send',
+              title: worker ? 'Paid to your bank or UPI' : 'Released to the worker’s bank or UPI',
+              body: `When the customer approves the work, or does not answer within ${TIMING.REVIEW_WINDOW_DAYS} days. There is no balance to top up or withdraw.`,
+            },
         {
           icon: 'close',
           title: `${pct(fees.cancelFine ?? 0.05)} if you cancel after work starts`,
-          body: 'Paid to the worker for the time they already put in; the rest of the job’s price comes back to you. Cancelling before work starts costs nothing.',
+          body: `Paid to the worker for the time they already put in; ${
+            oldWallet ? 'the rest of the job’s price comes back to you' : 'the rest of what was paid goes back to the card or UPI it came from'
+          }. Cancelling before work starts costs nothing.`,
         },
       ]
     : [];

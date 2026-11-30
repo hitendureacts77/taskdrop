@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { withdrawalLine } from './moneyText.ts';
+import { afterWorkNote, earningsNote, jobOnWallet, withdrawalLine } from './moneyText.ts';
 
 const day = (iso: string) => iso.slice(0, 10);
 const base = {
@@ -39,4 +39,27 @@ test('withdrawalLine: failed reads as Returned with the reason', () => {
 
 test('withdrawalLine: cancelled', () => {
   assert.equal(withdrawalLine({ ...base, status: 'cancelled' }, day).label, 'Cancelled');
+});
+
+test('B1: wallet words only for a job whose money goes through the old wallet', () => {
+  const held = { status: 'held' as const };
+  // A Plan B hold wins, whatever the setting says now.
+  assert.equal(jobOnWallet('plan_b', held, true), false);
+  assert.equal(jobOnWallet('wallet', held, true), false);
+  // Paid before the switch (no hold): still the wallet.
+  assert.equal(jobOnWallet('plan_b', null, true), true);
+  assert.equal(jobOnWallet('wallet', null, false), true);
+  // Not paid yet, or the hold not read: the flow in force.
+  assert.equal(jobOnWallet('plan_b', null, false), false);
+  assert.equal(jobOnWallet('plan_b', undefined, true), false);
+  assert.equal(jobOnWallet(null, undefined, false), false);
+});
+
+test('B1: pay per task never promises a wallet, a withdraw or clearing days', () => {
+  for (const words of [earningsNote(false), afterWorkNote(false, 3, 7)]) {
+    assert.match(words, /bank or UPI/);
+    assert.doesNotMatch(words, /wallet|withdraw|clear/i);
+  }
+  assert.match(earningsNote(true), /wallet/);
+  assert.match(afterWorkNote(true, 3, 7), /clear after 7 days, then withdraw/);
 });

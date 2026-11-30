@@ -6,7 +6,7 @@
 export type SignInMethods = { phone: boolean; google: boolean; username: boolean };
 
 export function signOutMessage(m: SignInMethods | null): string {
-  const tail = 'Your tasks and wallet stay safe.';
+  const tail = 'Your tasks and money stay safe.';
   if (!m) return `You’ll need one of your sign-in methods to sign back in. ${tail}`;
   const ways = [
     m.phone ? 'your phone number' : null,
