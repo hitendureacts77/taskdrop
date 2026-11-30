@@ -1,10 +1,10 @@
 import Constants from 'expo-constants';
-import { registerWidgetTaskHandler, requestWidgetUpdate, type WidgetTaskHandlerProps } from 'react-native-android-widget';
+import { NativeModules, TurboModuleRegistry } from 'react-native';
+import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
 import { log } from '../lib/monitoring';
 import { WIDGET_NAMES, isWidgetName } from './palette';
 import { SIGNED_OUT, isStale, type WidgetSnapshot } from './snapshot';
 import { loadSnapshot, saveSnapshot } from './store';
-import { widgetFor } from './WidgetViews';
 
 /**
  * Android home-screen widgets (docs/design/home-widgets): TaskDrop · Earn near you (small, medium) and
@@ -15,6 +15,23 @@ import { widgetFor } from './WidgetViews';
  * - In the background the launcher wakes the task handler at most every 30 minutes (the platform minimum); it reads
  *   again with the stored session when the snapshot is older than that, else draws the last one.
  */
+
+/**
+ * True only in an app build that has the widget library's native part. An update (OTA) can reach an older
+ * build made before widgets existed; the library throws as it loads there, so it is loaded on first use and
+ * only when this is true. Without it every function below does nothing.
+ */
+const HAS_NATIVE = (() => {
+  try {
+    return Boolean(TurboModuleRegistry.get('AndroidWidget') ?? NativeModules.AndroidWidget);
+  } catch {
+    return false;
+  }
+})();
+
+const lib = () => require('react-native-android-widget') as typeof import('react-native-android-widget');
+const widgetFor: typeof import('./WidgetViews').widgetFor = (...args) =>
+  (require('./WidgetViews') as typeof import('./WidgetViews')).widgetFor(...args);
 
 /** The app's link scheme (the staging app has its own), for the links a widget tap opens. */
 function scheme(): string {
@@ -43,7 +60,9 @@ async function readFresh(prev: WidgetSnapshot | null): Promise<WidgetSnapshot> {
 }
 
 async function drawAll(snap: WidgetSnapshot): Promise<void> {
+  if (!HAS_NATIVE) return;
   const sch = scheme();
+  const { requestWidgetUpdate } = lib();
   for (const name of WIDGET_NAMES) {
     await requestWidgetUpdate({ widgetName: name, renderWidget: () => widgetFor(name, snap, sch) }).catch(() => {});
   }
@@ -79,7 +98,8 @@ async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<void> {
 }
 
 export function registerWidgets(): void {
-  registerWidgetTaskHandler(widgetTaskHandler);
+  if (!HAS_NATIVE) return;
+  lib().registerWidgetTaskHandler(widgetTaskHandler);
 }
 
 const MIN_GAP_MS = 60_000;
@@ -89,6 +109,7 @@ let running: Promise<void> | null = null;
 let generation = 0;
 
 export function syncWidgets({ force = false }: { force?: boolean } = {}): Promise<void> {
+  if (!HAS_NATIVE) return Promise.resolve();
   if (running) return running;
   if (!force && Date.now() - lastSync < MIN_GAP_MS) return Promise.resolve();
   lastSync = Date.now();
@@ -109,6 +130,7 @@ export function syncWidgets({ force = false }: { force?: boolean } = {}): Promis
 }
 
 export async function clearWidgets(): Promise<void> {
+  if (!HAS_NATIVE) return;
   generation += 1;
   lastSync = 0;
   const out = { ...SIGNED_OUT, at: Date.now() };
