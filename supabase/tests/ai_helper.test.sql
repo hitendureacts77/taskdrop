@@ -231,7 +231,7 @@ begin
   if public.take_ai_use(b) ->> 'result' <> 'off' then raise exception 'FAIL: the admin switch did not turn the AI off'; end if;
 
   select count(*) into n from public.admin_audit_log
-   where action in ('ai_user_blocked', 'ai_user_allowed', 'ai_limits_changed', 'ai_helper_off') and actor_id = v_admin;
+   where action in ('ai_user_blocked', 'ai_user_allowed', 'ai_limits_changed', 'ai_helper_off') and actor = v_admin;
   if n <> 4 then raise exception 'FAIL: expected 4 audit rows for the AI changes, found %', n; end if;
 end;
 $$;
