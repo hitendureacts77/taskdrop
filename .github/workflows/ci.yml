@@ -61,6 +61,10 @@ jobs:
       - name: type-check the Plan B money functions
         run: deno check --node-modules-dir=none supabase/functions/money/index.ts supabase/functions/money-webhook/index.ts
 
+      # The free AI helper (migration 266): the one function that calls an AI provider, and cost must stay zero.
+      - name: type-check the AI helper function
+        run: deno check --node-modules-dir=none supabase/functions/ai-helper/index.ts
+
   # Ground rule 4 (docs/UPGRADE_PLAN.md): until Phase 9 the old app (`main`) shares the database
   # and the `api` function with the upgrade. This runs the operations the old app calls through
   # both versions of `api` and fails if the new one refuses what the old accepted or answers with

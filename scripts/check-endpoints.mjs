@@ -27,6 +27,7 @@ export const FUNCTIONS = {
   money: { kind: 'login' },
   'razorpayx-payouts': { kind: 'login' },
   'places-search': { kind: 'login' },
+  'ai-helper': { kind: 'login' },
   'phone-auth': { kind: 'own-limits' },
   'password-auth': { kind: 'own-limits' },
   'razorpay-webhook': { kind: 'signature' },
