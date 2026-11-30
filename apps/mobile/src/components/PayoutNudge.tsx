@@ -16,14 +16,16 @@ const KEY = (userId: string) => `taskdrop.payoutAsked.${userId}`;
 const DELAY_MS = 1800;
 
 /**
- * At the moment of the first offer, ask where the money should go (review B2), so a helper does not learn only
- * after winning that payment details are needed. Skippable; the offer has already gone. The details go into the
+ * At the moment of the first offer, and again when an auto-hire was missed, ask where the money should go (review
+ * B2), so a helper does not learn only after winning that payment details are needed. Skippable; the offer has already gone. The details go into the
  * existing "Get paid" sheet, which sends them straight to Razorpay.
  */
 export function PayoutNudge() {
   const t = useTheme();
   const { userId } = useAuth();
   const [step, setStep] = useState<'closed' | 'ask' | 'form'>('closed');
+  // The offer could have got the job at once, and the server did not hire.
+  const [missed, setMissed] = useState(false);
 
   useEffect(() => {
     setStep('closed');
@@ -31,22 +33,29 @@ export function PayoutNudge() {
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let cancelWait = () => {};
-    const check = async () => {
-      const asked = await AsyncStorage.getItem(KEY(userId)).catch(() => null);
-      if (asked !== null) return;
+    let missedOne = false;
+    const check = async (missedHire: boolean) => {
+      // A missed auto-hire asks again: the details are what stood between them and the job.
+      const asked = !missedHire && (await AsyncStorage.getItem(KEY(userId)).catch(() => null)) !== null;
+      if (asked) return;
       // A failed read asks nothing now; the next offer tries again.
       const mode = await getMoneyMode().catch(() => null);
       if (!alive || !needsPayoutAsk(mode, false)) return;
       cancelWait = afterAppSheet(() => {
         void AsyncStorage.setItem(KEY(userId), '1').catch(() => {});
-        setStep('ask');
+        setMissed(missedHire);
+        setStep((cur) => (cur === 'closed' ? 'ask' : cur));
       });
     };
-    const unsubscribe = subscribeOfferSent((workerId) => {
-      if (workerId !== userId || timer) return;
+    const unsubscribe = subscribeOfferSent((workerId, missedAutoHire) => {
+      if (workerId !== userId) return;
+      missedOne = missedOne || missedAutoHire;
+      if (timer) return;
       timer = setTimeout(() => {
         timer = null;
-        void check();
+        const was = missedOne;
+        missedOne = false;
+        void check(was);
       }, DELAY_MS);
     });
     return () => {
@@ -69,7 +78,9 @@ export function PayoutNudge() {
         footer={<PrimaryButton label="Add bank or UPI" onPress={() => setStep('form')} />}
       >
         <RNText style={tx('500', 14, t.colors.ink, { lineHeight: 20 })}>
-          Your offer is sent. A customer can hire you once your bank or UPI is added.
+          {missed
+            ? 'Your offer is sent, but you were not hired automatically. Add your bank or UPI so you can be hired.'
+            : 'Your offer is sent. A customer can hire you once your bank or UPI is added.'}
         </RNText>
         <Pressable onPress={close} accessibilityRole="button" hitSlop={8} style={{ alignSelf: 'center', paddingVertical: 12, marginTop: 6 }}>
           <RNText style={tx('700', 14, t.colors.muted)}>Later, from Wallet</RNText>

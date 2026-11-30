@@ -9,6 +9,7 @@ import { count, log } from '../lib/monitoring';
 import { noteChange, reusePublic, reuseWhileFresh } from '../lib/freshness';
 import { isPlanB } from '../lib/moneyFlow';
 import { noteOfferSent } from '../lib/appPrompt';
+import type { AutoHire } from '../lib/offerWords';
 import { getAppConfig } from '../lib/appConfig';
 import { outsideAreaMessage } from '../lib/launchAreas';
 import { signInRouteFor, type SignInRoute } from '../lib/username';
@@ -470,11 +471,24 @@ export async function placeBid(input: {
   message?: string;
   /** The worker's own finish date (plan 1.19 J); asked for when the task's date has passed. */
   proposedDueAt?: string | null;
-}): Promise<Bid> {
-  const { workerId, ...rest } = input;
+  /** An auto-hire task, offered at or under its price: the server may hire at once. */
+  mayHire?: boolean;
+}): Promise<Bid & { autoHire?: AutoHire }> {
+  const { workerId, mayHire, ...rest } = input;
   const bid = await act<Bid>('placeBid', { ...rest });
-  noteOfferSent(workerId);
-  return bid;
+  const autoHire = mayHire ? await readAutoHire(input.taskId) : undefined;
+  noteOfferSent(workerId, autoHire === 'missed');
+  return { ...bid, autoHire };
+}
+
+/** The hire happens after the insert has answered (an after-insert trigger), so the offer is read back. */
+async function readAutoHire(taskId: string): Promise<AutoHire> {
+  try {
+    const mine = await act<Bid | null>('getMyBid', { taskId });
+    return mine ? (mine.is_locked ? 'hired' : 'missed') : 'unknown';
+  } catch {
+    return 'unknown';
+  }
 }
 
 export const getMyBid = (taskId: string, _userId: string) => act<Bid | null>('getMyBid', { taskId });

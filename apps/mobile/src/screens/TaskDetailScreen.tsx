@@ -54,6 +54,7 @@ import { TwoPane } from '../components/TwoPane';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
 import { useFees } from '../lib/useFees';
 import { takeHomeLine } from '../lib/heldWords';
+import { offerSentWords } from '../lib/offerWords';
 
 /**
  * Task detail — pixel parity with docs/design/_design_markup.html lines
@@ -450,7 +451,8 @@ function TaskDetailBody() {
       const lines = [...(withProposal ? [maskContacts(proposal.trim()).text] : []), ...timed.lines];
       setBusy(true);
       try {
-        await placeBid({
+        const bid = await placeBid({
+          mayHire: Boolean(live?.auto) && quote <= detail.amountMinor,
           taskId: realId,
           workerId: userId,
           priceMinor: quote,
@@ -459,7 +461,7 @@ function TaskDetailBody() {
           ...(timed.proposedDueAt ? { proposedDueAt: timed.proposedDueAt } : null),
         });
         noteMyOffer(userId, realId);
-        celebrate((countering ? 'Counteroffer sent · ' : 'Offer sent · ') + formatINR(quote));
+        celebrate(offerSentWords((countering ? 'Counteroffer sent · ' : 'Offer sent · ') + formatINR(quote), bid.autoHire));
         go('orders');
       } catch (e) {
         // placeBid already turns a policy refusal into a sentence. Whatever it

@@ -14,6 +14,7 @@ import { BottomSheet, Field, PrimaryButton, rupees } from './kit';
 import { formatINR } from './ui';
 import { useFees } from '../lib/useFees';
 import { takeHomeLine } from '../lib/heldWords';
+import { offerSentWords } from '../lib/offerWords';
 import { Icon } from './Icon';
 import { SafetyCardSheet } from './SafetyCardSheet';
 import { markSafetyCardSeen, needsSafetyCard } from '../lib/safetyCard';
@@ -225,16 +226,12 @@ export function BidSheet({
         onClose();
         celebrate(`Offer updated · ${rupees(asked)}`);
       } else {
-        await placeBid({ taskId: task.id, workerId: userId, ...fields });
+        const bid = await placeBid({ taskId: task.id, workerId: userId, ...fields, mayHire: auto });
         noteMyOffer(userId, task.id);
         // Web on Android: the one-time "get alerts when they reply" sheet comes right after the first offer.
         noteFirstAction();
         onClose();
-        celebrate(
-          auto
-            ? 'You’re hired! The customer pays next'
-            : `${countering ? 'Counteroffer' : 'Offer'} sent · ${rupees(asked)}`,
-        );
+        celebrate(offerSentWords(`${countering ? 'Counteroffer' : 'Offer'} sent · ${rupees(asked)}`, bid.autoHire));
       }
       onPlaced?.();
     } catch (e) {
@@ -368,7 +365,7 @@ export function BidSheet({
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 14, backgroundColor: t.colors.accentSoft, borderRadius: 10, padding: 12 }}>
                 <Icon name="bolt" size={16} color={t.colors.accentDeep} />
                 <RNText style={tx('500', 12, t.colors.accentDeep, { flex: 1, lineHeight: 17 })}>
-                  This task is auto-hire: a price at or under {rupees(budget)} gets you the job straight away.
+                  This task is auto-hire: a price at or under {rupees(budget)} can get you the job straight away.
                 </RNText>
               </View>
             ) : null}

@@ -27,7 +27,7 @@ import { reportError } from '../lib/errors';
 import { LooksLikeYouMean } from '../components/SmartSearch';
 import { useRecentSearches, useTypingSuggestions } from '../lib/useSmartSearch';
 import { resolveCurrentPlace, locationPermission } from '../lib/location';
-import { searchCtaLabel, SEARCH_COUNT_LIMIT, SEARCH_PILLARS } from '../lib/searchCount';
+import { searchCtaLabel, SEARCH_COUNT_LIMIT } from '../lib/searchCount';
 import { fontFamilyFor, type Theme } from '../theme';
 import type { Enums } from '@taskdrop/db-types';
 import { FadeIn, Pressy, tx } from '../components/primitives';
@@ -41,12 +41,13 @@ import { LocationSheet } from '../components/LocationSheet';
  * docs/design/_design_source.jsx renderVals() lines 290-312.
  *
  * Earn (review B8) searches jobs, so it uses Find work's one filter set (lib/jobFiltersStore) and opens the
- * Find work list; the radius and budget controls drawn here are the Hire side's.
+ * Find work list, with no category (owner, 11 Nov); the controls drawn from here down are the Hire side's.
  */
 
-// Chip index -> the label shown and the pillar enum stored on tasks.
-const FILTER_LABELS = SEARCH_PILLARS.map((x) => x.label);
-const FILTER_PILLARS: Enums<'pillar'>[] = SEARCH_PILLARS.map((x) => x.pillar);
+// Must match the pillar names in CreateScreen.tsx exactly — see the note there.
+const FILTER_LABELS = ['Services', 'Products', 'Local Intel'];
+// Chip index -> the pillar enum stored on tasks.
+const FILTER_PILLARS: Enums<'pillar'>[] = ['services', 'procurement', 'local_intel'];
 
 const BUDGET_MIN_MINOR = 50000; // ₹500
 const BUDGET_MAX_MINOR = 800000; // ₹8,000
@@ -235,7 +236,6 @@ function EarnSearch() {
       : ((area ? pickedPlaceName(area.label) : null) ?? 'Choose your area');
 
   const [query, setQuery] = useState('');
-  const [pillar, setPillar] = useState<string | null>(null);
   // The filters as they stand in the panel, before Show.
   const draft = useRef<MapFilters>(filters);
   const [km, setKm] = useState(filters.km);
@@ -281,15 +281,13 @@ function EarnSearch() {
     go('explore', {
       q,
       keepFilters: Date.now(),
-      pillar: pillar ?? undefined,
       lookLat: picked?.lat,
       lookLng: picked?.lng,
       lookLabel: picked?.label,
     });
   };
 
-  const count = (f: MapFilters) =>
-    rows ? filterList(pillar ? rows.filter((r) => r.pillar === pillar) : rows, at, f).length : 0;
+  const count = (f: MapFilters) => (rows ? filterList(rows, at, f).length : 0);
 
   return (
     <Screen scroll padded={false}>
@@ -315,19 +313,7 @@ function EarnSearch() {
           />
         ) : null}
 
-        <RNText style={tx('400', 11, t.colors.muted, { letterSpacing: 1.54, marginTop: 22 })}>CATEGORY</RNText>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 11, marginBottom: 20 }}>
-          {SEARCH_PILLARS.map((x) => (
-            <FilterChip
-              key={x.pillar}
-              label={x.label}
-              active={pillar === x.pillar}
-              onPress={() => setPillar((cur) => (cur === x.pillar ? null : x.pillar))}
-              t={t}
-            />
-          ))}
-        </View>
-
+        <View style={{ height: 22 }} />
         <FiltersPanel
           initial={filters}
           jobs

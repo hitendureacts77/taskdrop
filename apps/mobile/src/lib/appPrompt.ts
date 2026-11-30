@@ -20,13 +20,15 @@ export function subscribeFirstAction(fn: () => void): () => void {
 }
 
 // Every offer sent, from any screen: the "add where to send your money" sheet listens (review B2).
-const offerListeners = new Set<(workerId: string) => void>();
+type OfferListener = (workerId: string, missedAutoHire: boolean) => void;
+const offerListeners = new Set<OfferListener>();
 
-export function noteOfferSent(workerId: string): void {
-  for (const l of [...offerListeners]) l(workerId);
+/** `missedAutoHire`: the server could have hired on this offer at once, and did not. */
+export function noteOfferSent(workerId: string, missedAutoHire = false): void {
+  for (const l of [...offerListeners]) l(workerId, missedAutoHire);
 }
 
-export function subscribeOfferSent(fn: (workerId: string) => void): () => void {
+export function subscribeOfferSent(fn: OfferListener): () => void {
   offerListeners.add(fn);
   return () => {
     offerListeners.delete(fn);
