@@ -54,7 +54,8 @@ const PREVIEW_PILLARS = ['Services', 'Products', 'Local help'];
 // Chip order -> database enums.
 const PILLARS = ['services', 'procurement', 'local_intel'] as const;
 const FLAG_VALUES = ['none', 'urgent', 'unique'] as const;
-const FLAGS = ['None', 'Now', 'Unique'];
+// 'urgent' is an ordinary task wanted soon; only the red Emergency sheet posts an emergency.
+const FLAGS = ['None', 'Urgent', 'Unique'];
 const DURATIONS = [
   { label: '1 day', days: 1 },
   { label: '3 days', days: 3 },

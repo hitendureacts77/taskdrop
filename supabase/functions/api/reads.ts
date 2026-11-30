@@ -656,7 +656,8 @@ export const READ_OPS: Record<string, Op> = {
     const n = limit(a, "limit", 3);
     const near = nearArgOf(a);
     const soonest = (q: ReturnType<typeof openTasksQuery>) =>
-      q.eq("flag", "urgent").order("due_at", { ascending: true, nullsFirst: false });
+      // Emergencies (migration 267) are urgent too, so they stay in this list.
+      q.in("flag", ["urgent", "emergency"]).order("due_at", { ascending: true, nullsFirst: false });
     if (!near) return rows(await soonest(openTasksQuery(ctx, "request")).limit(n));
     // The pinned read is cut to the circle after SQL, so each read takes more than a page.
     return (await requestsInReach(ctx, near, (q) => soonest(q).limit(nearFetch(n)))).sort(soonestDue).slice(0, n);

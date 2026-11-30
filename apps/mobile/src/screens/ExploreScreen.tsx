@@ -915,7 +915,7 @@ function FindWork({
     () => (shown ? pickPromotedItems({ items: shown, live: promoLive, keyOf: (r) => r.id }) : null),
     [shown, promoLive],
   );
-  // Now tasks (urgent) are red and stay on top, above promoted ones; the order inside each group is kept.
+  // Emergency tasks are red and stay on top, above promoted ones; the order inside each group is kept.
   const ordered = useMemo(() => (shown ? nowFirst(promo ? liftPromoted(shown, promo.top) : shown) : shown), [shown, promo]);
   const hasNow = countNow(ordered ?? []) > 0;
   const nowNote = hasNow ? <RNText style={tx('600', 12, t.colors.muted, { marginTop: 2 })}>{NOW_LIST_NOTE}</RNText> : null;

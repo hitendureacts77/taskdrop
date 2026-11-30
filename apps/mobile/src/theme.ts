@@ -59,7 +59,7 @@ export type Palette = {
   /** Presence: "Active now". */
   online: string;
   /**
-   * Now tasks (the Now button, flag 'urgent'): the one place red is used. Fill behind white text; the deep
+   * Emergency tasks (the Emergency button, flag 'emergency'): the one place red is used. Fill behind white text; the deep
    * shade for red text and icons on surface and nowSoft; the soft tint; light text on the red fill.
    */
   nowFill: string;

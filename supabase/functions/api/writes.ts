@@ -441,7 +441,8 @@ export const WRITE_OPS: Record<string, Op> = {
         ? priceMinor(a, "benchmarkMinor", 0, PRICE_LIMITS.MAX_MINOR)
         : priceMinor(a, "benchmarkMinor", PRICE_LIMITS.MIN_MINOR, PRICE_LIMITS.MAX_MINOR),
       time_limit_minutes: int(a, "timeLimitMinutes", 0, 10_000_000),
-      flag: oneOf(a, "flag", ["none", "urgent", "unique"], "none"),
+      // 'emergency' (migration 267) is what the red Emergency sheet posts; only a request can be one.
+      flag: oneOf(a, "flag", a.kind === "service" ? ["none", "urgent", "unique"] : ["none", "urgent", "unique", "emergency"], "none"),
       media_kind: media?.kind ?? null,
       media_path: media?.path ?? null,
       media_seconds: seconds,

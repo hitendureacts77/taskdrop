@@ -17,6 +17,7 @@ import { useLayout } from '../lib/layout';
 import { PromotedPill, promotedBorder } from './PromotedPill';
 import { WhyLine } from './SmartSearch';
 import { NowBadge } from './NowParts';
+import { isNowTask } from '../lib/nowTask';
 
 const CATEGORY_ICON: Record<string, IconName> = {
   'Home Services': 'home',
@@ -83,10 +84,10 @@ export const WorkCard = memo(function WorkCard({
   const left = noDate ? 'No fixed date' : timeLeft(task.due_at);
   const rating =
     task.poster && task.poster.poster_rating_count > 0 ? Number(task.poster.poster_rating_avg).toFixed(1) : null;
-  const live = task.flag === 'urgent';
+  const live = isNowTask(task);
   // City Hunt (D19): a gold tag, the time left to find it, and I'm looking instead of Apply.
   const hunt = isHunt(task);
-  // A Now task (urgent, the Now button): the whole card is red with white text, and stays on top of the list.
+  // An emergency task (the Emergency button): the whole card is red with white text, and stays on top of the list.
   const now = live && !hunt;
   const cInk = now ? t.colors.onNow : t.colors.ink;
   const cText = now ? t.colors.onNow : t.colors.text;
@@ -218,7 +219,7 @@ export const WorkCard = memo(function WorkCard({
             // meta line and the price row are never squeezed or clipped when the page is scaled.
             ...(desktop ? { minHeight: 184 } : { height: 176 }),
             gap: 8,
-            // A Now task is a red card (docs/design/now-button/NowList.dc.html).
+            // An emergency task is a red card (docs/design/now-button/NowList.dc.html).
             borderColor: now ? t.colors.nowFill : t.colors.line,
             ...(now ? { backgroundColor: t.colors.nowFill, shadowColor: t.colors.nowFill, shadowOpacity: 0.3, shadowRadius: 18, elevation: 4 } : null),
             padding: 16,

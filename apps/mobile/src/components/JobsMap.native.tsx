@@ -421,7 +421,7 @@ function NativeJobsMap({ me, pins, selectedId, onSelect, height = 320, ringKm = 
             );
           }
           if (pin.now) {
-            // A Now task: bigger, red, pulsing and above the other pins (docs/design/now-button).
+            // An emergency task: bigger, red, pulsing and above the other pins (docs/design/now-button).
             return (
               <PinMarker enter={enter} key={'n-' + it.id} faded={back} at={place} box={PRICE_PIN} z={on ? 8 : 7} label={'Needs help now. ' + jobSays(pin)} onPress={pick}>
                 <NowPin price={pin.label} on={on} place={pin.area ?? 'Nearby'} hidePlace={hidePlace} />

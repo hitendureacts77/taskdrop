@@ -170,7 +170,7 @@ export function JobRow({ job: j, on, onPress }: { job: MapJob; on: boolean; onPr
   const t = useTheme();
   const c = useTone('jobs');
   const price = rupees(j.benchmark_minor / 100);
-  // A Now task (urgent): a red card, white text, the NOW badge (docs/design/now-button).
+  // An emergency task: a red card, white text, the EMERGENCY badge (docs/design/now-button).
   const now = isNowTask(j);
   return (
     <Pressable

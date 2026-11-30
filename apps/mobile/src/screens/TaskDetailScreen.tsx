@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { NowBadge } from '../components/NowParts';
+import { isNowTask } from '../lib/nowTask';
 import { Badge, BackButton, EmptyState, IconButton, TopBar, systemHeader, timeAgo, timeLeft } from '../components/kit';
 import { ReportSheet } from '../components/ReportSheet';
 import { TaskQuestions } from '../components/TaskQuestions';
@@ -243,7 +244,7 @@ function TaskDetailBody() {
     auto: boolean;
     /** Still OPEN (plan 1.19 J): a passed date never hides it. */
     open: boolean;
-    /** The task's flag: 'urgent' is a Now task (the Now button), drawn as a red card. */
+    /** The task's flag: 'emergency' is an emergency task (the Emergency button), drawn as a red card. */
     flag: string | null;
     /** The job's area name (never the street). */
     place: string | null;
@@ -337,8 +338,8 @@ function TaskDetailBody() {
   }, [realId, userId, guest, worker, go]);
 
   const body = live?.body || detail.body;
-  // A Now task (urgent): the feed row says so until the task is read, then the task itself does.
-  const isNow = live ? live.flag === 'urgent' : (params.row as { meta?: string } | undefined)?.meta === 'Urgent';
+  // An emergency task: the feed row says so until the task is read, then the task itself does.
+  const isNow = live ? isNowTask(live) : (params.row as { meta?: string } | undefined)?.meta === 'Emergency';
   const mediaPath = live ? live.mediaPath : detail.mediaPath;
   const mediaKind = live ? live.mediaKind : detail.mediaKind;
   const mediaSeconds = live ? live.mediaSeconds : detail.mediaSeconds;
@@ -617,7 +618,7 @@ function TaskDetailBody() {
         </Pressable>
   );
 
-  // A Now task's top block (docs/design/now-button/NowCard.dc.html): the red card with the NOW badge, the title,
+  // An emergency task's top block (docs/design/now-button/NowCard.dc.html): the red card with the EMERGENCY badge, the title,
   // the price big, the poster's note, and the place and distance. Everything below it is the normal page.
   const nowHead = isNow ? (
     <View

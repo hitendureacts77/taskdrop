@@ -70,7 +70,7 @@ test('1.19 row O: blueDeep, onSignal and onGold are readable on the fills and ti
   }
 });
 
-test('Now button: red fill, deep red text and light text on red pass in both themes', () => {
+test('Emergency button: red fill, deep red text and light text on red pass in both themes', () => {
   for (const p of [light, dark]) {
     const name = p === light ? 'light' : 'dark';
     atLeast(p.onNow, p.nowFill, `${name} white on the Now red`);
@@ -79,5 +79,5 @@ test('Now button: red fill, deep red text and light text on red pass in both the
     atLeast(p.nowDeep, p.bg, `${name} deep red on the page`);
     atLeast(p.nowDeep, p.nowSoft, `${name} deep red on its soft tint`);
   }
-  atLeast(light.nowDeep, WHITE, 'deep red on the white NOW badge');
+  atLeast(light.nowDeep, WHITE, 'deep red on the white EMERGENCY badge');
 });

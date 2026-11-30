@@ -452,7 +452,7 @@ function PricePinImpl({
   hidePlace = false,
   now = false,
 }: {
-  /** The area holds a Now task: drawn red with a bolt (the Now button). */
+  /** The area holds an emergency task: drawn red with a bolt (the Emergency button). */
   now?: boolean;
   price: string;
   /** The task's service icon (the biggest offer's, for a group). */
@@ -522,7 +522,7 @@ function NowPulse({ size, top }: { size: number; top: number }) {
 }
 
 /**
- * A Now task on the map (docs/design/now-button/NowMap.dc.html): bigger than the rest, red with a white border,
+ * An emergency task on the map (docs/design/now-button/NowMap.dc.html): bigger than the rest, red with a white border,
  * a bolt and the price, and a soft pulse behind it. Drawn above the other pins by its caller. Same box as the
  * price pin, so it lays out the same way.
  */

@@ -141,9 +141,11 @@ function liveToFeedRow(task: LiveTask, worker: boolean): FeedRow {
     category: categoryLabel(task),
     title: task.title,
     meta:
-      task.flag === 'urgent'
-        ? 'Urgent'
-        : task.flag === 'unique'
+      task.flag === 'emergency'
+        ? 'Emergency'
+        : task.flag === 'urgent'
+          ? 'Urgent'
+          : task.flag === 'unique'
           ? 'Unique'
           : (roughPlace(task.loc_label) ?? 'Area not shared'),
     amountMinor: task.benchmark_minor,
@@ -598,7 +600,8 @@ export function HomeScreen() {
   // Urgent means flagged urgent, by whoever posted it. This used to render one
   // hard-coded card -- a person, a rating and a price that existed nowhere --
   // on the front page of the marketplace, for every user, always.
-  const urgentRows = feed.filter((row) => row.meta === 'Urgent').slice(0, 3);
+  // The section is drawn as red cards, so it lists emergency rows only (an ordinary urgent task is not red).
+  const urgentRows = feed.filter((row) => row.meta === 'Emergency').slice(0, 3);
 
   // Delivery. A promoted card that reaches the screen is a view (free; the server de-duplicates within 10
   // minutes). Sent once per task and top/not-top per mount: re-sorting or filtering is not a new view.
@@ -939,7 +942,7 @@ export function HomeScreen() {
                someone else's requests. */
               <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16 }}>
                 <RNText style={tx('800', 19, t.colors.ink, { letterSpacing: -0.38, marginTop: 10 })}>
-                  Urgent requests
+                  Emergency requests
                 </RNText>
                 <Grid>
                 {urgentRows.map((row) => (
@@ -950,7 +953,7 @@ export function HomeScreen() {
                       label={`${row.title}, ${formatINR(row.amountMinor)}`}
                       style={{
                         ...cardSurface(t, 18),
-                        // A Now task: the red card, white text.
+                        // An emergency task: the red card, white text.
                         backgroundColor: t.colors.nowFill,
                         borderColor: t.colors.nowFill,
                         padding: 15,
@@ -970,7 +973,7 @@ export function HomeScreen() {
                         >
                           <Icon name="user" size={14} color={t.colors.nowDeep} />
                         </View>
-                        <RNText style={tx('700', 13, t.colors.onNow)}>{row.who}</RNText>
+                        <RNText style={tx('700', 13, t.colors.onNow, { flexShrink: 1 })} numberOfLines={1}>{row.who}</RNText>
                         <RNText style={tx('400', 12, t.colors.onNowSoft)}>
                           {row.rating === 'new' ? 'new here' : '★ ' + row.rating}
                         </RNText>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { aiJobTerms, aiWritePost, looksLikeSentence, resetAiHelper } from './aiHelper.ts';
+import { aiJobTerms, aiWritePost, looksLikeSentence, resetAiHelper, withAllDetails } from './aiHelper.ts';
 
 const input = { prompt: 'Fix my leaking tap', answers: [{ question: 'Where?', answer: 'Kitchen' }], style: 'professional' as const };
 const good = { ai: true, title: 'Fix a leaking tap', description: 'A tap in the kitchen drips.', left: 2 };
@@ -136,4 +136,36 @@ test('the term cache holds at most 50 entries', async () => {
 test('job terms without left are fine', async () => {
   setup({ ai: true, terms: ['plumber'] });
   assert.deepEqual(await aiJobTerms('fix my tap'), { terms: ['plumber'] });
+});
+
+test('a draft is sent in the body and clipped; no draft key when none is given', async () => {
+  const { calls } = setup(good);
+  await aiWritePost({ ...input, draft: { title: ` ${'t'.repeat(100)} `, description: 'd'.repeat(2000) } });
+  const draft = calls[0]!.draft as { title: string; description: string };
+  assert.equal(draft.title.length, 80);
+  assert.equal(draft.description.length, 1500);
+  await aiWritePost(input);
+  assert.equal('draft' in calls[1]!, false);
+});
+
+test('the post call has its own, longer timeout', async () => {
+  setup(() => new Promise((r) => setTimeout(() => r(good), 120)), { postTimeoutMs: 400 });
+  assert.equal((await aiWritePost(input) as { left?: number }).left, 2);
+  setup(() => new Promise((r) => setTimeout(() => r(good), 120)), { postTimeoutMs: 30 });
+  assert.deepEqual(await aiWritePost(input), { no: 'busy' });
+});
+
+test('withAllDetails adds only the missing answers, ignoring case and spacing, without the trailing ?', () => {
+  const answers = [
+    { question: 'Where?', answer: 'Kitchen' },
+    { question: 'What time?', answer: '5  PM' },
+    { question: 'Anything else?', answer: '   ' },
+  ];
+  assert.equal(withAllDetails('Fix a tap', 'The tap in the KITCHEN drips.', answers), 'The tap in the KITCHEN drips.\n• What time: 5  PM');
+  assert.equal(withAllDetails('Fix a tap', 'Kitchen tap, come at 5 pm.', answers), 'Kitchen tap, come at 5 pm.');
+  assert.equal(withAllDetails('Fix a kitchen tap', 'Drips.', [{ question: 'Where?', answer: 'kitchen' }]), 'Drips.');
+});
+
+test('withAllDetails returns null when the result is over 1500 characters', () => {
+  assert.equal(withAllDetails('t', 'x'.repeat(1490), [{ question: 'Q?', answer: 'long answer here' }]), null);
 });
