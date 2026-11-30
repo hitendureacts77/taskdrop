@@ -67,7 +67,7 @@ So "the application is complete" is a fair sentence on Sunday night. "TaskDrop i
 | Maps: MapLibre with OpenFreeMap | Keep | Free | Free | OpenFreeMap allows business use with no limit. MapTiler's and Stadia's free plans do not |
 | Place search: Google | Keep | Free monthly allowance | Capped at 2,000 a day (5.3) | The ₹1,000 budget alert |
 | Android builds: Expo (EAS) | Keep, **build on this PC first** | Free (15 cloud builds a month) | Free; own project | $19 a month above 1,000 people getting app updates |
-| Sign-in text messages | MSG91 after S.6, about ₹0.25 each | Code shown on screen | Google sign-in first until S.6 is done | Firebase's own SMS costs about ₹6 each: do not use it |
+| Sign-in text messages | Message Central after S.6 (cheapest, no DLT fee), about ₹0.20 to ₹0.30 each | Code shown on screen | Google sign-in first until S.6 is done | Firebase's own SMS costs about ₹6 each: do not use it |
 | Sign-in emails | Add before launch, only if any sign-in email is sent | Not needed | Resend's free plan (3,000 a month) as Supabase's mail sender. Supabase's own sender is 2 an hour, team addresses only | $20 a month above 3,000 |
 | Payments: Razorpay | Keep (decision 3) | Test mode | Live mode: 2% + GST a payment, Route 0.25% a transfer | See decision 59 |
 | Code: GitHub | Keep. Public today, which is why checks cost nothing | | | Decision 60 |
@@ -1274,11 +1274,37 @@ This usually takes 1 to 3 weeks. One thing to check with a CA: GST law has speci
 </details>
 
 <details id="tS-6" data-short="SMS registration">
-<summary>[YOU] <b>S.6</b> SMS registration (DLT) and MSG91 <small>· days · about ₹5,000 once + ₹1,250 + GST</small></summary>
+<summary>[YOU] <b>S.6</b> SMS sign-in codes: cheapest route first, own DLT later <small>· Route chosen 30 Nov (cheapest: no DLT fee) · waiting for your Message Central account · 10 minutes · free to start, then about ₹0.20 to ₹0.30 a code</small></summary>
 
-**Why:** in India, an SMS from an unregistered sender is silently blocked. Real phone sign-in needs this. Do it after S.2, because it asks for PAN and GST.
+**Why:** in India, an SMS from an unregistered sender is silently blocked. Real phone sign-in needs a registered sender: your own (DLT), or a provider's that is already registered.
 
-1. CLICK: pick one DLT portal (Jio, Airtel or Vi; one is enough). Register your business (the "entity") with PAN, GST and a letter of authorisation on your letterhead. The fee is about ₹5,000, one time. Approval takes a few working days. Note your **Entity ID**.
+**Update, 30 Nov (you asked for the cheapest; prices read on the providers' own pages that day):**
+
+- **Is Udyam enough?** Yes. For a sole proprietorship the DLT portals take a Udyam certificate as the business proof, with your own PAN and a signed authorisation letter. GST is not needed for this. S.2 no longer blocks S.6.
+- **Your own DLT now costs ₹5,900 every year** (₹5,000 + GST, the same on Jio, Airtel, Vi and BSNL), not one time as this task said before.
+
+| Route | Fixed cost | Each code | 5,000 codes in year 1 | The SMS says |
+|---|---|---|---|---|
+| **A. Message Central VerifyNow (chosen)** | none; free starting credits | about ₹0.20 to ₹0.30 (their two pages differ) | about ₹1,000 to ₹1,500, less the free credits | Message Central's fixed text and sender, not "TaskDrop" |
+| B. Own DLT + Fast2SMS | ₹5,900 a year | ₹0.25, down to ₹0.11 with big recharges | about ₹7,150 | "TaskDrop", sender `TSKDRP` |
+| C. Own DLT + MSG91 (the old plan) | ₹5,900 a year | ₹0.25 (5,000 pack, ₹1,250 + GST) | about ₹7,400 | "TaskDrop", sender `TSKDRP` |
+| Not these | | Fast2SMS without DLT is ₹7 a code; Firebase about ₹6 | | |
+
+**Decision (you, 30 Nov): go for the cheapest, so route A.** Google sign-in stays first on the screen, which keeps the number of codes low. Move to route B only when the SMS must carry the TaskDrop name, or codes pass about 50,000 a year. Steps 1 to 7 below are that later route and are not needed now.
+
+**What route A changes:** Message Central makes and checks the code itself, so `phone-auth` needs a small change (today it makes its own code and MSG91 only carries it). Every limit from 2.8 stays in front of it. Not built yet.
+
+**Your steps for route A (about 10 minutes):**
+
+1. CLICK: https://www.messagecentral.com → **Sign up** with **hitendureacts@gmail.com**. No documents are asked for. Type the password yourself and turn on 2-step sign-in.
+2. Save the **Customer ID** and the **password** in the `PROD_` section of `.env.all-secrets` as `PROD_MESSAGECENTRAL_CUSTOMER_ID` and `PROD_MESSAGECENTRAL_PASSWORD`. Never in the chat. Leave automatic top-up off.
+3. TELL Claude: "done S.6 account". Claude then writes the one-page brief (`docs/integrations/message-central.md`), sends one test code to your phone with the free credits so you see the real text, builds the change on staging, and it goes to production with a release.
+
+**Still to check with the real account (Claude):** the exact SMS text and sender, how long a code stays valid, how long the sign-in token lasts, and the true price per code.
+
+**Later route (own DLT, sender `TSKDRP`):**
+
+1. CLICK: pick one DLT portal (Jio, Airtel or Vi; one is enough). Register your business (the "entity") with your PAN, the Udyam certificate (or GST) and a letter of authorisation on your letterhead. The fee is ₹5,900 a year. Approval takes a few working days. Note your **Entity ID**.
 2. CLICK: register a **header** (the sender name), 6 letters such as `TSKDRP`. Choose **transactional**, not promotional. Promotional SMS does not reach people on Do-Not-Disturb.
 3. CLICK: register this **template**, exactly as written, character for character:
 
@@ -1291,7 +1317,7 @@ This usually takes 1 to 3 weeks. One thing to check with a CA: GST law has speci
 6. CLICK: in MSG91 → **Settings** → **API** → copy the **Auth Key** straight into the `PROD_` section of `.env.all-secrets`. It goes into production in task 6.1. Never put it into staging or the chat.
 7. TELL Claude the template ID and the header (these are not secrets).
 
-**Done when:** the template is approved, the credits are bought, and the key is saved in `.env.all-secrets`.
+**Done when (route A):** a real code reaches your phone from the production app. **Done when (later route):** the template is approved, the credits are bought, and the key is saved in `.env.all-secrets`.
 </details>
 
 <details id="tS-7" data-short="Legal contacts">
@@ -2275,7 +2301,7 @@ done 1.18
 | R | Desktop web is cluttered: calmer Home and tabs at desktop width (added 26 Nov from your message) | Opus | Hire and Earn Home, Explore, My tasks and Profile calm at 1280-1600 px, every feature kept, phone unchanged | Done 26 Nov: long lists start short with "Show N more" (Home ideas, services, ways to earn, jobs, rail lists, Explore templates), the helpers map moved up the Hire rail, one Explore title, My tasks columns no longer cut, Profile columns balanced; phone layout unchanged (`docs/design/desktop-declutter-1-19-r`) |
 | S | Text too big on desktop next to Upwork (added 26 Nov from your message) | Sonnet | Desktop text and controls at about Upwork size; phone and Android unchanged | Done 26 Nov: the desktop page zoom is now 0.92 up to a 1920 px wide window (it used to grow from 1 to 1.35 with the window), so the 14 px menu reads at about 13 px and headings shrink in step; it grows gently to 1.05 on very wide monitors; phones, tablets and the Android app stay at 1 (`apps/mobile/src/lib/layout.ts`) |
 | R2 | e2e fallout after PRs 518-521 (added 26 Nov) | Sonnet | `npm run check` green; desktopWeb and sizes green on the four projects | Done 26 Nov: Explore live line and map status pill shrink to one line (no sideways scroll at 640 x 360); specs follow the new header (Find work tab, List/Map switch, face opens Profile); profile patch also applies to batches that go live; 390 and 820 pictures re-taken, top-bar face masked |
-| T | Live check after the staging build, and the follow-ups (added 26 Nov) | Sonnet + Opus | Every 1.19 migration applied on staging, every row checked live, follow-ups merged | In progress 26 Nov. **Done:** the 26 Nov Vercel build applied migrations 203, 206, 215, 216, 223 and 226 (none skipped) and deployed `api` with `catalog`. Row D checked live as a guest ("fix my tap" → Plumbing, "drop parcel" → Pickup and drop, "laptop slow" → Computer repair; screenshots on the D design page). Desktop Home calm at 1568 px. Fixed and merged: "Only on TaskDrop" no longer wraps 4+1, a 4-digit price no longer breaks on search cards (PR 539); no empty bands beside the menu on a 1920 px screen (feed cap 1280 → 1760, PR 540); stale wallet + Explore e2e tests and 11 phone baselines (PR 545; the two explore-earn pictures are being re-recorded against fresh test data); test lists found automatically (PR 536); plan page one item per line so it rarely conflicts (PR 544); flaky index-plan SQL test (PR 543). Later 26 Nov: pixel guard replay data re-recorded, 28/28 on two runs (PR 547); money.spec skips the wallet path on Plan B (PR 548); Earn side menu says Find work (PR 549). Red e2e from the redesign: desktopRules finds the page header again under the desktop page zoom (the 76 px header measured 70, so 9 screens read "no content"; rule not relaxed; PR 553), and the 7 guest map tests enter by "Continue as guest" on the sign-in screen (PR 551, 14/14). Two real desktop-rule findings left failing on purpose: Notifications is one 810 px column with ~205 px empty each side at 1440 (list capped at 880, rule 4), and My tasks "Show 10 more" is a 1120 px wide row (rule 2, from row R). Notifications desktop width + My tasks Show more button fixed, desktop rules 91/91, PR 556. **Open for Claude:** tune the 0.88 skill meaning threshold on real typing; feed catalog_phrases into the row D synonym map; search relevance when no exact helper exists (fix my tap showed a cleaner). **Waiting for your** 5-person check (row I) and an OTA for the phone check of F, G, I. **Done 26 Nov (you said go):** J/K hire re-checks the finish date (PR 538, migration 227) and E meaning check + old-app skills server-side (PR 537, migration 228) are merged; 227 and 228 were applied by the 27 Nov staging build (774af4e), checked in schema_migrations. **Waiting for your username** on taskdrop.in (or your OK to sign in with fake test phones) for the signed-in checks of B, C (Razorpay test pay), E, J/K, L, N. Vercel is rate-limited again (~24 h), so PRs 539-545 reach taskdrop.in on the next build. Plan HTML rebuilt in CI is blocked by branch protection (bots can't push). **Left after 1.19 (27 Nov), all Claude work merged.** Waiting for your: (1) username on taskdrop.in or OK for test-phone sign-in (signed-in checks of B, C, E, J/K, L, N); (2) 5-person check (row I); (3) OK to publish an Android OTA (phone check of F, G, I; L needs a new build); (4) YouTube explainer link for WALKTHROUGH_VIDEO_URL; (5) plan site lock (Cloudflare Access, needs the Zero Trust card); (6) confirm the C promote defaults; (7) confirm the J/K finish-date range 1 h to 7 d; (8) optional: heading weight 800 to 700. Claude follow-ups: tune the 0.88 skill match threshold on real data; feed catalog_phrases into the row D synonym map; search relevance fallback; signed-out Wallet popup still says "Add money and withdraw" (stale under Plan B). |
+| T | Live check after the staging build, and the follow-ups (added 26 Nov) | Sonnet + Opus | Every 1.19 migration applied on staging, every row checked live, follow-ups merged | In progress 26 Nov. **Done:** the 26 Nov Vercel build applied migrations 203, 206, 215, 216, 223 and 226 (none skipped) and deployed `api` with `catalog`. Row D checked live as a guest ("fix my tap" → Plumbing, "drop parcel" → Pickup and drop, "laptop slow" → Computer repair; screenshots on the D design page). Desktop Home calm at 1568 px. Fixed and merged: "Only on TaskDrop" no longer wraps 4+1, a 4-digit price no longer breaks on search cards (PR 539); no empty bands beside the menu on a 1920 px screen (feed cap 1280 → 1760, PR 540); stale wallet + Explore e2e tests and 11 phone baselines (PR 545; the two explore-earn pictures are being re-recorded against fresh test data); test lists found automatically (PR 536); plan page one item per line so it rarely conflicts (PR 544); flaky index-plan SQL test (PR 543). Later 26 Nov: pixel guard replay data re-recorded, 28/28 on two runs (PR 547); money.spec skips the wallet path on Plan B (PR 548); Earn side menu says Find work (PR 549). Red e2e from the redesign: desktopRules finds the page header again under the desktop page zoom (the 76 px header measured 70, so 9 screens read "no content"; rule not relaxed; PR 553), and the 7 guest map tests enter by "Continue as guest" on the sign-in screen (PR 551, 14/14). Two real desktop-rule findings left failing on purpose: Notifications is one 810 px column with ~205 px empty each side at 1440 (list capped at 880, rule 4), and My tasks "Show 10 more" is a 1120 px wide row (rule 2, from row R). Notifications desktop width + My tasks Show more button fixed, desktop rules 91/91, PR 556. **Open for Claude, Done 29 Nov (PR 656):** skill meaning threshold 0.88 → 0.90 from staging data (different terms top out at 0.887, same name with a new tail starts at 0.902; migration 263, applied on staging only); catalog_phrases now feed the row D synonym map ("mistri" → Handyman; read every 10 min); search leaves out posts plainly about another kind of work ("fix my tap" no longer shows the cleaner) and shows close kinds after real matches with "Not plumbing, but close: handyman". **Waiting for your** 5-person check (row I) and an OTA for the phone check of F, G, I. **Done 26 Nov (you said go):** J/K hire re-checks the finish date (PR 538, migration 227) and E meaning check + old-app skills server-side (PR 537, migration 228) are merged; 227 and 228 were applied by the 27 Nov staging build (774af4e), checked in schema_migrations. **Waiting for your username** on taskdrop.in (or your OK to sign in with fake test phones) for the signed-in checks of B, C (Razorpay test pay), E, J/K, L, N. Vercel is rate-limited again (~24 h), so PRs 539-545 reach taskdrop.in on the next build. Plan HTML rebuilt in CI is blocked by branch protection (bots can't push). **Left after 1.19 (27 Nov), all Claude work merged.** Waiting for your: (1) username on taskdrop.in or OK for test-phone sign-in (signed-in checks of B, C, E, J/K, L, N); (2) 5-person check (row I); (3) OK to publish an Android OTA (phone check of F, G, I; L needs a new build); (4) YouTube explainer link for WALKTHROUGH_VIDEO_URL; (5) plan site lock (Cloudflare Access, needs the Zero Trust card); (6) confirm the C promote defaults; (7) confirm the J/K finish-date range 1 h to 7 d; (8) optional: heading weight 800 to 700. Claude follow-ups: threshold, catalog_phrases and search relevance Done 29 Nov (PR 656); still open: signed-out Wallet popup still says "Add money and withdraw" (stale under Plan B). |
 
 **Your question, answered:** the website is on Vercel (moving to Cloudflare, task 5.12). The backend is **Supabase**: the database, sign-in, file storage and the server functions (`api`, `money`, `razorpay-webhook` and others). Background jobs run on **Inngest**, images on **ImageKit**.
 
@@ -3488,7 +3514,7 @@ start 2.18
 <details id="t2-19" data-short="Debug loop">
 <summary>[BOTH] <b>2.19</b> The debug loop: find, fix and recheck in rounds until new bugs settle near zero <small>· your time: 10 to 15 minutes a round · added 10 Nov · rounds 0 to 4 run 12 and 13 Nov, not settled · whole-app plan and round 5 added 13 Nov · does not reopen Gate 1</small></summary>
 
-**Status:** Round 4 run 13 Nov: 54+ findings logged B87-B140, fixes in progress (report: `docs/debug-loop/ROUND-4.md`; Android findings still to add). **16 Nov night, round 7:** every open bug is written in one list in `docs/debug-loop/ROUND-7.md` ("Every open bug in one list"), to be fixed together at the end and published as one update. Two more phone bugs found that night (P1-26, P1-27, keyboard over the sign-in boxes) are merged and wait for that update.
+**Status:** Round 4 run 13 Nov: 54+ findings logged B87-B140, fixes in progress (report: `docs/debug-loop/ROUND-4.md`; Android findings still to add). **16 Nov night, round 7:** every open bug is written in one list in `docs/debug-loop/ROUND-7.md` ("Every open bug in one list"), to be fixed together at the end and published as one update. Two more phone bugs found that night (P1-26, P1-27, keyboard over the sign-in boxes) are merged and wait for that update. Round 9 sweep run 29 Nov: 5 findings (ROUND-9.md). B181, B182 (migration 264, staging only) and B184 fixed in PR 657 · Done 29 Nov. **B180 fixed · Done 29 Nov** (migration 265, staging only: admin checks in policies run once per query, not per row; admin badge counts about 10x faster). **B180 admin middleware fixed · Done 29 Nov** (admin PR 100: token checked locally with `getClaims`, no auth call per request; static files skip the middleware; revocation still checked by `checkAdmin`). **B183 assessed:** keep gte-small for now; if Supabase removes it, run the same gte-small model through Transformers.js (same vectors, no re-embedding); waiting for your call.
 
 **Why:** the hunt (2.14) and quality round 3 (3.6) are one-off deep passes. Bugs keep arriving between them: every fix can break something, testers find new ones, and Sentry shows errors nobody reported. You asked for a repeating cycle that shows, every time, which bugs are new and which are still not fixed. The full plan, with the loop drawn, is [DEBUGGING_PLAN.html](DEBUGGING_PLAN.html). It was built from David Agans' nine debugging rules, Stuart Halloway's talk "Debugging with the Scientific Method" (YouTube), Andreas Zeller's Debugging Book (GitHub `uds-se/debuggingbook`), gstack's `/qa` loop (GitHub `garrytan/gstack`), the "Ralph" loop (GitHub `ghuntley/how-to-ralph-wiggum`), Playwright's test agents, Maestro, Julia Evans' debugging guide, and open-source triage guides; the page links each one and says what it gave.
 
@@ -6225,6 +6251,25 @@ These are recorded so nothing is lost. **None of them is needed to launch, and n
 **Done when:** the user app, the admin site and the landing pages use the new look and all checks pass.
 </details>
 
+<details id="tF-18" data-short="Free AI helper for posts">
+<summary>[LATER] <b>F.18</b> Free AI helper that writes the post, with an off switch in admin <small>· after launch · free to start · added 30 Nov · design shown, nothing built · waiting for your approval of the design</small></summary>
+
+**What it is:** a small AI step inside Post a task. On the "Your post" step the title and description are written by an AI model instead of the app's own rules. You asked for this on 30 Nov, and for a switch in the admin app to turn it off when someone misuses the AI key.
+
+1. One place only: the "Your post" step of Post a task (`AiPostScreen`, phase `brief`). A small "Written with AI" tag and a "Write again" button show there. Nothing else in the app changes.
+2. If the AI is off, slow (over 4 seconds), fails, or the day's limit is reached, the app writes the post with today's rules (`lib/taskBrief.ts`). Nobody sees an error.
+3. Free tier first: Groq or the Gemini free tier while testing (limits checked 30 Nov: Groq gives 1,000 calls a day per model). At launch move to a cheap paid model (about $1.30 for 10,000 short calls), because a free tier is shared by the whole app and Gemini's free tier uses the text to improve Google's products.
+4. The key stays on the server only (`.env.all-secrets` and the server function), never in the app.
+5. Limits against misuse: signed-in people only; 5 AI posts a person a day and 3 "Write again" a post; one cap a day for the whole app, set below the provider's free limit; when the cap is reached the AI stops by itself until midnight; short input and short output only.
+6. Privacy: phone numbers, emails and links are removed before the text is sent (the same check the post form uses today); no name, phone number or location is sent. The Privacy page gets one line.
+7. Admin: a new "AI helper" card on Settings → App switches: the on/off switch (with a reason, kept in the switch history), today's use against the cap, the two limits, and the heaviest users today with "Stop AI for this person". Off takes effect on the next call.
+8. Order: your approval of the design, then the server part with the switch and limits, then the app screen, then the admin card.
+
+**Done when:** a post is written by the AI on staging, the admin switch turns it off and the app falls back to its own rules, and the limits are tested.
+
+To start building say "approve AI helper".
+</details>
+
 ---
 
 ## Architecture and system design
@@ -6985,6 +7030,30 @@ Prices were checked between 26 October and 15 November 2026. Check again when yo
 
 ---
 
+## Tools to study {open}
+
+Your learning list: the tech stack and tools worth studying to grow your own knowledge as the owner. Studying is not a task and does not count toward your progress. A new tool moves into a Step only when you decide to use it.
+
+### The stack TaskDrop runs on (know these first)
+
+| Tool | What it does for TaskDrop | What to learn |
+|---|---|---|
+| [Supabase](https://supabase.com/docs) | Database, sign-in, files and server functions | Tables and row rules (RLS), the dashboard, backups, logs |
+| [Expo](https://docs.expo.dev) and React Native | One app for Android, iPhone and web | How OTA updates and EAS builds work, and when each is needed |
+| [Vercel](https://vercel.com/docs) | Hosts the website and admin | Deploys, previews, domains, the free-plan build limit |
+| [Razorpay](https://razorpay.com/docs) | Takes payments and pays workers (Plan B) | Route, held money, refunds, test mode vs live mode |
+| [Inngest](https://www.inngest.com/docs) | Background jobs that call outside services | Events, retries, the run history, plan limits |
+| [Sentry](https://docs.sentry.io) and [PostHog](https://posthog.com/docs) | Crash reports and product numbers | Reading an error, funnels and drop-off |
+| [GitHub](https://docs.github.com) | Code, pull requests, the release workflow | Pull requests, checks, Actions |
+
+### Tools to study for later
+
+| Tool | What it is | Why study it | Fit for TaskDrop today |
+|---|---|---|---|
+| [Polar.sh](https://polar.sh) (added 29 Nov) | Open-source billing platform for software makers. It acts as the merchant of record: it sells on your behalf and handles worldwide sales tax, fraud and refunds. Covers one-time sales, subscriptions, credits and usage-based billing, with SDKs and a CLI | A model for any future paid plan sold to people (for example a helper Pro plan) without running tax and billing yourself; a good example of clean checkout and billing pages | Not a replacement for Razorpay. Polar sells digital products and subscriptions; it does not hold a poster's money and pay a local worker. Plan B money flow stays Razorpay only |
+
+---
+
 ## Skipped on purpose (so you never have to think about them) {open}
 
 | Idea | Why not |
@@ -7042,6 +7111,10 @@ Prices were checked between 26 October and 15 November 2026. Check again when yo
 
 ## Changelog
 
+- **2026-11-30 (Free AI helper, added as F.18):** you asked whether a free AI API exists for light use, then asked for a design with an off switch in the admin app. **Added:** future task **F.18**: the AI writes the post on the "Your post" step, the app falls back to today's rules when the AI is off or over its limit, and the admin gets an "AI helper" card on App switches (the switch, the daily cap, the heaviest users). The design was shown in chat on 30 Nov and is waiting for your approval; to start building say "approve AI helper". Plan only: nothing in the app changed.
+- **2026-11-30 (S.6 SMS: cheapest route chosen):** you asked whether the Udyam registration is enough and for the cheapest SMS service. Udyam is enough for DLT (with your PAN and a signed letter; no GST needed), but your own DLT now costs ₹5,900 every year. Cheapest is Message Central VerifyNow: no DLT, no documents, free starting credits, about ₹0.20 to ₹0.30 a code; the SMS does not carry the TaskDrop name. S.6 is rewritten around it, with the own-DLT route (Fast2SMS or MSG91) kept for later. Checked the same day: `phone-auth` and the release are ready for MSG91 only, and no SMS account or key exists yet. Nothing built. Waiting for your Message Central account ("done S.6 account").
+- **2026-11-29 (Hero ideas, design only):** Hero ideas: Now button (urgent task shown in red on the map, in the list and on the task card; no radar, no special helper screens) + Money widget (Android home screen) · Design drawn 29 Nov, redrawn 30 Nov · waiting for your sign-off on the design (canvas: https://claude.ai/artifact/XmvgGZ6XNRUCVBWr6jjSJR). Not built; build only when the owner says so.
+- **2026-11-29 (Tools to study page · Done 29 Nov):** you asked for a new "Tools to study" page in the plan: the tech stack and tools to study to grow your own knowledge. It sits under "Know your setup" in the side menu: first the stack TaskDrop runs on (Supabase, Expo, Vercel, Razorpay, Inngest, Sentry and PostHog, GitHub) with what to learn in each, then tools for later, starting with Polar.sh (what it is, why it is worth a look, and why it does not replace Razorpay). Plan only: nothing in the app changed.
 - **2026-11-29 (Database tidy, migration 262 · Done 29 Nov 2026):** [x] Database tidy (migration 262): 96 -> 90 tables (content_hidden, private.day_counts), logs get keep-times, 9 FK indexes, 3 RLS speed fixes; applied on staging · Done 29 Nov 2026; plan in docs/DB_TIDY_PLAN.md. Part C ideas waiting for your decision (CRM tables, payout_profiles). Code side: admin reads content_hidden, db types, direct-door list and SQL tests moved to the new tables.
 - **2026-11-29 (admin v2: all 12 test bugs fixed, task 1.22):** B10 and B11 fixed (user PR 653, migration 257) and B12, the payout page layout, fixed (admin PR 98), so all 12 bugs from the two test passes are fixed. Admin PRs 95–99 and user PRs 646, 647, 653 are merged; admin.taskdrop.in and taskdrop.in are rebuilt once Vercel's 100-builds-a-day free limit resets. Waiting for your look at admin.taskdrop.in, then "release admin to production".
 - **2026-11-29 (admin v2 tested on staging, task 1.22 · Done 29 Nov):** v2 is on for the staging admin only (`NEXT_PUBLIC_ADMIN_V2` on the staging Vercel project; admin.taskdrop.in serves it; production unchanged). Full admin ↔ customer test with five test staff sign-ins and fake seed people: pass 1 94 PASS / 6 FAIL / 3 BLOCKED (admin PR 94) found B1–B9, all fixed (user PRs 646, 647, migration 256; admin PR 95); pass 2 100 PASS / 6 FAIL / 0 BLOCKED (admin PR 97): refund, retry of a stuck payment move and stop promotion now tested with Razorpay test payments. New: B10 (staff refund not shown to the poster), B11 (stopping a promotion gives nothing back though it says so; your decision), B12 (payout page layout). Report: admin repo `docs/admin-redesign/08-test-report.md`. Waiting for your look at admin.taskdrop.in, then "release admin to production".

@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2.116.0";
-import { fillEmbeddings } from "./search.ts";
+import { type CatalogPhrase, fillEmbeddings, setCatalogLoader } from "./search.ts";
 import { APP_CHECK_HEADER, AppCheckLog, checkAppCheck } from "../_shared/appCheck.ts";
 import { ControlsCache,PLATFORM_HEADER, VERSION_HEADER, parseControls, readClient } from "../_shared/controls.ts";
 import { gatewayHeaders } from "../_shared/gateway.ts";
@@ -85,6 +85,23 @@ const cutoffCache = new StandingCache<SessionCutoff>(5_000);
 
 /** Which App Check results were logged lately, so the log shows who passes without a line per request. */
 const appCheckLog = new AppCheckLog();
+
+// Catalog phrases (the other words staff keep for a skill or category) feed smart search's word list (plan 1.19
+// row T). Read with the service role, at most every 10 minutes per instance; only live terms' phrases are used.
+{
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (url && key) {
+    const reader = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+    setCatalogLoader(async () => {
+      const { data, error } = await reader.from("catalog_phrases").select("phrase, term:catalog_terms!inner(label, status)").limit(2000);
+      if (error) throw new Error(error.message);
+      return ((data ?? []) as { phrase: string; term: { label: string; status: string } | null }[])
+        .filter((r) => r.term)
+        .map((r): CatalogPhrase => ({ phrase: r.phrase, label: r.term!.label, status: r.term!.status }));
+    });
+  }
+}
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
