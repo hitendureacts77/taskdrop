@@ -110,8 +110,10 @@ test("a half-configured helper stays off", () => {
   assert.deepEqual(providerFrom(" k ", "https://api.example.com/openai/v1/", " model-1 "), {
     url: "https://api.example.com/openai/v1/chat/completions",
     key: "k",
-    model: "model-1",
+    models: ["model-1"],
   });
+  assert.deepEqual(providerFrom("k", "https://api.example.com/v1", "lite-a, lite-b,lite-a, ,bad name,lite-c,lite-d")?.models, ["lite-a", "lite-b", "lite-c"]);
+  assert.equal(providerFrom("k", "https://api.example.com/v1", "bad name, also bad!"), null);
 });
 
 test("limit, no-credit and refused-key answers count as the provider saying no", () => {

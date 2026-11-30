@@ -30,7 +30,7 @@ import {
  *
  * Cost stays zero (owner rule, 30 Nov 2026):
  *   - the key is a free-plan key with no billing behind it: AI_HELPER_API_KEY, with AI_HELPER_BASE_URL and
- *     AI_HELPER_MODEL (any OpenAI-style chat endpoint). With any of the three missing the answer is "not_set";
+ *     AI_HELPER_MODEL (any OpenAI-style chat endpoint; the model may be a list of up to three, tried in order). With any of the three missing the answer is "not_set";
  *   - public.take_ai_use() is asked right before every provider call: the admin switch, the people staff stopped,
  *     a daily limit per person and a daily total kept at or below the provider's free allowance. Only "ok" calls
  *     the provider. Past the total the AI is off until midnight (India time) and the owner gets an alert;
@@ -53,6 +53,8 @@ const no = (reason: NoReason, left?: number) => json(left === undefined ? { ai: 
 
 /** The provider has 4.5 seconds; the app waits 5 and then writes with its own rules. */
 const PROVIDER_TIMEOUT_MS = 4500;
+/** Not worth starting another model with less time than this left. */
+const MIN_ATTEMPT_MS = 700;
 
 /** Far above what the app sends (one call per post or search), far below a flood. */
 const REQUESTS_PER_MINUTE = 20;
@@ -131,32 +133,44 @@ Deno.serve(guarded("ai-helper", async (req: Request) => {
     if (error) await logServer("warn", "ai-helper", "could not give a use back", { error: error.message });
   };
 
+  // One model after another, inside one time budget: a free model that is busy, or has used up its own daily
+  // allowance, hands over to the next one on the list (AI_HELPER_MODEL may name up to three, best first).
+  const messages = ask.kind === "post" ? postMessages(ask) : jobsMessages(ask);
+  const deadline = Date.now() + PROVIDER_TIMEOUT_MS;
   let content: string | null = null;
-  try {
-    const res = await fetch(p.url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${p.key}` },
-      body: JSON.stringify(chatBody(p.model, ask.kind === "post" ? postMessages(ask) : jobsMessages(ask), ask.kind)),
-      signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
-    });
-    if (!res.ok) {
-      await logServer(providerRefused(res.status) ? "warn" : "error", "ai-helper", "the AI provider refused the call", { http_status: res.status, kind: ask.kind });
-      if (providerRefused(res.status)) {
-        const { error } = await admin.rpc("note_ai_provider_refused", { p_status: res.status });
-        if (error) await logServer("warn", "ai-helper", "could not record the provider refusal", { error: error.message });
+  let lastStatus = 0; // 0 = no answer at all (too slow, or the network)
+  for (const model of p.models) {
+    const budget = deadline - Date.now();
+    if (budget < MIN_ATTEMPT_MS) break;
+    try {
+      const res = await fetch(p.url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${p.key}` },
+        body: JSON.stringify(chatBody(model, messages, ask.kind)),
+        signal: AbortSignal.timeout(budget),
+      });
+      lastStatus = res.status;
+      if (res.ok) {
+        content = replyText(await res.json());
+        if (content !== null) break;
+        // An empty answer is the provider's doing (for example a model that spent its whole answer thinking).
+        await logServer("warn", "ai-helper", "the AI provider sent an empty answer", { kind: ask.kind, model });
+      } else {
+        await res.body?.cancel();
+        const expected = providerRefused(res.status) || res.status === 503;
+        await logServer(expected ? "warn" : "error", "ai-helper", "the AI provider refused the call", { http_status: res.status, kind: ask.kind, model });
       }
-      await giveBack();
-      return no("busy", left + 1);
+    } catch (e) {
+      lastStatus = 0;
+      await logServer("warn", "ai-helper", "the AI provider did not answer", { error: e instanceof Error ? e.name : "unknown", kind: ask.kind, model });
     }
-    content = replyText(await res.json());
-    if (content === null) {
-      // An empty answer is the provider's doing (for example a model that spent its whole answer thinking), not the person's.
-      await logServer("warn", "ai-helper", "the AI provider sent an empty answer", { kind: ask.kind });
-      await giveBack();
-      return no("busy", left + 1);
+  }
+  if (content === null) {
+    // Every model said no. If the last word was "limit reached", the owner is told (once a day).
+    if (providerRefused(lastStatus)) {
+      const { error } = await admin.rpc("note_ai_provider_refused", { p_status: lastStatus });
+      if (error) await logServer("warn", "ai-helper", "could not record the provider refusal", { error: error.message });
     }
-  } catch (e) {
-    await logServer("warn", "ai-helper", "the AI provider did not answer", { error: e instanceof Error ? e.name : "unknown", kind: ask.kind });
     await giveBack();
     return no("busy", left + 1);
   }

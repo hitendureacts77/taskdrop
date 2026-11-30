@@ -173,18 +173,21 @@ export function refusalFor(result: unknown): NoReason | null {
   return "busy";
 }
 
-export type Provider = { url: string; key: string; model: string };
+export type Provider = { url: string; key: string; models: string[] };
 
 /**
  * Where the AI calls go, or null when the helper is not set up. All three values must be present, and the address
  * must be https: a half-configured helper stays off rather than guessing a provider or a model.
+ * The model may be a list ("model-a, model-b"): up to three names, tried in that order when one is busy or has
+ * used up its own free allowance.
  */
 export function providerFrom(key: string, baseUrl: string, model: string): Provider | null {
   const k = key.trim();
-  const m = model.trim();
   const base = baseUrl.trim().replace(/\/+$/, "");
-  if (!k || !m || !/^https:\/\/[a-z0-9.-]+(\/[\w./-]*)?$/i.test(base)) return null;
-  return { url: base + "/chat/completions", key: k, model: m };
+  const names = model.split(",").map((m) => m.trim()).filter((m) => /^\w[\w./:-]{0,79}$/.test(m));
+  const models = [...new Set(names)].slice(0, 3);
+  if (!k || !models.length || !/^https:\/\/[a-z0-9.-]+(\/[\w./-]*)?$/i.test(base)) return null;
+  return { url: base + "/chat/completions", key: k, models };
 }
 
 /** The provider said "no more" (its own limit, no credit, or the key was refused), not "something broke". */
