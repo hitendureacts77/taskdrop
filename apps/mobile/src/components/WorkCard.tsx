@@ -7,7 +7,7 @@ import { Badge, rupees, timeLeft } from './kit';
 import { FadeIn, HitArea, Pressy, tx } from './primitives';
 import { presenceOf } from '../lib/presence';
 import { roughPlace } from '../lib/place';
-import { cardSurface } from './ui';
+import { cardSurface, formatINR } from './ui';
 import { TopUpBadge } from './TopUpBadge';
 import { optionLabels } from './OptionBadges';
 import { HuntTag } from './HuntTag';
@@ -18,6 +18,7 @@ import { PromotedPill, promotedBorder } from './PromotedPill';
 import { WhyLine } from './SmartSearch';
 import { NowBadge } from './NowParts';
 import { isNowTask } from '../lib/nowTask';
+import { takeHomeLine } from '../lib/heldWords';
 
 const CATEGORY_ICON: Record<string, IconName> = {
   'Home Services': 'home',
@@ -55,17 +56,23 @@ export const WorkCard = memo(function WorkCard({
   saved,
   onOpen,
   onApply,
+  onAccept,
   onToggleSave,
   km,
   quoted,
   row = false,
   promoted,
+  commission,
 }: {
   task: TaskWithPoster;
+  /** The live commission rate (lib/useFees, read once by the list): the card says what the worker is paid. */
+  commission: number;
   index?: number;
   saved?: boolean;
   onOpen: () => void;
   onApply: () => void;
+  /** Find work: send an offer at the posted price in one tap (the list asks first). Apply is then the second choice. */
+  onAccept?: () => void;
   onToggleSave?: () => void;
   /** Distance from the worker's area, when the list is sorted by it. */
   km?: number;
@@ -132,15 +139,32 @@ export const WorkCard = memo(function WorkCard({
           : '';
   const poster = task.poster?.username ? '@' + task.poster.username : (task.poster?.display_name ?? 'someone');
   const meta = [place, 'by ' + poster, rating ? '★ ' + rating : '', presence.label].filter(Boolean).join(' · ');
+  const takeHome = takeHomeLine(task.benchmark_minor, commission, formatINR);
+
+  const accept = (radius: number) =>
+    onAccept ? (
+      <Pressy
+        onPress={onAccept}
+        label={`Accept ${rupees(task.benchmark_minor / 100)} for ${task.title}`}
+        style={{ backgroundColor: now ? t.colors.onNow : t.colors.btn, borderRadius: radius, height: 36, justifyContent: 'center', paddingHorizontal: 16 }}
+      >
+        <RNText style={tx('800', 13, now ? t.colors.nowDeep : t.colors.onBtn)}>Accept</RNText>
+      </Pressy>
+    ) : null;
+  // Beside Accept, Apply (your own price and words) is drawn as an outline.
+  const applyFill = onAccept
+    ? { borderWidth: 1.5, borderColor: now ? t.colors.onNow : t.colors.line }
+    : { backgroundColor: now ? t.colors.onNow : t.colors.btn };
+  const applyInk = onAccept ? (now ? t.colors.onNow : t.colors.accentDeep) : now ? t.colors.nowDeep : t.colors.onBtn;
 
   if (row) {
     const apply = (
       <Pressy
         onPress={huntOpen ? () => void lookThenOpen() : hunt ? onOpen : onApply}
         label={huntOpen ? `I’m looking for ${task.title}` : hunt ? `See ${task.title}` : quoted ? `Edit your offer for ${task.title}` : `Apply for ${task.title}`}
-        style={{ backgroundColor: now ? t.colors.onNow : t.colors.btn, borderRadius: 10, height: 36, justifyContent: 'center', paddingHorizontal: 18 }}
+        style={{ ...applyFill, borderRadius: 10, height: 36, justifyContent: 'center', paddingHorizontal: 18 }}
       >
-        <RNText style={tx('800', 13, now ? t.colors.nowDeep : t.colors.onBtn)}>{huntOpen ? 'I’m looking' : hunt ? 'See it' : quoted ? 'Edit offer' : 'Apply'}</RNText>
+        <RNText style={tx('800', 13, applyInk)}>{huntOpen ? 'I’m looking' : hunt ? 'See it' : quoted ? 'Edit offer' : 'Apply'}</RNText>
       </Pressy>
     );
     return (
@@ -182,6 +206,7 @@ export const WorkCard = memo(function WorkCard({
         </View>
         <View style={{ alignItems: 'flex-end', gap: 6 }}>
           <RNText style={tx('800', 20, cPrice, { fontVariant: ['tabular-nums'], letterSpacing: -0.3 })}>{rupees(task.benchmark_minor / 100)}</RNText>
+          {takeHome ? <RNText style={tx('600', 11.5, cSub, { fontVariant: ['tabular-nums'] })} numberOfLines={1}>{takeHome}</RNText> : null}
           {left && !hunt ? (
             <RNText style={tx('700', 12, now ? t.colors.onNowSoft : noDate ? t.colors.muted : left === 'overdue' ? t.colors.signalDeep : t.colors.goldInk)} numberOfLines={1}>
               {left}
@@ -198,12 +223,21 @@ export const WorkCard = memo(function WorkCard({
                 <Icon name="bookmark" size={16} color={now ? t.colors.onNow : saved ? t.colors.accentDeep : t.colors.muted} strokeWidth={saved ? 2.6 : 1.8} />
               </Pressable>
             ) : null}
+            {accept(10)}
             {apply}
           </View>
         </View>
       </Pressy>
     );
   }
+
+  const clock =
+    left && !hunt ? (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 1 }}>
+        <Icon name="clock" size={12} color={now ? t.colors.onNowSoft : noDate ? t.colors.muted : left === 'overdue' ? t.colors.signal : t.colors.gold} strokeWidth={2} />
+        <RNText style={tx('700', 11.5, now ? t.colors.onNowSoft : noDate ? t.colors.muted : left === 'overdue' ? t.colors.signal : t.colors.goldInk)} numberOfLines={1}>{left}</RNText>
+      </View>
+    ) : null;
 
   return (
     <FadeIn duration={360} delay={Math.min(index, 6) * 60} translateY={8} style={{ marginTop: 12 }}>
@@ -217,7 +251,7 @@ export const WorkCard = memo(function WorkCard({
             // Fixed height: every card in a row is the same height (design D21). On a desktop the
             // card is as tall as its content (title block fixed at 2 lines, one meta line), so the
             // meta line and the price row are never squeezed or clipped when the page is scaled.
-            ...(desktop ? { minHeight: 184 } : { height: 176 }),
+            ...(desktop ? { minHeight: 208 } : { height: 208 }),
             gap: 8,
             // An emergency task is a red card (docs/design/now-button/NowList.dc.html).
             borderColor: now ? t.colors.nowFill : t.colors.line,
@@ -255,21 +289,23 @@ export const WorkCard = memo(function WorkCard({
         </RNText>
         <WhyLine role="earn" why={task.match_why} />
         <View style={{ flex: 1 }} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        {takeHome ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <RNText style={tx('600', 11.5, cSub, { fontVariant: ['tabular-nums'], flexShrink: 1 })} numberOfLines={1}>{takeHome}</RNText>
+            {onAccept ? clock : null}
+          </View>
+        ) : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: onAccept ? 8 : 10 }}>
           <RNText style={tx('800', 20, cPrice, { fontVariant: ['tabular-nums'], letterSpacing: -0.3 })}>{rupees(task.benchmark_minor / 100)}</RNText>
-          {left && !hunt ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 1 }}>
-              <Icon name="clock" size={12} color={now ? t.colors.onNowSoft : noDate ? t.colors.muted : left === 'overdue' ? t.colors.signal : t.colors.gold} strokeWidth={2} />
-              <RNText style={tx('700', 11.5, now ? t.colors.onNowSoft : noDate ? t.colors.muted : left === 'overdue' ? t.colors.signal : t.colors.goldInk)} numberOfLines={1}>{left}</RNText>
-            </View>
-          ) : null}
+          {onAccept ? null : clock}
           <View style={{ flex: 1 }} />
+          {accept(999)}
           <Pressy
             onPress={huntOpen ? () => void lookThenOpen() : hunt ? onOpen : onApply}
             label={huntOpen ? `I’m looking for ${task.title}` : hunt ? `See ${task.title}` : quoted ? `Edit your offer for ${task.title}` : `Apply for ${task.title}`}
-            style={{ backgroundColor: now ? t.colors.onNow : t.colors.btn, borderRadius: 999, height: 36, justifyContent: 'center', paddingHorizontal: 16 }}
+            style={{ ...applyFill, borderRadius: 999, height: 36, justifyContent: 'center', paddingHorizontal: onAccept ? 14 : 16 }}
           >
-            <RNText style={tx('800', 13, now ? t.colors.nowDeep : t.colors.onBtn)}>{huntOpen ? 'I’m looking' : hunt ? 'See it' : quoted ? 'Edit offer' : 'Apply'}</RNText>
+            <RNText style={tx('800', 13, applyInk)}>{huntOpen ? 'I’m looking' : hunt ? 'See it' : quoted ? 'Edit offer' : 'Apply'}</RNText>
           </Pressy>
         </View>
       </Pressy>

@@ -18,6 +18,7 @@ import {
   statusBadge,
   whereLine,
   workerButton,
+  workerHomeNeeds,
   workerNeeds,
   workerNextStep,
   workerPill,
@@ -89,6 +90,27 @@ test('worker needs: start, finish, then one row for offers waiting', () => {
   assert.deepEqual(needs.map((n) => n.kind), ['start', 'finish', 'offers']);
   assert.equal(needs[1]!.hint, 'Due today 1 pm');
   assert.equal(needs[2]!.lead, '2 offers waiting for an answer');
+});
+
+test('review B9: Earn Home also lists the jobs waiting on the customer, with what they pay', () => {
+  const rows = [
+    { taskId: 'w', state: 'WORK DONE · WAITING FOR CUSTOMER', title: 'Sent job', act: 'active', meta: '' },
+    { taskId: 'r', state: 'WORK DONE · WAITING FOR CUSTOMER', title: 'Redo job', act: 'active', meta: '' },
+    { taskId: 'c', state: 'WAITING ON PAYMENT', title: 'Picked job', act: null, meta: '' },
+    { taskId: 'b', state: 'ACCEPTED · SWIPE TO START', title: 'Fix a fan', act: 'start', meta: '' },
+    { taskId: 'z', state: 'DONE · PAID', title: 'Old job', act: 'active', meta: '' },
+  ];
+  const needs = workerHomeNeeds(rows, {
+    dueOf: () => null,
+    statusOf: (id) => (id === 'r' ? 'REVISION_REQUESTED' : 'WORK_DONE'),
+    earnsOf: () => '₹90',
+    pendingOffers: 1,
+    now: NOW,
+  });
+  assert.deepEqual(needs.map((n) => n.kind), ['start', 'finish', 'accepted', 'waiting', 'offers']);
+  assert.equal(needs[1]!.lead, 'Changes asked');
+  assert.equal(needs[3]!.lead, 'Waiting for approval: ₹90');
+  assert.equal(workerHomeNeeds([], { dueOf: () => null, statusOf: () => null, earnsOf: () => '', pendingOffers: 0, now: NOW }).length, 0);
 });
 
 test('worker track, next step and button', () => {

@@ -53,7 +53,8 @@ import { useLayout } from '../lib/layout';
 import { TwoPane } from '../components/TwoPane';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
 import { useFees } from '../lib/useFees';
-import { pctWords } from '../lib/heldWords';
+import { takeHomeLine } from '../lib/heldWords';
+import { offerSentWords } from '../lib/offerWords';
 
 /**
  * Task detail — pixel parity with docs/design/_design_markup.html lines
@@ -450,7 +451,8 @@ function TaskDetailBody() {
       const lines = [...(withProposal ? [maskContacts(proposal.trim()).text] : []), ...timed.lines];
       setBusy(true);
       try {
-        await placeBid({
+        const bid = await placeBid({
+          mayHire: Boolean(live?.auto) && quote <= detail.amountMinor,
           taskId: realId,
           workerId: userId,
           priceMinor: quote,
@@ -459,7 +461,7 @@ function TaskDetailBody() {
           ...(timed.proposedDueAt ? { proposedDueAt: timed.proposedDueAt } : null),
         });
         noteMyOffer(userId, realId);
-        celebrate((countering ? 'Counteroffer sent · ' : 'Offer sent · ') + formatINR(quote));
+        celebrate(offerSentWords((countering ? 'Counteroffer sent · ' : 'Offer sent · ') + formatINR(quote), bid.autoHire));
         go('orders');
       } catch (e) {
         // placeBid already turns a policy refusal into a sentence. Whatever it
@@ -960,10 +962,12 @@ function TaskDetailBody() {
           </View>
           )}
 
-          {split && worker && realId && quote > 0 ? (
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: t.colors.accentSoft, borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12, marginTop: 14 }}>
-              <RNText style={tx('500', 12.5, t.colors.accentDeep)}>You earn after the {pctWords(fees.commission)} fee</RNText>
-              <RNText style={tx('800', 13, t.colors.accentDeep, { fontVariant: ['tabular-nums'] })}>{formatINR(Math.round(quote * (1 - fees.commission)))}</RNText>
+          {/* Take-home pay on every screen size, where the price is named (review I9, B10). */}
+          {worker && realId && !underMin ? (
+            <View style={{ backgroundColor: t.colors.accentSoft, borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12, marginTop: 14 }}>
+              <RNText accessibilityLiveRegion="polite" style={tx('700', 13, t.colors.accentDeep, { textAlign: 'center', fontVariant: ['tabular-nums'] })}>
+                {takeHomeLine(quote, fees.commission, formatINR)}
+              </RNText>
             </View>
           ) : null}
 

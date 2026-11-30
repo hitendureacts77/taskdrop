@@ -299,6 +299,8 @@ export function FiltersPanel({
   count,
   words,
   onApply,
+  onDraft,
+  pending,
 }: {
   initial: MapFilters;
   /** The Jobs layer: the job filters too. */
@@ -308,6 +310,10 @@ export function FiltersPanel({
   count: (f: MapFilters) => number;
   words: { one: string; many: string };
   onApply: (f: MapFilters) => void;
+  /** Each change before Show is pressed (the Search screen reads the jobs for the draft's distance). */
+  onDraft?: (f: MapFilters) => void;
+  /** Words for the button while there is no count to show. */
+  pending?: string | null;
 }) {
   const t = useTheme();
   const [f, setF] = useState(initial);
@@ -317,6 +323,11 @@ export function FiltersPanel({
   // The boxes may hold a ceiling under the floor while typing; it is put right on Show.
   const ready = { ...f, ...cleanPrice(f.minPay, f.maxPay) };
   const n = count(ready);
+  useEffect(() => {
+    onDraft?.({ ...f, ...cleanPrice(f.minPay, f.maxPay) });
+    // The caller's function is not a change to the draft.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [f]);
   const preset = PRICE_PRESETS.findIndex((p) => p.min === f.minPay && p.max === f.maxPay);
   return (
     <View style={{ gap: 18 }}>
@@ -375,11 +386,11 @@ export function FiltersPanel({
         </Pressy>
         <Pressy
           onPress={() => onApply(ready)}
-          label={`Show ${n} ${n === 1 ? words.one : words.many}`}
+          label={pending ?? `Show ${n} ${n === 1 ? words.one : words.many}`}
           style={{ flex: 1, height: 48, borderRadius: 16, backgroundColor: t.colors.btn, alignItems: 'center', justifyContent: 'center' }}
         >
           <RNText style={tx('800', 15, t.colors.onBtn)}>
-            {n === 0 ? `No ${words.many} yet · Show anyway` : `Show ${n} ${n === 1 ? words.one : words.many}`}
+            {pending ?? (n === 0 ? `No ${words.many} yet · Show anyway` : `Show ${n} ${n === 1 ? words.one : words.many}`)}
           </RNText>
         </Pressy>
       </View>

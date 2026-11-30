@@ -14,7 +14,16 @@ import { useTheme, ring } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { useMode } from '../providers/ModeProvider';
 import { useActions } from '../providers/AppStateProvider';
-import { searchTasks, kindFor } from '../data/api';
+import { attachPosters, searchTasks, searchTasksWithPosters, kindFor, type TaskWithPoster } from '../data/api';
+import { remoteTasks } from '../data/extras';
+import { FiltersPanel } from '../components/MapFilterParts';
+import { setJobFilters, useJobFilters } from '../lib/jobFiltersStore';
+import { filterList, type MapFilters } from '../lib/mapFilters';
+import { REMOTE_LIMIT, findWorkSearches, joinFindWork } from '../lib/findWorkRead';
+import { useMyArea } from '../lib/useMyArea';
+import { useLivePlace } from '../lib/useLivePlace';
+import { pickedPlaceName, roughPlace } from '../lib/place';
+import { reportError } from '../lib/errors';
 import { LooksLikeYouMean } from '../components/SmartSearch';
 import { useRecentSearches, useTypingSuggestions } from '../lib/useSmartSearch';
 import { resolveCurrentPlace, locationPermission } from '../lib/location';
@@ -30,6 +39,9 @@ import { LocationSheet } from '../components/LocationSheet';
  * 140-203 (search field, location row, radius/budget toggles + reveals,
  * pillar chips, saved searches, "Show N tasks" CTA). Data/handlers mirror
  * docs/design/_design_source.jsx renderVals() lines 290-312.
+ *
+ * Earn (review B8) searches jobs, so it uses Find work's one filter set (lib/jobFiltersStore) and opens the
+ * Find work list, with no category (owner, 11 Nov); the controls drawn from here down are the Hire side's.
  */
 
 // Must match the pillar names in CreateScreen.tsx exactly — see the note there.
@@ -141,12 +153,201 @@ function ToggleSwitch({ value, onChange }: { value: boolean; onChange: (v: boole
   );
 }
 
+function QueryBox({
+  value,
+  onChange,
+  onFocusChange,
+  onSubmit,
+  placeholder,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onFocusChange: (f: boolean) => void;
+  onSubmit?: () => void;
+  placeholder: string;
+}) {
+  const t = useTheme();
+  return (
+    <View {...ring}
+      style={{
+        marginTop: 15,
+        backgroundColor: t.colors.surface2,
+        borderRadius: 12,
+        paddingVertical: 13,
+        paddingHorizontal: 15,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 11,
+      }}
+    >
+      <Icon name="search" size={17} color={t.colors.muted} strokeWidth={1.8} />
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        onFocus={() => onFocusChange(true)}
+        onBlur={() => onFocusChange(false)}
+        onSubmitEditing={onSubmit}
+        returnKeyType="search"
+        placeholder={placeholder}
+        accessibilityLabel={placeholder}
+        placeholderTextColor={t.colors.muted}
+        style={{ flex: 1, fontFamily: fontFamilyFor('400'), fontSize: 14, color: t.colors.ink, padding: 0 }}
+        autoFocus
+      />
+    </View>
+  );
+}
+
+/** True while the box has the cursor; a tap on a suggestion blurs it first, so the list goes a moment later. */
+function useBoxFocus() {
+  const [focused, setFocused] = useState(false);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onFocusChange = (f: boolean) => {
+    if (blurTimer.current) clearTimeout(blurTimer.current);
+    if (f) setFocused(true);
+    else blurTimer.current = setTimeout(() => setFocused(false), 200);
+  };
+  return { focused, onFocusChange };
+}
+
 export function SearchScreen() {
+  const { mode } = useMode();
+  return mode === 'worker' ? <EarnSearch /> : <HireSearch />;
+}
+
+/**
+ * Searching for work (review B8): the words, Find work's own filters around Find work's own place, and a count
+ * from the same reads. Show opens the Find work list with them.
+ */
+function EarnSearch() {
   const t = useTheme();
   const { go } = useNav();
-  const { mode } = useMode();
+  const filters = useJobFilters();
+  const { area, choose } = useMyArea();
+  const { live } = useLivePlace(true);
+  // A place looked around from here; it never changes your own area.
+  const [picked, setPicked] = useState<{ lat: number; lng: number; label: string } | null>(null);
+  const [picking, setPicking] = useState(false);
+  const at = picked ?? live ?? area;
+  const label = picked
+    ? picked.label
+    : live
+      ? (roughPlace(live.label) ?? 'Your location')
+      : ((area ? pickedPlaceName(area.label) : null) ?? 'Choose your area');
+
+  const [query, setQuery] = useState('');
+  // The filters as they stand in the panel, before Show.
+  const draft = useRef<MapFilters>(filters);
+  const [km, setKm] = useState(filters.km);
+  const [rows, setRows] = useState<TaskWithPoster[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  const atLat = at?.lat;
+  const atLng = at?.lng;
+  useEffect(() => {
+    let alive = true;
+    setRows(null);
+    setFailed(false);
+    const id = setTimeout(() => {
+      const words = query.trim();
+      const { near, wide } = findWorkSearches(atLat != null && atLng != null ? { lat: atLat, lng: atLng } : null, km, words);
+      Promise.all([
+        near ? searchTasksWithPosters(near) : null,
+        near && !words ? remoteTasks(REMOTE_LIMIT).then(attachPosters) : searchTasksWithPosters(wide),
+      ])
+        .then(([n, w]) => alive && setRows(joinFindWork(n, w)))
+        .catch((e) => {
+          if (!alive) return;
+          reportError(e, 'search.count');
+          setFailed(true);
+        });
+    }, 300);
+    return () => {
+      alive = false;
+      clearTimeout(id);
+    };
+  }, [query, km, atLat, atLng]);
+
+  const role = 'earn';
+  const { focused, onFocusChange } = useBoxFocus();
+  const { recent, remember } = useRecentSearches(role);
+  const nearArg = atLat != null && atLng != null ? { lat: atLat, lng: atLng, radiusKm: km } : null;
+  const typing = useTypingSuggestions(query, focused && query.trim().length >= 2, role, nearArg);
+
+  const show = (f: MapFilters, word: string = query) => {
+    const q = word.trim();
+    if (q) remember(q);
+    setJobFilters(f);
+    go('explore', {
+      q,
+      keepFilters: Date.now(),
+      lookLat: picked?.lat,
+      lookLng: picked?.lng,
+      lookLabel: picked?.label,
+    });
+  };
+
+  const count = (f: MapFilters) => (rows ? filterList(rows, at, f).length : 0);
+
+  return (
+    <Screen scroll padded={false}>
+      <FadeIn duration={260} style={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: 24 }}>
+        <RNText style={tx('800', 24, t.colors.ink, { letterSpacing: -0.72 })}>Search</RNText>
+        <QueryBox
+          value={query}
+          onChange={setQuery}
+          onFocusChange={onFocusChange}
+          onSubmit={() => show(draft.current)}
+          placeholder="Find work: data entry, logo, tutoring…"
+        />
+        {focused && query.trim().length >= 2 ? (
+          <LooksLikeYouMean
+            role={role}
+            suggestions={typing}
+            hasArea={nearArg !== null}
+            recent={recent}
+            onPick={(word) => {
+              setQuery(word);
+              show(draft.current, word);
+            }}
+          />
+        ) : null}
+
+        <View style={{ height: 22 }} />
+        <FiltersPanel
+          initial={filters}
+          jobs
+          place={{ label, mine: !picked, onChange: () => setPicking(true), onUseMine: () => setPicked(null) }}
+          count={count}
+          words={{ one: 'job', many: 'jobs' }}
+          pending={failed ? 'Show jobs' : rows === null ? 'Searching…' : null}
+          onDraft={(f) => {
+            draft.current = f;
+            setKm(f.km);
+          }}
+          onApply={show}
+        />
+      </FadeIn>
+      <LocationSheet
+        visible={picking}
+        askForDetails={false}
+        onCancel={() => setPicking(false)}
+        onPick={(p) => {
+          setPicking(false);
+          // With an area of your own this only looks around; without one, it becomes your area (as on Find work).
+          if (!area) return void choose(p);
+          if (p.lat != null && p.lng != null) setPicked({ lat: p.lat, lng: p.lng, label: p.area ?? p.label });
+        }}
+      />
+    </Screen>
+  );
+}
+
+/** Searching for helpers and their services (Hire). */
+function HireSearch() {
+  const t = useTheme();
+  const { go } = useNav();
   const { flash } = useActions();
-  const worker = mode === 'worker';
 
   const [query, setQuery] = useState('');
   const [radiusOn, setRadiusOn] = useState(true);
@@ -196,7 +397,7 @@ export function SearchScreen() {
     setCount(null);
     setCountFailed(false);
     const id = setTimeout(() => {
-      searchTasks({ ...filters, kind: kindFor(mode === 'worker' ? 'worker' : 'poster'), limit: SEARCH_COUNT_LIMIT })
+      searchTasks({ ...filters, kind: kindFor('poster'), limit: SEARCH_COUNT_LIMIT })
         .then((rows) => alive && setCount(rows.length))
         .catch(() => alive && setCountFailed(true));
     }, 250);
@@ -206,7 +407,7 @@ export function SearchScreen() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, pillar, budgetOn, radiusOn, radiusKm, placeAt?.lat, placeAt?.lng, mode]);
+  }, [query, pillar, budgetOn, radiusOn, radiusKm, placeAt?.lat, placeAt?.lng]);
 
   const useMyLocation = async () => {
     if (locating) return;
@@ -237,14 +438,8 @@ export function SearchScreen() {
 
   // Smart search: "looks like you mean" and the last five searches while the box has the cursor. A tap on a
   // suggestion blurs the box first, so the list goes away a moment later.
-  const role = mode === 'worker' ? 'earn' : 'hire';
-  const [focused, setFocused] = useState(false);
-  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const onFocusChange = (f: boolean) => {
-    if (blurTimer.current) clearTimeout(blurTimer.current);
-    if (f) setFocused(true);
-    else blurTimer.current = setTimeout(() => setFocused(false), 200);
-  };
+  const role = 'hire';
+  const { focused, onFocusChange } = useBoxFocus();
   const { recent, remember } = useRecentSearches(role);
   const typing = useTypingSuggestions(query, focused && query.trim().length >= 2, role, near);
 
@@ -286,30 +481,7 @@ export function SearchScreen() {
       <FadeIn duration={260} style={{ paddingHorizontal: 20, paddingTop: 6 }}>
         <RNText style={tx('800', 24, t.colors.ink, { letterSpacing: -0.72 })}>Search</RNText>
 
-        <View {...ring}
-          style={{
-            marginTop: 15,
-            backgroundColor: t.colors.surface2,
-            borderRadius: 12,
-            paddingVertical: 13,
-            paddingHorizontal: 15,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 11,
-          }}
-        >
-          <Icon name="search" size={17} color={t.colors.muted} strokeWidth={1.8} />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            onFocus={() => onFocusChange(true)}
-            onBlur={() => onFocusChange(false)}
-            placeholder={worker ? 'Find a task or a service' : 'Find a worker or a service'}
-            placeholderTextColor={t.colors.muted}
-            style={{ flex: 1, fontFamily: fontFamilyFor('400'), fontSize: 14, color: t.colors.ink, padding: 0 }}
-            autoFocus
-          />
-        </View>
+        <QueryBox value={query} onChange={setQuery} onFocusChange={onFocusChange} placeholder="Find a worker or a service" />
 
         {focused && query.trim().length >= 2 ? (
           <LooksLikeYouMean
@@ -360,7 +532,7 @@ export function SearchScreen() {
         </View>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 22 }}>
-          <RNText style={tx('400', 11, t.colors.muted, { flex: 1, letterSpacing: 1.54 })}>{worker ? 'FIND WORK IN THE RADIUS' : 'FIND THE WORKER IN THE RADIUS'}</RNText>
+          <RNText style={tx('400', 11, t.colors.muted, { flex: 1, letterSpacing: 1.54 })}>FIND THE WORKER IN THE RADIUS</RNText>
           <ToggleSwitch value={radiusOn} onChange={setRadiusOn} />
         </View>
         {radiusOn && (

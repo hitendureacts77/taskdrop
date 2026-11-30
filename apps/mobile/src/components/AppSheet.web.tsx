@@ -11,7 +11,7 @@ import {
   shouldShowSheet,
   writeSheetShown,
 } from '../lib/appDownload';
-import { goTo, subscribeFirstAction } from '../lib/appPrompt';
+import { goTo, setAppSheetUp, subscribeFirstAction } from '../lib/appPrompt';
 import { BottomSheet } from './kit';
 import { Icon, type IconName } from './Icon';
 import { Drop } from './Ripples';
@@ -56,6 +56,8 @@ export function AppSheet() {
       if (timer) clearTimeout(timer);
     };
   }, []);
+
+  useEffect(() => setAppSheetUp(open), [open]);
 
   const close = () => setOpen(false);
   const download = () => {

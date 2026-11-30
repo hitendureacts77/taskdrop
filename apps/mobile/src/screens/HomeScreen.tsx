@@ -11,15 +11,13 @@ import { useTheme } from '../providers/ThemeProvider';
 import { useNav, useFocusTick } from '../providers/NavProvider';
 import { useMode } from '../providers/ModeProvider';
 import { useActions } from '../providers/AppStateProvider';
-import { searchTasks, searchTasksWithPosters, searchFallbacks, attachPosters, placeBid, kindFor, getProfile, type SearchFallbacks } from '../data/api';
+import { searchTasks, searchTasksWithPosters, searchFallbacks, attachPosters, kindFor, getProfile, type SearchFallbacks } from '../data/api';
 import { SearchEmpty, SearchLoading, SearchUnderstood, TypoNote, WhyLine } from '../components/SmartSearch';
 import { useSearchUnderstood } from '../lib/useSmartSearch';
 import { HOME_FEED_RADIUS_KM, nearThenRemote } from '../lib/homePlace';
 import { useAuth } from '../providers/AuthProvider';
-import { isNeedsAccount, needAccount } from '../lib/guest';
 import { isHunt } from '../lib/hunt';
-import { isDuplicateOfferError } from '../lib/offerState';
-import { noteMyOffer, useMyOffers } from '../lib/useMyOffers';
+import { useMyOffers } from '../lib/useMyOffers';
 import { moveGuestSaves } from '../lib/guestSaves';
 import { setSaved } from '../data/extras';
 import { type Theme } from '../theme';
@@ -40,6 +38,9 @@ import { PromotedPill, promotedBorder } from '../components/PromotedPill';
 import { pickPromotedItems, liftPromoted, auctionIds } from '../lib/promoted';
 import { usePromotedLive } from '../lib/usePromotedLive';
 import { Grid, LoadFailed, Shimmer } from '../components/kit';
+import { useQuickOffer } from '../components/useQuickOffer';
+import { useFees } from '../lib/useFees';
+import { takeHomeLine } from '../lib/heldWords';
 import { reportError } from '../lib/errors';
 import { useLayout } from '../lib/layout';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
@@ -84,6 +85,9 @@ export type FeedRow = {
   options?: string[];
   /** A City Hunt: finders send finds, not offers. */
   hunt?: boolean;
+  /** An auto-hire task, and one with a place (the safety card): what a one-tap Accept needs to know. */
+  auto?: boolean;
+  inPerson?: boolean;
   /** Smart search: why this result matched ("Same need: plumber, leak"); only on search results. */
   why?: string | null;
 };
@@ -108,6 +112,8 @@ type LiveTask = {
   media_path: string | null;
   media_seconds: number | null;
   hunt_until?: string | null;
+  assignment_mode?: string | null;
+  loc_lat?: number | null;
   match_why?: string | null;
   poster: {
     display_name: string;
@@ -162,6 +168,8 @@ function liveToFeedRow(task: LiveTask, worker: boolean): FeedRow {
     body: '',
     by: null,
     hunt: isHunt(task),
+    auto: task.assignment_mode === 'auto',
+    inPerson: task.loc_lat != null,
   };
 }
 
@@ -248,6 +256,7 @@ const FeedCard = memo(function FeedCard({
   onAccept,
   quoted,
   mediaUrl,
+  takeHome,
   t,
 }: {
   row: FeedRow;
@@ -260,6 +269,8 @@ const FeedCard = memo(function FeedCard({
   quoted?: boolean;
   /** Signed once for the whole page, not once per card. */
   mediaUrl?: string | null;
+  /** Earn only: "You get ₹X after the N% fee" (review B10). */
+  takeHome?: string | null;
   t: Theme;
 }) {
   const priceLabel = worker ? 'THEIR OFFER' : 'THEIR RATE';
@@ -388,6 +399,7 @@ const FeedCard = memo(function FeedCard({
           </Pressy>
           </View>
         </View>
+        {takeHome ? <RNText style={tx('600', 12, t.colors.accentDeep, { marginTop: 8, fontVariant: ['tabular-nums'] })}>{takeHome}</RNText> : null}
       </Pressy>
     </FadeIn>
   );
@@ -397,8 +409,8 @@ export function HomeScreen() {
   const t = useTheme();
   const { go, params } = useNav();
   const { mode } = useMode();
-  const { setOpenTask, celebrate, flash } = useActions();
-  const { userId, guest } = useAuth();
+  const { setOpenTask, flash } = useActions();
+  const { userId } = useAuth();
   const focusTick = useFocusTick();
   const worker = mode === 'worker';
   const { desktop } = useLayout();
@@ -654,11 +666,19 @@ export function HomeScreen() {
     go('taskDetail', { row });
   };
 
-  const [quoting, setQuoting] = useState<string | null>(null);
+  const { commission } = useFees();
+  const takeHomeOf = (row: FeedRow) => takeHomeLine(row.amountMinor, commission, formatINR);
   // Tasks this worker already sent an offer on: their card says Edit your offer.
   const offers = useMyOffers(userId, feed.map((row) => row.id), worker);
+  // A one-tap Accept asks before the offer goes out, and the feed stays where it is (review B3).
+  const quick = useQuickOffer({
+    onDuplicate: (id) => {
+      const row = feed.find((r) => r.id === id);
+      if (row) openRow(row);
+    },
+  });
 
-  const onAccept = async (row: FeedRow) => {
+  const onAccept = (row: FeedRow) => {
     if (!worker) return openRow(row);
     // A Hunt takes finds, not offers; the task page has the finder panel.
     if (row.hunt) return openRow(row);
@@ -667,34 +687,7 @@ export function HomeScreen() {
     if (!/^[0-9a-f-]{36}$/i.test(row.id)) {
       return flash('This is a sample card — open a real task to send an offer');
     }
-    if (guest) return needAccount('offer', () => void onAccept(row));
-    if (!userId) return flash('Sign in to send an offer');
-    if (quoting) return;
-
-    setQuoting(row.id);
-    try {
-      await placeBid({
-        taskId: row.id,
-        workerId: userId,
-        priceMinor: row.amountMinor,
-        timeLimitMinutes: 240,
-      });
-      noteMyOffer(userId, row.id);
-      celebrate('Offer sent at ' + formatINR(row.amountMinor));
-      go('orders');
-    } catch (e) {
-      if (isNeedsAccount(e)) return;
-      if (isDuplicateOfferError(e)) {
-        // One offer per task: the task page shows the sent offer with an edit button.
-        noteMyOffer(userId, row.id);
-        flash('You already sent an offer for this task. Opening it so you can edit it.');
-        openRow(row);
-        return;
-      }
-      flash(e instanceof Error ? e.message : 'Could not send that offer');
-    } finally {
-      setQuoting(null);
-    }
+    quick.accept({ id: row.id, title: row.title, priceMinor: row.amountMinor, auto: row.auto === true, inPerson: row.inPerson === true });
   };
 
   // Desktop: the search results keep the header's search bar, holding the words searched (the sections draw
@@ -836,6 +829,7 @@ export function HomeScreen() {
       </FadeIn>
     );
     return (
+      <>
       <ScreenList
         data={loading ? [] : feed}
         keyExtractor={(row) => row.id}
@@ -846,8 +840,9 @@ export function HomeScreen() {
             worker={worker}
             onOpen={() => openRow(item)}
             onCounter={() => openRow(item)}
-            onAccept={() => void onAccept(item)}
+            onAccept={() => onAccept(item)}
             quoted={offers.has(item.id)}
+            takeHome={worker ? takeHomeOf(item) : null}
             mediaUrl={item.mediaPath ? (mediaUrls[item.mediaPath] ?? null) : undefined}
             t={t}
           />
@@ -991,6 +986,7 @@ export function HomeScreen() {
                           {formatINR(row.amountMinor)}
                         </RNText>
                       </View>
+                      <RNText style={tx('600', 12, t.colors.onNowSoft, { marginTop: 6 })}>{takeHomeOf(row)}</RNText>
                     </Pressy>
                   </FadeIn>
                 ))}
@@ -1001,6 +997,8 @@ export function HomeScreen() {
         onRefresh={refresh}
         refreshing={refreshing}
       />
+      {quick.dialogs}
+      </>
     );
   }
 
