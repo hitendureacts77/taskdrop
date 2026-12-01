@@ -25,9 +25,11 @@ test('staging: every base header, the staging CSP without vercel.live, noindex',
   assert.match(csp(text), /sentry_key=599a574f/); // the staging Sentry project
 });
 
-test('production: its own CSP, no X-Robots-Tag', () => {
+test('production: its own CSP; noindex on the app screens only', () => {
   const text = renderHeadersFile(vercel, 'production');
-  assert.doesNotMatch(text, /X-Robots-Tag/);
+  const noindexed = text.split('\n\n').filter((b) => b.includes('X-Robots-Tag')).map((b) => b.split('\n')[0]);
+  assert.deepEqual(noindexed, APP_ROUTES);
+  assert.equal(headersFor(vercel, 'production').global['X-Robots-Tag'], undefined);
   assert.doesNotMatch(text, /vercel\.live|assets\.vercel\.com|pusher/);
   assert.match(csp(text), /sentry_key=c27bc327/); // the production Sentry project
   assert.equal((text.match(/Content-Security-Policy/g) ?? []).length, 1);

@@ -500,7 +500,7 @@ export function ConfirmDialog({
   const toneSoft = danger ? t.colors.signalSoft : t.colors.accentSoft;
 
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onCancel} statusBarTranslucent>
+    <Modal visible={visible} transparent animationType="none" onRequestClose={busy ? () => {} : onCancel} statusBarTranslucent>
       <Animated.View
         style={{ flex: 1, backgroundColor: 'rgba(8,10,12,0.5)', justifyContent: 'center', alignItems: 'center', padding: 28, opacity: pop }}
       >

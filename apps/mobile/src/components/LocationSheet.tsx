@@ -638,7 +638,7 @@ export function LocationSheet({
             ) : (
               <CrosshairIcon color={t.colors.accentDeep} />
             )}
-            <RNText style={tx('700', 13, blocked ? t.colors.signal : t.colors.accentDeep)}>
+            <RNText style={tx('700', 13, blocked ? t.colors.signalDeep : t.colors.accentDeep)}>
               {locating ? 'Locating…' : blocked ? 'Turn on location' : 'Use my location'}
             </RNText>
           </Pressable>

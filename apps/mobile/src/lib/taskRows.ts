@@ -54,11 +54,11 @@ export function toneDot(tone: Tone, colors: Theme['colors']): string {
 export function toneInk(tone: Tone, colors: Theme['colors']): string {
   switch (tone) {
     case 'gold':
-      return colors.gold;
+      return colors.goldInk;
     case 'signal':
       return colors.signalDeep;
     case 'blue':
-      return colors.blue;
+      return colors.blueDeep;
     case 'violet':
       return colors.purple;
     case 'accent':

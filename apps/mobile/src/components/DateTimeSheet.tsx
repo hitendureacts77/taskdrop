@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text as RNText, Pressable, ScrollView, Modal, Animated, Easing, type ScrollViewInstance } from 'react-native';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { useTheme } from '../providers/ThemeProvider';
+import { onHero } from '../theme';
 import { describeLeadTime, quickDeadlines } from '@taskdrop/rules';
 import { tx } from './primitives';
 import { useLayout } from '../lib/layout';
@@ -532,10 +533,10 @@ export function DateTimeSheet({
                     borderRadius: 12,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    backgroundColor: inPast ? t.colors.signal : t.colors.btn,
+                    backgroundColor: inPast ? t.colors.signalFill : t.colors.btn,
                   }}
                 >
-                  <ClockIcon color={t.colors.onAccent} />
+                  <ClockIcon color={inPast ? onHero.text : t.colors.onAccent} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <RNText style={tx('800', 15, inPast ? t.colors.signalDeep : t.colors.accentDeep)}>
