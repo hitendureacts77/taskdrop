@@ -5968,6 +5968,8 @@ Founder communities (Indie Hackers, Everything Marketplaces, Indian Startups Gro
 
 **Money for marketing:** ₹0 until something free works. Your only early costs are the trademark (S.5) and printing a few QR posters.
 
+**The ₹50k MRR plan (1 Dec, researched on the web):** [docs/marketing/MARKETING_50K_MRR_PLAN.md](marketing/MARKETING_50K_MRR_PLAN.md). ₹50,000 a month is a stretch target for launch month one (base case ₹15,000 to ₹25,000); $50,000 a month is not reachable in a first month (about 18,000 tasks a day). No revenue is possible before launch, so booking the CA (S.2) moves the first rupee most. Three wedges replace "ask for anything" at launch: Instagram and small sellers needing reels (remote, weekly), NRIs with parents in Hyderabad, and the IT corridor locally. It has a 30-day pre-launch calendar, a launch-month calendar (₹7k, ₹11k, ₹15k, ₹17k), about 70 active helpers recruited by hand, and three budgets (₹0, ₹25k, ₹1 lakh). **Waiting for your decisions** (its last section): target currency, launch areas (decision 38), a no-money concierge pilot, which new revenue lines to build (₹49 small-task minimum fee, ₹499 a month seller plan, NRI parent plan; all need your OK under the freeze), the founding-helper deal, and the ad budget.
+
 **Where this comes from:** the marketing links and groups you saved and Claude read on 29 Oct (the Ghosla interview, the silent-video method, Starter Story, Consumer Club, the "Marketing app ideas vibe" WhatsApp group, the "One-Person Marketing Team" Google Doc with the free marketing skills), plus the marketplace books in the learning list below. Spoken Instagram reels whose content was only behind "comment X for the link" could not be read.
 
 <details id="c-learn">
@@ -7129,6 +7131,8 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 ---
 
 ## Changelog
+
+- **2026-12-01 (₹50k MRR marketing plan · Done 1 Dec):** [x] web research in five parts (launch stories of other marketplaces, revenue and India prices, channel costs, customer groups, viral loops and Indian ad rules) turned into [docs/marketing/MARKETING_50K_MRR_PLAN.md](marketing/MARKETING_50K_MRR_PLAN.md), linked from the Marketing playbook. Plan only, nothing built. Waiting for your decisions listed at the end of that file.
 
 - **2026-12-01 (Five app bugs found by the browser tests, waiting for your OK to merge PR 702):** [ ] built, PR 702 into `redesigned-2.0` is open, not merged, because merging sends an app update to beta testers. **1.** "Sign out on this device" signed out every device; every plain "Sign out" now ends only that device. "Sign out of all devices" and a refused under-18 account still end all. **2.** Account → Sign-in methods ticked "Username and password" for any account with a username (224 staging accounts had no password); it now needs a password, and the sign-out question no longer names it without one. **3.** The Profile menu rows are now buttons for screen readers. **4.** The phone Hire wallet no longer breaks large amounts in the middle: the figures shrink to fit, and very large ones get a row each; the computer wallet cards shrink theirs too. **5.** The computer wallet says "Get paid is set up" once. The full check and the browser tests for accounts, promotions, wallets and the computer layout of Wallet and Profile pass against staging, with wallet pictures at 320, 390 and 1280 wide. Not checked on a phone.
 
