@@ -1,7 +1,8 @@
-/** Tests for the task link preview (api/_taskOg.mjs). Run: node --test scripts/task-og.test.mjs */
+/** Tests for the task and profile link previews (api/_taskOg.mjs). Run: node --test scripts/task-og.test.mjs */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { budgetText, handle, isTaskId, previewHtml, roughPlace, taskPreview } from '../api/_taskOg.mjs';
+import { budgetText, handle, isTaskId, LINK_BOTS, previewHtml, profileHtml, profilePreview, roughPlace, taskPreview } from '../api/_taskOg.mjs';
 import { roughPlace as appRough } from '../apps/mobile/src/lib/place.ts';
 
 const ID = '84d6a2b0-fb2e-483d-9911-0123456789ab';
@@ -64,4 +65,94 @@ test('handle: bad host is refused; missing index.html is a short-lived 502', asy
   assert.equal((await handle({ id: ID, host: 'taskdrop.in.evil.com' }, env, fakeFetch({ task: null }))).status, 404);
   const r = await handle({ id: ID, host: 'taskdrop.in' }, env, fakeFetch({ task: null, indexStatus: 404 }));
   assert.equal(r.status, 502);
+});
+
+// ---- profile links (/profile/<id>) ----
+
+const PERSON = {
+  id: ID,
+  display_name: ' Ravi  Kumar ',
+  username: 'ravi_k',
+  skills: ['Plumbing', 'Electrical', 'Painting', 'Carpentry'],
+  loc_label: 'Flat 4, Madhapur, Hyderabad',
+  worker_rating_avg: 4.84,
+  worker_rating_count: 12,
+  poster_rating_avg: null,
+  poster_rating_count: 0,
+  worker_onboarded_at: '2026-11-01T00:00:00Z',
+  // What a guest card never carries; if it ever did, the preview must still not use it.
+  phone: '+919999999999',
+  email: 'x@example.com',
+  bio: 'Call me on 99999 99999',
+  loc_lat: 17.44,
+  loc_lng: 78.39,
+};
+
+test('profile words: name, skills, rating, jobs done, rough area; never phone, email, bio or exact place', () => {
+  const p = profilePreview(PERSON, { jobsDone: 15 });
+  assert.equal(p.title, 'Ravi Kumar');
+  assert.equal(p.description, 'Works in Plumbing, Electrical, Painting and more · ★ 4.8 (12 reviews) · 15 jobs done · Madhapur, Hyderabad. Hire them on TaskDrop.');
+  for (const bad of ['9999', 'example.com', 'Call me', 'Flat 4', '17.44', '78.39']) assert.ok(!p.description.includes(bad), bad);
+  // A poster only: their poster rating, no skills, no "hire".
+  assert.equal(profilePreview({ display_name: 'Asha', poster_rating_avg: 5, poster_rating_count: 1 }).description, '★ 5.0 (1 review). On TaskDrop.');
+  assert.equal(profilePreview({ display_name: '', username: 'asha_1' }).title, '@asha_1');
+  assert.equal(profilePreview({ display_name: '', username: '<b>' }), null);
+  assert.equal(profilePreview(null), null);
+  assert.equal(profilePreview({ display_name: 'x'.repeat(200) }).title.length, 60);
+  assert.equal(profilePreview({ display_name: 'A', skills: ['Tutor'] }, null).description, 'Works in Tutor. Hire them on TaskDrop.');
+});
+
+test('profile page: escaped, profile og:url, noindex; unknown person or bad id leaves the page unchanged', () => {
+  const html = profileHtml(INDEX, { display_name: '"><img src=x onerror=alert(1)>', skills: ['<script>'] }, null, ID, 'https://taskdrop.in');
+  assert.ok(!html.includes('<img src=x') && !html.includes('<script>'));
+  assert.match(html, /<meta property="og:title" content="&quot;&gt;&lt;img src=x onerror=alert\(1\)&gt; · TaskDrop">/);
+  assert.match(html, new RegExp(`<meta property="og:url" content="https://taskdrop.in/profile/${ID}">`));
+  assert.match(html, /<meta name="robots" content="noindex">/);
+  assert.equal(profileHtml(INDEX, null, null, ID, 'https://taskdrop.in'), INDEX);
+  assert.equal(profileHtml(INDEX, PERSON, null, '../etc', 'https://taskdrop.in'), INDEX);
+});
+
+function profileFetch({ person = PERSON, stats = { jobsDone: 3 }, profileStatus = 200, statsThrows = false, seen = [] } = {}) {
+  return async (url, init) => {
+    seen.push(String(url));
+    if (String(url).endsWith('/index.html')) return new Response(INDEX);
+    if (String(url).endsWith('/reviews/publicProfileStats')) {
+      if (statsThrows) throw new Error('down');
+      return new Response(JSON.stringify({ ok: true, data: stats }));
+    }
+    assert.ok(String(url).endsWith('/profile/getProfile'));
+    assert.deepEqual(JSON.parse(init.body), { op: 'getProfile', args: { userId: ID } });
+    return new Response(JSON.stringify({ ok: true, data: person }), { status: profileStatus });
+  };
+}
+
+test('handle profile: found -> preview; unknown, failing read, bad id or bad host -> plain page or refusal', async () => {
+  const ok = await handle({ kind: 'profile', id: ID, host: 'taskdrop.in' }, env, profileFetch());
+  assert.equal(ok.status, 200);
+  assert.match(ok.body, /<title>Ravi Kumar · TaskDrop<\/title>/);
+  assert.match(ok.body, /3 jobs done/);
+  assert.match(ok.headers['cache-control'], /s-maxage=300/);
+  // The numbers failing still gives the card, without jobs done.
+  const noStats = await handle({ kind: 'profile', id: ID, host: 'taskdrop.in' }, env, profileFetch({ statsThrows: true }));
+  assert.match(noStats.body, /Ravi Kumar · TaskDrop/);
+  assert.doesNotMatch(noStats.body, /jobs? done/);
+  for (const f of [profileFetch({ person: null }), profileFetch({ profileStatus: 500 })]) {
+    const r = await handle({ kind: 'profile', id: ID, host: 'taskdrop.in' }, env, f);
+    assert.equal(r.body, INDEX);
+    assert.match(r.headers['cache-control'], /s-maxage=60/);
+  }
+  const seen = [];
+  assert.equal((await handle({ kind: 'profile', id: 'not-a-uuid', host: 'taskdrop.in' }, env, profileFetch({ seen }))).body, INDEX);
+  assert.ok(!seen.some((u) => u.includes('supabase')), 'a bad id is never read');
+  assert.equal((await handle({ kind: 'nope', id: ID, host: 'taskdrop.in' }, env, profileFetch())).body, INDEX);
+  assert.equal((await handle({ kind: 'profile', id: ID, host: 'evil.com' }, env, profileFetch())).status, 404);
+});
+
+test('vercel.json sends exactly the link-preview robots to both preview routes', () => {
+  const vercel = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  const routes = Object.fromEntries(vercel.rewrites.filter((r) => r.has).map((r) => [r.source, r]));
+  assert.equal(routes['/task/:id'].destination, '/api/task-og?id=:id');
+  assert.equal(routes['/profile/:id'].destination, '/api/profile-og?id=:id');
+  for (const r of Object.values(routes)) assert.equal(r.has[0].value, LINK_BOTS.source);
+  assert.ok(LINK_BOTS.test('WhatsApp/2.23') && !LINK_BOTS.test('Mozilla/5.0 Chrome/130'));
 });
