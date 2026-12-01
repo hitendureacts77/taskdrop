@@ -2,6 +2,7 @@
   "buildCommand": "node scripts/vercel-build.mjs",
   "regions": ["bom1"],
   "rewrites": [
+    { "source": "/task/:id", "destination": "/api/task-og?id=:id" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [
