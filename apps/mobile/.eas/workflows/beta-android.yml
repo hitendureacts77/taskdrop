@@ -134,14 +134,13 @@ jobs:
 #    message. Documented expression if needed: ${{ github.commit_message }}.
 # 5. Fingerprint policy: the update job needs nothing extra. BUT the cloud hash
 #    must be stable between the fingerprint job, the build job and the update
-#    job. app.config.js puts the GOOGLE_SERVICES_JSON value (a file PATH) into
-#    android.googleServicesFile and adds plugins only when it sees an Android
-#    build (EAS_BUILD_PLATFORM or "android" in argv). If the file path or the
-#    argv check differs between jobs, the hashes differ and EITHER every push
-#    builds a new APK (fingerprint job hash != build hash) OR OTAs reach no
-#    phone (update runtime != APK runtime). Check on the first two runs:
-#    run 1 builds; run 2 (JS-only) must MATCH and publish, and the update's
-#    runtime version on expo.dev must equal the new APK's runtime version.
+#    job. The build job sets EAS_BUILD_PLATFORM; the fingerprint job does not,
+#    and its read of the config has no "android" in argv. So app.config.js must
+#    not shape the config from either (it did until 1 Dec: every push built a
+#    new APK). It uses variables the jobs share, such as GOOGLE_SERVICES_JSON,
+#    and variant.test.cjs guards this. If hashes differ again, compare them with
+#    `eas fingerprint:compare <fingerprint job hash> <APK runtime version>`.
+#    The update's runtime version on expo.dev must equal the APK's.
 # 6. `if` is written on one line in every job (docs examples are one line).
 # 7. paths are written from the repo root (docs example `apps/mobile/**`).
 #    If no run appears after a qualifying push, this is the first suspect,
