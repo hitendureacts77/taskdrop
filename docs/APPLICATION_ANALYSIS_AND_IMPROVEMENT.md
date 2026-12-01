@@ -4,7 +4,7 @@ The one place that shows how far the whole-app review has got: what was analysed
 
 - **Report (all 179 findings with proof):** `docs/audit/FULL_APP_REVIEW_2026-11-30.md`
 - **Prompt (to run the review again):** `docs/FULL_APP_REVIEW_PROMPT.md`, start words "run the full app review"
-- **Last updated:** 30 November 2026
+- **Last updated:** 1 December 2026
 
 ## Where it stands
 
@@ -14,17 +14,28 @@ The one place that shows how far the whole-app review has got: what was analysed
 | Lines in the order of work | 8 |
 | Lines you have approved | 8 |
 | Lines built | 3 (lines 3, 5 and 7) |
-| Findings built | 25 (E6 except assigning) |
+| Findings built | 26 (E6 except assigning) |
 | Checks still to run | 5 |
 
-**Approved 30 Nov:** you approved the whole improvement list: all 8 lines, "Not yet in a line" and "Later". The first wave is being built: 25 findings are merged so far. A box is ticked only when its finding is merged.
+**Approved 30 Nov:** you approved the whole improvement list: all 8 lines, "Not yet in a line" and "Later". The first wave is being built: 26 findings are merged so far. A box is ticked only when its finding is merged.
 
-**Still open from the first wave:**
+**Still open:**
 
 - E6, assigning help requests to staff: needs a new field in the database.
-- I8 (Verified badge on other people's profiles): needs a database change.
 - The "Unique" post flag cannot be set in the new posting flow: waiting for your design choice (where it goes, and which flag wins, since a post has only one: urgent, unique or emergency).
 - Existing gap found while building, not fixed: City Hunt finds cannot be accepted under pay per task (the server refuses every accept, migration 227). The accept box now says so.
+- F3 (slow pay path): only the double read of the admin switches is fixed (PR 696). Not done: checking the sign-in token locally, running the standing and rate checks side by side with the other reads, and caching the Plan B settings. F3 is not complete.
+- G2, second idea: the admin money page still asks the server while its tab is hidden (admin app).
+- Open low risk (reviewer note, older than PR 691): deleting an account does not lock the person's unlocked offers (bids), so a hire made at the same moment can leave money held for a deleted helper.
+
+**Built, pull request open, not merged (no boxes ticked):**
+
+- PR 692, website front door: D2, D3, D4, D6, D8, D9, D11, D12, D14, D17, D20, I1, I3 (text in the repo only; the Play Console was not touched) and J4. J3 is not changed: waiting for your design choice. The browser tests (e2e) were not run.
+- PR 693, I8 (Verified badge for everyone): waiting for your choice of what "Verified" means (the PR uses "bank or UPI checked by the payment company") and your OK to send a beta update.
+- PR 695, G1 (one read rule for tasks): waiting for your OK, because it replaces read rules, against the "only add" rule (AGENTS.md rule 2).
+- PR 688, speed: phone test in progress.
+
+**Note:** a merge that touches the app folder (`apps/mobile`, `packages` or the root package files) publishes an update to beta testers by itself, so such merges wait for your OK.
 
 ## Progress log
 
@@ -35,6 +46,8 @@ The one place that shows how far the whole-app review has got: what was analysed
 - **30 Nov 2026: admin items merged (admin PR 102, PR 683).** 6 boxes ticked: E4, E5, E7, E14 (line 7 complete), E1 (Admin and Support roles only) and E6 (except assigning requests to staff). Migrations 270-272 are on staging. Not clicked through in a browser after the migrations; not released to the production admin.
 - **30 Nov 2026: helper pay clarity merged (PR 686).** 6 boxes ticked: I9, B10, B2, B3 (line 5 complete), B9 and B8. It also fixed a wrong "You're hired" message on auto-hire tasks. Checked on a local web build as a guest only: signed-in flows and the phone are not checked, and the Earn picture baselines of the browser tests (e2e) need re-recording.
 - **30 Nov 2026: speed work waiting for a phone test (PR 688).** Built and code-reviewed, not merged: it is held until it has been tested on a phone. No boxes ticked.
+- **1 Dec 2026: server fixes merged (PRs 691, 694, 696).** 1 box ticked: G2 (PR 694, migration 273). PR 691 (migration 268): an account cannot be deleted while pay-per-task money for it is held or moving; the report has no numbered finding for this, so no box. PR 696: the part of F3 where the pay path read the admin switches twice; F3 is not complete. The staging deploys succeeded and migrations 268 and 273 are applied on staging.
+- **1 Dec 2026: more built, not merged.** PRs 692, 693 and 695 are open; PR 688 is in a phone test. No boxes ticked.
 
 ## What was analysed
 
@@ -90,7 +103,7 @@ Tick a box when the line is merged, and add `· Done <date> (PR n)`. Mark a line
 - [ ] C10: Home card memo defeated by inline functions
 - [ ] C13: two screens redraw fully every second
 - [ ] G4: cache `app-config` and call it once per start
-- [ ] G2: admin money check re-reads the ledger about 190 times per call
+- [x] G2: admin money check re-reads the ledger about 190 times per call · Done 1 Dec (PR 694). The page still asking while its tab is hidden (admin app) is not done
 
 ### Line 5: helper pay clarity (about one day) · Approved 30 Nov
 
