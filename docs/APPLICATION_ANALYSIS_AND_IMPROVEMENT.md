@@ -21,8 +21,8 @@ The one place that shows how far the whole-app review has got: what was analysed
 
 **Still open:**
 
-- **Beta updates:** each of the 4 beta runs on 1 Dec built a new beta app (APK) and published nothing over the air, because the fingerprint job's hash differs from the built app's runtime version. A fix is being worked on. Until then testers need to install an APK.
-- **Browser tests on `redesigned-2.0` are red since PR 692 merged** (last green run: the PR 690 merge; also red on the merges of PRs 699 and 702). 48 failures, all in `e2e/sizes.spec.ts`: the off-screen "Skip to main content" button added by PR 692 counts as outside the window. This also blocks the release gate (H2). A fix is being worked on.
+- **Testers, once:** install the newest 1 Dec beta APK, unless they already have one of that day's; after that, open the app, close it fully and reopen to get updates. The APK is EAS build `b7128057-bec3-4064-b09d-e4bc37fdf217` (the link expires 15 Dec). Beta updates over the air publish again (PR 708, see the note below); nobody has checked on a phone that an update arrives.
+- **Browser tests on `redesigned-2.0`: no run has passed since PR 692 merged** (last green run: the PR 690 merge). PR 707 (merged 1 Dec) fixes the off-screen "Skip to main content" button behind the 48 failures in `e2e/sizes.spec.ts`; its pull request reports 67 of 67 size tests passing on a local web build. The "End-to-end (test project)" run on its merge (`102f0dc7`) was still waiting to start at 18:40 India time on 1 Dec, so the release gate (H2) stays blocked until a run passes. The latest finished run (the PR 700 merge, without PR 707) failed 49 tests: 48 in `e2e/sizes.spec.ts` and one in `e2e/planB.spec.ts` ("cancel before the work starts: full refund", stopped at checkout with "Hire someone first, then pay for the task"). That one did not fail in the runs on the PR 701 and PR 702 merges and has not been looked into.
 - PR 699: remove the retired `push-notification` function about a day after the background-job (Inngest) sync of 1 Dec.
 - F9 and F10, only partly done (PR 700: a repeated search is reused for 30 seconds, and OpenStreetMap place answers are kept for a day). Left unbuilt: caching Google place answers (Google's terms do not allow it; the recommendation is to keep to the terms), checking the sign-in token locally (`getClaims`), merging the two quota calls, and `search_posts` returning the task rows.
 - J3, the floating drop button overlaps content mid-scroll: waiting for your design choice.
@@ -50,7 +50,7 @@ Before merging: migrations 269 (PR 693) and 274 (PR 695) are older than newer on
 - The Hire wallet on a phone (390 px) broke large amounts in the middle of the number.
 - The desktop wallet showed "Get paid is set up" twice.
 
-**Note:** a merge that touches the app folder (`apps/mobile`, `packages` or the root package files) starts the beta run by itself. You approved this on 1 Dec. On 1 Dec the runs for the merges of PRs 690, 692, 703 and 702 all ended "SUCCESS"; in each, "Build beta APK" succeeded and "Publish OTA to beta" was skipped.
+**Note:** a merge that touches the app folder (`apps/mobile`, `packages` or the root package files) starts the beta run by itself. You approved this on 1 Dec. On 1 Dec the runs for the merges of PRs 690, 692, 703 and 702 all ended "SUCCESS"; in each, "Build beta APK" succeeded and "Publish OTA to beta" was skipped, because the fingerprint job's hash differed from the built app's runtime version. **Fixed by PR 708:** in the run for its merge (`db578c7c`), "Build beta APK" was skipped and "Publish OTA to beta" succeeded (published 18:37 India time, update group `b422a642-f139-4200-b3e2-056c8cfd36bf`, Android, runtime `a33c42dee25597beb936c1c1aad6ac76c27dfddb`, the same as the 1 Dec APKs). That update was built before PR 707 merged. The run for the PR 707 merge was cancelled when a newer merge's run started; the run for the PR 710 merge, which includes it, was still in progress at 18:40.
 
 **Website:** Vercel hit its build rate limit on 1 Dec, so `taskdrop.in` may lag behind `redesigned-2.0`.
 
@@ -73,6 +73,7 @@ Before merging: migrations 269 (PR 693) and 274 (PR 695) are older than newer on
 - **1 Dec 2026: five app bugs fixed (PR 702).** Not report findings, so no box. Not checked on a phone.
 - **1 Dec 2026: search and admin totals merged (PRs 700, 701, admin PR 106).** 1 box ticked, covering E2 and E10 (migrations 276 and 277). F9 and F10 are only partly done, so not ticked. Reviewed and the GitHub checks passed; merged, staging deploy not yet confirmed.
 - **1 Dec 2026: checks after the merges.** The staging deploys for the PR 699 and PR 702 merges succeeded, CI is green and the two-person test passed on the PR 699 merge. The browser tests are red on both. All 4 beta runs built a new beta app; none published over the air. Fixes for both are being worked on.
+- **1 Dec 2026: beta updates and the size-test fix merged (PRs 708, 707).** Not report findings, so no box. The beta run for the PR 708 merge published an update over the air to the `beta` channel (runtime `a33c42de...`); not checked on a phone. The staging deploys for the PR 700 and PR 707 merges succeeded. The browser tests have not passed yet: the PR 700 merge run failed (49 tests), and the PR 707 merge run was still waiting.
 
 ## What was analysed
 
