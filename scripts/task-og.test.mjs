@@ -60,6 +60,8 @@ test('handle: task found -> preview; not found, failing read or no keys -> plain
 
 test('handle: bad host is refused; missing index.html is a short-lived 502', async () => {
   assert.equal((await handle({ id: ID, host: 'evil.com/x' }, env, fakeFetch({ task: null }))).status, 404);
+  assert.equal((await handle({ id: ID, host: 'evil.com' }, env, fakeFetch({ task: null }))).status, 404);
+  assert.equal((await handle({ id: ID, host: 'taskdrop.in.evil.com' }, env, fakeFetch({ task: null }))).status, 404);
   const r = await handle({ id: ID, host: 'taskdrop.in' }, env, fakeFetch({ task: null, indexStatus: 404 }));
   assert.equal(r.status, 502);
 });

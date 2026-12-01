@@ -79,7 +79,9 @@ export async function readTask(taskId, { fetchImpl = fetch, supabaseUrl, anonKey
   }
 }
 
-const HOST = /^[a-z0-9.-]+(:\d+)?$/i;
+// Only our own addresses: the page is fetched from this host, so an unknown host would be a server-side fetch to
+// somewhere else. taskdrop.in, www, the Vercel project addresses, and localhost for tests.
+const HOST = /^(?:(?:www\.)?taskdrop\.in|taskdrop[a-z0-9-]*\.vercel\.app|localhost(?::\d+)?|127\.0\.0\.1(?::\d+)?)$/i;
 
 /**
  * Answer one request: { status, headers, body }. `host` and `proto` say where this deployment is served, so the
