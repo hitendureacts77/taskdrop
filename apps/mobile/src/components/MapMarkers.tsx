@@ -475,7 +475,7 @@ function PricePinImpl({
           lift,
         ]}
       >
-        {now ? <Icon name="bolt" size={13} color={fg} /> : icon ? <ServiceDot icon={icon} size={24} /> : best ? <Icon name="trending" size={13} color={fg} /> : null}
+        {now ? <Icon name="siren" size={14} color={fg} /> : icon ? <ServiceDot icon={icon} size={24} /> : best ? <Icon name="trending" size={13} color={fg} /> : null}
         <RNText style={tx('800', 15, fg, { fontVariant: ['tabular-nums'], letterSpacing: -0.2 })}>{price}</RNText>
       </View>
       <Pointer color={bg} />
@@ -548,7 +548,7 @@ function NowPinImpl({ price, on, place, hidePlace = false }: { price: string; on
           lift,
         ]}
       >
-        <Icon name="bolt" size={15} color={t.colors.onNow} />
+        <Icon name="siren" size={16} color={t.colors.onNow} />
         <RNText style={tx('800', 18, t.colors.onNow, { fontVariant: ['tabular-nums'], letterSpacing: -0.3 })}>{price}</RNText>
       </View>
       <Pointer color={t.colors.nowFill} />

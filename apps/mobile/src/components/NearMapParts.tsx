@@ -193,7 +193,7 @@ export function JobRow({ job: j, on, onPress }: { job: MapJob; on: boolean; onPr
       {/* The Earn list keeps the Earn blue for every job, remote ones too (owner rule: never the Hire jade here). */}
       {now ? (
         <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: t.colors.onNow, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="bolt" size={20} color={t.colors.nowDeep} />
+          <Icon name="siren" size={22} color={t.colors.nowDeep} />
         </View>
       ) : (
         <IconTile name={j.remote ? 'home' : taskIcon(j)} tone="jobs" />

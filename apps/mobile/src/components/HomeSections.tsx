@@ -326,7 +326,6 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
               <Icon name="chevronRight" size={15} color={t.colors.onBtn} strokeWidth={2.4} />
             </View>
           </Pressable>
-          {/* Pick a day first (A6): the composer opens with that day already chosen. */}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 12 }}>
             {/* The Emergency control (docs/design/now-button): a small red pill, first in the row. Opens the Emergency sheet. */}
             <Pressable
@@ -348,27 +347,9 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
                 transform: [{ scale: pressed ? 0.96 : 1 }],
               })}
             >
-              <Icon name="bolt" size={13} color={t.colors.onNow} />
+              <Icon name="siren" size={14} color={t.colors.onNow} />
               <RNText style={tx('800', 12.5, t.colors.onNow)}>Emergency</RNText>
             </Pressable>
-            {DAY_CHIPS.map((d) => (
-              <Pressable
-                key={d.key}
-                onPress={() => go('aiPost', { when: d.key })}
-                accessibilityRole="button"
-                accessibilityLabel={`New task for ${d.label.toLowerCase()}`}
-                style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
-                  height: 32,
-                  borderRadius: 999,
-                  justifyContent: 'center',
-                  backgroundColor: hovered ? onHero.chipHover : onHero.chip,
-                  paddingHorizontal: 10,
-                  transform: [{ scale: pressed ? 0.96 : 1 }],
-                })}
-              >
-                <RNText style={tx('700', 12.5, onHero.text)}>{d.label}</RNText>
-              </Pressable>
-            ))}
           </View>
           {/* Decision 3: "Why hiring here is safer" is one line; the same words open in a sheet. */}
           <TrustLine worker={false} onPress={() => setSafeOpen(true)} />
@@ -1338,13 +1319,6 @@ function HowButton({ onPress, size = 32 }: { onPress: () => void; size?: number 
     </Pressy>
   );
 }
-
-/** The day chips under the ask box; the keys are the composer's own When choices ("Right now" stays in the composer). */
-const DAY_CHIPS: { key: string; label: string }[] = [
-  { key: 'today', label: 'Today' },
-  { key: '2days', label: 'In 2 days' },
-  { key: 'week', label: 'This week' },
-];
 
 /**
  * "Only on TaskDrop" (plan D22, H1): what other apps do not do, as big icons. Every one of them already exists.
