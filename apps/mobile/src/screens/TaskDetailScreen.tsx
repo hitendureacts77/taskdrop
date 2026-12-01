@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { NowBadge } from '../components/NowParts';
 import { isNowTask } from '../lib/nowTask';
-import { Badge, BackButton, EmptyState, IconButton, TopBar, systemHeader, timeAgo, timeLeft } from '../components/kit';
+import { Badge, BackButton, EmptyState, IconButton, LoadFailed, TopBar, systemHeader, timeAgo, timeLeft } from '../components/kit';
 import { ReportSheet } from '../components/ReportSheet';
 import { TaskQuestions } from '../components/TaskQuestions';
 import { Icon } from '../components/Icon';
@@ -32,7 +32,7 @@ import { PRICE_LIMITS, distanceKm, formatDistance } from '@taskdrop/rules';
 import { priceNote } from '../lib/limits';
 import { ShareSheet, useShare } from '../components/ShareSheet';
 import { taskUrl } from '../lib/links';
-import { TASK_UNAVAILABLE } from '../lib/taskLink';
+import { TASK_LOAD_FAILED, TASK_UNAVAILABLE, readTaskLink } from '../lib/taskLink';
 import { type Theme } from '../theme';
 import type { FeedRow } from './HomeScreen';
 import { FadeIn, tx } from '../components/primitives';
@@ -152,8 +152,33 @@ function TaskUnavailable() {
   );
 }
 
+/**
+ * A shared link whose read failed (no connection, a blocked request, a server error): the task may be live, so it says
+ * it could not load and offers Try again, which reads it again and opens it (or "not available") on this same step.
+ */
+function TaskLoadFailed() {
+  const { params, back, replace } = useNav();
+  const [busy, setBusy] = useState(false);
+  const taskId = typeof params.taskId === 'string' ? params.taskId : null;
+  const retry = () => {
+    if (!taskId || busy) return;
+    setBusy(true);
+    void readTaskLink(taskId, getTask, roughPlace).then((to) => {
+      setBusy(false);
+      if (!('loadFailed' in to.params)) replace(to.screen, { ...to.params, taskId });
+    });
+  };
+  return (
+    <Screen padded={false}>
+      <TopBar title="Task" onBack={back} />
+      <LoadFailed title={TASK_LOAD_FAILED} onRetry={retry} />
+    </Screen>
+  );
+}
+
 export function TaskDetailScreen() {
   const { params } = useNav();
+  if (params.loadFailed === true) return <TaskLoadFailed />;
   return params.unavailable === true ? <TaskUnavailable /> : <TaskDetailBody />;
 }
 
