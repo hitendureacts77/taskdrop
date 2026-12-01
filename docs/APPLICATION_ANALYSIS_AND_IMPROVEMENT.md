@@ -13,14 +13,16 @@ The one place that shows how far the whole-app review has got: what was analysed
 | Findings in the report | 179 |
 | Lines in the order of work | 8 |
 | Lines you have approved | 8 |
-| Lines built | 3 (lines 3, 5 and 7) |
-| Findings built | 26 (E6 except assigning) |
+| Lines built | 4 (lines 1, 3, 5 and 7) |
+| Findings built | 44 (E6 except assigning) |
 | Checks still to run | 5 |
 
-**Approved 30 Nov:** you approved the whole improvement list: all 8 lines, "Not yet in a line" and "Later". The first wave is being built: 26 findings are merged so far. A box is ticked only when its finding is merged.
+**Approved 30 Nov:** you approved the whole improvement list: all 8 lines, "Not yet in a line" and "Later". The first wave is being built: 44 findings are merged so far. A box is ticked only when its finding is merged.
 
 **Still open:**
 
+- J3, the floating drop button overlaps content mid-scroll: waiting for your design choice.
+- H19, one load test: not done.
 - E6, assigning help requests to staff: needs a new field in the database.
 - The "Unique" post flag cannot be set in the new posting flow: waiting for your design choice (where it goes, and which flag wins, since a post has only one: urgent, unique or emergency).
 - Existing gap found while building, not fixed: City Hunt finds cannot be accepted under pay per task (the server refuses every accept, migration 227). The accept box now says so.
@@ -30,12 +32,19 @@ The one place that shows how far the whole-app review has got: what was analysed
 
 **Built, pull request open, not merged (no boxes ticked):**
 
-- PR 692, website front door: D2, D3, D4, D6, D8, D9, D11, D12, D14, D17, D20, I1, I3 (text in the repo only; the Play Console was not touched) and J4. J3 is not changed: waiting for your design choice. The browser tests (e2e) were not run.
-- PR 693, I8 (Verified badge for everyone): waiting for your choice of what "Verified" means (the PR uses "bank or UPI checked by the payment company") and your OK to send a beta update.
-- PR 695, G1 (one read rule for tasks): waiting for your OK, because it replaces read rules, against the "only add" rule (AGENTS.md rule 2).
-- PR 688, speed: phone test in progress.
+- PR 693, I8 (Verified badge for everyone): waiting for your choice of what "Verified" means (an active payout account, "5+ jobs done", or either).
+- PR 695, G1 (one read rule for tasks): waiting for your OK. It replaces three database read rules with one, which drops rules, against "migrations only add" (AGENTS.md rule 2). It has an undo file.
+- PR 688, speed: tested on your Android phone on 1 Dec, 7 cold starts each. Without the change the Home shell showed in 1251 ms and the content in 2549 ms (medians); with it 1244 ms and 2530 ms, so there is no measurable cold start difference. No crash. Waiting for your phone to be reconnected, so the main screens can be opened before merging.
 
-**Note:** a merge that touches the app folder (`apps/mobile`, `packages` or the root package files) publishes an update to beta testers by itself, so such merges wait for your OK.
+**Five app bugs the browser tests turned up (open, being fixed in their own session):**
+
+- "Sign out on this device" signs out every device.
+- The Account screen shows "Username and password" ticked for any account with a username, even without a password.
+- Profile menu rows have no button role.
+- The Hire wallet on a phone (390 px) breaks large amounts in the middle of the number.
+- The desktop wallet shows "Get paid is set up" twice.
+
+**Note:** a merge that touches the app folder (`apps/mobile`, `packages` or the root package files) publishes an update to beta testers by itself. You approved this on 1 Dec. The merges of PRs 690 and 692 started the beta update run; it had not finished when this was written.
 
 ## Progress log
 
@@ -48,6 +57,9 @@ The one place that shows how far the whole-app review has got: what was analysed
 - **30 Nov 2026: speed work waiting for a phone test (PR 688).** Built and code-reviewed, not merged: it is held until it has been tested on a phone. No boxes ticked.
 - **1 Dec 2026: server fixes merged (PRs 691, 694, 696).** 1 box ticked: G2 (PR 694, migration 273). PR 691 (migration 268): an account cannot be deleted while pay-per-task money for it is held or moving; the report has no numbered finding for this, so no box. PR 696: the part of F3 where the pay path read the admin switches twice; F3 is not complete. The staging deploys succeeded and migrations 268 and 273 are applied on staging.
 - **1 Dec 2026: more built, not merged.** PRs 692, 693 and 695 are open; PR 688 is in a phone test. No boxes ticked.
+- **1 Dec 2026: safety nets merged (PR 690).** 4 boxes ticked, line 1 complete: H1, H3, H2 and H7 (H7 not yet seen in Sentry or on a phone). H11 needed no change, G10 has no fix in the repo, H19 is still open. The browser tests and the two-person test passed on the branch before the merge.
+- **1 Dec 2026: website front door merged (PR 692).** 14 boxes ticked: D2, D3, D4, D6, D8, D9, D11, D12, D14, D17, D20, I1, I3 (`docs/PLAY_STORE.md` only) and J4. J3 waits for your design choice. The browser tests were not run on this pull request. You approved app merges publishing to beta testers; the beta update run started.
+- **1 Dec 2026: speed phone test (PR 688).** No measurable cold start difference (medians of 7 starts each), no crash. Still open until the main screens are opened on your phone.
 
 ## What was analysed
 
@@ -70,10 +82,10 @@ Tick a box when the line is merged, and add `· Done <date> (PR n)`. Mark a line
 
 ### Line 1: put the safety nets back (about half a day) · Approved 30 Nov
 
-- [ ] H1: browser tests red since 21 Nov; `e2e/auth.setup.ts:232` matches two "Close" buttons
-- [ ] H3: two-person test never installs its packages
-- [ ] H2: block "Release to production" while either test is red
-- [ ] H7: tag Sentry errors with the update id, not only the app version
+- [x] H1: browser tests red since 21 Nov; `e2e/auth.setup.ts:232` matches two "Close" buttons · Done 1 Dec (PR 690)
+- [x] H3: two-person test never installs its packages · Done 1 Dec (PR 690)
+- [x] H2: block "Release to production" while either test is red · Done 1 Dec (PR 690)
+- [x] H7: tag Sentry errors with the update id, not only the app version · Done 1 Dec (PR 690). Not yet seen in Sentry or on a phone: it needs the next phone update
 
 ### Line 2: money words and Wallet numbers (about half a day) · Approved 30 Nov
 
@@ -114,16 +126,23 @@ Tick a box when the line is merged, and add `· Done <date> (PR n)`. Mark a line
 
 ### Line 6: website front door (about one day) · Approved 30 Nov
 
-- [ ] D2: share-preview tags, icons, theme colour
-- [ ] D3: sitemap and a production robots file
-- [ ] D6: Escape closes sheets and pop-ups
-- [ ] D8: visible focus ring for keyboard users
-- [ ] D9: light-mode jade and coral text contrast
-- [ ] D12: noindex on private screens in production
-- [ ] I1: desktop landing says "people nearby" only; add remote
-- [ ] I3: real Play title and short description
-- [ ] J3: floating buttons cover content at phone width
-- [ ] J4: five strips above the post box on a phone
+- [x] D2: share-preview tags, icons, theme colour · Done 1 Dec (PR 692)
+- [x] D3: sitemap and a production robots file · Done 1 Dec (PR 692). Sitemap and canonical links need `EXPO_PUBLIC_APP_URL`
+- [x] D6: Escape closes sheets and pop-ups · Done 1 Dec (PR 692)
+- [x] D8: visible focus ring for keyboard users · Done 1 Dec (PR 692)
+- [x] D9: light-mode jade and coral text contrast · Done 1 Dec (PR 692)
+- [x] D12: noindex on private screens in production · Done 1 Dec (PR 692)
+- [x] I1: desktop landing says "people nearby" only; add remote · Done 1 Dec (PR 692)
+- [x] I3: real Play title and short description · Done 1 Dec (PR 692). Text in `docs/PLAY_STORE.md` only; the Play Console was not touched
+- [ ] J3: floating buttons cover content at phone width. Waiting for your design choice
+- [x] J4: five strips above the post box on a phone · Done 1 Dec (PR 692)
+- [x] D4: words on the landing page for crawlers and share previews · Done 1 Dec (PR 692)
+- [x] D11: skip link, and focus follows the page after keyboard navigation · Done 1 Dec (PR 692)
+- [x] D14: the tab shows the task or person name · Done 1 Dec (PR 692)
+- [x] D17: no page slide when reduced motion is on · Done 1 Dec (PR 692)
+- [x] D20: organisation data on the production Home page · Done 1 Dec (PR 692)
+
+Not changed in PR 692: D7, D10, D13, D16, D18 and D19 (D19 needed nothing).
 
 ### Line 7: admin quick wins (about one day) · Approved 30 Nov
 
@@ -155,10 +174,10 @@ Tick a box when the line is merged, and add `· Done <date> (PR n)`. Mark a line
 - [ ] E13: remove the old admin dashboard once v2 is released
 - [ ] I13: new-job alerts for helpers before launch
 - [ ] I12: surface Regulars, Saved and Streaks; "Book again?"
-- [ ] H11, H19: run Edge Function tests in CI; one load test
+- [ ] H11, H19: run Edge Function tests in CI; one load test. H11 already runs in CI, no change needed (PR 690); H19 is still open
 - [ ] H4: finish the hosting move, delete the Vercel leftovers
 - [ ] H12: tidy about 100 orphan worktree folders, 195 remote branches, 501 MB of APKs
-- [ ] G10: find the stall behind ten failed timed-job runs this week
+- [ ] G10: find the stall behind ten failed timed-job runs this week. No fix in the repo: 10 of 9,534 scheduled database job runs in 7 days failed with "job startup timeout", on 27 and 29 Nov, when the staging database stalled for some seconds
 
 ### Later (new features, parked until after the freeze) · Approved 30 Nov
 
