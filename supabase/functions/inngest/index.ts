@@ -461,7 +461,7 @@ async function moneyProvider(name: string): Promise<MoneyProvider | null> {
     if (name !== "razorpay_route") return makeProvider(name, { environment, supabaseUrl: Deno.env.get("SUPABASE_URL") });
     const keyId = await secret("RAZORPAY_KEY_ID");
     const keySecret = await secret("RAZORPAY_KEY_SECRET");
-    if (await guardKey(db, "inngest", keyId)) return null;
+    if (await guardKey(db, "inngest", keyId, environment)) return null;
     return makeProvider(name, { environment, razorpay: { keyId, keySecret, webhookSecret: "" } });
   } catch (e) {
     await logServer("error", "inngest", "payment provider cannot run", { provider: name, error: e instanceof Error ? e.message : String(e) });
