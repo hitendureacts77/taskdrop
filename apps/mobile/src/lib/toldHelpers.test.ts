@@ -22,7 +22,7 @@ test('a full list is "at least"', () => {
 });
 
 test('wording: one, many, zero', () => {
-  assert.match(toldLine({ count: 1, atLeast: false }, 'Kondapur', 'Plumbing'), /^1 helper near Kondapur who do plumbing can see/);
-  assert.match(toldLine({ count: 12, atLeast: false }, null, null), /^12 helpers near you can see/);
-  assert.match(toldLine({ count: 0, atLeast: false }, 'Kondapur', 'Plumbing'), /^No helpers near Kondapur who do plumbing yet\. Share/);
+  assert.match(toldLine({ count: 1, atLeast: false }, 'Kondapur', 'Plumbing'), /^1 helper near Kondapur who do plumbing can already see your task.$/);
+  assert.match(toldLine({ count: 12, atLeast: false }, null, null), /^12 helpers near you can already see/);
+  assert.match(toldLine({ count: 0, atLeast: false }, 'Kondapur', 'Plumbing'), /^No helpers near Kondapur who do plumbing yet\. Sharing/);
 });
