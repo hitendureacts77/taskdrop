@@ -198,7 +198,86 @@ See section 4.
 | **Apna** (30M+ users) and **WorkIndia** | Paid plans, price not checked | Post Studio editor, assistant and visit helper roles | ✅ Apna |
 | **Internshala** | Free–paid | Student editors and assistants | ✅ exists |
 | **College placement cells** (JNTU, Osmania, IIIT-H, CBIT, VNR) and **Ameerpet institutes** | Free | Email the cell; campus helper sign-up day | ⚠️ |
-| **r/forhire, r/freelance_forhire, freelancer Facebook groups, LinkedIn** | Free | Invite remote editors | ⚠️ |
+| **Freelancer groups** (Reddit, Discord, Telegram, WhatsApp, Facebook, Instagram, meetups) | Free | Launch as "founding helpers": see the next part | ✅ / ⚠️ per row |
+
+### Launch in freelancer groups (Discord, Instagram, Reddit, Telegram, WhatsApp, Facebook)
+
+Freelancers are the fastest helpers for remote tasks (reel and video editing, graphics, form help, research, assistant hours), which is what Studio and Assist sell. Many of them also post small jobs of their own. Launch TaskDrop in their groups as a **"founding helpers"** call before launch, then as a normal "now live" post on launch day.
+
+**How to post without getting banned (read before the lists):**
+1. **Join 1–2 weeks before you post.** Answer a few questions and help people first. New accounts that post a link on day one get removed.
+2. **Read the group rules and message the admin or moderator first.** Ask: "Can I share a short post about a new gig app for freelancers?" Many groups allow it once, or only on a set promo day.
+3. **One post per group, different words each time.** Never paste the same text in many groups.
+4. **Look real, not like a scam.** In Hyderabad, "part-time job" WhatsApp and Telegram messages are a common scam pattern, and the cyber crime police warn about them often ([Cyberabad/Hyderabad cyber crime post](https://www.facebook.com/cybercrimepshyd/posts/a-34-year-old-male-victim-from-hyderabad-received-a-whatsapp-message-explaining-/942220991273473/)). So always use your real name and face, link taskdrop.in, and say plainly: **no joining fee, no deposit, ever.**
+5. **Use a different link per group** (for example `taskdrop.in/?utm_source=reddit-freelanceindia`) so the analytics show which group brings real sign-ups. Drop groups that bring none after two posts.
+
+**Post to use (change the words per group):**
+
+> Hi, I'm [your name], building TaskDrop in Hyderabad. People post small tasks (reel edits, graphics, form help, research, errands) and helpers send their own price. The money is held until the poster approves, then goes to your UPI or bank. 10% commission, shown before you accept. No joining fee, no deposit, ever. I'm looking for 50 founding helpers in [skills] before launch on [date]. Comment or DM me what you do and I'll send you the link.
+
+#### Reddit
+
+Sizes from the Postpone subreddit list, checked 1 Dec 2026 ([Postpone](https://www.postpone.app/subreddit-lists/freelancing)). Reddit is strict about self-promotion: read each sub's rules in its sidebar first.
+
+| Group | Members | Fit | How to use | Check |
+|---|---|---|---|---|
+| **r/freelanceindia** | 65.1k | Indian freelancers: best fit | Founder story + founding-helper call, with mod OK | ✅ size |
+| **r/sidehustleindia** | 87.3k | Indians earning extra money | "Earn from small tasks in your free hours" post | ✅ size |
+| **r/freelance_forhire** | 300.7k | Hire and get hired | Post real Studio and Assist tasks as `[Hiring]` posts, not ads | ✅ size |
+| **r/forhire** | (size not checked) | Biggest Reddit job board, strict format | `[Hiring]` posts for real tasks only | ⚠️ |
+| **r/videoeditors_forhire** | 158.4k | Video editors for Studio | `[Hiring]` posts for reel editors | ✅ size |
+| **r/hungryartists** | 309.5k | Designers and artists | Hire for graphics tasks | ✅ size |
+| **r/freelance** / **r/freelancing** | 708.2k / 113.9k | General freelancer talk | Answer questions; share the story only where rules allow | ✅ size |
+| **r/sidehustle** / **r/workonline** | 3.3M / 778.2k | Global, big, mostly not India | Low priority; one honest post at most | ✅ size |
+
+#### Discord
+
+| Server | Members | Fit | How to use | Check |
+|---|---|---|---|---|
+| **For Hire – Hire or Get Hired! (Fiverr, Upwork, Freelancer jobs)** ([invite](https://discord.com/invite/for-hire-hire-or-get-hired-fiverr-upwork-jobs-944133153105276979)) | 48,127 | Both freelancers and clients | Post real tasks in the hiring channel | ✅ size |
+| **Freelance India Club** ([site](https://www.freelanceindia.club/), [Discord](https://discord.gg/8UE25cVKJB)) | not shown | Indian freelancers; also runs a WhatsApp group and a free job board | Post TaskDrop remote tasks on their free job board; join the Discord | ✅ exists |
+| **Freelance India** ([Disboard](https://disboard.org/server/1051434343857397760)) | not shown | Indian freelancers and employers | Founding-helper call with admin OK | ⚠️ |
+| **Freelance Hub** ([discord.me/bytefreelance](https://discord.me/bytefreelance)) | not shown | "For Indians, by Indians" | Same | ⚠️ |
+| **Hustlers India** ([invite](https://discord.com/invite/hustlers-india-1138425826266841178)) | 2,182 | Indian side-income crowd | One post with admin OK | ✅ size |
+| **Freelance Jobs • Hire**, **Money Network – Zebra**, **NextJob**, **Freelanzo** ([Disboard freelance tag](https://disboard.org/servers/tag/freelance)) | ~1,000–2,300 online each | Global job servers | Post real tasks in their job channels | ✅ online counts |
+
+#### Telegram and WhatsApp
+
+| Group | Members | Fit | How to use | Check |
+|---|---|---|---|---|
+| **Freelancers Of India** ([t.me/FreelancersIndian](https://t.me/FreelancersIndian)) | 9,704 | Indian freelancers | Founding-helper call with admin OK | ✅ size |
+| **Freelance India Club "Watercooler"** WhatsApp community ([site](https://www.freelanceindia.club/)) | not shown | Indian freelancers | Join, help, then one post | ✅ exists |
+| **Hyderabad jobs Telegram group** (from [r/hyderabad](https://www.reddit.com/r/hyderabad/comments/1pn2vyh/whatsapptelegram_channels_for_jobs_in_hyderabad/)) | not checked | Local job seekers, good for errand helpers | Founding-helper call for local tasks | ⚠️ |
+| **Gig4U Last Mile Delivery Jobs – Hyderabad** ([Gig4U](https://gig4u.co/whatsapp-community)) | not checked | Delivery riders: good for local errands | Ask the admin first; errand-helper post | ⚠️ |
+
+#### Facebook
+
+| Group | Members | Fit | How to use | Check |
+|---|---|---|---|---|
+| **Freelancing Females** ([group](https://www.facebook.com/groups/521845388203729)) | ~60k ([Harlow](https://meetharlow.com/blog/top-freelance-communities/)) | Global, women-led, strict rules | Post real Studio and Assist tasks on their job days | ⚠️ rules |
+| **Freelancers in India** ([group](https://www.facebook.com/groups/freelancersworkindia/)) | not checked | Indian freelancers and recruiters | Founding-helper call | ⚠️ |
+| **Freelancers – IT Projects** ([group](https://www.facebook.com/groups/freelancersitprojects/)) | not checked | Indian IT freelancers | Post real tasks | ⚠️ |
+
+#### Instagram (pages to partner with, not groups)
+
+Instagram has no groups, so use freelancing creators. Ask for a story mention or a joint reel ("I tried earning on a new Hyderabad app"). Paid shoutouts cost money, so each one needs your OK (section 7). Follower counts are from [Feedspot](https://influencers.feedspot.com/freelance_instagram_influencers/).
+
+| Page | Followers | Fit | How to use | Check |
+|---|---|---|---|---|
+| **@gautamprachi.co** (Prachi Gautam) | 123.3k | Indian freelancing coach; big reach | Ask for a story or collab reel; likely paid | ✅ size, ⚠️ price |
+| **@itshimsingh** (Himanshu Bhandari) | 16.3k | Indian freelancing creator | Free or low-cost collab | ✅ size, ⚠️ price |
+| **@iiamrishabhsharma** (Rishabh Sharma) | 15.5k | Indian freelancer and agency owner | Collab reel | ✅ size, ⚠️ price |
+| **@freelancerbuddy99** (Utkarsh Jaiswal) | 1.5k | Small Indian freelancing page | Free shoutout swap | ✅ size |
+| **Your own reels** with #freelancingindia, #freelancerlife, #sidehustleindia | — | Free reach | One "how I'd earn ₹500 today on TaskDrop" reel a week | ⚠️ hashtag sizes |
+
+#### In person (Hyderabad)
+
+| Group | Fit | How to use | Check |
+|---|---|---|---|
+| **Future of Work & Freelancing in Software Industry – HYD** ([Meetup](https://www.meetup.com/crowdshakti-hyderabad/)) | Hyderabad freelancers | Ask the organiser for 5 minutes at the next meetup | ✅ exists |
+| **Hyderabad Freelancers for Technology Start ups** ([Meetup](https://www.meetup.com/hyderabad-freelancers-for-technology-start-ups/)) | Hyderabad tech freelancers | Same | ✅ exists |
+
+**Order to do it in:** week 1 join Reddit (r/freelanceindia, r/sidehustleindia), the Freelance India Club Discord and WhatsApp, Freelancers Of India on Telegram and the two Meetups; help people, post nothing. Week 2 message admins, then post the founding-helper call in the groups that say yes, and post real Studio and Assist tasks as `[Hiring]` posts. Week 3 ask the Instagram creators. On launch day, post "now live" only in groups where the first post did well.
 
 ### Top 10 to start this week
 
@@ -207,7 +286,7 @@ See section 4.
 3. Your own NRI contacts: 20 families, 5 founding families (Parents)
 4. Telugu association chapter newsletters through someone you know (Parents)
 5. Google Business Profile (marketplace)
-6. Apna and college placement cells for helpers (supply)
+6. Apna, college placement cells and freelancer groups for helpers (supply; join the groups now, post in week 2)
 7. LinkedIn: one before-and-after reel a day (Studio, Assist)
 8. Product Hunt prep, BetaList and Indie Hackers post (Assist)
 9. NoBrokerHood one-pincode test (marketplace, after launch)
