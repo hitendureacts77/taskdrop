@@ -36,6 +36,7 @@ export type IconName =
   | 'gift'
   | 'trending'
   | 'bolt'
+  | 'siren'
   | 'trophy'
   | 'filter'
   | 'close'
@@ -98,6 +99,7 @@ const STROKE: Partial<Record<IconName, string>> = {
   gift: 'M4 10h16v3.5H4zM5.5 13.5V20h13v-6.5M12 10v10M12 10c-1.5-3.5-5.5-4-5.5-1.5S12 10 12 10Zm0 0c1.5-3.5 5.5-4 5.5-1.5S12 10 12 10Z',
   trending: 'M3.5 17 9.5 11l3.5 3.5L20.5 7M15 7h5.5v5.5',
   bolt: 'M13 2.5 5 13.5h6l-1 8 8-11h-6l1-8Z',
+  siren: 'M4 20.5h16M6.5 20.5V15a5.5 5.5 0 0 1 11 0v5.5M12 3v2.5M4.6 6.6l1.7 1.7M19.4 6.6l-1.7 1.7M2.5 12.5h2M19.5 12.5h2M9.5 15a2.5 2.5 0 0 1 2.5-2.5',
   trophy: 'M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4.5a3 3 0 0 0 3.8 4.3M16 6h3.5a3 3 0 0 1-3.8 4.3M12 13v4M8.5 20h7M9.5 17h5',
   filter: 'M4 6h16M7 12h10M10 18h4',
   close: 'M6 6l12 12M18 6 6 18',
