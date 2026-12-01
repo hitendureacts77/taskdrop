@@ -43,11 +43,15 @@ async function mockPromotable(page: Page, calls: { offset: number; limit: number
 }
 
 async function openPromotions(page: Page) {
+  // Promoting a task is the Hire side. Asha's account can also earn, and the app opens on Earn then.
+  await page.addInitScript(() => localStorage.setItem("taskdrop.mode", "poster"));
   await page.goto("/");
   await expectSignedIn(page);
-  await page.getByRole("button", { name: "Profile" }).first().click();
+  // The side menu's items are links on a computer (desktop tidy, 28 Nov 2026).
+  await page.getByRole("link", { name: "Profile", exact: true }).first().click();
   await expect(page.getByRole("button", { name: "Promote a request" })).toHaveCount(0);
-  await page.getByRole("button", { name: /^Promotions/ }).first().click();
+  // The Profile menu rows carry no button role yet (an accessibility gap in ProfileScreen), so by their words.
+  await page.getByText("Promotions", { exact: true }).first().click();
   await expect(page.getByText("PROMOTE A TASK")).toBeVisible();
 }
 
