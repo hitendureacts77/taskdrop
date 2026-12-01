@@ -56,6 +56,7 @@ import { useDesktopHeaderPortal } from '../components/pageHeader';
 import { useFees } from '../lib/useFees';
 import { takeHomeLine } from '../lib/heldWords';
 import { offerSentWords } from '../lib/offerWords';
+import { ASK_FOR_PRICE, servicePriceMinor } from '../lib/serviceWords';
 
 /**
  * Task detail — pixel parity with docs/design/_design_markup.html lines
@@ -356,6 +357,9 @@ function TaskDetailBody() {
   // Drawn by the task's kind: in Hire mode someone's request still shows its budget, not a rate.
   const view = taskPageView(mode, live?.kind);
   const priceLabel = huntTask ? 'REWARD FOR THE FINDER' : view.asRequest ? 'BUDGET' : 'THEIR RATE';
+  // A service's price is optional (owner, 1 Dec 2026): none reads "Ask for a price", never ₹0.
+  const noPrice = live?.kind !== 'request' && !huntTask && servicePriceMinor(detail.amountMinor) === null;
+  const priceText = noPrice ? ASK_FOR_PRICE : formatINR(detail.amountMinor);
   const delta = quote - detail.amountMinor;
   // W2-11 / W3-11: an offer outside the limits gets the post flow's plain words, and what was typed is kept as typed.
   const quoteNote = priceNote(quote / 100);
@@ -505,7 +509,7 @@ function TaskDetailBody() {
             realId && taskUrl(realId)
               ? {
                   title: detail.title,
-                  message: `${detail.title} · ${formatINR(detail.amountMinor)} on TaskDrop`,
+                  message: `${detail.title} · ${priceText} on TaskDrop`,
                   url: taskUrl(realId)!,
                 }
               : null,
@@ -554,7 +558,7 @@ function TaskDetailBody() {
               {outlined('share', 'Share this task', () =>
                 share.start(
                   realId && taskUrl(realId)
-                    ? { title: detail.title, message: `${detail.title} · ${formatINR(detail.amountMinor)} on TaskDrop`, url: taskUrl(realId)! }
+                    ? { title: detail.title, message: `${detail.title} · ${priceText} on TaskDrop`, url: taskUrl(realId)! }
                     : null,
                 ),
               )}
@@ -703,7 +707,7 @@ function TaskDetailBody() {
         >
           <View style={{ flex: 1, paddingVertical: 14 }}>
             <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 1.2 })}>{priceLabel}</RNText>
-            <RNText style={tx('800', 22, t.colors.accentDeep, { marginTop: 4, fontVariant: ['tabular-nums'], letterSpacing: -0.4 })}>{formatINR(detail.amountMinor)}</RNText>
+            <RNText style={tx('800', 22, t.colors.accentDeep, { marginTop: 4, fontVariant: ['tabular-nums'], letterSpacing: -0.4 })}>{priceText}</RNText>
           </View>
           {/* Only shown when there is a real deadline. A worker's service listing
               has none — the poster sets it when engaging — so the column is
@@ -1125,7 +1129,7 @@ function TaskDetailBody() {
       </View>
     );
     const stats: { label: string; value: string; money?: boolean }[] = [
-      { label: priceLabel, value: formatINR(detail.amountMinor), money: true },
+      { label: priceLabel, value: priceText, money: !noPrice },
       ...(shownBy ? [{ label: 'COMPLETE BY', value: shownBy }] : []),
       { label: 'DISTANCE', value: distanceValue },
       ...(live && view.asRequest && !huntTask ? [{ label: 'HIRING', value: live.auto ? 'Auto-hire' : 'Open to offers' }] : []),

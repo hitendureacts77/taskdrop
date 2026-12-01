@@ -3216,9 +3216,11 @@ await t("S5-12/S5-13/L2-4: an offer's note and time are checked on the server", 
   }
 });
 
-await t("S5-41: an offered service has a price floor of ₹20 on the server", async () => {
+await t("S5-41: an offered service has a price floor of ₹20 on the server, or no price at all (owner, 1 Dec 2026)", async () => {
   const svc = { id: TASK, title: "Tutoring", description: "x", deliveryDays: 2 };
-  assert.equal((await runOp("updateListing", { ...svc, priceMinor: 0 }, ctx(fake()))).ok, false);
+  assert.equal((await runOp("updateListing", { ...svc, priceMinor: 0 }, ctx(fake()))).ok, true, "no price: ask for a quote");
+  assert.equal((await runOp("updateListing", { ...svc, priceMinor: 1 }, ctx(fake()))).ok, false);
+  assert.equal((await runOp("updateListing", { ...svc, priceMinor: -100 }, ctx(fake()))).ok, false);
   assert.equal((await runOp("updateListing", { ...svc, priceMinor: 1999 }, ctx(fake()))).ok, false);
   assert.equal((await runOp("updateListing", { ...svc, priceMinor: 2000 }, ctx(fake()))).ok, true);
 });

@@ -511,7 +511,9 @@ export const WRITE_OPS: Record<string, Op> = {
         .update({
           title: str(a, "title", 300),
           description: description(a),
-          benchmark_minor: priceMinor(a, "priceMinor", PRICE_LIMITS.MIN_MINOR, PRICE_LIMITS.MAX_MINOR),
+          // A service's price is optional (owner, 1 Dec 2026): 0 is "no price, ask me for a quote" (the tasks
+          // check allows it for services, migration 148); any other price is at least the smallest amount.
+          benchmark_minor: a.priceMinor === 0 ? 0 : priceMinor(a, "priceMinor", PRICE_LIMITS.MIN_MINOR, PRICE_LIMITS.MAX_MINOR),
           time_limit_minutes: int(a, "deliveryDays", 0, 3650) * 1440,
           category: strOrNull(a, "category", 100),
           loc_label: place.label,

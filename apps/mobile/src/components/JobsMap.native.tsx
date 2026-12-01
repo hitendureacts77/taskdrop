@@ -408,7 +408,7 @@ function NativeJobsMap({ me, pins, selectedId, onSelect, height = 320, ringKm = 
                 label={'Promoted. ' + (people ? helperSays(pin) : jobSays(pin))}
                 onPress={pick}
               >
-                <PromotedPin side={people ? 'hire' : 'earn'} price={people ? (pin.price ?? null) : pin.label} on={on} {...(people ? {} : { icon: pin.face?.icon })} />
+                <PromotedPin side={people ? 'hire' : 'earn'} price={people ? null : pin.label} on={on} {...(pin.face?.icon ? { icon: pin.face.icon } : {})} />
               </PinMarker>
             );
           }
@@ -416,7 +416,7 @@ function NativeJobsMap({ me, pins, selectedId, onSelect, height = 320, ringKm = 
             const face = pin.face ?? { initials: '?', live: false };
             return (
               <PinMarker enter={enter} key={'p-' + it.id} faded={back} at={place} box={FACE_PIN} z={on ? 4 : 2} label={helperSays(pin)} onPress={pick}>
-                <FacePin face={face} seed={pin.id} what={pin.label} price={pin.price} more={pin.more} on={on} compact={hidePlace} />
+                <FacePin face={face} seed={pin.id} what={pin.label} skillOnly={pin.skillOnly} more={pin.more} on={on} compact={hidePlace} />
               </PinMarker>
             );
           }
