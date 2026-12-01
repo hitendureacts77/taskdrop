@@ -20,6 +20,7 @@ import {
   ControlsCache, featureOffMessage, OPEN_CONFIG, parseControls, publicConfig, readClient, refusalFor, type Controls,
 } from "../_shared/controls.ts";
 import { StandingCache, callerFromClaims, cutoffOf, endedBefore, standingOf, tokenFacts } from "./core.ts";
+import { dedupesItself } from "./chat.ts";
 import { MAX_BODY_BYTES, REQUEST_ID_HEADER, readBody, requestIdFrom, withGatewayHeaders } from "./http.ts";
 import {
   IN_PROGRESS, KEY_REUSED, OUTCOME_UNKNOWN, REPEAT_KEY_HEADER, type RepeatStore, repeatKeyFrom, requestHash, runOnce, stableJson as repeatStableJson,
@@ -237,10 +238,10 @@ await t("chat: contact details are refused until the work starts, and allowed af
   const ok = await runOp("sendMessage", { taskId: TASK, body: "my number is 98765 43210" }, ctx(started));
   assert.equal(ok.ok, true);
 
-  // Plain chat does not even look the task up: only the chat-window check (1.19 row B) and the insert.
+  // Plain chat is one round trip: the insert alone (F6). The chat window is the insert policy's job.
   const plain = fake(() => ({ data: { id: "m" }, error: null }));
   await runOp("sendMessage", { taskId: TASK, body: "On my way" }, ctx(plain));
-  assert.deepEqual(plain.calls.map((c) => c.table ?? c.rpc), ["task_chat_states", "messages"]);
+  assert.deepEqual(plain.calls.map((c) => c.table ?? c.rpc), ["messages"]);
 });
 
 // ------------------------------------------------- chat window (1.19 row B, migration 215) --
@@ -248,8 +249,15 @@ await t("chat: contact details are refused until the work starts, and allowed af
 /** The database's answer for TASK: one task_chat_states row. */
 const chatRow = (state: string, can_send: boolean, reason: string | null, closes_at: string | null = null, delete_after: string | null = null) =>
   ({ task_id: TASK, state, can_send, reason, closes_at, delete_after });
+/** The insert policy (migration 215) refuses a send the state says cannot be sent, as Postgres would. */
+const RLS_REFUSAL = { code: "42501", message: "new row violates row-level security policy for table \"messages\"" };
 const chatDb = (row: ReturnType<typeof chatRow> | null) =>
-  fake((c) => (c.rpc === "task_chat_states" ? { data: row ? [row] : [], error: null } : { data: { id: "m1" }, error: null }));
+  fake((c) =>
+    c.rpc === "task_chat_states"
+      ? { data: row ? [row] : [], error: null }
+      : c.table === "messages" && !(row?.can_send ?? false)
+        ? { data: null, error: RLS_REFUSAL }
+        : { data: { id: "m1" }, error: null });
 
 await t("chat window: a send before the task is locked is refused with CHAT_CLOSED and never inserted", async () => {
   const f = chatDb(chatRow("closed", false, "not_locked"));
@@ -260,7 +268,8 @@ await t("chat window: a send before the task is locked is refused with CHAT_CLOS
     assert.equal(r.error.details, "not_locked");
     assert.match(r.error.message, /once this task is locked/);
   }
-  assert.ok(!f.calls.some((c) => c.table === "messages"), "nothing reaches messages");
+  // The insert is tried first and refused by the policy; only then is the reason read (F6).
+  assert.deepEqual(f.calls.map((c) => c.table ?? c.rpc), ["messages", "task_chat_states"]);
   const ask = f.calls.find((c) => c.rpc === "task_chat_states")!;
   assert.deepEqual(ask.args, { p_task_ids: [TASK] });
 });
@@ -289,8 +298,62 @@ await t("chat window: a send after the 48 hours, or on a cancelled task, is refu
       assert.equal(r.error.details, reason);
       assert.match(r.error.message, words);
     }
-    assert.ok(!f.calls.some((c) => c.table === "messages"), `${reason} reached messages`);
+    assert.deepEqual(f.calls.map((c) => c.table ?? c.rpc), ["messages", "task_chat_states"], reason);
   }
+});
+
+await t("chat window: a policy refusal the state cannot explain keeps the plain permission error", async () => {
+  const f = chatDb(null);
+  const r = await runOp("sendMessage", { taskId: TASK, body: "hello" }, ctx(f));
+  assert.ok(!r.ok && r.error.code === "42501" && /permission/.test(r.error.message));
+});
+
+await t("chat window: a closed chat is named before a contact-details refusal, as before", async () => {
+  const f = fake((c) =>
+    c.rpc === "task_chat_states" ? { data: [chatRow("closed", false, "cancelled")], error: null } : { data: [{ status: "LOCKED" }], error: null });
+  const r = await runOp("sendMessage", { taskId: TASK, body: "call me on 98765 43210" }, ctx(f));
+  assert.ok(!r.ok && r.error.code === "CHAT_CLOSED");
+  assert.ok(!f.calls.some((c) => c.table === "messages"));
+});
+
+// ----------------------------------------------- chat send with the phone's own id (B4, migration 278) --
+
+const CLIENT = "55555555-5555-4555-8555-555555555555";
+
+await t("chat send: a clientId is saved as client_id; without one nothing changes", async () => {
+  const f = fake(() => ({ data: { id: "m1" }, error: null }));
+  assert.ok((await runOp("sendMessage", { taskId: TASK, body: "hi", clientId: CLIENT }, ctx(f))).ok);
+  assert.equal(inserted(f.calls[0]).client_id, CLIENT);
+  const g = fake(() => ({ data: { id: "m1" }, error: null }));
+  await runOp("sendMessage", { taskId: TASK, body: "hi" }, ctx(g));
+  assert.equal("client_id" in inserted(g.calls[0]), false);
+  const bad = fake();
+  const r = await runOp("sendMessage", { taskId: TASK, body: "hi", clientId: "not-an-id" }, ctx(bad));
+  assert.ok(!r.ok && r.error.code === "BAD_ARGS");
+  assert.equal(bad.calls.length, 0);
+});
+
+await t("chat send: the same clientId sent again gets the row already saved, never a second message", async () => {
+  const saved = { id: "m1", task_id: TASK, sender_id: UID, body: "hi", created_at: "2026-12-01T10:00:00Z", client_id: CLIENT };
+  const f = fake((c) =>
+    c.steps.some(([n]) => n === "insert") ? { data: null, error: { code: "23505", message: "duplicate key value" } } : { data: saved, error: null });
+  const r = await runOp("sendMessage", { taskId: TASK, body: "hi", clientId: CLIENT }, ctx(f));
+  assert.ok(r.ok);
+  assert.deepEqual(r.ok && r.data, saved);
+  const look = f.calls[1];
+  assert.deepEqual(look.steps.filter(([n]) => n === "eq"), [["eq", ["sender_id", UID]], ["eq", ["client_id", CLIENT]]]);
+  // The same id on another task is not a repeat: refused, not answered with the other task's row.
+  const other = fake((c) =>
+    c.steps.some(([n]) => n === "insert") ? { data: null, error: { code: "23505", message: "duplicate key value" } } : { data: { ...saved, task_id: TASK2 }, error: null });
+  const o = await runOp("sendMessage", { taskId: TASK, body: "hi", clientId: CLIENT }, ctx(other));
+  assert.ok(!o.ok && o.error.code === "BAD_ARGS");
+});
+
+await t("chat send: only a sendMessage with a clientId skips the repeat-key store", () => {
+  assert.equal(dedupesItself("sendMessage", { taskId: TASK, body: "x", clientId: CLIENT }), true);
+  assert.equal(dedupesItself("sendMessage", { taskId: TASK, body: "x" }), false);
+  assert.equal(dedupesItself("placeBid", { clientId: CLIENT }), false);
+  assert.equal(dedupesItself("sendMessage", null), false);
 });
 
 await t("chat window: chatState gives the app open/closing/closed, the reason, a sentence and the times", async () => {

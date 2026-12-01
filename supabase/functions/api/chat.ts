@@ -1,4 +1,5 @@
-import { type Ctx, OpError } from "./core.ts";
+import { type Ctx, type DbError, OpError, toOpError } from "./core.ts";
+import { MESSAGE_SELECT } from "./columns.ts";
 
 /**
  * The chat window (plan task 1.19 row B, migration 215). Two people chat only while a task is locked
@@ -81,4 +82,43 @@ export async function readChatStates(ctx: Ctx, ids: string[], quiet = false): Pr
 export async function assertChatOpen(ctx: Ctx, taskId: string): Promise<void> {
   const s = (await readChatStates(ctx, [taskId])).get(taskId);
   if (s && !s.open) throw new OpError(s.message ?? CHAT_REASON_TEXT.not_participant, CHAT_CLOSED, s.reason);
+}
+
+/**
+ * Saves one chat message and returns the saved row, in one round trip when all goes well (F6, full app review
+ * 2026-11-30). The chat window is not read first: the insert policy (migration 215) refuses a send outside it,
+ * and only then is the state read, to turn that refusal into the same CHAT_CLOSED and plain reason the app got
+ * before. With a `clientId` (migration 278) a repeat of the same message is saved once: the second insert hits
+ * the unique (sender_id, client_id) index and gets the row the first one saved.
+ */
+export async function insertChatMessage(
+  ctx: Ctx,
+  taskId: string,
+  body: string,
+  clientId: string | null,
+): Promise<unknown> {
+  const { db, userId } = ctx;
+  const res = await db
+    .from("messages")
+    .insert(clientId ? { task_id: taskId, sender_id: userId, body, client_id: clientId } : { task_id: taskId, sender_id: userId, body })
+    .select(MESSAGE_SELECT)
+    .single();
+  if (!res.error) return res.data;
+  const code = (res.error as { code?: string }).code;
+  if (clientId && code === "23505") {
+    const again = await db.from("messages").select(MESSAGE_SELECT).eq("sender_id", userId).eq("client_id", clientId).maybeSingle();
+    const row = again.data as { task_id?: string } | null;
+    // The same id on another task is not a repeat of this message.
+    if (!again.error && row && row.task_id === taskId) return row;
+    throw new OpError("Something in that is not valid. Check it and try again.", "BAD_ARGS");
+  }
+  if (code === "42501") await assertChatOpen(ctx, taskId);
+  throw toOpError(res.error as DbError);
+}
+
+/** Whether a call saves itself only once without the Idempotency-Key store: a sendMessage carrying a clientId. */
+export function dedupesItself(op: unknown, args: unknown): boolean {
+  if (op !== "sendMessage" || !args || typeof args !== "object") return false;
+  const id = (args as Record<string, unknown>).clientId;
+  return typeof id === "string" && id.length > 0;
 }

@@ -88,7 +88,7 @@ export const PROOF_SELECT = "id, task_id, worker_id, summary, files, created_at"
 /** reviews: public by design (a person's reputation). */
 export const REVIEW_SELECT = "id, task_id, author_id, subject_id, about_role, rating, comment, created_at";
 /** messages: a task thread, the two people only. */
-export const MESSAGE_SELECT = "id, task_id, sender_id, body, created_at";
+export const MESSAGE_SELECT = "id, task_id, sender_id, body, created_at, client_id";
 /** crew_messages: the crew's shared chat, members only. */
 export const CREW_MESSAGE_SELECT = "id, crew_id, sender_id, body, created_at";
 /** support_messages: one ticket's thread, the ticket's owner and staff. */
