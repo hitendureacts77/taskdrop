@@ -65,7 +65,9 @@ test('source patterns: splat, and the narrowed hashed-file regex is flagged', ()
 test('routes: the catch-all rewrite is the SPA fallback; regions is reported; the app screens are rewritten', () => {
   const r = routesFor(vercel);
   assert.equal(r.spaFallback, true);
-  assert.deepEqual(r.untranslated, ['regions: ["bom1"]']);
+  // The task link preview (api/task-og, only for link-preview bots) is a Vercel function; Cloudflare serves the plain
+  // app page for /task/* instead, so it is reported, not copied.
+  assert.deepEqual(r.untranslated, ['rewrite /task/:id -> /api/task-og?id=:id', 'regions: ["bom1"]']);
   const lines = renderRedirectsFile(vercel).trim().split(/\r?\n/);
   assert.deepEqual(lines, APP_ROUTES.map((p) => `${p} / 200`));
   assert.ok(lines.includes('/task/* / 200'));
