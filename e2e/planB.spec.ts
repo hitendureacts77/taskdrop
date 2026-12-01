@@ -179,8 +179,9 @@ test("a. the worker adds Get paid details on the Money screen", async () => {
     await expect(page.getByText("You are set up to get paid")).toBeVisible();
     await page.getByRole("button", { name: "Done" }).click();
   }
-  // On a computer the line shows twice: in the "Where your money goes" card (checked here) and beside the buttons.
+  // On a computer the line is said once, in the "Where your money goes" card.
   await expect(page.locator("#walletCards").getByText(/Get paid is set up/)).toBeVisible();
+  await expect(page.getByText(/Get paid is set up/).filter({ visible: true })).toHaveCount(1);
   expect(must(await worker<Mode>("getMoneyMode"), "getMoneyMode").payee?.status).toBe("active");
 });
 

@@ -68,8 +68,7 @@ async function openPromotions(page: Page) {
   // The side menu's items are links on a computer (desktop tidy, 28 Nov 2026).
   await page.getByRole("link", { name: "Profile", exact: true }).first().click();
   await expect(page.getByRole("button", { name: "Promote a request" })).toHaveCount(0);
-  // The Profile menu rows carry no button role yet (an accessibility gap in ProfileScreen), so by their words.
-  await page.getByText("Promotions", { exact: true }).first().click();
+  await page.getByRole("button", { name: "Promotions", exact: true }).first().click();
   await expect(page.getByText("PROMOTE A TASK")).toBeVisible();
 }
 
