@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { HoldLine } from '../components/HoldLine';
 import { TaskPromotionResults } from '../components/PromotionResultsCard';
 import { View, Text as RNText, ScrollView, Pressable, Platform, RefreshControl } from 'react-native';
@@ -114,6 +115,7 @@ export function TaskManageScreen() {
   const justPosted = params.posted === true || params.posted === '1';
   const { userId } = useAuth();
   const [detail, setDetail] = useState<TaskDetail | null | undefined>(undefined);
+  useDocumentTitle(detail?.task.title);
   const [bids, setBids] = useState<(Bid & { profiles: Profile | null })[]>([]);
   // 'offers' in the address (My tasks, the new-offer alert) opens the Worker offers tab straight away.
   const [tab, setTab] = useState(params.tab === 'offers' ? 1 : 0);

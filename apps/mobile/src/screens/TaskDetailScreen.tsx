@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { NowBadge } from '../components/NowParts';
 import { isNowTask } from '../lib/nowTask';
 import { Badge, BackButton, EmptyState, IconButton, TopBar, systemHeader, timeAgo, timeLeft } from '../components/kit';
@@ -191,6 +192,8 @@ function TaskDetailBody() {
     return worker ? FALLBACK_WORKER : FALLBACK_POSTER;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.row]);
+  // The made-up fallback is not a task's name.
+  useDocumentTitle(isFeedRow(params.row) ? detail.title : null);
 
   const [quote, setQuote] = useState(detail.amountMinor);
   // A worker either accepts the posted price (the stepper stays hidden and the offer is the budget) or chooses to
@@ -360,7 +363,7 @@ function TaskDetailBody() {
   const deltaText = quoteNote
     ? quoteNote
     : delta === 0 ? 'same as asked' : delta > 0 ? `+${formatINR(delta)} above` : `−${formatINR(-delta)} below`;
-  const deltaColor = underMin ? t.colors.signalDeep : delta === 0 ? t.colors.muted : delta > 0 ? t.colors.gold : t.colors.accent;
+  const deltaColor = underMin ? t.colors.signalDeep : delta === 0 ? t.colors.muted : delta > 0 ? t.colors.goldInk : t.colors.accentDeep;
 
   // The design's sample rows carry their record inside a display string; a real
   // task has a real poster behind it, so use them rather than parsing that.

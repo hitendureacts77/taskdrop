@@ -147,7 +147,7 @@ export function ReviewScreen() {
       {stars > 0 ? (
         <View style={{ marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: t.colors.line }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <RNText style={tx('400', 18, t.colors.accent)}>{'★'.repeat(stars)}</RNText>
+            <RNText style={tx('400', 18, t.colors.accentDeep)}>{'★'.repeat(stars)}</RNText>
             <RNText style={tx('700', 13, t.colors.accentDeep)}>{WORDS[stars - 1]}</RNText>
           </View>
           {comment.trim() ? (

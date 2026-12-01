@@ -4,7 +4,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { APP_ROUTES, NOT_FOUND_PAGE, pageHtml, ROUTE_PAGES, run } from './web-route-pages.mjs';
+import { existsSync } from 'node:fs';
+import { APP_ROUTES, indexingScript, NOT_FOUND_PAGE, pageHtml, ROUTE_PAGES, run, SHARE_IMAGE } from './web-route-pages.mjs';
+import { namedOrigin, run as guard } from './web-env-guard.mjs';
 import { APP_ROUTE_PATTERNS, isKnownPath, KNOWN_PATHS, NOT_FOUND_TITLE, SITE_TITLE, titleForScreen } from '../src/navigation/webAddress.ts';
 
 const INDEX = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8" /><title>TaskDrop</title><meta name="description" content="Ask for anything."><meta name="robots" content="noindex, nofollow"></head><body><div id="root"></div><script src="/_expo/static/js/web/entry-abc.js" defer></script></body></html>';
@@ -65,14 +67,110 @@ test('run writes every page next to index.html', () => {
   const dir = mkdtempSync(join(tmpdir(), 'route-pages-'));
   try {
     writeFileSync(join(dir, 'index.html'), INDEX);
-    const files = run(dir);
+    const files = run(dir, { production: false, origin: null });
     assert.deepEqual(files.sort(), ['404.html', 'copyright.html', 'get.html', 'index.html', 'privacy.html', 'support.html', 'terms.html']);
     assert.match(readFileSync(join(dir, 'index.html'), 'utf8'), new RegExp(`<title>${SITE_TITLE}</title>`));
     assert.match(readFileSync(join(dir, 'privacy.html'), 'utf8'), /<title>Privacy Policy · TaskDrop<\/title>/);
     // Running twice (the build re-run) changes nothing.
-    run(dir);
+    run(dir, { production: false, origin: null });
     assert.equal((readFileSync(join(dir, '404.html'), 'utf8').match(/name="robots"/g) ?? []).length, 1);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+const SITE = 'https://example.test';
+
+/** A built dist folder after both scripts, as `web:export` runs them. */
+function build(production, origin) {
+  const dir = mkdtempSync(join(tmpdir(), 'route-pages-'));
+  writeFileSync(join(dir, 'index.html'), INDEX.replace(/<meta name="robots"[^>]*>/, '').replace('<body>', '<body><noscript> You need to enable JavaScript to run this app. </noscript>'));
+  guard(dir, production ? 'production' : 'staging', undefined, origin ?? 'https://taskdrop.in', '');
+  const options = { production, origin };
+  run(dir, options);
+  run(dir, options); // a re-run must not double anything
+  return { dir, read: (f) => readFileSync(join(dir, f), 'utf8'), done: () => rmSync(dir, { recursive: true, force: true }) };
+}
+const count = (text, what) => text.split(what).length - 1;
+
+test('every page carries its own share tags, the icons and a few words without JavaScript', () => {
+  const b = build(false, null);
+  try {
+    for (const p of ROUTE_PAGES) {
+      const html = b.read(p.file);
+      for (const tag of ['property="og:title"', 'property="og:description"', 'property="og:image"', 'name="twitter:card"', 'rel="manifest"', 'rel="apple-touch-icon"', 'name="theme-color"']) {
+        assert.equal(count(html, tag), 1, `${p.file} ${tag}`);
+      }
+      assert.ok(html.includes(`content="https://taskdrop.in/${SHARE_IMAGE.file}"`), p.file);
+      assert.equal(count(html, '<noscript>'), 1);
+      assert.match(html, /<noscript><h1>[^<]+<\/h1>/);
+    }
+    // Home also answers /task/... and /profile/..., so it names no address of its own.
+    assert.doesNotMatch(b.read('index.html'), /og:url/);
+    assert.match(b.read('terms.html'), /property="og:url" content="https:\/\/taskdrop\.in\/terms"/);
+  } finally {
+    b.done();
+  }
+});
+
+test('the files the tags point at are in public/, which the export copies', () => {
+  for (const f of [SHARE_IMAGE.file, 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest']) {
+    assert.ok(existsSync(new URL(`../public/${f}`, import.meta.url)), f);
+  }
+});
+
+test('staging stays hidden: blocked in robots.txt, noindex, no sitemap, no canonical', () => {
+  const b = build(false, 'https://taskdrop.in');
+  try {
+    assert.match(b.read('robots.txt'), /Disallow: \//);
+    assert.match(b.read('index.html'), /noindex, nofollow/);
+    assert.equal(existsSync(join(b.dir, 'sitemap.xml')), false);
+    for (const p of ROUTE_PAGES) assert.doesNotMatch(b.read(p.file), /canonical|ld\+json|Sitemap/, p.file);
+  } finally {
+    b.done();
+  }
+});
+
+test('production: robots.txt, a sitemap of the public pages, canonical links and no noindex', () => {
+  const b = build(true, SITE);
+  try {
+    assert.equal(b.read('robots.txt'), `# TaskDrop\nUser-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
+    const map = b.read('sitemap.xml');
+    assert.deepEqual([...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]), ROUTE_PAGES.map((p) => `${SITE}${p.path}`));
+    assert.doesNotMatch(b.read('index.html'), /<meta name="robots"/);
+    assert.match(b.read('terms.html'), new RegExp(`<link rel="canonical" href="${SITE}/terms">`));
+    assert.equal(count(b.read('index.html'), 'application/ld+json'), 1);
+    assert.doesNotMatch(b.read('terms.html'), /ld\+json/);
+    assert.match(b.read('404.html'), /<meta name="robots" content="noindex">/);
+    assert.doesNotMatch(b.read('404.html'), /canonical|og:url/);
+  } finally {
+    b.done();
+  }
+});
+
+test('a production build that was not told its address guesses none', () => {
+  assert.equal(namedOrigin(''), null);
+  assert.equal(namedOrigin('http://example.test'), null);
+  assert.equal(namedOrigin(`${SITE}/`), SITE);
+  const b = build(true, null);
+  try {
+    assert.equal(existsSync(join(b.dir, 'sitemap.xml')), false);
+    assert.doesNotMatch(b.read('robots.txt'), /Sitemap/);
+    assert.doesNotMatch(b.read('terms.html'), /canonical/);
+  } finally {
+    b.done();
+  }
+});
+
+test('index.html script: "/" is canonical, an app screen is noindex', () => {
+  const at = (pathname, search = '') => {
+    const added = [];
+    const document = { createElement: (tag) => ({ tag }), head: { appendChild: (e) => added.push(e) } };
+    const body = indexingScript(SITE).replace(/^<script>|<\/script>$/g, '');
+    new Function('location', 'document', body)({ pathname, search }, document);
+    return added;
+  };
+  assert.deepEqual(at('/'), [{ tag: 'link', rel: 'canonical', href: `${SITE}/` }]);
+  assert.deepEqual(at('/', '?page=privacy'), []);
+  for (const p of ['/wallet', '/task/abc', '/profile/abc']) assert.deepEqual(at(p), [{ tag: 'meta', name: 'robots', content: 'noindex' }], p);
 });

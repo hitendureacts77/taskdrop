@@ -235,7 +235,7 @@ export const WorkCard = memo(function WorkCard({
     left && !hunt ? (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 1 }}>
         <Icon name="clock" size={12} color={now ? t.colors.onNowSoft : noDate ? t.colors.muted : left === 'overdue' ? t.colors.signal : t.colors.gold} strokeWidth={2} />
-        <RNText style={tx('700', 11.5, now ? t.colors.onNowSoft : noDate ? t.colors.muted : left === 'overdue' ? t.colors.signal : t.colors.goldInk)} numberOfLines={1}>{left}</RNText>
+        <RNText style={tx('700', 11.5, now ? t.colors.onNowSoft : noDate ? t.colors.muted : left === 'overdue' ? t.colors.signalDeep : t.colors.goldInk)} numberOfLines={1}>{left}</RNText>
       </View>
     ) : null;
 

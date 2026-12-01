@@ -63,7 +63,7 @@ import { readNearJobs } from '../lib/nearReads';
 import { setJobFilters, useJobFilters } from '../lib/jobFiltersStore';
 import { jobsSummary, matchesJob } from '../lib/mapFilters';
 import { NEAR_PEOPLE_KM, useNearPeople } from '../lib/useNearPeople';
-import { helpersLiveText, peopleCounts } from '../lib/presence';
+import { helpersLiveText, peopleCounts, shortLiveText } from '../lib/presence';
 import { useMyArea } from '../lib/useMyArea';
 import { guestAreaFromPicked } from '../lib/guestArea';
 import { readGuestArea, saveGuestArea } from '../lib/guestAreaStore';
@@ -140,7 +140,8 @@ const DONE = ['COMPLETED', 'AUTO_COMPLETED', 'CANCELLED'];
 function PostTop({ footer }: { footer?: React.ReactNode }) {
   const t = useTheme();
   // The wide composer gets its picture beside it (W2).
-  const { desktop, contentWidth } = useLayout();
+  const { desktop, tablet, nativeWide, contentWidth } = useLayout();
+  const phoneWidth = !desktop && !tablet && !nativeWide;
   const wideHero = desktop;
   // D9: the hero is a 7/5 row (composer, art); the picture grows a little once the column is wide.
   const artSize = contentWidth('feed') >= 1100 ? 260 : 220;
@@ -250,7 +251,11 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
   const openComposer = () => go('aiPost');
   const postLike = (prompt: string) => go('aiPost', { prompt });
   const busyPick = (c: TrendingCategory) => go('aiPost', { prompt: `I need help with ${c.category.toLowerCase()}: ` });
-  const pill = <LivePill text={helpersLiveText(people.list, people.now) ?? livePillText(shownPulse ? { ...shownPulse, activeNow: 0 } : null)} onPress={() => setLiveOpen(true)} />;
+  const liveText = helpersLiveText(people.list, people.now) ?? livePillText(shownPulse ? { ...shownPulse, activeNow: 0 } : null);
+  // On a phone the short words keep the pill on the location row (J4); a screen reader still hears the full line.
+  const pill = (
+    <LivePill text={phoneWidth ? shortLiveText(liveText) : liveText} label={`${liveText}. Opens what is live near you`} onPress={() => setLiveOpen(true)} />
+  );
 
   const areaBar = (inHeader: boolean) => (
     <AreaBar
@@ -1368,7 +1373,7 @@ function OnlyOnTaskDrop({
     { icon: 'calendarCheck', title: 'Plan a\nbig day', bg: t.colors.btn, ink: t.colors.onBtn, onPress: onBigDay },
     { icon: 'users', title: 'Many\nhands', bg: t.colors.hero, ink: onHero.text, onPress: () => onPrompt('I need a few people together to ') },
     { icon: 'chat', title: 'Get\nopinions', bg: t.colors.signalFill, ink: onHero.text, onPress: () => onPrompt(opinions?.prompt ?? 'Ask people which they prefer: ') },
-    { icon: 'tag', title: 'Price\ncheck', bg: t.colors.accent, ink: t.colors.onAccent, onPress: () => onPrompt(prices?.prompt ?? 'Find 3 shops near me that sell ') },
+    { icon: 'tag', title: 'Price\ncheck', bg: t.colors.btn, ink: t.colors.onBtn, onPress: () => onPrompt(prices?.prompt ?? 'Find 3 shops near me that sell ') },
   ];
   return (
     <View testID="home-only-on-taskdrop" style={[cardSurface(t, 20), { marginTop: 28, padding: 16 }]}>

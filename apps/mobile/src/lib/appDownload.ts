@@ -27,6 +27,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const KEY_BANNER_DISMISSED = 'taskdrop.getApp.bannerDismissedAt';
 const KEY_SHEET_SHOWN = 'taskdrop.getApp.sheetShown';
+const KEY_VISITS = 'taskdrop.getApp.visits';
+const KEY_VISIT_COUNTED = 'taskdrop.getApp.visitCounted';
 
 /** An Android phone (or tablet) browser. */
 export function isAndroidWeb(ua: string | null | undefined): boolean {
@@ -74,6 +76,35 @@ export function shouldShowBanner(now: number, dismissedAt: number | null | undef
   if (dismissedAt == null || !Number.isFinite(dismissedAt)) return true;
   if (dismissedAt > now) return true;
   return now - dismissedAt >= BANNER_HIDE_DAYS * DAY_MS;
+}
+
+/** How far someone has to scroll on their first visit before the bar comes in. */
+export const BANNER_SCROLL_PX = 24;
+/** Under this width it is a phone (the same line as TABLET_MIN_WIDTH in widthClass.ts). */
+export const BANNER_PHONE_WIDTH = 600;
+
+/**
+ * On a phone-width screen the bar waits for the first scroll or the second visit (full app review J4): five strips
+ * stood above the post box. Wider screens show it at once.
+ */
+export function bannerWaits(width: number, visit: number): boolean {
+  return width < BANNER_PHONE_WIDTH && visit < 2;
+}
+
+/**
+ * Which visit this is, counted once per browser tab session. Blocked storage counts as a later visit, so the bar
+ * is never lost for good.
+ */
+export function countVisit(): number {
+  try {
+    const seen = Number(localStorage.getItem(KEY_VISITS)) || 0;
+    if (sessionStorage.getItem(KEY_VISIT_COUNTED) === '1') return Math.max(1, seen);
+    localStorage.setItem(KEY_VISITS, String(seen + 1));
+    sessionStorage.setItem(KEY_VISIT_COUNTED, '1');
+    return seen + 1;
+  } catch {
+    return 2;
+  }
 }
 
 /**
