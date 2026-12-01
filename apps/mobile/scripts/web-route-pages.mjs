@@ -210,10 +210,10 @@ export function pageHtml(indexHtml, page, { noindex = false, site = null } = {})
   const { title, description } = page;
   let html = indexHtml.replace(HEAD_RE, '');
   const titleTag = `<title>${escapeHtml(title)}</title>`;
-  html = /<title>[\s\S]*?<\/title>/i.test(html) ? html.replace(/<title>[\s\S]*?<\/title>/i, titleTag) : html.replace(/<\/head>/i, `${titleTag}</head>`);
+  html = /<title>[\s\S]*?<\/title>/i.test(html) ? html.replace(/<title>[\s\S]*?<\/title>/i, () => titleTag) : html.replace(/<\/head>/i, () => `${titleTag}</head>`);
   const descTag = `<meta name="description" content="${escapeHtml(description)}">`;
   const descRe = /<meta\s+name="description"[^>]*>/i;
-  html = descRe.test(html) ? html.replace(descRe, descTag) : html.replace(/<\/head>/i, `${descTag}</head>`);
+  html = descRe.test(html) ? html.replace(descRe, () => descTag) : html.replace(/<\/head>/i, () => `${descTag}</head>`);
   if (noindex) html = html.replace(ROBOTS_RE, '').replace(/<\/head>/i, '<meta name="robots" content="noindex"></head>');
   if (!site) return html;
   const tags = headTags(page, site, { noindex, themeColor: !/<meta\s+name="theme-color"/i.test(html) });
