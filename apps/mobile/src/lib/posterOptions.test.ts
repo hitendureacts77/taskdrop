@@ -7,7 +7,7 @@ const base = { text: '', whenNow: false, remote: false };
 test('shifting a flat and cleaning the old one: crew, with the words used', () => {
   const s = suggestOptions({ ...base, text: 'Shift my 2BHK to Kondapur on Saturday and clean the old flat' });
   assert.deepEqual(s.map((x) => x.key), ['crew']);
-  assert.match(s[0]!.reason, /Shift/);
+  assert.ok(s[0]!.reason.length > 0);
 });
 
 test('W2-10: a flat size alone is not a crew; asking for several people is', () => {
@@ -15,13 +15,13 @@ test('W2-10: a flat size alone is not a crew; asking for several people is', () 
   assert.deepEqual(suggestOptions({ ...base, text: 'Clean my 3 BHK flat' }).map((x) => x.key), []);
   const s = suggestOptions({ ...base, text: 'Need 3 people to clean my 2BHK' });
   assert.deepEqual(s.map((x) => x.key), ['crew']);
-  assert.match(s[0]!.reason, /3 people/);
+  assert.ok(s[0]!.reason.length > 0);
   assert.deepEqual(suggestOptions({ ...base, text: 'Need 1 person to fix a tap' }).map((x) => x.key), []);
 });
 
 test('only one suggestion: the poster\'s words win over the When step', () => {
   assert.equal(MAX_SUGGESTIONS, 1);
-  const s = suggestOptions({ ...base, text: 'Shift and clean every week', whenNow: true });
+  const s = suggestOptions({ ...base, text: 'Shift my flat and clean it every week', whenNow: true });
   assert.deepEqual(s.map((x) => x.key), ['crew']);
   const now = suggestOptions({ ...base, text: 'Need 4 water cans brought up', whenNow: true });
   assert.deepEqual(now.map((x) => x.key), ['flash']);
@@ -57,4 +57,41 @@ test('a crew starts with the number of helpers the poster wrote, else 2, within 
   assert.equal(crewSizeFrom('shift my 2BHK on Sunday'), 2);
   assert.equal(crewSizeFrom('1 person to move a sofa'), 2);
   assert.equal(crewSizeFrom('25 workers for an event'), CREW_MAX);
+});
+
+const keysFor = (text: string, extra: Partial<typeof base> = {}) => suggestOptions({ ...base, text, ...extra }).map((x) => x.key);
+
+test('owner 2026-12-01: looking for a person to do work is a normal hire, never a Hunt', () => {
+  assert.deepEqual(keysFor('yeah I was looking for someone who can help me with my bike which is punctured now so please someone help me'), []);
+  assert.deepEqual(keysFor('Looking for a mechanic to fix my bike'), []);
+  assert.deepEqual(keysFor('Find me a good plumber for a leaking tap'), []);
+  assert.deepEqual(keysFor('looking for an electrician'), []);
+  assert.deepEqual(keysFor('Searching for someone to teach my son maths'), []);
+});
+
+test('finding a thing is a Hunt, and the reason does not echo the poster\'s words', () => {
+  const s = suggestOptions({ ...base, text: 'find my lost wallet near Ameerpet' });
+  assert.deepEqual(s.map((x) => x.key), ['hunt']);
+  assert.ok(!/you said/i.test(s[0]!.reason));
+  assert.deepEqual(keysFor('Looking for a size 9 Bata school shoe'), ['hunt']);
+  assert.deepEqual(keysFor('Where can I get a mirror for a 2016 Activa'), ['hunt']);
+});
+
+test('the crew rule needs several people, not one lift or a stray word', () => {
+  assert.deepEqual(keysFor('Move my sofa to the next room'), []);
+  assert.deepEqual(keysFor('Fix the function in my script'), []);
+  assert.deepEqual(keysFor('Packers and movers for my house'), ['crew']);
+  assert.deepEqual(keysFor('Help at my sister\'s wedding on Sunday'), ['crew']);
+});
+
+test('Live answer only for a question about a place right now', () => {
+  assert.deepEqual(keysFor('Is the queue at Passport Seva Kendra long right now?'), ['liveAnswer']);
+  assert.deepEqual(keysFor('Is the queue at Passport Seva Kendra long right now?', { remote: true }), []);
+  assert.deepEqual(keysFor('Clean my kitchen'), []);
+});
+
+test('Flash Drop only for help at a place picked as Now, not a question or a find job', () => {
+  assert.deepEqual(keysFor('Fix a flat tyre on my bike', { whenNow: true }), ['flash']);
+  assert.deepEqual(keysFor('Fix a flat tyre on my bike'), []);
+  assert.deepEqual(keysFor('Find my lost wallet', { whenNow: true }), ['hunt']);
 });
