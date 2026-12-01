@@ -253,21 +253,29 @@ export async function expoReceipts(f: Fetch, ids: string[]): Promise<Record<stri
 
 const gone = (r: { details?: { error?: string } } | undefined) => r?.details?.error === "DeviceNotRegistered";
 
+/** A message Expo accepted, with its device, as private.push_tickets keeps it. */
+export type AcceptedTicket = { id: string; token: string };
+
 /**
  * Sorts Expo's answer to a send, message by message (the tickets come back in
  * the order the messages went). `dead` are tokens Expo already says are gone.
+ * `accepted` and `dead` hold device tokens, so they go to the database only,
+ * never into what a function or a step returns.
  */
 export async function readTickets(messages: PushMessage[], tickets: PushTicket[]) {
   const waiting: WaitingTicket[] = [];
+  const accepted: AcceptedTicket[] = [];
   const dead: string[] = [];
   let failed = 0;
   for (let i = 0; i < messages.length; i++) {
     const t = tickets[i];
-    if (t?.status === "ok" && t.id) waiting.push({ id: t.id, key: await tokenKey(messages[i].to) });
-    else if (t?.status === "error" && gone(t)) dead.push(messages[i].to);
+    if (t?.status === "ok" && t.id) {
+      waiting.push({ id: t.id, key: await tokenKey(messages[i].to) });
+      accepted.push({ id: t.id, token: messages[i].to });
+    } else if (t?.status === "error" && gone(t)) dead.push(messages[i].to);
     else failed++;
   }
-  return { waiting, dead, failed };
+  return { waiting, accepted, dead, failed };
 }
 
 /** Which of the waiting tickets Expo now says belong to a device that is gone. */
@@ -283,6 +291,70 @@ export async function tokensForKeys(tokens: string[], keys: string[]): Promise<s
   return out;
 }
 
+// ----------------------------------------------------- one run per push (F1) --
+
+/** Expo takes at most this many messages in one send; a person's devices beyond it are not pushed to. */
+export const PUSH_MAX_MESSAGES = 100;
+/** Expo answers for at most this many tickets in one request. */
+export const RECEIPT_BATCH = 1000;
+
+export type PushSend = { sent: number; failed: number; gone: number };
+
+/** Tells the team about a failure that must not be retried. Must not throw. */
+export type Report = (error: unknown, stage: string) => unknown;
+
+/**
+ * One notification, to every phone the person has signed in on, in one function
+ * run with no steps. The order matters, because Inngest repeats the whole run
+ * when it throws: everything that may throw happens before Expo has the message,
+ * so a repeated run sends it; nothing after that may throw, so it is not sent
+ * again. push_job_load also leaves out a device whose ticket is already kept.
+ *
+ * Returns counts only: never a token, a title or a body.
+ */
+export async function sendPush(rpc: Rpc, f: Fetch, notificationId: string, report: Report): Promise<PushSend> {
+  const messages = ((await call<PushMessage[] | null>(rpc, "push_job_load", { p_notification: notificationId })) ?? [])
+    .slice(0, PUSH_MAX_MESSAGES)
+    .map(lockScreenSafe);
+  if (messages.length === 0) return { sent: 0, failed: 0, gone: 0 };
+  const { accepted, dead, failed } = await readTickets(messages, await expoSend(f, messages));
+
+  // The message is with Expo from here on: report, never throw.
+  const after = async (stage: string, name: string, args: Record<string, unknown>) => {
+    try {
+      await call(rpc, name, args);
+    } catch (e) {
+      await report(e, stage);
+    }
+  };
+  if (accepted.length > 0) await after("keep tickets", "push_tickets_record", { p_notification: notificationId, p_tickets: accepted });
+  if (dead.length > 0) await after("remove dead tokens", "push_remove_tokens", { p_tokens: dead });
+  return { sent: accepted.length, failed, gone: dead.length };
+}
+
+export type ReceiptRun = { asked: number; answered: number; gone: number };
+
+/**
+ * Asks Expo, in one run for every recent push, whether the phones took the
+ * messages, and forgets the devices that are gone. A ticket Expo has no answer
+ * for yet is asked about again next time (for a day). Safe to run twice: each
+ * batch is marked as read as soon as it is done, so when a later batch fails the
+ * repeated run only asks about the rest. Counts only.
+ */
+export async function readPushReceipts(rpc: Rpc, f: Fetch): Promise<ReceiptRun> {
+  const due = (await call<string[] | null>(rpc, "push_receipts_due")) ?? [];
+  const out = { asked: due.length, answered: 0, gone: 0 };
+  for (const ids of chunk(due, RECEIPT_BATCH)) {
+    const receipts = await expoReceipts(f, ids);
+    const checked = ids.filter((id) => receipts[id]);
+    if (checked.length === 0) continue;
+    const dead = checked.filter((id) => receipts[id]?.status === "error" && gone(receipts[id]));
+    out.gone += await call<number>(rpc, "push_receipts_done", { p_checked: checked, p_dead: dead });
+    out.answered += checked.length;
+  }
+  return out;
+}
+
 // ---------------------------------------------------------- deleted accounts --
 
 /** Storage removes up to this many files per call. */
@@ -292,43 +364,6 @@ export const STORAGE_BATCH = 100;
 export function ownFiles(userId: string, paths: unknown): string[] {
   if (!Array.isArray(paths)) return [];
   return paths.filter((p): p is string => typeof p === "string" && p.startsWith(`${userId}/`) && !p.includes(".."));
-}
-
-// ------------------------------------------------------------------- people --
-
-/** The three events that describe a person's life, and what the database calls each. */
-export const USER_EVENTS = {
-  "taskdrop/user.signed_up": "signed_up",
-  "taskdrop/user.updated": "updated",
-  "taskdrop/user.deleted": "deleted",
-} as const;
-
-export type UserSyncArgs = {
-  p_user: string;
-  p_event: (typeof USER_EVENTS)[keyof typeof USER_EVENTS];
-  p_event_id: string | null;
-  p_fields: string[];
-  p_by_admin: boolean | null;
-};
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/**
- * What to hand user_sync_apply for a user event, or null when the event does
- * not name a person. Only the person's id, which fields changed (names, never
- * values) and whether an admin did it: that is all such an event carries.
- */
-export function userSyncArgs(eventName: string, eventId: string | undefined, d: Record<string, unknown>): UserSyncArgs | null {
-  const kind = USER_EVENTS[eventName as keyof typeof USER_EVENTS];
-  const user = typeof d.user_id === "string" ? d.user_id : "";
-  if (!kind || !UUID.test(user)) return null;
-  return {
-    p_user: user.toLowerCase(),
-    p_event: kind,
-    p_event_id: eventId ?? null,
-    p_fields: Array.isArray(d.changed) ? d.changed.filter((f): f is string => typeof f === "string") : [],
-    p_by_admin: typeof d.by_admin === "boolean" ? d.by_admin : null,
-  };
 }
 
 // ----------------------------------------------------------------- pictures --

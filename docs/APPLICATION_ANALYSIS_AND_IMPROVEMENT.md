@@ -14,13 +14,16 @@ The one place that shows how far the whole-app review has got: what was analysed
 | Lines in the order of work | 8 |
 | Lines you have approved | 8 |
 | Lines built | 4 (lines 1, 3, 5 and 7) |
-| Findings built | 44 (E6 except assigning) |
+| Findings built | 46 (E6 except assigning) |
 | Checks still to run | 5 |
 
-**Approved 30 Nov:** you approved the whole improvement list: all 8 lines, "Not yet in a line" and "Later". The first wave is being built: 44 findings are merged so far. A box is ticked only when its finding is merged.
+**Approved 30 Nov:** you approved the whole improvement list: all 8 lines, "Not yet in a line" and "Later". The first wave is being built: 46 findings are merged so far. A box is ticked only when its finding is merged.
 
 **Still open:**
 
+- **Browser tests on `redesigned-2.0` fail since PR 692 merged** (last green run: the PR 690 merge). 48 failures, all in `e2e/sizes.spec.ts`: the new "Skip to main content" link, hidden off screen, counts as a button outside the window. Release to production stays held until they pass (H2).
+- PR 699: remove the retired `push-notification` function about a day after the background-job (Inngest) sync of 1 Dec.
+- F9 and F10, left unbuilt in PR 700: caching Google place answers (Google's terms do not allow it; the recommendation is to keep to the terms), checking the sign-in token locally (`getClaims`), merging the two quota calls, and `search_posts` returning the task rows.
 - J3, the floating drop button overlaps content mid-scroll: waiting for your design choice.
 - H19, one load test: not done.
 - E6, assigning help requests to staff: needs a new field in the database.
@@ -32,19 +35,26 @@ The one place that shows how far the whole-app review has got: what was analysed
 
 **Built, pull request open, not merged (no boxes ticked):**
 
+- PR 700, F9 and F10 (search reuse): in review; GitHub checks pass.
+- PR 701, E2 and E10 database half (migrations 276 and 277): in review; GitHub checks pass.
+- Admin PR 106, E2 and E10 admin half: in review; GitHub checks pass. Not opened in a browser against a database that has the new functions.
 - PR 693, I8 (Verified badge for everyone): waiting for your choice of what "Verified" means (an active payout account, "5+ jobs done", or either).
 - PR 695, G1 (one read rule for tasks): waiting for your OK. It replaces three database read rules with one, which drops rules, against "migrations only add" (AGENTS.md rule 2). It has an undo file.
 - PR 688, speed: tested on your Android phone on 1 Dec, 7 cold starts each. Without the change the Home shell showed in 1251 ms and the content in 2549 ms (medians); with it 1244 ms and 2530 ms, so there is no measurable cold start difference. No crash. Waiting for your phone to be reconnected, so the main screens can be opened before merging.
 
-**Five app bugs the browser tests turned up (open, being fixed in their own session):**
+Before merging: migrations 269 (PR 693) and 274 (PR 695) are older than ones already applied (275 is on staging), so the deploy would skip them. Each must be re-dated later than the newest one.
 
-- "Sign out on this device" signs out every device.
-- The Account screen shows "Username and password" ticked for any account with a username, even without a password.
-- Profile menu rows have no button role.
-- The Hire wallet on a phone (390 px) breaks large amounts in the middle of the number.
-- The desktop wallet shows "Get paid is set up" twice.
+**Five app bugs the browser tests turned up: fixed in PR 702 (merged 1 Dec), not checked on a phone:**
 
-**Note:** a merge that touches the app folder (`apps/mobile`, `packages` or the root package files) publishes an update to beta testers by itself. You approved this on 1 Dec. The merges of PRs 690 and 692 started the beta update run; it had not finished when this was written.
+- "Sign out on this device" signed out every device.
+- The Account screen showed "Username and password" ticked for any account with a username, even without a password.
+- Profile menu rows had no button role.
+- The Hire wallet on a phone (390 px) broke large amounts in the middle of the number.
+- The desktop wallet showed "Get paid is set up" twice.
+
+**Note:** a merge that touches the app folder (`apps/mobile`, `packages` or the root package files) starts the beta run by itself. You approved this on 1 Dec. On 1 Dec the runs for the merges of PRs 690, 692, 703 and 702 all ended "SUCCESS"; in each, "Build beta APK" succeeded and "Publish OTA to beta" was skipped, so they built a new beta app and published no over-the-air update.
+
+**Website:** Vercel hit its build rate limit on 1 Dec, so `taskdrop.in` may lag behind `redesigned-2.0`.
 
 ## Progress log
 
@@ -60,6 +70,10 @@ The one place that shows how far the whole-app review has got: what was analysed
 - **1 Dec 2026: safety nets merged (PR 690).** 4 boxes ticked, line 1 complete: H1, H3, H2 and H7 (H7 not yet seen in Sentry or on a phone). H11 needed no change, G10 has no fix in the repo, H19 is still open. The browser tests and the two-person test passed on the branch before the merge.
 - **1 Dec 2026: website front door merged (PR 692).** 14 boxes ticked: D2, D3, D4, D6, D8, D9, D11, D12, D14, D17, D20, I1, I3 (`docs/PLAY_STORE.md` only) and J4. J3 waits for your design choice. The browser tests were not run on this pull request. You approved app merges publishing to beta testers; the beta update run started.
 - **1 Dec 2026: speed phone test (PR 688).** No measurable cold start difference (medians of 7 starts each), no crash. Still open until the main screens are opened on your phone.
+- **1 Dec 2026: audit fix merged (PR 703, admin PR 105).** `cross-spawn` 7.1.2 (both repos) and `glob` 14.0.6 (app repo); two new package warnings had turned the `redesigned-2.0` checks red. No box: not a finding.
+- **1 Dec 2026: one run per push merged (PR 699, migration 275).** 1 box ticked, covering F1 and F2. Migration 275 is applied on staging and the deploy synced the background jobs. Runs saved are estimated, not measured; no real push checked on a phone.
+- **1 Dec 2026: five app bugs fixed (PR 702).** Not report findings, so no box. Not checked on a phone.
+- **1 Dec 2026: more in review.** PRs 700 and 701 and admin PR 106 are open. The browser tests on `redesigned-2.0` are failing since PR 692; the two-person test passed on the PR 699 merge.
 
 ## What was analysed
 
@@ -82,7 +96,7 @@ Tick a box when the line is merged, and add `· Done <date> (PR n)`. Mark a line
 
 ### Line 1: put the safety nets back (about half a day) · Approved 30 Nov
 
-- [x] H1: browser tests red since 21 Nov; `e2e/auth.setup.ts:232` matches two "Close" buttons · Done 1 Dec (PR 690)
+- [x] H1: browser tests red since 21 Nov; `e2e/auth.setup.ts:232` matches two "Close" buttons · Done 1 Dec (PR 690). Red again since PR 692 merged: see "Still open"
 - [x] H3: two-person test never installs its packages · Done 1 Dec (PR 690)
 - [x] H2: block "Release to production" while either test is red · Done 1 Dec (PR 690)
 - [x] H7: tag Sentry errors with the update id, not only the app version · Done 1 Dec (PR 690). Not yet seen in Sentry or on a phone: it needs the next phone update
@@ -157,7 +171,7 @@ Not changed in PR 692: D7, D10, D13, D16, D18 and D19 (D19 needed nothing).
 - [ ] J2 (with C8, C6): Home in one or two server calls
 - [ ] B4 (with C7, F6): chat that sends instantly, with retry
 - [x] A6: hire-and-pay as one confirm · Done 30 Nov (PR 680)
-- [ ] F1 (with F2): one Inngest run per push
+- [x] F1 (with F2): one Inngest run per push · Done 1 Dec (PR 699). Runs saved are estimated, not measured; no real push checked on a phone
 - [ ] G1: rewrite the three `tasks` read rules as one set-based rule
 - [x] E1: admin search by phone or email · Done 30 Nov (admin PR 102, PR 683). Admin and Support roles only
 - [ ] D1 (with I6): a preview card for every shared task and profile link

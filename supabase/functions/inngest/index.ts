@@ -28,14 +28,14 @@ import {
   runStraySweep,
   type KnownFiles,
   type OutboxRow,
-  USER_EVENTS,
-  userSyncArgs,
   type ProviderLink,
   type ProviderMismatch,
   type ProviderPayment,
   type PushMessage,
   readTickets,
+  readPushReceipts,
   saveAlert,
+  sendPush,
   STORAGE_BATCH,
   toEvents,
   tokensForKeys,
@@ -62,7 +62,7 @@ import {
  *   INNGEST_SIGNING_KEY   verifies that calls really come from Inngest
  *   INNGEST_EVENT_KEY     lets this function send events
  *   INNGEST_DEV           "1" when talking to a local `inngest-cli dev` server
- *   INNGEST_PUSH_RECEIPT_WAIT  how long push waits before reading Expo's receipts (default "15m"; tests only)
+ *   INNGEST_PUSH_RECEIPT_WAIT  only for the retired push-notification function below (default "15m"; tests only)
  *   IMAGEKIT_PUBLIC_KEY, IMAGEKIT_PRIVATE_KEY, IMAGEKIT_URL_ENDPOINT, IMAGEKIT_ENV
  *                         ImageKit, for removing pictures (see docs/MEDIA.md); the media job waits without them
  *   IMAGEKIT_ORPHAN_DRY_RUN  "1" makes the weekly stray-file job count and remove nothing
@@ -85,7 +85,7 @@ const inngest = new Inngest({
   checkpointing: false,
 });
 
-/** How long to wait before asking Expo whether a phone took a push. Only tests change this. */
+/** The retired push function's wait before asking Expo whether a phone took a push. Only tests change this. */
 const receiptWait = Deno.env.get("INNGEST_PUSH_RECEIPT_WAIT") ?? "15m";
 
 const db = createClient(
@@ -251,14 +251,38 @@ const nightlyReconcile = inngest.createFunction(
 /**
  * One notification, to every phone the person has signed in on. Postgres writes
  * the event (the "push through Inngest" switch, supabase/cutover/) and holds the
- * words; this reads them, hands them to Expo, and later asks Expo whether each
- * device took the message, dropping devices that are gone.
+ * words; this reads them and hands them to Expo.
  *
- * Inngest keeps what a step returns, so a step returns counts and one-way keys,
- * never a token, a title or a body.
+ * One push is one Inngest execution (app review F1): no steps and no sleep. A
+ * failure before Expo has the message repeats the whole run; see sendPush for why
+ * it is not sent twice. push-receipts asks Expo about the devices later.
+ */
+const pushSend = inngest.createFunction(
+  { id: "push-send", triggers: [{ event: "taskdrop/notification.created" }], retries: 4, onFailure: reportFailure("push-send") },
+  async ({ event }) => {
+    const notificationId = String(event.data?.notification_id ?? "");
+    if (!notificationId) return { skipped: "no notification" };
+    return await sendPush(rpc, fetch, notificationId, (e, stage) => captureServerError(e, { job: "push-send", stage }));
+  },
+);
+
+/**
+ * Once an hour, one run for every push: asks Expo whether the phones took the
+ * messages and drops devices that are gone. No steps, so it costs one execution.
+ */
+const pushReceipts = inngest.createFunction(
+  { id: "push-receipts", triggers: [{ cron: "52 * * * *" }], concurrency: 1, retries: 2, onFailure: reportFailure("push-receipts") },
+  () => readPushReceipts(rpc, fetch),
+);
+
+/**
+ * Retired (replaced by push-send), kept so that runs it had already started finish
+ * as they began: moving them to code without these steps would send their push a
+ * second time. No event with this name is ever sent. Remove it once a deploy with
+ * this change has been synced for a day.
  */
 const pushNotification = inngest.createFunction(
-  { id: "push-notification", triggers: [{ event: "taskdrop/notification.created" }], retries: 4, onFailure: reportFailure("push-notification") },
+  { id: "push-notification", triggers: [{ event: "taskdrop/notification.created.retired" }], retries: 4, onFailure: reportFailure("push-notification") },
   async ({ event, step }) => {
     const notificationId = String(event.data?.notification_id ?? "");
     const userId = String(event.data?.user_id ?? "");
@@ -414,37 +438,8 @@ const safetyAlarm = inngest.createFunction(
   },
 );
 
-// ------------------------------------------------------------------- people --
-
-/**
- * A person's life in the app, kept in step with Postgres: signed up, changed
- * something about their profile, deleted. Each event is written down in
- * public.user_sync, a ledger with an id, a state and counts, never a name or a
- * contact. The events say which fields changed, not what they were set to.
- * One person's events run one at a time; the database also copes with them
- * arriving out of order (deleted is final).
- */
-function userFunction(id: string, eventName: keyof typeof USER_EVENTS) {
-  return inngest.createFunction(
-    {
-      id,
-      triggers: [{ event: eventName }],
-      retries: 5,
-      concurrency: { key: "event.data.user_id", limit: 1 },
-      onFailure: reportFailure(id),
-    },
-    async ({ event, step }) => {
-      const args = userSyncArgs(event.name, event.id, event.data ?? {});
-      if (!args) return { skipped: "no person" };
-      const result = await step.run("sync ledger", () => call<string>(rpc, "user_sync_apply", args));
-      return { user: args.p_user, result };
-    },
-  );
-}
-
-const userCreated = userFunction("user-created", "taskdrop/user.signed_up");
-const userUpdated = userFunction("user-updated", "taskdrop/user.updated");
-const userDeleted = userFunction("user-deleted", "taskdrop/user.deleted");
+// The people ledger (public.user_sync) is written by the database as each user event enters the outbox
+// (migration 275, app review F2); user-created, user-updated and user-deleted are gone.
 
 // Moved to pg_cron (plan 3.5c, migration 199): outbox-prune, crm-rules, overdue-tasks, housekeeping and
 // user-sync-repair now run inside the database through private.run_cron_job. See docs/INNGEST.md.
@@ -539,8 +534,7 @@ Deno.serve(serve({
   client: inngest,
   functions: [
     outboxSweeper, jobFailureReport, teamAlert, nightlyReconcile,
-    pushNotification, accountFiles, mediaPurge, strayImageKitFiles, safetyAlarm,
-    userCreated, userUpdated, userDeleted,
+    pushSend, pushReceipts, pushNotification, accountFiles, mediaPurge, strayImageKitFiles, safetyAlarm,
     moneyMoves, moneyMatch,
   ],
   servePath: "/functions/v1/inngest",
