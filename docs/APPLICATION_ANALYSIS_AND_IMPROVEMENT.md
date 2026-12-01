@@ -14,10 +14,10 @@ The one place that shows how far the whole-app review has got: what was analysed
 | Lines in the order of work | 8 |
 | Lines you have approved | 8 |
 | Lines built | 4 (lines 1, 3, 5 and 7) |
-| Findings built | 48 (E6 except assigning) |
+| Findings built | 53 (E6 except assigning) |
 | Checks still to run | 5 |
 
-**Approved 30 Nov:** you approved the whole improvement list: all 8 lines, "Not yet in a line" and "Later". The first wave is being built: 48 findings are merged so far. A box is ticked only when its finding is merged.
+**Approved 30 Nov:** you approved the whole improvement list: all 8 lines, "Not yet in a line" and "Later". 53 findings are merged so far. A box is ticked only when its finding is merged. **1 Dec, next wave started** ("start it"): line 8 bigger bets J1, J2, B4 and D1, plus the admin half of G2.
 
 **Still open:**
 
@@ -31,7 +31,9 @@ The one place that shows how far the whole-app review has got: what was analysed
 - The "Unique" post flag cannot be set in the new posting flow: waiting for your design choice (where it goes, and which flag wins, since a post has only one: urgent, unique or emergency).
 - Existing gap found while building, not fixed: City Hunt finds cannot be accepted under pay per task (the server refuses every accept, migration 227). The accept box now says so.
 - F3 (slow pay path): only the double read of the admin switches is fixed (PR 696). Not done: checking the sign-in token locally, running the standing and rate checks side by side with the other reads, and caching the Plan B settings. F3 is not complete.
-- G2, second idea: the admin money page still asks the server while its tab is hidden (admin app).
+- B4 (chat, PR 716): not checked on a phone or in a browser. On the website the reading position may still jump in Safari (`maintainVisibleContentPosition` may do nothing in react-native-web). Every write still waits for the rate counter (two waves for a message instead of four).
+- D1 (share previews, PR 717): production gets it only with the next release; Cloudflare preview answers are not cached (Vercel's are, 5 minutes); any production address other than taskdrop.in must be added to `HOST` in `api/_taskOg.mjs`.
+- Flaky database test seen once on PR 717 (passed on its push run and on a re-run): `supabase/tests/role_doors.test.sql:577`, "signed out changed the other person's rows" (one more `settings` row and one more audit row). Look into it if it fails again.
 - Open low risk (reviewer note, older than PR 691): deleting an account does not lock the person's unlocked offers (bids), so a hire made at the same moment can leave money held for a deleted helper.
 
 **Built, pull request open, not merged (no boxes ticked):**
@@ -39,6 +41,8 @@ The one place that shows how far the whole-app review has got: what was analysed
 - PR 693, I8 (Verified badge for everyone): waiting for your choice of what "Verified" means (an active payout account, "5+ jobs done", or either).
 - PR 695, G1 (one read rule for tasks): waiting for your OK. It replaces three database read rules with one, which drops rules, against "migrations only add" (AGENTS.md rule 2). It has an undo file.
 - PR 688, speed: tested on your Android phone on 1 Dec, 7 cold starts each. Without the change the Home shell showed in 1251 ms and the content in 2549 ms (medians); with it 1244 ms and 2530 ms, so there is no measurable cold start difference. No crash. Waiting for your phone to be reconnected, so the main screens can be opened before merging.
+- PR 718, J2 with C8 and C6 (Home in one call), built on PR 688 and merges after it. New `homeFeed` and `listWithPosters` operations; Hire Home cold start goes from 7 server requests to 2 batches, Earn Home from 10 to 2 batches plus 2 small label reads; the other tabs no longer reload on every update, only the screen in front. No migration. The `api` function with these operations was deployed to staging to count calls; the next staging deploy without this PR removes them again, and the app falls back to the old reads. Not tried with a real live update or on a phone.
+- PR 720, J1 with C2 and D5 (screens loaded on demand, website only), built on PR 688 and merges after it. The first script drops from 5.31 MB to 4.37 MB (1.38 MB to 1.15 MB compressed); 45 screens load when first opened; a static logo and headline show before any script runs; CI now fails if the first script grows past 4.5 MB (1.185 MB compressed). Phones unchanged (they keep the inline requires of PR 688). Sentry is the largest piece left (about 1.5 MB); loading it later changes monitoring, so it is not done. 72 web size tests passed on a local build; not checked on taskdrop.in.
 
 Before merging: migrations 269 (PR 693) and 274 (PR 695) are older than newer ones (275 is applied on staging; 276 and 277 are merged), so the deploy would skip them. Each must be re-dated later than the newest one.
 
@@ -74,6 +78,7 @@ Before merging: migrations 269 (PR 693) and 274 (PR 695) are older than newer on
 - **1 Dec 2026: search and admin totals merged (PRs 700, 701, admin PR 106).** 1 box ticked, covering E2 and E10 (migrations 276 and 277). F9 and F10 are only partly done, so not ticked. Reviewed and the GitHub checks passed; merged, staging deploy not yet confirmed.
 - **1 Dec 2026: checks after the merges.** The staging deploys for the PR 699 and PR 702 merges succeeded, CI is green and the two-person test passed on the PR 699 merge. The browser tests are red on both. All 4 beta runs built a new beta app; none published over the air. Fixes for both are being worked on.
 - **1 Dec 2026: beta updates and the size-test fix merged (PRs 708, 707).** Not report findings, so no box. The beta run for the PR 708 merge published an update over the air to the `beta` channel (runtime `a33c42de...`); not checked on a phone. The staging deploys for the PR 700 and PR 707 merges succeeded. The browser tests have not passed yet: the PR 700 merge run failed (49 tests), and the PR 707 merge run was still waiting.
+- **1 Dec 2026: next wave, first merges (PRs 716, 717, admin PR 107).** 3 boxes ticked, covering 6 findings: B4, C7, F6 (chat sends at once, tap to retry, the live update carries the message; migrations 278 and 279 applied on staging), D1 and I6 (previews for shared profile links, and a Cloudflare Worker for task and profile previews), and the admin half of G2 (polling pauses in a hidden tab). Reviewed, checks green, merged. Not checked on a phone or in a browser. PR 718 (J2) is built and waits for PR 688; PR 720 (J1) is built and also waits for PR 688.
 
 ## What was analysed
 
@@ -129,7 +134,7 @@ Tick a box when the line is merged, and add `· Done <date> (PR n)`. Mark a line
 - [ ] C10: Home card memo defeated by inline functions
 - [ ] C13: two screens redraw fully every second
 - [ ] G4: cache `app-config` and call it once per start
-- [x] G2: admin money check re-reads the ledger about 190 times per call · Done 1 Dec (PR 694). The page still asking while its tab is hidden (admin app) is not done
+- [x] G2: admin money check re-reads the ledger about 190 times per call · Done 1 Dec (PR 694, admin PR 107). Admin polling now pauses while its tab is hidden; not checked in a browser
 
 ### Line 5: helper pay clarity (about one day) · Approved 30 Nov
 
@@ -169,12 +174,12 @@ Not changed in PR 692: D7, D10, D13, D16, D18 and D19 (D19 needed nothing).
 
 - [ ] J1 (with C2, D5): split the app into screens loaded on demand
 - [ ] J2 (with C8, C6): Home in one or two server calls
-- [ ] B4 (with C7, F6): chat that sends instantly, with retry
+- [x] B4 (with C7, F6): chat that sends instantly, with retry · Done 1 Dec (PR 716, migrations 278 and 279 on staging). Not checked on a phone or in a browser
 - [x] A6: hire-and-pay as one confirm · Done 30 Nov (PR 680)
 - [x] F1 (with F2): one Inngest run per push · Done 1 Dec (PR 699). Runs saved are estimated, not measured; no real push checked on a phone
 - [ ] G1: rewrite the three `tasks` read rules as one set-based rule
 - [x] E1: admin search by phone or email · Done 30 Nov (admin PR 102, PR 683). Admin and Support roles only
-- [ ] D1 (with I6): a preview card for every shared task and profile link
+- [x] D1 (with I6): a preview card for every shared task and profile link · Done 1 Dec (PR 711 task links on Vercel, PR 717 profile links and the Cloudflare Worker). Not checked with a real WhatsApp share
 
 ### Not yet in a line · Approved 30 Nov
 
