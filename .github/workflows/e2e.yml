@@ -28,10 +28,12 @@ on:
       - 'package.json'
       - '.github/workflows/e2e.yml'
 
-# One run at a time: the tests share the seed accounts and move their fake money.
+# One run at a time: the tests share the seed accounts and move their fake money. The group is shared with
+# two-person.yml, and `queue: max` makes runs wait their turn instead of cancelling the one already waiting.
 concurrency:
   group: e2e-test-project
   cancel-in-progress: false
+  queue: max
 
 # Least privilege: jobs only read the code. A job that needs more asks for it itself.
 permissions:
@@ -41,7 +43,8 @@ jobs:
   e2e:
     name: Playwright on the web build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The whole suite takes about 30 minutes (one worker); at 20 every run was cut off and read "cancelled".
+    timeout-minutes: 60
     env:
       EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
