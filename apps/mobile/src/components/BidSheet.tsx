@@ -11,6 +11,10 @@ import { maskContacts } from '../lib/mask';
 import { reportError } from '../lib/errors';
 import { DateTimeSheet } from './DateTimeSheet';
 import { BottomSheet, Field, PrimaryButton, rupees } from './kit';
+import { formatINR } from './ui';
+import { useFees } from '../lib/useFees';
+import { takeHomeLine } from '../lib/heldWords';
+import { offerSentWords } from '../lib/offerWords';
 import { Icon } from './Icon';
 import { SafetyCardSheet } from './SafetyCardSheet';
 import { markSafetyCardSeen, needsSafetyCard } from '../lib/safetyCard';
@@ -61,6 +65,7 @@ export function BidSheet({
   const t = useTheme();
   const { flash, celebrate } = useActions();
   const { userId, guest } = useAuth();
+  const { commission } = useFees();
   // A guest's half-written offer survives the sign-up: the effect below must not wipe it when the account appears.
   const keepFields = useRef(false);
   // Steps aside while the account pop-up, or the sign-in page it opened, is showing.
@@ -161,6 +166,8 @@ export function BidSheet({
   const noDate = taskHasNoDate(task);
   const ready = !blocked && pitch.trim().length >= 10 && price.trim() !== '' && !priceError;
   const auto = !existing && task.assignment_mode === 'auto' && asked > 0 && asked <= budget;
+  // What the helper is paid for the price in the box, before they send it (review I9).
+  const takeHome = priceError ? null : takeHomeLine(asked * 100, commission, formatINR);
   // A price other than the customer's budget is a counteroffer, and says so.
   const countering = !existing && price.trim() !== '' && asked > 0 && asked !== budget;
 
@@ -219,16 +226,12 @@ export function BidSheet({
         onClose();
         celebrate(`Offer updated · ${rupees(asked)}`);
       } else {
-        await placeBid({ taskId: task.id, workerId: userId, ...fields });
+        const bid = await placeBid({ taskId: task.id, workerId: userId, ...fields, mayHire: auto });
         noteMyOffer(userId, task.id);
         // Web on Android: the one-time "get alerts when they reply" sheet comes right after the first offer.
         noteFirstAction();
         onClose();
-        celebrate(
-          auto
-            ? 'You’re hired! The customer pays next'
-            : `${countering ? 'Counteroffer' : 'Offer'} sent · ${rupees(asked)}`,
-        );
+        celebrate(offerSentWords(`${countering ? 'Counteroffer' : 'Offer'} sent · ${rupees(asked)}`, bid.autoHire));
       }
       onPlaced?.();
     } catch (e) {
@@ -305,6 +308,11 @@ export function BidSheet({
               hint="Offer what the job is worth to you. A price different from the budget is sent as a counteroffer."
               editable={!blocked}
             />
+            {takeHome && !blocked ? (
+              <View style={{ marginTop: 10, backgroundColor: t.colors.accentSoft, borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12 }}>
+                <RNText accessibilityLiveRegion="polite" style={tx('700', 13, t.colors.accentDeep, { fontVariant: ['tabular-nums'] })}>{takeHome}</RNText>
+              </View>
+            ) : null}
 
             <Field
               label="Why you"
@@ -357,7 +365,7 @@ export function BidSheet({
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 14, backgroundColor: t.colors.accentSoft, borderRadius: 10, padding: 12 }}>
                 <Icon name="bolt" size={16} color={t.colors.accentDeep} />
                 <RNText style={tx('500', 12, t.colors.accentDeep, { flex: 1, lineHeight: 17 })}>
-                  This task is auto-hire: a price at or under {rupees(budget)} gets you the job straight away.
+                  This task is auto-hire: a price at or under {rupees(budget)} can get you the job straight away.
                 </RNText>
               </View>
             ) : null}

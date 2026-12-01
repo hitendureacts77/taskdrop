@@ -52,6 +52,10 @@ import { useRecentSearches, useSearchUnderstood, useTypingSuggestions } from '..
 import { WIDER_KM } from '../lib/smartSearch';
 import { emptyFeedNext } from '../lib/emptyFeed';
 import { LocationSheet } from '../components/LocationSheet';
+import { useFees } from '../lib/useFees';
+import { useQuickOffer } from '../components/useQuickOffer';
+import { PRICE_LIMITS } from '@taskdrop/rules';
+import { isHunt } from '../lib/hunt';
 import { LocationPrompt } from '../components/LocationPrompt';
 import { useMyArea } from '../lib/useMyArea';
 import { LaunchAreaNote } from '../components/LaunchAreaNote';
@@ -143,6 +147,14 @@ export function ExploreScreen() {
       intentSinceExit.current = false;
     }
   }, [screen, params]);
+
+  // Search hands over the place it looked around; without one, Find work is back on your own place.
+  const handoff = params.keepFilters;
+  useEffect(() => {
+    if (handoff === undefined) return;
+    const { lookLat, lookLng, lookLabel } = params;
+    setLookAt(typeof lookLat === 'number' && typeof lookLng === 'number' ? { lat: lookLat, lng: lookLng, label: String(lookLabel ?? 'Picked place') } : null);
+  }, [handoff]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Each side starts on its own layer, and starts over when the mode flips.
   useEffect(() => setLayer(defaultLayer(mode)), [mode]);
@@ -724,6 +736,7 @@ function FindWork({
   };
   const [fallbacks, setFallbacks] = useState<SearchFallbacks | null>(null);
   const { recent, remember } = useRecentSearches('earn');
+  const { commission } = useFees();
   const filters = useJobFilters();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [rows, setRows] = useState<TaskWithPoster[] | null>(null);
@@ -774,15 +787,17 @@ function FindWork({
     setTab(0);
     setTimeout(() => searchRef.current?.focus(), 250);
   }, [focusSearch]);
-  // A search handed over with a query replaces the old one, filters cleared.
+  // A search handed over with a query replaces the old one, filters cleared. The Search screen is the exception
+  // (`keepFilters`, review B8): the filters were chosen there, in this same shared set, so they stay.
   const handedQ = typeof params.q === 'string' ? params.q : null;
+  const handoff = params.keepFilters;
   useEffect(() => {
     if (handedQ === null) return;
     setQ(handedQ);
     setQuery(handedQ);
-    setJobFilters(clearJobFilters(filters));
+    if (handoff === undefined) setJobFilters(clearJobFilters(filters));
     setTab(0);
-  }, [handedQ]);
+  }, [handedQ, handoff]);
   const [saved, setSavedIds] = useState<Set<string>>(new Set());
   const unsaveConfirm = useUnsaveConfirm();
   const [bidTask, setBidTask] = useState<Task | null>(null);
@@ -982,10 +997,24 @@ function FindWork({
   // Tasks this worker already sent an offer on: their button says Edit offer.
   const offers = useMyOffers(userId, (shown ?? []).map((r) => r.id), !guest);
 
+  // One-tap Accept at the posted price, asking first (review B3): any open job but a Hunt (it takes finds), your
+  // own, or one you already sent an offer on.
+  const quick = useQuickOffer({
+    onSent: () => void refresh(),
+    onDuplicate: (id) => {
+      const task = shown?.find((x) => x.id === id);
+      if (task) open(task);
+    },
+  });
+  const canAccept = (task: TaskWithPoster) =>
+    !(isHunt(task) || offers.has(task.id) || task.poster_id === userId || task.benchmark_minor < PRICE_LIMITS.MIN_MINOR);
+
   // Steady handlers per card, so WorkCard's memo can skip the cards nothing changed on.
   const cardActions = useItemHandlers((task: TaskWithPoster) => task.id, {
     open,
     apply: (task: TaskWithPoster) => setBidTask(task),
+    accept: (task: TaskWithPoster) =>
+      quick.accept({ id: task.id, title: task.title, priceMinor: task.benchmark_minor, auto: task.assignment_mode === 'auto', inPerson: task.loc_lat !== null }),
     save: (task: TaskWithPoster) => toggleSave(task.id),
   });
 
@@ -998,9 +1027,11 @@ function FindWork({
       index={i}
       saved={saved.has(task.id)}
       quoted={offers.has(task.id)}
+      commission={commission}
       km={taskKm(at, task)}
       onOpen={cardActions(task).open}
       onApply={cardActions(task).apply}
+      onAccept={canAccept(task) ? cardActions(task).accept : undefined}
       onToggleSave={cardActions(task).save}
       promoted={promoState(task.id)}
     />
@@ -1128,6 +1159,7 @@ function FindWork({
     <>
       <BidSheet task={bidTask} visible={bidTask !== null} onClose={() => setBidTask(null)} onPlaced={() => void refresh()} />
       {unsaveConfirm.dialog}
+      {quick.dialogs}
       <BottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="Filters">
         <FiltersPanel
           initial={filters}
@@ -1206,9 +1238,11 @@ function FindWork({
                     index={i}
                     saved={saved.has(task.id)}
                     quoted={offers.has(task.id)}
+                    commission={commission}
                     km={taskKm(at, task)}
                     onOpen={cardActions(task).open}
                     onApply={cardActions(task).apply}
+                    onAccept={canAccept(task) ? cardActions(task).accept : undefined}
                     onToggleSave={cardActions(task).save}
                     promoted={promoState(task.id)}
                   />

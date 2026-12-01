@@ -7,11 +7,12 @@ import { useApp } from '../providers/AppStateProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { listMyAssignments, listMyBids, type Task } from '../data/api';
 import { openPostedTask, openRow, workerAssignmentRow, workerBidRow, type ViewRow } from '../lib/taskRows';
-import { posterNeeds, workerNeeds, type Need } from '../lib/myTasksBoard';
+import { posterNeeds, workerHomeNeeds, type Need } from '../lib/myTasksBoard';
 import { useFees } from '../lib/useFees';
 import { HitArea, tx } from './primitives';
 import { formatINR } from './ui';
 import { NeedsNow } from './myTasks/NeedsNow';
+import { earnOf } from './myTasks/WorkerCard';
 
 /**
  * "Needs you now" on Home (task 1.19 F): the same list and rows as the top of My tasks / My work (lib/myTasksBoard,
@@ -40,12 +41,13 @@ export function usePosterNeeds(tasks: Task[] | null, offers: Map<string, number>
   );
 }
 
-/** The worker's list: jobs to start, jobs to finish with proof, offers waiting (the same reads as My work). */
+/** The worker's list: every live job with its next step, then offers waiting (the same reads as My work). */
 export function useWorkerNeeds(): { items: Need[]; rows: ViewRow[] } {
   const { userId, guest } = useAuth();
   const tick = useFocusTick();
   const [rows, setRows] = useState<ViewRow[]>([]);
-  const [due, setDue] = useState<Map<string, string | null>>(new Map());
+  const [taskOf, setTaskOf] = useState<Map<string, Task | null>>(new Map());
+  const fees = useFees();
   useEffect(() => {
     if (!userId || guest) {
       setRows([]);
@@ -57,19 +59,23 @@ export function useWorkerNeeds(): { items: Need[]; rows: ViewRow[] } {
         if (!alive) return;
         const assigned = new Set(assignments.map((a) => a.task_id));
         setRows([...assignments.map(workerAssignmentRow), ...bids.filter((b) => !assigned.has(b.task_id)).map(workerBidRow)]);
-        const map = new Map<string, string | null>();
-        for (const a of assignments) map.set(a.task_id, a.tasks?.due_at ?? null);
-        setDue(map);
+        setTaskOf(new Map(assignments.map((a) => [a.task_id, a.tasks ?? null])));
       })
       .catch(() => {});
     return () => {
       alive = false;
     };
   }, [userId, guest, tick]);
-  const items = useMemo(
-    () => workerNeeds(rows, { dueOf: (id) => (id ? due.get(id) : null), pendingOffers: rows.filter((r) => r.bucket === 2).length, now: Date.now() }),
-    [rows, due],
-  );
+  const items = useMemo(() => {
+    const task = (id?: string) => (id ? (taskOf.get(id) ?? null) : null);
+    return workerHomeNeeds(rows, {
+      dueOf: (id) => task(id)?.due_at,
+      statusOf: (id) => task(id)?.status,
+      earnsOf: (row) => formatINR(earnOf(row, task(row.taskId), fees)),
+      pendingOffers: rows.filter((r) => r.bucket === 2).length,
+      now: Date.now(),
+    });
+  }, [rows, taskOf, fees]);
   return { items, rows };
 }
 
@@ -97,7 +103,7 @@ export function HomeNeedsNow({
   const where = side === 'hire' ? 'My tasks' : 'My work';
   return (
     <View testID="home-needs-now" style={{ marginHorizontal: inset ? -20 : 0 }}>
-      <NeedsNow items={items.slice(0, ON_HOME)} onPick={onPick} desktop={false} side={side} />
+      <NeedsNow items={items.slice(0, ON_HOME)} onPick={onPick} desktop={false} side={side} title={side === 'earn' ? 'Your jobs' : undefined} />
       <Pressable
         onPress={() => go('myTasks')}
         accessibilityRole="button"
@@ -124,12 +130,12 @@ export function usePosterNeedPick(tasks: Task[] | null) {
   };
 }
 
-/** What a tap on a worker's row does: the same as on My work (offers waiting open My work). */
+/** What a tap on a worker's row does: the same as on My work (offers waiting and unpaid jobs open My work). */
 export function useWorkerNeedPick(rows: ViewRow[]) {
   const { go } = useNav();
   const { flash, setOpenTask, startedOf } = useApp();
   return (n: Need) => {
-    if (n.kind === 'offers') return go('myTasks');
+    if (n.kind === 'offers' || n.kind === 'accepted') return go('myTasks');
     const row = rows.find((r) => r.taskId === n.taskId && r.bucket === 1);
     if (row) openRow(row, { go, flash, setOpenTask, startedOf });
     else go('myTasks');

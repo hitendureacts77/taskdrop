@@ -187,7 +187,7 @@ export function firstName(name: string | null | undefined): string | null {
 
 // -------------------------------------------------------- needs you now -----
 
-export type NeedKind = 'review' | 'pay' | 'choose' | 'repost' | 'start' | 'finish' | 'offers';
+export type NeedKind = 'review' | 'pay' | 'choose' | 'repost' | 'start' | 'finish' | 'offers' | 'accepted' | 'waiting';
 
 /**
  * One row of "Needs you now": `lead` is the bold part ("Review Ravi's work"), `rest` the task's title, `hint`
@@ -326,6 +326,40 @@ export function workerNeeds(rows: BoardRow[], x: { dueOf: (taskId?: string) => s
     });
   }
   return out;
+}
+
+/**
+ * Earn Home's "Your jobs" strip (review B9): the list above, plus the jobs that are waiting on the customer, so a
+ * helper sees every live job and its next step without opening My work. In order: start, finish, changes asked,
+ * accepted but not paid, sent and waiting for approval (with what they will be paid), then offers still out.
+ */
+export function workerHomeNeeds<R extends BoardRow>(
+  rows: R[],
+  x: {
+    dueOf: (taskId?: string) => string | null | undefined;
+    statusOf: (taskId?: string) => string | null | undefined;
+    /** What this row pays the helper, as money words. */
+    earnsOf: (row: R) => string;
+    pendingOffers: number;
+    now: number;
+  },
+): Need[] {
+  const base = workerNeeds(rows, x);
+  const changes: Need[] = [];
+  const accepted: Need[] = [];
+  const waiting: Need[] = [];
+  for (const row of rows) {
+    if (row.state === 'WAITING ON PAYMENT') {
+      accepted.push({ key: 'accepted-' + row.taskId, kind: 'accepted', taskId: row.taskId, lead: 'Offer accepted', rest: row.title, hint: 'The customer has not paid yet. Don’t start until it says Paid.', tone: 'gold', action: 'Open My work', primary: false });
+    } else if (row.state === 'WORK DONE · WAITING FOR CUSTOMER') {
+      if (x.statusOf(row.taskId) === 'REVISION_REQUESTED') {
+        changes.push({ key: 'changes-' + row.taskId, kind: 'finish', taskId: row.taskId, lead: 'Changes asked', rest: row.title, hint: 'Open the job to see them', tone: 'gold', action: 'Open job', primary: true });
+      } else {
+        waiting.push({ key: 'waiting-' + row.taskId, kind: 'waiting', taskId: row.taskId, lead: `Waiting for approval: ${x.earnsOf(row)}`, rest: row.title, hint: 'Sent. This is what you get when it is approved.', tone: 'accent', action: 'Open job', primary: false });
+      }
+    }
+  }
+  return [...base.filter((n) => n.kind !== 'offers'), ...changes, ...accepted, ...waiting, ...base.filter((n) => n.kind === 'offers')];
 }
 
 // ------------------------------------------------------------- next step -----
