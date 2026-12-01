@@ -29,6 +29,8 @@ export type JobPin = {
   face?: Face;
   name?: string;
   price?: string | null;
+  /** A helper who lists skills but no service yet: a dashed tag. */
+  skillOnly?: boolean;
   more?: number;
   amount?: number;
   /** A job's service, for screen readers ("Repairs & Maintenance"). */
@@ -68,7 +70,7 @@ export function mapWords(tone: MapTone) {
 
 /** What a screen reader says for a helper's pin: the service, never the name. */
 export function helperSays(pin: JobPin): string {
-  const what = pin.price ? `${pin.label}, from ${pin.price}` : pin.label;
+  const what = pin.skillOnly ? `${pin.label}, no services listed yet` : pin.label;
   const more = pin.more ? `, ${pin.more} more ${pin.more === 1 ? 'service' : 'services'}` : '';
   return `${what}${more}${pin.face?.live ? ', active now' : ''}, ${pin.area ?? 'nearby'} area. Tap to see who`;
 }
@@ -115,7 +117,7 @@ const POINTER = 16;
 export function pinBox(pin: JobPin | undefined, people: boolean, spread: boolean): PinBox {
   if (!pin) return { x: -50, y: -48, w: 100, h: 36 + POINTER };
   if (pin.promoted) return promoRect(0, 0);
-  if (people) return helperPinRects(0, 0, pin.label, pin.price).compact;
+  if (people) return helperPinRects(0, 0, pin.label, pin.skillOnly).compact;
   const b = spread ? taskPinRects(0, 0, pin.label, pin.who, pin.title, !!pin.face).compact : bubbleRect(0, 0, pin.label, true);
   return { ...b, h: b.h + POINTER };
 }
@@ -198,7 +200,7 @@ export function pinLabels(
     if (!pin) return;
     // A promoted pin has no words to step back: one box (the same object) for both.
     const promo = pin.promoted ? promoRect(it.x, it.y) : null;
-    const r = promo ? { full: promo, compact: promo } : people ? helperPinRects(it.x, it.y, pin.label, pin.price) : taskPinRects(it.x, it.y, pin.label, pin.who, pin.title, !!pin.face);
+    const r = promo ? { full: promo, compact: promo } : people ? helperPinRects(it.x, it.y, pin.label, pin.skillOnly) : taskPinRects(it.x, it.y, pin.label, pin.who, pin.title, !!pin.face);
     spreadList.push({ id: it.id, ...r, rank: -i, keep: it.id === selectedId });
   });
   const fixed = list.map((l) => bubbleRect(l.x, l.y, l.price));
@@ -404,7 +406,7 @@ export function MapPinLayer({ pins, tone, selectedId, onSelect, dim, callout, le
               style={[{ position: 'absolute', left: p.x - PROMO_PIN.w / 2, top: p.y - PROMO_PIN.anchor, zIndex: on ? 5 : 4 }, drop]}
             >
               <PinMotion box={PROMO_PIN} enter={enter}>
-                <PromotedPin side="hire" price={pin.price ?? null} on={on} />
+                <PromotedPin side="hire" price={null} on={on} {...(pin.face?.icon ? { icon: pin.face.icon } : {})} />
               </PinMotion>
             </Pressable>
           );
@@ -420,7 +422,7 @@ export function MapPinLayer({ pins, tone, selectedId, onSelect, dim, callout, le
               style={[{ position: 'absolute', left: p.x - FACE_PIN.w / 2, top: p.y - FACE_PIN.anchor, zIndex: on ? 3 : 1 }, drop]}
             >
               <PinMotion box={FACE_PIN} enter={enter}>
-                <FacePin face={pin.face ?? { initials: '?', live: false }} seed={pin.id} what={pin.label} price={pin.price} more={pin.more} on={on} glow compact={!tagShown(it)} />
+                <FacePin face={pin.face ?? { initials: '?', live: false }} seed={pin.id} what={pin.label} skillOnly={pin.skillOnly} more={pin.more} on={on} glow compact={!tagShown(it)} />
               </PinMotion>
             </Pressable>
           );

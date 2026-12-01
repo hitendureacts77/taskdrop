@@ -66,7 +66,7 @@ const TASK_GAP = { x: 150, y: 104 };
 const HELPER_GAP = { x: 140, y: 98 };
 const price = (id: string) => (id.length % 3 === 0 ? '₹12,500' : id.length % 3 === 1 ? '₹2,500' : '₹800');
 const taskBox = (id: string, spread: boolean) => (spread ? taskPinRects(0, 0, price(id), 'Asha', 'Fix my tap', true).compact : bubbleRect(0, 0, price(id)));
-const helperBox = (id: string) => helperPinRects(0, 0, 'AC repair', id.endsWith('x') ? null : '₹399').compact;
+const helperBox = (id: string) => helperPinRects(0, 0, 'AC repair', id.endsWith('x')).compact;
 
 type Box = (id: string, spread: boolean) => { x: number; y: number; w: number; h: number };
 function bubbles(items: ReturnType<typeof layoutPins>, box: Box) {

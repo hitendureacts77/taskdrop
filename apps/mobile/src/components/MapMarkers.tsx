@@ -6,6 +6,7 @@ import { Icon, type IconName } from './Icon';
 import { makeTheme } from '../theme';
 import { peekSignedUrl, signedMediaUrl } from '../lib/media';
 import { tx } from './primitives';
+import { compactWords } from '../lib/mapLabels';
 import { RIPPLE_EVERY_MS, RIPPLE_MS } from '../lib/mapMotion';
 import { PULSE_MS, RING_OPACITY, RING_R1, RING_SCALE0, rippleDelay } from '../lib/mapMotion';
 
@@ -16,7 +17,7 @@ import { PULSE_MS, RING_OPACITY, RING_R1, RING_SCALE0, rippleDelay } from '../li
  * pin up with the place.
  *
  * Helpers: what they offer, never who they are (plan D13): a service icon
- * with a white rim and their main service and price under it; several in one
+ * with a white rim and their main service, in a few words, under it (no price: owner, 1 Dec 2026); several in one
  * area become a stack of icons with "+N" and the area name. The name and face
  * show only once a poster taps one (the helper sheet).
  * Tasks: what the work is and what it pays, never who posted it (task 1.21 row A):
@@ -306,15 +307,15 @@ function LiveGlow({ size, top }: { size: number; top: number }) {
 }
 
 /**
- * One helper: a disc and what they offer ("AC repair · ₹399"). `price` is
- * missing for someone who lists skills but no service (a dashed tag); `more`
- * is how many other services they list. Picked, the disc grows and turns blue.
+ * One helper: a service icon and what they offer, in a few words ("Maths tutor"). The service leads and the
+ * price waits for the helper sheet (owner, 1 Dec 2026). `skillOnly`: someone who lists skills but no service
+ * (a dashed tag); `more` is how many other services they list. Picked, the disc grows and turns jade.
  */
 function FacePinImpl({
   face,
   seed,
   what,
-  price,
+  skillOnly = false,
   more = 0,
   on,
   glow = false,
@@ -324,11 +325,11 @@ function FacePinImpl({
   face: Face;
   seed: string;
   what: string;
-  price?: string | null;
-  more?: number;
+  skillOnly?: boolean | undefined;
+  more?: number | undefined;
   on: boolean;
   glow?: boolean;
-  /** Another pin's words sit here (lib/mapLabels.ts planSpread): the icon and the price stay, the service name steps back. */
+  /** Another pin's words sit here (lib/mapLabels.ts planSpread): the icon stays, the service name shortens to its first word. */
   compact?: boolean;
   onImage?: () => void;
 }) {
@@ -336,7 +337,7 @@ function FacePinImpl({
   const hire = hireColours(t.isDark);
   const size = on ? 60 : 48;
   const top = FACE_PIN.anchor - size / 2;
-  const skillOnly = !price;
+  const shown = compact ? compactWords(what) : what;
   return (
     <View style={{ width: FACE_PIN.w, height: FACE_PIN.h, alignItems: 'center' }} collapsable={false}>
       {glow && face.live && !on ? <LiveGlow size={size} top={top} /> : null}
@@ -365,12 +366,9 @@ function FacePinImpl({
           backgroundColor: on ? hire.fill : skillOnly ? t.colors.surface2 : t.colors.bg,
         }}
       >
-        {compact ? null : (
-          <RNText numberOfLines={1} style={tx('800', 11, on ? '#FFFFFF' : t.colors.ink, { flexShrink: 1 })}>
-            {what}
-          </RNText>
-        )}
-        {price ? <RNText style={tx('800', 11, on ? '#FFFFFF' : hire.deep, { fontVariant: ['tabular-nums'] })}>{price}</RNText> : null}
+        <RNText numberOfLines={1} style={tx('800', 11.5, on ? '#FFFFFF' : t.colors.ink, { flexShrink: 1 })}>
+          {shown}
+        </RNText>
       </View>
       )}
     </View>

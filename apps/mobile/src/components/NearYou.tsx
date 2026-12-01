@@ -187,7 +187,7 @@ function HelpersNear({ centre, onOpenMap }: { centre: { lat: number; lng: number
                   onPress={() => setPicked(on ? null : w.id)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
-                  accessibilityLabel={`${promoted ? 'Promoted. ' : ''}${o.what}${o.price ? `, from ${o.price}` : ''}${live ? ', active now' : ''}, ${areaName(w.loc_label)} area`}
+                  accessibilityLabel={`${promoted ? 'Promoted. ' : ''}${o.what}${o.price ? `, from ${o.price}` : o.listed ? ', ask for a price' : ''}${live ? ', active now' : ''}, ${areaName(w.loc_label)} area`}
                   style={({ pressed }) => ({
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -211,7 +211,7 @@ function HelpersNear({ centre, onOpenMap }: { centre: { lat: number; lng: number
                     </RNText>
                     {/* The price on its own line, so a long service name never hides it. */}
                     <RNText style={tx('400', 11, t.colors.muted, { maxWidth: 170 })} numberOfLines={1}>
-                      {o.price ? <RNText style={tx('800', 11, t.colors.accentDeep)}>{`from ${o.price} · `}</RNText> : null}
+                      {o.price ? <RNText style={tx('700', 11, t.colors.muted)}>{`from ${o.price} · `}</RNText> : o.listed ? 'Ask for a price · ' : null}
                       {areaName(w.loc_label)} · {farText(w.km)}
                     </RNText>
                   </View>
@@ -240,7 +240,7 @@ function HelpersNear({ centre, onOpenMap }: { centre: { lat: number; lng: number
                 onPress={() => setPicked(w.id === picked ? null : w.id)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: w.id === picked }}
-                accessibilityLabel={`${o.what}${o.price ? `, from ${o.price}` : ''}, ${presenceOf(w.last_seen_at, now).label}, ${farText(w.km)} away. Tap to see who`}
+                accessibilityLabel={`${o.what}${o.price ? `, from ${o.price}` : o.listed ? ', ask for a price' : ''}, ${presenceOf(w.last_seen_at, now).label}, ${farText(w.km)} away. Tap to see who`}
                 style={({ pressed }) => ({
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -257,7 +257,7 @@ function HelpersNear({ centre, onOpenMap }: { centre: { lat: number; lng: number
                     {o.what}
                   </RNText>
                   <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })} numberOfLines={1}>
-                    {[o.price ? `from ${o.price}` : 'Skill', rating ? `★ ${rating}` : 'New', `${areaName(w.loc_label)}`, farText(w.km)].join(' · ')}
+                    {[o.price ? `from ${o.price}` : o.listed ? 'Ask for a price' : 'Skill', rating ? `★ ${rating}` : 'New', `${areaName(w.loc_label)}`, farText(w.km)].join(' · ')}
                   </RNText>
                 </View>
                 <Icon name="chevronRight" size={16} color={t.colors.muted} />
