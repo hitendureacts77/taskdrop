@@ -54,13 +54,12 @@ also drops those fields from anything it stores, for an event queued before this
 | `job-failure-report` | event `job.failed` | tells Sentry that a pg_cron job failed or stopped (`fatal` for a money job, which emails the owner). The team alert is already written by the database |
 | `team-alert` | support / withdrawal / payout failed / dispute events | writes a message to `admin_alerts` |
 | `nightly-reconcile` | daily 02:30 IST | calls `run_reconciliation()` (our own money checks), then compares the last 3 days of payments with Razorpay payment links and saves both to `reconciliation_runs`; a difference leaves an `admin_alerts` row. Reports only, never changes money |
-| `push-notification` | event `notification.created` | reads the message from the database, sends it to Expo, waits 15 minutes, reads Expo's receipts and forgets devices that are gone |
+| `push-send` | event `notification.created` | reads the message from the database, sends it to Expo and keeps the tickets Expo hands back (`private.push_tickets`, one day). No steps: one push is one execution. A run that fails before Expo has the message is repeated (4 retries); once Expo has it nothing throws, and a device whose ticket is kept is not loaded again |
+| `push-receipts` | hourly at :52 | one run for every push: asks Expo about the tickets sent between 15 minutes and a day ago (1000 per request) and forgets devices that are gone. No steps |
+| `push-notification` | none (retired) | the earlier push function, kept only so runs it had already started finish without sending again; no event with its trigger name is sent. Remove it a day after `push-send` has been synced |
 | `account-files` | event `user.deleted` | removes whatever files of the deleted account are still in storage (the api function already tried once); empty when nothing is left. Also marks the account's ImageKit pictures deleted (migration 109), except those a kept record still uses |
 | `media-purge` | hourly at :41 | marks pictures nobody finished uploading (pending for 24 h) as deleted, then removes deleted pictures from ImageKit in batches of 50, with retries. Waits, without failing, until the ImageKit secrets are set. See `docs/MEDIA.md` |
 | `stray-imagekit-files` | weekly, Sunday 03:30 India time | removes ImageKit files in this deployment's folder that have no `media` row (by path or file id) and are over 2 days old, at most 200 per run; no-op until the ImageKit secrets are set; removes nothing if the database cannot be asked. `IMAGEKIT_ORPHAN_DRY_RUN=1` only counts. Needs no migration (H41) |
-| `user-created` | event `user.signed_up` | records the person in the `user_sync` ledger |
-| `user-updated` | event `user.updated` | counts the update and keeps which fields changed in the ledger |
-| `user-deleted` | event `user.deleted` | marks the person deleted in the ledger. Deleted is final: a late update or sign-up cannot revive them |
 | `safety-alarm` | every hour, at :23 | production only (any project but staging or localhost; quiet on staging). Fires a `fatal` Sentry event, which the alert rule emails at once, if production has a test shortcut on: `dev_otp_for_all` not off, the environment setting not `production`, a test-only function secret set (`ALLOW_ANY_OTP`, `TEST_PHONES`, an App Check debug token, `INNGEST_DEV`), or a Razorpay test key. Reads only. Rules and tests in `supabase/functions/_shared/safetyAlarm.ts` (plan task 5.9) |
 
 Also on a schedule: `money-moves` (Plan B, hourly at :12 plus the `money.move` event; the task
@@ -74,9 +73,12 @@ one more. At the old pace (sweeper every 5 min, four jobs every 10) both account
 releases waited until someone opened the task. Since plan 3.5c (migrations 198 to 201) every
 database-only timer runs on pg_cron instead, at no cost. Inngest's own timers are now the
 sweeper (144 a day), `media-purge`, `money-moves` and `safety-alarm` (24 each), the two nightly
-money checks and the weekly stray-file sweep: about 220 runs a day; the three wallet money sweeps run on pg_cron too (migration 202).
-That is roughly 500 executions a day, about 15,000 a month, which leaves most of
-the 50,000 for event-driven runs (push, money moves, people sync). The outbox sweeper stays at 10
+money checks, `push-receipts` (24) and the weekly stray-file sweep: about 245 runs a day; the three wallet money sweeps run on pg_cron too (migration 202).
+That is roughly 520 executions a day, about 16,000 a month, which leaves most of
+the 50,000 for event-driven runs (push, money moves, team alerts). One push costs **one** execution (it cost
+four until migration 275: the run, a send step, a 15 minute sleep and a receipts step), so keep `push-send`
+and `push-receipts` free of `step.run` and `step.sleep`. The people ledger costs none (it cost two per
+profile event). The outbox sweeper stays at 10
 minutes because the watchdog alarms at 25. Before making any Inngest schedule faster, check the
 account's Billing → Usage page (every 5 minutes is about 17,000 executions a month).
 
@@ -85,8 +87,8 @@ stay on pg_cron"). Every function reports its final failure to Sentry.
 
 Push, `account-files`, `overdue-tasks` and `housekeeping` need migration 101; the live-feed clean-up inside `housekeeping` needs 104; `outbox-watchdog` and `task-reminders` need 105; `media-purge` and the picture step in `account-files` need 109. Push also has a
 switch (next section). `notification.created` holds ids and the kind only: the title and body
-are read by the Edge Function and handed to Expo, and Inngest keeps only counts and a one-way
-key per device.
+are read by the Edge Function and handed to Expo, and Inngest keeps only counts. Push tickets and
+`push-receipts` need migration 275, which the deploy applies before the functions.
 
 ## pg_cron jobs (plan 3.5c)
 
@@ -135,7 +137,7 @@ admin live-feed rows older than 30 days, free ad events older than `ad_events_ke
 person); `overdue-tasks` calls `run_overdue_tasks()` (a started job past its due time becomes
 `OVERDUE`; only the label changes). `task-reminders` calls `run_task_reminders()` (finished work
 waiting for approval, a started job due within the hour; once per task and person, as in-app
-notifications whose push still goes through Inngest's `push-notification`); `sms-pumping-watch`
+notifications whose push still goes through Inngest's `push-send`); `sms-pumping-watch`
 calls `run_sms_pumping_watch()` (many codes sent, few used: one alert per 6 h); `daily-digest`
 writes the day's totals as a `digest` team alert (`private.digest_alert` holds the words);
 `public-snapshots` checks the age of the kept public lists (older than 30 minutes is a failure
@@ -155,11 +157,11 @@ Adding a job: a migration adds its row to `private.cron_jobs`, its case to `priv
 
 ## People: created, updated, deleted
 
-Three events describe a person (`user.signed_up`, `user.updated`, `user.deleted`, above) and each has
-an Inngest function that writes `public.user_sync`: one row per person with `state` (`active` or
+Three events describe a person (`user.signed_up`, `user.updated`, `user.deleted`, above). As each one
+enters the outbox, a database trigger (migration 275) writes `public.user_sync`: one row per person with `state` (`active` or
 `deleted`), when they were first seen, how many profile updates, the field names changed last, and
 when they were deleted. It holds no name, contact or any text, only ids, counts and field names. Admins
-can read it; only the service role writes it. It is what mail lists, a CRM or other integrations
+can read it; no app role writes it. It is what mail lists, a CRM or other integrations
 should read to know who exists.
 
 - **Created** is `user.signed_up`, sent when a new account passes the age check (migration 082), not at the
@@ -169,10 +171,12 @@ should read to know who exists.
   who has not passed the age check or whose account is deleted.
 - **Deleted** is sent by `delete_account()` (self or admin) and by a trigger when an account the ledger
   knows is removed from auth directly (the dashboard, a clean-up script).
-- Events for one person run one at a time, the same event applied twice does nothing more, and the ledger
-  copes with them arriving out of order. `user_sync_repair()` runs nightly as a safety net.
+- The ledger is written in the same transaction as the change; the same event applied twice does nothing
+  more, and deleted is final. A ledger failure never stops the event or the person's action (a warning in
+  the database log), and `user_sync_repair()` runs nightly as a safety net.
+- The events still travel to Inngest: `account-files` listens to `user.deleted`.
 
-Migration 103; tested by `supabase/tests/user_sync.test.sql`.
+Migrations 103 and 275; tested by `supabase/tests/user_sync.test.sql`.
 
 ## Moving push and the prunes
 
@@ -182,7 +186,7 @@ Pushes keep going out the old way, straight from the database, until the setting
 1. Apply migration 101, redeploy the `inngest` function, and see the four new functions in the Inngest dashboard.
 2. Invoke `housekeeping` and `overdue-tasks` once each and see them green.
 3. Run `supabase/cutover/inngest_background_jobs.sql` by hand. It turns the switch on and unschedules the two old prune jobs.
-4. Try it on a phone: do something that notifies you and see a `push-notification` run and the buzz.
+4. Try it on a phone: do something that notifies you and see a `push-send` run and the buzz.
 
 To go back: `update public.settings set value = 'false' where key = 'push_via_inngest';` (at once, no deploy). The same file lists the two `cron.schedule` lines for the prunes.
 
@@ -257,6 +261,7 @@ Vault secret.
 ## Tests
 
 - `npm test` runs the job logic (`supabase/functions/inngest/jobs.test.ts`).
+- `npm run test:db` runs `supabase/tests/push_tickets.test.sql`: no second send, receipts, gone devices, the one-day keep-time.
 - `npm run test:db` also runs `supabase/tests/watchdog_reminders.test.sql` (live-feed titles, one payment per payment link, the watchdog and the reminders) and `supabase/tests/inngest_jobs.test.sql`.
 - `npm run test:db` runs `supabase/tests/cron_jobs.test.sql`: the pg_cron wrapper, failure reports (one alert and one ids-only event per hour), the watchdog, `cron_health`, once-a-day jobs, who may call what, and that every scheduled job goes through the wrapper.
 - CI type-checks the Inngest function with Deno (`deno check`), which the Node unit tests cannot do.
