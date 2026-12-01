@@ -14,16 +14,17 @@ The one place that shows how far the whole-app review has got: what was analysed
 | Lines in the order of work | 8 |
 | Lines you have approved | 8 |
 | Lines built | 4 (lines 1, 3, 5 and 7) |
-| Findings built | 46 (E6 except assigning) |
+| Findings built | 48 (E6 except assigning) |
 | Checks still to run | 5 |
 
-**Approved 30 Nov:** you approved the whole improvement list: all 8 lines, "Not yet in a line" and "Later". The first wave is being built: 46 findings are merged so far. A box is ticked only when its finding is merged.
+**Approved 30 Nov:** you approved the whole improvement list: all 8 lines, "Not yet in a line" and "Later". The first wave is being built: 48 findings are merged so far. A box is ticked only when its finding is merged.
 
 **Still open:**
 
-- **Browser tests on `redesigned-2.0` fail since PR 692 merged** (last green run: the PR 690 merge). 48 failures, all in `e2e/sizes.spec.ts`: the new "Skip to main content" link, hidden off screen, counts as a button outside the window. Release to production stays held until they pass (H2).
+- **Beta updates:** each of the 4 beta runs on 1 Dec built a new beta app (APK) and published nothing over the air, because the fingerprint job's hash differs from the built app's runtime version. A fix is being worked on. Until then testers need to install an APK.
+- **Browser tests on `redesigned-2.0` are red since PR 692 merged** (last green run: the PR 690 merge; also red on the merges of PRs 699 and 702). 48 failures, all in `e2e/sizes.spec.ts`: the off-screen "Skip to main content" button added by PR 692 counts as outside the window. This also blocks the release gate (H2). A fix is being worked on.
 - PR 699: remove the retired `push-notification` function about a day after the background-job (Inngest) sync of 1 Dec.
-- F9 and F10, left unbuilt in PR 700: caching Google place answers (Google's terms do not allow it; the recommendation is to keep to the terms), checking the sign-in token locally (`getClaims`), merging the two quota calls, and `search_posts` returning the task rows.
+- F9 and F10, only partly done (PR 700: a repeated search is reused for 30 seconds, and OpenStreetMap place answers are kept for a day). Left unbuilt: caching Google place answers (Google's terms do not allow it; the recommendation is to keep to the terms), checking the sign-in token locally (`getClaims`), merging the two quota calls, and `search_posts` returning the task rows.
 - J3, the floating drop button overlaps content mid-scroll: waiting for your design choice.
 - H19, one load test: not done.
 - E6, assigning help requests to staff: needs a new field in the database.
@@ -35,14 +36,11 @@ The one place that shows how far the whole-app review has got: what was analysed
 
 **Built, pull request open, not merged (no boxes ticked):**
 
-- PR 700, F9 and F10 (search reuse): in review; GitHub checks pass.
-- PR 701, E2 and E10 database half (migrations 276 and 277): in review; GitHub checks pass.
-- Admin PR 106, E2 and E10 admin half: in review; GitHub checks pass. Not opened in a browser against a database that has the new functions.
 - PR 693, I8 (Verified badge for everyone): waiting for your choice of what "Verified" means (an active payout account, "5+ jobs done", or either).
 - PR 695, G1 (one read rule for tasks): waiting for your OK. It replaces three database read rules with one, which drops rules, against "migrations only add" (AGENTS.md rule 2). It has an undo file.
 - PR 688, speed: tested on your Android phone on 1 Dec, 7 cold starts each. Without the change the Home shell showed in 1251 ms and the content in 2549 ms (medians); with it 1244 ms and 2530 ms, so there is no measurable cold start difference. No crash. Waiting for your phone to be reconnected, so the main screens can be opened before merging.
 
-Before merging: migrations 269 (PR 693) and 274 (PR 695) are older than ones already applied (275 is on staging), so the deploy would skip them. Each must be re-dated later than the newest one.
+Before merging: migrations 269 (PR 693) and 274 (PR 695) are older than newer ones (275 is applied on staging; 276 and 277 are merged), so the deploy would skip them. Each must be re-dated later than the newest one.
 
 **Five app bugs the browser tests turned up: fixed in PR 702 (merged 1 Dec), not checked on a phone:**
 
@@ -52,7 +50,7 @@ Before merging: migrations 269 (PR 693) and 274 (PR 695) are older than ones alr
 - The Hire wallet on a phone (390 px) broke large amounts in the middle of the number.
 - The desktop wallet showed "Get paid is set up" twice.
 
-**Note:** a merge that touches the app folder (`apps/mobile`, `packages` or the root package files) starts the beta run by itself. You approved this on 1 Dec. On 1 Dec the runs for the merges of PRs 690, 692, 703 and 702 all ended "SUCCESS"; in each, "Build beta APK" succeeded and "Publish OTA to beta" was skipped, so they built a new beta app and published no over-the-air update.
+**Note:** a merge that touches the app folder (`apps/mobile`, `packages` or the root package files) starts the beta run by itself. You approved this on 1 Dec. On 1 Dec the runs for the merges of PRs 690, 692, 703 and 702 all ended "SUCCESS"; in each, "Build beta APK" succeeded and "Publish OTA to beta" was skipped.
 
 **Website:** Vercel hit its build rate limit on 1 Dec, so `taskdrop.in` may lag behind `redesigned-2.0`.
 
@@ -73,7 +71,8 @@ Before merging: migrations 269 (PR 693) and 274 (PR 695) are older than ones alr
 - **1 Dec 2026: audit fix merged (PR 703, admin PR 105).** `cross-spawn` 7.1.2 (both repos) and `glob` 14.0.6 (app repo); two new package warnings had turned the `redesigned-2.0` checks red. No box: not a finding.
 - **1 Dec 2026: one run per push merged (PR 699, migration 275).** 1 box ticked, covering F1 and F2. Migration 275 is applied on staging and the deploy synced the background jobs. Runs saved are estimated, not measured; no real push checked on a phone.
 - **1 Dec 2026: five app bugs fixed (PR 702).** Not report findings, so no box. Not checked on a phone.
-- **1 Dec 2026: more in review.** PRs 700 and 701 and admin PR 106 are open. The browser tests on `redesigned-2.0` are failing since PR 692; the two-person test passed on the PR 699 merge.
+- **1 Dec 2026: search and admin totals merged (PRs 700, 701, admin PR 106).** 1 box ticked, covering E2 and E10 (migrations 276 and 277). F9 and F10 are only partly done, so not ticked. Reviewed and the GitHub checks passed; merged, staging deploy not yet confirmed.
+- **1 Dec 2026: checks after the merges.** The staging deploys for the PR 699 and PR 702 merges succeeded, CI is green and the two-person test passed on the PR 699 merge. The browser tests are red on both. All 4 beta runs built a new beta app; none published over the air. Fixes for both are being worked on.
 
 ## What was analysed
 
@@ -182,8 +181,8 @@ Not changed in PR 692: D7, D10, D13, D16, D18 and D19 (D19 needed nothing).
 - [x] B9: Earn Home "your jobs and next step" strip · Done 30 Nov (PR 686)
 - [x] B8: search uses the shared filter set · Done 30 Nov (PR 686)
 - [ ] G7: move chat and notifications to Broadcast
-- [ ] F9, F10: cache place search and smart-search results
-- [ ] E2, E10: dashboard totals worked out in the database
+- [ ] F9, F10: cache place search and smart-search results. Partly done (PR 700, merged 1 Dec); see "Still open"
+- [x] E2, E10: dashboard totals worked out in the database · Done 1 Dec (PR 701, admin PR 106). The money page still reads the held-jobs list for its table; not opened in a browser against the new database functions
 - [ ] E3: owner alerts by email or push, not only in an open admin tab
 - [ ] E13: remove the old admin dashboard once v2 is released
 - [ ] I13: new-job alerts for helpers before launch
