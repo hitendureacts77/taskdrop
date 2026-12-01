@@ -156,3 +156,9 @@ test('vercel.json sends exactly the link-preview robots to both preview routes',
   for (const r of Object.values(routes)) assert.equal(r.has[0].value, LINK_BOTS.source);
   assert.ok(LINK_BOTS.test('WhatsApp/2.23') && !LINK_BOTS.test('Mozilla/5.0 Chrome/130'));
 });
+
+test('a "$" pattern in a name or title stays as typed (function replacements in pageHtml)', () => {
+  const html = profileHtml(INDEX, { display_name: "Ravi $' $& $`" }, null, ID, 'https://taskdrop.in');
+  assert.match(html, /<title>Ravi \$' \$&amp; \$` · TaskDrop<\/title>/);
+  assert.equal((html.match(/<\/html>/g) ?? []).length, 1);
+});
