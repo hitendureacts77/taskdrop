@@ -12,6 +12,7 @@ import {
   type ShareTargetId,
 } from '../lib/share';
 import { cardSurface } from './ui';
+import { BrandLogo } from './BrandLogo';
 
 /**
  * The share control.
@@ -142,7 +143,7 @@ export function ShareSheet({
                     justifyContent: 'center',
                   }}
                 >
-                  <RNText style={tx('800', 15, t.colors.ink)}>{target.glyph}</RNText>
+                  <BrandLogo id={target.id} size={target.id === 'x' ? 24 : 30} mono={t.colors.ink} />
                 </View>
                 <RNText style={tx('600', 11, t.colors.muted)} numberOfLines={1}>
                   {target.label}
