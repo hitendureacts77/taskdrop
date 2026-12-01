@@ -2439,6 +2439,25 @@ done 1.18
 **Done when:** P1 to P4 (and the P5 items you pick) are built and checked on staging, and you have run the promote checklist.
 </details>
 
+<details id="t1-23" data-short="Your 1 Dec video notes">
+<summary>[CLAUDE] <b>1.23</b> Your 1 Dec video notes: 7 fixes from three screen recordings <small>· added 1 Dec, from 3 phone screen recordings · fixes to existing screens, no new feature · rows A, B, D, E, F, G merged 1 Dec (PRs 709 to 712), row C merged 1 Dec (PR 713) · Done 1 Dec · taskdrop.in shows it once Vercel's daily build limit resets; Android needs an OTA (your OK)</small></summary>
+
+**What you said (1 Dec):** three screen recordings of the staging app on your phone (Hire mode), spoken over. Written out in `C:\complete taskdrop\design-dec1\NOTES.md` with your words; pictures in `design-dec1\<row>\` (`p-*` phone, `d-*` desktop). Sonnet built A–E and G, Opus built F and reviewed every PR.
+
+| # | What you asked | What changed | PR | Status |
+|---|---|---|---|---|
+| A | Emergency: change the "electric symbol" to an emergency symbol | New siren icon on the Emergency button, badge, sheet and emergency map pins; the bolt stays for Flash Drop and Auto-hire | 709 | [x] Done 1 Dec |
+| B | Today / In 2 days / This week are not needed (taps went to different places) | The three day chips under the Home ask box are gone; Emergency stays | 709 | [x] Done 1 Dec |
+| C | Why recommend "Make it a Hunt"? Show relevant options only; say this step is optional and why each one helps | Step 7 is "Add-ons (optional) · You can skip": only add-ons that fit the task are suggested (no Hunt for "looking for someone to help"), each has a "Good if …" line, the rest stay folded | 713 | [x] Done 1 Dec |
+| D | Real WhatsApp, Instagram, Telegram and X icons; present the shared message well | Brand logos in the share sheet; the shared message is title, budget and area, then the link; a WhatsApp/Telegram/X link now previews the task's own title, budget and area (only for link-preview bots; people get the normal app) | 710, 711 | [x] Done 1 Dec (preview not seen live yet: Vercel build limit) |
+| E | Sharing is not compulsory: workers already see the task | "N helpers near you … can already see your task. You'll get a notification … Nothing else to do." Sharing is a small optional line and button | 710 | [x] Done 1 Dec |
+| F | On Hire, show the service, not the money; a worker's price is optional; better icons | Hire map pins and helper cards lead with the service ("Maths tutor", "Event photography"); price is a quiet "from ₹X" or "Ask for a price"; the service form says "Your price (optional)"; 13 new service icons; Earn keeps money first. No database change | 712 | [x] Done 1 Dec (Android map not checked on the phone yet) |
+| G | The search bar on the location picker sits too high | It now sits below the status bar and the staging banner | 709 | [x] Done 1 Dec (web checked; Android after OTA) |
+
+**Checked:** web export on localhost at phone (390×844) and desktop (1440×900) for every row; combined branch typecheck clean and 1,278 unit tests pass. **Not checked yet:** the Android phone (needs an OTA, your OK) and the live link preview (Vercel's daily build limit).
+
+</details>
+
 > **GATE 1: do not start Step 3 until all of these are true** (Step 2 can start at the same time as Step 1)
 
 - [-] Every decision has an answer (1.1). **Future scope (your decision, 1 Nov 2026):** no gate waits on it; each open decision is answered when the task that needs it comes up.
@@ -7146,6 +7165,8 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 ---
 
 ## Changelog
+
+- **2026-12-01 (your 1 Dec video notes, task 1.23 · Done 1 Dec, PRs 709 to 713):** three phone screen recordings became seven fixes: siren icon for Emergency (A), no Today / In 2 days / This week chips on Home (B), the posting step 7 is "Add-ons (optional)" and only suggests what fits (C), real share logos, a cleaner shared message and a per-task WhatsApp link preview (D), "helpers already see your task, sharing is optional" (E), Hire map and helper cards lead with the service and a worker's price is optional (F), the location picker's search bar below the status bar (G). Checked on localhost at phone and desktop size. Waiting for your OK to send the Android OTA; taskdrop.in rebuilds once Vercel's daily limit resets.
 
 - **2026-12-01 (Full app review, pushes, app bugs, search and admin totals · Done 1 Dec, PRs 699, 700, 701, 702, 703, admin PRs 105, 106):** [x] **PR 703** and **admin PR 105** fixed two package warnings that had turned the `redesigned-2.0` checks red (`cross-spawn` 7.1.2; `glob` 14.0.6 in the app repo). **PR 699** (F1, F2, migration 275): one background run per push instead of four; the runs saved are estimated, not measured, and no real push was checked on a phone; the old `push-notification` function is to be removed about a day after the background-job sync. **PR 702**: the five app bugs are fixed, not checked on a phone. **PR 701** and **admin PR 106** (E2, E10, migrations 276 and 277): admin money totals worked out in the database; merged. **PR 700** (part of F9 and F10): repeated searches are reused; Google place answers are still not kept; merged. The staging deploys for PRs 699 and 702 succeeded, CI is green and the two-person test passed on the PR 699 merge. **The browser tests are red** (48 failures in `e2e/sizes.spec.ts` from the off-screen "Skip to main content" button of PR 692), which also holds the release gate; a fix is being worked on. **The 4 beta runs of 1 Dec each built a new beta APK and published nothing over the air** (the fingerprint job's hash differs from the built app's runtime version); a fix is being worked on, and testers need to install an APK. Migrations 269 (PR 693) and 274 (PR 695) must be re-dated later than the newest before merging.
 - **2026-12-01 (₹50k MRR marketing plan · Done 1 Dec):** [x] web research in five parts (launch stories of other marketplaces, revenue and India prices, channel costs, customer groups, viral loops and Indian ad rules) turned into [docs/marketing/MARKETING_50K_MRR_PLAN.md](marketing/MARKETING_50K_MRR_PLAN.md), linked from the Marketing playbook. Plan only, nothing built. Waiting for your decisions listed at the end of that file.
