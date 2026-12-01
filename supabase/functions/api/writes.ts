@@ -3,7 +3,7 @@ import {
   rows, rpcOp, str, strOrNull, strings, take, toOpError, USERNAME_REQUIRED_MESSAGE, uuid, uuidOrNull, uuids,
 } from "./core.ts";
 import { assertOwnImage, isMediaRef } from "./media.ts";
-import { assertChatOpen } from "./chat.ts";
+import { assertChatOpen, insertChatMessage } from "./chat.ts";
 import { catalogArgs, catalogCall, catalogContactRefusal, catalogKind, catalogRefusal, planBOn, readFees } from "./reads.ts";
 import { roughPlace } from "../_shared/place.ts";
 import { MEDIA, OFFER_LIMITS, PRICE_LIMITS, PROFILE_LIMITS, PROOF_LIMITS, TOP_UP_PCTS } from "../_shared/rules.ts";
@@ -606,18 +606,22 @@ export const WRITE_OPS: Record<string, Op> = {
   },
 
   sendMessage: async (ctx, a) => {
-    const { db, userId } = ctx;
+    const { db } = ctx;
     const body = str(a, "body", 10000);
+    // The phone's own id for this message (migration 278): a retry carries the same one and is saved once.
+    const clientId = uuidOrNull(a, "clientId");
     // A chat photo kept in ImageKit is "::media::media:<id>", and must be the sender's own.
     if (body.startsWith("::media::media:")) await assertOwnImage(ctx, body.slice("::media::".length), ["chat"]);
     // Any other chat photo is a plain storage path, and must be in the sender's own folder (B59).
     else if (body.startsWith("::media::")) assertOwnFolder(ctx, body.slice("::media::".length), "body");
     // 1.19 row B (migration 215): only while the task is locked to the two of them, and for 48 hours after it
-    // is completed. CHAT_CLOSED says why; the insert policy refuses it as well.
+    // is completed. The insert policy refuses a send outside that, and insertChatMessage reads why (CHAT_CLOSED)
+    // only then, so a plain send is one round trip (F6).
     const taskId = uuid(a, "taskId");
-    await assertChatOpen(ctx, taskId);
     // Until the work starts, contact details stay inside TaskDrop. The task is only looked up when the text needs it.
     if (!body.startsWith("::media::") && findContactIssue(body)) {
+      // A closed chat says so first, as it always did.
+      await assertChatOpen(ctx, taskId);
       const t = rows(await db.from("tasks").select("status").eq("id", taskId))[0] as { status?: string } | undefined;
       if (!t?.status || !CONTACTS_OPEN.includes(t.status)) {
         throw new OpError(
@@ -626,13 +630,7 @@ export const WRITE_OPS: Record<string, Op> = {
         );
       }
     }
-    return take(
-      await db
-        .from("messages")
-        .insert({ task_id: taskId, sender_id: userId, body })
-        .select()
-        .single(),
-    );
+    return await insertChatMessage(ctx, taskId, body, clientId);
   },
 
   /** The crew's shared chat. Row level security admits only the poster and the people hired. */
