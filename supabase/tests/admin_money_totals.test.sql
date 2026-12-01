@@ -1,6 +1,6 @@
 -- Migrations 276 and 277 (full app review, E2 and E10): the admin's money totals and the "Money in wallet" list.
--- Each total must equal the old row-by-row sum, under the same row rules: staff see everything, a Sales login and an
--- ordinary person add up only their own, and signed-out callers cannot run the functions. Rolls back; leaves nothing.
+-- Each total must equal the old row-by-row sum, under the same row rules: staff see everything and a Sales login adds
+-- up only its own; an ordinary person is refused and signed-out callers cannot run the functions. Rolls back.
 --
 -- private.is_admin() is true for any session whose session_user is postgres (migration 040), which is what psql is,
 -- so it is replaced for this transaction by the rule PostgREST callers get (the admin role in user_roles), as in
@@ -63,6 +63,8 @@ declare
   v_today   timestamptz := date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata';
   v_earned  bigint;
   v_sum     bigint;
+  v_call    text;
+  v_refused boolean;
   r         record;
   b bigint; c bigint; cr bigint; n bigint; tm bigint; tc bigint; am bigint; ac bigint;
 begin
@@ -220,19 +222,24 @@ begin
   end if;
   reset role;
 
-  -- ---- an ordinary person: only their own -------------------------------------------------------------------------
+  -- ---- an ordinary person is refused ------------------------------------------------------------------------------
   perform pg_temp.as_user(v_poster);
   set local role authenticated;
-  v_got := public.admin_wallet_totals();
-  if v_got <> jsonb_build_object('walletBalances', 500, 'clearing', 0, 'credits', 0, 'walletsWithMoney', 1) then
-    raise exception 'FAIL: an ordinary person adds up other wallets: %', v_got;
-  end if;
-  if (public.admin_payout_totals(v_today) ->> 'totalCount')::int <> 0 then raise exception 'FAIL: another person''s payouts are counted'; end if;
-  if public.admin_earned_since(now() - interval '30 days') <> 0 then raise exception 'FAIL: an ordinary person sees the company ledger'; end if;
-  v_got := public.admin_people_with_money(null, v_all, false, 30, 0);
-  if (v_got ->> 'total')::int <> 1 or (v_got -> 'rows' -> 0 ->> 'id')::uuid <> v_poster then
-    raise exception 'FAIL: an ordinary person sees other people''s money: %', v_got;
-  end if;
+  foreach v_call in array array[
+    'select public.admin_wallet_totals()',
+    'select public.admin_payout_totals(now())',
+    'select public.admin_earned_since(now())',
+    'select public.admin_escrow_totals(false)',
+    'select public.admin_people_with_money()']
+  loop
+    v_refused := false;
+    begin
+      execute v_call;
+    exception when insufficient_privilege then
+      v_refused := true;
+    end;
+    if not v_refused then raise exception 'FAIL: an ordinary person ran: %', v_call; end if;
+  end loop;
   reset role;
 
   raise notice 'admin_money_totals: all assertions passed';

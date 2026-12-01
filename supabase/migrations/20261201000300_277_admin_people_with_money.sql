@@ -4,9 +4,9 @@
 -- JavaScript. This answers one page and the total in one round trip, with the same rules: a wallet with a balance or
 -- money clearing (credits alone do not count), deleted accounts left out, largest balance first, then by id.
 --
--- Runs with the CALLER's rights (security invoker): the row rules decide which wallets and people it sees, exactly as
--- for the reads it replaces (a Sales login stays money-blind, migration 099). It changes nothing. Signed-out callers
--- cannot run it.
+-- For staff only: anyone else is refused, signed-out callers cannot run it at all. Runs with the CALLER's rights
+-- (security invoker), so the row rules still decide which wallets and people it sees, exactly as for the reads it
+-- replaces (a Sales login stays money-blind, migration 099: only its own). It changes nothing.
 --
 -- Additive only: one new function.
 
@@ -21,11 +21,16 @@ create or replace function public.admin_people_with_money(
   p_offset    integer default 0
 )
 returns jsonb
-language sql
+language plpgsql
 stable
 security invoker
 set search_path = ''
 as $$
+begin
+  if private.is_admin() is not true then
+    raise exception 'Admins only' using errcode = '42501';
+  end if;
+  return (
   with matched as materialized (
     select p.id, p.display_name, p.username, p.loc_label, p.created_at, p.last_seen_at, p.live_until,
            p.worker_onboarded_at, p.worker_rating_avg, p.worker_rating_count, p.poster_rating_avg,
@@ -50,7 +55,8 @@ as $$
   )
   select jsonb_build_object(
            'total', (select count(*) from matched),
-           'rows', coalesce((select jsonb_agg(to_jsonb(page) order by page.balance_minor desc, page.id) from page), '[]'::jsonb))
+           'rows', coalesce((select jsonb_agg(to_jsonb(page) order by page.balance_minor desc, page.id) from page), '[]'::jsonb)));
+end;
 $$;
 
 revoke all on function public.admin_people_with_money(text, uuid[], boolean, integer, integer) from public, anon, authenticated;
