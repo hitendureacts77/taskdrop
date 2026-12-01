@@ -12,8 +12,10 @@ const focusMain = () => {
 };
 
 /**
- * Website with a side menu (full app review D11): the first Tab stop jumps past the menu. Off the screen until the
- * keyboard reaches it. A button, not a "#" link: the address bar belongs to the app's history.
+ * Website with a side menu (full app review D11): the first Tab stop jumps past the menu. See-through until the
+ * keyboard reaches it, and until then a click or a tap goes to whatever is under it. It stays inside the window
+ * (the size guard, e2e/sizes.spec.ts) and in the accessibility tree. A button, not a "#" link: the address bar
+ * belongs to the app's history.
  */
 export function SkipToContent() {
   const t = useTheme();
@@ -22,16 +24,21 @@ export function SkipToContent() {
       onPress={focusMain}
       accessibilityRole="button"
       accessibilityLabel="Skip to main content"
-      style={(state) => ({
-        position: 'absolute',
-        top: 8,
-        left: (state as { focused?: boolean }).focused ? 8 : -9999,
-        zIndex: 100,
-        paddingVertical: 10,
-        paddingHorizontal: 16,
-        borderRadius: 999,
-        backgroundColor: t.colors.btn,
-      })}
+      style={(state) => {
+        const focused = !!(state as { focused?: boolean }).focused;
+        return {
+          position: 'absolute',
+          top: 8,
+          left: 8,
+          zIndex: 100,
+          paddingVertical: 10,
+          paddingHorizontal: 16,
+          borderRadius: 999,
+          backgroundColor: t.colors.btn,
+          opacity: focused ? 1 : 0,
+          pointerEvents: focused ? 'auto' : 'none',
+        };
+      }}
     >
       <RNText style={tx('800', 13, t.colors.onBtn)}>Skip to main content</RNText>
     </Pressable>
