@@ -15,8 +15,9 @@ begin;
 do $$
 begin
   if not exists (select 1 from pg_policy
-                  where polrelid = 'public.tasks'::regclass and polname = 'tasks_hide_moderated'
-                    and pg_get_expr(polqual, polrelid) like '%has_assignment%') then
+                  where polrelid = 'public.tasks'::regclass and polname = 'tasks_read'  -- the moderation rule since 274
+                    and pg_get_expr(polqual, polrelid) like '%hidden_task_ids%'
+                    and pg_get_expr(polqual, polrelid) like '%my_assigned_task_ids%') then
     raise exception 'FAIL: tasks_hide_moderated does not let the assigned worker see a hidden job';
   end if;
 end;
