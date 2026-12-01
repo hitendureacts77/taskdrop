@@ -57,15 +57,20 @@ test.describe("signed in as the seed poster", () => {
   });
 
   test("the wallet shows money in rupees", async ({ page }) => {
+    // The seed account can use both sides; this checks the Hire wallet.
+    await page.addInitScript(() => localStorage.setItem("taskdrop.mode", "poster"));
     await page.goto("/");
     await expectSignedIn(page);
     await page.getByText("Wallet", { exact: true }).first().click();
     await expect(page.locator("body")).toContainText("₹", { timeout: 20_000 });
-    // Plan B money flow (task 2.21): each task is paid for on its own and held by Razorpay, so the wallet lists the
-    // money task by task (screens/MoneyScreen.tsx); there is no balance to withdraw any more.
-    await expect(page.getByText(/held by Razorpay until the work is approved/).first()).toBeVisible();
-    await expect(page.getByText("On hold", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText("Your money, task by task", { exact: true }).first()).toBeVisible();
+    // Plan B money flow (task 2.21): each task is paid for on its own and held by Razorpay; there is no balance to
+    // withdraw any more. The old Wallet look (28 Nov 2026, screens/MoneyScreen.tsx): what is held, then Transactions.
+    // The computer says it under the page title; the phone says it under the two buttons.
+    const phone = page.viewportSize()!.width < 600;
+    const heldLine = phone ? /held by Razorpay until you approve/ : /held by Razorpay until the work is approved/;
+    await expect(page.getByText(heldLine).first()).toBeVisible();
+    await expect(page.getByText("Held safely", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Transactions", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("Withdraw", { exact: true })).toHaveCount(0);
   });
 

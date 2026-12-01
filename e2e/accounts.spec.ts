@@ -61,6 +61,9 @@ test("a new phone number is asked its birth date, signs up, sets a username and 
   await boxes.nth(0).fill(password);
   await boxes.nth(1).fill(password);
   await page.getByText("Set password", { exact: true }).click();
+  // The server's yes first: the ✓ line below shows for any account with a username, so signing out on it alone
+  // raced the password change and ended the session under it (30 Nov 2026).
+  await expect(page.getByText(/^Password set(\. Other devices were signed out)?$/).first()).toBeVisible();
   await expect(page.getByText("✓ Username and password")).toBeVisible();
 
   const token = await accessToken(page);
@@ -81,10 +84,18 @@ test("a new phone number is asked its birth date, signs up, sets a username and 
   must(await call("deleteMyAccount", { confirm: "DELETE MY ACCOUNT" }), "delete the e2e account");
 });
 
-test("a number whose birth date makes the person 16 is turned away, with no code and no account (Phase 4)", async ({ page }) => {
+test("a number whose birth date makes the person 17 is turned away, with no code and no account (Phase 4)", async ({ page }) => {
+  // The web's year list starts at the latest year that can still be 18 (28 Nov 2026), so the youngest person it
+  // can describe was born on 31 December of that year. The page's clock is held at 15 June, when that person is
+  // 17 (on a real 31 December they would be 18, and the form could describe nobody younger).
+  const year = new Date().getUTCFullYear();
+  await page.clock.setFixedTime(new Date(Date.UTC(year, 5, 15, 12)));
+  const youngestYear = String(year - 18);
   await askForCode(page, randomPhone());
   await expect(page.getByText("New account").first()).toBeVisible();
-  await fillBirthDate(page, "1", "1", String(new Date().getFullYear() - 16));
+  // The first option is the word "Year"; the next is the newest year offered.
+  await expect(page.getByLabel("Birth year").locator("option").nth(1)).toHaveText(youngestYear);
+  await fillBirthDate(page, "31", "12", youngestYear);
   await expect(page.getByText("Wallet")).toHaveCount(0);
   await expect(page.getByText(/we can’t make/)).toBeVisible();
   await expect(page.getByText(/adults only/)).toBeVisible();
