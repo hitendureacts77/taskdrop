@@ -139,7 +139,11 @@ export function PosterOptionsStep({
   const [firstPick] = useState(value.preferWorker);
   const offered: OptionKey[] = arrivedWithPick ? ['regular', ...ALL] : regulars.length > 0 ? [...ALL, 'regular'] : ALL;
   const rest = offered.filter((k) => !suggested.includes(k));
-  const [moreOpen, setMoreOpen] = useState(suggested.length === 0);
+  // Owner, 1 Dec: show only what fits. The other add-ons stay folded, also when none fits; they open by themselves
+  // only when one of them is already on (coming back to this step), so a choice is never hidden.
+  const [moreOpen, setMoreOpen] = useState<boolean>(
+    () => arrivedWithPick || !!value.hunt || !!value.flash || value.crewSize >= 2 || !!value.liveAnswer || !!value.repeat,
+  );
 
   /** Why an option cannot be used for this task, or null. */
   const blocked = (key: OptionKey): string | null => {
