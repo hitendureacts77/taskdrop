@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2.116.0";
-import { type CatalogPhrase, fillEmbeddings, setCatalogLoader } from "./search.ts";
+import { type CatalogPhrase, fillEmbeddings, setCatalogLoader, setResultCache } from "./search.ts";
 import { APP_CHECK_HEADER, AppCheckLog, checkAppCheck } from "../_shared/appCheck.ts";
 import { ControlsCache,PLATFORM_HEADER, VERSION_HEADER, parseControls, readClient } from "../_shared/controls.ts";
 import { gatewayHeaders } from "../_shared/gateway.ts";
@@ -85,6 +85,9 @@ const cutoffCache = new StandingCache<SessionCutoff>(5_000);
 
 /** Which App Check results were logged lately, so the log shows who passes without a line per request. */
 const appCheckLog = new AppCheckLog();
+
+// A search repeated within half a minute reuses its ranked ids in this instance (F9, ./search.ts).
+setResultCache(true);
 
 // Catalog phrases (the other words staff keep for a skill or category) feed smart search's word list (plan 1.19
 // row T). Read with the service role, at most every 10 minutes per instance; only live terms' phrases are used.
