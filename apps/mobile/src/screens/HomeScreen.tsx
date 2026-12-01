@@ -11,7 +11,7 @@ import { useTheme } from '../providers/ThemeProvider';
 import { useNav, useFocusTick } from '../providers/NavProvider';
 import { useMode } from '../providers/ModeProvider';
 import { useActions } from '../providers/AppStateProvider';
-import { searchTasks, searchTasksWithPosters, searchFallbacks, attachPosters, kindFor, getProfile, type SearchFallbacks } from '../data/api';
+import { searchTasks, searchTasksWithPosters, searchFallbacks, attachPosters, kindFor, getProfile, homeFeed, type SearchFallbacks } from '../data/api';
 import { SearchEmpty, SearchLoading, SearchUnderstood, TypoNote, WhyLine } from '../components/SmartSearch';
 import { useSearchUnderstood } from '../lib/useSmartSearch';
 import { HOME_FEED_RADIUS_KM, nearThenRemote } from '../lib/homePlace';
@@ -33,11 +33,11 @@ import { ListingCard } from '../components/ListingCard';
 import { Rail } from '../components/Rail';
 import { taskToFeedRow } from '../lib/openTask';
 import type { TaskWithPoster } from '../data/api';
-import { signedMediaUrls } from '../lib/media';
+import { primeSignedMedia, signedMediaUrls } from '../lib/media';
 import { recordPromoView, recordAdClick } from '../data/api';
 import { PromotedPill, promotedBorder } from '../components/PromotedPill';
 import { pickPromotedItems, liftPromoted, auctionIds } from '../lib/promoted';
-import { usePromotedLive } from '../lib/usePromotedLive';
+import { primePromotedLive, usePromotedLive } from '../lib/usePromotedLive';
 import { Grid, LoadFailed, Shimmer } from '../components/kit';
 import { useQuickOffer } from '../components/useQuickOffer';
 import { useFees } from '../lib/useFees';
@@ -448,7 +448,30 @@ export function HomeScreen() {
   const searching =
     searchQ !== null || searchPillar !== null || searchMin !== null || nearLat !== null;
 
+  // The home place the feed was read around (the area on the profile): where the promoted places are looked for.
+  const [homeAt, setHomeAt] = useState<{ lat: number; lng: number } | null>(null);
+  // Set just before a first (not quiet) load: only that one also runs the auction for the top places.
+  const wantPromo = useRef(false);
+
   const load = useCallback(async () => {
+    // Plain Home, signed in: one request answers the home place, the rows with their posters, their picture links
+    // and, on a first load, the promoted places (speed review J2, C8). Null from an older server: the reads below.
+    if (!searching && userId) {
+      const promo = wantPromo.current;
+      wantPromo.current = false;
+      const feed = await homeFeed({ kind: kindFor(worker ? 'worker' : 'poster'), around: !worker, promo });
+      if (feed) {
+        primeSignedMedia(feed.media, 'card');
+        if (feed.promoted) {
+          primePromotedLive(worker ? 'request' : 'service', feed.at, 'home', auctionIds(feed.rows.map((r) => r.id)), feed.promoted);
+        }
+        setHomeAt(feed.at);
+        return feed.rows as unknown as LiveTask[];
+      }
+      // An older server: the home place for the promoted places comes from the profile, as before.
+      const me = await getProfile(userId).catch(() => null);
+      setHomeAt(me?.loc_lat != null && me?.loc_lng != null ? { lat: me.loc_lat, lng: me.loc_lng } : null);
+    }
     // Hire's plain Home ("Services near you", B35): around the home place (the area at the top, saved on the
     // profile), nearest first, then remote listings. Two reads because a radius search leaves out posts with no
     // pin; the api keeps its inputs. With no area known (or a guest), the newest listings as before.
@@ -511,6 +534,7 @@ export function HomeScreen() {
       onScreen.current = null;
       setLoading(true);
     }
+    wantPromo.current = !quiet;
     load()
       .then((rows) => {
         if (!active) return;
@@ -577,9 +601,9 @@ export function HomeScreen() {
   // Promoted posts (task 1.19 row C): the server says which are live near the viewer; the app puts at most 2 on
   // top (the server's auction, only for posts that match the chip). The rest keep their normal place
   // and carry the PROMOTED pill. Workers see promoted requests, posters see promoted services.
-  const [homeAt, setHomeAt] = useState<{ lat: number; lng: number } | null>(null);
+  // The plain Home's feed brings the home place with it; a search (or an older server) reads it from the profile.
   useEffect(() => {
-    if (!userId) return;
+    if (!userId || !searching || homeAt) return;
     let alive = true;
     void getProfile(userId)
       .then((me) => {
@@ -589,7 +613,7 @@ export function HomeScreen() {
     return () => {
       alive = false;
     };
-  }, [userId]);
+  }, [userId, searching]); // eslint-disable-line react-hooks/exhaustive-deps
   const promoNear =
     nearLat !== null && nearLng !== null ? { lat: nearLat, lng: nearLng, radiusKm: radiusKm ?? undefined } : homeAt;
   // Chip index -> card tag. No selection shows every pillar.

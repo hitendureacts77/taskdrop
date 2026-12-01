@@ -37,6 +37,8 @@ export const NEVER_REUSE: ReadonlySet<string> = new Set([
   'feesSince', 'platformFees', 'settleClearedEarnings', 'myStats', 'listPromotions',
   // promotions (migration 203): the auction charges and changes every time a list opens
   'promotionQuote', 'promotedLive', 'promotionResults', 'promotableTasksPage',
+  // Home's feed in one request: it can carry the same auction
+  'homeFeed',
   // task status and offers
   'getTask', 'getTaskDetail', 'canQuoteOn', 'getMyBid', 'myBidTaskIds', 'listBidsForTask', 'listMyBids', 'getProof',
   // chat and contacts
@@ -62,7 +64,7 @@ export const PER_PERSON_REUSE: ReadonlySet<string> = new Set([
   // feeds and task lists (row rules and blocked people make them per person)
   'listOpenTasks', 'listMyTasks', 'listMyAssignments', 'countBidsByTask', 'searchTasks', 'attachPosters',
   'searchTasksWithPosters', 'searchSuggest', 'searchFallbacks', 'getPosterStats', 'promotableTasks', 'recommendedTasks', 'remoteTasks',
-  'tasksNear', 'urgentTasks', 'listSavedTaskIds', 'listSavedTasks', 'listTaskQuestions', 'nearbyPulse',
+  'tasksNear', 'urgentTasks', 'listSavedTaskIds', 'listSavedTasks', 'listTaskQuestions', 'nearbyPulse', 'listWithPosters',
   // people and profiles
   'listBlockedUsers', 'getProfile', 'usernameAvailable', 'listActiveWorkers', 'workersNear',
   'workerServices', 'listReviewsAbout', 'publicProfileStats', 'crewOverview', 'workerProofPhotos',

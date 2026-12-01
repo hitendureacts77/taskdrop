@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useAuth } from './AuthProvider';
-import { subscribeToNotifications } from '../data/extras';
+import { subscribeToPings } from '../data/extras';
 import { noteChange } from '../lib/freshness';
 
 /**
@@ -20,7 +20,9 @@ import { noteChange } from '../lib/freshness';
  * the app was in the background.
  *
  * Bursts are coalesced: one admin action can write several notifications, and
- * that should cost one refetch, not several.
+ * that should cost one refetch, not several. Only the screen in front refetches
+ * at once; a tab kept alive out of view catches up when it comes back
+ * (useFocusTick in NavProvider, speed review C6).
  */
 const SyncCtx = createContext(0);
 
@@ -45,7 +47,8 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
       }, COALESCE_MS);
     };
 
-    const unsubscribe = subscribeToNotifications(userId, bump);
+    // Straight from the ping: the row itself is not needed to know something changed (speed review C6).
+    const unsubscribe = subscribeToPings(userId, bump);
     const appState = AppState.addEventListener('change', (state) => {
       if (state === 'active') bump();
     });
@@ -61,6 +64,18 @@ export function SyncProvider({ children }: { children: React.ReactNode }) {
   }, [userId]);
 
   return <SyncCtx.Provider value={version}>{children}</SyncCtx.Provider>;
+}
+
+/**
+ * The version as one screen sees it. In front, the live number. Out of view (a tab kept alive behind another), the
+ * number it last saw, so a ping does not make it refetch while nobody looks; the moment it is in front again it
+ * takes the live number, and so refetches once (speed review C6).
+ */
+export function useSeenSyncVersion(inFront: boolean): number {
+  const v = useContext(SyncCtx);
+  const seen = useRef(v);
+  if (inFront) seen.current = v;
+  return seen.current;
 }
 
 /** Goes up by one each time the server says something changed for this person. */

@@ -3,6 +3,7 @@ import { AppState, Platform } from 'react-native';
 import { useAuth } from '../providers/AuthProvider';
 import { touchPresence } from '../data/extras';
 import { inFront } from '../lib/inFront';
+import { afterDraw } from '../lib/afterDraw';
 
 const BEAT_MS = 60_000;
 
@@ -22,7 +23,8 @@ export function PresenceBeat() {
       if (!inFront()) return;
       void touchPresence(userId);
     };
-    beat();
+    // The first beat waits until the first screen is drawn (J2); coming back to the app still beats at once.
+    const cancelFirst = afterDraw(beat);
     const id = setInterval(beat, BEAT_MS);
 
     let offWeb = () => {};
@@ -33,6 +35,7 @@ export function PresenceBeat() {
     const sub = AppState.addEventListener('change', (s) => s === 'active' && beat());
 
     return () => {
+      cancelFirst();
       clearInterval(id);
       offWeb();
       sub.remove();

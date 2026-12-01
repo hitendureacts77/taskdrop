@@ -13,6 +13,7 @@ import {
   getProfile,
   listMyTasks,
   listOpenTasks,
+  listWithPosters,
   myStats,
   updateProfile,
   type MyStats,
@@ -740,8 +741,8 @@ function EarnTop() {
 
   const load = useCallback(async () => {
     if (!userId && !guest) return;
-    // Remote work does not depend on the profile, so it is asked for beside it.
-    const remoteAsked = remoteTasks(8).catch((): Task[] => []);
+    // Remote work does not depend on the profile, so it is asked for beside it, posters attached (J2).
+    const remoteAsked = listWithPosters('remoteTasks', { limit: 8 }, () => remoteTasks(8)).catch((): Task[] => []);
     // A guest has no stats or profile of their own; their saves sit on the phone.
     const [s, p, ids] = userId
       ? await Promise.all([
@@ -772,10 +773,8 @@ function EarnTop() {
     setPlaceKnown(true);
     // The skills and urgent lists depend on the area, so they are read below, once the area is known.
     setListTick((n) => n + 1);
-    const rem = await remoteAsked;
-    // A task no longer visible drops out.
-    const withPosters = new Map((await attachPosters(rem)).map((x) => [x.id, x]));
-    setRemote(rem.flatMap((x) => withPosters.get(x.id) ?? []));
+    // Posters came in the same answer; a task no longer visible has dropped out.
+    setRemote((await remoteAsked) as TaskWithPoster[]);
   }, [userId, guest]);
 
   useHomeLoad(load);
@@ -793,19 +792,26 @@ function EarnTop() {
     // No area yet (B156 / W2-20): only remote jobs, so more are asked for and the in-person ones dropped.
     // A guest with no area sees the newest open jobs from the city (the guest read of D15), in person or remote.
     const guestOpen = guest && !reach;
+    // Each list comes with its posters in the same answer, and the two travel together (J2); a task no longer
+    // visible drops out. A guest's newest open jobs keep the old two reads.
+    const recLimit = reach ? 8 : 30;
+    const urgLimit = reach ? 6 : 30;
     void Promise.all([
-      guestOpen ? listOpenTasks(8, 'request').catch((): Task[] => []) : recommendedTasks(mySkills, reach ? 8 : 30, reach).catch((): Task[] => []),
-      urgentTasks(reach ? 6 : 30, reach).catch((): Task[] => []),
+      guestOpen
+        ? listOpenTasks(8, 'request').then((rows) => attachPosters(rows)).catch((): TaskWithPoster[] => [])
+        : listWithPosters('recommendedTasks', reach ? { skills: mySkills, limit: recLimit, near: reach } : { skills: mySkills, limit: recLimit }, () =>
+            recommendedTasks(mySkills, recLimit, reach),
+          ).catch((): TaskWithPoster[] => []),
+      listWithPosters('urgentTasks', reach ? { limit: urgLimit, near: reach } : { limit: urgLimit }, () => urgentTasks(urgLimit, reach)).catch(
+        (): TaskWithPoster[] => [],
+      ),
     ])
-      .then(async ([r0, urg0]) => {
+      .then(([r0, urg0]) => {
         const r = guestOpen ? r0 : inReachWithoutArea(r0, reach !== null, 8);
         const urg = inReachWithoutArea(urg0, reach !== null, 6);
-        // One poster lookup for both lists, each keeping its own order (a task no longer visible drops out).
-        const withPosters = new Map((await attachPosters([...r, ...urg])).map((x) => [x.id, x]));
-        const posted = (list: Task[]) => list.flatMap((x) => withPosters.get(x.id) ?? []);
         if (!alive) return;
-        setRecs(posted(r));
-        setUrgent(posted(urg));
+        setRecs(r);
+        setUrgent(urg);
       })
       .catch(() => {
         if (!alive) return;

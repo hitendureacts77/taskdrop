@@ -15,11 +15,12 @@ import { type Ctx, type Db, type DbResult, GENERIC, OpError, type Op, USERNAME_O
 import { MEDIA_OPS } from "./media.ts";
 import { sharedAnswer } from "./publicMemo.ts";
 import { READ_OPS } from "./reads.ts";
+import { HOME_OPS } from "./home.ts";
 import { WRITE_OPS } from "./writes.ts";
 
 export { type Ctx, type Db, OpError, safeMessage } from "./core.ts";
 
-export const OPS: Record<string, Op> = { ...READ_OPS, ...WRITE_OPS, ...MEDIA_OPS };
+export const OPS: Record<string, Op> = { ...READ_OPS, ...HOME_OPS, ...WRITE_OPS, ...MEDIA_OPS };
 
 /**
  * Requests per person per minute, by kind. Generous for anyone using the app

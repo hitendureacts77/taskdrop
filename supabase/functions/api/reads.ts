@@ -69,6 +69,11 @@ function openTasksQuery(ctx: Ctx, kind: "request" | "service") {
     .neq("poster_id", ctx.userId);
 }
 
+/** Open posts of one kind with no pin (can be done from anywhere), newest first: Home's remote rows (./home.ts). */
+export async function remoteOpenTasks(ctx: Ctx, kind: "request" | "service", n: number): Promise<Task[]> {
+  return rows<Task>(await openTasksQuery(ctx, kind).is("loc_lat", null).order("created_at", { ascending: false }).limit(n));
+}
+
 /** The two kinds of catalog term. */
 export const catalogKind = (a: Args) => oneOf(a, "kind", ["skill", "category"]);
 

@@ -10,7 +10,7 @@ import { useActions } from '../providers/AppStateProvider';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { getProfile, getWallet, type Profile } from '../data/api';
 import {
-  subscribeToNotifications,
+  subscribeToPings,
   unreadSummaryFor,
   onUnreadChanged,
 } from '../data/extras';
@@ -129,7 +129,7 @@ export function HeaderTools({ tight = false }: { tight?: boolean }) {
   useEffect(() => {
     if (!userId) return;
     // A new alert may belong to the other side; recount rather than +1.
-    return subscribeToNotifications(userId, () => {
+    return subscribeToPings(userId, () => {
       void unreadSummaryFor(modeRef.current === 'worker' ? 'worker' : 'poster').then(setUnread);
     });
   }, [userId]);
