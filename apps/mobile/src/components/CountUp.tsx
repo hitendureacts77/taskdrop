@@ -12,11 +12,14 @@ export function CountUp({
   format,
   style,
   duration = 1100,
+  oneLine,
 }: {
   value: number;
   format: (n: number) => string;
   style?: StyleProp<TextStyle>;
   duration?: number;
+  /** Never wrap (a money figure must not break mid-number); iOS and Android also shrink it if it is still too wide. */
+  oneLine?: boolean;
 }) {
   const reduced = useReducedMotion();
   const [shown, setShown] = useState(reduced ? value : 0);
@@ -41,7 +44,7 @@ export function CountUp({
     return () => cancelAnimationFrame(frame);
   }, [value, reduced, duration]);
   return (
-    <RNText style={style} accessibilityLabel={format(value)}>
+    <RNText style={style} accessibilityLabel={format(value)} numberOfLines={oneLine ? 1 : undefined} adjustsFontSizeToFit={oneLine}>
       {format(shown)}
     </RNText>
   );

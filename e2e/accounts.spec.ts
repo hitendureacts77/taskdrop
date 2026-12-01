@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { ANON_KEY, RAVI, SUPABASE_URL, accessToken, apiAs, expectSignedIn, must, openPhoneBox, typeTestCode } from "./helpers";
 
 /**
@@ -13,6 +13,30 @@ import { ANON_KEY, RAVI, SUPABASE_URL, accessToken, apiAs, expectSignedIn, must,
  */
 
 const randomPhone = () => `9991${String(Math.floor(Math.random() * 1_000_000)).padStart(6, "0")}`;
+
+/** Another device of the same account: a username sign-in made outside the page. */
+async function passwordSession(request: APIRequestContext, username: string, password: string) {
+  const res = await request.post(`${SUPABASE_URL}/functions/v1/password-auth`, { headers: { apikey: ANON_KEY }, data: { username, password } });
+  const body = (await res.json()) as { access_token?: string; refresh_token?: string };
+  expect(res.status(), "username sign-in").toBe(200);
+  return { access_token: body.access_token!, refresh_token: body.refresh_token! };
+}
+
+/** Whether a device can still renew its sign-in, which an ended session cannot. A renewal replaces the refresh token. */
+async function refresh(request: APIRequestContext, refreshToken: string) {
+  const res = await request.post(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, { headers: { apikey: ANON_KEY }, data: { refresh_token: refreshToken } });
+  const body = (await res.json().catch(() => ({}))) as { refresh_token?: string };
+  return { ok: res.status() === 200, refresh_token: body.refresh_token ?? "" };
+}
+
+async function storedRefreshToken(page: Page): Promise<string> {
+  const token = await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.startsWith("sb-") && k.endsWith("-auth-token"));
+    return key ? (JSON.parse(localStorage.getItem(key) ?? "{}") as { refresh_token?: string }).refresh_token : undefined;
+  });
+  if (!token) throw new Error("No stored session: sign in first");
+  return token;
+}
 
 async function askForCode(page: Page, phone: string) {
   await openPhoneBox(page);
@@ -57,30 +81,45 @@ test("a new phone number is asked its birth date, signs up, sets a username and 
   await page.getByText("Settings", { exact: true }).first().click();
   await page.getByText("Sign-in", { exact: true }).first().click();
   await expect(page.getByText("Password sign-in")).toBeVisible();
+  // A username alone is not a way to sign in: not ticked until there is a password.
+  await expect(page.getByText("– Username and password")).toBeVisible();
   const boxes = page.locator('input[type="password"]');
   await boxes.nth(0).fill(password);
   await boxes.nth(1).fill(password);
   await page.getByText("Set password", { exact: true }).click();
-  // The server's yes first: the ✓ line below shows for any account with a username, so signing out on it alone
-  // raced the password change and ended the session under it (30 Nov 2026).
+  // The server's yes, and only then the tick.
   await expect(page.getByText(/^Password set(\. Other devices were signed out)?$/).first()).toBeVisible();
   await expect(page.getByText("✓ Username and password")).toBeVisible();
 
-  const token = await accessToken(page);
+  // A second device, signed in to the same account.
+  const other = await passwordSession(request, username, password);
+  const here = await storedRefreshToken(page);
 
-  // Sign out, then sign in with the username and password.
+  // "Sign out on this device" ends this device's session and leaves the other one signed in.
   await page.getByText("Sign out on this device").click();
   await page.getByText("Sign out", { exact: true }).last().click();
   await expect(page.getByPlaceholder("98765 43210")).toBeVisible();
+  await expect.poll(async () => (await refresh(request, here)).ok, { message: "this device's session has ended" }).toBe(false);
+  const kept = await refresh(request, other.refresh_token);
+  expect(kept.ok, "the other device is still signed in").toBe(true);
+
+  // Sign back in with the username and password.
   await page.getByLabel("Sign in with username and password").click();
   await page.getByPlaceholder("yourname").fill(username);
   await page.locator('input[type="password"]').fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).last().click(); // the dialog's button, not the words "Sign in" on the page
   await expect(page.getByText("Wallet").first()).toBeVisible();
 
+  // "Sign out of all devices" still ends the other device's session too.
+  await page.getByText("Settings", { exact: true }).first().click();
+  await page.getByText("Sign-in", { exact: true }).first().click();
+  await page.getByText("Sign out of all devices", { exact: true }).click();
+  await page.getByText("Sign out everywhere", { exact: true }).click();
+  await expect(page.getByPlaceholder("98765 43210")).toBeVisible();
+  expect((await refresh(request, kept.refresh_token)).ok, "the other device is signed out").toBe(false);
+
   // Clean up: the same call the Delete account button makes.
-  const fresh = await accessToken(page);
-  const call = apiAs(request, fresh || token);
+  const call = apiAs(request, (await passwordSession(request, username, password)).access_token);
   must(await call("deleteMyAccount", { confirm: "DELETE MY ACCOUNT" }), "delete the e2e account");
 });
 
