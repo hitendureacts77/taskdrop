@@ -220,11 +220,16 @@ test("b+c. hire, pay on the Plan B sheet, held, start, proof, done, approve, rel
 
   await page.getByText("Home", { exact: true }).first().click();
   await page.getByText("My Tasks", { exact: true }).first().click();
+  // A hired task is listed under "In progress"; the list opens on "Open", where only a stale copy still shows it.
+  await page.getByText("In progress", { exact: true }).filter({ visible: true }).first().click();
   await page.getByText(job.title, { exact: true }).filter({ visible: true }).first().click();
-  // The row's button can still say "Track the work" when the list was loaded before the work was done
-  // (the list is kept from the first visit); both lead to a release button.
-  await page.getByText(/^(Review the work and release|Track the work)$/).filter({ visible: true }).first().click();
-  await page.getByText(/^(Confirm and release payment|Approve and release payment)$/).filter({ visible: true }).first().click();
+  // On a computer the row opens the review itself. Where a row button comes first, it can still say "Track the
+  // work" (the list is kept from the first visit); every way leads to a release button.
+  const release = page.getByText(/^(Confirm and release payment|Approve and release payment)$/).filter({ visible: true }).first();
+  const rowButton = page.getByText(/^(Review the work and release|Track the work)$/).filter({ visible: true }).first();
+  await expect(release.or(rowButton).first()).toBeVisible();
+  if (await rowButton.isVisible()) await rowButton.click();
+  await release.click();
   await page.getByText("Yes, release payment").filter({ visible: true }).first().click({ timeout: 5_000 }).catch(() => undefined);
 
   // The app runs the release itself right after the tap: no settle from the test here.
