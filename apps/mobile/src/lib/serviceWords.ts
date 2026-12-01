@@ -50,9 +50,53 @@ function core(s: string): string {
   out = out.replace(TAIL, '').trim();
   while (ARTICLE.test(out)) out = out.replace(ARTICLE, '');
   const words = out.split(/\s+/).filter(Boolean).slice(0, MAX_WORDS);
-  // Keep to a pin's width: drop words from the end, never cut one in half.
-  while (words.length > 1 && words.join(' ').length > MAX_CHARS) words.pop();
+  // Keep to a pin's width: drop words from the front, never cut one in half. The last word names the thing
+  // ("Weekend event photography" -> "Event photography").
+  while (words.length > 1 && words.join(' ').length > MAX_CHARS) words.shift();
   return words.join(' ');
+}
+
+/**
+ * Services people name by the work, not by what it is done to (coordinator review of #712): "I will shoot
+ * events and portraits" is "Event photography", not "Events"; "I will edit reels with captions" is "Reels
+ * editing". Checked on the whole title before the doing-word rules; `kind` adds one word in front when the
+ * title says which kind ("Event photography", "Balcony gardening").
+ */
+const SERVICE_NAMES: { re: RegExp; name: string; kind?: [RegExp, string][] }[] = [
+  {
+    re: /\b(?:photograph\w*|photo\s*shoots?|shoot)\b/i,
+    name: 'photography',
+    kind: [[/\bwedding/i, 'Wedding'], [/\bevents?\b/i, 'Event'], [/\bportraits?\b/i, 'Portrait'], [/\bproducts?\b/i, 'Product'], [/\bbirthday/i, 'Birthday'], [/\bfood\b/i, 'Food']],
+  },
+  { re: /\bedit\w*\b.*\breels?\b|\breels?\s+edit/i, name: 'Reels editing' },
+  { re: /\bedit\w*\b.*\bvideos?\b|\bvideo\s+edit/i, name: 'Video editing' },
+  { re: /\bdata\s*entry\b/i, name: 'Data entry' },
+  { re: /\b(?:bookkeep\w*|tally|accounting)\b/i, name: 'Bookkeeping' },
+  { re: /\b(?:resume|cv)\b/i, name: 'Resume writing' },
+  { re: /\berrands?\b/i, name: 'Errands' },
+  { re: /\bdriv(?:e|er|ing)\b|\bchauffeur\b/i, name: 'driver', kind: [[/\bcar\b/i, 'Car'], [/\bbike\b/i, 'Bike']] },
+  { re: /\bgarden\w*/i, name: 'gardening', kind: [[/\bbalcony\b/i, 'Balcony'], [/\bterrace\b/i, 'Terrace'], [/\bkitchen\b/i, 'Kitchen']] },
+  { re: /\bdecorat\w*/i, name: 'decoration', kind: [[/\bbirthday/i, 'Birthday'], [/\bwedding/i, 'Wedding'], [/\bparty|parties\b/i, 'Party'], [/\bevents?\b/i, 'Event']] },
+  { re: /\b(?:cook\w*|chef|meals?|tiffin)\b/i, name: 'cooking', kind: [[/\bhome[-\s]?(?:style|made|cooked)?\b/i, 'Home']] },
+  { re: /\b(?:bake|baking|cakes?)\b/i, name: 'Baking' },
+  { re: /\bdeep[-\s]clean\w*/i, name: 'Deep cleaning' },
+  { re: /\bpaint\w*\b/i, name: 'Painting', kind: [[/\bwalls?|house|home|room\b/i, 'House']] },
+  { re: /\bplumb\w*/i, name: 'Plumber' },
+  { re: /\belectric\w*/i, name: 'Electrician' },
+  { re: /\b(?:packers|movers|house\s+shift\w*|shifting|moving)\b/i, name: 'Moving' },
+  { re: /\bdeliver\w*/i, name: 'Delivery' },
+  { re: /\blogos?\b/i, name: 'Logo design' },
+  { re: /\bblogs?\b/i, name: 'blog writing', kind: [[/\bseo\b/i, 'SEO']] },
+];
+
+/** A known service's name, from anywhere in the title, or null. Tutoring is left to the doing-word rules ("Maths tutor"). */
+function knownService(text: string): string | null {
+  for (const s of SERVICE_NAMES) {
+    if (!s.re.test(text)) continue;
+    const kind = s.kind?.find(([re]) => re.test(text))?.[1];
+    return kind ? `${kind} ${s.name.toLowerCase()}` : capFirst(s.name);
+  }
+  return null;
 }
 
 /**
@@ -63,6 +107,8 @@ export function shortService(title: string | null | undefined, fallback: string)
   const raw = (title ?? '').replace(/\s+/g, ' ').trim();
   if (!raw) return fallback;
   const plain = raw.replace(LEAD, '');
+  const known = knownService(plain);
+  if (known) return known;
   for (const v of VERBS) {
     if (!v.re.test(plain)) continue;
     const what = core(plain.replace(v.re, ''));

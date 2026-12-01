@@ -15,6 +15,38 @@ test('a service title reads as the service in a few words', () => {
   assert.equal(shortService('I will service your split or window AC', 'Helper'), 'Split AC repair');
 });
 
+// The service titles on staging (read 1 Dec 2026): each short name says the service, not only its object.
+test('every staging service title reads as a service', () => {
+  const cases: [string, string][] = [
+    ['I will build a small business website', 'Small business website'],
+    ['I will cook home-style meals for parties', 'Home cooking'],
+    ['I will decorate for birthdays and baby showers', 'Birthday decoration'],
+    ['I will deep clean kitchens and bathrooms', 'Deep cleaning'],
+    ['I will design a logo with 3 options', 'Logo design'],
+    ['I will do electrical work: fans, lights, switches', 'Electrician'],
+    ['I will do fast, accurate data entry', 'Data entry'],
+    ['I will do your bookkeeping in Excel or Tally', 'Bookkeeping'],
+    ['I will drive your car (hourly driver)', 'Car driver'],
+    ['I will edit reels with captions and music', 'Reels editing'],
+    ['I will make social media posts for your brand', 'Social media posts'],
+    ['I will rewrite your resume and LinkedIn', 'Resume writing'],
+    ['I will run errands and pick-ups around Hitec City', 'Errands'],
+    ['I will run errands and same-day drops in the city', 'Errands'],
+    ['I will service your split or window AC', 'Split AC repair'],
+    ['I will set up and care for balcony gardens', 'Balcony gardening'],
+    ['I will shoot events and portraits', 'Event photography'],
+    ['I will translate English to Telugu or Hindi', 'English translation'],
+    ['I will tutor maths and science (class 6-10)', 'Maths tutor'],
+    ['I will write blogs, captions and product copy', 'Blog writing'],
+    ['I will write SEO blog posts', 'SEO blog writing'],
+    ['Weekend event photography', 'Event photography'],
+    ['I will edit videos for YouTube', 'Video editing'],
+    ['I will paint your house walls', 'House painting'],
+    ['House shifting with packers', 'Moving'],
+  ];
+  for (const [title, want] of cases) assert.equal(shortService(title, 'Helper'), want, title);
+});
+
 test('a short name stays short, and an empty or odd title falls back', () => {
   for (const t of ['I will build a website with booking and payments for small shops anywhere in India', 'I will write very long and detailed product descriptions']) {
     assert.ok(shortService(t, 'Helper').length <= 26, t);
