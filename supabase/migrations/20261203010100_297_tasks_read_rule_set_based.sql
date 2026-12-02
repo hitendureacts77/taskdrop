@@ -1,4 +1,4 @@
--- 274: one set-based read rule on public.tasks (full app review G1).
+-- 297: one set-based read rule on public.tasks (full app review G1).
 --
 -- Reading tasks ran three SELECT policies (tasks_select_visible, and the restrictive
 -- tasks_hide_blocked and tasks_hide_moderated), which call private.user_bid_on_task,

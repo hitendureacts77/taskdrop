@@ -60,7 +60,7 @@ begin
   -- A test session runs as postgres, which migration 040 lets through every admin check, so a
   -- SELECT here always sees every row. Assert the parts of tasks_hide_blocked instead.
   assert private.blocked_between(v_other, v_poster), 'the block is recorded both ways';
-  -- Since 274 the block rule is part of tasks_read, as a set of blocked people worked out once.
+  -- Since 297 the block rule is part of tasks_read, as a set of blocked people worked out once.
   assert exists (select 1 from pg_policy where polname = 'tasks_read' and polrelid = 'public.tasks'::regclass
                   and pg_get_expr(polqual, polrelid) like '%my_blocked_people%'), 'tasks_read no longer hides blocked people''s tasks';
   v_failed := false;

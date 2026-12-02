@@ -1,4 +1,4 @@
--- One set-based read rule on tasks sees exactly what the three old rules saw (migration 274, G1).
+-- One set-based read rule on tasks sees exactly what the three old rules saw (migration 297, G1).
 --
 -- What is asserted:
 --   1. tasks has exactly one SELECT policy, tasks_read; the old three are gone; it calls none of
@@ -89,7 +89,7 @@ begin
       ('q_open', v_q), ('q_open_hidden', v_q), ('q_cancel_bid', v_q), ('q_locked_hidden', v_q), ('x_open', v_x), ('y_open', v_y)
     ) as s(name, poster) loop
     insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes)
-    values (rec.poster, 'services', 'Read rule 274 ' || rec.name, 100000, 240) returning id into v_bid;
+    values (rec.poster, 'services', 'Read rule 297 ' || rec.name, 100000, 240) returning id into v_bid;
     v_tasks := v_tasks || v_bid;
     case rec.name
       when 'p_open' then t_p_open := v_bid;           when 'p_open_hidden' then t_p_open_hidden := v_bid;
@@ -148,7 +148,7 @@ begin
     end if;
   end loop;
 
-  -- 2b. Rebuild the three old policies verbatim (as on staging before 274), drop tasks_read.
+  -- 2b. Rebuild the three old policies verbatim (as on staging before 297), drop tasks_read.
   drop policy tasks_read on public.tasks;
   create policy tasks_select_visible on public.tasks for select using (
     (status = 'OPEN'::task_status) or (poster_id = (select auth.uid())) or (select private.is_admin())

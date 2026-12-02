@@ -98,7 +98,7 @@ begin
   -- The operator connection passes is_admin(), so another person's view cannot be
   -- tested here; check the pieces the restrictive policy is made of instead.
   if not private.task_is_hidden(v_task) then raise exception 'FAIL: a hidden job was not reported as hidden'; end if;
-  -- Since 274 the hide rule is part of the one tasks_read policy (hidden_task_ids, worked out once).
+  -- Since 297 the hide rule is part of the one tasks_read policy (hidden_task_ids, worked out once).
   if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'tasks' and policyname = 'tasks_read' and cmd = 'SELECT' and qual like '%hidden_task_ids%') then
     raise exception 'FAIL: the hide rule is missing from tasks_read';
   end if;

@@ -1,4 +1,4 @@
--- Undo 274: put back the three tasks read policies exactly as they were, then remove tasks_read
+-- Undo 297: put back the three tasks read policies exactly as they were, then remove tasks_read
 -- and its helpers. Run by a person, in one transaction, only in an emergency.
 begin;
 
