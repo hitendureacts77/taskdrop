@@ -41,6 +41,8 @@ export const NEVER_REUSE: ReadonlySet<string> = new Set([
   'homeFeed',
   // task status and offers
   'getTask', 'getTaskDetail', 'canQuoteOn', 'getMyBid', 'myBidTaskIds', 'listBidsForTask', 'listMyBids', 'getProof',
+  // who was hired on my tasks and my own review: a card must flip to "You rated" the moment a review is posted
+  'myTaskPeople',
   // chat and contacts
   'listMessages', 'chatState', 'listThreads', 'listCrewMessages', 'taskContactPhone', 'getNotification',
   // City Hunt finds: what unlocks, and whether a find was accepted (money)

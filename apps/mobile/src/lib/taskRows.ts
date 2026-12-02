@@ -1,3 +1,4 @@
+import { posterEscrowCharge } from '@taskdrop/rules';
 import { formatINR } from '../components/ui';
 import type { Theme } from '../theme';
 import type { Task, Bid, Assignment } from '../data/api';
@@ -121,7 +122,8 @@ export function posterRow(task: Task, quoteCount = 0): ViewRow {
       return { ...base, bucket: 1, state: 'MARKED DONE · REVIEW THE PROOF', tone: 'gold', meta: 'Tap to see the proof and release', act: 'active' };
     case 'COMPLETED':
     case 'AUTO_COMPLETED':
-      return { ...base, bucket: 2, state: 'DONE · PAID', tone: 'accent', meta: 'Tap to review the worker', act: 'review' };
+      // What was paid (offer + service fee), the figure the card and the review screen both show.
+      return { ...base, bucket: 2, state: 'DONE · PAID', tone: 'accent', meta: 'Tap to review the worker', act: 'review', escrowLabel: formatINR(task.funded_minor ?? posterEscrowCharge(priceMinor)) };
     default:
       return { ...base, bucket: 2, state: String(task.status), tone: 'neutral', meta: '', act: null };
   }
@@ -236,7 +238,7 @@ export function openRow(
     case 'confirm':
       return go('confirm', p);
     case 'review':
-      return go('review', p);
+      return go('review', { ...p, price: row.escrowLabel ?? row.priceLabel });
     case 'active':
       return go('active', p);
     case 'start':

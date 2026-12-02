@@ -259,6 +259,21 @@ export type TaskDetail = {
 
 export const getTaskDetail = (taskId: string) => act<TaskDetail | null>('getTaskDetail', { taskId });
 
+/** My own review of a task (one per task, migration 284). */
+export type MyReview = { rating: number; comment: string | null; createdAt: string };
+/** Who was hired on one of my tasks, what was held for it, and my own review of it. */
+export type MyTaskPerson = {
+  taskId: string;
+  /** null when nobody was hired, or the hired account is gone (then `hired` is still true). */
+  worker: Profile | null;
+  hired: boolean;
+  escrowMinor: number | null;
+  myReview: MyReview | null;
+};
+/** One read for up to 100 of my tasks (replaces looking each person up with getTaskDetail). */
+export const myTaskPeople = (taskIds: string[]) =>
+  taskIds.length === 0 ? Promise.resolve([] as MyTaskPerson[]) : act<MyTaskPerson[]>('myTaskPeople', { taskIds: taskIds.slice(0, 100) });
+
 export const getWallet = () => ask<Wallet | null>('getWallet', {}, null);
 
 /** Escrow tied up in live jobs. With a side, only that side. */

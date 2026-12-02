@@ -523,6 +523,45 @@ export const READ_OPS: Record<string, Op> = {
     };
   },
 
+  /**
+   * For a list of my tasks, in one read: who was hired, what was held for it, and my own review of it (2 Dec 2026).
+   * My tasks used to look the person up one task at a time and only for the first 12, so later finished cards had
+   * no name ("?", "Done"), and nothing told the card a review was already given. Only tasks the caller posted or
+   * was hired on come back; the review is the caller's own (one per task, migration 284).
+   */
+  myTaskPeople: async (ctx, a) => {
+    const ids = uuids(a, "taskIds", 100);
+    if (ids.length === 0) return [];
+    const [tasksRes, assignmentsRes, reviewsRes] = await Promise.all([
+      ctx.db.from("tasks").select("id, poster_id").in("id", ids),
+      ctx.db.from("assignments").select(ASSIGNMENT_SELECT).in("task_id", ids).order("created_at", { ascending: false }),
+      ctx.db.from("reviews").select("task_id, rating, comment, created_at").eq("author_id", ctx.userId).in("task_id", ids),
+    ]);
+    const tasks = rows<{ id: string; poster_id: string }>(tasksRes);
+    const holds = rows<Row & { task_id: string; status: string; worker_id: string; escrow_minor: number | null }>(assignmentsRes);
+    const reviews = rows<{ task_id: string; rating: number; comment: string | null; created_at: string }>(reviewsRes);
+    // The same pick as getTaskDetail: the hold that started (or was paid out), else the newest.
+    const holdOf = (taskId: string) => {
+      const mine = holds.filter((h) => h.task_id === taskId);
+      return mine.find((h) => h.status === "started" || h.status === "released") ?? mine[0] ?? null;
+    };
+    const parts = tasks
+      .map((t) => ({ t, hold: holdOf(t.id) }))
+      .filter(({ t, hold }) => t.poster_id === ctx.userId || hold?.worker_id === ctx.userId);
+    const people = await profilesById(ctx, parts.map((x) => x.hold?.worker_id));
+    return parts.map(({ t, hold }) => {
+      const review = reviews.find((r) => r.task_id === t.id) ?? null;
+      return {
+        taskId: t.id,
+        worker: hold ? (people.get(hold.worker_id) ?? null) : null,
+        // A hire whose profile is gone (account deleted) still has a hold: the card says so instead of guessing.
+        hired: Boolean(hold),
+        escrowMinor: hold?.escrow_minor ?? null,
+        myReview: review ? { rating: review.rating, comment: review.comment, createdAt: review.created_at } : null,
+      };
+    });
+  },
+
   getPosterStats: async (ctx, a) => {
     const posterId = uuid(a, "posterId");
     const [profile, tasks] = await Promise.all([
