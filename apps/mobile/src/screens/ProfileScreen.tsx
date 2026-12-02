@@ -28,6 +28,7 @@ import { CONTENT_INSET } from '../navigation/DesktopPage';
 import { onHero } from '../theme';
 import { useActions } from '../providers/AppStateProvider';
 import { NotifyHelperSheet, type NotifyHelper } from '../components/NotifyHelperSheet';
+import { LearnedSkills } from '../components/LearnedSkills';
 
 function SlideIn({ delay, children }: { delay: number; children: React.ReactNode }) {
   const v = useRef(new Animated.Value(0)).current;
@@ -409,6 +410,9 @@ export function ProfileScreen() {
             </View>
           ) : null;
 
+  // Earn: the skills learned from finished jobs (row K); draws nothing until there is one.
+  const learnedBlock = worker && !guest ? <LearnedSkills desk={desk} refreshKey={focusTick} /> : null;
+
   const regularsBlock = !worker && !guest && regulars.length > 0 ? (
             <View style={desk ? deskCard : { marginTop: 28 }}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
@@ -629,6 +633,7 @@ export function ProfileScreen() {
             <View style={{ paddingTop: desk ? 16 : 20, ...stack }}>
               {modeBlock}
               {progressCard}
+              {learnedBlock}
               {regularsBlock}
               {/* Side by side, theme and reviews sit under you so the two columns end close together. */}
               {themeCard}
@@ -649,6 +654,7 @@ export function ProfileScreen() {
             <View style={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 16, ...stack }}>
               {modeBlock}
               {progressCard}
+              {learnedBlock}
               {regularsBlock}
               {menuCard}
               {rest}

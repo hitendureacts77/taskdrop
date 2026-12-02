@@ -10,11 +10,16 @@ import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { useActions } from '../providers/AppStateProvider';
 import { useAuth } from '../providers/AuthProvider';
-import { searchTasks, listMyBids, getProfile, attachPosters, type TaskWithPoster } from '../data/api';
+import { attachPosters, type TaskWithPoster } from '../data/api';
+import { workForYou, type WorkMatch } from '../data/extras';
+import { Icon } from '../components/Icon';
+
+type WorkRow = TaskWithPoster & { match: WorkMatch | null };
 
 
-/** Worker flow: quotes posters have sent on the worker's own service listing.
- * _design_source.jsx lines 749-767, markup at TaskDrop App.dc.html lines 847-882. */
+/** Worker flow, Profile > Work for you: open requests that fit the worker, not yet offered on. The server ranks them
+ * by the skills the worker picked and the ones learned from finished jobs (row K, migration 280); a matched card says
+ * why ("You did 3 Repairs jobs"). _design_source.jsx lines 749-767, markup at TaskDrop App.dc.html lines 847-882. */
 export function MyQuotesScreen() {
   const t = useTheme();
   const { back, go } = useNav();
@@ -22,37 +27,26 @@ export function MyQuotesScreen() {
   const { userId } = useAuth();
   const { desktop } = useLayout();
   const [picked, setPicked] = useState(0);
-  const [rows, setRows] = useState<TaskWithPoster[]>([]);
+  const [rows, setRows] = useState<WorkRow[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!userId) return;
+    if (!userId) {
+      setLoading(false);
+      return;
+    }
     let alive = true;
     void (async () => {
       try {
-        const [me, open, mine] = await Promise.all([
-          getProfile(userId),
-          searchTasks({ limit: 40, kind: 'request' }),
-          listMyBids(userId),
-        ]);
+        // Ranked on the server: their own posts and anything already offered on are left out; matches come first,
+        // and the rest follow so the list is never empty just because nothing fits yet.
+        const ranked = await workForYou(40);
+        const withPosters = new Map((await attachPosters(ranked)).map((x) => [x.id, x]));
         if (!alive) return;
-
-        const alreadyQuoted = new Set(mine.map((b) => b.task_id));
-        const skills = (me?.skills ?? []).map((x) => x.toLowerCase());
-
-        // Their own posts and anything already quoted on are not work to take.
-        const candidates = open.filter((task) => task.poster_id !== userId && !alreadyQuoted.has(task.id));
-
-        // Prefer skill matches, but never hide the rest behind an empty list.
-        const matches = skills.length
-          ? candidates.filter((task) =>
-              skills.some(
-                (sk) =>
-                  task.title.toLowerCase().includes(sk) || task.description.toLowerCase().includes(sk),
-              ),
-            )
-          : [];
-        setRows(await attachPosters(matches.length ? matches : candidates));
+        setRows(ranked.flatMap((r) => {
+          const p = withPosters.get(r.id);
+          return p ? [{ ...p, match: r.match ?? null }] : [];
+        }));
       } catch (e) {
         if (alive) flash(e instanceof Error ? e.message : 'Could not load work for you');
       } finally {
@@ -110,7 +104,7 @@ export function MyQuotesScreen() {
           Work for you
         </Text>
         <Text color="muted" variant="body" style={{ marginTop: 8, lineHeight: 21, marginBottom: 4 }}>
-          Open requests that match your skills and you haven't sent an offer for yet.
+          Open requests that match your skills or the jobs you've finished, and you haven't sent an offer for yet.
         </Text>
 
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 16 }} showsVerticalScrollIndicator={false}>
@@ -130,6 +124,9 @@ export function MyQuotesScreen() {
               <Pressable
                 key={row.id}
                 onPress={() => setPicked(i)}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                accessibilityLabel={`${row.title}, ${formatINR(row.benchmark_minor)}${row.match ? `. ${row.match.why}` : ''}`}
                 style={
                   desktop
                     ? { backgroundColor: selected ? t.colors.accentSoft : t.colors.surface, padding: 16 }
@@ -164,6 +161,14 @@ export function MyQuotesScreen() {
                 <Text variant="body" style={{ color: t.colors.text, marginTop: 11, lineHeight: 20 }}>
                   {row.title}
                 </Text>
+                {row.match && (
+                  <Row gap={6} align="center" style={{ marginTop: 8 }}>
+                    <Icon name={row.match.kind === 'learned' ? 'check' : 'briefcase'} size={13} color={t.colors.accentDeep} strokeWidth={2.2} />
+                    <Text variant="caption" style={{ color: t.colors.accentDeep, fontWeight: '700' }}>
+                      {row.match.why}
+                    </Text>
+                  </Row>
+                )}
                 {selected && (
                   <Row
                     gap={7}

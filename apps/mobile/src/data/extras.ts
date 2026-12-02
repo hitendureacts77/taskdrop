@@ -306,6 +306,36 @@ export type Reach = { lat: number; lng: number; radiusKm: number };
 export const recommendedTasks = (skills: string[], limit = 10, near?: Reach | null) =>
   act<Task[]>('recommendedTasks', near ? { skills, limit, near } : { skills, limit });
 
+/** A skill learned from finished jobs (migration 280): kept by the server, never typed by the worker. */
+export type LearnedSkill = {
+  category_key: string;
+  category: string;
+  /** The skill tag the category teaches ("Repairs"), or null when none fits. */
+  skill: string | null;
+  jobs_done: number;
+  last_done_at: string;
+  hidden: boolean;
+};
+
+/** Why a post is in "Work for you": a learned skill ("You did 3 Repairs jobs") or a picked one. */
+export type WorkMatch = { kind: 'learned' | 'chosen'; label: string; jobs: number; why: string };
+export type WorkForYouTask = Task & { match: WorkMatch | null; match_why: string | null };
+
+/** Open requests ranked by the worker's picked and learned skills, not yet offered on; with `near`, only in reach. */
+export const workForYou = (limit = 40, near?: Reach | null) =>
+  act<WorkForYouTask[]>('workForYou', near ? { limit, near } : { limit });
+
+/** The caller's learned skills, most jobs first, hidden ones included. */
+export const myLearnedSkills = () => act<LearnedSkill[]>('myLearnedSkills', {});
+
+/** Hide a learned skill that is wrong, or show it again. */
+export const hideLearnedSkill = (categoryKey: string, hidden: boolean) =>
+  act<boolean>('hideLearnedSkill', { categoryKey, hidden });
+
+/** How a learned skill reads in a list: "Repairs ×3". */
+export const learnedSkillLabel = (l: Pick<LearnedSkill, 'skill' | 'category' | 'jobs_done'>) =>
+  `${l.skill?.trim() || l.category.trim()} ×${l.jobs_done}`;
+
 // ----------------------------------------------------------------- inbox ----
 
 export type Thread = {

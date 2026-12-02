@@ -890,6 +890,26 @@ await t("B156: recommendedTasks with near keeps in-person jobs within the radius
   assert.equal((all.data as unknown[]).length, B156_TASKS.length);
 });
 
+await t("row K: workForYou ranks by learned skills, says why, skips posts already offered on and hidden skills", async () => {
+  const tasks = [
+    { id: "fix", title: "Fix the door", category: "Repairs & Maintenance", created_at: "2026-11-01T00:00:00Z" },
+    { id: "fix-old", title: "Fix a shelf", category: "Repairs & Maintenance", created_at: "2026-10-01T00:00:00Z" },
+    { id: "bake", title: "Bake a cake", category: "Other", created_at: "2026-11-20T00:00:00Z" },
+    { id: "clean", title: "Clean the flat", category: "Home Services", created_at: "2026-11-21T00:00:00Z" },
+  ].map((x) => ({ ...x, poster_id: OTHER, status: "OPEN", kind: "request", loc_lat: null, loc_lng: null, skills: [], description: "" }));
+  const learned = [
+    { worker_id: UID, category_key: "repair maintenance", category: "Repairs & Maintenance", skill: "Repairs", jobs_done: 3, last_done_at: "2026-11-25T00:00:00Z", hidden: false },
+    { worker_id: UID, category_key: "home service", category: "Home Services", skill: null, jobs_done: 9, last_done_at: "2026-11-25T00:00:00Z", hidden: true },
+  ];
+  const bids = [{ task_id: "fix-old", worker_id: UID }];
+  const r = await runOp("workForYou", { limit: 10 }, ctx(tableFake({ tasks, worker_learned_skills: learned, bids, profiles: [] })));
+  assert.ok(r.ok);
+  const out = r.data as { id: string; match_why: string | null }[];
+  assert.deepEqual(out.map((x) => x.id), ["fix", "clean", "bake"]);
+  assert.equal(out[0].match_why, "You did 3 Repairs jobs");
+  assert.equal(out[1].match_why, null);
+});
+
 await t("B156: urgentTasks with near leaves out urgent jobs in other cities, soonest due first", async () => {
   const r = await runOp("urgentTasks", { limit: 6, near: { ...KONDAPUR, radiusKm: 10 } }, ctx(tableFake({ tasks: B156_TASKS })));
   assert.ok(r.ok);

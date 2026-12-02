@@ -299,6 +299,11 @@ export const WRITE_OPS: Record<string, Op> = {
     void ctx.catalogEmbeddings?.().catch(() => {});
     return out;
   },
+  /** Hide (or show again) a skill learned from finished jobs, on the caller's own profile (migration 280). */
+  hideLearnedSkill: rpcOp("set_learned_skill_hidden", (a) => ({
+    p_category_key: str(a, "categoryKey", 80),
+    p_hidden: bool(a, "hidden", true),
+  })),
   // ---- the task lifecycle, where money moves (all decided in SQL) ----
   // The price the poster saw (B53, migration 167): the database refuses when the offer no longer
   // says that. Old app builds send no price and keep the two-argument call.
