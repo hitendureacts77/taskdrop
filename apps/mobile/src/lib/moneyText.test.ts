@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { afterWorkNote, earningsNote, earningsStatusLine, hireRefusal, jobOnWallet, waitingOnWorkerPayee, withdrawalLine, JUST_ADDED_PAYEE } from './moneyText.ts';
+import { afterWorkNote, earningsNote, ledgerSide, earningsStatusLine, hireRefusal, jobOnWallet, waitingOnWorkerPayee, withdrawalLine, JUST_ADDED_PAYEE } from './moneyText.ts';
 
 const day = (iso: string) => iso.slice(0, 10);
 const base = {
@@ -90,4 +90,10 @@ test('waitingOnWorkerPayee: only an unpaid hire whose worker is not payable', ()
 
 test('JUST_ADDED_PAYEE is the exact server refusal the Pay screen watches for', () => {
   assert.equal(JUST_ADDED_PAYEE, 'They just added their UPI or bank. You can pay now.');
+});
+
+test('ledgerSide: the poster pays and is refunded; everything else is the worker side (poster sweep)', () => {
+  assert.equal(ledgerSide('paid'), 'poster');
+  assert.equal(ledgerSide('refunded'), 'poster');
+  for (const k of ['on_hold', 'released', 'fine_paid', 'hold_cancelled'] as const) assert.equal(ledgerSide(k), 'worker');
 });

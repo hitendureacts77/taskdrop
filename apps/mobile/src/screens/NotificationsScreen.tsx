@@ -18,16 +18,11 @@ import {
   type Notification,
   type NotificationSide,
 } from '../data/extras';
-import { attachPosters, getTask, listMyAssignments } from '../data/api';
-import { openPostedTask, openRow, workerAssignmentRow } from '../lib/taskRows';
-import { taskToFeedRow } from '../lib/openTask';
+import { openNotification } from '../lib/openNotification';
 import { useApp } from '../providers/AppStateProvider';
 import { GuestScreen } from '../components/GuestBits';
 import { mergeById } from '../lib/mergeById';
 import { UNREAD_WINDOW, onSide } from '../lib/unread';
-
-/** Money alerts the server writes without a task (migrations 100, 128): a tap opens the money page. */
-const WALLET_KINDS = new Set(['payout_paid', 'payout_failed', 'wallet_refund', 'wallet']);
 
 const ICON: Record<string, IconName> = {
   quote: 'tag',
@@ -139,34 +134,11 @@ export function NotificationsScreen() {
       void markNotificationsRead([n.id]).catch(() => {});
       setRows((cur) => (cur ?? []).map((r) => (r.id === n.id ? { ...r, read_at: new Date().toISOString() } : r)));
     }
-    if (n.ticket_id) return go('ticket', { ticketId: n.ticket_id });
-    // Money alerts with no task (a payout sent or failed, a refund to the wallet) open the money page; they used to do nothing.
-    if (n.kind === 'referral' || (!n.task_id && WALLET_KINDS.has(n.kind))) return go('wallet');
-    if (n.kind === 'feedback') return go('ideas');
-    if (!n.task_id || !userId) return;
-    if (n.kind === 'message') return go('chat', { taskId: n.task_id });
-    // The poster's promotion alerts open its results; the mode follows what was promoted (a service is Earn blue).
-    if (n.kind === 'promotion_live' || n.kind === 'promotion_paused' || n.kind === 'promotion_ended') {
-      const promoted = await getTask(n.task_id).catch(() => null);
-      if (promoted) setMode(promoted.kind === 'service' ? 'worker' : 'poster');
-      return go('promote', { taskId: n.task_id, results: true });
-    }
-    setOpening(n.id);
+    // Quick routes need no spinner; the rest read the task first.
+    const quick = n.ticket_id || n.kind === 'referral' || n.kind === 'feedback' || n.kind === 'message';
+    if (!quick) setOpening(n.id);
     try {
-      const task = await getTask(n.task_id).catch(() => null);
-      if (!task) return flash('That task is no longer available');
-      // Your own request: its page, with quotes, progress and the worker.
-      if (task.poster_id === userId) {
-        setMode('poster');
-        return openPostedTask(task, go, { offers: n.kind === 'quote' });
-      }
-      // Work you're doing: straight to where it stands (start, in progress,
-      // waiting on approval...). Otherwise the post itself.
-      setMode('worker');
-      const mine = (await listMyAssignments(userId).catch(() => [])).find((a) => a.task_id === task.id);
-      if (mine) return openRow(workerAssignmentRow(mine), { go, flash, setOpenTask, startedOf });
-      const [withPoster] = await attachPosters([task]);
-      go('taskDetail', { row: taskToFeedRow(withPoster!) });
+      await openNotification(n, { userId, go, flash, setMode, setOpenTask, startedOf });
     } finally {
       setOpening(null);
     }

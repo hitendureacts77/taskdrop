@@ -19,7 +19,10 @@ declare
   v text[];
 begin
   foreach k in array array['message', 'question', 'payout_paid', 'payout_failed', 'wallet',
-                           'wallet_refund', 'cancel_fine', 'support', 'security', 'admin_warning'] loop
+                           'wallet_refund', 'cancel_fine', 'support', 'security', 'admin_warning',
+                           -- 290: the Plan B money notices carry amounts too.
+                           'money_refunded', 'money_released', 'refund_sent', 'task_funded', 'payment_held',
+                           'hire_expired'] loop
     v := private.push_plain_line(k);
     if v is null or array_length(v, 1) <> 2 then
       raise exception 'plain push: % has no two-line answer', k;

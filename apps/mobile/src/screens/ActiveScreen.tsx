@@ -121,6 +121,9 @@ export function ActiveScreen() {
   // Releasing the money cannot be undone, so the button asks first (owner decision 2026-10-25).
   const [confirmingRelease, setConfirmingRelease] = useState(false);
   const [reporting, setReporting] = useState(false);
+  // Ask for changes: the poster says what to fix; it reaches the worker in the chat.
+  const [changing, setChanging] = useState(false);
+  const [changeNote, setChangeNote] = useState('');
 
   // The worker's proof, before it is sent.
   const [summary, setSummary] = useState('');
@@ -356,7 +359,9 @@ export function ActiveScreen() {
   const askChanges = async () => {
     setBusy(true);
     try {
-      await requestRevision(task.id);
+      await requestRevision(task.id, changeNote);
+      setChanging(false);
+      setChangeNote('');
       flash('Sent back for changes — the timer runs again');
       await load();
     } catch (e) {
@@ -515,7 +520,8 @@ export function ActiveScreen() {
   const bannerView = <StatusBanner {...banner} />;
 
   // Either side can raise a problem while the job is under way; it freezes the payment for the team to decide.
-  const canReport = !disputed && (running || status === 'WORK_DONE');
+  // A job the poster's worker has only just started (no proof yet) is the poster's to cancel, not report (open_dispute, 148).
+  const canReport = !disputed && (running || status === 'WORK_DONE') && !(!worker && status === 'TASK_STARTED');
   const reportLink = (
     <Pressable
       onPress={() => setReporting(true)}
@@ -532,9 +538,26 @@ export function ActiveScreen() {
   const reviewActions = reviewing ? (
     <>
       <PrimaryAction label="Approve and release payment" busy={busy} onPress={() => setConfirmingRelease(true)} />
-      <Pressable onPress={() => void askChanges()} disabled={busy} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: 12, padding: 4 }}>
-        <RNText style={tx('700', 13, t.colors.accentDeep)}>Ask for changes</RNText>
-      </Pressable>
+      {changing ? (
+        <View style={{ marginTop: 12, gap: 8 }}>
+          <Field
+            label="What should they change?"
+            value={changeNote}
+            onChangeText={setChangeNote}
+            multiline
+            maxLength={2000}
+            placeholder="E.g. the left corner still has paint on it"
+          />
+          <PrimaryAction label="Send back for changes" busy={busy} onPress={() => void askChanges()} />
+          <Pressable onPress={() => setChanging(false)} disabled={busy} accessibilityRole="button" style={{ alignSelf: 'center', padding: 4 }}>
+            <RNText style={tx('700', 13, t.colors.muted)}>Not now</RNText>
+          </Pressable>
+        </View>
+      ) : (
+        <Pressable onPress={() => setChanging(true)} disabled={busy} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: 12, padding: 4 }}>
+          <RNText style={tx('700', 13, t.colors.accentDeep)}>Ask for changes</RNText>
+        </Pressable>
+      )}
       {canReport ? reportLink : null}
     </>
   ) : worker && finished ? (

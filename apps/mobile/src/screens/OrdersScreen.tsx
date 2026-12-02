@@ -252,19 +252,33 @@ export function OrdersScreen() {
 
   const cancelRow = async (row: Pick<ViewRow, 'taskId'>) => {
     if (!row.taskId || cancelling) return;
-    const funded = Boolean(postedRef.current.get(row.taskId)?.funded_at);
+    const posted = postedRef.current.get(row.taskId);
+    const funded = Boolean(posted?.funded_at);
+    // Cancelled after the work started: part of the payment goes to the worker (the fine), the rest comes back.
+    const fineMinor =
+      funded && (posted?.status === 'TASK_STARTED' || posted?.status === 'OVERDUE') ? Math.round((posted?.locked_minor ?? 0) * cancelPct) : 0;
     setCancelling(row.taskId);
     try {
       await cancelTask(row.taskId);
       // The wording differs because the outcome does: a worker stepping off
       // puts the task back on the market rather than ending it.
-      flash(worker ? 'You stepped off — the task is open again' : planB && funded ? 'Your refund has started. It goes back to the card or UPI you paid with.' : 'Request cancelled');
+      flash(
+        worker
+          ? 'You stepped off — the task is open again'
+          : planB && funded
+            ? fineMinor > 0
+              ? `Cancelled. ${formatINR(fineMinor)} goes to the worker for the time already spent; the rest goes back to the card or UPI you paid with.`
+              : 'Your refund has started. It goes back to the card or UPI you paid with.'
+            : 'Request cancelled',
+      );
       await load();
 
       // A poster who paid gets that money back now, not when somebody
       // remembers. The refund is attempted quietly: the cancellation already
       // succeeded and must not be reported as having failed.
-      if (!worker) {
+      // Plan B: cancel_task itself starts the refund at the payment company; the old escrow refund call is
+      // only for the wallet flow (under Plan B it found nothing and could show a wrong "being processed" line).
+      if (!worker && !planB) {
         try {
           const out = await refundEscrow(row.taskId);
           if (!planB && out.refundedMinor > 0) {

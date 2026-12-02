@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canTapPay, listView, offerChosenToast, PAY_WAIT_MS, payButtonMode, payWaitExpired, releaseReady } from './payStep.ts';
+import { canTapPay, listView, offerChosenToast, PAY_WAIT_MS, payButtonMode, payOutcome, payWaitExpired, releaseReady } from './payStep.ts';
 
 test('A7: Pay is not tappable while the payment page is open or starting', () => {
   assert.equal(canTapPay(payButtonMode({ busy: true, waiting: false, stale: false })), false);
@@ -39,4 +39,16 @@ test('A6: under Plan B nobody "is hired" before the money is held', () => {
   assert.doesNotMatch(planB, /hired/i);
   assert.match(planB, /Pay/);
   assert.match(offerChosenToast('Maya', false), /Maya is hired/);
+});
+
+test('poster sweep: the Pay screen understands every hold state, not only held', () => {
+  assert.equal(payOutcome('held'), 'held');
+  assert.equal(payOutcome('release_asked'), 'held');
+  assert.equal(payOutcome('expired'), 'ended');
+  assert.equal(payOutcome(null), 'ended');
+  assert.equal(payOutcome('refund'), 'refunding');
+  assert.equal(payOutcome('refund_asked'), 'refunding');
+  assert.equal(payOutcome('refunded'), 'refunding');
+  assert.equal(payOutcome('amount_mismatch'), 'checking');
+  assert.equal(payOutcome('awaiting_payment'), 'open');
 });

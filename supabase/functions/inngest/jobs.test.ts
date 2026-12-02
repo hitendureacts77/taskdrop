@@ -5,7 +5,7 @@
  *   node --experimental-strip-types --no-warnings --test supabase/functions/inngest/jobs.test.ts
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   ALERT_EVENTS, alertFor, call, chunk, compareProviderPayment, deadKeys, expoReceipts, expoSend, lockScreenSafe, ownFiles, personIdFor, PLAIN_PUSH,
@@ -559,6 +559,12 @@ const SENSITIVE: Record<string, { title: string; body: string; secrets: string[]
   wallet: { title: "₹500 added to your wallet", body: "Open your wallet to see why.", secrets: ["500", "₹"] },
   wallet_refund: { title: "₹98 is back in your wallet", body: '"Fix the tap" was cancelled. ₹5 went to the worker.', secrets: ["98", "₹", "Fix the tap", "worker"] },
   cancel_fine: { title: "Asha cancelled after you started", body: 'You were paid ₹5 for your time on "Fix the tap".', secrets: ["Asha", "₹", "Fix the tap"] },
+  money_refunded: { title: "Your money is coming back", body: "Asha cancelled \"Fix the tap\". Rupees on the way.", secrets: ["Asha","Fix the tap","Rupees"] },
+  money_released: { title: "Your money is on its way", body: "Asha approved Fix the tap.", secrets: ["Asha","Fix the tap"] },
+  refund_sent: { title: "Refund sent", body: "Your refund for Fix the tap has been sent.", secrets: ["refund","Fix the tap"] },
+  task_funded: { title: "Paid and held: you can start", body: "Asha paid for Fix the tap.", secrets: ["Asha","Fix the tap"] },
+  payment_held: { title: "Your payment is held", body: "Fix the tap is funded; money is safe.", secrets: ["Fix the tap","funded"] },
+  hire_expired: { title: "Hire expired", body: "You did not pay for Fix the tap in time.", secrets: ["Fix the tap"] },
   support: { title: "Support replied", body: "Your refund of 450 is approved, ref ABC123", secrets: ["refund", "450", "ABC123"] },
   security: { title: "Wrong password entered on your account", body: "Password sign-in is paused for 15 minutes.", secrets: ["password", "Password", "15 minutes"] },
   admin_warning: { title: "A warning from TaskDrop", body: "You posted a phone number in a task. Please follow the rules.", secrets: ["phone number", "warning", "rules"] },
@@ -596,8 +602,16 @@ test("a plain push keeps the deep link data and delivery settings, and the in-ap
   assert.notEqual(out, input);
 });
 
-test("the database's direct push road (migration 155) uses the very same plain lines", () => {
-  const sql = readFileSync(new URL("../../migrations/20261105151000_155_plain_pushes.sql", import.meta.url), "utf8");
+test("the database's direct push road (latest private.push_plain_line) uses the very same plain lines", () => {
+  // The newest migration that defines it (155, then 290 for the Plan B money kinds).
+  const dir = new URL("../../migrations/", import.meta.url);
+  const file = readdirSync(dir)
+    .filter((f) => f.endsWith(".sql"))
+    .sort()
+    .filter((f) => readFileSync(new URL(f, dir), "utf8").includes("function private.push_plain_line"))
+    .pop();
+  assert.ok(file, "a migration defines private.push_plain_line");
+  const sql = readFileSync(new URL(file, dir), "utf8");
   const rows = [...sql.matchAll(/when '([a-z_]+)'\s+then array\['([^']+)', '([^']+)'\]/g)];
   assert.deepEqual(rows.map((r) => r[1]).sort(), Object.keys(PLAIN_PUSH).sort());
   for (const [, kind, title, body] of rows) {
