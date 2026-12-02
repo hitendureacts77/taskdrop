@@ -1290,7 +1290,7 @@ This usually takes 1 to 3 weeks. One thing to check with a CA: GST law has speci
 </details>
 
 <details id="tS-6" data-short="SMS registration">
-<summary>[YOU] <b>S.6</b> SMS sign-in codes: cheapest route first, own DLT later <small>· You picked free WhatsApp sign-in 2 Dec (the person sends the message, ₹0) · being built 2 Dec · waiting for your Meta WhatsApp setup (6 steps below, about 30 minutes) · SMS stays as the backup: Message Central sign-up still waiting for you</small></summary>
+<summary>[YOU] <b>S.6</b> SMS sign-in codes: cheapest route first, own DLT later <small>· You picked free WhatsApp sign-in 2 Dec (the person sends the message, ₹0) · built and merged 2 Dec (PRs 745, 744, admin 109), switched off until set up · waiting for your Meta WhatsApp setup (6 steps below, about 30 minutes) · SMS stays as the backup: Message Central sign-up still waiting for you</small></summary>
 
 **Why:** in India, an SMS from an unregistered sender is silently blocked. Real phone sign-in needs a registered sender: your own (DLT), or a provider's that is already registered.
 
@@ -1308,7 +1308,7 @@ This usually takes 1 to 3 weeks. One thing to check with a CA: GST law has speci
 
 **Screens drawn 2 Dec (you asked how each WhatsApp way looks):** *The person sends:* sign-in shows a green "Continue with WhatsApp" button (no number to type) → WhatsApp opens with "Sign me in to TaskDrop: TD-4821" already typed → they tap send → TaskDrop replies "You are signed in" with an Open TaskDrop button → the app, which was waiting, says "Welcome back". *We send the code:* they type their number → "Send code on WhatsApp" (with "Text me instead") → the code arrives in a TaskDrop chat with a Copy code button (wording fixed by Meta) → they paste it into the six boxes → "Verify and continue". Design only, nothing built.
 
-**Your pick, 2 Dec: free WhatsApp sign-in, where the person sends the message.** Design: `docs/design/whatsapp-signin/DESIGN.md`. Being built behind a new admin switch (Sign-in → WhatsApp, off by default) so nothing changes for anyone until the switch is on. SMS through Message Central stays the backup for people without WhatsApp (route A steps above still apply).
+**Your pick, 2 Dec: free WhatsApp sign-in, where the person sends the message.** Design: `docs/design/whatsapp-signin/DESIGN.md`. Being built behind a new admin switch (Sign-in → WhatsApp, off by default) so nothing changes for anyone until the switch is on. **Built 2 Dec:** server (migration 281, `whatsapp-webhook`, phone-auth `wa_start`/`wa_status`/`wa_finish`, PR 745), app button and waiting screen (PR 744), admin switch (admin PR 109). Security review: no Critical or High findings. Not yet tried with a real WhatsApp message: that needs your Meta setup below. SMS through Message Central stays the backup for people without WhatsApp (route A steps above still apply).
 
 **Your Meta steps (waiting for your setup, about 30 minutes):**
 1. business.facebook.com: make (or reuse) the TaskDrop business portfolio.
