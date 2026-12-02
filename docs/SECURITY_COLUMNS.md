@@ -84,7 +84,7 @@ A task answer about someone else's task has these 9 columns removed. A **party**
 | task_proofs | the worker, the poster | all 6 (id, task_id, worker_id, summary, files, created_at) | parties only: the work handed in. |
 | task_private | the poster, the hired worker | task_id, loc_lat, loc_lng, updated_at, address | parties only: the exact address. |
 | task_disputes | the person who opened it, the poster, the hired worker | id, task_id, opened_by, reason, created_at | parties only. |
-| messages | the two people of the task | all 5 | parties only: the thread. |
+| messages | the two people of the task | all 6 | parties only: the thread. `client_id` (migration 278) is the sender's own random id for the message, written by the sender, readable by whoever can read the message. |
 | crew_messages | the crew | all 5 | parties only: the crew chat. |
 | reviews | everyone (hidden ones excepted) | all 8 (id, task_id, author_id, subject_id, about_role, rating, comment, created_at) | public: a reputation is meant to be read. |
 | settings | every signed-in person | key, value, updated_at | **Open question, see below.** |

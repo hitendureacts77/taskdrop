@@ -7,7 +7,7 @@ import { useNav } from '../providers/NavProvider';
 import { getTask } from '../data/api';
 import { onAreaChange } from '../lib/areaCache';
 import { roughPlace } from '../lib/place';
-import { taskLinkTarget } from '../lib/taskLink';
+import { readTaskLink } from '../lib/taskLink';
 import { OUTSIDE_APP } from '../navigation/webAddress';
 import { clearWidgets, syncWidgets } from './nativeWidgets';
 import { parseWidgetLink, type WidgetTarget } from './snapshot';
@@ -96,12 +96,9 @@ export function HomeWidgets() {
       if (target.side === 'poster' && !target.taskId) return go('myTasks');
       const taskId = target.taskId!;
       if (target.side === 'poster') return go('compare', { taskId });
-      void getTask(taskId)
-        .catch(() => null)
-        .then((task) => {
-          const to = taskLinkTarget(task, roughPlace);
-          goRef.current(to.screen, { ...to.params, taskId });
-        });
+      void readTaskLink(taskId, getTask, roughPlace).then((to) => {
+        goRef.current(to.screen, { ...to.params, taskId });
+      });
     }, 300);
   }, [pending, inApp, ready, userId, setMode]);
 
