@@ -26,7 +26,7 @@ import { getMoneyLedger, getProfile, listPayouts, type MoneyLedger, type MoneyLe
 import { countMyReferrals } from '../data/extras';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { useFees } from '../lib/useFees';
-import { ledgerIncoming, ledgerLabel, payeeCard, withdrawalLine, type WithdrawalTone } from '../lib/moneyText';
+import { ledgerIncoming, ledgerLabel, ledgerSide, payeeCard, withdrawalLine, type WithdrawalTone } from '../lib/moneyText';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
 import { WeekEarningsChart } from '../components/WeekEarningsChart';
 
@@ -44,11 +44,12 @@ const TX_FIRST = 7;
 /** A fee rate (0.1) as people read it ("10%"), the same way the Pricing page writes it. */
 const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
 
-function inTab(tab: number, kind: MoneyLedgerRow['kind']): boolean {
+/** `side`: "All" lists the rows of the side the person is in now (Hire or Earn); the other tabs say which they show. */
+function inTab(tab: number, kind: MoneyLedgerRow['kind'], side: 'poster' | 'worker'): boolean {
   if (tab === 1) return kind === 'released' || kind === 'fine_paid';
   if (tab === 2) return kind === 'paid';
   if (tab === 3) return kind === 'refunded';
-  return true;
+  return ledgerSide(kind) === side;
 }
 
 /**
@@ -141,7 +142,7 @@ export function MoneyScreen() {
       .filter((r) => (r.kind === 'released' || r.kind === 'fine_paid') && new Date(r.created_at).getTime() >= from)
       .reduce((n, r) => n + r.amount_minor, 0);
   }, [rows]);
-  const txRows = rows.filter((r) => inTab(txTab, r.kind));
+  const txRows = rows.filter((r) => inTab(txTab, r.kind, worker ? 'worker' : 'poster'));
   const shownRows = txAll ? txRows : txRows.slice(0, TX_FIRST);
 
   const payeeLine =
@@ -409,7 +410,12 @@ export function MoneyScreen() {
       {formatINR(r.amount_minor)}
     </RNText>
   );
-  const openRow = (r: MoneyLedgerRow) => (r.task_id ? () => go('taskManage', { taskId: r.task_id }) : undefined);
+  // A worker's row opens their job, not the poster's page for a task they do not own.
+  const openRow = (r: MoneyLedgerRow) => {
+    const taskId = r.task_id;
+    if (!taskId) return undefined;
+    return ledgerSide(r.kind) === 'worker' ? () => go('active', { taskId }) : () => go('taskManage', { taskId });
+  };
 
   const phoneTransactions = (
     <>

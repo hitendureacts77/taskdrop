@@ -63,3 +63,38 @@ export function listView<T>(rows: readonly T[] | null, failed: boolean): ListVie
 export function offerChosenToast(name: string, planB: boolean): string {
   return planB ? 'Offer chosen. Pay to start the work.' : `${name} is hired · paid from your wallet`;
 }
+
+export type PayOutcome = 'held' | 'ended' | 'refunding' | 'checking' | 'open';
+
+/**
+ * Poster sweep (2 Dec 2026): what a hold's status means for the Pay screen. It used to understand only
+ * "held", so a hire that ended on another device kept a live Pay button, and a payment that landed on an ended
+ * hire (sent straight back) or with the wrong amount (kept for staff) left "Waiting…" running for two minutes.
+ * - held: paid; go to the task.
+ * - ended: the hire ended unpaid (dropped or expired), or there is no hold: nothing to pay, nothing charged.
+ * - refunding: money arrived after the hire ended; it is going back.
+ * - checking: the amount did not match; staff are checking it. Never invite a second payment.
+ * - open: still waiting for the payment.
+ */
+export function payOutcome(status: string | null | undefined): PayOutcome {
+  switch (status) {
+    case 'held':
+    case 'release_asked':
+    case 'released':
+      return 'held';
+    case 'expired':
+    case null:
+    case undefined:
+      return 'ended';
+    case 'refund':
+    case 'refund_asked':
+    case 'refunded':
+    case 'split_asked':
+    case 'split':
+      return 'refunding';
+    case 'amount_mismatch':
+      return 'checking';
+    default:
+      return 'open';
+  }
+}

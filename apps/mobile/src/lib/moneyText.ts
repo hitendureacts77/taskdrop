@@ -67,6 +67,15 @@ export function ledgerLabel(row: Pick<MoneyLedgerRow, 'kind' | 'task_title'>): s
   }
 }
 
+/**
+ * Whose side of a task a ledger row is (poster sweep, 2 Dec 2026): the poster pays and is refunded; the worker has
+ * money held for them, released, paid as a fine, or a hold that ended. One account can be both, so the Money
+ * screen's "All" list shows the side the person is in now (Hire or Earn) instead of mixing the two.
+ */
+export function ledgerSide(kind: MoneyLedgerRow['kind']): 'poster' | 'worker' {
+  return kind === 'paid' || kind === 'refunded' ? 'poster' : 'worker';
+}
+
 /** Whether a row adds to what the person has received (earning side) rather than what they paid. */
 export function ledgerIncoming(kind: MoneyLedgerRow['kind']): boolean {
   return kind === 'released' || kind === 'fine_paid' || kind === 'refunded';

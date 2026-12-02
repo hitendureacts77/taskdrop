@@ -218,7 +218,7 @@ Deno.serve(guarded("money", async (req: Request) => {
 
   // Both the sync and the settle actions read the task's newest hold with the service role.
   const { data: hold } = await admin.from("task_holds")
-    .select("id, status, provider, poster_id, worker_id, provider_order_id, charged_minor")
+    .select("id, status, provider, poster_id, worker_id, provider_order_id, charged_minor, note")
     .eq("task_id", taskId).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (!hold || (hold.poster_id !== userId && hold.worker_id !== userId)) return json({ error: "No payment found for this task" }, 404);
 
@@ -252,6 +252,8 @@ Deno.serve(guarded("money", async (req: Request) => {
       return json({ error: "Paid, but not recorded yet. It will be, shortly." }, 500);
     }
     if (res === "amount_mismatch") {
+      // The hold stays awaiting_payment, so the app keeps polling: alert staff the first time only.
+      if (String(hold.note ?? "").startsWith("amount_mismatch")) return json({ ok: true, status: "amount_mismatch" });
       await logServer("error", "money", "paid amount differs from the hold, kept for staff", { task_id: taskId });
       await captureSecurityEvent("amount_mismatch", "money");
     }

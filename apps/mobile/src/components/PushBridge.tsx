@@ -1,7 +1,10 @@
 import { useEffect } from 'react';
 import { useAuth } from '../providers/AuthProvider';
 import { useNav } from '../providers/NavProvider';
-import { subscribeToNotifications } from '../data/extras';
+import { useMode } from '../providers/ModeProvider';
+import { useApp } from '../providers/AppStateProvider';
+import { openNotification } from '../lib/openNotification';
+import { markNotificationsRead, subscribeToNotifications } from '../data/extras';
 import { onNotificationTap, setupPush, showLocal } from '../lib/push';
 import { appPlatform, appVersion, installId, osVersion } from '../lib/appInfo';
 import { callApi } from '../lib/gateway';
@@ -16,6 +19,8 @@ import { afterDraw } from '../lib/afterDraw';
 export function PushBridge() {
   const { userId } = useAuth();
   const { go } = useNav();
+  const { setMode } = useMode();
+  const { flash, setOpenTask, startedOf } = useApp();
 
   useEffect(() => {
     if (!userId) return;
@@ -38,7 +43,23 @@ export function PushBridge() {
     };
   }, [userId]);
 
-  useEffect(() => onNotificationTap(() => go('notifications')), [go]);
+  // A tapped push opens the task it is about (and is marked read); with no task it opens the list.
+  // Only once signed in: on a cold start the tap that opened the app is read once, and must not be spent
+  // before the session is back (it would open nothing and never be tried again).
+  useEffect(
+    () =>
+      !userId
+        ? undefined
+        : onNotificationTap((data) => {
+        if (!data.taskId && !data.ticketId) return go('notifications');
+        if (data.notificationId) void markNotificationsRead([data.notificationId]).catch(() => {});
+        void openNotification(
+          { kind: data.kind, task_id: data.taskId, ticket_id: data.ticketId },
+          { userId, go, flash, setMode, setOpenTask, startedOf },
+        ).catch(() => go('notifications'));
+      }),
+    [go, userId, flash, setMode, setOpenTask, startedOf],
+  );
 
   return null;
 }
