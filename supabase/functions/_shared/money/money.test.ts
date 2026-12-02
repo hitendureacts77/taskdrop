@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { captureFrom, makeProvider, moveFrom, readPayee, runCapture, runMove, runMoves, type Rpc, UnknownOutcome } from "./index.ts";
+import {
+  captureFrom, fundSyncStatus, holdSyncStatus, makeProvider, moveFrom, readPayee, runCapture, runMove, runMoves, type Rpc, topupRefusal,
+  UnknownOutcome,
+} from "./index.ts";
 import { razorpayRouteProvider } from "./razorpayRoute.ts";
 import { hmacHex, payeeHint } from "./util.ts";
 
@@ -342,4 +345,39 @@ test("runCapture: a task cancelled meanwhile sends the hold's refund at once", a
 test("captureFrom: a malformed claim is nothing to do", () => {
   assert.equal(captureFrom(null), null);
   assert.equal(captureFrom({ fund_id: "f1", key: "k" }), null);
+});
+
+test("holdSyncStatus: 'already' is answered with the hold's own state, never 'held' blindly", () => {
+  assert.equal(holdSyncStatus("held", null), "held");
+  assert.equal(holdSyncStatus("refund", null), "refund");
+  assert.equal(holdSyncStatus("amount_mismatch", null), "amount_mismatch");
+  // The webhook got there first and held it.
+  assert.equal(holdSyncStatus("already", { status: "held" }), "held");
+  // The webhook got there first and found the hire had ended: the money is going back, it is not held.
+  assert.equal(holdSyncStatus("already", { status: "refund_asked" }), "refund_asked");
+  assert.equal(holdSyncStatus("already", { status: "refunded" }), "refunded");
+  // A refused move shows the move it was, as my_task_hold does.
+  assert.equal(holdSyncStatus("already", { status: "failed", failed_from: "refund_asked" }), "refund_asked");
+  // No fresh read: keep checking, never claim it worked.
+  assert.equal(holdSyncStatus("already", null), "awaiting_payment");
+});
+
+test("fundSyncStatus: a round with a wrong-amount payment is not 'invites sent'", () => {
+  assert.equal(fundSyncStatus("authorized", null), "authorized");
+  assert.equal(fundSyncStatus("ended", null), "ended");
+  assert.equal(fundSyncStatus("already", { status: "authorized" }), "authorized");
+  assert.equal(fundSyncStatus("already", { status: "capture_asked" }), "capture_asked");
+  // plan_b_fund_authorized keeps a wrong amount on the round (still awaiting_payment) and answers 'already' after.
+  assert.equal(fundSyncStatus("already", { status: "awaiting_payment", note: "amount_mismatch: paid 100" }), "amount_mismatch");
+  // Paid after the round ended: nothing went out.
+  assert.equal(fundSyncStatus("already", { status: "cancelled", note: "paid after the round ended" }), "cancelled");
+  assert.equal(fundSyncStatus("already", { status: "lapsed" }), "lapsed");
+  assert.equal(fundSyncStatus("already", undefined), "awaiting_payment");
+});
+
+test("topupRefusal: no top-up link under Plan B, where it would never be credited", () => {
+  assert.match(topupRefusal("plan_b") ?? "", /Top-ups are closed/);
+  assert.equal(topupRefusal("wallet"), null);
+  assert.equal(topupRefusal(null), null, "no setting = the wallet flow (private.plan_b_on reads it the same way)");
+  assert.equal(topupRefusal(undefined), null);
 });

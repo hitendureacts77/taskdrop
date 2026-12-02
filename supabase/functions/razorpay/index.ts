@@ -9,6 +9,7 @@ import { outsideCall } from "../_shared/timeouts.ts";
 import { STANDING_REFUSAL, mustRefuse, standingOf } from "../_shared/standing.ts";
 import { guarded, captureSecurityEvent, captureServerError, logServer } from "../_shared/monitoring.ts";
 import { paidAmountMatches } from "../_shared/paymentAmount.ts";
+import { topupRefusal } from "../_shared/money/index.ts";
 import { PLATFORM_HEADER, VERSION_HEADER, parseControls, readClient, featureOffMessage } from "../_shared/controls.ts";
 
 /**
@@ -175,6 +176,15 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
     // money comes in through this function, not the api one. If the switches
     // cannot be read the top-up goes ahead.
     if (purpose === "topup") {
+      // Plan B has no wallet: credit_topup does nothing under plan_b, so a top-up paid now would be collected
+      // and never credited. The app hides Add money under Plan B, but an old app, or a Wallet tab that could not
+      // read the money flow and fell back to the wallet look, can still ask. The server decides. If the flow
+      // cannot be read, no link is opened: nothing is charged.
+      const { data: flowRow, error: flowErr } = await admin.from("settings").select("value").eq("key", "money_flow").maybeSingle();
+      if (flowErr) return json({ error: "Payments are not available right now. Nothing was charged." }, 503);
+      const closed = topupRefusal(flowRow?.value);
+      if (closed) return json({ error: closed, code: "PLAN_B" }, 409);
+
       const client = readClient(req.headers);
       const { data: cfg } = await admin.rpc("get_app_controls", { p_platform: client.platform, p_version: client.appVersion });
       const controls = parseControls(cfg);
