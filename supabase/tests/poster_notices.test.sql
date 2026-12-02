@@ -137,6 +137,11 @@ begin
    where user_id = v_poster and task_id = v_task and kind = 'review_reminder';
   perform pg_temp.become(v_poster);
   perform public.request_revision(v_task, 'Please redo the corner.');
+  perform pg_temp.as_operator();
+  -- 291: what the poster asked for reaches the worker, in the task's chat.
+  assert exists (select 1 from public.messages
+                  where task_id = v_task and sender_id = v_poster and body = 'Changes asked: Please redo the corner.'),
+    'the change note should be in the task chat';
   perform pg_temp.become(v_worker);
   perform public.mark_work_done(v_task);
   perform pg_temp.as_operator();
