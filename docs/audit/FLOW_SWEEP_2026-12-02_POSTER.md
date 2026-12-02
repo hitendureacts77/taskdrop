@@ -16,7 +16,7 @@ How it was checked:
 - **SQL tests** run against staging for the changed functions, and the Plan B e2e walk extended (`e2e/planB.spec.ts`
   g, h).
 
-Result counts: **41 paths tried · 24 OK · 16 had bugs, 18 bugs fixed in this PR · 8 bugs left (with reasons) ·
+Result counts: **41 paths tried · 24 OK · 16 had bugs, 18 bugs fixed in PR #763 · 8 bugs left (with reasons) ·
 2 items for other sessions.**
 
 ## Paths tried
@@ -65,7 +65,7 @@ Result counts: **41 paths tried · 24 OK · 16 had bugs, 18 bugs fixed in this P
 | 40 | Tapping a phone push | **Bug → fixed**: every push opened the Notifications list, never the task, and a push that opened a closed app was not routed; it now opens the same screen as the in-app list, after sign-in is restored |
 | 41 | Money pushes on a locked screen | **Bug → fixed**: the Plan B money notices (refund, release, payment held, hire expired) showed names and amounts on the lock screen, against owner decision H42; now a plain line, in both push roads |
 
-## Fixed in this PR
+## Fixed in PR #763
 
 Migration `290_poster_sweep_notices` (notices only; no money moves differently), its SQL test
 `supabase/tests/poster_notices.test.sql`, and app/function changes: `EscrowScreen.tsx` + `lib/payStep.ts`
