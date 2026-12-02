@@ -242,7 +242,7 @@ Three choices will decide whether ₹50,000 arrives in launch month one or month
 | # | Decision | Recommendation |
 |---|---|---|
 | 1 | **Book the CA** (S.2) | This week; it sets the launch date and the first rupee |
-| 2 | Currency target | ₹50,000/month; treat $50k as a 2 to 3 year goal |
+| 2 | Currency target | **Decided: $50,000 USD a month (owner, 1 Dec).** See [MARKETING_50K_USD_PLAN.md](MARKETING_50K_USD_PLAN.md) |
 | 3 | Launch areas (decision 38) | Gachibowli, Madhapur/Kondapur, HITEC City (IT corridor); remote tasks national |
 | 4 | Concierge pilot with no money (Sankranti, 30 to 50 tasks) | Yes, capped; quick lawyer check |
 | 5 | New levers (feature freeze) | Build the minimum fee + seller plan before launch; NRI plan run by hand; urgent fee and Helper Pro later |
