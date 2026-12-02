@@ -31,6 +31,10 @@ jobs:
 
       - run: npm run check
 
+      # Speed review J1: the website's first script stays under its budget (scripts/check-web-size.mjs).
+      - name: web build size
+        run: npm run web:export && node scripts/check-web-size.mjs apps/mobile/dist
+
       # Fails on any new advisory at moderate or above, and on any critical one. The few
       # that cannot be fixed yet are listed with a reason and a review date in
       # audit-exceptions.json (scripts/audit-gate.mjs), instead of leaving CI red for good.
