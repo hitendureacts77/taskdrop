@@ -387,9 +387,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
         }
       }
-      const { data } = await supabase.auth.getSession();
+      // Read together (the Google return link above has to come first: it can create the session).
+      const [{ data }, savedGuest] = await Promise.all([supabase.auth.getSession(), loadGuestChoice()]);
       // Decision 19: a device that chose "Continue as guest" opens straight on Home next time.
-      const chosen = data.session ? false : await loadGuestChoice();
+      const chosen = data.session ? false : savedGuest;
       if (!alive) return;
       setGuestChosen(chosen);
       setSession(data.session);

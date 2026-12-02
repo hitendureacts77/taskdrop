@@ -58,6 +58,7 @@ import { useLayout } from '../lib/layout';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { afterWorkNote, earningsNote, jobOnWallet } from '../lib/moneyText';
 import { proofStillNeeded } from '../lib/proofNeeds';
+import { Ticking } from '../components/Ticking';
 
 /** "2h 14m", "3d 4h", "45m", "40s". */
 function span(ms: number): string {
@@ -161,12 +162,16 @@ export function ActiveScreen() {
     : Date.now();
   const running = status === 'TASK_STARTED' || status === 'OVERDUE' || status === 'REVISION_REQUESTED';
 
-  // Tick only while the clock is live; once the work is done it stays still.
+  // The screen redraws once, when the deadline passes (it turns "late"). The counting words keep their own
+  // one-second clock (components/Ticking).
+  const dueMs = task?.due_at || startedAt !== null ? deadline : null;
   useEffect(() => {
-    if (!running) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [running]);
+    if (!running || dueMs === null) return;
+    // setTimeout holds at most about 24 days.
+    const wait = Math.min(Math.max(0, dueMs + 500 - Date.now()), 2_000_000_000);
+    const id = setTimeout(() => setNow(Date.now()), wait);
+    return () => clearTimeout(id);
+  }, [running, dueMs]);
 
   const clockNow = doneAt ?? now;
   const remaining = deadline - clockNow;
@@ -238,6 +243,8 @@ export function ActiveScreen() {
   const overdue = !doneAt && remaining < 0;
   const late = running && (status === 'OVERDUE' || overdue);
   const dueText = when(new Date(deadline).toISOString());
+  // Time left, or time past the deadline; still once the work is done.
+  const countdown = (at: number) => hms(Math.abs(deadline - (doneAt ?? at)));
 
   const steps = [
     { label: 'Offer accepted', at: detail?.assignment?.created_at ?? task.funded_at ?? null, reached: Boolean(task.locked_bid_id) },
@@ -385,7 +392,7 @@ export function ActiveScreen() {
   // -------------------------------------------------------------- view -----
 
   // Where the job stands, one banner per state (the words the lists use, lib/taskRows.ts).
-  const banner = ((): { tone: BannerTone; icon?: IconName; title: string; body?: string; timer?: string } => {
+  const banner = ((): { tone: BannerTone; icon?: IconName; title: string; body?: React.ReactNode; timer?: React.ReactNode } => {
     if (disputed)
       return { tone: 'signal', icon: 'flag', title: 'A problem was reported', body: 'TaskDrop is reviewing it and the payment stays on hold until it is decided.' };
     if (cancelled) return { tone: 'neutral', icon: 'close', title: 'This task was cancelled' };
@@ -418,22 +425,22 @@ export function ActiveScreen() {
       };
     }
     if (running && startedAt) {
-      const clock = `${hms(Math.abs(remaining))} ${late ? 'past the deadline' : 'left'}`;
+      const clock = <Ticking text={(at) => `${countdown(at)} ${late ? 'past the deadline' : 'left'}`} />;
       if (worker)
         return {
           tone: late ? 'signal' : 'accent',
-          timer: hms(Math.abs(remaining)),
+          timer: <Ticking text={countdown} />,
           title: late
             ? `Past the deadline · was due ${dueText}`
             : `${status === 'REVISION_REQUESTED' ? 'Changes asked for · timer' : 'Timer'} running · due ${dueText}`,
         };
       if (status === 'REVISION_REQUESTED')
-        return { tone: late ? 'signal' : 'accent', icon: 'repeat', title: 'Sent back for changes', body: `The timer runs again: ${clock}, due ${dueText}. You’ll be notified when they send the work.` };
+        return { tone: late ? 'signal' : 'accent', icon: 'repeat', title: 'Sent back for changes', body: <>The timer runs again: {clock}, due {dueText}. You’ll be notified when they send the work.</> };
       return {
         tone: late ? 'signal' : 'accent',
         icon: 'clock',
         title: late ? 'Past the deadline' : 'Work is underway',
-        body: `${clock} · due ${dueText}. The worker is on it. You’ll be notified when they send the work.`,
+        body: <>{clock} · due {dueText}. The worker is on it. You’ll be notified when they send the work.</>,
       };
     }
     if (!funded)
@@ -688,7 +695,7 @@ export function ActiveScreen() {
   ) : null;
 
   // Time on the job, as a small stat: frozen once the work is done.
-  const timeOnJob = startedAt ? (doneAt ? `Done in ${span(doneAt - startedAt)}` : running ? `${span(now - startedAt)} so far` : null) : null;
+  const timeOnJob = startedAt ? (doneAt ? `Done in ${span(doneAt - startedAt)}` : running ? <Ticking text={(at) => `${span(at - startedAt)} so far`} /> : null) : null;
 
   // The poster's job details in one card; the worker's board keeps Deadline and Where as their own cards.
   // The exact address: only the customer and the person hired can read it (the database decides).
