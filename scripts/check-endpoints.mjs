@@ -34,6 +34,7 @@ export const FUNCTIONS = {
   'money-webhook': { kind: 'signature' },
   'razorpayx-webhook': { kind: 'signature' },
   inngest: { kind: 'signature' },
+  'whatsapp-webhook': { kind: 'signature' },
   'app-config': { kind: 'public', why: 'tells the app what the admin switched (maintenance, minimum version, banner); read before sign-in and holds nothing secret' },
   'app-download': { kind: 'public', why: 'the website Download button (and QR) for visitors with no account; only redirects to the newest build under https://expo.dev/artifacts/, caches 60 s, holds no secret' },
 };
@@ -41,7 +42,7 @@ export const FUNCTIONS = {
 const LOGIN = /\bauth\s*\.\s*(getUser|getClaims)\s*\(/;
 const LIMIT = /_shared\/rateLimit|\bapi_rate_(hit|spend)\b|\btake_places_quota\b/;
 const OWN_LIMIT = /\bhit_auth_send_ip\b|\bpassword_sign_in_gate\b/;
-const SIGNATURE = /x-razorpay-signature|INNGEST_SIGNING_KEY|handleWebhook\s*\(/;
+const SIGNATURE = /x-razorpay-signature|INNGEST_SIGNING_KEY|handleWebhook\s*\(|x-hub-signature-256/;
 
 /** What the no-account door must keep (supabase/functions/api/guest.ts, migration 154). */
 export const GUEST_DOOR = [

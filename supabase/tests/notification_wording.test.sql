@@ -127,7 +127,7 @@ begin
   perform pg_temp.expect('picked', pg_temp.said(v_worker, 'picked', v_task),
     'Asha picked you | For "Fix a leaking kitchen tap". You can start once they have paid.');
   perform pg_temp.expect('paid', pg_temp.said(v_worker, 'funded', v_task),
-    'Asha has paid. You can start | "Fix a leaking kitchen tap": your payment is held safely until the work is approved.');
+    'Asha has paid. You can start | "Fix a leaking kitchen tap": the payment is held safely until the work is approved.');
 
   perform pg_temp.become(v_worker);
   perform public.start_task(v_task);

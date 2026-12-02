@@ -63,7 +63,8 @@ export function alertFor(eventName: string, d: Record<string, unknown>, who?: st
     case "support.opened":
       return {
         kind: "support",
-        title: "New help request",
+        // reopen_support_ticket (280) sends the same event with reopened: true.
+        title: d.reopened === true ? "Help request reopened" : "New help request",
         body: `${text(who ?? d.from)} · ${text(d.category, "other")}. Open Help requests to read it.`,
       };
     case "withdrawal.requested":
@@ -194,6 +195,13 @@ export const PLAIN_PUSH: Readonly<Record<string, { title: string; body: string }
   wallet: { title: "Your wallet has an update", body: "Open taskdrop to see it." },
   wallet_refund: { title: "Your wallet has an update", body: "Open taskdrop to see it." },
   cancel_fine: { title: "Your wallet has an update", body: "Open taskdrop to see it." },
+  // Plan B money notices: names, amounts and task titles stay off the lock screen (owner decision H42).
+  money_refunded: { title: "Your payment has an update", body: "Open taskdrop to see it." },
+  money_released: { title: "Your payment has an update", body: "Open taskdrop to see it." },
+  refund_sent: { title: "Your payment has an update", body: "Open taskdrop to see it." },
+  task_funded: { title: "Your payment has an update", body: "Open taskdrop to see it." },
+  payment_held: { title: "Your payment has an update", body: "Open taskdrop to see it." },
+  hire_expired: { title: "Your payment has an update", body: "Open taskdrop to see it." },
   // Support replies carry the reply text.
   support: { title: "You have an update from support", body: "Open taskdrop to read it." },
   // Security alerts and staff warnings say what happened to the account.

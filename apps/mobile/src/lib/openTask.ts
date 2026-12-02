@@ -43,5 +43,11 @@ export function taskToFeedRow(task: TaskWithPoster): FeedRow {
     by: task.due_at ? formatDeadline(new Date(task.due_at)) : null,
     options: optionLabels(task).map((b) => b.label),
     hunt: isHunt(task),
+    kind: task.kind === 'service' ? 'service' : 'request',
+    posterId: task.poster_id,
+    poster: task.poster,
+    minutes: task.time_limit_minutes,
+    lat: task.loc_lat ?? null,
+    lng: task.loc_lng ?? null,
   };
 }

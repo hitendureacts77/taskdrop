@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { BackButton, systemHeader } from '../components/kit';
+import { BackButton, ConfirmDialog, systemHeader } from '../components/kit';
 import { Icon } from '../components/Icon';
 import { View, Text as RNText, Animated, ScrollView, Modal, Platform } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Screen, formatINR } from '../components/ui';
 import { useTheme } from '../providers/ThemeProvider';
-import { useNav } from '../providers/NavProvider';
+import { useNav, useFocusTick } from '../providers/NavProvider';
 import { useApp } from '../providers/AppStateProvider';
 import { reportError } from '../lib/errors';
 import {
   getTaskDetail,
   getTaskHold,
+  dropUnpaidHire,
   getWallet,
   moneyCheckout,
   moneySync,
@@ -21,9 +22,10 @@ import { FEES, planBSplit, posterEscrowCharge } from '@taskdrop/rules';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { paymentReturnUrl } from '../lib/links';
 import { claimCheckoutWindow, dropCheckoutWindow, fillCheckoutWindow, spendAutoPayToken, takeHandedCheckoutWindow } from '../lib/checkoutWindow';
-import { canTapPay, payButtonMode, payWaitExpired } from '../lib/payStep';
+import { canTapPay, payButtonMode, payOutcome, payWaitExpired, type PayOutcome } from '../lib/payStep';
 import { PaymentSheet } from '../components/PaymentSheet';
 import { hireFineNote } from '../lib/closeTaskText';
+import { isWaitingForPayee, waitingOnWorkerPayee, JUST_ADDED_PAYEE } from '../lib/moneyText';
 import { useFees } from '../lib/useFees';
 import { Pressy, tx } from '../components/primitives';
 import { AddFundsSheet } from '../components/AddFundsSheet';
@@ -68,6 +70,7 @@ export function EscrowScreen() {
   const t = useTheme();
   const { desktop } = useLayout();
   const { params, go, back } = useNav();
+  const focusTick = useFocusTick();
   const { celebrate, flash } = useApp();
   const [busy, setBusy] = useState(false);
   const [balanceMinor, setBalanceMinor] = useState<number | null>(null);
@@ -84,6 +87,8 @@ export function EscrowScreen() {
   const winRef = useRef<Window | null>(null);
   const finished = useRef(false);
   const [shortBy, setShortBy] = useState<number | null>(null);
+  // Poster sweep: the hire ended, the money is going back, or staff are checking the amount. No Pay button then.
+  const [ended, setEnded] = useState<Exclude<PayOutcome, 'open'> | null>(null);
 
   const taskId = typeof params.taskId === 'string' ? params.taskId : null;
   const title = typeof params.title === 'string' ? params.title : null;
@@ -101,7 +106,11 @@ export function EscrowScreen() {
     if (planB && taskId) {
       void getTaskHold(taskId)
         .then((h) => {
-          if (!alive || !h) return;
+          if (!alive) return;
+          // Opened again after paying, or after the hire ended elsewhere: say so instead of a live Pay button.
+          const outcome = payOutcome(h?.status);
+          if (outcome !== 'open') setEnded(outcome);
+          if (!h) return;
           if (h.charged_minor) setDueMinor(Number(h.charged_minor));
         })
         .catch((e) => reportError(e, 'money'));
@@ -128,6 +137,45 @@ export function EscrowScreen() {
       alive = false;
     };
   }, [taskId, planB, modeLoaded]);
+
+  // Migration 281: the worker may be hired before they add a UPI or bank. Then only the poster's payment waits.
+  const [payeeWait, setPayeeWait] = useState(false);
+  useEffect(() => {
+    if (!modeLoaded || !planB || !taskId) return;
+    let alive = true;
+    void getTaskHold(taskId)
+      .then((h) => alive && h && setPayeeWait(waitingOnWorkerPayee(h)))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [taskId, planB, modeLoaded, focusTick]);
+
+  // Poster drops a hire that is only waiting for the worker's UPI and goes back to the offers.
+  const [dropAsk, setDropAsk] = useState(false);
+  const [dropping, setDropping] = useState(false);
+  const dropHire = async () => {
+    if (dropping || !taskId) return;
+    setDropping(true);
+    try {
+      await dropUnpaidHire(taskId);
+      setDropAsk(false);
+      flash('Hire dropped. Pick another offer.');
+      go('taskManage', { taskId });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Could not drop this hire';
+      setDropAsk(false);
+      if (msg === JUST_ADDED_PAYEE) {
+        // They added their UPI while we looked: re-read the hold so the Pay button appears.
+        void getTaskHold(taskId)
+          .then((h) => setPayeeWait(waitingOnWorkerPayee(h)))
+          .catch((er) => reportError(er, 'money'));
+      }
+      flash(msg);
+    } finally {
+      setDropping(false);
+    }
+  };
 
   const totalMinor =
     dueMinor ??
@@ -173,6 +221,19 @@ export function EscrowScreen() {
     go('taskManage', { taskId });
   };
 
+  /** What a payment check said: paid, still open, or one of the end states (stop waiting, show why). */
+  const afterCheck = (status: string | null | undefined) => {
+    const outcome = payOutcome(status);
+    if (outcome === 'held') return paidAndHeld();
+    if (outcome === 'open') return;
+    setWaiting(false);
+    setStale(false);
+    setPayOpen(false);
+    setTestPay(false);
+    dropCheckoutWindow(winRef.current);
+    setEnded(outcome);
+  };
+
   const payPlanB = async (handed?: Window | null) => {
     if (busy || !taskId) return;
     setBusy(true);
@@ -193,7 +254,13 @@ export function EscrowScreen() {
       else setPayOpen(true);
     } catch (e) {
       dropCheckoutWindow(winRef.current);
-      flash(e instanceof Error ? e.message : 'Could not start the payment. Nothing was charged.');
+      // The worker has not added where to be paid yet: a calm waiting state, not an error.
+      if (e instanceof Error && isWaitingForPayee(e.message)) setPayeeWait(true);
+      else flash(e instanceof Error ? e.message : 'Could not start the payment. Nothing was charged.');
+      // Refused because the hire ended meanwhile (dropped or expired on another device): show that, not a live Pay.
+      void getTaskHold(taskId)
+        .then((h) => payOutcome(h?.status) !== 'open' && afterCheck(h?.status))
+        .catch(() => {});
     } finally {
       setBusy(false);
     }
@@ -205,7 +272,7 @@ export function EscrowScreen() {
     setBusy(true);
     try {
       const r = await moneySync(taskId, true);
-      if (r.status === 'held') paidAndHeld();
+      if (payOutcome(r.status) !== 'open') afterCheck(r.status);
       else flash('The test payment did not go through. Please try again.');
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Could not complete the test payment');
@@ -229,7 +296,7 @@ export function EscrowScreen() {
         return;
       }
       void moneySync(taskId)
-        .then((r) => alive && r.status === 'held' && paidAndHeld())
+        .then((r) => alive && afterCheck(r.status))
         .catch(() => {
           /* one failed check is not worth a message; the next will try again */
         });
@@ -269,7 +336,7 @@ export function EscrowScreen() {
     setStale(false);
     setWaiting(true);
     void moneySync(taskId)
-      .then((r) => r.status === 'held' && paidAndHeld())
+      .then((r) => afterCheck(r.status))
       .catch(() => {
         /* the timed checks keep trying */
       });
@@ -403,7 +470,65 @@ export function EscrowScreen() {
     </View>
   );
 
-  const payButton = (
+  // Plan B, worker not payable yet: no Pay button, a waiting card instead (jade: protected money).
+  const waitCard = (
+    <View
+      accessibilityLiveRegion="polite"
+      style={{ backgroundColor: t.colors.accentSoft, borderWidth: 1, borderColor: t.colors.accentBorder, borderRadius: 14, padding: 16 }}
+    >
+      <RNText style={tx('700', 15, t.colors.accentDeep)}>Waiting for {who ?? 'the worker'} to add their UPI</RNText>
+      <RNText style={tx('400', 13, t.colors.accentDeep, { marginTop: 6, lineHeight: 19.5 })}>
+        We've told them. You'll get a notice the moment you can pay. Nothing is charged until then. If they don't add it within 24 hours, the hire ends and your task takes offers again. Or pick someone else now.
+      </RNText>
+      <Pressy
+        onPress={() => setDropAsk(true)}
+        disabled={dropping}
+        scaleTo={0.97}
+        style={{ marginTop: 12, borderRadius: 999, borderWidth: 1, borderColor: t.colors.accentBorder, paddingVertical: 12, alignItems: 'center', opacity: dropping ? 0.6 : 1 }}
+      >
+        <RNText style={tx('700', 14, t.colors.accentDeep)}>Pick someone else</RNText>
+      </Pressy>
+    </View>
+  );
+  const showWait = planB && payeeWait;
+
+  // Poster sweep: the hire ended, it is already paid, the money is going back, or staff are checking the amount.
+  const endedText: Record<Exclude<PayOutcome, 'open'>, { title: string; body: string; cta: string }> = {
+    held: { title: 'This task is paid', body: 'The money is held until you approve the work.', cta: 'Open the task' },
+    ended: {
+      title: 'This hire has ended',
+      body: 'It was not paid in time, or it was dropped. Nothing was charged. Your task is taking offers again.',
+      cta: 'See the offers',
+    },
+    refunding: {
+      title: 'Your money is coming back',
+      body: 'This hire ended before your payment went through, so it is going back to the card or UPI you paid with.',
+      cta: 'Open the task',
+    },
+    checking: {
+      title: 'We are checking your payment',
+      body: 'The amount we received does not match this task. Our team is checking it. Please do not pay again.',
+      cta: 'Open the task',
+    },
+  };
+  const endedCard = ended ? (
+    <View
+      accessibilityLiveRegion="polite"
+      style={{ backgroundColor: t.colors.accentSoft, borderWidth: 1, borderColor: t.colors.accentBorder, borderRadius: 14, padding: 16 }}
+    >
+      <RNText style={tx('700', 15, t.colors.accentDeep)}>{endedText[ended].title}</RNText>
+      <RNText style={tx('400', 13, t.colors.accentDeep, { marginTop: 6, lineHeight: 19.5 })}>{endedText[ended].body}</RNText>
+      <Pressy
+        onPress={() => taskId && go('taskManage', { taskId })}
+        scaleTo={0.97}
+        style={{ marginTop: 12, borderRadius: 999, borderWidth: 1, borderColor: t.colors.accentBorder, paddingVertical: 12, alignItems: 'center' }}
+      >
+        <RNText style={tx('700', 14, t.colors.accentDeep)}>{endedText[ended].cta}</RNText>
+      </Pressy>
+    </View>
+  ) : null;
+
+  const payButton = endedCard ?? (showWait ? waitCard : (
     <Pressy
       onPress={() =>
         planB
@@ -445,13 +570,13 @@ export function EscrowScreen() {
             : `Add ${formatINR(totalMinor - balanceMinor)} and pay`}
       </RNText>
     </Pressy>
-  );
+  ));
   const phoneNumbersNote = 'Phone numbers are shared once the work starts.';
 
   // A7: while waiting, a way back into the same payment; after two minutes, say what is happening.
   const linkStyle = { paddingVertical: 8, paddingHorizontal: 6, alignItems: 'center' as const };
   const payStatus =
-    planB && (mode === 'waiting' || mode === 'stale') ? (
+    planB && !payeeWait && !ended && (mode === 'waiting' || mode === 'stale') ? (
       <View style={{ marginTop: 10 }}>
         {mode === 'stale' ? (
           <View
@@ -487,9 +612,14 @@ export function EscrowScreen() {
           setPayOpen(false);
           if (taskId) {
             // Back from the payment page: look once now instead of waiting for the next check.
+            // Closed without paying: Pay is tappable again at once (the same order is reused, so it cannot
+            // charge twice) instead of staying on "Waiting…" for two minutes.
             void moneySync(taskId)
-              .then((r) => r.status === 'held' && paidAndHeld())
-              .catch(() => {});
+              .then((r) => {
+                if (payOutcome(r.status) === 'open') setWaiting(false);
+                else afterCheck(r.status);
+              })
+              .catch(() => setWaiting(false));
           }
         }}
       />
@@ -510,6 +640,17 @@ export function EscrowScreen() {
           </View>
         </View>
       </Modal>
+      <ConfirmDialog
+        visible={dropAsk}
+        icon="close"
+        title="Pick someone else?"
+        message={`${who ?? 'The worker'} will be told you went with another offer. Your task goes back to taking offers, and their offer stays in the list in case they add their UPI later.`}
+        confirmLabel="Pick someone else"
+        cancelLabel="Keep waiting"
+        busy={dropping}
+        onCancel={() => setDropAsk(false)}
+        onConfirm={() => void dropHire()}
+      />
     </>
   ) : (
     <AddFundsSheet

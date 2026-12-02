@@ -80,12 +80,13 @@ export function StreaksScreen() {
     try {
       await setWeeklyGoal(parsed.minor);
       setEditing(false);
-      await load();
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Could not save your goal');
     } finally {
       setSaving(false);
     }
+    // The goal is saved by now: a failed reload must not say it was not.
+    await load().catch(() => {});
   };
 
   return (

@@ -21,6 +21,7 @@ import { LocationSheet } from '../components/LocationSheet';
 import { ActionBar, FieldRow, FormPage, FormSection } from '../components/FormPage';
 import { useLayout } from '../lib/layout';
 import { wholeDigits, wholeText } from '../lib/rupeeInput';
+import { listingPriceIssue } from '../lib/listingPrice';
 
 const DELIVERY = [1, 2, 3, 5, 7];
 const PREFIX = 'I will ';
@@ -55,9 +56,17 @@ export function ListingEditScreen() {
 
   useEffect(() => {
     if (!taskId) return;
+    let alive = true;
+    // An edit route never turns into a create: a listing that is gone (or cannot be read) sends the person back.
+    const leave = (msg: string) => {
+      if (!alive) return;
+      flash(msg);
+      back();
+    };
     void getTask(taskId).then((task) => {
+      if (!alive) return;
+      if (!task) return leave('This service is no longer available');
       setLoaded(task);
-      if (!task) return;
       setWhat(task.title.replace(/^i will\s+/i, ''));
       setDetails(task.description ?? '');
       // A price is optional (owner, 1 Dec 2026): a service saved without one opens with the box empty.
@@ -68,7 +77,11 @@ export function ListingEditScreen() {
         setRemote(false);
         setArea({ label: task.loc_label, lat: task.loc_lat, lng: task.loc_lng });
       }
-    });
+    }, () => leave('Could not open this service. Please try again'));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once per listing; flash/back are stable enough here
   }, [taskId]);
 
   const title = PREFIX + what.trim();
@@ -79,8 +92,8 @@ export function ListingEditScreen() {
       ? 'Say what you’ll do after “I will”'
       : details.trim().length < 10
         ? 'Add what’s included — a line or two'
-        : priceNum > 0 && priceNum < 50
-          ? 'A price, if you set one, is at least ₹50. Or leave it empty'
+        : listingPriceIssue(priceNum)
+          ? listingPriceIssue(priceNum)
           : issue
             ? contactIssueMessage(issue)
             : !remote && !area
@@ -89,6 +102,8 @@ export function ListingEditScreen() {
 
   const save = async () => {
     if (missing) return flash(missing);
+    // Never create from an edit route: if the listing did not load, there is nothing to save.
+    if (taskId && !loaded) return;
     if (guest) return needAccount('publish', () => saveRef.current());
     if (!userId) return;
     setBusy(true);

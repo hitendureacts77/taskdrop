@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { existsSync } from 'node:fs';
-import { APP_ROUTES, indexingScript, NOT_FOUND_PAGE, pageHtml, ROUTE_PAGES, run, SHARE_IMAGE } from './web-route-pages.mjs';
+import { APP_ROUTES, indexingScript, NOT_FOUND_PAGE, pageHtml, ROUTE_PAGES, run, SHARE_IMAGE, withFirstFrame } from './web-route-pages.mjs';
 import { namedOrigin, run as guard } from './web-env-guard.mjs';
 import { APP_ROUTE_PATTERNS, isKnownPath, KNOWN_PATHS, NOT_FOUND_TITLE, SITE_TITLE, titleForScreen } from '../src/navigation/webAddress.ts';
 
@@ -74,6 +74,26 @@ test('run writes every page next to index.html', () => {
     // Running twice (the build re-run) changes nothing.
     run(dir, { production: false, origin: null });
     assert.equal((readFileSync(join(dir, '404.html'), 'utf8').match(/name="robots"/g) ?? []).length, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('J1: every page paints the logo and tagline inside #root before the script runs, once', () => {
+  const once = withFirstFrame(INDEX);
+  assert.match(once, /<div id="root"><div id="td-first-frame"[\s\S]*taskdrop<span>\.<\/span>[\s\S]*<\/div><\/div>/);
+  assert.match(once, /prefers-color-scheme:light/);
+  assert.equal(withFirstFrame(once), once);
+  assert.doesNotMatch(once, /<script>/, 'no inline script');
+  assert.throws(() => withFirstFrame('<html><head></head><body></body></html>'), /first frame/);
+  const dir = mkdtempSync(join(tmpdir(), 'route-pages-'));
+  try {
+    writeFileSync(join(dir, 'index.html'), INDEX);
+    run(dir);
+    run(dir);
+    for (const f of ['index.html', 'terms.html', '404.html']) {
+      assert.equal((readFileSync(join(dir, f), 'utf8').match(/id="td-first-frame"/g) ?? []).length, 1, f);
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

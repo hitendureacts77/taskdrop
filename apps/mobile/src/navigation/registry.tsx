@@ -16,6 +16,7 @@ import { CompareScreen } from '../screens/CompareScreen';
 import { MyQuotesScreen } from '../screens/MyQuotesScreen';
 import { ConfirmScreen } from '../screens/ConfirmScreen';
 import { EscrowScreen } from '../screens/EscrowScreen';
+import { InvitesScreen } from '../screens/InvitesScreen';
 // Active work (Sonnet agent)
 import { SwipeScreen } from '../screens/SwipeScreen';
 import { ActiveScreen } from '../screens/ActiveScreen';
@@ -39,7 +40,10 @@ import { TaskManageScreen } from '../screens/TaskManageScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { InboxScreen } from '../screens/InboxScreen';
 import { AccountScreen } from '../screens/AccountScreen';
-import { HelpScreen, TicketScreen } from '../screens/HelpScreen';
+import { HelpScreen } from '../screens/HelpScreen';
+import { TicketScreen } from '../screens/TicketScreen';
+import { ContactScreen } from '../screens/ContactScreen';
+import { HelpArticleScreen } from '../screens/HelpArticleScreen';
 import { PricingScreen } from '../screens/PricingScreen';
 import { DisputesScreen } from '../screens/DisputesScreen';
 import { ProfileEditScreen } from '../screens/ProfileEditScreen';
@@ -60,61 +64,66 @@ import { PickUsernameScreen } from '../screens/PickUsernameScreen';
 
 
 // Registry. A name with no screen falls back to Placeholder (none today; registry.test.ts keeps it so).
+// Getters, not plain values: with inline requires (metro.config.js) a screen's file is loaded the first time
+// it is asked for. A plain `name: Screen` would load every screen as soon as this list is read.
 export const REGISTRY: Partial<Record<ScreenName, ComponentType>> = {
-  splash: SplashScreen,
-  home: HomeScreen,
+  get splash() { return SplashScreen; },
+  get home() { return HomeScreen; },
   // One way in for everyone: new and returning people share this screen.
-  intro: IntroScreen,
-  welcome: AccessScreen,
-  signup: AccessScreen,
-  setup: OnboardingScreen,
-  pickUsername: PickUsernameScreen,
-  taskDetail: TaskDetailScreen,
-  detailSheet: DetailSheetScreen,
-  create: CreateScreen,
-  postDetails: PostDetailsScreen,
-  compare: CompareScreen,
-  myQuotes: MyQuotesScreen,
-  confirm: ConfirmScreen,
-  escrow: EscrowScreen,
-  swipe: SwipeScreen,
-  active: ActiveScreen,
-  chat: ChatScreen,
-  review: ReviewScreen,
-  wallet: WalletScreen,
-  withdraw: WithdrawScreen,
-  orders: OrdersScreen,
-  profile: ProfileScreen,
-  analytics: AnalyticsScreen,
-  spending: SpendingScreen,
-  promote: PromoteScreen,
-  promotions: PromotionsScreen,
-  search: SearchScreen,
-  aiPost: AiPostScreen,
-  explore: ExploreScreen,
-  myTasks: MyTasksScreen,
-  taskManage: TaskManageScreen,
-  notifications: NotificationsScreen,
-  inbox: InboxScreen,
-  account: AccountScreen,
-  help: HelpScreen,
-  ticket: TicketScreen,
-  pricing: PricingScreen,
-  disputes: DisputesScreen,
-  profileEdit: ProfileEditScreen,
-  publicProfile: PublicProfileScreen,
-  saved: SavedScreen,
-  nearMap: NearMapScreen,
-  workerSetup: WorkerSetupScreen,
-  listing: ListingEditScreen,
-  crew: CrewScreen,
-  regulars: RegularsScreen,
-  streaks: StreaksScreen,
-  ideas: IdeasScreen,
-  ideaDetail: IdeaDetailScreen,
-  bigDay: BigDayScreen,
-  copyright: CopyrightScreen,
-  terms: TermsScreen,
-  privacy: PrivacyScreen,
-  support: SupportScreen,
+  get intro() { return IntroScreen; },
+  get welcome() { return AccessScreen; },
+  get signup() { return AccessScreen; },
+  get setup() { return OnboardingScreen; },
+  get pickUsername() { return PickUsernameScreen; },
+  get taskDetail() { return TaskDetailScreen; },
+  get detailSheet() { return DetailSheetScreen; },
+  get create() { return CreateScreen; },
+  get postDetails() { return PostDetailsScreen; },
+  get compare() { return CompareScreen; },
+  get myQuotes() { return MyQuotesScreen; },
+  get confirm() { return ConfirmScreen; },
+  get escrow() { return EscrowScreen; },
+  get invites() { return InvitesScreen; },
+  get swipe() { return SwipeScreen; },
+  get active() { return ActiveScreen; },
+  get chat() { return ChatScreen; },
+  get review() { return ReviewScreen; },
+  get wallet() { return WalletScreen; },
+  get withdraw() { return WithdrawScreen; },
+  get orders() { return OrdersScreen; },
+  get profile() { return ProfileScreen; },
+  get analytics() { return AnalyticsScreen; },
+  get spending() { return SpendingScreen; },
+  get promote() { return PromoteScreen; },
+  get promotions() { return PromotionsScreen; },
+  get search() { return SearchScreen; },
+  get aiPost() { return AiPostScreen; },
+  get explore() { return ExploreScreen; },
+  get myTasks() { return MyTasksScreen; },
+  get taskManage() { return TaskManageScreen; },
+  get notifications() { return NotificationsScreen; },
+  get inbox() { return InboxScreen; },
+  get account() { return AccountScreen; },
+  get help() { return HelpScreen; },
+  get ticket() { return TicketScreen; },
+  get contact() { return ContactScreen; },
+  get helpArticle() { return HelpArticleScreen; },
+  get pricing() { return PricingScreen; },
+  get disputes() { return DisputesScreen; },
+  get profileEdit() { return ProfileEditScreen; },
+  get publicProfile() { return PublicProfileScreen; },
+  get saved() { return SavedScreen; },
+  get nearMap() { return NearMapScreen; },
+  get workerSetup() { return WorkerSetupScreen; },
+  get listing() { return ListingEditScreen; },
+  get crew() { return CrewScreen; },
+  get regulars() { return RegularsScreen; },
+  get streaks() { return StreaksScreen; },
+  get ideas() { return IdeasScreen; },
+  get ideaDetail() { return IdeaDetailScreen; },
+  get bigDay() { return BigDayScreen; },
+  get copyright() { return CopyrightScreen; },
+  get terms() { return TermsScreen; },
+  get privacy() { return PrivacyScreen; },
+  get support() { return SupportScreen; },
 };

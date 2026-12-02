@@ -31,13 +31,14 @@ export const isGuestOp = (op: string) => GUEST_OPS.has(op);
  */
 export const ACCOUNT_WRITES: ReadonlySet<string> = new Set([
   'activatePromotion', 'addCatalogTerm', 'addPayoutDestination', 'answerTaskQuestion', 'applyReferralCode', 'askTaskQuestion', 'attachMedia',
-  'blockUser', 'cancelPromotion', 'cancelTask', 'cancelWithdrawal', 'commentFeedbackIdea', 'confirmRelease', 'createTask',
+  'blockUser', 'cancelPromotion', 'cancelTask', 'cancelWithdrawal', 'dropUnpaidHire', 'inviteHelpers', 'cancelInvite', 'acceptInvite', 'declineInvite', 'commentFeedbackIdea', 'confirmRelease', 'createTask',
   'createUpload', 'deleteMyAccount', 'endMySessions', 'lockBid', 'markWorkDone', 'notifyHelperAboutTask', 'openDispute', 'openTicket',
-  'payTaskFromWallet', 'placeBid', 'postFeedbackIdea', 'removeListing', 'removeMedia', 'removePayoutDestination',
+  'payTaskFromWallet', 'placeBid', 'postFeedbackIdea', 'rateTicket', 'removeListing', 'removeMedia', 'removePayoutDestination', 'reopenTicket',
   'replyTicket', 'reportContent', 'requestRevision', 'requestWithdrawal', 'resolveTicket', 'sendCrewMessage', 'sendFeedback',
   'sendMessage', 'setDefaultPayoutDestination', 'setPromoAlerts', 'setRepeat', 'setTaskDue', 'raiseTopUp', 'setSaved', 'setWeeklyGoal', 'startPromotion', 'startTask',
   'submitProof', 'submitReview', 'unblockUser', 'updateBid', 'updateListing', 'updateProfile', 'updateProfileExtras',
   'voteFeedbackIdea', 'huntLook', 'huntSendFind', 'huntAcceptFind', 'huntDeclineFind', 'huntAskPart', 'setMapSharing', 'setMapAudience', 'clearMapSpot',
+  'hideLearnedSkill',
 ]);
 
 /** Writes the app makes on its own (presence, ad counters, devices): signed out they simply do not happen. */

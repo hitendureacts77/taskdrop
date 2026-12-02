@@ -226,9 +226,8 @@ test("3. money cannot be made, doubled or lost", async () => {
 
   // Reviews: once each, rating range, self-review, strangers.
   must(await asha("submitReview", { taskId: task.id, rating: 5, comment: "ok" }), "review");
-  // A second review by the same person edits their own (by design); it never makes a second row.
-  const firstReview = await asha<{ id: string }>("submitReview", { taskId: task.id, rating: 4, comment: "edited" });
-  expect("money", "the same person reviewing twice edits one review, not two", firstReview.ok && (await ravi<unknown[]>("listReviewsAbout", { userId: ids.ravi, role: "worker", limit: 50 })).ok, JSON.stringify(firstReview).slice(0, 150));
+  // A second review by the same person is refused (owner, 2 Dec 2026; migration 284): one review per person per task.
+  expectRefused("money", "the same person reviewing the same task twice", await asha("submitReview", { taskId: task.id, rating: 4, comment: "again" }));
   for (const rating of [0, 6, -1, 2.5, "5", null, Number.NaN]) {
     expectRefused("input", `rating ${JSON.stringify(rating)} is refused`, await ravi("submitReview", { taskId: task.id, rating }));
   }

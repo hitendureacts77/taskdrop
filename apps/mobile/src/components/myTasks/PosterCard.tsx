@@ -7,7 +7,9 @@ import { FadeIn, Pressy, tx } from '../primitives';
 import { presenceOf } from '../../lib/presence';
 import {
   POSTER_STAGES,
-  openDatePassed,
+  closedWho,
+  hiredPersonLine,
+  posterActions,
   posterDateBits,
   posterHint,
   posterPill,
@@ -18,6 +20,7 @@ import {
 import { newOffersLabel } from '../../lib/seenOffers';
 import { canTopUp } from '../../lib/topUp';
 import type { Profile, Task } from '../../data/api';
+import type { PosterActKey } from '../../lib/myTasksBoard';
 import {
   ActionButton,
   CardAct,
@@ -37,24 +40,18 @@ import {
 } from './bits';
 import { areaOf } from './WorkerCard';
 
-/** The live button a posted task offers (the same rule the old card had). */
-export function posterNextLabel(task: Task, offers: number): string {
-  if (task.status === 'COMPLETED' || task.status === 'AUTO_COMPLETED') return 'Notify helper';
-  if (task.status === 'OPEN') return offers > 0 ? 'Choose an offer' : 'Open';
-  if (task.status === 'LOCKED' && !task.funded_at) return 'Pay to start';
-  if (task.status === 'WORK_DONE') return 'Review the work';
-  if (task.status === 'LOCKED' || task.status === 'TASK_STARTED' || task.status === 'REVISION_REQUESTED') return 'Track';
-  return 'Open';
-}
-
 export type PosterCardProps = {
   task: Task;
   index: number;
   offers: number;
   /** Offers that came in since this device last opened them (lib/seenOffers). */
   newOffers?: number;
-  /** The person hired, once loaded (undefined while loading or for posts nobody was picked for). */
+  /** The person hired: undefined while loading, null once looked up and their account is gone (lib myTaskPeople). */
   worker?: Profile | null;
+  /** From the same look-up: false when no hire was found at all. */
+  hired?: boolean;
+  /** My own rating of this finished task (one per task); undefined = not known yet, null = not reviewed. */
+  myRating?: number | null;
   /** "₹463.50": offer + service fee, what paying would cost. */
   payText: string;
   /** "₹1,545": what is held (or was paid) for it. */
@@ -72,7 +69,7 @@ export type PosterCardProps = {
    * owner 27 Nov 2026: it replaced "Book again"). Absent until the person is loaded.
    */
   onNotify?: () => void;
-  /** The live review screen for a finished task (taskRows: done row act = review). */
+  /** The review screen for a finished task: to rate the worker, or (once rated) to read the review back. */
   onReview: () => void;
   onChat: () => void;
   /** Opens the Top up picker for an open post (D31; lib/topUp, migration 194). */
@@ -95,10 +92,9 @@ export function PosterCard(p: PosterCardProps) {
   const done = tab === 2;
   const hired = tab === 1 || done;
   const unpaid = task.status === 'LOCKED' && !task.funded_at;
-  const passed = openDatePassed(task, now);
   const pill = posterPill(task, offers, now);
   const name = p.worker?.display_name ?? null;
-  const rating = p.worker && p.worker.worker_rating_count > 0 ? p.worker.worker_rating_avg.toFixed(1) : null;
+  const who = hiredPersonLine({ done, worker: p.worker, hired: p.hired, presence: presenceOf(p.worker?.last_seen_at).label });
   const fresh = newOffersLabel(p.newOffers);
   const hint = closed ? { tone: 'mut' as const, text: p.closedText } : posterHint(task, { offers, name, now });
   const stage = posterStage(task.status, offers);
@@ -106,18 +102,14 @@ export function PosterCard(p: PosterCardProps) {
   const person = closed ? (
     <PersonRow
       face={<QuietFace icon="tag" />}
-      name={<PersonName>Closed before anyone was hired</PersonName>}
+      name={<PersonName>{closedWho(task)}</PersonName>}
       money={<MoneyBlock price={rupees(task.benchmark_minor / 100)} sub="your price" />}
     />
   ) : hired ? (
     <PersonRow
-      face={<Face name={name} lastSeen={p.worker?.last_seen_at} />}
-      name={<PersonName>{name ?? (done ? 'Done' : 'Hired')}</PersonName>}
-      sub={
-        <PersonSub>
-          {[rating ? `★ ${rating}` : null, done ? 'Done' : presenceOf(p.worker?.last_seen_at).label].filter(Boolean).join(' · ')}
-        </PersonSub>
-      }
+      face={p.worker ? <Face name={p.worker.display_name} lastSeen={p.worker.last_seen_at} /> : <QuietFace icon="user" />}
+      name={<PersonName>{who.name}</PersonName>}
+      sub={who.sub ? <PersonSub>{who.sub}</PersonSub> : undefined}
       extra={!done && p.worker ? <ChatButton onPress={p.onChat} /> : null}
       money={
         done ? (
@@ -138,42 +130,41 @@ export function PosterCard(p: PosterCardProps) {
     />
   );
 
-  const topUp = p.onTopUp && tab === 0 && canTopUp(task) ? <ActionButton big kind="quiet" label="Top up" onPress={p.onTopUp} a11y={`Top up: ${task.title}`} /> : null;
-  // The date passed: the task is open with no fixed date now (plan 1.19 J); a new date is optional.
-  const newDate = passed && p.onNewDate ? (
-    <ActionButton big kind={offers > 0 ? 'quiet' : 'outline'} label="Set a new date" onPress={p.onNewDate} a11y={`Set a new date: ${task.title}`} />
-  ) : null;
-  const act = closed ? (
-    <ActionButton big kind="outline" label="Post again" onPress={p.onAgain} a11y={`Post again: ${task.title}`} />
-  ) : done ? (
+  // The buttons come from one rule shared with the desktop row (lib/myTasksBoard posterActions).
+  const acts = posterActions(task, {
+    offers,
+    now,
+    myRating: p.myRating,
+    canNotify: Boolean(p.onNotify),
+    canNewDate: Boolean(p.onNewDate),
+    canTopUp: Boolean(p.onTopUp) && tab === 0 && canTopUp(task),
+  });
+  const press: Record<PosterActKey, (() => void) | undefined> = {
+    choose: p.onOpen,
+    open: p.onOpen,
+    pay: p.onOpen,
+    reviewWork: p.onOpen,
+    track: p.onOpen,
+    newDate: p.onNewDate,
+    topUp: p.onTopUp,
+    again: p.onAgain,
+    notify: p.onNotify,
+    review: p.onReview,
+    rated: p.onReview,
+  };
+  const act = (
     <>
-      {p.onNotify ? (
-        <ActionButton big label="Notify helper" onPress={p.onNotify} a11y={`Notify about a task: ${task.title}`} />
-      ) : (
-        <ActionButton big kind="outline" label="Post again" onPress={p.onAgain} a11y={`Post again: ${task.title}`} />
-      )}
-      <ActionButton big kind="quiet" label="Leave a review" onPress={p.onReview} a11y={`Leave a review: ${task.title}`} />
+      {acts.map((a) => (
+        <ActionButton
+          key={a.key}
+          big
+          kind={a.kind}
+          label={a.label}
+          onPress={press[a.key] ?? p.onOpen}
+          a11y={a.key === 'rated' ? `${a.label}. Read your review: ${task.title}` : `${a.label}: ${task.title}`}
+        />
+      ))}
     </>
-  ) : tab === 0 ? (
-    offers > 0 ? (
-      <>
-        <ActionButton big label={`Choose an offer (${offers})`} onPress={p.onOpen} a11y={`Choose an offer: ${task.title}`} />
-        {newDate ?? topUp}
-      </>
-    ) : passed ? (
-      newDate ?? <ActionButton big label="Post again" onPress={p.onAgain} a11y={`Post again: ${task.title}`} />
-    ) : (
-      <>
-        <ActionButton big kind="outline" label="Open task" onPress={p.onOpen} a11y={`Open task: ${task.title}`} />
-        {topUp}
-      </>
-    )
-  ) : unpaid ? (
-    <ActionButton big label="Pay to start" onPress={p.onOpen} a11y={`Pay to start: ${task.title}`} />
-  ) : task.status === 'WORK_DONE' ? (
-    <ActionButton big label="Review the work" onPress={p.onOpen} a11y={`Review the work: ${task.title}`} />
-  ) : (
-    <ActionButton big kind="outline" label="Track work" onPress={p.onOpen} a11y={`Track work: ${task.title}`} />
   );
 
   return (

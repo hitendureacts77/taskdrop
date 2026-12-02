@@ -1,12 +1,13 @@
 /** A job pin placed on the screen, in pixels. */
 export type ScreenPin = { id: string; x: number; y: number };
 
-export type PinGroup = { x: number; y: number; ids: string[] };
+/** `x, y` is the average of the members; `ax, ay` is the first member's own point (the top offer when pins come sorted by amount). */
+export type PinGroup = { x: number; y: number; ax: number; ay: number; ids: string[] };
 
 /**
  * Joins pins that sit closer than `radius` pixels into one group, so a busy
  * street shows "3" instead of three price tags on top of each other. Greedy and
- * order-stable: each pin joins the nearest group within reach, and the group
+ * order-stable (a group also keeps its first pin's own point as `ax, ay`, so a stacked price stays on its task): each pin joins the nearest group within reach, and the group
  * stands at the average of its members.
  *
  * A group's average moves as pins join, so two groups could end up closer than
@@ -15,7 +16,7 @@ export type PinGroup = { x: number; y: number; ids: string[] };
  * at least `radius` apart. The first group keeps its place in the order.
  */
 export function groupPins(pins: ScreenPin[], radius: number): PinGroup[] {
-  const groups: { sx: number; sy: number; ids: string[] }[] = [];
+  const groups: { sx: number; sy: number; ax: number; ay: number; ids: string[] }[] = [];
   const dist = (q: { sx: number; sy: number; ids: string[] }, x: number, y: number) => Math.hypot(q.sx / q.ids.length - x, q.sy / q.ids.length - y);
   for (const p of pins) {
     let g: (typeof groups)[number] | undefined;
@@ -32,7 +33,7 @@ export function groupPins(pins: ScreenPin[], radius: number): PinGroup[] {
       g.sy += p.y;
       g.ids.push(p.id);
     } else {
-      groups.push({ sx: p.x, sy: p.y, ids: [p.id] });
+      groups.push({ sx: p.x, sy: p.y, ax: p.x, ay: p.y, ids: [p.id] });
     }
   }
   // Merge any two groups whose centres drifted within reach of each other.
@@ -53,7 +54,7 @@ export function groupPins(pins: ScreenPin[], radius: number): PinGroup[] {
       }
     }
   }
-  return groups.map((g) => ({ x: g.sx / g.ids.length, y: g.sy / g.ids.length, ids: g.ids }));
+  return groups.map((g) => ({ x: g.sx / g.ids.length, y: g.sy / g.ids.length, ax: g.ax, ay: g.ay, ids: g.ids }));
 }
 
 /** Ground metres per screen pixel at this latitude and zoom (256 px tiles). */

@@ -28,7 +28,8 @@ import { FadeIn, tx } from '../components/primitives';
 import { TaskDescription } from '../components/TaskDescription';
 import { AvatarPresence, PresenceLabel } from '../components/PresenceDot';
 import { useTheme } from '../providers/ThemeProvider';
-import { useNav } from '../providers/NavProvider';
+import { useFocusTick, useNav } from '../providers/NavProvider';
+import { MAX_INVITES, inviteButtonLabel, roundHeadline, togglePick } from '../lib/inviteText';
 import { useAuth } from '../providers/AuthProvider';
 import { noteOffersSeen } from '../lib/seenOffersStore';
 import { workersNear } from '../data/extras';
@@ -44,6 +45,10 @@ import {
   offerChangedMessage,
   listBidsForTask,
   lockBid,
+  getTaskInvites,
+  inviteHelpers,
+  type TaskInvites,
+  myTaskPeople,
   refundEscrow,
   WalletShortError,
   type Bid,
@@ -57,7 +62,7 @@ import { useLayout } from '../lib/layout';
 import { DateTimeSheet, formatDeadline } from '../components/DateTimeSheet';
 import { messageWithoutTiming, offerTimingLine } from '../lib/offerTiming';
 import { dueFor } from '../lib/taskBrief';
-import { openDatePassed } from '../lib/myTasksBoard';
+import { openDatePassed, ratedLabel } from '../lib/myTasksBoard';
 import { useFees } from '../lib/useFees';
 import { claimCheckoutWindow, dropCheckoutWindow, handOffCheckoutWindow, newAutoPayToken } from '../lib/checkoutWindow';
 import { offerChosenToast } from '../lib/payStep';
@@ -115,6 +120,10 @@ export function TaskManageScreen() {
   const justPosted = params.posted === true || params.posted === '1';
   const { userId } = useAuth();
   const [detail, setDetail] = useState<TaskDetail | null | undefined>(undefined);
+  // My own rating of this task once it is finished (one review per task, migration 284); null = not given yet.
+  const [myRating, setMyRating] = useState<number | null>(null);
+  // Read again when the page comes back into view, so "Rate the worker" turns into "You rated" after a review.
+  const focusTick = useFocusTick();
   useDocumentTitle(detail?.task.title);
   const [bids, setBids] = useState<(Bid & { profiles: Profile | null })[]>([]);
   // 'offers' in the address (My tasks, the new-offer alert) opens the Worker offers tab straight away.
@@ -135,19 +144,43 @@ export function TaskManageScreen() {
   const [quoteFilter, setQuoteFilter] = useState<QuoteFilter>('newest');
   const [selecting, setSelecting] = useState<{ bidId: string; name: string; priceMinor: number; dueAt?: string | null; newDate?: string } | null>(null);
   const [locking, setLocking] = useState(false);
+  // Plan B "Invite several" (task 292): tick up to 5 offers, pay once, the first to accept gets the task.
+  // Read again on coming back to this page (focusTick above), e.g. after paying in the browser.
+  const [inviteMode, setInviteMode] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [inviting, setInviting] = useState(false);
+  const [invites, setInvites] = useState<TaskInvites | null>(null);
+  useEffect(() => {
+    if (!taskId || !planB) return setInvites(null);
+    let live = true;
+    void getTaskInvites(taskId)
+      .then((r) => live && setInvites(r))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [taskId, planB, focusTick]);
   // Set when the wallet cannot cover the chosen offer: exactly what is missing.
   const [shortBy, setShortBy] = useState<{ minor: number; pick: { bidId: string; name: string; priceMinor: number; dueAt?: string | null } } | null>(null);
 
   const load = useCallback(async () => {
     if (!taskId) return setDetail(null);
     // Both or neither: an offers list that quietly failed would read as "no offers yet".
-    const [d, b] = await Promise.all([getTaskDetail(taskId), listBidsForTask(taskId)]);
+    const [d, b, mine] = await Promise.all([
+      getTaskDetail(taskId),
+      listBidsForTask(taskId),
+      // Only a nicety for the page: a failed read just keeps "Rate the worker" (the server refuses a repeat).
+      myTaskPeople([taskId]).catch(() => []),
+    ]);
     setDetail(d);
     setBids(b);
+    setMyRating(mine.find((x) => x.taskId === taskId)?.myReview?.rating ?? null);
     setLoadFailed(false);
     // These offers are now seen on this device: My tasks stops calling them new (lib/seenOffers).
     if (userId) void noteOffersSeen(userId, taskId, b.length);
-  }, [taskId, userId]);
+    // focusTick: read again on coming back to this page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taskId, userId, focusTick]);
 
   useEffect(() => {
     void load().catch((e) => {
@@ -279,7 +312,15 @@ export function TaskManageScreen() {
           : row.act === 'active'
             ? { label: 'Track the work', onPress: () => openRow(row, { go, flash, setOpenTask, startedOf }) }
             : row.act === 'review'
-              ? { label: 'Rate the worker', onPress: () => openRow(row, { go, flash, setOpenTask, startedOf }) }
+              ? {
+                  // Once rated, the button reads the review back (read-only); there is no second review.
+                  label: myRating != null ? ratedLabel(myRating) : 'Rate the worker',
+                  onPress: () => {
+                    const price = formatINR(escrow);
+                    setOpenTask({ title: task.title, price });
+                    go('review', { title: task.title, taskId: task.id, price });
+                  },
+                }
               : null;
 
   // Choosing an offer pays for it from the wallet in the same step. A wallet
@@ -322,6 +363,29 @@ export function TaskManageScreen() {
     }
   };
   const lockSelected = () => (selecting ? lockPick(selecting) : undefined);
+
+  // Invite the ticked offers; the poster pays on the Invites screen. The price sent is the one shown here.
+  const sendInvites = async () => {
+    if (inviting || picked.length === 0) return;
+    const picks = bids.filter((b) => picked.includes(b.id)).map((b) => ({ bidId: b.id, priceMinor: b.price_minor }));
+    setInviting(true);
+    try {
+      const out = await inviteHelpers(task.id, picks);
+      setInvites(out);
+      setInviteMode(false);
+      setPicked([]);
+      go('invites', { taskId: task.id, title: task.title });
+    } catch (e) {
+      if (isOfferChanged(e)) {
+        flash(offerChangedMessage(e));
+        await load().catch((err) => reportError(err, 'task-manage'));
+      } else {
+        flash(e instanceof Error ? e.message : 'Could not send the invites');
+      }
+    } finally {
+      setInviting(false);
+    }
+  };
 
   const visibleBids = bids
     .filter((b) => (quoteFilter === 'budget' ? b.price_minor <= task.benchmark_minor : true))
@@ -551,6 +615,32 @@ export function TaskManageScreen() {
       </View>
     </>
   );
+  // A small card linking to the invite round, when this task has one.
+  const invitesCard =
+    invites && invites.mine === 'poster' ? (
+      <Pressable
+        onPress={() => go('invites', { taskId: task.id, title: task.title })}
+        accessibilityRole="button"
+        style={({ pressed }) => ({
+          ...card,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+          backgroundColor: t.colors.accentSoft,
+          borderColor: t.colors.accentBorder,
+          transform: [{ scale: pressed ? 0.98 : 1 }],
+        })}
+      >
+        <Icon name="users" size={18} color={t.colors.accentDeep} />
+        <View style={{ flex: 1 }}>
+          <RNText style={tx('800', 14, t.colors.accentDeep)}>Invites</RNText>
+          <RNText style={tx('400', 12.5, t.colors.accentDeep, { marginTop: 2, lineHeight: 18 })}>
+            {roundHeadline(invites.status, invites.invites.find((i) => i.status === 'accepted')?.name)}
+          </RNText>
+        </View>
+        <Icon name="chevronRight" size={16} color={t.colors.accentDeep} />
+      </Pressable>
+    ) : null;
   const offers = (
     <>
       {worker ? (
@@ -593,6 +683,45 @@ export function TaskManageScreen() {
         </>
         ) : (
           <>
+            {invitesCard}
+            {planB && bids.length >= 2 && !(invites && invites.mine === 'poster' && (invites.status === 'awaiting_payment' || invites.status === 'authorized')) ? (
+              <View style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <Pressable
+                  onPress={() => {
+                    setInviteMode((v) => !v);
+                    setPicked([]);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: inviteMode }}
+                  style={({ pressed }) => ({
+                    paddingVertical: 9,
+                    paddingHorizontal: 15,
+                    borderRadius: 999,
+                    borderWidth: 1.5,
+                    borderColor: t.colors.accentBorder,
+                    backgroundColor: inviteMode ? t.colors.accentSoft : t.colors.surface,
+                    transform: [{ scale: pressed ? 0.96 : 1 }],
+                  })}
+                >
+                  <RNText style={tx('700', 13, t.colors.accentDeep)}>{inviteMode ? 'Done inviting' : 'Invite several'}</RNText>
+                </Pressable>
+                {inviteMode ? (
+                  <RNText style={tx('400', 12, t.colors.muted, { flex: 1, lineHeight: 17 })}>
+                    Tick up to {MAX_INVITES} offers. The first to accept gets the task.
+                  </RNText>
+                ) : null}
+              </View>
+            ) : null}
+            {inviteMode ? (
+              <View style={{ marginTop: 12 }}>
+                <PrimaryButton
+                  label={inviteButtonLabel(picked.length)}
+                  onPress={() => void sendInvites()}
+                  busy={inviting}
+                  disabled={picked.length === 0}
+                />
+              </View>
+            ) : null}
             <RNText style={tx('400', 12, t.colors.muted, { marginTop: 14, lineHeight: 17 })}>
               {bids.length === 1
                 ? 'One worker has sent an offer. Select it now, or wait for more.'
@@ -705,6 +834,31 @@ export function TaskManageScreen() {
                           Done in ~{Math.max(1, Math.round(b.time_limit_minutes / 60))} hr{Math.round(b.time_limit_minutes / 60) === 1 ? '' : 's'}
                         </RNText>
                       </View>
+                      {inviteMode ? (
+                        <Pressable
+                          onPress={() => setPicked((p) => togglePick(p, b.id))}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: picked.includes(b.id) }}
+                          accessibilityLabel={`Invite ${name}, offer of ${rupees(b.price_minor / 100)}`}
+                          style={({ pressed }) => ({
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 8,
+                            paddingVertical: 10,
+                            paddingHorizontal: 16,
+                            borderRadius: 999,
+                            borderWidth: 1.5,
+                            borderColor: picked.includes(b.id) ? t.colors.btn : t.colors.line,
+                            backgroundColor: picked.includes(b.id) ? t.colors.btn : t.colors.surface,
+                            transform: [{ scale: pressed ? 0.96 : 1 }],
+                          })}
+                        >
+                          {picked.includes(b.id) ? <Icon name="check" size={14} color={t.colors.onAccent} strokeWidth={2.4} /> : null}
+                          <RNText style={tx('800', 13, picked.includes(b.id) ? t.colors.onAccent : t.colors.ink)}>
+                            {picked.includes(b.id) ? 'Ticked' : 'Tick to invite'}
+                          </RNText>
+                        </Pressable>
+                      ) : (
                       <Pressable
                         onPress={() =>
                           setSelecting({
@@ -731,6 +885,7 @@ export function TaskManageScreen() {
                         <Icon name="check" size={14} color={t.colors.onAccent} strokeWidth={2.4} />
                         <RNText style={tx('800', 13, t.colors.onAccent)}>{timing?.kind === 'more' ? 'Choose with the new date' : 'Choose this offer'}</RNText>
                       </Pressable>
+                      )}
                     </View>
                   </View>
                 </FadeIn>
@@ -852,6 +1007,7 @@ export function TaskManageScreen() {
         {task.status === 'OPEN' ? (
           <MenuRow icon="share" label="Share this task" sub="Optional: send its link to a group or friend" onPress={() => { setMenu(false); shareTask(); }} />
         ) : null}
+        <MenuRow icon="help" label="Get help with this task" sub="Write to the TaskDrop team" onPress={() => { setMenu(false); go('contact', { taskId: task.id, taskTitle: task.title, topic: 'task' }); }} />
         <MenuRow icon="copy" label="Create similar" sub="Start a new post from this one" onPress={() => { setMenu(false); go('aiPost', { similar: task }); }} />
         {task.status === 'OPEN' ? (
           <MenuRow icon="trending" label="Promote this task" sub="Pay to show it to more people" onPress={() => { setMenu(false); go('promote', { taskId: task.id }); }} />

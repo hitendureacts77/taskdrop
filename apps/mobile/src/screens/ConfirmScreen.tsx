@@ -3,6 +3,7 @@ import { Pressable } from 'react-native';
 import { Screen, Text, Card, Row, Button, Divider, formatINR } from '../components/ui';
 import { TaskDescription } from '../components/TaskDescription';
 import { ReportProblemSheet } from '../components/ReportProblemSheet';
+import { HelpWithTask } from '../components/HelpWithTask';
 import { ActionBar, FormPage, FormSection } from '../components/FormPage';
 import { useLayout } from '../lib/layout';
 import { useTheme } from '../providers/ThemeProvider';
@@ -254,6 +255,7 @@ export function ConfirmScreen() {
         {confirmButton}
         {changesButton}
         {reportLink}
+        <HelpWithTask taskId={taskId} title={title} />
         {reportSheet}
       </Screen>
     );
@@ -265,7 +267,14 @@ export function ConfirmScreen() {
       <FormPage
         aside={rowsCard}
         actions={
-          <ActionBar hint={reportLink}>
+          <ActionBar
+            hint={
+              <>
+                {reportLink}
+                <HelpWithTask taskId={taskId} title={title} align="start" />
+              </>
+            }
+          >
             {changesButton}
             {confirmButton}
           </ActionBar>
