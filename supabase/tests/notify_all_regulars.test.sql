@@ -157,7 +157,9 @@ begin
   end if;
 
   -- A newer finished job brings a removed regular back.
-  perform pg_temp.finished_job(v_poster, v_gone, now());
+  -- Later than the removal: both run in this one transaction, where now() is the same moment (a real job finishes in
+  -- its own transaction, always after the removal).
+  perform pg_temp.finished_job(v_poster, v_gone, now() + interval '1 minute');
   if not exists (select 1 from private.regulars_of(v_poster, 50) r where r.worker_id = v_gone) then
     raise exception 'FAIL: a newer finished job should bring a removed regular back';
   end if;
