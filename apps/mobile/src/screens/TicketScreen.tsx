@@ -239,12 +239,12 @@ export function TicketScreen() {
 
   const header = ticket ? (
     <View>
-      <RNText accessibilityRole="header" style={tx('800', 18, t.colors.ink, { letterSpacing: -0.3 })} numberOfLines={2}>
-        {number ? `Ticket ${number}` : 'Your conversation'}
-      </RNText>
-      <RNText style={tx('400', 12, t.colors.muted, { marginTop: 4 })}>
-        {categoryLabel(ticket.category)} · {timeAgo(ticket.created_at)}
-      </RNText>
+      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+        <RNText style={tx('400', 12, t.colors.muted)}>
+          {categoryLabel(ticket.category)} · {timeAgo(ticket.created_at)}
+        </RNText>
+        {s ? <Badge label={s.label} tone={s.tone} /> : null}
+      </View>
       {task ? (
         <Pressable
           onPress={() => go('taskDetail', { taskId: task.id })}
@@ -268,7 +268,7 @@ export function TicketScreen() {
   return (
     <Screen padded={false}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <TopBar title={number ? `Ticket ${number}` : 'Your conversation'} onBack={back} right={s ? <Badge label={s.label} tone={s.tone} /> : undefined} />
+        <TopBar title={number ? `Ticket ${number}` : 'Your conversation'} onBack={back} />
         <KeyboardScrollView
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 16, ...(desktop ? { maxWidth: 760, width: '100%', alignSelf: 'center' } : null) }}
@@ -311,7 +311,7 @@ export function TicketScreen() {
                 <View style={{ marginTop: 16, alignItems: 'center' }}>
                   <PrimaryButton label="Reopen this ticket" tone="quiet" onPress={() => void reopen()} busy={busy} />
                   <RNText style={tx('400', 12, t.colors.muted, { marginTop: 8 })}>
-                    Still not sorted? You can reopen it for {left === 0 ? 'one more day' : `${left} more day${left === 1 ? '' : 's'}`}.
+                    Still not sorted? You can reopen it for {`${left} more day${left === 1 ? '' : 's'}`}.
                   </RNText>
                 </View>
               ) : (

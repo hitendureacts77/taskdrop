@@ -102,11 +102,11 @@ export function canReopen(t: Pick<SupportTicket, 'status' | 'resolved_at' | 'upd
   return at !== null && now - at <= REOPEN_DAYS * DAY_MS;
 }
 
-/** Whole days left to reopen, 0 when it is the last day; null when it cannot be reopened. */
+/** Days left to reopen, rounded up (14 right after resolving, 1 on the last day); null when it cannot be reopened. */
 export function reopenDaysLeft(t: Pick<SupportTicket, 'status' | 'resolved_at' | 'updated_at'>, now: number = Date.now()): number | null {
   const at = resolvedOn(t);
   if (at === null || !canReopen(t, now)) return null;
-  return Math.max(0, Math.floor((at + REOPEN_DAYS * DAY_MS - now) / DAY_MS));
+  return Math.max(1, Math.ceil((at + REOPEN_DAYS * DAY_MS - now) / DAY_MS));
 }
 
 /** The rating card shows for a resolved ticket that has not been rated yet; after rating it shows thanks. */

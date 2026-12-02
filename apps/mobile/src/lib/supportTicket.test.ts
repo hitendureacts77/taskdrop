@@ -24,6 +24,8 @@ test('reopen: only resolved tickets, for 14 days', () => {
   assert.equal(canReopen(t('resolved', REOPEN_DAYS * DAY), NOW), true);
   assert.equal(canReopen(t('resolved', REOPEN_DAYS * DAY + 1000), NOW), false);
   assert.equal(reopenDaysLeft(t('resolved', 10 * DAY), NOW), 4);
+  assert.equal(reopenDaysLeft(t('resolved', 1000), NOW), 14);
+  assert.equal(reopenDaysLeft(t('resolved', 13.5 * DAY), NOW), 1);
   assert.equal(reopenDaysLeft(t('resolved', 20 * DAY), NOW), null);
   // an older server has no resolved_at: the last update counts
   assert.equal(canReopen({ status: 'resolved', updated_at: iso(2 * DAY) } as never, NOW), true);

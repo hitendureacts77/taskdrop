@@ -134,7 +134,7 @@ export function HelpScreen() {
         actions={
           desktop ? (
             <>
-              <ActionBar hint={REPLY_PROMISE}>{contactButton}</ActionBar>
+              <ActionBar>{contactButton}</ActionBar>
               <FormSection title="Your conversations">{convos}</FormSection>
             </>
           ) : undefined
