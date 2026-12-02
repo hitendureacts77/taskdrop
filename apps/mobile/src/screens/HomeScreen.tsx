@@ -32,7 +32,7 @@ import { roughPlace } from '../lib/place';
 import { ListingCard } from '../components/ListingCard';
 import { Rail } from '../components/Rail';
 import { taskToFeedRow } from '../lib/openTask';
-import type { TaskWithPoster } from '../data/api';
+import type { Profile, TaskWithPoster } from '../data/api';
 import { primeSignedMedia, signedMediaUrls } from '../lib/media';
 import { recordPromoView, recordAdClick } from '../data/api';
 import { PromotedPill, promotedBorder } from '../components/PromotedPill';
@@ -92,6 +92,19 @@ export type FeedRow = {
   inPerson?: boolean;
   /** Smart search: why this result matched ("Same need: plumber, leak"); only on search results. */
   why?: string | null;
+  /**
+   * What the task is and who stands behind it, from the list that opened it, so the task page draws a worker's
+   * service right on its first frame (the poster's name, the rate, delivery, place) and never shows another
+   * listing's facts. The page still reads the task for the rest.
+   */
+  kind?: 'request' | 'service';
+  posterId?: string;
+  poster?: Profile | null;
+  /** A service's delivery time, in minutes. */
+  minutes?: number;
+  /** Where the task is (rounded for strangers by the database); null both when it is remote. */
+  lat?: number | null;
+  lng?: number | null;
 };
 
 // Must match the pillar names in CreateScreen.tsx exactly — this list and

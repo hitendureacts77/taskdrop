@@ -14,6 +14,13 @@ type LinkedTask = {
   description: string;
   loc_label: string | null;
   benchmark_minor: number;
+  /** What it is: a service opens as a worker's service on its first frame, not as a request. */
+  kind?: string | null;
+  category?: string | null;
+  poster_id?: string | null;
+  time_limit_minutes?: number | null;
+  loc_lat?: number | null;
+  loc_lng?: number | null;
 };
 
 export type TaskLinkTarget =
@@ -57,6 +64,12 @@ export function taskLinkTarget(task: LinkedTask | null | undefined, rough: (labe
         dur: null,
         body: task.description,
         by: null,
+        ...(task.category ? { category: task.category } : {}),
+        ...(task.kind ? { kind: task.kind === 'service' ? 'service' : 'request' } : {}),
+        ...(task.poster_id ? { posterId: task.poster_id } : {}),
+        ...(typeof task.time_limit_minutes === 'number' ? { minutes: task.time_limit_minutes } : {}),
+        ...(task.loc_lat !== undefined ? { lat: task.loc_lat } : {}),
+        ...(task.loc_lng !== undefined ? { lng: task.loc_lng } : {}),
       },
     },
   };
