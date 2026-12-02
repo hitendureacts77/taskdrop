@@ -295,13 +295,10 @@ function TaskDetailBody() {
     flag: string | null;
     /** The job's area name (never the street). */
     place: string | null;
-<<<<<<< HEAD
     /** A service's delivery time. */
     minutes: number | null;
-=======
     /** A counted price ("₹200/hr · 3 hrs"); null for a whole-task price. */
     unit: string | null;
->>>>>>> origin/redesigned-2.0
   } | null>(null);
   const [huntTask, setHuntTask] = useState<Task | null>(null);
 
@@ -345,11 +342,8 @@ function TaskDetailBody() {
             open: td.task.status === 'OPEN',
             flag: td.task.flag ?? null,
             place: roughPlace(td.task.loc_label),
-<<<<<<< HEAD
             minutes: td.task.time_limit_minutes ?? null,
-=======
             unit: unitLine(td.task),
->>>>>>> origin/redesigned-2.0
           });
         }
         if (verdictNow && td?.task.kind !== 'service') {
