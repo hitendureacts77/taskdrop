@@ -8,6 +8,9 @@ import { ASHA, answerConsent, closeStagingCard } from "./helpers";
 
 const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true });
 
+// The install banner on a wide screen has its own Close, drawn first: the walkthrough one is the last.
+const closeWalkthrough = (page: Page) => page.getByRole("button", { name: "Close", exact: true }).last().click();
+
 async function home(page: Page) {
   await page.goto("/");
   await expect(page.getByText("Wallet").first()).toBeVisible();
@@ -57,7 +60,7 @@ test("the account menu opens the walkthrough: five real Hire screens with the ma
   await expect(page.getByText("Step 6 of 6")).toBeVisible();
   await expect(page.getByRole("button", { name: "Find work", exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await closeWalkthrough(page);
   await expect(heading(page, "How TaskDrop works")).toHaveCount(0);
 });
 
@@ -70,15 +73,18 @@ test("Profile has How TaskDrop works, and the old practice tour is gone", async 
   await page.getByText("How TaskDrop works", { exact: true }).first().click();
   await expect(heading(page, "How TaskDrop works")).toBeVisible();
   await expect(page.getByRole("button", { name: "Skip", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await closeWalkthrough(page);
+  await expect(heading(page, "How TaskDrop works")).toHaveCount(0);
 });
 
-test("Help & support: one Get help form, links in a short list, rarely used pages under More", async ({ page }) => {
+test("Help & support: safety line, search and articles, Contact support, links in a short list, rarely used pages under More", async ({ page }) => {
   await home(page);
   await page.getByText("Profile", { exact: true }).first().click();
   await page.getByText("Help & support", { exact: true }).first().click();
-  await expect(page.getByText("Get help", { exact: true }).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Send message", exact: true })).toBeVisible();
+  await expect(page.getByText("How can we help?", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("In danger right now?", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Search help articles")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Contact support", exact: true })).toBeVisible();
   await expect(page.getByText("Terms of Service", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: /^More/ }).click();
   for (const name of ["Copyright and takedowns", "Security reports and contact", "Terms of Service", "Privacy Policy"]) {
@@ -109,7 +115,7 @@ test("signed in on a device that never saw it, the walkthrough opens once by its
   await staging.or(heading(page, "How TaskDrop works")).first().waitFor({ timeout: 30_000 });
   if (await staging.isVisible().catch(() => false)) await staging.click();
   await expect(heading(page, "How TaskDrop works")).toBeVisible({ timeout: 10_000 });
-  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await closeWalkthrough(page);
   await page.reload();
   await expect(page.getByText("Wallet").first()).toBeVisible();
   await page.waitForTimeout(3000);
@@ -121,8 +127,9 @@ test("the picture fits the screen whole, above the caption, and each step says w
   await page.getByLabel("Account menu").click();
   await page.getByText("How TaskDrop works", { exact: true }).click();
   await page.getByRole("button", { name: "Pause", exact: true }).click();
-  await page.getByRole("button", { name: "Next step", exact: true }).click();
+  // The map is the last of the five Hire screens (29 Nov 2026).
   const title = "See who is near you";
+  await page.getByRole("button", { name: `Step 5: ${title}` }).click();
   await expect(heading(page, title)).toBeVisible();
   await expect(page.getByText("See helpers and services around you at a glance.", { exact: true })).toBeVisible();
   const vp = page.viewportSize()!;
@@ -152,7 +159,7 @@ test.describe("a fresh signed-out browser (owner, 27 Nov: never on the sign-in p
     await staging.or(heading(page, "How TaskDrop works")).first().waitFor({ timeout: 30_000 });
     if (await staging.isVisible().catch(() => false)) await staging.click();
     await expect(heading(page, "How TaskDrop works")).toBeVisible({ timeout: 10_000 });
-    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await closeWalkthrough(page);
     await expect(heading(page, "How TaskDrop works")).toHaveCount(0);
 
     // A reload does not open it again.

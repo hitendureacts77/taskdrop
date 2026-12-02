@@ -117,6 +117,29 @@ test('an unknown variant is refused', () => {
   assert.match(p[0], /APP_VARIANT/);
 });
 
+// The EAS fingerprint and update jobs set no EAS_BUILD_PLATFORM; the build job sets "android". If the config
+// differs between them, no update ever matches an APK and every push builds a new one.
+test('the Android app config is the same in the fingerprint, build and update jobs', () => {
+  const saved = { ...process.env };
+  try {
+    for (const k of Object.keys(process.env)) if (/^(APP_VARIANT|EXPO_PUBLIC_|TASKDROP_|ALLOW_ANY_OTP|TEST_PHONES|EAS_BUILD_PLATFORM|GOOGLE_SERVICES_JSON)/.test(k)) delete process.env[k];
+    process.env.GOOGLE_SERVICES_JSON = '/somewhere/google-services.json';
+    const fingerprintJob = appConfig({ config: { ...appJson } });
+    process.env.EAS_BUILD_PLATFORM = 'android';
+    const buildJob = appConfig({ config: { ...appJson } });
+    assert.deepEqual(fingerprintJob, buildJob);
+    assert.ok(buildJob.plugins.includes('@react-native-firebase/app'));
+    process.env.EAS_BUILD_PLATFORM = 'ios';
+    assert.ok(!appConfig({ config: { ...appJson } }).plugins.includes('@react-native-firebase/app'));
+    delete process.env.EAS_BUILD_PLATFORM;
+    delete process.env.GOOGLE_SERVICES_JSON;
+    assert.ok(!appConfig({ config: { ...appJson } }).plugins.includes('@react-native-firebase/app'));
+  } finally {
+    for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
+    Object.assign(process.env, saved);
+  }
+});
+
 test('app.config.js throws on a mixed build and returns the variant otherwise', () => {
   const saved = { ...process.env };
   try {

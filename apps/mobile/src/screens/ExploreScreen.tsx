@@ -990,7 +990,7 @@ function FindWork({
   const open = (task: TaskWithPoster) => {
     // Opening a promoted post counts as "opened it" for whoever promoted it.
     if (promo?.badged.has(task.id)) void recordAdClick(task.id).catch(() => {});
-    setOpenTask({ title: task.title, price: '₹' + Math.round(task.benchmark_minor / 100) });
+    setOpenTask({ title: task.title, price: task.benchmark_minor > 0 ? '₹' + Math.round(task.benchmark_minor / 100) : 'Ask for a price' });
     go('taskDetail', { row: taskToFeedRow(task) });
   };
 

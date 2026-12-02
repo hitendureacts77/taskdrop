@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { HoldLine } from '../components/HoldLine';
 import { TaskPromotionResults } from '../components/PromotionResultsCard';
 import { View, Text as RNText, ScrollView, Pressable, Platform, RefreshControl } from 'react-native';
@@ -114,6 +115,7 @@ export function TaskManageScreen() {
   const justPosted = params.posted === true || params.posted === '1';
   const { userId } = useAuth();
   const [detail, setDetail] = useState<TaskDetail | null | undefined>(undefined);
+  useDocumentTitle(detail?.task.title);
   const [bids, setBids] = useState<(Bid & { profiles: Profile | null })[]>([]);
   // 'offers' in the address (My tasks, the new-offer alert) opens the Worker offers tab straight away.
   const [tab, setTab] = useState(params.tab === 'offers' ? 1 : 0);
@@ -399,23 +401,39 @@ export function TaskManageScreen() {
         </View>
         <RNText style={tx('500', 13, t.colors.text, { marginTop: 6, lineHeight: 19 })}>
           {task.loc_lat == null
-            ? 'This task is remote, so helpers anywhere can see it. Share it to bring offers in faster.'
+            ? 'This task is remote, so helpers anywhere can already see it.'
             : told
               ? toldLine(told, (roughPlace(task.loc_label) ?? '').split(',')[0] || null, task.category)
-              : 'Helpers nearby can see your task. We will tell you as soon as an offer comes in.'}
+              : 'Helpers nearby can already see your task.'}
         </RNText>
-        {justPosted ? (
-          <RNText style={tx('500', 13, t.colors.text, { marginTop: 6, lineHeight: 19 })}>
-            Share its link on WhatsApp, Instagram or anywhere to get offers faster.
-          </RNText>
-        ) : null}
-        <View style={{ flexDirection: 'row', marginTop: 12 }}>
-          <PrimaryButton
-            label={justPosted ? 'Share your task' : 'Share this task'}
-            tone={justPosted ? undefined : 'quiet'}
-            onPress={shareTask}
-          />
-        </View>
+        <RNText style={tx('500', 13, t.colors.text, { marginTop: 6, lineHeight: 19 })}>
+          You will get a notification as soon as an offer comes in. Nothing else to do.
+        </RNText>
+        <View style={{ height: 1, backgroundColor: t.colors.accentBorder, marginTop: 12, opacity: 0.6 }} />
+        <RNText style={tx('500', 12, t.colors.muted, { marginTop: 10, lineHeight: 18 })}>
+          Want more offers? You can also share it in a WhatsApp group or on Instagram. Totally optional.
+        </RNText>
+        <Pressable
+          onPress={shareTask}
+          accessibilityRole="button"
+          accessibilityLabel="Share this task, optional"
+          style={({ pressed }) => ({
+            alignSelf: 'flex-start',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            marginTop: 8,
+            minHeight: 36,
+            paddingHorizontal: 14,
+            borderRadius: 999,
+            borderWidth: 1.5,
+            borderColor: t.colors.accentBorder,
+            transform: [{ scale: pressed ? 0.97 : 1 }],
+          })}
+        >
+          <Icon name="share" size={14} color={t.colors.accentDeep} />
+          <RNText style={tx('700', 13, t.colors.accentDeep)}>Share this task</RNText>
+        </Pressable>
       </View>
     ) : null;
   const overview = (
@@ -832,8 +850,9 @@ export function TaskManageScreen() {
       />
       <BottomSheet visible={menu} onClose={() => setMenu(false)} title="Task options">
         {task.status === 'OPEN' ? (
-          <MenuRow icon="share" label="Share this task" sub="Post its link on WhatsApp, Instagram or anywhere" onPress={() => { setMenu(false); shareTask(); }} />
+          <MenuRow icon="share" label="Share this task" sub="Optional: send its link to a group or friend" onPress={() => { setMenu(false); shareTask(); }} />
         ) : null}
+        <MenuRow icon="help" label="Get help with this task" sub="Write to the TaskDrop team" onPress={() => { setMenu(false); go('contact', { taskId: task.id, taskTitle: task.title, topic: 'task' }); }} />
         <MenuRow icon="copy" label="Create similar" sub="Start a new post from this one" onPress={() => { setMenu(false); go('aiPost', { similar: task }); }} />
         {task.status === 'OPEN' ? (
           <MenuRow icon="trending" label="Promote this task" sub="Pay to show it to more people" onPress={() => { setMenu(false); go('promote', { taskId: task.id }); }} />

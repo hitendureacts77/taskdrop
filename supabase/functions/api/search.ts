@@ -8,8 +8,11 @@
  *   3. Meaning: a 384-number fingerprint of the search and of each post from Supabase's built-in gte-small model,
  *      which runs inside this Edge Function at no cost. If the model is slow or missing, search runs on 1 and 2.
  *
- * Everything here except embed() is pure and tested in Node/Deno (search.test.ts).
+ * Everything here except embed() and the two small caches (the model's fingerprints, and ranked ids) is pure and
+ * tested in Node/Deno (search.test.ts).
  */
+
+import { SmallCache, cacheKey } from "../_shared/smallCache.ts";
 
 /** One kind of work people ask for, how they say it, and the words posts about it use. */
 export type Concept = {
@@ -393,19 +396,23 @@ function aiSession(): AiSession | null {
   return session;
 }
 
-const cache = new Map<string, number[]>();
-const CACHE_MAX = 300;
+/** Fingerprints of searched words, kept 10 minutes in this instance (F9). Keys are hashes of the words. */
+const vectors = new SmallCache<number[]>(300, 10 * 60 * 1000);
 
-/** A fingerprint of `text`, or null when the model is missing, fails, or takes longer than `ms`. */
-export async function embed(text: string, ms = 1500): Promise<number[] | null> {
-  const key = text.slice(0, 500);
-  if (!key) return null;
-  const hit = cache.get(key);
+/**
+ * A fingerprint of `text`, or null when the model is missing, fails, or takes longer than `ms`. `keep: false` is
+ * for a post's text: it is made once, so it does not take a place from the searched words.
+ */
+export async function embed(text: string, ms = 1500, keep = true): Promise<number[] | null> {
+  const input = text.slice(0, 500);
+  if (!input) return null;
+  const key = await cacheKey([input]);
+  const hit = vectors.get(key);
   if (hit) return hit;
-  const run = override ? override(key) : (async () => {
+  const run = override ? override(input) : (async () => {
     const s = aiSession();
     if (!s) return null;
-    const out = await s.run(key, { mean_pool: true, normalize: true });
+    const out = await s.run(input, { mean_pool: true, normalize: true });
     return Array.isArray(out) && out.length === 384 ? (out as number[]) : null;
   })();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -414,10 +421,7 @@ export async function embed(text: string, ms = 1500): Promise<number[] | null> {
   });
   try {
     const v = await Promise.race([run.catch(() => null), late]);
-    if (v) {
-      if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
-      cache.set(key, v);
-    }
+    if (v && keep) vectors.set(key, v);
     return v;
   } finally {
     clearTimeout(timer);
@@ -451,13 +455,43 @@ type RpcDb = {
   from(table: string): unknown;
 };
 
+type RankedIds = { id: string; score: number }[];
+
+/** How long a search's ranked ids are reused: a new post shows in a repeated search at most this much later. */
+export const RESULTS_KEEP_MS = 30_000;
+let results: SmallCache<RankedIds> | null = null;
+
+/** The api turns the reuse of ranked ids on (F9); off in tests unless one asks for it. Calling again empties it. */
+export function setResultCache(on: boolean, now?: () => number) {
+  results = on ? new SmallCache<RankedIds>(200, RESULTS_KEEP_MS, now) : null;
+}
+
+/**
+ * Everything search_posts' answer depends on, as one hash. The searcher is part of it (the database leaves out their
+ * own and blocked people's posts), so one person's answer is never another's; guests share one.
+ */
+const resultKey = (u: Understanding, a: RankArgs) =>
+  cacheKey([
+    a.viewer ?? null, a.kind, u.words, u.expanded, u.corrected ?? u.query, u.embedText,
+    a.pillar ?? null, a.minMinor ?? null, a.maxMinor ?? null,
+    a.box?.minLat ?? null, a.box?.maxLat ?? null, a.box?.minLng ?? null, a.box?.maxLng ?? null, a.limit,
+  ]);
+
 /**
  * Ranked ids for a search, best first, with the understanding behind them. Null when the database does not have
  * search_posts yet (migration 223 not applied): the caller then searches the old way.
+ *
+ * Only ids and scores are reused (setResultCache): callers always read the posts again under their own rights, so a
+ * closed, hidden or blocked post never comes back from here. Empty answers, and answers made without a fingerprint
+ * (the model was slow), are asked again.
  */
 export async function rankedSearch(db: RpcDb, a: RankArgs): Promise<{ ids: { id: string; score: number }[]; u: Understanding } | null> {
   await refreshCatalogSynonyms();
   const u = understand(a.text, { drop: a.drop, exact: a.exact });
+  const cache = results;
+  const key = cache ? await resultKey(u, a) : "";
+  const kept = cache?.get(key);
+  if (kept) return { ids: kept.slice(), u };
   const vector = await embed(u.embedText);
   const res = await db.rpc("search_posts", {
     p_kind: a.kind,
@@ -478,7 +512,9 @@ export async function rankedSearch(db: RpcDb, a: RankArgs): Promise<{ ids: { id:
   if (res.error?.code === "PGRST202" || res.error?.code === "42883") return null;
   if (res.error) throw new Error(res.error.message ?? "search failed");
   const list = (Array.isArray(res.data) ? res.data : []) as { id: string; score: number }[];
-  return { ids: list.filter((r) => typeof r?.id === "string").map((r) => ({ id: r.id, score: Number(r.score) || 0 })), u };
+  const ids = list.filter((r) => typeof r?.id === "string").map((r) => ({ id: r.id, score: Number(r.score) || 0 }));
+  if (vector && ids.length) cache?.set(key, ids.slice());
+  return { ids, u };
 }
 
 /**
@@ -490,7 +526,7 @@ export async function fillEmbeddings(admin: RpcDb, n = 4): Promise<number> {
   if (res.error) return 0;
   let made = 0;
   for (const p of (res.data ?? []) as { id: string; title: string; category: string | null; description: string | null; source_hash: string }[]) {
-    const v = await embed(postText(p), 5000);
+    const v = await embed(postText(p), 5000, false);
     if (!v) break;
     // deno-lint-ignore no-explicit-any -- the query builder's type is wider than this one write needs.
     const up = await (admin.from("task_embeddings") as any).upsert({ task_id: p.id, embedding: vectorText(v), source_hash: p.source_hash, made_at: new Date().toISOString() });

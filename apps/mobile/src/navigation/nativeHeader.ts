@@ -23,6 +23,8 @@ export const NATIVE_HEADER_SCREENS: readonly ScreenName[] = [
   'ideas',
   'ideaDetail',
   'ticket',
+  'contact',
+  'helpArticle',
   'inbox',
   'listing',
   'myQuotes',

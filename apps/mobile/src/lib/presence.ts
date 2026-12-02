@@ -35,6 +35,18 @@ export function peopleCounts(list: readonly { last_seen_at?: string | null }[], 
 }
 
 /**
+ * The same words cut short for a phone, so the pill stays on the location row (full app review J4): "4 online",
+ * "12 nearby", "3 done today", "Live". Words it does not know are left as they are.
+ */
+export function shortLiveText(full: string): string {
+  return full
+    .replace(/^(\d+\+?) (?:workers? online|helpers? active) now$/, '$1 online')
+    .replace(/^(\d+\+?) workers? near you$/, '$1 nearby')
+    .replace(/^(\d+) done near you today$/, '$1 done today')
+    .replace(/^Live near you$/, 'Live');
+}
+
+/**
  * The live pill's words, one number (owner, 28 Nov): "3 workers online now", or "12 workers near you" when nobody is
  * online, so the pill never shows a 0. Null until the read is back, or with nobody near.
  */

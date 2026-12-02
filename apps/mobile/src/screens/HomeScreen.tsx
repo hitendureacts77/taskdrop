@@ -47,6 +47,7 @@ import { useLayout } from '../lib/layout';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
 import { HeaderSearch } from '../components/HomeDesktop';
 import { NowBadge } from '../components/NowParts';
+import { ASK_FOR_PRICE } from '../lib/serviceWords';
 
 /**
  * Home feed — pixel parity with docs/design/_design_markup.html lines 35-139
@@ -98,6 +99,9 @@ export type FeedRow = {
 // 'procurement' / 'local_intel' pillar enum CreateScreen names "Services",
 // "Products", "Local Intel". Keep the three in sync.
 const FILTER_LABELS = ['Services', 'Products', 'Local Intel'];
+
+/** A card's price; a helper's service may have none (owner, 1 Dec 2026), and then never reads ₹0. */
+const priceWords = (minor: number) => (minor > 0 ? formatINR(minor) : ASK_FOR_PRICE);
 
 
 // Live Supabase rows (id,title,pillar,benchmark_minor,flag,loc_label) don't carry
@@ -362,9 +366,9 @@ const FeedCard = memo(function FeedCard({
           {/* The price never breaks inside the number (₹1,55 / 0 on narrow desktop cards, task 1.19 D check); when the
               card is too narrow the buttons move to their own line instead (the row wraps). */}
           {/* ~11.5 px a character at 19 px bold: the column never gets narrower than its price. */}
-          <View style={{ flex: 1, minWidth: Math.ceil(formatINR(row.amountMinor).length * 11.5) }}>
+          <View style={{ flex: 1, minWidth: Math.ceil(priceWords(row.amountMinor).length * 11.5) }}>
             <RNText style={tx('400', 10, t.colors.muted, { letterSpacing: 1.4 })}>{priceLabel}</RNText>
-            <RNText style={tx('800', 19, t.colors.accentDeep, { marginTop: 3 })} numberOfLines={1}>{formatINR(row.amountMinor)}</RNText>
+            <RNText style={tx('800', 19, t.colors.accentDeep, { marginTop: 3 })} numberOfLines={1}>{priceWords(row.amountMinor)}</RNText>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginLeft: 'auto' }}>
           {single ? null : (
@@ -672,7 +676,7 @@ export function HomeScreen() {
     if (row.sponsored) void recordAdClick(row.id).catch(() => {});
     setOpenTask({
       title: row.title,
-      price: formatINR(row.amountMinor),
+      price: priceWords(row.amountMinor),
       who: row.who,
     });
     go('taskDetail', { row });
@@ -966,7 +970,7 @@ export function HomeScreen() {
                     <Pressy
                       onPress={() => openRow(row)}
                       scaleTo={0.985}
-                      label={`${row.title}, ${formatINR(row.amountMinor)}`}
+                      label={`${row.title}, ${priceWords(row.amountMinor)}`}
                       style={{
                         ...cardSurface(t, 18),
                         // An emergency task: the red card, white text.
@@ -1004,7 +1008,7 @@ export function HomeScreen() {
                           {row.title}
                         </RNText>
                         <RNText style={tx('800', 16, t.colors.onNow)}>
-                          {formatINR(row.amountMinor)}
+                          {priceWords(row.amountMinor)}
                         </RNText>
                       </View>
                       <RNText style={tx('600', 12, t.colors.onNowSoft, { marginTop: 6 })}>{takeHomeOf(row)}</RNText>

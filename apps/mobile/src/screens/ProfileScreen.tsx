@@ -443,6 +443,7 @@ export function ProfileScreen() {
     <Pressable
       key={r.label}
       onPress={() => (r.act ? r.act() : go(r.go, r.params))}
+      accessibilityRole="button"
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',

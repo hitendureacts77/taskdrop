@@ -19,6 +19,7 @@ import { forgetEverything } from '../lib/freshness';
 import { forgetPushRegistration } from '../lib/push';
 import { forgetPlacesOnDevice } from '../lib/recentPlaces';
 import { callApi } from '../lib/gateway';
+import { signOutScope, type SignOutOptions } from '../lib/signOutScope';
 
 /**
  * Real Supabase auth: phone OTP via the phone-auth Edge Function, or Google
@@ -73,7 +74,8 @@ type AuthCtx = {
   /** A one-off message for the person, e.g. "account already exists". */
   notice: string | null;
   clearNotice: () => void;
-  signOut: () => Promise<void>;
+  /** Signs out this device only; `{ everywhere: true }` ends the account's sessions on every device. */
+  signOut: (opts?: SignOutOptions) => Promise<void>;
   /**
    * Guest mode (D15): no session, and this device chose "Continue as guest". The app then opens on
    * Home with every tab; anything that needs an account opens the "Make your account" pop-up.
@@ -602,7 +604,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (error) throw apiError(error);
   }, []);
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (opts?: SignOutOptions) => {
     // Emptied now, and again when the sign-out is heard (lib/gateway.ts): nothing is kept for the next person.
     forgetEverything();
     // A half-made post stays with its account: the next person on this device never sees it.
@@ -620,7 +622,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       reportError(e, 'signout-push-token');
     }
-    await supabase.auth.signOut();
+    // Always say which sessions end: supabase-js ends every device's session when no scope is given.
+    await supabase.auth.signOut({ scope: signOutScope(opts) });
   }, []);
 
   const continueAsGuest = useCallback(() => {

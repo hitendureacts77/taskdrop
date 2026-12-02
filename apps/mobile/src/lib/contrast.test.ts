@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { contrastRatio, over } from './contrast.ts';
@@ -80,4 +80,26 @@ test('Emergency button: red fill, deep red text and light text on red pass in bo
     atLeast(p.nowDeep, p.nowSoft, `${name} deep red on its soft tint`);
   }
   atLeast(light.nowDeep, WHITE, 'deep red on the white EMERGENCY badge');
+});
+
+test('D9: the safe jade, coral and gold are readable as small text, and screens use them', () => {
+  for (const p of [light, dark]) {
+    const name = p === light ? 'light' : 'dark';
+    for (const bg of [p.surface, p.bg]) {
+      atLeast(p.accentDeep, bg, `${name} jade text`);
+      atLeast(p.signalDeep, bg, `${name} coral text`);
+      atLeast(p.goldInk, bg, `${name} gold text`);
+      atLeast(p.blueDeep, p.surface, `${name} blue text`);
+    }
+  }
+  // The fill tokens fail as text (jade on the light page is 3.66:1): no text style may take them. The wordmark's dot is a logo.
+  const src = resolve(here, '..');
+  const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.tsx'));
+  const bad = files.flatMap((f) =>
+    readFileSync(resolve(src, f), 'utf8')
+      .split('\n')
+      .filter((line) => /\btx\([^()]*t\.colors\.(accent|signal|gold)\b/.test(line) && !line.includes('>.</RNText>'))
+      .map((line) => `${f}: ${line.trim()}`),
+  );
+  assert.deepEqual(bad, []);
 });

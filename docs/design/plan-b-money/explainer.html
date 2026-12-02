@@ -1,0 +1,889 @@
+<title>Plan B Money Flow</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column (max 1040px); each section = heading, one-line lead, then a working figure.
+   Colours follow TaskDrop: jade = paying and protected money, royal blue = earning, coral = warnings. */
+:root {
+  --bg: #F5F8F7;
+  --surface: #FFFFFF;
+  --sunk: #EDF2F0;
+  --ink: #12201C;
+  --muted: #5A6B66;
+  --line: #D3DDD9;
+  --jade: #0E8F72;
+  --jade-deep: #0A6F58;
+  --jade-soft: #DFF2EC;
+  --blue: #2F5BEA;
+  --blue-soft: #E5EBFD;
+  --coral: #D7653B;
+  --coral-soft: #FBE9E1;
+  --gold: #B9842F;
+  --gold-soft: #F8EEDC;
+  --jade-text: #0A6F58;
+  --font: "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0C1412; --surface: #13201C; --sunk: #0F1A17; --ink: #E6EFEC; --muted: #93A69F; --line: #2A3A35;
+    --jade: #2DB894; --jade-deep: #1E9E7D; --jade-soft: #123A30; --blue: #7393FF; --blue-soft: #1A2552;
+    --coral: #F08A63; --coral-soft: #3A2118; --gold: #E5B66C; --gold-soft: #33280F; --jade-text: #2DB894; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0C1412; --surface: #13201C; --sunk: #0F1A17; --ink: #E6EFEC; --muted: #93A69F; --line: #2A3A35;
+  --jade: #2DB894; --jade-deep: #1E9E7D; --jade-soft: #123A30; --blue: #7393FF; --blue-soft: #1A2552;
+  --coral: #F08A63; --coral-soft: #3A2118; --gold: #E5B66C; --gold-soft: #33280F; --jade-text: #2DB894; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 16px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px;
+}
+.wrap { max-width: 1040px; margin: 0 auto; }
+h1, h2, h3 { line-height: 1.2; text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 800; }
+h2 { font-size: clamp(1.4rem, 3vw, 1.8rem); font-weight: 800; }
+h3 { font-size: 1.05rem; font-weight: 700; }
+p { margin: 0; }
+code, .mono { font-family: var(--mono); font-size: 0.86em; }
+code { background: var(--sunk); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; white-space: nowrap; }
+a { color: var(--jade-text); }
+.num { font-variant-numeric: tabular-nums; }
+.eyebrow { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 6px; }
+
+/* Hero */
+.hero { padding-block: 48px 28px; display: grid; gap: 18px; }
+.hero .lead { font-size: 1.15rem; max-width: 62ch; color: var(--ink); }
+.hero .lead b { color: var(--jade-text); }
+.drop { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.05rem; }
+.drop svg { width: 22px; height: 22px; }
+.status { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 8px; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: grid; gap: 4px; min-width: 0; }
+.stat b { font-size: 1rem; }
+.stat small { color: var(--muted); font-size: 0.85rem; line-height: 1.45; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 0.72rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; width: fit-content; text-transform: uppercase; letter-spacing: 0.05em; }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.p-jade { background: var(--jade-soft); color: var(--jade-text); }
+.p-blue { background: var(--blue-soft); color: var(--blue); }
+.p-coral { background: var(--coral-soft); color: var(--coral); }
+.p-gold { background: var(--gold-soft); color: var(--gold); }
+.toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.toc a { text-decoration: none; font-size: 0.85rem; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; background: var(--surface); }
+.toc a:hover { color: var(--ink); border-color: var(--jade); }
+
+/* Sections */
+section { padding-block: 40px 8px; display: grid; gap: 16px; scroll-margin-top: 16px; }
+section > header { display: grid; gap: 6px; max-width: 70ch; }
+section > header p { color: var(--muted); }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 20px; min-width: 0; }
+.scroll-x { overflow-x: auto; }
+figure { margin: 0; display: grid; gap: 10px; }
+figcaption { color: var(--muted); font-size: 0.88rem; max-width: 75ch; }
+svg.diagram { display: block; width: 100%; height: auto; }
+
+/* Money journey player */
+.player { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; }
+@media (max-width: 820px) { .player { grid-template-columns: 1fr; } }
+.scenarios { display: flex; flex-wrap: wrap; gap: 8px; }
+.scn { font: inherit; font-size: 0.85rem; font-weight: 600; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+.scn:hover { border-color: var(--jade); }
+.scn[aria-pressed="true"] { background: var(--jade-deep); border-color: var(--jade-deep); color: #fff; }
+.controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.btn { font: inherit; font-size: 0.85rem; font-weight: 700; border-radius: 10px; padding: 7px 14px; cursor: pointer; border: 1px solid var(--line); background: var(--sunk); color: var(--ink); }
+.btn.primary { background: var(--jade-deep); color: #fff; border-color: var(--jade-deep); }
+.btn:hover { filter: brightness(1.05); }
+.statebox { display: flex; align-items: center; gap: 8px; margin-left: auto; font-size: 0.8rem; color: var(--muted); }
+.statebox code { font-size: 0.8rem; color: var(--ink); }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; counter-reset: s; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid transparent; transition: background .3s, border-color .3s, opacity .3s; opacity: .62; }
+.steps li::before { content: counter(s); width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 0.75rem; font-weight: 800; background: var(--sunk); border: 1px solid var(--line); color: var(--muted); }
+.steps li.done { opacity: .85; }
+.steps li.done::before { background: var(--jade-soft); color: var(--jade-deep); border-color: transparent; }
+.steps li.on { opacity: 1; background: var(--jade-soft); border-color: var(--jade); }
+.steps li.on::before { background: var(--jade-deep); color: #fff; border-color: transparent; }
+.steps b { display: block; font-size: 0.95rem; }
+.steps span { font-size: 0.86rem; color: var(--muted); line-height: 1.5; }
+.steps li.on span { color: var(--ink); }
+.coin circle { stroke-width: 2; }
+.coin text { font-family: var(--font); font-weight: 800; text-anchor: middle; }
+.coin .amt { font-size: 13px; fill: var(--ink); }
+.coin.c-jade circle { fill: var(--jade); stroke: var(--jade-deep); }
+.coin.c-blue circle { fill: var(--blue); stroke: var(--blue); }
+.coin.c-ink circle { fill: var(--muted); stroke: var(--muted); }
+.coin .sym { fill: #fff; font-size: 14px; }
+.vault-amt { font-family: var(--font); font-weight: 800; font-size: 20px; fill: var(--jade-text); font-variant-numeric: tabular-nums; }
+.vault-ring { transition: stroke .4s, stroke-width .4s; }
+.vault.pulse .vault-ring { stroke: var(--jade); stroke-width: 3; }
+
+/* SVG shared */
+.diagram text { font-family: var(--font); fill: var(--ink); }
+.diagram .t-title { font-size: 14px; font-weight: 700; }
+.diagram .t-sub { font-size: 11.5px; fill: var(--muted); }
+.diagram .t-lab { font-size: 11px; fill: var(--muted); font-weight: 500; }
+.diagram .t-mono { font-family: var(--mono); font-size: 11px; fill: var(--ink); }
+.box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+.box-jade { fill: var(--jade-soft); stroke: var(--jade); stroke-width: 1.5; }
+.box-blue { fill: var(--blue-soft); stroke: var(--blue); stroke-width: 1.5; }
+.box-coral { fill: var(--coral-soft); stroke: var(--coral); stroke-width: 1.5; }
+.box-sunk { fill: var(--sunk); stroke: var(--line); stroke-width: 1.5; }
+.edge { fill: none; stroke: var(--muted); stroke-width: 1.5; opacity: .55; }
+.edge.coral { stroke: var(--coral); opacity: .9; stroke-dasharray: 5 4; }
+.flow { fill: none; stroke: var(--jade); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 2 12; animation: flow 1.4s linear infinite; pointer-events: none; }
+@keyframes flow { to { stroke-dashoffset: -28; } }
+
+/* Architecture */
+.arch { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.arch .node { cursor: pointer; }
+.arch .node rect { transition: stroke-width .2s, filter .2s; }
+.arch .node:hover rect:first-child, .arch .node.sel rect:first-child { stroke-width: 3; }
+.arch .node:focus { outline: none; }
+.arch .node:focus-visible rect:first-child { stroke: var(--blue); stroke-width: 3; }
+.detail { display: grid; gap: 6px; padding: 14px 16px; border-radius: 14px; background: var(--sunk); border: 1px solid var(--line); min-height: 96px; }
+.detail p { font-size: 0.92rem; }
+.arch-min { min-width: 760px; }
+
+/* State machine */
+.sm .st rect { transition: fill .35s, stroke .35s, stroke-width .35s; }
+.sm .st.lit rect { fill: var(--jade); stroke: var(--jade-deep); stroke-width: 2.5; }
+.sm .st.lit text { fill: #fff; }
+.sm-min { min-width: 720px; }
+
+/* Calculator */
+.calc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 20px; }
+@media (max-width: 820px) { .calc { grid-template-columns: 1fr; } }
+.field { display: grid; gap: 8px; }
+.field label { font-weight: 700; font-size: 0.9rem; }
+.field-row { display: flex; gap: 12px; align-items: center; }
+input[type=range] { flex: 1; accent-color: var(--jade); min-width: 0; }
+input[type=number] { width: 120px; font: inherit; font-weight: 700; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-variant-numeric: tabular-nums; }
+.bigline { display: grid; gap: 10px; }
+.kv { display: flex; justify-content: space-between; gap: 12px; font-size: 0.95rem; padding-block: 6px; border-bottom: 1px dashed var(--line); }
+.kv:last-child { border-bottom: 0; }
+.kv span:last-child { font-weight: 800; font-variant-numeric: tabular-nums; }
+.kv small { color: var(--muted); display: block; font-size: 0.78rem; }
+.bar { display: flex; height: 38px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+.bar span { display: grid; place-items: center; font-size: 0.75rem; font-weight: 800; color: #fff; transition: flex-basis .6s cubic-bezier(.2,.8,.2,1); white-space: nowrap; overflow: hidden; }
+.bar .w { background: var(--blue); }
+.bar .c { background: var(--jade-deep); }
+.bar .f { background: var(--jade); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.8rem; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
+td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
+td.w { color: var(--blue); font-weight: 700; }
+td.p { color: var(--jade-text); font-weight: 700; }
+
+/* Compare */
+.compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 760px) { .compare { grid-template-columns: 1fr; } }
+.compare .panel { display: grid; gap: 12px; }
+.compare ul { margin: 0; padding-left: 18px; font-size: 0.92rem; display: grid; gap: 4px; }
+
+/* Cards (safety, decisions) */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.card p { font-size: 0.92rem; color: var(--muted); }
+.card .tag { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); }
+
+/* Timeline */
+.tl { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; position: relative; }
+.tl li { display: grid; grid-template-columns: 92px 22px 1fr; gap: 12px; padding-bottom: 18px; }
+.tl .d { font-weight: 800; font-size: 0.85rem; text-align: right; font-variant-numeric: tabular-nums; padding-top: 1px; }
+.tl .dot { position: relative; display: flex; justify-content: center; }
+.tl .dot::before { content: ""; position: absolute; top: 18px; bottom: -18px; width: 2px; background: var(--line); }
+.tl li:last-child .dot::before { display: none; }
+.tl .dot i { width: 14px; height: 14px; border-radius: 50%; background: var(--surface); border: 3px solid var(--jade); margin-top: 4px; z-index: 1; }
+.tl li.now .dot i { background: var(--jade); box-shadow: 0 0 0 0 var(--jade); animation: ping 2s infinite; }
+@keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(14,143,114,.45); } 100% { box-shadow: 0 0 0 12px rgba(14,143,114,0); } }
+.tl .x b { display: block; font-size: 0.95rem; }
+.tl .x span { font-size: 0.88rem; color: var(--muted); }
+@media (max-width: 520px) { .tl li { grid-template-columns: 64px 18px 1fr; gap: 8px; } }
+
+/* Staging numbers */
+.nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.n { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 2px; }
+.n b { font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.n small { color: var(--muted); font-size: 0.8rem; }
+.stack { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: var(--sunk); }
+.stack span { height: 100%; }
+
+/* Waits */
+.waits { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.waits li { display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: start; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.waits .k { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; font-weight: 800; background: var(--coral-soft); color: var(--coral); }
+.waits li.ok .k { background: var(--jade-soft); color: var(--jade-deep); }
+.waits b { display: block; }
+.waits span { font-size: 0.9rem; color: var(--muted); }
+
+.files td:first-child { white-space: nowrap; }
+footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.85rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .flow { animation: none; stroke-dasharray: none; opacity: .5; }
+  .tl li.now .dot i { animation: none; }
+  .bar span, .steps li, .sm .st rect { transition: none; }
+}
+</style>
+
+<div class="wrap">
+
+<header class="hero">
+  <span class="drop">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c3.6 4.3 7 8.3 7 12a7 7 0 0 1-14 0c0-3.7 3.4-7.7 7-12z" fill="var(--jade)"/><path d="M8.7 14.6l2.2 2.2 4.4-4.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    taskdrop<span style="color:var(--jade)">.</span>
+  </span>
+  <span class="eyebrow">How money moves · task 2.21 · as of 2 Dec 2026</span>
+  <h1>Plan B money flow</h1>
+  <p class="lead">Each task is paid for on its own. <b>Razorpay holds the money</b> until the poster approves, then pays the worker straight to their bank or UPI. TaskDrop never holds anyone's balance, so it does not run a wallet that would need an RBI licence.</p>
+  <div class="status">
+    <div class="stat"><span class="pill p-jade">Locked</span><b>Decided 18 Nov</b><small>Decision 29. Replaces the Plan A wallet.</small></div>
+    <div class="stat"><span class="pill p-blue">Provider</span><b>Razorpay Route only</b><small>Decision 3, 19 Nov. Cashfree is out.</small></div>
+    <div class="stat"><span class="pill p-jade">Staging</span><b>Running Plan B now</b><small><code>money_flow = plan_b</code>, fake provider (<code>simulated</code>).</small></div>
+    <div class="stat"><span class="pill p-coral">Real money</span><b>Waits on 3 things</b><small>Razorpay's written yes, the lawyer's yes, Route test keys.</small></div>
+  </div>
+  <nav class="toc" aria-label="Sections">
+    <a href="#journey">Watch the money</a><a href="#calc">The sums</a><a href="#compare">Plan A vs B</a><a href="#arch">Architecture</a><a href="#states">Hold states</a><a href="#safety">Safety rules</a><a href="#decisions">Decisions</a><a href="#timeline">Timeline</a><a href="#today">Staging today</a><a href="#waits">What waits</a><a href="#code">Where in the code</a>
+  </nav>
+</header>
+
+<!-- 1. Journey player -->
+<section id="journey">
+  <header>
+    <span class="eyebrow">1 · Watch the money</span>
+    <h2>Where the rupees go, case by case</h2>
+    <p>Pick a case. Each coin is real money moving between the poster, Razorpay's hold and the worker. The amounts follow the offer you set in the sums section (₹1,000 to start).</p>
+  </header>
+  <div class="panel" style="display:grid;gap:14px">
+    <div class="scenarios" role="group" aria-label="Cases">
+      <button class="scn" data-s="approve" aria-pressed="true">Work approved</button>
+      <button class="scn" data-s="early" aria-pressed="false">Cancel before start</button>
+      <button class="scn" data-s="late" aria-pressed="false">Cancel after start</button>
+      <button class="scn" data-s="walk" aria-pressed="false">Worker walks away</button>
+      <button class="scn" data-s="split" aria-pressed="false">Dispute, staff split</button>
+      <button class="scn" data-s="unpaid" aria-pressed="false">Never paid</button>
+    </div>
+    <div class="player">
+      <figure>
+        <svg class="diagram" id="jsvg" viewBox="0 0 760 300" role="img" aria-label="Money moves from the poster to Razorpay's hold, then out to the worker, back to the poster, or to TaskDrop's share.">
+          <path id="pPH" class="edge" d="M150 112 L318 112"/>
+          <path id="pHP" class="edge" d="M318 140 C 270 186, 200 186, 150 140"/>
+          <path id="pHW" class="edge" d="M442 120 L610 120"/>
+          <path id="pHT" class="edge" d="M380 172 L380 228"/>
+          <text class="t-lab" x="234" y="102" text-anchor="middle">pays</text>
+          <text class="t-lab" x="234" y="196" text-anchor="middle">refund to card / UPI</text>
+          <text class="t-lab" x="526" y="110" text-anchor="middle">release</text>
+          <text class="t-lab" x="390" y="204">TaskDrop's cut</text>
+
+          <g>
+            <rect x="30" y="76" width="120" height="88" rx="16" class="box-jade"/>
+            <text class="t-title" x="90" y="112" text-anchor="middle">Poster</text>
+            <text class="t-sub" x="90" y="132" text-anchor="middle">hires and pays</text>
+          </g>
+          <g class="vault" id="vault">
+            <rect class="vault-ring box-sunk" x="318" y="60" width="124" height="112" rx="18"/>
+            <text class="t-sub" x="380" y="84" text-anchor="middle">Razorpay holds</text>
+            <text class="vault-amt" id="vaultAmt" x="380" y="118" text-anchor="middle">₹0</text>
+            <text class="t-mono" id="vaultState" x="380" y="148" text-anchor="middle">no hold yet</text>
+          </g>
+          <g>
+            <rect x="610" y="76" width="120" height="88" rx="16" class="box-blue"/>
+            <text class="t-title" x="670" y="112" text-anchor="middle">Worker</text>
+            <text class="t-sub" x="670" y="132" text-anchor="middle">bank or UPI</text>
+          </g>
+          <g>
+            <rect x="320" y="228" width="120" height="54" rx="14" class="box"/>
+            <text class="t-title" x="380" y="252" text-anchor="middle">TaskDrop</text>
+            <text class="t-sub" x="380" y="270" text-anchor="middle">fee + commission</text>
+          </g>
+          <g id="coins"></g>
+        </svg>
+        <div class="controls">
+          <button class="btn primary" id="play">▶ Play</button>
+          <button class="btn" id="step">Next step</button>
+          <div class="statebox">hold state <code id="stateCode">awaiting_payment</code></div>
+        </div>
+      </figure>
+      <ol class="steps" id="steps" aria-live="polite"></ol>
+    </div>
+  </div>
+</section>
+
+<!-- 2. Calculator -->
+<section id="calc">
+  <header>
+    <span class="eyebrow">2 · The sums</span>
+    <h2>Who gets what from one task</h2>
+    <p>Worked out in paise in one place: <code>planBSplit</code> in <code>packages/rules</code>, and the same sums in the database (<code>private.plan_b_amounts</code>). Move the slider to try any price.</p>
+  </header>
+  <div class="panel calc">
+    <div class="bigline">
+      <div class="field">
+        <label for="offer">Offer the poster accepted</label>
+        <div class="field-row">
+          <input type="range" id="offer" min="100" max="20000" step="50" value="1000">
+          <input type="number" id="offerNum" min="100" max="200000" step="1" value="1000" aria-label="Offer in rupees">
+        </div>
+      </div>
+      <div class="kv"><span>Poster pays<small>offer + 3% service fee</small></span><span id="kCharged">₹1,030</span></div>
+      <div class="kv"><span>Worker gets<small>offer − 10% commission</small></span><span id="kWorker" style="color:var(--blue)">₹900</span></div>
+      <div class="kv"><span>TaskDrop keeps<small>3% fee + 10% commission</small></span><span id="kKeep">₹130</span></div>
+      <div class="kv"><span>Late-cancel fine<small>5% of the offer, goes to the worker</small></span><span id="kFine">₹50</span></div>
+    </div>
+    <div style="display:grid;gap:12px;min-width:0">
+      <span class="eyebrow">What the poster paid, split</span>
+      <div class="bar" id="bar"><span class="w" id="bW">worker</span><span class="c" id="bC">comm.</span><span class="f" id="bF">fee</span></div>
+      <div class="legend"><span><i style="background:var(--blue)"></i>Worker's share</span><span><i style="background:var(--jade-deep)"></i>Commission (admin-set, 10%)</span><span><i style="background:var(--jade)"></i>Service fee (3%)</span></div>
+      <div class="scroll-x">
+        <table>
+          <thead><tr><th>Case</th><th class="r">Worker gets</th><th class="r">Poster gets back</th><th class="r">TaskDrop keeps</th></tr></thead>
+          <tbody id="outcomes"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. Compare -->
+<section id="compare">
+  <header>
+    <span class="eyebrow">3 · Why Plan B</span>
+    <h2>The one box that changed</h2>
+    <p>Both plans keep the same rules for fees, the 3-day approval window and the fine. What changes is who sits in the middle holding the money.</p>
+  </header>
+  <div class="compare">
+    <div class="panel">
+      <span class="pill p-coral">Plan A · the old wallet</span>
+      <svg class="diagram" viewBox="0 0 440 150" role="img" aria-label="Plan A: the poster tops up a TaskDrop wallet, TaskDrop holds a balance, the worker withdraws after 7 days.">
+        <defs><marker id="arA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--muted)"/></marker></defs>
+        <rect x="10" y="45" width="100" height="60" rx="12" class="box-jade"/><text class="t-title" x="60" y="80" text-anchor="middle">Poster</text>
+        <rect x="160" y="30" width="120" height="90" rx="14" class="box-coral" stroke-width="2.5"/><text class="t-title" x="220" y="68" text-anchor="middle">TaskDrop</text><text class="t-sub" x="220" y="86" text-anchor="middle">wallet balance</text>
+        <rect x="330" y="45" width="100" height="60" rx="12" class="box-blue"/><text class="t-title" x="380" y="80" text-anchor="middle">Worker</text>
+        <path class="edge" d="M110 75 L156 75" marker-end="url(#arA)"/><text class="t-lab" x="133" y="66" text-anchor="middle">top up</text>
+        <path class="edge" d="M280 75 L326 75" marker-end="url(#arA)"/><text class="t-lab" x="303" y="66" text-anchor="middle">withdraw</text>
+        <text class="t-lab" x="220" y="140" text-anchor="middle" style="fill:var(--coral)">TaskDrop holds money → RBI wallet (PPI) licence</text>
+      </svg>
+      <ul><li>Poster tops up, then pays tasks from the balance</li><li>Earnings clear for 7 days, then the worker asks to withdraw</li><li>Razorpay asked for a PPI licence on 5 Nov</li></ul>
+    </div>
+    <div class="panel">
+      <span class="pill p-jade">Plan B · pay per task</span>
+      <svg class="diagram" viewBox="0 0 440 150" role="img" aria-label="Plan B: the poster pays Razorpay for one task, Razorpay holds it, then releases the worker's share; TaskDrop only receives its fee and commission.">
+        <defs><marker id="arB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--muted)"/></marker></defs>
+        <rect x="10" y="30" width="100" height="60" rx="12" class="box-jade"/><text class="t-title" x="60" y="65" text-anchor="middle">Poster</text>
+        <rect x="160" y="15" width="120" height="90" rx="14" class="box-jade" stroke-width="2.5"/><text class="t-title" x="220" y="53" text-anchor="middle">Razorpay</text><text class="t-sub" x="220" y="71" text-anchor="middle">holds this task</text>
+        <rect x="330" y="30" width="100" height="60" rx="12" class="box-blue"/><text class="t-title" x="380" y="65" text-anchor="middle">Worker</text>
+        <rect x="170" y="118" width="100" height="28" rx="8" class="box"/><text class="t-sub" x="220" y="137" text-anchor="middle">TaskDrop: its cut</text>
+        <path class="edge" d="M110 60 L156 60" marker-end="url(#arB)"/><text class="t-lab" x="133" y="51" text-anchor="middle">pay</text>
+        <path class="edge" d="M280 60 L326 60" marker-end="url(#arB)"/><text class="t-lab" x="303" y="51" text-anchor="middle">release</text>
+        <path class="edge" d="M220 105 L220 115" marker-end="url(#arB)"/>
+      </svg>
+      <ul><li>Poster pays for this one task when they hire</li><li>Worker's share is released on approval, no 7-day clearing</li><li>No top-up, no withdraw, no balance. The Wallet tab becomes a read-only Money record</li></ul>
+    </div>
+  </div>
+</section>
+
+<!-- 4. Architecture -->
+<section id="arch">
+  <header>
+    <span class="eyebrow">4 · Architecture</span>
+    <h2>The parts and how they talk</h2>
+    <p>The database keeps the rules and the records; Razorpay keeps the money. Click any part to see what it does.</p>
+  </header>
+  <div class="panel arch">
+    <div class="scroll-x">
+      <svg class="diagram arch-min" id="archsvg" viewBox="0 0 980 520" role="img" aria-label="Architecture: the app calls the api and money Edge Functions, which write holds into Postgres and call Razorpay Route. Razorpay sends signed events to money-webhook. Inngest retries money moves and runs the nightly match; pg_cron auto-approves after 3 days; the admin app can stop money and decide disputes.">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--muted)"/></marker></defs>
+
+        <!-- edges -->
+        <path class="edge" d="M115 85 L115 18 L860 18 L860 36" marker-end="url(#ar)"/>
+        <text class="t-lab" x="487" y="12" text-anchor="middle">poster pays on Razorpay's hosted checkout</text>
+        <path class="edge" d="M200 102 L296 78" marker-end="url(#ar)"/>
+        <text class="t-lab" x="246" y="78" text-anchor="middle">pay · Get paid</text>
+        <path class="edge" d="M200 134 L296 158" marker-end="url(#ar)"/>
+        <text class="t-lab" x="246" y="166" text-anchor="middle">hire · approve</text>
+        <path class="edge" d="M470 62 L766 62" marker-end="url(#ar)"/>
+        <text class="t-lab" x="618" y="54" text-anchor="middle">order with held transfer · release · refund</text>
+        <path class="edge" d="M470 92 L560 92 L560 236" marker-end="url(#ar)"/>
+        <text class="t-lab" x="568" y="170">claim → record</text>
+        <path class="edge" d="M385 194 L385 236" marker-end="url(#ar)"/>
+        <text class="t-lab" x="393" y="220">opens / moves holds</text>
+        <path class="edge" d="M860 190 L860 256" marker-end="url(#ar)"/>
+        <text class="t-lab" x="868" y="228">signed events</text>
+        <path class="edge" d="M770 292 L684 292" marker-end="url(#ar)"/>
+        <text class="t-lab" x="727" y="284" text-anchor="middle">records once</text>
+        <path class="edge" d="M200 332 L296 332" marker-end="url(#ar)"/>
+        <text class="t-lab" x="248" y="324" text-anchor="middle">stop · retry · decide</text>
+        <path class="edge" d="M390 390 L390 436" marker-end="url(#ar)"/>
+        <text class="t-lab" x="398" y="418">money_move events</text>
+        <path class="edge" d="M590 436 L590 394" marker-end="url(#ar)"/>
+        <text class="t-lab" x="598" y="418">auto-approve</text>
+        <path class="edge" d="M480 488 L966 488 L966 115 L954 115" marker-end="url(#ar)"/>
+        <text class="t-lab" x="723" y="480" text-anchor="middle">retries releases and refunds · nightly settlement match</text>
+
+        <!-- nodes -->
+        <g class="node" tabindex="0" data-k="app" role="button" aria-label="TaskDrop app">
+          <rect x="30" y="85" width="170" height="64" rx="14" class="box-jade"/>
+          <text class="t-title" x="115" y="112" text-anchor="middle">TaskDrop app</text>
+          <text class="t-sub" x="115" y="131" text-anchor="middle">web · Android</text>
+        </g>
+        <g class="node" tabindex="0" data-k="money" role="button" aria-label="money Edge Function">
+          <rect x="300" y="40" width="170" height="64" rx="14" class="box"/>
+          <text class="t-mono" x="385" y="66" text-anchor="middle" style="font-size:13px;font-weight:500">money</text>
+          <text class="t-sub" x="385" y="86" text-anchor="middle">checkout · settle · Get paid</text>
+        </g>
+        <g class="node" tabindex="0" data-k="api" role="button" aria-label="api Edge Function">
+          <rect x="300" y="130" width="170" height="64" rx="14" class="box"/>
+          <text class="t-mono" x="385" y="156" text-anchor="middle" style="font-size:13px;font-weight:500">api</text>
+          <text class="t-sub" x="385" y="176" text-anchor="middle">hire · approve · cancel</text>
+        </g>
+        <g class="node" tabindex="0" data-k="rzp" role="button" aria-label="Razorpay Route">
+          <rect x="770" y="40" width="180" height="150" rx="16" class="box-jade"/>
+          <text class="t-title" x="860" y="78" text-anchor="middle">Razorpay Route</text>
+          <text class="t-sub" x="860" y="100" text-anchor="middle">holds the money</text>
+          <text class="t-sub" x="860" y="126" text-anchor="middle">worker = linked account</text>
+          <text class="t-sub" x="860" y="144" text-anchor="middle">transfer on_hold: true</text>
+          <text class="t-sub" x="860" y="170" text-anchor="middle" style="fill:var(--coral)">staging: simulated</text>
+        </g>
+        <g class="node" tabindex="0" data-k="db" role="button" aria-label="Postgres database">
+          <rect x="300" y="240" width="380" height="150" rx="16" class="box-sunk"/>
+          <text class="t-title" x="318" y="266">Postgres (Supabase)</text>
+          <text class="t-sub" x="662" y="266" text-anchor="end">rules + records, no money</text>
+          <text class="t-mono" x="318" y="292">settings  money_flow · money_provider · money_paused</text>
+          <text class="t-mono" x="318" y="312">task_holds        one row per paid task</text>
+          <text class="t-mono" x="318" y="332">money_ledger      append-only record</text>
+          <text class="t-mono" x="318" y="352">payout_accounts   status only, no bank numbers</text>
+          <text class="t-mono" x="318" y="372">money_match_runs  · outbox</text>
+        </g>
+        <g class="node" tabindex="0" data-k="hook" role="button" aria-label="money-webhook Edge Function">
+          <rect x="770" y="260" width="180" height="64" rx="14" class="box"/>
+          <text class="t-mono" x="860" y="286" text-anchor="middle" style="font-size:13px;font-weight:500">money-webhook</text>
+          <text class="t-sub" x="860" y="306" text-anchor="middle">signature checked first</text>
+        </g>
+        <g class="node" tabindex="0" data-k="admin" role="button" aria-label="Admin app">
+          <rect x="30" y="300" width="170" height="64" rx="14" class="box"/>
+          <text class="t-title" x="115" y="327" text-anchor="middle">Admin app</text>
+          <text class="t-sub" x="115" y="346" text-anchor="middle">money stop · disputes</text>
+        </g>
+        <g class="node" tabindex="0" data-k="inngest" role="button" aria-label="Inngest jobs">
+          <rect x="300" y="440" width="180" height="64" rx="14" class="box"/>
+          <text class="t-title" x="390" y="466" text-anchor="middle">Inngest</text>
+          <text class="t-sub" x="390" y="485" text-anchor="middle">money-moves · money-match</text>
+        </g>
+        <g class="node" tabindex="0" data-k="cron" role="button" aria-label="pg_cron jobs">
+          <rect x="500" y="440" width="180" height="64" rx="14" class="box"/>
+          <text class="t-title" x="590" y="466" text-anchor="middle">pg_cron</text>
+          <text class="t-sub" x="590" y="485" text-anchor="middle">auto-complete every 15 min</text>
+        </g>
+      </svg>
+    </div>
+    <div class="detail" id="detail" aria-live="polite">
+      <h3 id="dT">Razorpay Route</h3>
+      <p id="dB">Holds the money for each task.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5. State machine -->
+<section id="states">
+  <header>
+    <span class="eyebrow">5 · Hold states</span>
+    <h2>A hold only moves forward</h2>
+    <p>Every paid task gets one row in <code>task_holds</code>. Its state can only move to the right, under a row lock, so the same money can never be released or refunded twice. The box lit up follows the case playing in section 1.</p>
+  </header>
+  <div class="panel">
+    <div class="scroll-x">
+      <svg class="diagram sm sm-min" viewBox="0 0 900 340" role="img" aria-label="Hold states: awaiting_payment goes to held or expired; held goes to release_asked, refund_asked or split_asked; each of those goes to released, refunded or split, or to failed if Razorpay refuses.">
+        <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--muted)"/></marker></defs>
+        <path class="edge" d="M180 142 L228 142" marker-end="url(#ar2)"/>
+        <text class="t-lab" x="204" y="134" text-anchor="middle">pays</text>
+        <path class="edge" d="M100 164 L100 224" marker-end="url(#ar2)"/>
+        <text class="t-lab" x="108" y="198">24 h unpaid</text>
+        <path class="edge" d="M352 132 L400 132 L400 62 L466 62" marker-end="url(#ar2)"/>
+        <text class="t-lab" x="408" y="54">approve · 3 days</text>
+        <path class="edge" d="M352 142 L466 142" marker-end="url(#ar2)"/>
+        <text class="t-lab" x="408" y="134">cancel early</text>
+        <path class="edge" d="M352 152 L400 152 L400 222 L466 222" marker-end="url(#ar2)"/>
+        <text class="t-lab" x="408" y="214">cancel late · split</text>
+        <path class="edge" d="M630 62 L716 62" marker-end="url(#ar2)"/>
+        <path class="edge" d="M630 142 L716 142" marker-end="url(#ar2)"/>
+        <path class="edge" d="M630 222 L716 222" marker-end="url(#ar2)"/>
+        <path class="edge coral" d="M550 244 L550 280" marker-end="url(#ar2)"/>
+        <text class="t-lab" x="558" y="266" style="fill:var(--coral)">any …_asked, if Razorpay refuses</text>
+
+        <g class="st" id="sm-awaiting_payment"><rect x="20" y="120" width="160" height="44" rx="12" class="box"/><text class="t-mono" x="100" y="146" text-anchor="middle">awaiting_payment</text></g>
+        <g class="st" id="sm-expired"><rect x="20" y="228" width="160" height="44" rx="12" class="box"/><text class="t-mono" x="100" y="254" text-anchor="middle">expired</text></g>
+        <g class="st" id="sm-held"><rect x="232" y="120" width="120" height="44" rx="12" class="box-jade"/><text class="t-mono" x="292" y="146" text-anchor="middle">held</text></g>
+        <g class="st" id="sm-release_asked"><rect x="470" y="40" width="160" height="44" rx="12" class="box"/><text class="t-mono" x="550" y="66" text-anchor="middle">release_asked</text></g>
+        <g class="st" id="sm-refund_asked"><rect x="470" y="120" width="160" height="44" rx="12" class="box"/><text class="t-mono" x="550" y="146" text-anchor="middle">refund_asked</text></g>
+        <g class="st" id="sm-split_asked"><rect x="470" y="200" width="160" height="44" rx="12" class="box"/><text class="t-mono" x="550" y="226" text-anchor="middle">split_asked</text></g>
+        <g class="st" id="sm-released"><rect x="720" y="40" width="150" height="44" rx="12" class="box-blue"/><text class="t-mono" x="795" y="66" text-anchor="middle">released</text></g>
+        <g class="st" id="sm-refunded"><rect x="720" y="120" width="150" height="44" rx="12" class="box-jade"/><text class="t-mono" x="795" y="146" text-anchor="middle">refunded</text></g>
+        <g class="st" id="sm-split"><rect x="720" y="200" width="150" height="44" rx="12" class="box"/><text class="t-mono" x="795" y="226" text-anchor="middle">split</text></g>
+        <g class="st" id="sm-failed"><rect x="470" y="284" width="160" height="44" rx="12" class="box-coral"/><text class="t-mono" x="550" y="310" text-anchor="middle">failed → staff Retry</text></g>
+      </svg>
+    </div>
+    <p style="font-size:.88rem;color:var(--muted);margin-top:10px">A dispute has no state of its own: the hold stays <code>held</code> until staff decide worker wins (release), poster wins (refund) or a split.</p>
+  </div>
+</section>
+
+<!-- 6. Safety -->
+<section id="safety">
+  <header>
+    <span class="eyebrow">6 · Safety rules</span>
+    <h2>Three rules that guard every rupee</h2>
+  </header>
+  <div class="cards">
+    <div class="card">
+      <span class="pill p-jade">Nothing pays twice</span>
+      <svg class="diagram" viewBox="0 0 300 70" role="img" aria-label="Each money move is claimed, then sent to Razorpay with its own key, then recorded.">
+        <defs><marker id="ar3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="var(--muted)"/></marker></defs>
+        <rect x="4" y="14" width="80" height="40" rx="10" class="box-jade"/><text class="t-title" x="44" y="39" text-anchor="middle" style="font-size:12px">claim</text>
+        <rect x="110" y="14" width="80" height="40" rx="10" class="box"/><text class="t-title" x="150" y="39" text-anchor="middle" style="font-size:12px">call + key</text>
+        <rect x="216" y="14" width="80" height="40" rx="10" class="box-jade"/><text class="t-title" x="256" y="39" text-anchor="middle" style="font-size:12px">record</text>
+        <path class="edge" d="M84 34 L106 34" marker-end="url(#ar3)"/><path class="edge" d="M190 34 L212 34" marker-end="url(#ar3)"/>
+      </svg>
+      <p>Every release and refund has its own key (<code>release:&lt;hold&gt;</code>, <code>refund:&lt;hold&gt;</code>) sent to Razorpay and kept on the hold. Every webhook event id is stored once. A crash between the call and the record is found and retried, never repeated blindly.</p>
+    </div>
+    <div class="card">
+      <span class="pill p-blue">A nightly match</span>
+      <p>At 02:30 IST the server adds up its own ledger for the day and compares it with Razorpay's settlement report. Any gap goes into <code>money_match_runs</code> and raises the <code>money_mismatch</code> alarm. The admin Money check lists anything that does not add up, and staff can mark a known reason.</p>
+    </div>
+    <div class="card">
+      <span class="pill p-coral">Emergency stop</span>
+      <p>One switch in the admin app (Admin role, authenticator code, a reason, an audit row) pauses new payments, releases and old-wallet withdrawals within a minute, with no app update. <b>Refunds keep working</b>, and money already taken is still booked so nothing is lost track of.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 7. Decisions -->
+<section id="decisions">
+  <header>
+    <span class="eyebrow">7 · Decisions</span>
+    <h2>The choices already made</h2>
+    <p>Each one follows from one rule: the money is never in TaskDrop's own account, not even for a moment.</p>
+  </header>
+  <div class="cards">
+    <div class="card"><h3>Worker sets up Get paid first</h3><p>A hold is made for a named worker at payment time, so a worker can send offers but can only be hired once their bank or UPI is set up with Razorpay.</p></div>
+    <div class="card"><h3>Walk-away means a full refund</h3><p>Moving held money from one worker to another would mean TaskDrop holding it in between. The task opens again and the next hire pays again.</p></div>
+    <div class="card"><h3>No 7-day clearing</h3><p>The 3-day approval window is the protection. After release, Razorpay pays out on its own schedule.</p></div>
+    <div class="card"><h3>Unpaid hire expires in 24 h</h3><p>If the poster never pays, the hold expires, nothing is charged and the task takes offers again.</p></div>
+    <div class="card"><h3>Disputes can split</h3><p>Staff can say the work is worth part of the price. The worker gets that part less commission; the poster gets the rest back, service fee included (migration 255).</p></div>
+    <div class="card"><h3>Promotions are TaskDrop's own sale</h3><p>They stay as they are. Stopping one early refunds the unused part through Razorpay, not into a wallet (migration 257).</p></div>
+    <div class="card"><h3>Quick undo</h3><p>Setting <code>money_flow</code> back to <code>wallet</code> puts every changed function on the old path at once. The full undo is <code>undo_195.sql</code>.</p></div>
+    <div class="card"><h3>Production starts on Plan B</h3><p>Production is built once, on the final money flow. No balances will ever exist there.</p></div>
+  </div>
+</section>
+
+<!-- 8. Timeline -->
+<section id="timeline">
+  <header>
+    <span class="eyebrow">8 · Timeline</span>
+    <h2>How we got here</h2>
+  </header>
+  <div class="panel">
+    <ol class="tl">
+      <li><span class="d">5–6 Nov</span><span class="dot"><i></i></span><span class="x"><b>The wallet problem</b><span>Razorpay asks for an RBI PPI licence because TaskDrop holds balances.</span></span></li>
+      <li><span class="d">7 Nov</span><span class="dot"><i></i></span><span class="x"><b>Plan A and Plan B written side by side</b><span>Plan B: pay per task, the payment company holds the money.</span></span></li>
+      <li><span class="d">9 Nov</span><span class="dot"><i></i></span><span class="x"><b>CEO review picks Plan B</b><span>Decision 29.</span></span></li>
+      <li><span class="d">18 Nov</span><span class="dot"><i></i></span><span class="x"><b>Plan B locked, design written</b><span><code>docs/design/plan-b-money/DESIGN.md</code></span></span></li>
+      <li><span class="d">19 Nov</span><span class="dot"><i></i></span><span class="x"><b>Razorpay Route chosen, code built</b><span>Decision 3. Cashfree dropped.</span></span></li>
+      <li><span class="d">21 Nov</span><span class="dot"><i></i></span><span class="x"><b>Merged, migration 195, full walk-through passed</b><span>PR 455 + admin PR 69. Hire, pay, hold, approve, release, both cancels and disputes checked with the fake provider (PR 459).</span></span></li>
+      <li><span class="d">23 Nov</span><span class="dot"><i></i></span><span class="x"><b>Money sweeps back on pg_cron</b><span>Migration 202, after Inngest's free quota ran out.</span></span></li>
+      <li><span class="d">27 Nov</span><span class="dot"><i></i></span><span class="x"><b>Money record list (H34) done</b><span>Ledger plus nightly check (migration 229).</span></span></li>
+      <li><span class="d">28–29 Nov</span><span class="dot"><i></i></span><span class="x"><b>Admin v2 money tools</b><span>Dispute split (255), money moves list (251), Money check notes (250), stop covers every path (256), promotion refunds (257).</span></span></li>
+      <li><span class="d">30 Nov</span><span class="dot"><i></i></span><span class="x"><b>Account deletion knows Plan B</b><span>Nobody can delete an account while money for their job is held (268). Money check reads the ledger once (273).</span></span></li>
+      <li><span class="d">1 Dec</span><span class="dot"><i></i></span><span class="x"><b>Admin money totals from the database</b><span>Migrations 276 and 277.</span></span></li>
+      <li class="now"><span class="d">2 Dec</span><span class="dot"><i></i></span><span class="x"><b>Today</b><span>Staging runs Plan B with the fake provider. Real money waits on the three items below.</span></span></li>
+    </ol>
+  </div>
+</section>
+
+<!-- 9. Staging -->
+<section id="today">
+  <header>
+    <span class="eyebrow">9 · Staging today</span>
+    <h2>What the test database holds</h2>
+    <p>Read from the staging database on 2 Dec 2026. All of it is fake test money from seed accounts and test runs.</p>
+  </header>
+  <div class="panel" style="display:grid;gap:14px">
+    <div class="nums">
+      <div class="n"><small>Holds in total</small><b>887</b></div>
+      <div class="n"><small>Released to workers</small><b style="color:var(--blue)">544</b></div>
+      <div class="n"><small>Still held</small><b style="color:var(--jade)">222</b></div>
+      <div class="n"><small>Refunded</small><b>59</b></div>
+      <div class="n"><small>Split</small><b>50</b></div>
+      <div class="n"><small>Expired unpaid</small><b>12</b></div>
+      <div class="n"><small>Workers set up to be paid</small><b>329</b></div>
+      <div class="n"><small>Money ledger rows</small><b>3,659</b></div>
+    </div>
+    <div class="stack" role="img" aria-label="Of 887 holds: 544 released, 222 held, 59 refunded, 50 split, 12 expired.">
+      <span style="flex:544;background:var(--blue)"></span><span style="flex:222;background:var(--jade)"></span><span style="flex:59;background:var(--jade-deep)"></span><span style="flex:50;background:var(--gold)"></span><span style="flex:12;background:var(--coral)"></span>
+    </div>
+    <div class="legend"><span><i style="background:var(--blue)"></i>released</span><span><i style="background:var(--jade)"></i>held</span><span><i style="background:var(--jade-deep)"></i>refunded</span><span><i style="background:var(--gold)"></i>split</span><span><i style="background:var(--coral)"></i>expired</span></div>
+    <p style="font-size:.88rem;color:var(--muted)">Settings now: <code>money_flow = plan_b</code> · <code>money_provider = simulated</code> · <code>money_paused = false</code>.</p>
+  </div>
+</section>
+
+<!-- 10. Waits -->
+<section id="waits">
+  <header>
+    <span class="eyebrow">10 · What waits</span>
+    <h2>Before real money moves</h2>
+    <p>The build is done and tested on staging. These steps are in order; the first two are yours.</p>
+  </header>
+  <ol class="waits">
+    <li><span class="k">1</span><span><b>Razorpay's written answer (S.4)</b><span>Route's documented rule asks for more than ₹40 lakh of turnover, which a new business does not have. Ask for a path for a new business, and get "hold until the poster approves" written into the contract.</span></span></li>
+    <li><span class="k">2</span><span><b>The lawyer's written yes (S.3)</b><span>Confirm that Route with held settlements is enough, so TaskDrop needs no wallet licence.</span></span></li>
+    <li><span class="k">3</span><span><b>Route test keys and webhook secret</b><span>They go into <code>.env.all-secrets</code> and the function secret store. Then Claude switches <code>money_provider</code> to <code>razorpay_route</code> and runs the full test with test money.</span></span></li>
+    <li><span class="k">4</span><span><b>Security round on the finished money code</b><span>The AI attacker (2.16), then one small paid outside tester (decision 30).</span></span></li>
+    <li class="ok"><span class="k">5</span><span><b>Production release on Plan B</b><span>One release, starting on <code>plan_b</code> from day one.</span></span></li>
+  </ol>
+</section>
+
+<!-- 11. Code -->
+<section id="code">
+  <header>
+    <span class="eyebrow">11 · Where in the code</span>
+    <h2>Files to open</h2>
+  </header>
+  <div class="panel scroll-x">
+    <table class="files">
+      <thead><tr><th>Part</th><th>Where</th></tr></thead>
+      <tbody>
+        <tr><td>Design</td><td><code>docs/design/plan-b-money/DESIGN.md</code>, <code>HANDOVER.md</code>, <code>undo_195.sql</code></td></tr>
+        <tr><td>Razorpay brief</td><td><code>docs/integrations/razorpay-route.md</code> (every point still to confirm in writing)</td></tr>
+        <tr><td>The sums</td><td><code>packages/rules</code> → <code>planBSplit</code>; database <code>private.plan_b_amounts</code></td></tr>
+        <tr><td>Database</td><td>migration <code>195_plan_b_money</code>, then 202, 250, 251, 255, 256, 257, 268, 273, 276, 277</td></tr>
+        <tr><td>Provider code</td><td><code>supabase/functions/_shared/money/</code> (<code>razorpayRoute.ts</code>, <code>simulated.ts</code>)</td></tr>
+        <tr><td>Edge Functions</td><td><code>money</code>, <code>money-webhook</code>; <code>api</code> under plan_b</td></tr>
+        <tr><td>Jobs</td><td>Inngest <code>money-moves</code>, <code>money-match</code>; pg_cron <code>auto-complete-due</code></td></tr>
+        <tr><td>Tests</td><td><code>supabase/tests/plan_b_money.test.sql</code>, <code>e2e/planB.spec.ts</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<footer>Built from DESIGN.md, the Razorpay Route brief, the migrations up to 277 and a read of the staging database on 2 Dec 2026. Plan task 2.21 in ULTIMATE_PLAN.md.</footer>
+</div>
+
+<script>
+(function () {
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (s) { return document.querySelector(s); };
+  var offerRs = 1000;
+
+  function amounts(rs) {
+    var offer = Math.round(rs * 100);
+    var charged = Math.round(offer * 1.03);
+    var commission = Math.round(offer * 0.10);
+    var worker = Math.min(offer - commission, charged);
+    var fine = Math.round(offer * 0.05);
+    var P = Math.round(offer * 0.6);
+    var splitRel = Math.round(P * worker / offer);
+    var splitRef = charged - P;
+    return { offer: offer, charged: charged, commission: commission, worker: worker, fee: charged - offer,
+      keep: charged - worker, fine: fine, P: P, splitRel: splitRel, splitRef: splitRef,
+      splitKeep: charged - splitRel - splitRef };
+  }
+  function fmt(p) {
+    var r = p / 100;
+    return '₹' + r.toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 });
+  }
+
+  function scenarios(a) {
+    var hire = { t: 'Poster hires', d: 'The offer is accepted. A hold opens, waiting for payment. The worker already has Get paid set up.', st: 'awaiting_payment', held: 0 };
+    var pay = { t: 'Poster pays ' + fmt(a.charged), d: 'Offer + 3% fee, paid on Razorpay checkout. Razorpay holds it, with ' + fmt(a.worker) + ' marked for the worker.', st: 'held', moves: [['PH', a.charged, 'jade']], held: a.charged };
+    return {
+      approve: [hire, pay,
+        { t: 'Worker marks done', d: 'Nothing moves. The poster has 3 days to approve or report a problem.', st: 'held', held: a.charged },
+        { t: 'Poster approves, or 3 days pass', d: 'The server asks Razorpay to release the worker’s share.', st: 'release_asked', held: a.charged },
+        { t: 'Money goes out', d: fmt(a.worker) + ' to the worker’s bank or UPI. ' + fmt(a.keep) + ' (fee + commission) settles to TaskDrop.', st: 'released', moves: [['HW', a.worker, 'blue'], ['HT', a.keep, 'ink']], held: 0 }],
+      early: [hire, pay,
+        { t: 'Poster cancels before work starts', d: 'The hold moves to refund asked.', st: 'refund_asked', held: a.charged },
+        { t: 'Full refund', d: fmt(a.charged) + ' goes back to the card or UPI it came from. TaskDrop keeps nothing.', st: 'refunded', moves: [['HP', a.charged, 'jade']], held: 0 }],
+      late: [hire, pay,
+        { t: 'Work starts', d: 'The address and contacts unlock. The money stays on hold.', st: 'held', held: a.charged },
+        { t: 'Poster cancels', d: 'A 5% fine applies because work had started.', st: 'split_asked', held: a.charged },
+        { t: 'Money splits', d: fmt(a.fine) + ' fine to the worker, ' + fmt(a.charged - a.fine) + ' back to the poster.', st: 'split', moves: [['HW', a.fine, 'blue'], ['HP', a.charged - a.fine, 'jade']], held: 0 }],
+      walk: [hire, pay,
+        { t: 'Worker walks away', d: 'Held money is never moved to another worker.', st: 'refund_asked', held: a.charged },
+        { t: 'Full refund, task opens again', d: fmt(a.charged) + ' back to the poster. The next hire pays again.', st: 'refunded', moves: [['HP', a.charged, 'jade']], held: 0 }],
+      split: [hire, pay,
+        { t: 'Worker marks done', d: 'The 3-day window starts.', st: 'held', held: a.charged },
+        { t: 'Poster reports a problem', d: 'A dispute. The money stays on hold while staff look.', st: 'held', held: a.charged },
+        { t: 'Staff decide a split', d: 'The work is worth ' + fmt(a.P) + ' (60% of the price, in this example).', st: 'split_asked', held: a.charged },
+        { t: 'Money splits', d: fmt(a.splitRel) + ' to the worker, ' + fmt(a.splitRef) + ' back to the poster, ' + fmt(a.splitKeep) + ' commission to TaskDrop.', st: 'split', moves: [['HW', a.splitRel, 'blue'], ['HP', a.splitRef, 'jade'], ['HT', a.splitKeep, 'ink']], held: 0 }],
+      unpaid: [hire,
+        { t: '24 hours pass, no payment', d: 'The hold expires. Nothing was charged. The task takes offers again.', st: 'expired', held: 0 }]
+    };
+  }
+
+  var current = 'approve', steps = [], idx = -1, token = 0, held = 0;
+  var stepsEl = $('#steps'), coins = $('#coins');
+
+  function renderSteps() {
+    stepsEl.innerHTML = '';
+    steps.forEach(function (s, i) {
+      var li = document.createElement('li');
+      if (i < idx) li.className = 'done';
+      if (i === idx) li.className = 'on';
+      var b = document.createElement('b'); b.textContent = s.t;
+      var sp = document.createElement('span'); sp.textContent = s.d;
+      var div = document.createElement('div'); div.appendChild(b); div.appendChild(sp);
+      li.appendChild(div);
+      stepsEl.appendChild(li);
+    });
+  }
+  function setState(st, h) {
+    $('#stateCode').textContent = st;
+    $('#vaultState').textContent = st;
+    held = h; $('#vaultAmt').textContent = fmt(h);
+    document.querySelectorAll('.sm .st').forEach(function (g) { g.classList.toggle('lit', g.id === 'sm-' + st); });
+    var v = $('#vault'); v.classList.toggle('pulse', h > 0);
+  }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function coin(pathKey, amt, color) {
+    var path = document.getElementById('p' + pathKey);
+    if (reduce || !path || !path.getTotalLength) return Promise.resolve();
+    var NS = 'http://www.w3.org/2000/svg';
+    var g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'coin c-' + color);
+    var c = document.createElementNS(NS, 'circle'); c.setAttribute('r', '14');
+    var s = document.createElementNS(NS, 'text'); s.setAttribute('class', 'sym'); s.setAttribute('y', '5'); s.textContent = '₹';
+    var t = document.createElementNS(NS, 'text'); t.setAttribute('class', 'amt'); t.setAttribute('y', '-21'); t.textContent = fmt(amt);
+    g.appendChild(c); g.appendChild(s); g.appendChild(t); coins.appendChild(g);
+    var len = path.getTotalLength(), dur = 1200, t0 = null;
+    return new Promise(function (res) {
+      function frame(ts) {
+        if (!t0) t0 = ts;
+        var k = Math.min(1, (ts - t0) / dur);
+        var e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        var p = path.getPointAtLength(e * len);
+        g.setAttribute('transform', 'translate(' + p.x + ' ' + p.y + ')');
+        g.style.opacity = k > .85 ? String((1 - k) / .15) : '1';
+        if (k < 1) requestAnimationFrame(frame); else { g.remove(); res(); }
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+  function doStep(i) {
+    if (i >= steps.length) return Promise.resolve(false);
+    idx = i; renderSteps();
+    var s = steps[i];
+    $('#stateCode').textContent = s.st;
+    var mv = (s.moves || []).map(function (m) { return coin(m[0], m[1], m[2]); });
+    return Promise.all(mv).then(function () { setState(s.st, s.held); return true; });
+  }
+  function load(key) {
+    token++; current = key; coins.innerHTML = '';
+    steps = scenarios(amounts(offerRs))[key]; idx = 0;
+    document.querySelectorAll('.scn').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.s === key)); });
+    renderSteps(); setState(steps[0].st, steps[0].held);
+  }
+  function play() {
+    load(current);
+    var my = token;
+    (function next(i) {
+      if (my !== token) return;
+      doStep(i).then(function (ok) {
+        if (!ok || my !== token) return;
+        wait(1500).then(function () { next(i + 1); });
+      });
+    })(0);
+  }
+  document.querySelectorAll('.scn').forEach(function (b) {
+    b.addEventListener('click', function () { current = b.dataset.s; reduce ? load(current) : play(); });
+  });
+  $('#play').addEventListener('click', play);
+  $('#step').addEventListener('click', function () {
+    token++; coins.innerHTML = '';
+    if (idx >= steps.length - 1) { load(current); return; }
+    doStep(idx + 1);
+  });
+
+  // Calculator
+  var range = $('#offer'), num = $('#offerNum');
+  function calc() {
+    var a = amounts(offerRs);
+    $('#kCharged').textContent = fmt(a.charged);
+    $('#kWorker').textContent = fmt(a.worker);
+    $('#kKeep').textContent = fmt(a.keep);
+    $('#kFine').textContent = fmt(a.fine);
+    $('#bW').style.flexBasis = (a.worker / a.charged * 100) + '%';
+    $('#bC').style.flexBasis = (a.commission / a.charged * 100) + '%';
+    $('#bF').style.flexBasis = (a.fee / a.charged * 100) + '%';
+    $('#bW').textContent = fmt(a.worker);
+    var rows = [
+      ['Work approved', a.worker, 0, a.keep],
+      ['Cancel before start', 0, a.charged, 0],
+      ['Cancel after start', a.fine, a.charged - a.fine, 0],
+      ['Worker walks away', 0, a.charged, 0],
+      ['Dispute, worker wins', a.worker, 0, a.keep],
+      ['Dispute, poster wins', 0, a.charged, 0],
+      ['Dispute, split at 60%', a.splitRel, a.splitRef, a.splitKeep],
+      ['Never paid (24 h)', 0, 0, 0]
+    ];
+    var tb = $('#outcomes'); tb.innerHTML = '';
+    rows.forEach(function (r) {
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td></td><td class="r w"></td><td class="r p"></td><td class="r"></td>';
+      tr.children[0].textContent = r[0];
+      tr.children[1].textContent = r[1] ? fmt(r[1]) : '—';
+      tr.children[2].textContent = r[2] ? fmt(r[2]) : '—';
+      tr.children[3].textContent = r[3] ? fmt(r[3]) : '—';
+      tb.appendChild(tr);
+    });
+  }
+  function setOffer(v, from) {
+    v = Math.max(100, Math.min(200000, Math.round(Number(v) || 0)));
+    offerRs = v;
+    if (from !== 'range') range.value = Math.min(20000, v);
+    if (from !== 'num') num.value = v;
+    calc(); load(current);
+  }
+  range.addEventListener('input', function () { setOffer(range.value, 'range'); });
+  num.addEventListener('change', function () { setOffer(num.value, 'num'); });
+
+  // Architecture details + flowing edges
+  var info = {
+    app: ['TaskDrop app (web + Android)', 'The poster hires and pays; the worker sets up Get paid once. Screens: Money (was Wallet: on hold, released, refunded, no balance), Pay for this task, and the Get paid sheet. The app only asks; the server decides.'],
+    money: ['Edge Function money', 'Signed-in calls: checkout (start a payment), sync, payout-setup, payout-status, and settle (run this task’s waiting release or refund now, so the poster sees it happen). Checks the money stop first, plus account standing, rate limit and a safe return address.'],
+    api: ['Edge Function api', 'The normal app calls. Under plan_b, hiring opens a hold instead of charging a wallet. Approve, cancel and auto-complete move the hold to …_asked and write a money_move event to the outbox. Under wallet they behave exactly as before.'],
+    db: ['Postgres (Supabase)', 'Keeps the rules and the records, never the money. Settings switch the whole flow (money_flow), pick the provider (money_provider) and stop money (money_paused). task_holds has one row per paid task; money_ledger can never be changed or deleted; payout_accounts stores only a status, never bank or UPI numbers.'],
+    rzp: ['Razorpay Route', 'Holds the money. Each worker is a linked account (individual). Each hire is an Order whose transfer marks the worker’s share on_hold: true, paid on Razorpay’s hosted checkout. Release = set on_hold to false. Refund = refund the payment (for a split, reverse the unused part of the transfer first). On staging a simulated provider stands in, and it refuses to run anywhere but staging.'],
+    hook: ['Edge Function money-webhook', 'Public, so the Razorpay signature is checked before anything else. Handles payment paid, transfer settled or failed, refund processed and worker account activated. Each event id is stored once (money_webhook_events), so a repeat delivery does nothing.'],
+    admin: ['Admin app', 'Money stop switch (Admin role, authenticator code, reason, audit row). The pay-per-task moves list with Retry for a failed move. Dispute decisions: worker wins, poster wins or a split. The Money check, with notes for lines that have a known reason.'],
+    inngest: ['Inngest jobs', 'money-moves runs on a timer and on every money_move event, and retries any waiting release or refund. money-match runs nightly at 02:30 IST and compares TaskDrop’s ledger with Razorpay’s settlement report.'],
+    cron: ['pg_cron (inside the database)', 'auto-complete-due runs every 15 minutes: a job left 3 days after the worker marked it done is approved automatically, which asks for the release. Every run is logged in private.job_runs.']
+  };
+  function show(k, el) {
+    $('#dT').textContent = info[k][0]; $('#dB').textContent = info[k][1];
+    document.querySelectorAll('.arch .node').forEach(function (n) { n.classList.toggle('sel', n === el); });
+  }
+  document.querySelectorAll('.arch .node').forEach(function (n) {
+    n.addEventListener('click', function () { show(n.dataset.k, n); });
+    n.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(n.dataset.k, n); } });
+  });
+  show('rzp', document.querySelector('.arch .node[data-k="rzp"]'));
+  document.querySelectorAll('#archsvg .edge').forEach(function (p) {
+    var f = p.cloneNode(); f.setAttribute('class', 'flow'); f.removeAttribute('marker-end');
+    p.parentNode.insertBefore(f, p.nextSibling);
+  });
+
+  calc(); load('approve');
+  if (!reduce) {
+    var started = false, target = $('#journey');
+    var go = function () { if (!started) { started = true; play(); } };
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { go(); io.disconnect(); } }, { threshold: 0.3 });
+      io.observe(target);
+    } else go();
+  }
+})();
+</script>

@@ -149,4 +149,12 @@ jobs:
 
       - name: upload to Cloudflare
         if: steps.ready.outputs.ok == 'true'
-        run: npx wrangler deploy --config "wrangler.$TARGET.jsonc"
+        # The link-preview Worker (cloudflare/link-preview-worker.mjs) reads tasks and profiles as a guest, with the
+        # same public URL and anon key the web bundle already carries. Without them it serves the plain page.
+        run: |
+          npx wrangler deploy --config "wrangler.$TARGET.jsonc" \
+            --var "EXPO_PUBLIC_SUPABASE_URL:$EXPO_PUBLIC_SUPABASE_URL" \
+            --var "EXPO_PUBLIC_SUPABASE_ANON_KEY:$EXPO_PUBLIC_SUPABASE_ANON_KEY"
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}

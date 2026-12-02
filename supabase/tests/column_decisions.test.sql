@@ -47,7 +47,7 @@ declare
     'assignments', array['id', 'task_id', 'bid_id', 'worker_id', 'status', 'escrow_minor', 'payout_mode', 'created_at', 'updated_at'],
     'task_proofs', array['id', 'task_id', 'worker_id', 'summary', 'files', 'created_at'],
     'reviews', array['id', 'task_id', 'author_id', 'subject_id', 'about_role', 'rating', 'comment', 'created_at'],
-    'messages', array['id', 'task_id', 'sender_id', 'body', 'created_at'],
+    'messages', array['id', 'task_id', 'sender_id', 'body', 'created_at', 'client_id'],
     'crew_messages', array['id', 'crew_id', 'sender_id', 'body', 'created_at'],
     'task_private', array['task_id', 'loc_lat', 'loc_lng', 'updated_at', 'address'],
     'task_disputes', array['id', 'task_id', 'opened_by', 'reason', 'created_at'],

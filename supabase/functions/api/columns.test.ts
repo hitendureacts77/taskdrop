@@ -27,7 +27,6 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
   "writes.ts:tasks": { count: 5, why: "the post the caller just made or changed (their own row)" },
   "writes.ts:bids": { count: 2, why: "the offer the caller just sent or changed (their own row)" },
   "writes.ts:task_proofs": { count: 1, why: "the proof the caller just handed in (their own row)" },
-  "writes.ts:messages": { count: 1, why: "the message the caller just sent (their own row)" },
   "writes.ts:crew_messages": { count: 1, why: "the crew message the caller just sent (their own row)" },
 };
 

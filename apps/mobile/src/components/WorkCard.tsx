@@ -19,26 +19,36 @@ import { WhyLine } from './SmartSearch';
 import { NowBadge } from './NowParts';
 import { isNowTask } from '../lib/nowTask';
 import { takeHomeLine } from '../lib/heldWords';
+import { keywordIcon } from '../lib/serviceWords';
 
 const CATEGORY_ICON: Record<string, IconName> = {
   'Home Services': 'home',
   'Repairs & Maintenance': 'wrench',
-  'Errands & Delivery': 'send',
+  'Errands & Delivery': 'truck',
   'Shopping & Sourcing': 'tag',
   'Local Checks & Info': 'pin',
-  'Tech & Websites': 'compass',
-  'Design & Creative': 'edit',
+  // Owner, 1 Dec 2026: clearer icons than the old compass, pencil and list.
+  'Tech & Websites': 'code',
+  'Design & Creative': 'palette',
   'Writing & Content': 'edit',
   'Photo & Video': 'camera',
-  'Tutoring & Education': 'list',
+  'Tutoring & Education': 'school',
   'Career & Resume': 'briefcase',
   'Business & Consulting': 'briefcase',
   'Events & Planning': 'gift',
-  'Admin & Data Entry': 'list',
+  'Admin & Data Entry': 'file',
 };
 
 export function categoryIcon(category: string | null | undefined): IconName {
   return (category && CATEGORY_ICON[category]) || 'sparkle';
+}
+
+/**
+ * The icon for one service or task: what its title says first ("tutor" a cap, "plumber" a wrench, "logo" a
+ * palette), else its category's. So two different services in one category no longer share one glyph.
+ */
+export function workIcon(title: string | null | undefined, category: string | null | undefined): IconName {
+  return keywordIcon(title) ?? categoryIcon(category);
 }
 
 export function categoryLabel(task: { category?: string | null; pillar: string }): string {
@@ -235,7 +245,7 @@ export const WorkCard = memo(function WorkCard({
     left && !hunt ? (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 1 }}>
         <Icon name="clock" size={12} color={now ? t.colors.onNowSoft : noDate ? t.colors.muted : left === 'overdue' ? t.colors.signal : t.colors.gold} strokeWidth={2} />
-        <RNText style={tx('700', 11.5, now ? t.colors.onNowSoft : noDate ? t.colors.muted : left === 'overdue' ? t.colors.signal : t.colors.goldInk)} numberOfLines={1}>{left}</RNText>
+        <RNText style={tx('700', 11.5, now ? t.colors.onNowSoft : noDate ? t.colors.muted : left === 'overdue' ? t.colors.signalDeep : t.colors.goldInk)} numberOfLines={1}>{left}</RNText>
       </View>
     ) : null;
 

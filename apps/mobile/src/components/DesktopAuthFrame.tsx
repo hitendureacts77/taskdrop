@@ -17,7 +17,7 @@ import { LandingArt } from './landing/LandingArt';
  * the tagline, art that swaps between a ripple map and the real app, the three moves in one slim row and
  * the payment promise. Everything fits the half from 1280x720 up; the art takes whatever height is left.
  */
-const STEPS = ['Say it', 'People nearby offer', 'Pay when it’s done'];
+const STEPS = ['Say it', 'Nearby or online offers', 'Pay when it’s done'];
 
 /** The design height (px) below which the brand half tightens its spacing. */
 const SHORT_HEIGHT = 780;
@@ -43,7 +43,7 @@ export function DesktopAuthFrame({ children }: { children: React.ReactNode }) {
           </View>
 
           <RNText style={tx('800', short ? 40 : 52, onHero.text, { letterSpacing: short ? -1.8 : -2.4, lineHeight: short ? 42 : 54, marginTop: short ? 16 : 26 })}>
-            Drop a task.{'\n'}Watch it ripple{'\n'}to people nearby.
+            Drop a task.{'\n'}Watch it ripple,{'\n'}nearby or online.
           </RNText>
           <RNText style={tx('500', short ? 16 : 18, 'rgba(255,255,255,0.82)', { marginTop: 10, lineHeight: short ? 22 : 26 })}>
             Ask for anything. Someone gets it done for you.
