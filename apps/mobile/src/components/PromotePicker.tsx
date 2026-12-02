@@ -105,7 +105,7 @@ export function PromotePicker({ kind, onPick, onPost }: { kind: TaskKind; onPick
                 {p.title}
               </RNText>
               <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })} numberOfLines={1}>
-                {[p.category ? p.category.replace(/_/g, ' ') : '', formatINR(p.benchmark_minor)].filter(Boolean).join(' · ')}
+                {[p.category ? p.category.replace(/_/g, ' ') : '', p.benchmark_minor > 0 ? formatINR(p.benchmark_minor) : 'Ask for a price'].filter(Boolean).join(' · ')}
               </RNText>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 7 }}>
                 {crew ? (

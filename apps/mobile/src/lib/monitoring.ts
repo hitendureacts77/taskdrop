@@ -1,8 +1,10 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
+import * as Updates from 'expo-updates';
 import * as Sentry from '@sentry/react-native';
 import { apiFailureKind, setErrorReporter, type RawError } from './errors';
 import { scrubEvent, scrubText, scrubValue } from './scrub';
+import { sentryRelease } from './sentryRelease';
 import { analyticsAllowed, subscribeConsent } from './consent';
 
 /**
@@ -20,8 +22,9 @@ import { analyticsAllowed, subscribeConsent } from './consent';
  * the app. This file only decides where those reports go.
  *
  * What is sent: the error's type, message and stack, which part of the app
- * caught it, the platform and the app version. `sendDefaultPii` is off, so no
- * IP address, phone number or email; no request arguments.
+ * caught it, the platform, the app version and the over-the-air update id
+ * (lib/sentryRelease.ts). `sendDefaultPii` is off, so no IP address, phone
+ * number or email; no request arguments.
  */
 
 const DSN = process.env.EXPO_PUBLIC_SENTRY_DSN ?? '';
@@ -62,6 +65,7 @@ function initSentry(): void {
   if (!ENABLED || active) return;
   {
     active = true;
+    const running = sentryRelease(Constants.expoConfig?.version, Updates);
     Sentry.init({
       dsn: DSN,
       environment: sentryEnvironment(),
@@ -70,7 +74,7 @@ function initSentry(): void {
       beforeSend: (event) => (event.exception?.values?.some((v) => v.type === 'AbortError') ? null : scrubEvent(event)),
       beforeSendTransaction: (event) => scrubEvent(event),
       beforeBreadcrumb: (crumb) => scrubEvent(crumb),
-      release: Constants.expoConfig?.version ?? undefined,
+      release: running.release,
       sendDefaultPii: false,
       // About 10% of sessions are traced for performance; errors are never sampled.
       tracesSampleRate: 0.1,
@@ -93,6 +97,8 @@ function initSentry(): void {
           : [Sentry.mobileReplayIntegration({ maskAllText: true, maskAllImages: true, maskAllVectors: true })],
     });
     Sentry.setTag('os', Platform.OS);
+    // The same name the SDK puts on JavaScript errors; set here so native crashes carry it too.
+    if (running.updateId) Sentry.setTag('expo.updates.update_id', running.updateId);
   }
 }
 

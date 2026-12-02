@@ -187,7 +187,7 @@ test('B179: each main screen has its own tab title', () => {
 test('3.6 T13 #5: every registered screen has its own tab title, never bare "TaskDrop"', () => {
   const registry = readFileSync(new URL('./registry.tsx', import.meta.url), 'utf8');
   const block = registry.slice(registry.indexOf('export const REGISTRY'));
-  const screens = [...block.matchAll(/^\s+([a-zA-Z]+): [A-Z]\w+Screen,$/gm)].map((m) => m[1]);
+  const screens = [...block.matchAll(/^\s+get ([a-zA-Z]+)\(\) \{ return [A-Z]\w+Screen; \},/gm)].map((m) => m[1]);
   assert.ok(screens.length > 40, `found only ${screens.length} screens in registry.tsx`);
   for (const s of screens.filter((x) => x !== 'splash')) {
     const title = titleForScreen(s);

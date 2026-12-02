@@ -22,7 +22,11 @@ export function BottomTabBar() {
   // move around the app, which is the moment the answer can have changed.
   const [waiting, setWaiting] = useState(0);
   useEffect(() => {
-    if (!userId) return;
+    if (!userId) {
+      // A guest after a sign-out must not keep the last account's badge.
+      setWaiting(0);
+      return;
+    }
     let alive = true;
     countNeedsAttention(userId, mode === 'worker' ? 'worker' : 'poster')
       .then((n) => alive && setWaiting(n))

@@ -6,7 +6,7 @@ Drafted 2026-10-24 from the code, for task 8.3 of `docs/OWNER_MANUAL.md`. Every 
 
 | Field | Answer |
 |---|---|
-| App name | `taskdrop` |
+| App name (30 characters max) | `taskdrop: tasks, errands, help` (30; the icon on the phone still says TaskDrop) |
 | Default language | English (India) |
 | App or game | App |
 | Free or paid | Free |
@@ -79,10 +79,12 @@ Notes for the form:
 
 **Short description (80 characters max):**
 
-> Ask for anything. Someone gets it done for you.
+> Post any task, nearby or online. Your payment is held until you approve.
 
 **Full description (4,000 characters max):**
 
+> Ask for anything. Someone gets it done for you.
+>
 > taskdrop. is where you post a task in plain words and people near you, or online from anywhere, send offers to do it. You pick the person you like, pay for that task, and the payment is held by Razorpay until you approve the work.
 >
 > HIRE

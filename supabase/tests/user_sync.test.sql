@@ -1,4 +1,4 @@
--- People: created, updated, deleted, kept in step with Inngest (migration 103).
+-- People: created, updated, deleted, and the ledger of them (migrations 103 and 275).
 --
 -- What is asserted:
 --   1. user_sync_apply keeps one ledger row per person: signed_up creates it, the
@@ -229,6 +229,53 @@ begin
   delete from auth.users where id = v_user;
   if pg_temp.events('user.deleted', v_user) <> 1 then
     raise exception 'FAIL: an account deleted twice was announced twice';
+  end if;
+end;
+$$;
+
+-- ---- 3b. the database writes the ledger itself (migration 275) ---------------
+do $$
+declare
+  v_user  uuid := pg_temp.make_user('Ledger Live');
+  v_new   uuid := gen_random_uuid();
+  v_row   public.user_sync;
+  v_event uuid;
+begin
+  perform pg_temp.pass_age(v_user);
+  delete from public.user_sync where user_id = v_user;
+
+  -- A signed-in person's own request: the ledger is written all the same, in the same transaction.
+  perform set_config('request.jwt.claims', json_build_object('sub', v_user, 'role', 'authenticated')::text, true);
+  update public.profiles set bio = 'written as the person' where id = v_user;
+  perform set_config('request.jwt.claims', '', true);
+  select * into v_row from public.user_sync where user_id = v_user;
+  if v_row.user_id is null or v_row.profile_updates <> 1 or v_row.last_changed <> array['bio'] then
+    raise exception 'FAIL: a profile edit did not reach the ledger: % %', v_row.profile_updates, v_row.last_changed;
+  end if;
+  select id into v_event from private.outbox where kind = 'user.updated' and data->>'user_id' = v_user::text;
+  if v_row.last_event_id <> v_event::text then
+    raise exception 'FAIL: the ledger does not name the event it applied';
+  end if;
+  -- The same event given again (a run an earlier Inngest function had already started) changes nothing.
+  if public.user_sync_apply(v_user, 'updated', v_event::text, array['bio']) <> 'duplicate' then
+    raise exception 'FAIL: an event the database had applied was applied again';
+  end if;
+
+  perform private.delete_account(v_user);
+  select * into v_row from public.user_sync where user_id = v_user;
+  if v_row.state <> 'deleted' or v_row.deleted_by_admin is not false then
+    raise exception 'FAIL: deleting an account did not reach the ledger: % %', v_row.state, v_row.deleted_by_admin;
+  end if;
+
+  perform private.emit_event('user.signed_up', jsonb_build_object('user_id', v_new));
+  if not exists (select 1 from public.user_sync where user_id = v_new and state = 'active' and signed_up_at is not null) then
+    raise exception 'FAIL: a sign-up did not reach the ledger';
+  end if;
+
+  -- An event the ledger cannot read is still queued: the ledger never gets in the way.
+  perform private.emit_event('user.updated', jsonb_build_object('user_id', 'not-a-uuid-8812'));
+  if not exists (select 1 from private.outbox where kind = 'user.updated' and data->>'user_id' = 'not-a-uuid-8812') then
+    raise exception 'FAIL: a ledger failure dropped the event';
   end if;
 end;
 $$;

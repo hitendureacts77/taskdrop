@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSignOutMessage } from '../lib/useSignOutMessage';
+import { canSignInWithPassword } from '../lib/signOutText';
 import type React from 'react';
 import {
   View,
@@ -21,7 +22,7 @@ import { tx } from '../components/primitives';
 import { useTheme, useThemeControls } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { useActions } from '../providers/AppStateProvider';
-import { useAuth } from '../providers/AuthProvider';
+import { forgetAccountOnDevice, useAuth } from '../providers/AuthProvider';
 import { useMode } from '../providers/ModeProvider';
 import { useSwitchMode } from '../lib/useSwitchMode';
 import { getProfile, updateProfile, type Profile } from '../data/api';
@@ -279,6 +280,8 @@ export function AccountScreen() {
       setPw2('');
       setPwCur('');
       setNeedCurrent(true);
+      // The server said yes, so the "Username and password" line below is ticked from now on.
+      setVerify((v) => (v ? { ...v, hasPassword: true } : v));
       // A new password should end every other sign-in: a phone that was lost or borrowed stops working.
       // This device stays signed in. If the server cannot be reached the password is still set; say so.
       const others = await endMySessions(false).then(() => true, () => false);
@@ -309,7 +312,11 @@ export function AccountScreen() {
   const doDelete = async () => {
     setDeleting(true);
     try {
+      const me = userId;
       await deleteMyAccount();
+      // The same device clean-up as Sign out (half-made post, drafts, templates, push memo): the next person on this
+      // phone must not find what the closed account left.
+      await forgetAccountOnDevice(me ?? null);
       setConfirmDelete(false);
       reset('splash');
     } catch (e) {
@@ -427,7 +434,7 @@ export function AccountScreen() {
               <View style={{ gap: 8, marginTop: 10 }}>
                 <RNText style={tx('400', 13, t.colors.text)}>{verify?.phone ? '✓' : '–'} Mobile number (SMS code)</RNText>
                 <RNText style={tx('400', 13, t.colors.text)}>{verify?.google ? '✓' : '–'} Google</RNText>
-                <RNText style={tx('400', 13, t.colors.text)}>{profile?.username ? '✓' : '–'} Username and password</RNText>
+                <RNText style={tx('400', 13, t.colors.text)}>{canSignInWithPassword(profile?.username, verify?.hasPassword) ? '✓' : '–'} Username and password</RNText>
               </View>
               {verify && !verify.google ? (
                 <AButton
@@ -627,7 +634,7 @@ export function AccountScreen() {
         onConfirm={() => {
           setSigningOutAll(true);
           void endMySessions(true)
-            .then(() => signOut().finally(() => reset('splash')))
+            .then(() => signOut({ everywhere: true }).finally(() => reset('splash')))
             .catch((e) => flash(e instanceof Error ? e.message : 'Could not sign you out everywhere. Try again.'))
             .finally(() => {
               setSigningOutAll(false);

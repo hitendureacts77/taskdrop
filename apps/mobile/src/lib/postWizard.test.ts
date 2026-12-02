@@ -47,6 +47,8 @@ function snap(over: Partial<WizardSnapshot> = {}): WizardSnapshot {
     whenKey: 'custom',
     customDue: '2026-11-06T12:00:00.000Z',
     budget: 450,
+    priceUnit: 'task',
+    priceQty: null,
     topUpStop: 1,
     split: 2,
     mode: 'bids',
@@ -72,6 +74,20 @@ test('a Hunt choice survives the round trip, and an older snapshot without one r
   assert.deepEqual(validateSnapshot(JSON.stringify(hunted)), hunted);
   const { hunt: _hunt, ...older } = snap().opts;
   assert.equal(validateSnapshot({ ...snap(), opts: older })?.opts.hunt, null);
+});
+
+test('the price unit survives the round trip; an older snapshot reads as a whole-task price', () => {
+  const hourly = snap({ budget: 200, priceUnit: 'hour', priceQty: 3 });
+  assert.deepEqual(validateSnapshot(JSON.stringify(hourly)), hourly);
+  const { priceUnit: _u, priceQty: _q, ...older } = snap();
+  const read = validateSnapshot(JSON.stringify(older));
+  assert.equal(read?.priceUnit, 'task');
+  assert.equal(read?.priceQty, null);
+  assert.equal(validateSnapshot(JSON.stringify({ ...snap(), priceUnit: 'week' })), null);
+  assert.equal(validateSnapshot(JSON.stringify({ ...snap(), priceUnit: 'hour', priceQty: 0 })), null);
+  assert.equal(validateSnapshot(JSON.stringify({ ...snap(), priceUnit: 'hour', priceQty: 2.5 })), null);
+  // A count left behind on a whole-task price is dropped.
+  assert.equal(validateSnapshot(JSON.stringify({ ...snap(), priceQty: 4 }))?.priceQty, null);
 });
 
 test('the one AI rewrite stays used through the round trip, and an older snapshot reads as not used', () => {

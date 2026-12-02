@@ -485,7 +485,7 @@ export function PostDetailsScreen() {
                     })}
                   >
                     <RNText
-                      style={tx('600', 12, on ? (i === 0 ? t.colors.ink : hue) : t.colors.muted)}
+                      style={tx('600', 12, on ? (i === 0 ? t.colors.ink : i === 1 ? t.colors.signalDeep : hue) : t.colors.muted)}
                     >
                       {f}
                     </RNText>

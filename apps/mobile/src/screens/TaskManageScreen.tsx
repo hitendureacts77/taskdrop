@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { HoldLine } from '../components/HoldLine';
 import { TaskPromotionResults } from '../components/PromotionResultsCard';
 import { View, Text as RNText, ScrollView, Pressable, Platform, RefreshControl } from 'react-native';
@@ -27,7 +28,7 @@ import { FadeIn, tx } from '../components/primitives';
 import { TaskDescription } from '../components/TaskDescription';
 import { AvatarPresence, PresenceLabel } from '../components/PresenceDot';
 import { useTheme } from '../providers/ThemeProvider';
-import { useNav } from '../providers/NavProvider';
+import { useFocusTick, useNav } from '../providers/NavProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { noteOffersSeen } from '../lib/seenOffersStore';
 import { workersNear } from '../data/extras';
@@ -43,6 +44,7 @@ import {
   offerChangedMessage,
   listBidsForTask,
   lockBid,
+  myTaskPeople,
   refundEscrow,
   WalletShortError,
   type Bid,
@@ -56,7 +58,7 @@ import { useLayout } from '../lib/layout';
 import { DateTimeSheet, formatDeadline } from '../components/DateTimeSheet';
 import { messageWithoutTiming, offerTimingLine } from '../lib/offerTiming';
 import { dueFor } from '../lib/taskBrief';
-import { openDatePassed } from '../lib/myTasksBoard';
+import { openDatePassed, ratedLabel } from '../lib/myTasksBoard';
 import { useFees } from '../lib/useFees';
 import { claimCheckoutWindow, dropCheckoutWindow, handOffCheckoutWindow, newAutoPayToken } from '../lib/checkoutWindow';
 import { offerChosenToast } from '../lib/payStep';
@@ -114,6 +116,11 @@ export function TaskManageScreen() {
   const justPosted = params.posted === true || params.posted === '1';
   const { userId } = useAuth();
   const [detail, setDetail] = useState<TaskDetail | null | undefined>(undefined);
+  // My own rating of this task once it is finished (one review per task, migration 284); null = not given yet.
+  const [myRating, setMyRating] = useState<number | null>(null);
+  // Read again when the page comes back into view, so "Rate the worker" turns into "You rated" after a review.
+  const focusTick = useFocusTick();
+  useDocumentTitle(detail?.task.title);
   const [bids, setBids] = useState<(Bid & { profiles: Profile | null })[]>([]);
   // 'offers' in the address (My tasks, the new-offer alert) opens the Worker offers tab straight away.
   const [tab, setTab] = useState(params.tab === 'offers' ? 1 : 0);
@@ -139,13 +146,21 @@ export function TaskManageScreen() {
   const load = useCallback(async () => {
     if (!taskId) return setDetail(null);
     // Both or neither: an offers list that quietly failed would read as "no offers yet".
-    const [d, b] = await Promise.all([getTaskDetail(taskId), listBidsForTask(taskId)]);
+    const [d, b, mine] = await Promise.all([
+      getTaskDetail(taskId),
+      listBidsForTask(taskId),
+      // Only a nicety for the page: a failed read just keeps "Rate the worker" (the server refuses a repeat).
+      myTaskPeople([taskId]).catch(() => []),
+    ]);
     setDetail(d);
     setBids(b);
+    setMyRating(mine.find((x) => x.taskId === taskId)?.myReview?.rating ?? null);
     setLoadFailed(false);
     // These offers are now seen on this device: My tasks stops calling them new (lib/seenOffers).
     if (userId) void noteOffersSeen(userId, taskId, b.length);
-  }, [taskId, userId]);
+    // focusTick: read again on coming back to this page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taskId, userId, focusTick]);
 
   useEffect(() => {
     void load().catch((e) => {
@@ -277,7 +292,15 @@ export function TaskManageScreen() {
           : row.act === 'active'
             ? { label: 'Track the work', onPress: () => openRow(row, { go, flash, setOpenTask, startedOf }) }
             : row.act === 'review'
-              ? { label: 'Rate the worker', onPress: () => openRow(row, { go, flash, setOpenTask, startedOf }) }
+              ? {
+                  // Once rated, the button reads the review back (read-only); there is no second review.
+                  label: myRating != null ? ratedLabel(myRating) : 'Rate the worker',
+                  onPress: () => {
+                    const price = formatINR(escrow);
+                    setOpenTask({ title: task.title, price });
+                    go('review', { title: task.title, taskId: task.id, price });
+                  },
+                }
               : null;
 
   // Choosing an offer pays for it from the wallet in the same step. A wallet
@@ -399,23 +422,39 @@ export function TaskManageScreen() {
         </View>
         <RNText style={tx('500', 13, t.colors.text, { marginTop: 6, lineHeight: 19 })}>
           {task.loc_lat == null
-            ? 'This task is remote, so helpers anywhere can see it. Share it to bring offers in faster.'
+            ? 'This task is remote, so helpers anywhere can already see it.'
             : told
               ? toldLine(told, (roughPlace(task.loc_label) ?? '').split(',')[0] || null, task.category)
-              : 'Helpers nearby can see your task. We will tell you as soon as an offer comes in.'}
+              : 'Helpers nearby can already see your task.'}
         </RNText>
-        {justPosted ? (
-          <RNText style={tx('500', 13, t.colors.text, { marginTop: 6, lineHeight: 19 })}>
-            Share its link on WhatsApp, Instagram or anywhere to get offers faster.
-          </RNText>
-        ) : null}
-        <View style={{ flexDirection: 'row', marginTop: 12 }}>
-          <PrimaryButton
-            label={justPosted ? 'Share your task' : 'Share this task'}
-            tone={justPosted ? undefined : 'quiet'}
-            onPress={shareTask}
-          />
-        </View>
+        <RNText style={tx('500', 13, t.colors.text, { marginTop: 6, lineHeight: 19 })}>
+          You will get a notification as soon as an offer comes in. Nothing else to do.
+        </RNText>
+        <View style={{ height: 1, backgroundColor: t.colors.accentBorder, marginTop: 12, opacity: 0.6 }} />
+        <RNText style={tx('500', 12, t.colors.muted, { marginTop: 10, lineHeight: 18 })}>
+          Want more offers? You can also share it in a WhatsApp group or on Instagram. Totally optional.
+        </RNText>
+        <Pressable
+          onPress={shareTask}
+          accessibilityRole="button"
+          accessibilityLabel="Share this task, optional"
+          style={({ pressed }) => ({
+            alignSelf: 'flex-start',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            marginTop: 8,
+            minHeight: 36,
+            paddingHorizontal: 14,
+            borderRadius: 999,
+            borderWidth: 1.5,
+            borderColor: t.colors.accentBorder,
+            transform: [{ scale: pressed ? 0.97 : 1 }],
+          })}
+        >
+          <Icon name="share" size={14} color={t.colors.accentDeep} />
+          <RNText style={tx('700', 13, t.colors.accentDeep)}>Share this task</RNText>
+        </Pressable>
       </View>
     ) : null;
   const overview = (
@@ -832,8 +871,9 @@ export function TaskManageScreen() {
       />
       <BottomSheet visible={menu} onClose={() => setMenu(false)} title="Task options">
         {task.status === 'OPEN' ? (
-          <MenuRow icon="share" label="Share this task" sub="Post its link on WhatsApp, Instagram or anywhere" onPress={() => { setMenu(false); shareTask(); }} />
+          <MenuRow icon="share" label="Share this task" sub="Optional: send its link to a group or friend" onPress={() => { setMenu(false); shareTask(); }} />
         ) : null}
+        <MenuRow icon="help" label="Get help with this task" sub="Write to the TaskDrop team" onPress={() => { setMenu(false); go('contact', { taskId: task.id, taskTitle: task.title, topic: 'task' }); }} />
         <MenuRow icon="copy" label="Create similar" sub="Start a new post from this one" onPress={() => { setMenu(false); go('aiPost', { similar: task }); }} />
         {task.status === 'OPEN' ? (
           <MenuRow icon="trending" label="Promote this task" sub="Pay to show it to more people" onPress={() => { setMenu(false); go('promote', { taskId: task.id }); }} />

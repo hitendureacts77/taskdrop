@@ -63,7 +63,7 @@ export function taskUrl(taskId: string): string | null {
 }
 
 /** What a poster shares for their own task: title, rough area, "Can you help?" and the link (task 128). */
-export function taskShareItem(task: { id: string; title: string; loc_label?: string | null }): TaskShare | null {
+export function taskShareItem(task: { id: string; title: string; loc_label?: string | null; benchmark_minor?: number | null }): TaskShare | null {
   return taskShare(task, appOrigin(), roughPlace);
 }
 

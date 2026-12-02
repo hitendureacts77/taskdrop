@@ -10,7 +10,8 @@ import type { ViewRow } from '../../lib/taskRows';
 import type { HeldRates } from '../../lib/heldWords';
 import {
   customerShown,
-  openDatePassed,
+  hiredPersonLine,
+  posterActions,
   posterDateBits,
   posterPill,
   posterStage,
@@ -18,12 +19,13 @@ import {
   workerButton,
   workerPill,
   type Bit,
+  type PosterActKey,
 } from '../../lib/myTasksBoard';
+import { canTopUp } from '../../lib/topUp';
 import { presenceOf } from '../../lib/presence';
 import { newOffersLabel } from '../../lib/seenOffers';
 import type { Profile, Task } from '../../data/api';
 import { ActionButton, DotsButton, Face, IconTile, StatusPill } from './bits';
-import { posterNextLabel } from './PosterCard';
 import { areaOf, earnOf, earnedLine, workerDateBits } from './WorkerCard';
 
 /**
@@ -234,6 +236,10 @@ export function PosterDeskRow({
   onAgain,
   onNotify,
   onReview,
+  onNewDate,
+  onTopUp,
+  hired,
+  myRating,
   first = false,
 }: {
   /** The table's first row: the only one whose button may be filled. */
@@ -249,16 +255,23 @@ export function PosterDeskRow({
   onAgain: () => void;
   /** A finished task: tell the person hired about one of your tasks (NotifyHelperSheet); absent until they load. */
   onNotify?: () => void;
+  /** The review screen: to rate the worker, or (once rated) to read the review back. */
   onReview: () => void;
+  /** An open post whose date passed: pick a new date, or keep no fixed date. */
+  onNewDate?: () => void;
+  onTopUp?: () => void;
+  /** From the hired-person look-up: false when no hire was found at all. */
+  hired?: boolean;
+  /** My own rating of this finished task; undefined = not known yet, null = not reviewed. */
+  myRating?: number | null;
 }) {
   const t = useTheme();
   const now = Date.now();
   const open = task.status === 'OPEN';
   const done = task.status === 'COMPLETED' || task.status === 'AUTO_COMPLETED';
   const closed = posterStage(task.status, offers) === 0;
-  const passed = openDatePassed(task, now) || task.status === 'OVERDUE';
   const unpaid = task.status === 'LOCKED' && !task.funded_at;
-  const rating = worker && worker.worker_rating_count > 0 ? worker.worker_rating_avg.toFixed(1) : null;
+  const who = hiredPersonLine({ done, worker, hired, presence: worker ? presenceOf(worker.last_seen_at).label : null });
 
   const people = open ? (
     <RNText style={tx(offers > 0 ? '700' : '400', 13.5, offers > 0 ? t.colors.accentDeep : t.colors.muted)}>
@@ -271,12 +284,12 @@ export function PosterDeskRow({
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <Face name={worker.display_name} lastSeen={worker.last_seen_at} size={28} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <RNText numberOfLines={1} style={tx('700', 13, t.colors.ink)}>{worker.display_name}</RNText>
-        <RNText numberOfLines={1} style={tx('500', 11.5, t.colors.muted)}>{[rating ? '★ ' + rating : '', done ? 'done' : presenceOf(worker.last_seen_at).label].filter(Boolean).join(' · ')}</RNText>
+        <RNText numberOfLines={1} style={tx('700', 13, t.colors.ink)}>{who.name}</RNText>
+        {who.sub ? <RNText numberOfLines={1} style={tx('500', 11.5, t.colors.muted)}>{who.sub}</RNText> : null}
       </View>
     </View>
   ) : (
-    <RNText style={tx('500', 13.5, t.colors.muted)}>{done ? 'Done' : 'Hired'}</RNText>
+    <RNText style={tx('500', 13.5, t.colors.muted)}>{who.name}</RNText>
   );
 
   const budget = (
@@ -291,23 +304,41 @@ export function PosterDeskRow({
   const pill = posterPill(task, offers, now);
   const dateBits = posterDateBits(task, now, timeAgo(task.created_at));
 
-  const label = posterNextLabel(task, offers);
-  const primary = label === 'Choose an offer' || label === 'Pay to start' || label === 'Review the work';
+  // The same buttons as the phone card (lib/myTasksBoard posterActions). Rows repeat, so they are 32 px and
+  // outlined; only the first row's main button may be filled.
+  const acts = posterActions(task, {
+    offers,
+    now,
+    myRating,
+    canNotify: Boolean(onNotify),
+    canNewDate: Boolean(onNewDate),
+    canTopUp: Boolean(onTopUp) && open && canTopUp(task),
+  });
+  const press: Record<PosterActKey, (() => void) | undefined> = {
+    choose: onOpen,
+    open: onOpen,
+    pay: onOpen,
+    reviewWork: onOpen,
+    track: onOpen,
+    newDate: onNewDate,
+    topUp: onTopUp,
+    again: onAgain,
+    notify: onNotify,
+    review: onReview,
+    rated: onReview,
+  };
   const actions = (
     <>
-      {/* Buttons repeated on every row are 32 px and outlined; only the first row's may be filled. */}
-      {done ? <ActionButton row kind="outline" label="Leave a review" onPress={onReview} a11y={`Leave a review: ${task.title}`} /> : null}
-      {open && passed && offers === 0 ? (
-        <ActionButton row kind="outline" label="Post again" onPress={onAgain} a11y={`Post again: ${task.title}`} />
-      ) : done ? (
-        onNotify ? (
-          <ActionButton row kind={first ? 'primary' : 'outline'} label="Notify helper" onPress={onNotify} a11y={`Notify about a task: ${task.title}`} />
-        ) : (
-          <ActionButton row kind="outline" label="Post again" onPress={onAgain} a11y={`Post again: ${task.title}`} />
-        )
-      ) : (
-        <ActionButton row kind={primary && first ? 'primary' : 'outline'} label={label} onPress={onOpen} a11y={`${label}: ${task.title}`} />
-      )}
+      {acts.map((a) => (
+        <ActionButton
+          key={a.key}
+          row
+          kind={a.kind === 'primary' && first ? 'primary' : 'outline'}
+          label={a.label}
+          onPress={press[a.key] ?? onOpen}
+          a11y={a.key === 'rated' ? `${a.label}. Read your review: ${task.title}` : `${a.label}: ${task.title}`}
+        />
+      ))}
       <DotsButton boxed onPress={onMenu} />
     </>
   );

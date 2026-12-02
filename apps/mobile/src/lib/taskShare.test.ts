@@ -24,19 +24,23 @@ test('taskLink: no link without a real origin or an id', () => {
 
 const rough = (label: string | null) => (label === 'Flat 402, Sai Residency, Madhapur, Hyderabad' ? 'Madhapur, Hyderabad' : label === 'Remote' ? 'Remote' : null);
 
-test('taskShare: title, rough area, the ask and the link', () => {
-  const s = taskShare({ id: 't1', title: 'Fix my kitchen tap', loc_label: 'Flat 402, Sai Residency, Madhapur, Hyderabad' }, 'https://taskdrop.in', rough);
+const NL = '\n';
+
+test('taskShare: title line, budget and rough area, the ask, and the link', () => {
+  const s = taskShare({ id: 't1', title: 'Fix my kitchen tap', loc_label: 'Flat 402, Sai Residency, Madhapur, Hyderabad', benchmark_minor: 150000 }, 'https://taskdrop.in', rough);
   assert.deepEqual(s, {
     title: 'Fix my kitchen tap',
-    message: `Fix my kitchen tap (Madhapur, Hyderabad)\n${SHARE_ASK}`,
+    message: ['Fix my kitchen tap', 'Budget ₹1,500 · Madhapur, Hyderabad', SHARE_ASK].join(NL),
+    richMessage: ['*Fix my kitchen tap*', 'Budget ₹1,500 · Madhapur, Hyderabad', SHARE_ASK].join(NL),
     url: 'https://taskdrop.in/task/t1',
   });
   // Never the door-level address.
   assert.ok(!s!.message.includes('402') && !s!.message.includes('Sai Residency'));
 });
 
-test('taskShare: no area when there is none; no share without a link', () => {
-  assert.equal(taskShare({ id: 't2', title: 'Logo design', loc_label: null }, 'https://taskdrop.in', rough)!.message, `Logo design\n${SHARE_ASK}`);
-  assert.equal(taskShare({ id: 't3', title: 'Logo', loc_label: 'Remote' }, 'https://taskdrop.in', rough)!.message, `Logo (Remote)\n${SHARE_ASK}`);
+test('taskShare: no budget or area line when there is none; no share without a link', () => {
+  assert.equal(taskShare({ id: 't2', title: 'Logo design', loc_label: null }, 'https://taskdrop.in', rough)!.message, ['Logo design', SHARE_ASK].join(NL));
+  assert.equal(taskShare({ id: 't3', title: 'Logo', loc_label: 'Remote' }, 'https://taskdrop.in', rough)!.message, ['Logo', 'Remote', SHARE_ASK].join(NL));
+  assert.equal(taskShare({ id: 't5', title: 'Logo', benchmark_minor: 50000 }, 'https://taskdrop.in', rough)!.message, ['Logo', 'Budget ₹500', SHARE_ASK].join(NL));
   assert.equal(taskShare({ id: 't4', title: 'x' }, null, rough), null);
 });

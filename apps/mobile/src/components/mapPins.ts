@@ -7,14 +7,17 @@ import { isNowTask } from '../lib/nowTask';
 import { rupees } from './kit';
 import type { JobPin } from './JobsMap';
 import type { IconName } from './Icon';
-import { categoryIcon, categoryLabel } from './WorkCard';
+import { categoryLabel, workIcon } from './WorkCard';
+import { servicePriceMinor, shortService } from '../lib/serviceWords';
 
 /**
- * The icon for what a task is: its category's icon, or for a task with no known category (a custom skill, an
- * older post) one that fits its kind: products a tag, local checks a pin, everything else a briefcase.
+ * The icon for what a task is: what its title says ("tutor" a cap), else its category's icon, or for a task
+ * with no known category (a custom skill, an older post) one that fits its kind: products a tag, local checks
+ * a pin, everything else a briefcase.
  */
-export function taskIcon(task: Pick<Task, 'category' | 'pillar'>): IconName {
-  if (task.category && categoryIcon(task.category) !== 'sparkle') return categoryIcon(task.category);
+export function taskIcon(task: Pick<Task, 'category' | 'pillar'> & { title?: string | null }): IconName {
+  const icon = workIcon(task.title, task.category);
+  if (icon !== 'sparkle') return icon;
   return task.pillar === 'procurement' ? 'tag' : task.pillar === 'local_intel' ? 'pin' : 'briefcase';
 }
 
@@ -80,17 +83,32 @@ export function shortPrice(minor: number): string {
   return '₹' + (k >= 10 || Number.isInteger(k) ? Math.round(k) : k.toFixed(1)) + 'k';
 }
 
-/** What a helper offers, in a few words: their newest service, else their main skill. */
-export function offerOf(w: NearbyWorker): { what: string; price: string | null; icon: IconName; more: number } {
+/**
+ * What a helper offers: their newest service in a few words ("Maths tutor", owner 1 Dec 2026: the service
+ * leads, not the money), its full title, its price when they set one (a price is optional: null means "ask
+ * for a price"), and whether they list a service at all (`listed` false: skills only).
+ */
+export function offerOf(w: NearbyWorker): { what: string; title: string; price: string | null; listed: boolean; icon: IconName; more: number } {
   const s = w.top_service;
-  if (s) return { what: s.title.trim() || mainSkill(w.skills), price: shortPrice(s.price_minor), icon: categoryIcon(s.category), more: Math.max(0, (w.service_count ?? 1) - 1) };
-  return { what: mainSkill(w.skills), price: null, icon: 'wrench', more: 0 };
+  const skill = mainSkill(w.skills);
+  if (s) {
+    const minor = servicePriceMinor(s.price_minor);
+    return {
+      what: shortService(s.title, skill),
+      title: s.title.trim() || skill,
+      price: minor === null ? null : shortPrice(minor),
+      listed: true,
+      icon: workIcon(s.title, s.category),
+      more: Math.max(0, (w.service_count ?? 1) - 1),
+    };
+  }
+  return { what: skill, title: skill, price: null, listed: false, icon: workIcon(skill, null) === 'sparkle' ? 'wrench' : workIcon(skill, null), more: 0 };
 }
 
 /**
- * A helper on a poster's map (plan D13): a service icon, what they offer and
- * its price, and their area. Never their name, photo or initials: those show
- * only once the poster taps them.
+ * A helper on a poster's map (plan D13): a service icon, what they offer in a few words, and their area. No
+ * price on the pin (owner, 1 Dec 2026: a poster scans for services; the price shows once they tap). Never
+ * their name, photo or initials: those show only once the poster taps them.
  */
 export function personPin(w: NearbyWorker, now: number): JobPin | null {
   if (w.loc_lat == null || w.loc_lng == null) return null;
@@ -100,7 +118,8 @@ export function personPin(w: NearbyWorker, now: number): JobPin | null {
     lat: w.loc_lat,
     lng: w.loc_lng,
     label: o.what,
-    price: o.price,
+    price: null,
+    skillOnly: !o.listed,
     more: o.more,
     area: areaName(w.loc_label),
     face: { initials: '', live: presenceOf(w.last_seen_at, now).online, icon: o.icon },

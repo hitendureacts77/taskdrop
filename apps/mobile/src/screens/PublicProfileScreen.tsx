@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, Text as RNText, Pressable } from 'react-native';
 import { Image } from 'expo-image';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { Screen, cardSurface } from '../components/ui';
 import { HeroBackground, heroStops } from '../components/Hero';
 import { Icon } from '../components/Icon';
@@ -66,6 +67,7 @@ function PublicProfileBody() {
   const [reportingReview, setReportingReview] = useState<Review | null>(null);
   const { twoPane, contentWidth, desktop: desk } = useLayout();
   const mx = twoPane ? 0 : 20;
+  useDocumentTitle(p?.display_name);
   // Desktop web (docs/design/desktop-web/PLAN.md, package 10): what they do and their reviews sit on cards. Under 1024
   // and in the apps desk is false and the page is as it was.
   const deskCard = desk ? ({ ...cardSurface(t, 18), padding: 20 } as const) : null;

@@ -60,6 +60,7 @@ A person's **own** profile read adds only `referral_code`, `weekly_goal_minor` a
 | repeat_every, repeated_from | public | "Posted again by itself" is shown on the post. |
 | preferred_until | public | The "asked a regular first" badge. |
 | hunt_until, hunt_window, hunt_needs | public | City Hunt (migration 158): when the Hunt ends and what a find must show, shown on the card (guests too). The finds themselves are in `hunt_finds`: the finder only, and the poster through `hunt_finds_for_task()`, masked until accepted. |
+| price_unit, price_qty | public | How the price is counted (migration 285, owner 2 Dec 2026): the whole task, or per hour, day or month times price_qty. benchmark_minor stays the total; shown on the card (guests too). |
 | funded_at | public | When payment was held. The app shows "payment held" on screens; it is a time, not an amount. |
 | started_at, work_done_at, auto_complete_at, completed_at, clear_at, cleared_at | public | Progress times, shown on the task's timeline. |
 | created_at, updated_at | public | When posted and changed. |
@@ -84,7 +85,7 @@ A task answer about someone else's task has these 9 columns removed. A **party**
 | task_proofs | the worker, the poster | all 6 (id, task_id, worker_id, summary, files, created_at) | parties only: the work handed in. |
 | task_private | the poster, the hired worker | task_id, loc_lat, loc_lng, updated_at, address | parties only: the exact address. |
 | task_disputes | the person who opened it, the poster, the hired worker | id, task_id, opened_by, reason, created_at | parties only. |
-| messages | the two people of the task | all 5 | parties only: the thread. |
+| messages | the two people of the task | all 6 | parties only: the thread. `client_id` (migration 278) is the sender's own random id for the message, written by the sender, readable by whoever can read the message. |
 | crew_messages | the crew | all 5 | parties only: the crew chat. |
 | reviews | everyone (hidden ones excepted) | all 8 (id, task_id, author_id, subject_id, about_role, rating, comment, created_at) | public: a reputation is meant to be read. |
 | settings | every signed-in person | key, value, updated_at | **Open question, see below.** |

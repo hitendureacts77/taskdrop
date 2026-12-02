@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { HoldLine } from '../components/HoldLine';
 import { View, Text as RNText, Pressable, Linking, ActivityIndicator } from 'react-native';
 import { Image } from 'expo-image';
@@ -9,6 +9,7 @@ import { lengthHint } from '../lib/fieldHint';
 import { BackButton, ConfirmDialog, EmptyState, Field, LoadFailed, systemHeader } from '../components/kit';
 import { reportError } from '../lib/errors';
 import { ReportProblemSheet } from '../components/ReportProblemSheet';
+import { HelpWithTask } from '../components/HelpWithTask';
 import { AvatarPresence, PresenceLabel } from '../components/PresenceDot';
 import { TwoPane } from '../components/TwoPane';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
@@ -57,6 +58,7 @@ import { useLayout } from '../lib/layout';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { afterWorkNote, earningsNote, jobOnWallet } from '../lib/moneyText';
 import { proofStillNeeded } from '../lib/proofNeeds';
+import { Ticking } from '../components/Ticking';
 
 /** "2h 14m", "3d 4h", "45m", "40s". */
 function span(ms: number): string {
@@ -114,9 +116,14 @@ export function ActiveScreen() {
   const [proofUrls, setProofUrls] = useState<Record<string, string>>({});
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
+  const sendingRef = useRef(false);
+  const sentProofRef = useRef<string | null>(null);
   // Releasing the money cannot be undone, so the button asks first (owner decision 2026-10-25).
   const [confirmingRelease, setConfirmingRelease] = useState(false);
   const [reporting, setReporting] = useState(false);
+  // Ask for changes: the poster says what to fix; it reaches the worker in the chat.
+  const [changing, setChanging] = useState(false);
+  const [changeNote, setChangeNote] = useState('');
 
   // The worker's proof, before it is sent.
   const [summary, setSummary] = useState('');
@@ -160,12 +167,16 @@ export function ActiveScreen() {
     : Date.now();
   const running = status === 'TASK_STARTED' || status === 'OVERDUE' || status === 'REVISION_REQUESTED';
 
-  // Tick only while the clock is live; once the work is done it stays still.
+  // The screen redraws once, when the deadline passes (it turns "late"). The counting words keep their own
+  // one-second clock (components/Ticking).
+  const dueMs = task?.due_at || startedAt !== null ? deadline : null;
   useEffect(() => {
-    if (!running) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [running]);
+    if (!running || dueMs === null) return;
+    // setTimeout holds at most about 24 days.
+    const wait = Math.min(Math.max(0, dueMs + 500 - Date.now()), 2_000_000_000);
+    const id = setTimeout(() => setNow(Date.now()), wait);
+    return () => clearTimeout(id);
+  }, [running, dueMs]);
 
   const clockNow = doneAt ?? now;
   const remaining = deadline - clockNow;
@@ -237,6 +248,8 @@ export function ActiveScreen() {
   const overdue = !doneAt && remaining < 0;
   const late = running && (status === 'OVERDUE' || overdue);
   const dueText = when(new Date(deadline).toISOString());
+  // Time left, or time past the deadline; still once the work is done.
+  const countdown = (at: number) => hms(Math.abs(deadline - (doneAt ?? at)));
 
   const steps = [
     { label: 'Offer accepted', at: detail?.assignment?.created_at ?? task.funded_at ?? null, reached: Boolean(task.locked_bid_id) },
@@ -305,17 +318,25 @@ export function ActiveScreen() {
   });
 
   const finishWork = async () => {
-    if (!userId) return;
+    if (!userId || sendingRef.current) return;
     if (stillNeeded) return flash(stillNeeded);
+    // A ref, not only `busy`: two taps in the same moment both passed the state check and sent the proof twice.
+    sendingRef.current = true;
     setBusy(true);
     try {
-      await submitProof({ taskId: task.id, workerId: userId, summary: maskContacts(summary).text, files });
+      // When the proof went in but "done" failed, a retry sends only "done", not a second copy of the proof.
+      if (sentProofRef.current !== task.id) {
+        await submitProof({ taskId: task.id, workerId: userId, summary: maskContacts(summary).text, files });
+        sentProofRef.current = task.id;
+      }
       await markWorkDone(task.id);
+      sentProofRef.current = null;
       celebrate('Work sent to the customer');
       await load();
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Could not mark it done');
     } finally {
+      sendingRef.current = false;
       setBusy(false);
     }
   };
@@ -338,7 +359,9 @@ export function ActiveScreen() {
   const askChanges = async () => {
     setBusy(true);
     try {
-      await requestRevision(task.id);
+      await requestRevision(task.id, changeNote);
+      setChanging(false);
+      setChangeNote('');
       flash('Sent back for changes — the timer runs again');
       await load();
     } catch (e) {
@@ -384,7 +407,7 @@ export function ActiveScreen() {
   // -------------------------------------------------------------- view -----
 
   // Where the job stands, one banner per state (the words the lists use, lib/taskRows.ts).
-  const banner = ((): { tone: BannerTone; icon?: IconName; title: string; body?: string; timer?: string } => {
+  const banner = ((): { tone: BannerTone; icon?: IconName; title: string; body?: React.ReactNode; timer?: React.ReactNode } => {
     if (disputed)
       return { tone: 'signal', icon: 'flag', title: 'A problem was reported', body: 'TaskDrop is reviewing it and the payment stays on hold until it is decided.' };
     if (cancelled) return { tone: 'neutral', icon: 'close', title: 'This task was cancelled' };
@@ -417,22 +440,22 @@ export function ActiveScreen() {
       };
     }
     if (running && startedAt) {
-      const clock = `${hms(Math.abs(remaining))} ${late ? 'past the deadline' : 'left'}`;
+      const clock = <Ticking text={(at) => `${countdown(at)} ${late ? 'past the deadline' : 'left'}`} />;
       if (worker)
         return {
           tone: late ? 'signal' : 'accent',
-          timer: hms(Math.abs(remaining)),
+          timer: <Ticking text={countdown} />,
           title: late
             ? `Past the deadline · was due ${dueText}`
             : `${status === 'REVISION_REQUESTED' ? 'Changes asked for · timer' : 'Timer'} running · due ${dueText}`,
         };
       if (status === 'REVISION_REQUESTED')
-        return { tone: late ? 'signal' : 'accent', icon: 'repeat', title: 'Sent back for changes', body: `The timer runs again: ${clock}, due ${dueText}. You’ll be notified when they send the work.` };
+        return { tone: late ? 'signal' : 'accent', icon: 'repeat', title: 'Sent back for changes', body: <>The timer runs again: {clock}, due {dueText}. You’ll be notified when they send the work.</> };
       return {
         tone: late ? 'signal' : 'accent',
         icon: 'clock',
         title: late ? 'Past the deadline' : 'Work is underway',
-        body: `${clock} · due ${dueText}. The worker is on it. You’ll be notified when they send the work.`,
+        body: <>{clock} · due {dueText}. The worker is on it. You’ll be notified when they send the work.</>,
       };
     }
     if (!funded)
@@ -497,7 +520,8 @@ export function ActiveScreen() {
   const bannerView = <StatusBanner {...banner} />;
 
   // Either side can raise a problem while the job is under way; it freezes the payment for the team to decide.
-  const canReport = !disputed && (running || status === 'WORK_DONE');
+  // A job the poster's worker has only just started (no proof yet) is the poster's to cancel, not report (open_dispute, 148).
+  const canReport = !disputed && (running || status === 'WORK_DONE') && !(!worker && status === 'TASK_STARTED');
   const reportLink = (
     <Pressable
       onPress={() => setReporting(true)}
@@ -514,11 +538,34 @@ export function ActiveScreen() {
   const reviewActions = reviewing ? (
     <>
       <PrimaryAction label="Approve and release payment" busy={busy} onPress={() => setConfirmingRelease(true)} />
-      <Pressable onPress={() => void askChanges()} disabled={busy} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: 12, padding: 4 }}>
-        <RNText style={tx('700', 13, t.colors.accentDeep)}>Ask for changes</RNText>
-      </Pressable>
+      {changing ? (
+        <View style={{ marginTop: 12, gap: 8 }}>
+          <Field
+            label="What should they change?"
+            value={changeNote}
+            onChangeText={setChangeNote}
+            multiline
+            maxLength={2000}
+            placeholder="E.g. the left corner still has paint on it"
+          />
+          <PrimaryAction label="Send back for changes" busy={busy} onPress={() => void askChanges()} />
+          <Pressable onPress={() => setChanging(false)} disabled={busy} accessibilityRole="button" style={{ alignSelf: 'center', padding: 4 }}>
+            <RNText style={tx('700', 13, t.colors.muted)}>Not now</RNText>
+          </Pressable>
+        </View>
+      ) : (
+        <Pressable onPress={() => setChanging(true)} disabled={busy} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: 12, padding: 4 }}>
+          <RNText style={tx('700', 13, t.colors.accentDeep)}>Ask for changes</RNText>
+        </Pressable>
+      )}
       {canReport ? reportLink : null}
     </>
+  ) : worker && finished ? (
+    // The worker rates the customer too (submit_review takes it); there was no way to reach it from here (sweep 2 Dec).
+    <PrimaryAction
+      label="Rate the customer"
+      onPress={() => go('review', { title: task.title ?? '', taskId: task.id, price: formatINR(offerMinor) })}
+    />
   ) : null;
 
   // Proof of work, once sent: both sides see it; the poster answers it right under the files.
@@ -687,7 +734,7 @@ export function ActiveScreen() {
   ) : null;
 
   // Time on the job, as a small stat: frozen once the work is done.
-  const timeOnJob = startedAt ? (doneAt ? `Done in ${span(doneAt - startedAt)}` : running ? `${span(now - startedAt)} so far` : null) : null;
+  const timeOnJob = startedAt ? (doneAt ? `Done in ${span(doneAt - startedAt)}` : running ? <Ticking text={(at) => `${span(at - startedAt)} so far`} /> : null) : null;
 
   // The poster's job details in one card; the worker's board keeps Deadline and Where as their own cards.
   // The exact address: only the customer and the person hired can read it (the database decides).
@@ -729,7 +776,12 @@ export function ActiveScreen() {
       </SectionCard>
     ) : null;
 
-  const bottomReport = canReport && !reviewing ? reportLink : null;
+  const bottomReport = (
+    <>
+      {canReport && !reviewing ? reportLink : null}
+      <HelpWithTask taskId={task.id} title={task.title} />
+    </>
+  );
 
   const sheets = (
     <>
