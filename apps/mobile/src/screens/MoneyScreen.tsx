@@ -12,7 +12,7 @@ import { LoadFailed, SectionTitle, UnderlineTabs } from '../components/kit';
 import { PaymentProblemLink } from '../components/HelpWithTask';
 import { DataTable } from '../components/DataTable';
 import { FEED_MAX, useLayout } from '../lib/layout';
-import { fitMoneyPair, fitMoneySize } from '../lib/fitMoney';
+import { fitMoneySize } from '../lib/fitMoney';
 import { walletLine } from '../lib/tabLines';
 import { GetPaidSheet } from '../components/GetPaidSheet';
 import { Pressy, tx } from '../components/primitives';
@@ -128,7 +128,6 @@ export function MoneyScreen() {
   const rows = data?.rows ?? [];
   const payee = money?.payee ?? null;
   const card = worker ? payeeCard(payee) : null;
-  const paid = data?.totals.paid_minor ?? 0;
   const sent = data?.totals.released_minor ?? 0;
   const refunded = data?.totals.refunded_minor ?? 0;
   const heldForMe = data?.on_hold_for_me_minor ?? 0;
@@ -203,7 +202,9 @@ export function MoneyScreen() {
   // drawn; before that, on a phone, it is the screen less the page's and the card's 20 px sides.
   const figureW = heroW || screenW - 80;
   const sentSize = fitMoneySize(formatINR(sent), figureW, 44, fontScale);
-  const pair = fitMoneyPair(formatINR(paid), formatINR(myHeld), figureW, 30, fontScale);
+  // Owner, 2 Dec 2026: never show a poster the total they have paid for tasks (a big running total puts people off).
+  // The poster's card leads with what is held for them right now instead.
+  const heldSize = fitMoneySize(formatINR(myHeld), figureW, 44, fontScale);
   // Computer: three cards of one width; the two plain ones lose 2 px to their border.
   const deskSize = (value: number, max: number, border = 0) =>
     heroW ? fitMoneySize(formatINR(value), heroW - border, max, fontScale) : max;
@@ -271,18 +272,9 @@ export function MoneyScreen() {
           </>
         ) : (
           <>
-            {/* Side by side while both fit at a readable size; large amounts get a row each. */}
-            <View style={{ flexDirection: pair.stacked ? 'column' : 'row', gap: pair.stacked ? 12 : 16 }}>
-              <View style={pair.stacked ? null : { flex: 1, minWidth: 0 }}>
-                <RNText style={heroLabel}>Paid for tasks</RNText>
-                {heroNum(paid, pair.size)}
-              </View>
-              <View style={{ ...(pair.stacked ? { height: 1 } : { width: 1 }), backgroundColor: 'rgba(255,255,255,0.3)' }} />
-              <View style={pair.stacked ? null : { flex: 1, minWidth: 0 }}>
-                <RNText style={heroLabel}>Held safely</RNText>
-                {heroNum(myHeld, pair.size)}
-              </View>
-            </View>
+            <RNText style={heroLabel}>Held safely</RNText>
+            {heroNum(myHeld, heldSize)}
+            <RNText style={heroNote}>Razorpay holds it until you approve the work.</RNText>
             {refunded > 0 || heldForMe > 0 ? (
               <RNText style={tx('500', 12, 'rgba(255,255,255,0.85)', { marginTop: 10, lineHeight: 18 })}>
                 {refunded > 0 ? `Refunded to you ${formatINR(refunded)}` : ''}
@@ -551,15 +543,11 @@ export function MoneyScreen() {
         <>
           <HeroCard radius={18} padding={20} style={{ flex: 1, minWidth: 0 }}>
             <View onLayout={(e) => setHeroW(e.nativeEvent.layout.width)}>
-              <RNText style={heroLabel}>Paid for tasks</RNText>
-              {heroNum(paid, deskSize(paid, 40))}
+              <RNText style={heroLabel}>Held safely</RNText>
+              {heroNum(myHeld, deskSize(myHeld, 40))}
+              <RNText style={heroNote}>Razorpay holds it until you approve the work.</RNText>
             </View>
           </HeroCard>
-          <View style={dBox}>
-            <RNText style={dLabel}>Held safely</RNText>
-            {dNum(myHeld)}
-            <RNText style={dNote}>Razorpay holds it until you approve the work.</RNText>
-          </View>
           <View style={dBox}>
             <RNText style={dLabel}>Refunded to you</RNText>
             {dNum(refunded)}
