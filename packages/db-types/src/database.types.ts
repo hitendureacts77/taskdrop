@@ -2280,6 +2280,8 @@ export type Database = {
           milestones: Json
           payout_mode: Database["public"]["Enums"]["payout_mode"] | null
           pillar: Database["public"]["Enums"]["pillar"]
+          price_qty: number | null
+          price_unit: string
           poster_id: string
           skills: string[]
           started_at: string | null
@@ -2337,6 +2339,8 @@ export type Database = {
           milestones?: Json
           payout_mode?: Database["public"]["Enums"]["payout_mode"] | null
           pillar: Database["public"]["Enums"]["pillar"]
+          price_qty?: number | null
+          price_unit?: string
           poster_id: string
           skills?: string[]
           started_at?: string | null
@@ -2394,6 +2398,8 @@ export type Database = {
           milestones?: Json
           payout_mode?: Database["public"]["Enums"]["payout_mode"] | null
           pillar?: Database["public"]["Enums"]["pillar"]
+          price_qty?: number | null
+          price_unit?: string
           poster_id?: string
           skills?: string[]
           started_at?: string | null
