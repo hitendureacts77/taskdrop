@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { View, Text as RNText, Pressable, ScrollView } from 'react-native';
 import { Avatar, Screen, cardSurface } from '../components/ui';
-import { EmptyState, Shimmer, TopBar, timeAgo } from '../components/kit';
+import { ConfirmDialog, EmptyState, Shimmer, TopBar, timeAgo } from '../components/kit';
 import { Icon } from '../components/Icon';
 import { FadeIn, tx } from '../components/primitives';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
-import { myRegulars, type Regular } from '../data/api';
+import { myRegulars, removeRegular, type Regular } from '../data/api';
 import { useLayout } from '../lib/layout';
+import { messageOf } from '../lib/errors';
 import { RowCard } from '../components/RowCard';
 import { CONTENT_INSET } from '../navigation/DesktopPage';
 import { useActions } from '../providers/AppStateProvider';
@@ -15,8 +16,10 @@ import { NotifyHelperSheet, type NotifyHelper } from '../components/NotifyHelper
 
 /**
  * The people this poster hired for finished jobs (Regulars, migration 134):
- * notify one about a task (owner, 27 Nov 2026: it replaced "Book again"). They get one notification
- * with the link; the task stays open to everyone and nothing is reserved for them.
+ * notify one about a task (owner, 27 Nov 2026: it replaced "Book again"), or all of them in one tap
+ * ("Notify all about a task", owner 1 Dec 2026, row N, migration 281). They get one notification with the
+ * link; the task stays open to everyone and nothing is reserved for them. The heart removes someone from the
+ * list (after a confirm) until you finish another job with them.
  */
 export function RegularsScreen() {
   const t = useTheme();
@@ -25,7 +28,30 @@ export function RegularsScreen() {
   const { flash } = useActions();
   const [list, setList] = useState<Regular[] | null>(null);
   const [notify, setNotify] = useState<NotifyHelper | null>(null);
-  const sheet = <NotifyHelperSheet helper={notify} onClose={() => setNotify(null)} flash={flash} />;
+  const [notifyAll, setNotifyAll] = useState(false);
+  const [removing, setRemoving] = useState<Regular | null>(null);
+  const [busy, setBusy] = useState(false);
+  const count = list?.length ?? 0;
+  const closeSheet = () => {
+    setNotify(null);
+    setNotifyAll(false);
+  };
+  const sheet = (
+    <>
+      <NotifyHelperSheet helper={notify} all={notifyAll ? { count } : null} onClose={closeSheet} flash={flash} />
+      <ConfirmDialog
+        visible={removing !== null}
+        icon="heart"
+        danger
+        busy={busy}
+        title={`Remove ${removing?.profile.display_name ?? ''} from regulars?`}
+        message="They leave this list and won't get your one-tap task alerts. If you hire them again for a finished job, they come back."
+        confirmLabel="Remove"
+        onCancel={() => !busy && setRemoving(null)}
+        onConfirm={() => void confirmRemove()}
+      />
+    </>
+  );
 
   useEffect(() => {
     let alive = true;
@@ -35,12 +61,81 @@ export function RegularsScreen() {
     };
   }, []);
 
+  const confirmRemove = async () => {
+    if (!removing || busy) return;
+    const who = removing;
+    setBusy(true);
+    try {
+      await removeRegular(who.profile.id);
+      setList((l) => (l ? l.filter((r) => r.profile.id !== who.profile.id) : l));
+      flash(`${who.profile.display_name.split(' ')[0]} was removed from your regulars`);
+      setRemoving(null);
+    } catch (e) {
+      flash(messageOf(e, 'Could not remove them. Try again'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // The heart: filled = a regular; tap to remove (asks first).
+  const heart = (r: Regular) => (
+    <Pressable
+      onPress={() => setRemoving(r)}
+      accessibilityRole="button"
+      accessibilityLabel={`Remove ${r.profile.display_name} from regulars`}
+      hitSlop={8}
+      style={({ pressed }) => ({
+        width: 40,
+        height: 40,
+        borderRadius: 999,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: pressed ? t.colors.accentSoft : 'transparent',
+      })}
+    >
+      <Icon name="heart" size={20} color={t.colors.signal} />
+    </Pressable>
+  );
+
+  // "Notify all about a task": pick the task once, every regular gets it.
+  const notifyAllButton = (
+    <Pressable
+      onPress={() => setNotifyAll(true)}
+      accessibilityRole="button"
+      accessibilityLabel={`Notify all ${count} regulars about a task`}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        height: 46,
+        paddingHorizontal: 22,
+        borderRadius: 999,
+        backgroundColor: t.colors.accentDeep,
+        alignSelf: desktop ? 'flex-start' : 'stretch',
+        transform: [{ scale: pressed ? 0.98 : 1 }],
+      })}
+    >
+      <Icon name="users" size={16} color={t.colors.onAccent} />
+      <RNText style={tx('800', 14, t.colors.onAccent)}>Notify all about a task ({count})</RNText>
+    </Pressable>
+  );
+  const notifyAllBlock = (
+    <View style={{ marginTop: 8, marginBottom: 4, gap: 6 }}>
+      {notifyAllButton}
+      <RNText style={tx('400', 12, t.colors.muted, desktop ? undefined : { textAlign: 'center' })}>
+        Pick one of your open tasks. Each regular gets one notification with the link.
+      </RNText>
+    </View>
+  );
+
   // Desktop: the regulars are rows on one centred card, "Notify about a task" at the right end of each row.
   if (desktop && list !== null && list.length > 0) {
     return (
       <Screen padded={false}>
         <TopBar title="My regulars" subtitle="People you liked working with, one tap away" onBack={back} />
         <ScrollView contentContainerStyle={{ paddingTop: 8, paddingBottom: 28, paddingHorizontal: CONTENT_INSET }}>
+          <View style={{ marginBottom: 12 }}>{notifyAllBlock}</View>
           <RowCard>
             {list.map((r) => (
               <View key={r.profile.id} style={{ padding: 16 }}>
@@ -60,8 +155,8 @@ export function RegularsScreen() {
                         {r.lastAt ? ` · ${timeAgo(r.lastAt)}` : ''}
                       </RNText>
                     </View>
-                    <Icon name="heart" size={18} color={t.colors.signal} />
                   </Pressable>
+                  {heart(r)}
                   <Pressable
                     onPress={() => setNotify({ id: r.profile.id, name: r.profile.display_name })}
                     accessibilityRole="button"
@@ -113,48 +208,53 @@ export function RegularsScreen() {
             onAction={() => go('aiPost')}
           />
         ) : (
-          list.map((r, i) => (
-            <FadeIn key={r.profile.id} translateY={10} delay={Math.min(i, t.motion.staggerMax) * t.motion.stagger}>
-              <View style={{ ...cardSurface(t, 18), padding: 15, marginTop: 12 }}>
-                <Pressable
-                  onPress={() => go('publicProfile', { userId: r.profile.id, role: 'worker' })}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${r.profile.display_name}, open profile`}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
-                >
-                  <Avatar name={r.profile.display_name} size={48} />
-                  <View style={{ flex: 1 }}>
-                    <RNText style={tx('800', 15, t.colors.ink)}>{r.profile.display_name}</RNText>
-                    <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })} numberOfLines={1}>
-                      {r.jobs} job{r.jobs === 1 ? '' : 's'} with you
-                      {r.categories.length ? ` · ${r.categories.slice(0, 2).join(', ')}` : ''}
-                      {r.lastAt ? ` · ${timeAgo(r.lastAt)}` : ''}
-                    </RNText>
+          <>
+            {notifyAllBlock}
+            {list.map((r, i) => (
+              <FadeIn key={r.profile.id} translateY={10} delay={Math.min(i, t.motion.staggerMax) * t.motion.stagger}>
+                <View style={{ ...cardSurface(t, 18), padding: 15, marginTop: 12 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Pressable
+                      onPress={() => go('publicProfile', { userId: r.profile.id, role: 'worker' })}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${r.profile.display_name}, open profile`}
+                      style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 }}
+                    >
+                      <Avatar name={r.profile.display_name} size={48} />
+                      <View style={{ flex: 1 }}>
+                        <RNText style={tx('800', 15, t.colors.ink)}>{r.profile.display_name}</RNText>
+                        <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })} numberOfLines={1}>
+                          {r.jobs} job{r.jobs === 1 ? '' : 's'} with you
+                          {r.categories.length ? ` · ${r.categories.slice(0, 2).join(', ')}` : ''}
+                          {r.lastAt ? ` · ${timeAgo(r.lastAt)}` : ''}
+                        </RNText>
+                      </View>
+                    </Pressable>
+                    {heart(r)}
                   </View>
-                  <Icon name="heart" size={18} color={t.colors.signal} />
-                </Pressable>
-                <Pressable
-                  onPress={() => setNotify({ id: r.profile.id, name: r.profile.display_name })}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Notify ${r.profile.display_name} about a task`}
-                  style={({ pressed }) => ({
-                    marginTop: 12,
-                    height: 42,
-                    borderRadius: 999,
-                    backgroundColor: t.colors.accentSoft,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    opacity: pressed ? 0.8 : 1,
-                  })}
-                >
-                  <RNText style={tx('800', 13, t.colors.accentDeep)}>Notify about a task</RNText>
-                </Pressable>
-                <RNText style={tx('400', 11, t.colors.muted, { marginTop: 8, textAlign: 'center' })}>
-                  They get a notification with the link. Your task stays open to everyone.
-                </RNText>
-              </View>
-            </FadeIn>
-          ))
+                  <Pressable
+                    onPress={() => setNotify({ id: r.profile.id, name: r.profile.display_name })}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Notify ${r.profile.display_name} about a task`}
+                    style={({ pressed }) => ({
+                      marginTop: 12,
+                      height: 42,
+                      borderRadius: 999,
+                      backgroundColor: t.colors.accentSoft,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      opacity: pressed ? 0.8 : 1,
+                    })}
+                  >
+                    <RNText style={tx('800', 13, t.colors.accentDeep)}>Notify about a task</RNText>
+                  </Pressable>
+                  <RNText style={tx('400', 11, t.colors.muted, { marginTop: 8, textAlign: 'center' })}>
+                    They get a notification with the link. Your task stays open to everyone.
+                  </RNText>
+                </View>
+              </FadeIn>
+            ))}
+          </>
         )}
       </ScrollView>
       {sheet}

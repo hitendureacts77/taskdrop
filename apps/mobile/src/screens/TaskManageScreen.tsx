@@ -35,6 +35,7 @@ import { workersNear } from '../data/extras';
 import { roughPlace } from '../lib/place';
 import { taskShareItem } from '../lib/links';
 import { ShareSheet, useShare } from '../components/ShareSheet';
+import { SendToRegularsButton } from '../components/SendToRegularsButton';
 import { countToldHelpers, toldLine, TOLD_LIMIT, TOLD_RADIUS_KM, type ToldHelpers } from '../lib/toldHelpers';
 import { useApp } from '../providers/AppStateProvider';
 import {
@@ -413,27 +414,29 @@ export function TaskManageScreen() {
         <RNText style={tx('500', 12, t.colors.muted, { marginTop: 10, lineHeight: 18 })}>
           Want more offers? You can also share it in a WhatsApp group or on Instagram. Totally optional.
         </RNText>
-        <Pressable
-          onPress={shareTask}
-          accessibilityRole="button"
-          accessibilityLabel="Share this task, optional"
-          style={({ pressed }) => ({
-            alignSelf: 'flex-start',
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 6,
-            marginTop: 8,
-            minHeight: 36,
-            paddingHorizontal: 14,
-            borderRadius: 999,
-            borderWidth: 1.5,
-            borderColor: t.colors.accentBorder,
-            transform: [{ scale: pressed ? 0.97 : 1 }],
-          })}
-        >
-          <Icon name="share" size={14} color={t.colors.accentDeep} />
-          <RNText style={tx('700', 13, t.colors.accentDeep)}>Share this task</RNText>
-        </Pressable>
+        {/* One tap to every regular (row N, owner 1 Dec 2026), beside sharing; hidden with no regulars. */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8 }}>
+          <SendToRegularsButton taskId={task.id} flash={flash} />
+          <Pressable
+            onPress={shareTask}
+            accessibilityRole="button"
+            accessibilityLabel="Share this task, optional"
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              minHeight: 36,
+              paddingHorizontal: 14,
+              borderRadius: 999,
+              borderWidth: 1.5,
+              borderColor: t.colors.accentBorder,
+              transform: [{ scale: pressed ? 0.97 : 1 }],
+            })}
+          >
+            <Icon name="share" size={14} color={t.colors.accentDeep} />
+            <RNText style={tx('700', 13, t.colors.accentDeep)}>Share this task</RNText>
+          </Pressable>
+        </View>
       </View>
     ) : null;
   const overview = (

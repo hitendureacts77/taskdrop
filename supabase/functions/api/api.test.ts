@@ -1788,6 +1788,53 @@ await t("notifyHelperAboutTask passes the task and the helper to its SQL functio
   assert.equal(rateBucket("notifyHelperAboutTask"), "write");
 });
 
+await t("notifyRegularsAboutTask and removeRegular pass their ids to the SQL functions and are writes (migration 281)", async () => {
+  const f = fake(() => ({ data: { sent: 3, already: 1, skipped: 0, total: 4 }, error: null }));
+  const r = await runOp("notifyRegularsAboutTask", { taskId: TASK }, ctx(f));
+  assert.ok(r.ok);
+  assert.equal(f.calls[0].rpc, "notify_regulars_about_task");
+  assert.deepEqual(f.calls[0].args, { p_task: TASK });
+  const bad = await runOp("notifyRegularsAboutTask", { taskId: "nope" }, ctx(fake()));
+  assert.ok(!bad.ok && bad.error.code === "BAD_ARGS");
+  assert.equal(rateBucket("notifyRegularsAboutTask"), "write");
+
+  const g = fake(() => ({ data: { removed: true }, error: null }));
+  assert.ok((await runOp("removeRegular", { workerId: OTHER }, ctx(g))).ok);
+  assert.equal(g.calls[0].rpc, "remove_regular");
+  assert.deepEqual(g.calls[0].args, { p_worker: OTHER });
+  const bad2 = await runOp("removeRegular", { workerId: "" }, ctx(fake()));
+  assert.ok(!bad2.ok && bad2.error.code === "BAD_ARGS");
+  assert.equal(rateBucket("removeRegular"), "write");
+});
+
+await t("myRegulars leaves out someone removed with the heart until a newer finished job with them (migration 281)", async () => {
+  const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const f = fake((c) => {
+    if (c.table === "tasks") {
+      return {
+        data: [
+          { category: "cleaning", completed_at: "2026-11-20T10:00:00Z", assignments: [{ worker_id: A, status: "released" }] },
+          { category: "moving", completed_at: "2026-11-10T10:00:00Z", assignments: [{ worker_id: B, status: "released" }] },
+        ],
+        error: null,
+      };
+    }
+    // A was removed before their newest job (back on the list); B after their only job (hidden).
+    if (c.table === "regulars_removed") {
+      return { data: [{ worker_id: A, created_at: "2026-11-15T00:00:00Z" }, { worker_id: B, created_at: "2026-11-12T00:00:00Z" }], error: null };
+    }
+    if (c.table === "profiles") return { data: [{ id: A, display_name: "Asha" }, { id: B, display_name: "Bala" }], error: null };
+    return { data: null, error: null };
+  });
+  const r = await runOp("myRegulars", {}, ctx(f));
+  assert.ok(r.ok);
+  const list = (r as { ok: true; data: { profile: { id: string } }[] }).data;
+  assert.deepEqual(list.map((x) => x.profile.id), [A]);
+  const removedRead = f.calls.find((c) => c.table === "regulars_removed");
+  assert.ok(removedRead && removedRead.steps.some(([s, a]) => s === "eq" && a[0] === "poster_id"));
+});
+
 await t("reports and blocks pass the right ids to their SQL functions and refuse bad input", async () => {
   const f = fake(() => ({ data: null, error: null }));
   assert.ok((await runOp("reportContent", { targetType: "task", targetId: TASK, reason: " scam " }, ctx(f))).ok);
