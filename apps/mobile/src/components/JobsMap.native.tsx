@@ -28,7 +28,7 @@ import { SPREAD_ZOOM, layoutPins } from '../lib/mapLayout';
 import { youRect } from '../lib/mapLabels';
 import { SRC, buildingLayer, glToTile, sceneShapes, shapeLayers, tileToGl, tiltAfterZoom } from '../lib/mapLayers';
 import { glStyleUrl } from '../lib/mapStyle';
-import { SPREAD_MS, controlsRect, itemKey, jobSays, nowPinOf, pinBox, pinLabels, stackLabel } from './MapPinLayer';
+import { SPREAD_MS, controlsRect, itemKey, jobSays, pinBox, pinLabels, stackLabel } from './MapPinLayer';
 import { MAX_FRESH, TAG_MS, introDelays, introEnd } from '../lib/mapMotion';
 import { RIPPLE_ROOM } from '../lib/mapMotion';
 import { usePinEpoch } from './usePinEpoch';
@@ -373,8 +373,7 @@ function NativeJobsMap({ me, pins, selectedId, onSelect, height = 320, ringKm = 
                 </PinMarker>
               );
             }
-            const nowPin = nowPinOf(it.ids, byId);
-            const topPin = nowPin ?? topPinOf(it.ids, byId);
+            const topPin = topPinOf(it.ids, byId);
             const best = offers?.top[i] !== null && offers?.top[i] === offers?.best;
             return (
               <PinMarker
@@ -383,11 +382,11 @@ function NativeJobsMap({ me, pins, selectedId, onSelect, height = 320, ringKm = 
                 faded={back}
                 at={place}
                 box={PRICE_PIN}
-                z={nowPin ? 7 : best ? 3 : 2}
-                label={`${it.ids.length} ${words.many} in ${name} area, ${nowPin ? 'one needs help now, ' : ''}biggest offer ${topPin.label}. Zoom in`}
+                z={best ? 3 : 2}
+                label={`${it.ids.length} ${words.many} in ${name} area, biggest offer ${topPin.label}. Zoom in`}
                 onPress={into}
               >
-                <PricePin price={topPin.label} icon={topPin.face?.icon} best={best} now={Boolean(nowPin)} on={false} place={name} count={`${it.ids.length} ${words.many}`} hidePlace={hidePlace} />
+                <PricePin price={topPin.label} icon={topPin.face?.icon} best={best} on={false} place={name} count={`${it.ids.length} ${words.many}`} hidePlace={hidePlace} />
               </PinMarker>
             );
           }
