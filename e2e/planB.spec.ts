@@ -287,3 +287,33 @@ test("f. a dispute keeps the money held; approving over it is refused", async ()
   expect(detail.task.status).toBe("DISPUTED");
   // Only an admin resolves it (admin_resolve_dispute): there is no seed admin, so that half is not covered here.
 });
+
+// Poster flow sweep (2 Dec 2026, migration 290): who hears what, through the real api.
+type Note = { kind: string; task_id: string | null; title: string; body: string | null };
+const notesFor = async (who: Call, taskId: string) =>
+  must(await who<Note[]>("listNotifications", { limit: 200 }), "listNotifications").filter((n) => n.task_id === taskId);
+
+test("g. paying tells the worker once and gives the poster a receipt; a price change reaches the poster", async () => {
+  const job = await offeredJob("planb notices");
+  // The worker changes the price before the hire: the poster hears the new price.
+  must(await worker("updateBid", { bidId: job.bidId, priceMinor: PRICE + 1_000, timeLimitMinutes: 60, message: "I can do this today." }), "updateBid");
+  await expect.poll(async () => (await notesFor(poster, job.taskId)).some((n) => n.kind === "quote" && /changed their offer/.test(n.title)), { timeout: 15_000 }).toBe(true);
+
+  must(await poster("lockBid", { bidId: job.bidId, expectedPriceMinor: PRICE + 1_000 }), "lockBid");
+  await payHold(job.taskId);
+  const workerNotes = await notesFor(worker, job.taskId);
+  expect(workerNotes.filter((n) => n.kind === "funded" || n.kind === "task_funded")).toHaveLength(1);
+  expect(workerNotes.find((n) => n.kind === "funded")?.body ?? "").not.toMatch(/your payment/);
+  expect((await notesFor(poster, job.taskId)).some((n) => n.kind === "payment_held")).toBe(true);
+});
+
+test("h. a worker leaving an unpaid hire still tells the poster; the hold ends unpaid", async () => {
+  const job = await offeredJob("planb leave unpaid");
+  must(await poster("lockBid", { bidId: job.bidId }), "lockBid");
+  must(await worker("cancelTask", { taskId: job.taskId, reason: "End-to-end test: stepping off before payment." }), "cancelTask");
+  expect((await hold(poster, job.taskId))?.status).toBe("expired");
+  expect((await notesFor(poster, job.taskId)).some((n) => n.kind === "reopened")).toBe(true);
+  // Paying for the ended hire is refused, so nothing can be charged for it.
+  const out = await money(posterToken, { action: "checkout", taskId: job.taskId, returnUrl: `${SUPABASE_URL}/` });
+  expect(out.error).toBeTruthy();
+});

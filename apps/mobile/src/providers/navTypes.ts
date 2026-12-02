@@ -42,6 +42,8 @@ export type ScreenName =
   | 'account'
   | 'help'
   | 'ticket'
+  | 'contact'
+  | 'helpArticle'
   | 'pricing'
   | 'disputes'
   | 'profileEdit'

@@ -65,7 +65,8 @@ export function JobsNearHero({ onOpenMap, hideSetArea }: { onOpenMap?: () => voi
     if (onOpenMap) onOpenMap();
     else if (area) go('nearMap', { mode: 'jobs', centre: { lat: area.lat, lng: area.lng }, radiusKm: radius });
   };
-  const nextRadius = () => setJobFilters({ ...filters, km: KM_STEPS[(KM_STEPS.indexOf(radius) + 1) % KM_STEPS.length]! });
+  // The next step up from the distance now set; a distance between steps (12 km) goes to the next one, not back to 2 km.
+  const nextRadius = () => setJobFilters({ ...filters, km: KM_STEPS.find((k) => k > radius) ?? KM_STEPS[0]! });
 
   let body: React.ReactNode;
   if (!area && !loaded) {

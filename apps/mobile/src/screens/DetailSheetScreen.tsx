@@ -17,6 +17,8 @@ import { TaskDescription } from '../components/TaskDescription';
 import { KeyboardSafe } from '../components/KeyboardSafe';
 import { isDuplicateOfferError } from '../lib/offerState';
 import { noteMyOffer } from '../lib/useMyOffers';
+import { sendTaskParams } from '../lib/serviceFacts';
+import { shortService } from '../lib/serviceWords';
 
 const STEP = 5000; // ₹50 in paise
 
@@ -113,8 +115,10 @@ export function DetailSheetScreen() {
     }
 
     // Reverse direction: a customer asks this worker to do a task of their own; a listing cannot be paid
-    // for directly, so this starts a new request.
-    go('aiPost', { prompt: `${title}: ` });
+    // for directly, so this starts a new request. It opens empty (the listing's words are the worker's, not the
+    // customer's need); the worker stays the one to notify when we know who they are.
+    const posterId = (row as { posterId?: string }).posterId;
+    go('aiPost', posterId ? { ...sendTaskParams({ id: posterId, name: who }, { service: shortService(title, '') }) } : {});
   };
 
   const label = (s: string, extra?: TextStyle) => (

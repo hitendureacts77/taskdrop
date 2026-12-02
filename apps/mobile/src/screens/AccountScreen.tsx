@@ -22,7 +22,7 @@ import { tx } from '../components/primitives';
 import { useTheme, useThemeControls } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { useActions } from '../providers/AppStateProvider';
-import { useAuth } from '../providers/AuthProvider';
+import { forgetAccountOnDevice, useAuth } from '../providers/AuthProvider';
 import { useMode } from '../providers/ModeProvider';
 import { useSwitchMode } from '../lib/useSwitchMode';
 import { getProfile, updateProfile, type Profile } from '../data/api';
@@ -312,7 +312,11 @@ export function AccountScreen() {
   const doDelete = async () => {
     setDeleting(true);
     try {
+      const me = userId;
       await deleteMyAccount();
+      // The same device clean-up as Sign out (half-made post, drafts, templates, push memo): the next person on this
+      // phone must not find what the closed account left.
+      await forgetAccountOnDevice(me ?? null);
       setConfirmDelete(false);
       reset('splash');
     } catch (e) {
