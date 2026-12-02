@@ -2,6 +2,16 @@
   "buildCommand": "node scripts/vercel-build.mjs",
   "regions": ["bom1"],
   "rewrites": [
+    {
+      "source": "/task/:id",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|Slackbot|Discordbot|LinkedInBot|SkypeUriPreview|Pinterest|redditbot|Applebot|Googlebot|bingbot).*" }],
+      "destination": "/api/task-og?id=:id"
+    },
+    {
+      "source": "/profile/:id",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|Slackbot|Discordbot|LinkedInBot|SkypeUriPreview|Pinterest|redditbot|Applebot|Googlebot|bingbot).*" }],
+      "destination": "/api/profile-og?id=:id"
+    },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [

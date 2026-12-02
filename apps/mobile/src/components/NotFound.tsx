@@ -57,7 +57,7 @@ export function NotFound() {
             taskdrop<RNText style={{ color: t.colors.accent }}>.</RNText>
           </RNText>
         </Pressable>
-        <RNText style={tx('800', 56, t.colors.accent, { marginTop: 28, letterSpacing: -1.5 })}>404</RNText>
+        <RNText style={tx('800', 56, t.colors.accentDeep, { marginTop: 28, letterSpacing: -1.5 })}>404</RNText>
         <RNText accessibilityRole="header" style={tx('800', 26, t.colors.ink, { marginTop: 4, textAlign: 'center', letterSpacing: -0.5 })}>
           Page not found
         </RNText>

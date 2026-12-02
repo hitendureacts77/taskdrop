@@ -112,7 +112,10 @@ export function renderHeadersFile(config, target) {
   // The other pages (terms.html, ... and 404.html; plan 3.6) are copies of index.html, so they are never cached either.
   for (const p of ROUTE_PAGES) if (p.path !== '/') block(p.path, { 'Cache-Control': NO_CACHE });
   // The app's screens (/task/*, /wallet, ...) are answered with index.html, so they are never cached either.
-  for (const p of APP_ROUTES) block(p, { 'Cache-Control': NO_CACHE });
+  // On production they also say noindex (full app review D12): they all carry Home's title, so search engines must not
+  // list them. Staging already says noindex on every address (the global block).
+  const appScreen = { 'Cache-Control': NO_CACHE, ...(target === 'production' ? { 'X-Robots-Tag': 'noindex' } : {}) };
+  for (const p of APP_ROUTES) block(p, appScreen);
   block('/404.html', { 'Cache-Control': NO_CACHE });
   for (const p of perPath) block(p.pattern, p.headers);
   if (blocks.length > MAX_RULES) throw new Error(`_headers has ${blocks.length} rules; Cloudflare allows ${MAX_RULES}.`);

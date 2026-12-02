@@ -21,6 +21,8 @@ export type Shareable = {
   title: string;
   /** One line describing what's being shared. */
   message: string;
+  /** Same message with WhatsApp *bold* markup; used only when sending to WhatsApp. */
+  richMessage?: string;
   url: string;
 };
 
@@ -31,8 +33,6 @@ export type ShareTargetId = 'whatsapp' | 'telegram' | 'x' | 'facebook' | 'email'
 export type ShareTarget = {
   id: ShareTargetId;
   label: string;
-  /** Two letters, because bundling seven brand logos for this is not worth it. */
-  glyph: string;
   hint: string;
 };
 
@@ -47,13 +47,13 @@ export type ShareTarget = {
  * at an empty compose box wondering where their link went.
  */
 export const SHARE_TARGETS: ShareTarget[] = [
-  { id: 'whatsapp', label: 'WhatsApp', glyph: 'WA', hint: 'Send in a chat' },
-  { id: 'instagram', label: 'Instagram', glyph: 'IG', hint: 'Copies — paste in a story or DM' },
-  { id: 'telegram', label: 'Telegram', glyph: 'TG', hint: 'Send in a chat' },
-  { id: 'x', label: 'X', glyph: 'X', hint: 'Post it' },
-  { id: 'facebook', label: 'Facebook', glyph: 'FB', hint: 'Post it' },
-  { id: 'sms', label: 'Message', glyph: 'SMS', hint: 'Text it to someone' },
-  { id: 'email', label: 'Email', glyph: '@', hint: 'Send as an email' },
+  { id: 'whatsapp', label: 'WhatsApp', hint: 'Send in a chat' },
+  { id: 'instagram', label: 'Instagram', hint: 'Copies — paste in a story or DM' },
+  { id: 'telegram', label: 'Telegram', hint: 'Send in a chat' },
+  { id: 'x', label: 'X', hint: 'Post it' },
+  { id: 'facebook', label: 'Facebook', hint: 'Post it' },
+  { id: 'sms', label: 'Message', hint: 'Text it to someone' },
+  { id: 'email', label: 'Email', hint: 'Send as an email' },
 ];
 
 /** The URL that hands this link to that app, or null when there is not one. */
@@ -62,12 +62,14 @@ function targetUrl(id: ShareTargetId, item: Shareable): string | null {
   const url = encodeURIComponent(item.url);
   const both = encodeURIComponent(`${item.message}
 ${item.url}`);
+  const wa = encodeURIComponent(`${item.richMessage ?? item.message}
+${item.url}`);
 
   switch (id) {
     case 'whatsapp':
       // wa.me works on the web and opens the app on a phone, so one URL covers
       // both instead of branching on a scheme that web cannot open.
-      return `https://wa.me/?text=${both}`;
+      return `https://wa.me/?text=${wa}`;
     case 'telegram':
       return `https://t.me/share/url?url=${url}&text=${text}`;
     case 'x':

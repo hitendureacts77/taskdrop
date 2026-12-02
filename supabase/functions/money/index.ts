@@ -63,7 +63,8 @@ async function providerFor(admin: SupabaseClient, name: string, environment: Env
       return json({ error: "Payments are not set up yet. Nothing was charged.", configured: false }, 503);
     }
     // A live key on staging (or a test key in production) stops everything before Razorpay is called.
-    const wrongKey = await guardKey(admin, "money", keyId);
+    // The environment this request already read: the admin switches are read once (F3).
+    const wrongKey = await guardKey(admin, "money", keyId, environment);
     if (wrongKey) return json(wrongKey.body, wrongKey.status);
     return makeProvider(name, { environment, razorpay: { keyId, keySecret, webhookSecret: "" } });
   }
@@ -106,10 +107,13 @@ Deno.serve(guarded("money", async (req: Request) => {
     return json({ error: "Expected a JSON body" }, 400);
   }
 
-  const { data: cfgData, error: cfgErr } = await admin.rpc("plan_b_config");
+  // Both reads at once: neither depends on the other, and readEnvironment never throws (F3).
+  const [{ data: cfgData, error: cfgErr }, environment] = await Promise.all([
+    admin.rpc("plan_b_config"),
+    readEnvironment(admin, "money"),
+  ]);
   if (cfgErr) return json({ error: "Payments are not available right now." }, 503);
   const cfg = cfgData as { flow: string; provider: string; paused: boolean };
-  const environment = await readEnvironment(admin, "money");
 
   // ---- Get paid ----------------------------------------------------------------------------
   if (body.action === "payout-setup") {

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { NowBadge } from '../components/NowParts';
 import { isNowTask } from '../lib/nowTask';
-import { Badge, BackButton, EmptyState, IconButton, TopBar, systemHeader, timeAgo, timeLeft } from '../components/kit';
+import { Badge, BackButton, EmptyState, IconButton, LoadFailed, TopBar, systemHeader, timeAgo, timeLeft } from '../components/kit';
 import { ReportSheet } from '../components/ReportSheet';
 import { TaskQuestions } from '../components/TaskQuestions';
 import { Icon } from '../components/Icon';
@@ -31,7 +32,7 @@ import { PRICE_LIMITS, distanceKm, formatDistance } from '@taskdrop/rules';
 import { priceNote } from '../lib/limits';
 import { ShareSheet, useShare } from '../components/ShareSheet';
 import { taskUrl } from '../lib/links';
-import { TASK_UNAVAILABLE } from '../lib/taskLink';
+import { TASK_LOAD_FAILED, TASK_UNAVAILABLE, readTaskLink } from '../lib/taskLink';
 import { type Theme } from '../theme';
 import type { FeedRow } from './HomeScreen';
 import { FadeIn, tx } from '../components/primitives';
@@ -55,6 +56,7 @@ import { useDesktopHeaderPortal } from '../components/pageHeader';
 import { useFees } from '../lib/useFees';
 import { takeHomeLine } from '../lib/heldWords';
 import { offerSentWords } from '../lib/offerWords';
+import { ASK_FOR_PRICE, servicePriceMinor } from '../lib/serviceWords';
 
 /**
  * Task detail — pixel parity with docs/design/_design_markup.html lines
@@ -150,8 +152,33 @@ function TaskUnavailable() {
   );
 }
 
+/**
+ * A shared link whose read failed (no connection, a blocked request, a server error): the task may be live, so it says
+ * it could not load and offers Try again, which reads it again and opens it (or "not available") on this same step.
+ */
+function TaskLoadFailed() {
+  const { params, back, replace } = useNav();
+  const [busy, setBusy] = useState(false);
+  const taskId = typeof params.taskId === 'string' ? params.taskId : null;
+  const retry = () => {
+    if (!taskId || busy) return;
+    setBusy(true);
+    void readTaskLink(taskId, getTask, roughPlace).then((to) => {
+      setBusy(false);
+      if (!('loadFailed' in to.params)) replace(to.screen, { ...to.params, taskId });
+    });
+  };
+  return (
+    <Screen padded={false}>
+      <TopBar title="Task" onBack={back} />
+      <LoadFailed title={TASK_LOAD_FAILED} onRetry={retry} />
+    </Screen>
+  );
+}
+
 export function TaskDetailScreen() {
   const { params } = useNav();
+  if (params.loadFailed === true) return <TaskLoadFailed />;
   return params.unavailable === true ? <TaskUnavailable /> : <TaskDetailBody />;
 }
 
@@ -191,6 +218,8 @@ function TaskDetailBody() {
     return worker ? FALLBACK_WORKER : FALLBACK_POSTER;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.row]);
+  // The made-up fallback is not a task's name.
+  useDocumentTitle(isFeedRow(params.row) ? detail.title : null);
 
   const [quote, setQuote] = useState(detail.amountMinor);
   // A worker either accepts the posted price (the stepper stays hidden and the offer is the budget) or chooses to
@@ -353,6 +382,9 @@ function TaskDetailBody() {
   // Drawn by the task's kind: in Hire mode someone's request still shows its budget, not a rate.
   const view = taskPageView(mode, live?.kind);
   const priceLabel = huntTask ? 'REWARD FOR THE FINDER' : view.asRequest ? 'BUDGET' : 'THEIR RATE';
+  // A service's price is optional (owner, 1 Dec 2026): none reads "Ask for a price", never ₹0.
+  const noPrice = live?.kind !== 'request' && !huntTask && servicePriceMinor(detail.amountMinor) === null;
+  const priceText = noPrice ? ASK_FOR_PRICE : formatINR(detail.amountMinor);
   const delta = quote - detail.amountMinor;
   // W2-11 / W3-11: an offer outside the limits gets the post flow's plain words, and what was typed is kept as typed.
   const quoteNote = priceNote(quote / 100);
@@ -360,7 +392,7 @@ function TaskDetailBody() {
   const deltaText = quoteNote
     ? quoteNote
     : delta === 0 ? 'same as asked' : delta > 0 ? `+${formatINR(delta)} above` : `−${formatINR(-delta)} below`;
-  const deltaColor = underMin ? t.colors.signalDeep : delta === 0 ? t.colors.muted : delta > 0 ? t.colors.gold : t.colors.accent;
+  const deltaColor = underMin ? t.colors.signalDeep : delta === 0 ? t.colors.muted : delta > 0 ? t.colors.goldInk : t.colors.accentDeep;
 
   // The design's sample rows carry their record inside a display string; a real
   // task has a real poster behind it, so use them rather than parsing that.
@@ -490,9 +522,14 @@ function TaskDetailBody() {
     go('aiPost', { prompt: `${detail.title}: `, preferWorker: { id: otherId, name: displayName } });
   };
 
+  // The poster looking at their own task can write to support about it (the contact page links the task).
+  const ownTask = Boolean(realId && userId && otherId === userId);
+  const getHelp = () => go('contact', { taskId: realId, taskTitle: detail.title, topic: 'task' });
+
   // Report and share: in the system header on phones, in the page's top row on the web.
   const actions = (
     <View style={{ flexDirection: 'row', gap: 8 }}>
+      {ownTask ? <IconButton icon="help" label="Get help with this task" onPress={getHelp} /> : null}
       {realId && otherId !== userId ? <IconButton icon="flag" label="Report this task" onPress={() => setReporting(true)} /> : null}
       <IconButton
         icon="share"
@@ -502,7 +539,7 @@ function TaskDetailBody() {
             realId && taskUrl(realId)
               ? {
                   title: detail.title,
-                  message: `${detail.title} · ${formatINR(detail.amountMinor)} on TaskDrop`,
+                  message: `${detail.title} · ${priceText} on TaskDrop`,
                   url: taskUrl(realId)!,
                 }
               : null,
@@ -514,7 +551,7 @@ function TaskDetailBody() {
 
   // Desktop (two panes, D31 board WebTaskPage): "< Find work / category" in the page header, with Share and
   // Report as outlined buttons on its right.
-  const outlined = (icon: 'share' | 'flag', label: string, onPress: () => void) => (
+  const outlined = (icon: 'share' | 'flag' | 'help', label: string, onPress: () => void) => (
     <Pressable
       key={label}
       onPress={onPress}
@@ -533,7 +570,7 @@ function TaskDetailBody() {
       })}
     >
       <Icon name={icon} size={15} color={t.colors.ink} strokeWidth={1.9} />
-      <RNText style={tx('700', 13.5, t.colors.ink)}>{icon === 'share' ? 'Share' : 'Report'}</RNText>
+      <RNText style={tx('700', 13.5, t.colors.ink)}>{icon === 'share' ? 'Share' : icon === 'help' ? 'Get help' : 'Report'}</RNText>
     </Pressable>
   );
   // Desktop web too narrow for two panes (docs/design/desktop-web/PLAN.md, package 8): the task's title, the back
@@ -551,10 +588,11 @@ function TaskDetailBody() {
               {outlined('share', 'Share this task', () =>
                 share.start(
                   realId && taskUrl(realId)
-                    ? { title: detail.title, message: `${detail.title} · ${formatINR(detail.amountMinor)} on TaskDrop`, url: taskUrl(realId)! }
+                    ? { title: detail.title, message: `${detail.title} · ${priceText} on TaskDrop`, url: taskUrl(realId)! }
                     : null,
                 ),
               )}
+              {ownTask ? outlined('help', 'Get help with this task', getHelp) : null}
               {realId && otherId !== userId ? outlined('flag', 'Report this task', () => setReporting(true)) : null}
             </View>
           ),
@@ -700,7 +738,7 @@ function TaskDetailBody() {
         >
           <View style={{ flex: 1, paddingVertical: 14 }}>
             <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 1.2 })}>{priceLabel}</RNText>
-            <RNText style={tx('800', 22, t.colors.accentDeep, { marginTop: 4, fontVariant: ['tabular-nums'], letterSpacing: -0.4 })}>{formatINR(detail.amountMinor)}</RNText>
+            <RNText style={tx('800', 22, t.colors.accentDeep, { marginTop: 4, fontVariant: ['tabular-nums'], letterSpacing: -0.4 })}>{priceText}</RNText>
           </View>
           {/* Only shown when there is a real deadline. A worker's service listing
               has none — the poster sets it when engaging — so the column is
@@ -1122,7 +1160,7 @@ function TaskDetailBody() {
       </View>
     );
     const stats: { label: string; value: string; money?: boolean }[] = [
-      { label: priceLabel, value: formatINR(detail.amountMinor), money: true },
+      { label: priceLabel, value: priceText, money: !noPrice },
       ...(shownBy ? [{ label: 'COMPLETE BY', value: shownBy }] : []),
       { label: 'DISTANCE', value: distanceValue },
       ...(live && view.asRequest && !huntTask ? [{ label: 'HIRING', value: live.auto ? 'Auto-hire' : 'Open to offers' }] : []),

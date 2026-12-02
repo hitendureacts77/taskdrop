@@ -196,7 +196,7 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
         <View style={{ gap: 16 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.colors.nowFill, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name="bolt" size={18} color={t.colors.onNow} />
+              <Icon name="siren" size={18} color={t.colors.onNow} />
             </View>
             <RNText accessibilityRole="header" style={tx('800', 22, t.colors.ink, { letterSpacing: -0.5, flex: 1 })}>
               What is the emergency?

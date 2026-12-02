@@ -125,15 +125,27 @@ export function taskPinRects(x: number, y: number, price: string, who: string | 
   return { full: { x: x - w / 2, y: y - 48, w, h: 55 + h }, compact };
 }
 
-/** A spread helper at point (x, y): the 48 px icon disc over a service + price tag (FACE_PIN, anchor 30). */
-export function helperPinRects(x: number, y: number, what: string, price: string | null | undefined): { full: Rect; compact: Rect } {
+/**
+ * A helper's service where another pin's words sit (owner, 1 Dec 2026: the service always shows, never only a
+ * price): a short name whole, a longer one by its last word, which names the service ("Small business website"
+ * -> "Website", "English translation" -> "Translation").
+ */
+export function compactWords(what: string): string {
+  if (what.length <= 14) return what;
+  const last = what.trim().split(/\s+/).pop() ?? what;
+  const word = last.charAt(0).toUpperCase() + last.slice(1);
+  return word.length > 13 ? word.slice(0, 12) + '…' : word;
+}
+
+/** A spread helper at point (x, y): the 48 px icon disc over its service tag (FACE_PIN, anchor 30). */
+export function helperPinRects(x: number, y: number, what: string, skillOnly = false): { full: Rect; compact: Rect } {
   const disc: Rect = { x: x - 24, y: y - 24, w: 48, h: 48 };
   const withTag = (chars: number): Rect => {
-    const w = Math.max(48, Math.min(152, 24 + 6.2 * chars));
+    const w = Math.max(48, Math.min(152, 24 + 6.5 * chars));
     return { x: x - w / 2, y: y - 24, w, h: 73 };
   };
-  const full = withTag(what.length + (price ? price.length + 1 : 0));
-  return { full, compact: price ? withTag(price.length) : disc };
+  const full = withTag(what.length);
+  return { full, compact: skillOnly ? disc : withTag(compactWords(what).length) };
 }
 
 /**

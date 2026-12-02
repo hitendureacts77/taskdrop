@@ -8,7 +8,7 @@ import { finishesForm, FORM_SCREENS, OPEN_TO_ALL, OUTSIDE_APP, pathForStack, rou
 import { WebHistory, type HistoryHost } from '../navigation/webHistory';
 import { getTask } from '../data/api';
 import { roughPlace } from '../lib/place';
-import { taskLinkTarget } from '../lib/taskLink';
+import { readTaskLink } from '../lib/taskLink';
 
 export type { NavOptions, NavParams, ScreenName } from './navTypes';
 
@@ -44,16 +44,10 @@ const arrival = browser ? { pathname: browser.location.pathname, search: browser
 
 const outside = (s: ScreenName) => OUTSIDE_APP.includes(s);
 
-/** A task's page from its id: read the task, then open it, or "That task is not available" (B148). */
+/** A task's page from its id: read the task, then open it, "That task is not available" (B148), or Try again if the read failed. */
 async function taskEntry(taskId: string): Promise<Entry> {
-  let task: Awaited<ReturnType<typeof getTask>> = null;
-  try {
-    task = await getTask(taskId);
-  } catch {
-    task = null;
-  }
-  const to = taskLinkTarget(task, roughPlace);
-  // taskId keeps the address /task/<id>, also when the task is not available.
+  const to = await readTaskLink(taskId, getTask, roughPlace);
+  // taskId keeps the address /task/<id>, also when the task is not available or did not load.
   return { screen: to.screen, params: { ...to.params, taskId } };
 }
 

@@ -25,7 +25,7 @@ export function NowBadge({ size = 'sm' }: { size?: 'sm' | 'md' }) {
         backgroundColor: t.colors.onNow,
       }}
     >
-      <Icon name="bolt" size={md ? 13 : 12} color={t.colors.nowDeep} />
+      <Icon name="siren" size={md ? 13 : 12} color={t.colors.nowDeep} />
       <RNText style={tx('800', md ? 13 : 11, t.colors.nowDeep, { letterSpacing: 0.3 })} numberOfLines={1}>EMERGENCY</RNText>
     </View>
   );

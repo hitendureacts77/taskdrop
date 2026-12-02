@@ -59,7 +59,7 @@ export const API_GROUPS = {
   account: ["touchPresence", "recordDevice", "accountDeletionCheck", "deleteMyAccount", "endMySessions"],
   safety: ["listBlockedUsers", "blockUser", "unblockUser", "reportContent"],
   feedback: ["listFeedbackBoard", "getFeedbackPost", "sendFeedback", "postFeedbackIdea", "voteFeedbackIdea", "commentFeedbackIdea"],
-  support: ["listTickets", "getTicket", "openTicket", "replyTicket", "resolveTicket"],
+  support: ["listTickets", "getTicket", "openTicket", "replyTicket", "resolveTicket", "reopenTicket", "rateTicket"],
   referrals: ["countMyReferrals", "applyReferralCode"],
   catalog: ["listCatalog", "checkCatalogTerm", "addCatalogTerm"],
   media: ["createUpload", "attachMedia", "signMedia", "removeMedia"],

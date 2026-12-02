@@ -5,6 +5,7 @@ import { ACCOUNT_WRITES, NeedsAccountError, isGuestOp, needAccount } from '../li
 import { clientHeaders } from '../lib/appInfo';
 import { FUNCTIONS_REGION, currentUserId, supabase } from '../lib/supabase';
 import { subscribeLive } from '../lib/live';
+import { messageFromPing } from '../lib/chatThread';
 import { count, log } from '../lib/monitoring';
 import { noteChange, reusePublic, reuseWhileFresh } from '../lib/freshness';
 import { isPlanB } from '../lib/moneyFlow';
@@ -412,16 +413,22 @@ export type Message = {
   sender_id: string;
   body: string;
   created_at: string;
+  /** The sender's phone's own id for it (migration 278); null for older messages. */
+  client_id?: string | null;
 };
 
 export const chatState = (taskId: string) => act<ChatState>('chatState', { taskId });
 
 export const listMessages = (taskId: string) => act<Message[]>('listMessages', { taskId });
 
-export async function sendMessage(taskId: string, _senderId: string, body: string): Promise<Message> {
+/**
+ * `clientId` (lib/chatThread.ts newClientId) is the phone's own id for this message: send it again with the same
+ * id after a failure and the server saves it once (migration 278).
+ */
+export async function sendMessage(taskId: string, _senderId: string, body: string, clientId?: string): Promise<Message> {
   const text = body.trim();
   if (!text) throw new Error('Nothing to send');
-  return act<Message>('sendMessage', { taskId, body: text });
+  return act<Message>('sendMessage', clientId ? { taskId, body: text, clientId } : { taskId, body: text });
 }
 
 export async function taskContactPhone(taskId: string): Promise<string | null> {
@@ -432,26 +439,35 @@ export async function taskContactPhone(taskId: string): Promise<string | null> {
 export const CHAT_MEDIA_PREFIX = '::media::';
 
 /**
- * Live updates for a task's thread. On each ping the new messages are fetched
- * from the server. Returns an unsubscribe function; call it on unmount.
+ * Live updates for a task's thread. The ping carries the new message (migration 279), so it is handed over at
+ * once; the server is asked (listMessages after the newest seen) only when a ping has no usable message (an
+ * older server) and whenever the live channel (re)joins, to catch up on a gap. Returns an unsubscribe function;
+ * call it on unmount.
  */
 export function subscribeToMessages(taskId: string, onInsert: (m: Message) => void): () => void {
-  let after = new Date().toISOString();
+  // A minute back, so a catch-up on the first join also covers the moment the screen's own load was in flight.
+  let after = new Date(Date.now() - 60_000).toISOString();
   let busy: Promise<void> = Promise.resolve();
-  return subscribeLive((ping) => {
-    if (ping.kind !== 'message' || ping.taskId !== taskId) return;
+  const seen = (m: Message) => {
+    if (m.created_at > after) after = m.created_at;
+    onInsert(m);
+  };
+  const catchUp = () => {
     // One fetch at a time, so a burst of pings cannot deliver a message twice.
     busy = busy.then(async () => {
       try {
-        const fresh = await act<Message[]>('listMessages', { taskId, after });
-        for (const m of fresh) {
-          if (m.created_at > after) after = m.created_at;
-          onInsert(m);
-        }
+        for (const m of await act<Message[]>('listMessages', { taskId, after })) seen(m);
       } catch {
         /* the next ping, or the screen's own refresh, catches up */
       }
     });
+  };
+  return subscribeLive((ping) => {
+    if (ping.kind === 'resync') return catchUp();
+    if (ping.kind !== 'message' || ping.taskId !== taskId) return;
+    const row = messageFromPing(ping.message, taskId);
+    if (row) seen(row);
+    else catchUp();
   });
 }
 
