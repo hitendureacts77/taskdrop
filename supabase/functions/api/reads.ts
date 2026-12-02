@@ -12,6 +12,7 @@ import { chatStateFrom, readChatStates } from "./chat.ts";
 import { type Understanding, fitOf, nearConcepts, nearLine, rankedSearch, refreshCatalogSynonyms, relevantOnly, suggestConcepts, understand, whyLine } from "./search.ts";
 import { findContactIssue } from "../_shared/contacts.ts";
 import { embedText, toVectorLiteral } from "../_shared/meaning.ts";
+import { posterNeedCount, workerNeedCount, type NeedBid, type NeedJob, type NeedTask } from "./needs.ts";
 import {
   ASSIGNMENT_SELECT, BID_SELECT, CREW_MESSAGE_SELECT, MESSAGE_SELECT, PROFILE_OWNER_SELECT, PROFILE_PUBLIC_SELECT, PROOF_SELECT,
   NOTIFICATION_SELECT, PAYMENT_SELECT, PAYOUT_DESTINATION_SELECT, PAYOUT_SELECT, PROMOTION_SELECT, REVIEW_SELECT,
@@ -898,9 +899,17 @@ export const READ_OPS: Record<string, Op> = {
         byWorker.set(as.worker_id, seen);
       }
     }
+    if (byWorker.size === 0) return [];
     const people = await profilesById(ctx, [...byWorker.keys()]);
+    // Not someone this poster blocked, nor a closed account: they cannot be notified (can_notify_helper refuses
+    // both), so the list showed a Notify button that always failed (account sweep, 2 Dec).
+    const blocked = new Set(
+      rows<{ blocked_id: string }>(
+        await ctx.db.from("blocks").select("blocked_id").eq("blocker_id", ctx.userId).in("blocked_id", [...byWorker.keys()]),
+      ).map((b) => b.blocked_id),
+    );
     return [...byWorker.entries()]
-      .filter(([id]) => people.has(id))
+      .filter(([id]) => people.has(id) && !people.get(id)?.deleted_at && !blocked.has(id))
       .map(([id, s]) => ({ profile: people.get(id), jobs: s.jobs, categories: [...s.categories], lastAt: s.lastAt }))
       .sort((x, y) => y.jobs - x.jobs)
       .slice(0, 20);
@@ -1182,22 +1191,24 @@ export const READ_OPS: Record<string, Op> = {
   })),
 
   // ----------------------------------------------------- attention & inbox ----
-  /** How many things are waiting on the caller right now, for one side. */
+  /** How many things are waiting on the caller right now, for one side: the tab badge (./needs.ts says what counts). */
   countNeedsAttention: async (ctx, a) => {
     if (oneOf(a, "mode", ["poster", "worker"]) === "poster") {
-      const mine = rows<{ id: string; status: string }>(await ctx.db.from("tasks").select("id,status").eq("poster_id", ctx.userId).limit(MY_LIST_MAX));
-      let count = mine.filter((t) => t.status === "WORK_DONE").length; // waiting on them to release
+      const mine = rows<NeedTask>(
+        await ctx.db.from("tasks").select("id,status,funded_at,due_at,due_lapsed_at").eq("poster_id", ctx.userId).limit(MY_LIST_MAX),
+      );
       const open = mine.filter((t) => t.status === "OPEN").map((t) => t.id);
-      if (open.length) {
-        const quoted = new Set(rows<{ task_id: string }>(await ctx.db.from("bids").select("task_id").in("task_id", open)).map((b) => b.task_id));
-        count += open.filter((id) => quoted.has(id)).length; // quotes arrived on something open
-      }
-      return count;
+      const quoted = new Set(
+        open.length ? rows<{ task_id: string }>(await ctx.db.from("bids").select("task_id").in("task_id", open)).map((b) => b.task_id) : [],
+      );
+      return posterNeedCount(mine, (id) => quoted.has(id), Date.now());
     }
-    const list = rows<{ tasks: { status?: string } | null }>(
-      await ctx.db.from("assignments").select("status, tasks(status)").eq("worker_id", ctx.userId).in("status", ["assigned", "started"]).limit(MY_LIST_MAX),
-    );
-    return list.filter((x) => x.tasks?.status === "LOCKED").length; // picked but not started
+    const [jobs, bids] = await Promise.all([
+      ctx.db.from("assignments").select("task_id, status, tasks(status, funded_at)").eq("worker_id", ctx.userId)
+        .in("status", ["assigned", "started"]).limit(MY_LIST_MAX),
+      ctx.db.from("bids").select("task_id, tasks(status)").eq("worker_id", ctx.userId).eq("is_locked", false).limit(MY_LIST_MAX),
+    ]);
+    return workerNeedCount(rows<NeedJob>(jobs), rows<NeedBid>(bids));
   },
 
   /** Every conversation the caller is part of, newest first. A thread exists from the hire, not the first message. */

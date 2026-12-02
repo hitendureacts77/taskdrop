@@ -4,6 +4,14 @@ import { taskToFeedRow } from './openTask';
 import type { NavParams, ScreenName } from '../providers/NavProvider';
 import type { TaskCtx } from '../providers/AppStateProvider';
 
+/** Money alerts the server writes without a task (migrations 100, 128): a tap opens the money page. */
+const WALLET_KINDS = new Set(['payout_paid', 'payout_failed', 'wallet_refund', 'wallet']);
+
+/** A money alert with no task (or a referral) opens the money page. */
+export function opensMoneyPage(n: NotificationTarget): boolean {
+  return n.kind === 'referral' || (!n.task_id && WALLET_KINDS.has(n.kind ?? ''));
+}
+
 /** What a notification (a list row or a tapped push) needs to know to open its screen. */
 export type NotificationTarget = { kind?: string | null; task_id?: string | null; ticket_id?: string | null };
 
@@ -20,7 +28,8 @@ export type OpenNotificationCtx = {
 export async function openNotification(n: NotificationTarget, ctx: OpenNotificationCtx): Promise<void> {
   const { userId, go, flash, setMode, setOpenTask, startedOf } = ctx;
   if (n.ticket_id) return go('ticket', { ticketId: n.ticket_id });
-  if (n.kind === 'referral') return go('wallet');
+  // Money alerts with no task (a payout sent or failed, a refund to the wallet) open the money page.
+  if (opensMoneyPage(n)) return go('wallet');
   if (n.kind === 'feedback') return go('ideas');
   if (!n.task_id || !userId) return;
   if (n.kind === 'message') return go('chat', { taskId: n.task_id });

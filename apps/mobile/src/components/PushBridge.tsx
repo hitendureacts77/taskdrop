@@ -3,7 +3,7 @@ import { useAuth } from '../providers/AuthProvider';
 import { useNav } from '../providers/NavProvider';
 import { useMode } from '../providers/ModeProvider';
 import { useApp } from '../providers/AppStateProvider';
-import { openNotification } from '../lib/openNotification';
+import { openNotification, opensMoneyPage } from '../lib/openNotification';
 import { markNotificationsRead, subscribeToNotifications } from '../data/extras';
 import { onNotificationTap, setupPush, showLocal } from '../lib/push';
 import { appPlatform, appVersion, installId, osVersion } from '../lib/appInfo';
@@ -51,10 +51,11 @@ export function PushBridge() {
       !userId
         ? undefined
         : onNotificationTap((data) => {
-        if (!data.taskId && !data.ticketId) return go('notifications');
+        const target = { kind: data.kind, task_id: data.taskId, ticket_id: data.ticketId };
+        if (!data.taskId && !data.ticketId && !opensMoneyPage(target)) return go('notifications');
         if (data.notificationId) void markNotificationsRead([data.notificationId]).catch(() => {});
         void openNotification(
-          { kind: data.kind, task_id: data.taskId, ticket_id: data.ticketId },
+          target,
           { userId, go, flash, setMode, setOpenTask, startedOf },
         ).catch(() => go('notifications'));
       }),

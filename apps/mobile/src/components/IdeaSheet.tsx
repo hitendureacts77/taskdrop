@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, Text as RNText, Pressable } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { useActions } from '../providers/AppStateProvider';
@@ -57,7 +57,11 @@ export function IdeaSheet({
     };
   }, [title, visible]);
 
+  // A ref, not busy: a double tap in one frame posted twice.
+  const sending = useRef(false);
   const send = async () => {
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     try {
       const idea = await postIdea(title, body, kind, files);
@@ -72,6 +76,7 @@ export function IdeaSheet({
       if (isNeedsAccount(e)) return;
       flash(e instanceof Error ? e.message : 'Could not post that');
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   };
