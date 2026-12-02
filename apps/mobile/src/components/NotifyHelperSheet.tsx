@@ -6,8 +6,9 @@ import { formatINR } from './ui';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { useAuth } from '../providers/AuthProvider';
-import { listMyTasks, notifyHelperAboutTask, type Task } from '../data/api';
+import { listMyTasks, notifyHelperAboutTask, notifyRegularsAboutTask, type Task } from '../data/api';
 import { messageOf } from '../lib/errors';
+import { regularsSentText } from '../lib/regularsText';
 
 export type NotifyHelper = {
   id: string;
@@ -21,13 +22,19 @@ export type NotifyHelper = {
  * one, and this person gets one notification with its link. Nothing is reserved for them: the task stays
  * open to everyone, and they send an offer like anyone else. The server allows it only for someone you
  * hired before, never for a blocked or deleted person, and once per person per task (migration 231).
+ *
+ * With `all` (My regulars "Notify all about a task", row N, owner 1 Dec 2026) the picked task goes to every
+ * regular in one tap (migration 294), each of them once per task.
  */
 export function NotifyHelperSheet({
   helper,
+  all = null,
   onClose,
   flash,
 }: {
   helper: NotifyHelper | null;
+  /** Send to every regular instead of one person: how many regulars there are. */
+  all?: { count: number } | null;
   onClose: () => void;
   flash: (msg: string) => void;
 }) {
@@ -36,46 +43,57 @@ export function NotifyHelperSheet({
   const { userId } = useAuth();
   const [open, setOpen] = useState<Task[] | null>(null);
   const [sending, setSending] = useState<string | null>(null);
+  const visible = helper !== null || all !== null;
 
   useEffect(() => {
-    if (!helper || !userId) return;
+    if (!visible || !userId) return;
     let alive = true;
     setOpen(null);
     listMyTasks(userId, 'request')
-      .then((all) => alive && setOpen(all.filter((x) => x.status === 'OPEN')))
+      .then((list) => alive && setOpen(list.filter((x) => x.status === 'OPEN')))
       .catch(() => alive && setOpen([]));
     return () => {
       alive = false;
     };
-  }, [helper, userId]);
+  }, [visible, userId]);
 
   const first = helper?.name.split(' ')[0] ?? '';
 
   const send = async (task: Task) => {
-    if (!helper || sending) return;
+    if (sending) return;
     setSending(task.id);
     try {
-      const r = await notifyHelperAboutTask(task.id, helper.id);
-      flash(r.already ? `${first} was already told about this task` : `${first} was notified. Your task stays open to everyone`);
+      if (helper) {
+        const r = await notifyHelperAboutTask(task.id, helper.id);
+        flash(r.already ? `${first} was already told about this task` : `${first} was notified. Your task stays open to everyone`);
+      } else {
+        flash(regularsSentText(await notifyRegularsAboutTask(task.id)));
+      }
       onClose();
     } catch (e) {
-      flash(messageOf(e, 'Could not notify them. Try again'));
+      flash(messageOf(e, helper ? 'Could not notify them. Try again' : 'Could not send it to your regulars. Try again'));
     } finally {
       setSending(null);
     }
   };
 
   const postNew = () => {
-    if (!helper) return;
     onClose();
+    if (!helper) {
+      // All regulars: post first; "Send to my regulars" waits on the task page right after posting.
+      go('aiPost');
+      return;
+    }
     const preferWorker = { id: helper.id, name: helper.name };
     go('aiPost', helper.similar ? { similar: helper.similar, preferWorker } : { preferWorker });
   };
 
   return (
-    <BottomSheet visible={helper !== null} onClose={onClose} title={`Notify ${first} about a task`}>
+    <BottomSheet visible={visible} onClose={onClose} title={helper ? `Notify ${first} about a task` : 'Notify all your regulars'}>
       <RNText style={tx('500', 13, t.colors.muted, { lineHeight: 19, marginBottom: 6 })}>
-        {first} gets a notification with the link. Your task stays open to everyone.
+        {helper
+          ? `${first} gets a notification with the link. Your task stays open to everyone.`
+          : `Pick a task. ${all?.count === 1 ? 'Your regular gets' : `Your ${all?.count ?? ''} regulars each get`} one notification with the link. Your task stays open to everyone.`}
       </RNText>
       {open === null ? (
         <View style={{ gap: 8, marginTop: 6 }}>
@@ -93,7 +111,12 @@ export function NotifyHelperSheet({
           />
         ))
       )}
-      <MenuRow icon="plus" label="Post a new task" sub={`${first} is notified when it goes live`} onPress={postNew} />
+      <MenuRow
+        icon="plus"
+        label="Post a new task"
+        sub={helper ? `${first} is notified when it goes live` : 'Then send it to your regulars in one tap'}
+        onPress={postNew}
+      />
     </BottomSheet>
   );
 }

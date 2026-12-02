@@ -1314,6 +1314,14 @@ export const myRegulars = () => quietly<Regular[]>('myRegulars', {}, []);
  */
 export const notifyHelperAboutTask = (taskId: string, workerId: string) =>
   act<{ sent: boolean; already: boolean }>('notifyHelperAboutTask', { taskId, workerId });
+/**
+ * Send to my regulars in one tap (migration 294): the same notification as above to every regular, each one
+ * once per task. `sent` new now, `already` told before, `skipped` blocked or over the day's limit.
+ */
+export type RegularsNotified = { sent: number; already: number; skipped: number; total: number };
+export const notifyRegularsAboutTask = (taskId: string) => act<RegularsNotified>('notifyRegularsAboutTask', { taskId });
+/** The heart on My regulars (migration 294): hide this helper until you finish another job with them. */
+export const removeRegular = (workerId: string) => act<{ removed: boolean }>('removeRegular', { workerId });
 
 export const setRepeat = (taskId: string, every: 'week' | 'month' | null) =>
   act<{ id: string; repeat_every: string | null }>('setRepeat', { taskId, every });

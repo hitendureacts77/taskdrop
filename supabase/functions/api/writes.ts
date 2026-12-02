@@ -953,6 +953,10 @@ export const WRITE_OPS: Record<string, Op> = {
   unblockUser: rpcOp("unblock_user", (a) => ({ p_user: uuid(a, "userId") })),
   // My regulars: tell someone hired before about an open task (migration 230). One notice per helper per task.
   notifyHelperAboutTask: rpcOp("notify_helper_about_task", (a) => ({ p_task: uuid(a, "taskId"), p_worker: uuid(a, "workerId") })),
+  // Send to my regulars in one tap (migration 294): each regular told once per task, 50 a tap, 200 notices a day.
+  notifyRegularsAboutTask: rpcOp("notify_regulars_about_task", (a) => ({ p_task: uuid(a, "taskId") })),
+  // The heart on My regulars (migration 294): hide this helper until a newer finished job with them.
+  removeRegular: rpcOp("remove_regular", (a) => ({ p_worker: uuid(a, "workerId") })),
 
   // ---- saved tasks, notifications, feedback, support, referrals ----
   setSaved: async ({ db, userId }, a) => {

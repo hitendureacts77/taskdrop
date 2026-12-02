@@ -989,6 +989,17 @@ export const READ_OPS: Record<string, Op> = {
       }
     }
     if (byWorker.size === 0) return [];
+    // Removed with the heart (migration 294): hidden until a newer finished job with them, like private.regulars_of.
+    const removed = new Map<string, number>();
+    if (byWorker.size > 0) {
+      for (const r of rows<{ worker_id: string; created_at: string }>(
+        await ctx.db.from("regulars_removed").select("worker_id, created_at").eq("poster_id", ctx.userId),
+      )) removed.set(r.worker_id, Date.parse(r.created_at));
+    }
+    const stillRegular = (id: string, lastAt: string | null) => {
+      const at = removed.get(id);
+      return at === undefined || (lastAt !== null && Date.parse(lastAt) > at);
+    };
     const people = await profilesById(ctx, [...byWorker.keys()]);
     // Not someone this poster blocked, nor a closed account: they cannot be notified (can_notify_helper refuses
     // both), so the list showed a Notify button that always failed (account sweep, 2 Dec).
@@ -998,10 +1009,11 @@ export const READ_OPS: Record<string, Op> = {
       ).map((b) => b.blocked_id),
     );
     return [...byWorker.entries()]
-      .filter(([id]) => people.has(id) && !people.get(id)?.deleted_at && !blocked.has(id))
+      .filter(([id, s]) => people.has(id) && id !== ctx.userId && !people.get(id)?.deleted_at && !blocked.has(id) && stillRegular(id, s.lastAt))
       .map(([id, s]) => ({ profile: people.get(id), jobs: s.jobs, categories: [...s.categories], lastAt: s.lastAt }))
       .sort((x, y) => y.jobs - x.jobs)
-      .slice(0, 20);
+      // The same cap as "Send to my regulars" (private.regulars_of), so the count on its button matches.
+      .slice(0, 50);
   },
 
   /**
