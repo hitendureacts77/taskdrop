@@ -202,7 +202,7 @@ begin
     select * into v_row from public.plan_b_drop_unpaid_hire(v_drop);
     assert v_row.status = 'OPEN' and v_row.locked_bid_id is null, format('a dropped hire should reopen the task, was %s', v_row.status);
     perform pg_temp.as_operator();
-    assert pg_temp.hold_of(v_drop).status = 'expired', 'a dropped hire should end its unpaid hold';
+    assert (pg_temp.hold_of(v_drop)).status = 'expired', 'a dropped hire should end its unpaid hold';
     assert not exists (select 1 from public.bids where task_id = v_drop and worker_id = v_nopay and is_locked),
       'the dropped worker''s offer should be unlocked, not locked';
     assert exists (select 1 from public.bids where task_id = v_drop and worker_id = v_nopay),
