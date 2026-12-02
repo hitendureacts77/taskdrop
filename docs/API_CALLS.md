@@ -326,3 +326,28 @@ Results (empty on purpose; nothing has been measured yet):
 **What this says, plainly:** the kept copies and the memo cut the database work for these lists by 5 to 8 times, and nothing leaks. At today's size that saves almost nothing a person can feel, which matches the design note that the database is not busy. The benefit is headroom for when many people open Home at once.
 
 **Still not done:** per-screen request counts for two people with `count-api-calls.mjs`, the load test, and the phone check. (The money check was run on 5 Nov, see the table.)
+
+## 9. Home in one or two requests (speed review J2, C8, C6; 1 Dec 2026)
+
+Measured with `scripts/count-api-calls.mjs` (`--only cold`, the seed sessions, a web export of each build) against staging,
+the `api` function carrying the two new reads. Bookkeeping = `recordDevice` + `touchPresence`, now sent about 2.5 s after
+the first screen is drawn (`lib/afterDraw.ts`) instead of beside Home's reads.
+
+| Home, cold start | Before (`aa/speed`) | After |
+|---|---|---|
+| Asha (Hire) | 7 api requests: 2 bookkeeping, `batch`, `nearbyPulse`, `batch`, `attachPosters`, `promotedLive` | 4: `batch` (with `homeFeed`), `batch` (with `nearbyPulse`), then 2 bookkeeping after drawing |
+| Ravi (Earn) | 10: 2 bookkeeping, 3 `batch`, 4 lone `myBidTaskIds`, `promotedLive`, `signMedia` inside a batch | 6: 2 `batch`, 2 lone `myBidTaskIds` (the "Edit offer" labels, as lists arrive), 2 bookkeeping after drawing |
+
+What changed:
+- **`homeFeed`** (new read, `supabase/functions/api/home.ts`): the caller's home place, the rows (near then remote for
+  Hire, read around the home place on the server), their posters (as `attachPosters` answers them), card-size signed
+  picture links (as `signMedia` answers them) and, on a first load only, the promoted places for exactly those rows (as
+  `promotedLive` answers them). The old four-step chain (profile, two searches, posters, signing) is gone; the wide
+  60-row read is now a 10-row read of remote posts only. The app keeps the links in its picture memory and the
+  auction answer for the hook's first ask (`primeSignedMedia`, `primePromotedLive`).
+- **`listWithPosters`** (new read): one of Earn Home's lists (`remoteTasks`, `tasksNear`, `recommendedTasks`,
+  `urgentTasks`, nothing else) with posters attached, rows keeping their own fields.
+- `nearbyPulse`, `promotedLive` and `myBidTaskIds` may now travel in a batch.
+- An older server answers the new reads with "Unknown request"; the app then reads Home the old way.
+- **C6:** a live ping bumps the change counter straight away (no `getNotification` first), and only the screen in
+  front refetches; a tab kept alive out of view takes the change when it is in front again (`useSeenSyncVersion`).

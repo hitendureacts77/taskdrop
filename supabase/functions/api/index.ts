@@ -57,7 +57,7 @@ const CORS = {
 };
 
 /** The operations that sign or check ImageKit pictures. */
-const IMAGE_OPS = new Set(["createUpload", "attachMedia", "signMedia"]);
+const IMAGE_OPS = new Set(["createUpload", "attachMedia", "signMedia", "homeFeed"]);
 
 /** The admin panel's switches per platform and version, kept for half a minute per instance. */
 const controlsCache = new ControlsCache(30_000);

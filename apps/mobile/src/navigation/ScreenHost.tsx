@@ -109,7 +109,7 @@ export function ScreenHost() {
             <View key={name} style={{ flex: 1, display: name === screen ? 'flex' : 'none' }}>
               {/* Desktop: only the tab in front may put its title in the page header. */}
               <DesktopPageScope active={name === screen}>
-                <ScreenScope params={k.params} focus={k.focus}>
+                <ScreenScope params={k.params} focus={k.focus} active={name === screen}>
                   <Tab />
                 </ScreenScope>
               </DesktopPageScope>

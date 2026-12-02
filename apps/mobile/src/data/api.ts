@@ -196,6 +196,56 @@ export async function searchTasksWithPosters(input: TaskSearch = {}): Promise<Ta
   }
 }
 
+/** Home's feed ready to draw, in one request (speed review J2, C8): see `homeFeed` in supabase/functions/api/home.ts. */
+export type HomeFeed = {
+  /** The caller's home place the feed was read around, or null when none is set. */
+  at: { lat: number; lng: number } | null;
+  rows: TaskWithPoster[];
+  /** Card-size signed links of the rows' pictures, by path. */
+  media: Record<string, string>;
+  /** The auction for these rows (surface 'home'), or null when not asked or refused. */
+  promoted: PromotedLive[] | null;
+};
+
+/**
+ * Home's feed in one request: the home place, the rows (near then remote with `around`), their posters, their
+ * picture links and, with `promo`, the promoted places. Null when the server does not know the op yet: the caller
+ * then reads Home the old way.
+ */
+export async function homeFeed(input: { kind: TaskKind; around?: boolean; promo?: boolean; limit?: number }): Promise<HomeFeed | null> {
+  try {
+    const got = await act<HomeFeed | null>('homeFeed', { ...input });
+    return got && Array.isArray(got.rows) ? got : null;
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.code !== 'UNKNOWN_OP') throw e;
+    return null;
+  }
+}
+
+/** The Earn Home lists the server can answer with their posters attached (POSTER_LISTS in supabase/functions/api/home.ts). */
+export type PosterList = 'remoteTasks' | 'tasksNear' | 'recommendedTasks' | 'urgentTasks';
+
+/**
+ * `read()` then attachPosters, in one request when signed in (speed review J2): the server runs the list `op` with
+ * `args` (the same arguments `read` sends) and attaches the posters. Rows keep the list's order and its own fields
+ * (tasksNear's km). A guest, or an older server, gets the two old reads.
+ */
+export async function listWithPosters<T extends Task>(op: PosterList, args: Record<string, unknown>, read: () => Promise<T[]>): Promise<(T & TaskWithPoster)[]> {
+  if (await myId()) {
+    try {
+      return await act<(T & TaskWithPoster)[]>('listWithPosters', { op, args });
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.code !== 'UNKNOWN_OP') throw e;
+    }
+  }
+  const rows = await read();
+  const attached = new Map((await attachPosters(rows)).map((x) => [x.id, x]));
+  return rows.flatMap((x) => {
+    const full = attached.get(x.id);
+    return full ? [{ ...x, ...full }] : [];
+  });
+}
+
 export const getTask = (taskId: string) => act<Task | null>('getTask', { taskId });
 
 export type TaskDetail = {

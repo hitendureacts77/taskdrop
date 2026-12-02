@@ -1,4 +1,4 @@
-import { attachPosters, type TaskWithPoster } from '../data/api';
+import { listWithPosters, type TaskWithPoster } from '../data/api';
 import { tasksNear, workersNear, type NearbyWorker } from '../data/extras';
 import { FIND_WORK_LIMIT } from './findWorkRead';
 import { PEOPLE_READ_CAP } from './presence';
@@ -29,9 +29,9 @@ export type NearJob = TaskWithPoster & { km: number };
 /** Open jobs within `km` of a place, nearest first, with their posters: Find work's own read. */
 export const readNearJobs = (at: { lat: number; lng: number }, km: number): Promise<NearJob[]> =>
   shared(`jobs:${spot(at)}:${km}`, async () => {
-    const rows = await tasksNear(at, km, FIND_WORK_LIMIT);
-    const withPeople = await attachPosters(rows);
-    return withPeople.map((x, i) => ({ ...x, km: rows[i]!.km }));
+    // Posters in the same answer, and each row keeps its own km (J2).
+    const args = { lat: at.lat, lng: at.lng, radiusKm: km, limit: FIND_WORK_LIMIT };
+    return listWithPosters('tasksNear', args, () => tasksNear(at, km, FIND_WORK_LIMIT));
   });
 
 /** The most helpers counted within the Hire Home distance. */

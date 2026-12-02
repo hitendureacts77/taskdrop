@@ -115,6 +115,16 @@ export async function markChatRead(taskId: string): Promise<void> {
 }
 
 /**
+ * "A notification was written for this user", live, without reading it: for listeners that only recount or
+ * refetch (SyncProvider, the header's bell). Saves the getNotification round trip per ping (speed review C6).
+ */
+export function subscribeToPings(_userId: string, onPing: () => void): () => void {
+  return subscribeLive((ping) => {
+    if (ping.kind === 'notification' && ping.id) onPing();
+  });
+}
+
+/**
  * New notifications for this user, live. Returns an unsubscribe function. On
  * each ping the row is fetched from the server.
  */
