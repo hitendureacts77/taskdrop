@@ -40,8 +40,7 @@ import {
   posterRow,
   toneDot,
   toneInk,
-  workerAssignmentRow,
-  workerBidRow,
+  workerRows,
   type ViewRow,
 } from '../lib/taskRows';
 import { FadeIn, Pressy, tx } from '../components/primitives';
@@ -182,11 +181,7 @@ export function OrdersScreen() {
           listMyAssignments(userId),
         ]);
         // An assignment supersedes the quote it came from.
-        const assignedTaskIds = new Set(assignments.map((a) => a.task_id));
-        setRows([
-          ...assignments.map(workerAssignmentRow),
-          ...bids.filter((b) => !assignedTaskIds.has(b.task_id)).map(workerBidRow),
-        ]);
+        setRows(workerRows(assignments, bids));
       }
       setFailed(false);
     } catch (e) {
@@ -231,6 +226,8 @@ export function OrdersScreen() {
   const [keepIt, setKeepIt] = useState<Task | null>(null);
   const [topUp, setTopUp] = useState<Task | null>(null);
   const [confirmClose, setConfirmClose] = useState<Task | null>(null);
+  // A worker stepping off a job is asked once: one tap used to drop a started job (sweep 2 Dec).
+  const [confirmStepBack, setConfirmStepBack] = useState<ViewRow | null>(null);
   const { planB } = useMoneyMode();
   const fees = useFees();
   const cancelPct = fees.cancelFine ?? FEES.POST_START_CANCEL_PENALTY_PCT;
@@ -245,10 +242,11 @@ export function OrdersScreen() {
         refundTo: planB || (confirmClose.funded_via ?? 'wallet') !== 'wallet' ? 'source' : 'wallet',
       })
     : null;
-  // A poster deleting a task they posted sees the keep-it sheet first; a worker stepping off goes straight through.
+  // A poster deleting a task they posted sees the keep-it sheet first; a worker stepping off is asked to confirm.
   const askCancel = (row: ViewRow) => {
     const posted = !worker && row.taskId ? postedRef.current.get(row.taskId) : undefined;
     if (posted) setKeepIt(posted);
+    else if (worker) setConfirmStepBack(row);
     else void cancelRow(row);
   };
 
@@ -371,6 +369,22 @@ export function OrdersScreen() {
           const c = confirmClose;
           setConfirmClose(null);
           if (c) void cancelRow({ taskId: c.id });
+        }}
+      />
+      <ConfirmDialog
+        visible={confirmStepBack !== null}
+        danger
+        icon="close"
+        title="Step back from this job?"
+        message="The customer gets their money back and the job goes back to offers. You won’t be paid for it."
+        confirmLabel="Yes, step back"
+        cancelLabel="Keep the job"
+        busy={cancelling !== null}
+        onCancel={() => setConfirmStepBack(null)}
+        onConfirm={() => {
+          const r = confirmStepBack;
+          setConfirmStepBack(null);
+          if (r) void cancelRow(r);
         }}
       />
     </>

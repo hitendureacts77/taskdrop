@@ -51,7 +51,7 @@ import {
   type TaskWithPoster,
 } from '../data/api';
 import { listSavedTasks, listSavedTaskIds, setSaved } from '../data/extras';
-import { openPostedTask, openRow, workerAssignmentRow, workerBidRow, type ViewRow } from '../lib/taskRows';
+import { openPostedTask, openRow, workerRows, type ViewRow } from '../lib/taskRows';
 import { closedLine, customerShown, isHired, posterNeeds, posterTabOf, workerNeeds, type Need } from '../lib/myTasksBoard';
 import { ListingCard } from '../components/ListingCard';
 import { AlertsCard } from '../components/AlertsCard';
@@ -767,11 +767,7 @@ function MyWork() {
       listMyTasks(userId, 'service').catch(() => [] as Task[]),
     ]);
     setListings(mine.filter((x) => x.status !== 'CANCELLED'));
-    const assigned = new Set(assignments.map((a) => a.task_id));
-    setRows([
-      ...assignments.map(workerAssignmentRow),
-      ...bids.filter((b) => !assigned.has(b.task_id)).map(workerBidRow),
-    ]);
+    setRows(workerRows(assignments, bids));
     const byId = new Map<string, Task>();
     for (const b of bids) if (b.tasks) byId.set(b.task_id, b.tasks);
     for (const a of assignments) if (a.tasks) byId.set(a.task_id, a.tasks);
