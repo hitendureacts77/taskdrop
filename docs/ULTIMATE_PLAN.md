@@ -1306,6 +1306,8 @@ This usually takes 1 to 3 weeks. One thing to check with a CA: GST law has speci
 
 **Suggested:** Google first, then free WhatsApp sign-in, then Message Central SMS only when WhatsApp is not there. Waiting for your pick.
 
+**Screens drawn 2 Dec (you asked how each WhatsApp way looks):** *The person sends:* sign-in shows a green "Continue with WhatsApp" button (no number to type) → WhatsApp opens with "Sign me in to TaskDrop: TD-4821" already typed → they tap send → TaskDrop replies "You are signed in" with an Open TaskDrop button → the app, which was waiting, says "Welcome back". *We send the code:* they type their number → "Send code on WhatsApp" (with "Text me instead") → the code arrives in a TaskDrop chat with a Copy code button (wording fixed by Meta) → they paste it into the six boxes → "Verify and continue". Design only, nothing built.
+
 **Update, 30 Nov (you asked for the cheapest; prices read on the providers' own pages that day):**
 
 - **Is Udyam enough?** Yes. For a sole proprietorship the DLT portals take a Udyam certificate as the business proof, with your own PAN and a signed authorisation letter. GST is not needed for this. S.2 no longer blocks S.6.
