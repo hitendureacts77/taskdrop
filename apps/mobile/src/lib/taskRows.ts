@@ -163,10 +163,27 @@ export function workerBidRow(bid: Bid & { tasks: Task | null }): ViewRow {
   };
 }
 
-/** A task this worker was picked for. */
-export function workerAssignmentRow(a: Assignment & { tasks: Task | null }): ViewRow {
+/**
+ * The worker's whole list: their hires, then the offers no hire came from. A hire is priced at the worker's own
+ * offer when the task no longer carries one (it went back to offers): the hold amount it fell back to includes
+ * the customer's fee, so a ₹100 offer read ₹103 (sweep 2 Dec).
+ */
+export function workerRows(
+  assignments: (Assignment & { tasks: Task | null })[],
+  bids: (Bid & { tasks: Task | null })[],
+): ViewRow[] {
+  const assigned = new Set(assignments.map((a) => a.task_id));
+  const offered = new Map(bids.map((b) => [b.id, b.price_minor]));
+  return [
+    ...assignments.map((a) => workerAssignmentRow(a, offered.get(a.bid_id))),
+    ...bids.filter((b) => !assigned.has(b.task_id)).map(workerBidRow),
+  ];
+}
+
+/** A task this worker was picked for. `offerMinor` is the worker's own offer, when known. */
+export function workerAssignmentRow(a: Assignment & { tasks: Task | null }, offerMinor?: number): ViewRow {
   const task = a.tasks;
-  const priceMinor = task?.locked_minor ?? a.escrow_minor;
+  const priceMinor = task?.locked_minor ?? offerMinor ?? a.escrow_minor;
   const base = {
     taskId: a.task_id,
     title: task?.title ?? 'Task',

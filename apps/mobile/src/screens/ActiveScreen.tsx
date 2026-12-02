@@ -541,7 +541,7 @@ export function ActiveScreen() {
     // The worker rates the customer too (submit_review takes it); there was no way to reach it from here (sweep 2 Dec).
     <PrimaryAction
       label="Rate the customer"
-      onPress={() => go('review', { title: task.title ?? '', taskId: task.id, price: formatINR(escrowMinor) })}
+      onPress={() => go('review', { title: task.title ?? '', taskId: task.id, price: formatINR(offerMinor) })}
     />
   ) : null;
 

@@ -7,7 +7,7 @@ Owner asked (2 Dec): "manually go through each and every flow, try every possibl
 - **Live on staging (Plan B, simulated payments):** two fake accounts, 9888000101 as worker and 9888000102 as poster, plus 103 and 104 as other workers. They called the app's own `api` door and the `money` function, the same calls the app makes. The tasks are titled `[sweep-w] …`.
 - **The database's REST door:** called directly, to check whether the server, not the app, enforces the rules.
 - **Code reading:** four read-only audits covering offers, the job after hire, worker money and listings, and Find work with My Work.
-- **Fix checks:** unit tests for every logic fix; the new SQL rule was run inside a rolled-back transaction on the staging database.
+- **Fix checks:** unit tests for every logic fix; the new SQL rule was run inside a rolled-back transaction on the staging database. The web build of this branch was signed in as the fake worker on 127.0.0.1, to check My Work (Active and Closed tabs) and the finished job screen.
 
 **Result key.**
 
@@ -93,6 +93,7 @@ Owner asked (2 Dec): "manually go through each and every flow, try every possibl
 | **My Work showed a disputed job as "Active · timer running" with "Finish and send proof"** | **Fixed** ("In review · TaskDrop team", no button) |
 | My Work said "Customer confirms next" when the customer had asked for changes | **Fixed** ("The customer asked for changes. Fix it and send it again.") |
 | An offer on a request the customer cancelled read "The customer chose another worker" | **Fixed** ("Closed · The customer closed this request") |
+| A job that went back to offers showed ₹103 for a ₹100 offer (the hold amount, with the customer's 3% fee) | **Fixed** (`workerRows` prices it at the worker's own offer; test). Seen in the web build |
 | Worker reports a problem while working; twice; then cancel/proof during the dispute | OK: second refused; cancel and proof refused |
 | Worker dispute before start (direct API): "You were not part of this task" | Left (low): the app shows no Report before start; the message only misleads a direct call |
 | "My complaints" can list a dispute on a job the worker was taken off; shows `updated_at` as opened | Other: `api/reads.ts` is being edited by fix-reviews-cards |
@@ -102,7 +103,7 @@ Owner asked (2 Dec): "manually go through each and every flow, try every possibl
 | Path | Result |
 |---|---|
 | Worker reviews before approval | OK: refused |
-| **A worker had no way to rate the customer**: the finished job screen had no button and the row opens the job screen | **Fixed** ("Rate the customer" on the worker's finished job screen → the existing review screen) |
+| **A worker had no way to rate the customer**: the finished job screen had no button and the row opens the job screen | **Fixed** ("Rate the customer" on the worker's finished job screen → the existing review screen, showing the worker's offer, not the customer's total). Clicked through in the web build |
 | Second review by the same worker overwrites the first (upsert) | Other: fix-reviews-cards (review once, migration 284) |
 
 ## 7. Worker money (Wallet, streaks, goal)

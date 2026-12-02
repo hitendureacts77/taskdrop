@@ -40,8 +40,7 @@ import {
   posterRow,
   toneDot,
   toneInk,
-  workerAssignmentRow,
-  workerBidRow,
+  workerRows,
   type ViewRow,
 } from '../lib/taskRows';
 import { FadeIn, Pressy, tx } from '../components/primitives';
@@ -182,11 +181,7 @@ export function OrdersScreen() {
           listMyAssignments(userId),
         ]);
         // An assignment supersedes the quote it came from.
-        const assignedTaskIds = new Set(assignments.map((a) => a.task_id));
-        setRows([
-          ...assignments.map(workerAssignmentRow),
-          ...bids.filter((b) => !assignedTaskIds.has(b.task_id)).map(workerBidRow),
-        ]);
+        setRows(workerRows(assignments, bids));
       }
       setFailed(false);
     } catch (e) {

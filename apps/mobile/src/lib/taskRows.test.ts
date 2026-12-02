@@ -15,7 +15,7 @@ export async function resolve(spec, ctx, next) {
 }`),
   import.meta.url,
 );
-const { workerAssignmentRow, workerBidRow } = await import('./taskRows.ts');
+const { workerAssignmentRow, workerBidRow, workerRows } = await import('./taskRows.ts');
 
 type Row = Parameters<typeof workerAssignmentRow>[0];
 const task = (status: string, extra: Record<string, unknown> = {}) =>
@@ -70,4 +70,14 @@ test('an offer on a request the customer cancelled is not "chose another worker"
   assert.equal(workerBidRow(bid('LOCKED')).state, 'NOT SELECTED');
   assert.equal(workerBidRow(bid('OPEN')).state, 'PENDING');
   assert.equal(workerBidRow(bid('COMPLETED', true)).state, 'OFFER ACCEPTED');
+});
+
+test('a job that went back to offers shows the worker’s own offer, not the hold with the customer’s fee', () => {
+  const a = { task_id: 't1', bid_id: 'b1', status: 'refunded', escrow_minor: 10300, tasks: task('OPEN', { locked_minor: null, funded_at: null }) };
+  const b = { id: 'b1', task_id: 't1', price_minor: 10000, is_locked: false, tasks: task('OPEN') };
+  const rows = workerRows([a] as never, [b] as never);
+  assert.equal(rows.length, 1, 'the offer the hire came from is not listed twice');
+  assert.equal(rows[0].priceMinor, 10000);
+  // A live hire keeps the task's locked price.
+  assert.equal(workerAssignmentRow(hire('started', 'TASK_STARTED')).priceMinor, 50000);
 });
