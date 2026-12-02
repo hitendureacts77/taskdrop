@@ -80,7 +80,8 @@ export type CaptureInput = {
 };
 
 /** ok: collected and held (ref = the held transfer). note: something to tell staff even so (the extra refund). */
-export type CaptureResult = { ok: true; ref: string; note?: string | null } | { ok: false; note: string };
+/** collected: the payment was taken but not held for the worker, so it must all be refunded. */
+export type CaptureResult = { ok: true; ref: string; note?: string | null } | { ok: false; note: string; collected?: boolean };
 
 export type AuthState = { authorized: boolean; paymentId?: string | null; amountMinor?: number | null };
 

@@ -366,6 +366,28 @@ begin
   select * into v_hold from public.task_holds where task_id = v_task order by created_at desc limit 1;
   assert v_hold.status = 'refund_asked' and v_hold.refund_minor = v_hold.charged_minor, format('full refund asked: %s', to_jsonb(v_hold));
 
+  -- the single-hire checkout must not take a second payment for a hold the invite round pays for
+  v_task  := pg_temp.post(v_poster, 'invite no double pay');
+  v_bid_a := pg_temp.offer(v_task, v_a, 40000);
+  perform pg_temp.become(v_poster);
+  perform public.plan_b_invite(v_task, array[v_bid_a], array[40000]::bigint[]);
+  perform pg_temp.pay_round(v_task);
+  perform pg_temp.become(v_a);
+  perform public.plan_b_accept_invite(v_task);
+  v_err := pg_temp.err_as(null, format('select public.plan_b_checkout_terms(%L, %L)', v_task, v_poster));
+  assert v_err ilike 'This task is paid by your invite payment%', format('no second checkout for an invite hold, got %s', coalesce(v_err, 'success'));
+
+  -- ---- 9. collected but the held transfer was refused: all of it goes back ----------------------
+  perform pg_temp.as_operator();
+  v_fund := pg_temp.fund_of(v_task);
+  perform public.plan_b_claim_capture(v_fund.id);
+  v_res := public.plan_b_record_capture(v_fund.id, false, null, 'transfer refused', true);
+  assert v_res = 'refund', format('collected but not held asks for a refund, got %s', v_res);
+  select * into v_hold from public.task_holds where id = v_fund.hold_id;
+  assert v_hold.status = 'refund_asked' and v_hold.refund_minor = v_fund.amount_minor and v_hold.provider_payment_id = v_fund.provider_payment_id,
+    format('the whole payment is refunded through the hold: %s', to_jsonb(v_hold));
+  assert (select status from public.tasks where id = v_task) = 'OPEN', 'the task opens again';
+
   raise notice 'plan_b_invites: all checks passed';
 end;
 $$;

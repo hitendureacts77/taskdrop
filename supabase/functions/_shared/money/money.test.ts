@@ -269,7 +269,7 @@ test("runCapture: a capture is recorded with the transfer", async () => {
   const { db, calls } = fakeCaptureDb(captureClaim);
   const o = await runCapture(db, makeProvider("simulated", STAGING), "f1");
   assert.equal(o.done, "held");
-  assert.deepEqual(calls[1].args, { p_fund_id: "f1", p_ok: true, p_transfer_id: "simtr_capture:f1", p_note: null });
+  assert.deepEqual(calls[1].args, { p_fund_id: "f1", p_ok: true, p_transfer_id: "simtr_capture:f1", p_note: null, p_collected: false });
 });
 
 test("runCapture: an unknown outcome records nothing; a refusal is recorded", async () => {
@@ -282,6 +282,33 @@ test("runCapture: an unknown outcome records nothing; a refusal is recorded", as
   assert.equal((await runCapture(b.db, no, "f1")).done, "refused");
   assert.equal(b.calls[1].args.p_ok, false);
   assert.equal(b.calls[1].args.p_note, "expired");
+});
+
+test("runCapture: collected but not held is recorded as collected and refunded at once", async () => {
+  const half = { ...makeProvider("simulated", STAGING), captureToHold: () => Promise.resolve({ ok: false as const, note: "transfer refused", collected: true }) };
+  const { db, calls } = fakeCaptureDb(captureClaim, "refund");
+  const db2: Rpc = { rpc: (n, a) => (n === "plan_b_record_capture" ? (calls.push({ name: n, args: a ?? {} }), Promise.resolve({ data: "refund", error: null })) : db.rpc(n, a)) };
+  assert.equal((await runCapture(db2, half, "f1")).done, "refused");
+  const rec = calls.find((c) => c.name === "plan_b_record_capture")!;
+  assert.equal(rec.args.p_collected, true);
+  assert.ok(calls.some((c) => c.name === "plan_b_claim_move" && c.args.p_hold_id === "h1"), "the refund is sent at once");
+});
+
+test("razorpay capture: a refused transfer after collecting says so", async () => {
+  const calls: string[] = [];
+  const f = ((url: string | URL, init?: RequestInit) => {
+    const path = new URL(String(url)).pathname;
+    const method = init?.method ?? "GET";
+    calls.push(method + " " + path);
+    if (method === "GET" && /\/payments\/[^/]+$/.test(path)) return Promise.resolve(new Response(JSON.stringify({ status: "authorized" }), { status: 200 }));
+    if (method === "POST" && path.endsWith("/capture")) return Promise.resolve(new Response(JSON.stringify({ status: "captured" }), { status: 200 }));
+    if (method === "POST" && path.endsWith("/transfers")) return Promise.resolve(new Response(JSON.stringify({ error: { description: "account not active" } }), { status: 400 }));
+    return Promise.resolve(new Response(JSON.stringify({ items: [] }), { status: 200 }));
+  }) as typeof fetch;
+  const r = await razorpayRouteProvider({ keyId: "rzp_test_x", keySecret: "s", webhookSecret: "w" }, f).captureToHold(capture);
+  assert.equal(r.ok, false);
+  assert.equal(!r.ok && r.collected, true);
+  assert.ok(!calls.some((c) => c.endsWith("/refund")), "the refund goes through the hold's own refund move, not here");
 });
 
 test("runCapture: a task cancelled meanwhile sends the hold's refund at once", async () => {

@@ -180,10 +180,11 @@ export async function runCapture(db: Rpc, provider: MoneyProvider, fundId: strin
   }
   const r = await db.rpc("plan_b_record_capture", {
     p_fund_id: fundId, p_ok: result.ok, p_transfer_id: result.ok ? result.ref : null, p_note: result.ok ? result.note ?? null : result.note,
+    p_collected: !result.ok && result.collected === true,
   });
   if (r.error) throw new Error(`plan_b_record_capture: ${r.error.message}`);
-  if (!result.ok) return { fund: fundId, done: "refused", note: result.note };
   if (r.data === "refund") await runMoves(db, provider, c.holdId);
+  if (!result.ok) return { fund: fundId, done: "refused", note: result.note };
   return { fund: fundId, done: "held", result: String(r.data ?? ""), holdId: c.holdId, note: result.note ?? null };
 }
 

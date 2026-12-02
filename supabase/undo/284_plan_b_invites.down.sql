@@ -7,7 +7,7 @@
 drop trigger if exists task_cancelled_ends_invites on public.tasks;
 drop function if exists private.plan_b_task_cancelled_ends_invites();
 drop function if exists public.plan_b_captures_due(integer);
-drop function if exists public.plan_b_record_capture(uuid, boolean, text, text);
+drop function if exists public.plan_b_record_capture(uuid, boolean, text, text, boolean);
 drop function if exists public.plan_b_claim_capture(uuid);
 drop function if exists public.plan_b_fund_authorized(text, text, bigint);
 drop function if exists public.plan_b_set_fund_order(uuid, text, text);
@@ -62,6 +62,50 @@ begin
 end;
 $$;
 revoke all on function private.plan_b_open_hold(uuid) from public, anon, authenticated;
+
+-- From 282.
+create or replace function public.plan_b_checkout_terms(p_task_id uuid, p_user uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public', 'pg_temp'
+as $$
+declare
+  v_hold public.task_holds;
+  v_acc  public.payout_accounts;
+  v_task public.tasks;
+begin
+  perform private.assert_service();
+  select * into v_task from public.tasks where id = p_task_id;
+  if not found then raise exception 'That task no longer exists'; end if;
+  if v_task.poster_id <> p_user then raise exception 'Only the poster pays for a task'; end if;
+  if private.money_paused() then
+    raise exception 'Payments are paused for a few minutes. Nothing was charged. Please try again soon.';
+  end if;
+  select * into v_hold from public.task_holds where task_id = p_task_id and status in ('awaiting_payment', 'held')
+   order by created_at desc limit 1;
+  if not found then raise exception 'Hire someone first, then pay for the task'; end if;
+  if v_hold.status = 'held' then
+    return jsonb_build_object('hold_id', v_hold.id, 'status', 'held');
+  end if;
+  if v_hold.expires_at is not null and v_hold.expires_at < now() then
+    raise exception 'This hire waited too long for payment. Choose the offer again.';
+  end if;
+  select * into v_acc from public.payout_accounts where user_id = v_hold.worker_id;
+  if v_acc.status is distinct from 'active' or v_acc.provider <> v_hold.provider then
+    raise exception 'Waiting for the worker to add their UPI or bank. You can pay as soon as they do.';
+  end if;
+  return jsonb_build_object(
+    'hold_id', v_hold.id, 'status', v_hold.status, 'provider', v_hold.provider,
+    'task_id', v_hold.task_id, 'task_title', left(coalesce(v_task.title, 'TaskDrop task'), 60),
+    'charged_minor', v_hold.charged_minor, 'worker_share_minor', v_hold.worker_share_minor,
+    'payee_account_id', v_acc.provider_account_id,
+    'provider_order_id', v_hold.provider_order_id, 'checkout_url', v_hold.checkout_url,
+    'hold_until', (now() + interval '45 days'));
+end;
+$$;
+revoke all on function public.plan_b_checkout_terms(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.plan_b_checkout_terms(uuid, uuid) to service_role;
 
 -- From 195.
 create or replace function public.plan_b_expire_unpaid()

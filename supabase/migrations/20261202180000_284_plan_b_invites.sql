@@ -589,12 +589,15 @@ $$;
 revoke all on function public.plan_b_claim_capture(uuid) from public, anon, authenticated;
 grant execute on function public.plan_b_claim_capture(uuid) to service_role;
 
--- What the capture did. ok: the round is captured and the winner's hold goes through plan_b_mark_paid, which
+-- What the capture did. p_collected (with p_ok false): Razorpay collected the money but refused the held
+-- transfer, so the whole payment is refunded through the winner's hold (a normal refund move) and the hire is
+-- undone. ok: the round is captured and the winner's hold goes through plan_b_mark_paid, which
 -- holds it (or sends it all back if the task was cancelled meanwhile). The difference paid for a dearer
 -- invite was refunded by the same capture step; it is written in the ledger as paid and refunded, so the
 -- nightly match with Razorpay still adds up. Refused: the hire is undone and the task opens again; Razorpay
 -- gives the uncollected money back by itself.
-create or replace function public.plan_b_record_capture(p_fund_id uuid, p_ok boolean, p_transfer_id text, p_note text default null)
+create or replace function public.plan_b_record_capture(p_fund_id uuid, p_ok boolean, p_transfer_id text, p_note text default null,
+                                                        p_collected boolean default false)
 returns text
 language plpgsql
 security definer
@@ -619,21 +622,42 @@ begin
     update public.task_funds set status = 'failed', moving_until = null, note = left(coalesce(p_note, 'capture refused'), 300),
            settled_at = now(), updated_at = now()
      where id = v_fund.id;
-    update public.task_holds set status = 'expired', note = 'capture refused', settled_at = now(), updated_at = now()
-     where id = v_hold.id and status = 'awaiting_payment';
+    if coalesce(p_collected, false) then
+      -- The money was taken but could not be held for the worker: all of it goes back to the poster.
+      update public.task_holds
+         set status = 'refund_asked', provider_order_id = v_fund.provider_order_id,
+             provider_payment_id = v_fund.provider_payment_id, paid_at = now(), note = 'collected, transfer refused',
+             release_minor = 0, refund_minor = v_fund.amount_minor, refund_key = 'refund:' || id,
+             asked_at = now(), settled_at = null, updated_at = now()
+       where id = v_hold.id and status = 'awaiting_payment'
+      returning * into v_hold;
+      if found then
+        perform private.ledger_add(v_hold, v_hold.poster_id, 'paid', v_fund.amount_minor, 'paid:' || v_hold.id, v_fund.provider_payment_id);
+        perform private.emit_event('money.move', jsonb_build_object('hold_id', v_hold.id, 'task_id', v_hold.task_id, 'move', 'refund'));
+      end if;
+    else
+      update public.task_holds set status = 'expired', note = 'capture refused', settled_at = now(), updated_at = now()
+       where id = v_hold.id and status = 'awaiting_payment';
+    end if;
     update public.assignments set status = 'refunded'
      where task_id = v_fund.task_id and worker_id = v_fund.winner_id and status = 'assigned';
     update public.bids set is_locked = false where task_id = v_fund.task_id and worker_id = v_fund.winner_id;
     update public.tasks set status = 'OPEN', locked_bid_id = null, locked_minor = null
      where id = v_fund.task_id and status = 'LOCKED' and funded_at is null;
-    perform private.notify(v_fund.poster_id, 'invite_failed', 'The payment could not be taken',
-      'Razorpay did not let us take the payment for ' || private.label(v_task.title)
-        || ', so nothing was charged and the task is open again. Your money is released back automatically.', v_fund.task_id);
+    if coalesce(p_collected, false) then
+      perform private.notify(v_fund.poster_id, 'invite_failed', 'Your money is coming back',
+        'Razorpay took the payment for ' || private.label(v_task.title)
+          || ' but could not hold it for your helper, so all of it is being refunded and the task is open again.', v_fund.task_id);
+    else
+      perform private.notify(v_fund.poster_id, 'invite_failed', 'The payment could not be taken',
+        'Razorpay did not let us take the payment for ' || private.label(v_task.title)
+          || ', so nothing was charged and the task is open again. Your money is released back automatically.', v_fund.task_id);
+    end if;
     perform private.notify(v_fund.winner_id, 'invite_failed', 'This task fell through',
       'The payment for ' || private.label(v_task.title) || ' could not be taken, so the task is open again. Sorry about that.', v_fund.task_id);
     perform private.notify_staff('money', 'An invite payment could not be captured',
       'Razorpay refused to capture an invite round. Open Money to check it. Note: ' || left(coalesce(p_note, ''), 120));
-    return 'failed';
+    return case when coalesce(p_collected, false) then 'refund' else 'failed' end;
   end if;
 
   update public.task_funds set status = 'captured', transfer_ref = p_transfer_id, moving_until = null,
@@ -651,8 +675,8 @@ begin
   return v_res;
 end;
 $$;
-revoke all on function public.plan_b_record_capture(uuid, boolean, text, text) from public, anon, authenticated;
-grant execute on function public.plan_b_record_capture(uuid, boolean, text, text) to service_role;
+revoke all on function public.plan_b_record_capture(uuid, boolean, text, text, boolean) from public, anon, authenticated;
+grant execute on function public.plan_b_record_capture(uuid, boolean, text, text, boolean) to service_role;
 
 -- Rounds whose capture is waiting (the hourly safety net, like plan_b_moves_due).
 create or replace function public.plan_b_captures_due(p_limit integer default 50)
@@ -725,6 +749,54 @@ begin
 end;
 $$;
 revoke all on function private.plan_b_open_hold(uuid) from public, anon, authenticated;
+
+-- From 282: a hold that an invite round pays for is never paid again through the single-hire checkout.
+create or replace function public.plan_b_checkout_terms(p_task_id uuid, p_user uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path to 'public', 'pg_temp'
+as $$
+declare
+  v_hold public.task_holds;
+  v_acc  public.payout_accounts;
+  v_task public.tasks;
+begin
+  perform private.assert_service();
+  select * into v_task from public.tasks where id = p_task_id;
+  if not found then raise exception 'That task no longer exists'; end if;
+  if v_task.poster_id <> p_user then raise exception 'Only the poster pays for a task'; end if;
+  if private.money_paused() then
+    raise exception 'Payments are paused for a few minutes. Nothing was charged. Please try again soon.';
+  end if;
+  select * into v_hold from public.task_holds where task_id = p_task_id and status in ('awaiting_payment', 'held')
+   order by created_at desc limit 1;
+  if not found then raise exception 'Hire someone first, then pay for the task'; end if;
+  if v_hold.status = 'held' then
+    return jsonb_build_object('hold_id', v_hold.id, 'status', 'held');
+  end if;
+  -- 284: a hold made by an accepted invite is paid by the invite payment, never by a second checkout.
+  if exists (select 1 from public.task_funds f where f.hold_id = v_hold.id) then
+    raise exception 'This task is paid by your invite payment. There is nothing more to pay.';
+  end if;
+  if v_hold.expires_at is not null and v_hold.expires_at < now() then
+    raise exception 'This hire waited too long for payment. Choose the offer again.';
+  end if;
+  select * into v_acc from public.payout_accounts where user_id = v_hold.worker_id;
+  if v_acc.status is distinct from 'active' or v_acc.provider <> v_hold.provider then
+    raise exception 'Waiting for the worker to add their UPI or bank. You can pay as soon as they do.';
+  end if;
+  return jsonb_build_object(
+    'hold_id', v_hold.id, 'status', v_hold.status, 'provider', v_hold.provider,
+    'task_id', v_hold.task_id, 'task_title', left(coalesce(v_task.title, 'TaskDrop task'), 60),
+    'charged_minor', v_hold.charged_minor, 'worker_share_minor', v_hold.worker_share_minor,
+    'payee_account_id', v_acc.provider_account_id,
+    'provider_order_id', v_hold.provider_order_id, 'checkout_url', v_hold.checkout_url,
+    'hold_until', (now() + interval '45 days'));
+end;
+$$;
+revoke all on function public.plan_b_checkout_terms(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.plan_b_checkout_terms(uuid, uuid) to service_role;
 
 -- From 195, plus invite rounds past their time: unpaid ones end quietly, paid ones lapse (nobody accepted,
 -- nothing collected, Razorpay gives the money back) and the poster is told.

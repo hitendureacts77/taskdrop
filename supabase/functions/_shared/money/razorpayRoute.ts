@@ -184,9 +184,10 @@ export function razorpayRouteProvider(cfg: RazorpayConfig, f: Fetch = fetch): Mo
             notes: { key: c.key, fund_id: c.fundId, hold_id: c.holdId },
           }],
         });
-        if (t.status >= 400) return { ok: false, note: refusalNote(t) };
+        // From here the money is collected: a refusal means it must all go back to the poster.
+        if (t.status >= 400) return { ok: false, note: refusalNote(t), collected: true };
         transfer = str(items(t.body)[0]?.id) ?? str(t.body.id);
-        if (!transfer) return { ok: false, note: "Razorpay did not return a transfer id" };
+        if (!transfer) return { ok: false, note: "Razorpay did not return a transfer id", collected: true };
       }
 
       // 3. What a cheaper winner leaves over goes straight back to the poster.
