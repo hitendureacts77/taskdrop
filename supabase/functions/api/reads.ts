@@ -1171,6 +1171,7 @@ export const READ_OPS: Record<string, Op> = {
 
   /** Plan B: the hold on one task (null when none), for either side of the task. */
   getTaskHold: rpcOp("my_task_hold", (a) => ({ p_task_id: uuid(a, "taskId") })),
+  getTaskInvites: rpcOp("my_task_invites", (a) => ({ p_task_id: uuid(a, "taskId") })),
 
   /** Plan B: the caller's own money record and totals. */
   getMoneyLedger: rpcOp("my_money_ledger", (a) => ({ p_limit: limit(a, "limit", 100, 500) })),
