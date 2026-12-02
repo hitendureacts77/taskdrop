@@ -1,4 +1,4 @@
--- 284: pay first, invite several, the first to accept gets the task (owner, 2 Dec 2026).
+-- 292: pay first, invite several, the first to accept gets the task (owner, 2 Dec 2026).
 --
 -- Plan B so far (195, 282): the poster picks ONE offer, that worker is hired, then the poster pays and Razorpay
 -- Route holds the money for that worker. Now the poster can also pick up to 5 offers, pay once, and the first
@@ -24,7 +24,7 @@
 -- plan_b_claim_capture, plan_b_record_capture, plan_b_captures_due (money function, service role).
 -- Changed: plan_b_open_hold refuses a single hire while invites are live; plan_b_expire_unpaid also ends
 -- invite rounds past their time; a cancelled task ends its live invite round (trigger).
--- Undo: supabase/undo/284_plan_b_invites.down.sql.
+-- Undo: supabase/undo/292_plan_b_invites.down.sql.
 
 -- ================================================================================ tables ===
 
@@ -56,7 +56,7 @@ create table if not exists public.task_funds (
   updated_at          timestamptz not null default now()
 );
 comment on table public.task_funds is
-  'Plan B invites (284): one authorised payment per invite round; captured for the first worker who accepts.';
+  'Plan B invites (292): one authorised payment per invite round; captured for the first worker who accepts.';
 create unique index if not exists task_funds_one_live_per_task
   on public.task_funds (task_id) where status in ('awaiting_payment', 'authorized', 'capture_asked');
 create index if not exists task_funds_due_idx on public.task_funds (status, expires_at)
@@ -76,7 +76,7 @@ create table if not exists public.task_invites (
   primary key (fund_id, worker_id)
 );
 comment on table public.task_invites is
-  'Plan B invites (284): who a poster invited in one paid round, and what became of each invite.';
+  'Plan B invites (292): who a poster invited in one paid round, and what became of each invite.';
 create index if not exists task_invites_worker_idx on public.task_invites (worker_id, status);
 create index if not exists task_invites_task_idx on public.task_invites (task_id);
 
@@ -594,10 +594,15 @@ grant execute on function public.plan_b_claim_capture(uuid) to service_role;
 -- undone. ok: the round is captured and the winner's hold goes through plan_b_mark_paid, which
 -- holds it (or sends it all back if the task was cancelled meanwhile). The difference paid for a dearer
 -- invite was refunded by the same capture step; it is written in the ledger as paid and refunded, so the
--- nightly match with Razorpay still adds up. Refused: the hire is undone and the task opens again; Razorpay
+-- nightly match with Razorpay still adds up. When Razorpay refused that refund (p_extra_refunded false) it is
+-- written only as paid, kept in the round's note, and staff are told to send it: it is never booked as refunded
+-- while the poster has not got it. Refused: the hire is undone and the task opens again; Razorpay
 -- gives the uncollected money back by itself.
+-- An earlier draft of this migration had no p_extra_refunded; drop that shape so the two never clash.
+drop function if exists public.plan_b_record_capture(uuid, boolean, text, text, boolean);
 create or replace function public.plan_b_record_capture(p_fund_id uuid, p_ok boolean, p_transfer_id text, p_note text default null,
-                                                        p_collected boolean default false)
+                                                        p_collected boolean default false,
+                                                        p_extra_refunded boolean default true)
 returns text
 language plpgsql
 security definer
@@ -667,7 +672,17 @@ begin
   v_extra := v_fund.amount_minor - v_hold.charged_minor;
   if v_extra > 0 then
     perform private.ledger_add(v_hold, v_hold.poster_id, 'paid', v_extra, 'paid_extra:' || v_fund.id, v_fund.provider_payment_id);
-    perform private.ledger_add(v_hold, v_hold.poster_id, 'refunded', v_extra, 'refund_extra:' || v_fund.id, v_fund.capture_key || ':extra');
+    if coalesce(p_extra_refunded, true) then
+      perform private.ledger_add(v_hold, v_hold.poster_id, 'refunded', v_extra, 'refund_extra:' || v_fund.id, v_fund.capture_key || ':extra');
+    else
+      update public.task_funds
+         set note = left('extra_refund_due: ' || v_extra || ' not refunded; ' || coalesce(p_note, ''), 300)
+       where id = v_fund.id;
+      perform private.notify_staff('money', 'Refund an invite difference by hand',
+        'A cheaper helper accepted an invite round, but Razorpay refused to refund the difference of '
+          || private.rupees(v_extra) || ' to the poster. Refund it from the payment in Razorpay. Note: '
+          || left(coalesce(p_note, ''), 120));
+    end if;
   end if;
 
   update public.task_holds set provider_order_id = v_fund.provider_order_id, updated_at = now() where id = v_hold.id;
@@ -675,8 +690,8 @@ begin
   return v_res;
 end;
 $$;
-revoke all on function public.plan_b_record_capture(uuid, boolean, text, text, boolean) from public, anon, authenticated;
-grant execute on function public.plan_b_record_capture(uuid, boolean, text, text, boolean) to service_role;
+revoke all on function public.plan_b_record_capture(uuid, boolean, text, text, boolean, boolean) from public, anon, authenticated;
+grant execute on function public.plan_b_record_capture(uuid, boolean, text, text, boolean, boolean) to service_role;
 
 -- Rounds whose capture is waiting (the hourly safety net, like plan_b_moves_due).
 create or replace function public.plan_b_captures_due(p_limit integer default 50)
@@ -715,7 +730,7 @@ declare
 begin
   select * into v_task from public.tasks where id = p_task_id for update;
   if not found then raise exception 'That task no longer exists'; end if;
-  -- 284: invites first.
+  -- 292: invites first.
   if (private.live_fund(p_task_id)).id is not null then
     raise exception 'You have invited helpers for this task. Cancel the invites first, or wait for one to accept.';
   end if;
@@ -775,7 +790,7 @@ begin
   if v_hold.status = 'held' then
     return jsonb_build_object('hold_id', v_hold.id, 'status', 'held');
   end if;
-  -- 284: a hold made by an accepted invite is paid by the invite payment, never by a second checkout.
+  -- 292: a hold made by an accepted invite is paid by the invite payment, never by a second checkout.
   if exists (select 1 from public.task_funds f where f.hold_id = v_hold.id) then
     raise exception 'This task is paid by your invite payment. There is nothing more to pay.';
   end if;
@@ -798,7 +813,7 @@ $$;
 revoke all on function public.plan_b_checkout_terms(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.plan_b_checkout_terms(uuid, uuid) to service_role;
 
--- From 195, plus invite rounds past their time: unpaid ones end quietly, paid ones lapse (nobody accepted,
+-- From 290 (body from 195, the worker told too), plus invite rounds past their time: unpaid ones end quietly, paid ones lapse (nobody accepted,
 -- nothing collected, Razorpay gives the money back) and the poster is told.
 create or replace function public.plan_b_expire_unpaid()
 returns integer
@@ -824,11 +839,15 @@ begin
     update public.tasks set status = 'OPEN', locked_bid_id = null, locked_minor = null
      where id = v_hold.task_id and status = 'LOCKED' and funded_at is null;
     perform private.notify(v_hold.poster_id, 'hire_expired', 'Your hire waited too long',
-      'Nobody paid for this task within a day, so it is open for offers again.', v_hold.task_id);
+      'This hire was not paid within a day, so the task is open for offers again.', v_hold.task_id);
+    -- 290: until now the worker was never told; their offer stays on the task.
+    perform private.notify(v_hold.worker_id, 'hire_expired', 'That hire has ended',
+      'It was not paid within a day, so the task is taking offers again. Your offer is still there.',
+      v_hold.task_id);
     v_count := v_count + 1;
   end loop;
 
-  -- 284: invite rounds.
+  -- 292: invite rounds.
   for v_fund in
     select f.id, f.status, f.task_id, f.poster_id from public.task_funds f
      where f.status in ('awaiting_payment', 'authorized') and f.expires_at < now()

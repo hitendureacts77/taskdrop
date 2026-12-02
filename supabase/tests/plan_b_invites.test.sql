@@ -1,4 +1,4 @@
--- Plan B invites (migration 284): pay once, invite several offers, the first to accept gets the task.
+-- Plan B invites (migration 292): pay once, invite several offers, the first to accept gets the task.
 --
 -- The payment company is played by the service-role calls the money function makes (fund_terms,
 -- set_fund_order, fund_authorized, claim_capture, record_capture). Checks:
@@ -393,6 +393,25 @@ begin
   assert v_hold.status = 'refund_asked' and v_hold.refund_minor = v_fund.amount_minor and v_hold.provider_payment_id = v_fund.provider_payment_id,
     format('the whole payment is refunded through the hold: %s', to_jsonb(v_hold));
   assert (select status from public.tasks where id = v_task) = 'OPEN', 'the task opens again';
+
+  -- ---- 10. Razorpay refused to refund the difference: never booked as refunded, staff told -------
+  v_task  := pg_temp.post(v_poster, 'invite extra refused');
+  v_bid_a := pg_temp.offer(v_task, v_a, 100000);
+  v_bid_b := pg_temp.offer(v_task, v_b, 80000);
+  perform pg_temp.become(v_poster);
+  perform public.plan_b_invite(v_task, array[v_bid_a, v_bid_b], array[100000, 80000]::bigint[]);
+  perform pg_temp.pay_round(v_task);
+  perform pg_temp.become(v_b);
+  perform public.plan_b_accept_invite(v_task);
+  perform pg_temp.as_operator();
+  v_fund := pg_temp.fund_of(v_task);
+  perform public.plan_b_claim_capture(v_fund.id);
+  v_res := public.plan_b_record_capture(v_fund.id, true, 'ftr_extra', 'refund refused', false, false);
+  assert v_res = 'held', format('the worker''s share is held all the same, got %s', v_res);
+  assert not exists (select 1 from public.money_ledger where hold_id = v_fund.hold_id and kind = 'refunded'),
+    'a refused refund of the difference is not written as refunded';
+  assert (select note from public.task_funds where id = v_fund.id) like 'extra_refund_due:%',
+    'the round keeps what is still owed to the poster';
 
   raise notice 'plan_b_invites: all checks passed';
 end;

@@ -35,7 +35,7 @@ export const API_GROUPS = {
     "getProfile", "isAdmin", "usernameAvailable", "updateProfile", "updateProfileExtras", "ageStatus", "recordBirthDate",
     "myStats", "myStreaks", "myRegulars", "notifyHelperAboutTask", "setWeeklyGoal",
   ],
-  reviews: ["listReviewsAbout", "publicProfileStats", "workerProofPhotos", "submitReview"],
+  reviews: ["listReviewsAbout", "publicProfileStats", "workerProofPhotos", "submitReview", "myTaskPeople"],
   workers: ["listActiveWorkers", "workersNear", "workerServices", "topEarners"],
   map: ["mapPeople", "mapSharing", "setMapSharing", "setMapAudience", "clearMapSpot"],
   crew: ["crewOverview", "listCrewMessages", "sendCrewMessage"],

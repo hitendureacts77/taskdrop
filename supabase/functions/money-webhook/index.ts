@@ -14,7 +14,7 @@ import { makeProvider, runMoves } from "../_shared/money/index.ts";
  * or fund twice; each message id is also kept once in money_webhook_events.
  *
  *   payment.captured / order.paid   the poster's payment arrived: hold it and fund the task
- *   payment.authorized              (284) an invite round's payment is authorised: send the invites
+ *   payment.authorized              (292) an invite round's payment is authorised: send the invites
  *   account.* / product.route.*     a worker's linked account changed (activated, under review, ...)
  *   transfer.failed / refund.failed a money move failed after Razorpay accepted it: tell the team
  *

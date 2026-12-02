@@ -1,3 +1,4 @@
+import { posterEscrowCharge } from '@taskdrop/rules';
 import { formatINR } from '../components/ui';
 import type { Theme } from '../theme';
 import type { Task, Bid, Assignment } from '../data/api';
@@ -117,11 +118,13 @@ export function posterRow(task: Task, quoteCount = 0): ViewRow {
     case 'OVERDUE':
       return { ...base, bucket: 1, state: 'OVERDUE', tone: 'signal', meta: 'Past the agreed time', act: 'active' };
     case 'WORK_DONE':
-    case 'REVISION_REQUESTED':
       return { ...base, bucket: 1, state: 'MARKED DONE · REVIEW THE PROOF', tone: 'gold', meta: 'Tap to see the proof and release', act: 'active' };
+    case 'REVISION_REQUESTED':
+      return { ...base, bucket: 1, state: 'CHANGES ASKED', tone: 'blue', meta: 'Waiting for the worker to send it again', act: 'active' };
     case 'COMPLETED':
     case 'AUTO_COMPLETED':
-      return { ...base, bucket: 2, state: 'DONE · PAID', tone: 'accent', meta: 'Tap to review the worker', act: 'review' };
+      // What was paid (offer + service fee), the figure the card and the review screen both show.
+      return { ...base, bucket: 2, state: 'DONE · PAID', tone: 'accent', meta: 'Tap to review the worker', act: 'review', escrowLabel: formatINR(task.funded_minor ?? posterEscrowCharge(priceMinor)) };
     default:
       return { ...base, bucket: 2, state: String(task.status), tone: 'neutral', meta: '', act: null };
   }
@@ -132,15 +135,21 @@ export function workerBidRow(bid: Bid & { tasks: Task | null }): ViewRow {
   // Once the poster has locked a worker -- this one or another -- the offer can
   // no longer be changed, so it leaves the Offers tab instead of inviting an edit.
   if (bid.is_locked || (bid.tasks && bid.tasks.status !== 'OPEN')) {
+    // A request the customer cancelled before picking anyone is not "chose another worker" (sweep 2 Dec).
+    const cancelled = !bid.is_locked && bid.tasks?.status === 'CANCELLED';
     return {
       taskId: bid.task_id,
       bucket: 3,
-      state: bid.is_locked ? 'OFFER ACCEPTED' : 'NOT SELECTED',
+      state: bid.is_locked ? 'OFFER ACCEPTED' : cancelled ? 'CLOSED' : 'NOT SELECTED',
       tone: 'neutral',
       title: bid.tasks?.title ?? 'Task',
       priceLabel: formatINR(bid.price_minor),
       priceMinor: bid.price_minor,
-      meta: bid.is_locked ? 'The customer accepted this offer' : 'The customer chose another worker',
+      meta: bid.is_locked
+        ? 'The customer accepted this offer'
+        : cancelled
+          ? 'The customer closed this request'
+          : 'The customer chose another worker',
       act: null,
     };
   }
@@ -157,10 +166,27 @@ export function workerBidRow(bid: Bid & { tasks: Task | null }): ViewRow {
   };
 }
 
-/** A task this worker was picked for. */
-export function workerAssignmentRow(a: Assignment & { tasks: Task | null }): ViewRow {
+/**
+ * The worker's whole list: their hires, then the offers no hire came from. A hire is priced at the worker's own
+ * offer when the task no longer carries one (it went back to offers): the hold amount it fell back to includes
+ * the customer's fee, so a ₹100 offer read ₹103 (sweep 2 Dec).
+ */
+export function workerRows(
+  assignments: (Assignment & { tasks: Task | null })[],
+  bids: (Bid & { tasks: Task | null })[],
+): ViewRow[] {
+  const assigned = new Set(assignments.map((a) => a.task_id));
+  const offered = new Map(bids.map((b) => [b.id, b.price_minor]));
+  return [
+    ...assignments.map((a) => workerAssignmentRow(a, offered.get(a.bid_id))),
+    ...bids.filter((b) => !assigned.has(b.task_id)).map(workerBidRow),
+  ];
+}
+
+/** A task this worker was picked for. `offerMinor` is the worker's own offer, when known. */
+export function workerAssignmentRow(a: Assignment & { tasks: Task | null }, offerMinor?: number): ViewRow {
   const task = a.tasks;
-  const priceMinor = task?.locked_minor ?? a.escrow_minor;
+  const priceMinor = task?.locked_minor ?? offerMinor ?? a.escrow_minor;
   const base = {
     taskId: a.task_id,
     title: task?.title ?? 'Task',
@@ -171,11 +197,24 @@ export function workerAssignmentRow(a: Assignment & { tasks: Task | null }): Vie
       (a.status === 'assigned' || a.status === 'started') &&
       (task?.status === 'LOCKED' || task?.status === 'TASK_STARTED' || task?.status === 'OVERDUE'),
   };
-  if (a.status === 'refunded')
+  // A cancelled job sets the hire to 'refunded' too (cancel_task), so the task's own status is read first:
+  // "Another worker started first" was shown for a job the customer cancelled (sweep 2 Dec).
+  if (task?.status === 'CANCELLED')
+    return { ...base, bucket: 3, state: 'CANCELLED', tone: 'neutral', meta: 'This job was cancelled. Any pay for your time shows in Wallet.', act: null };
+  if (a.status === 'refunded') {
+    // Taken off a job that went back to offers (the worker stepped back, or the customer dropped an unpaid hire).
+    if (task?.status === 'OPEN')
+      return { ...base, bucket: 3, state: 'NO LONGER HIRED', tone: 'neutral', meta: 'This job went back to offers', act: null };
     return { ...base, bucket: 3, state: 'NOT SELECTED', tone: 'neutral', meta: 'Another worker started first', act: null };
+  }
   if (a.status === 'released' || task?.status === 'COMPLETED' || task?.status === 'AUTO_COMPLETED')
     return { ...base, bucket: 3, state: 'DONE · PAID', tone: 'accent', meta: 'Earnings on the way', act: 'active' };
-  if (task?.status === 'WORK_DONE' || task?.status === 'REVISION_REQUESTED')
+  // A dispute keeps the hire 'started'; it read "ACTIVE · TIMER RUNNING" before.
+  if (task?.status === 'DISPUTED')
+    return { ...base, bucket: 1, state: 'IN REVIEW · TASKDROP TEAM', tone: 'signal', meta: 'A problem was reported. Our team is looking at it.', act: 'active' };
+  if (task?.status === 'REVISION_REQUESTED')
+    return { ...base, bucket: 1, state: 'WORK DONE · WAITING FOR CUSTOMER', tone: 'gold', meta: 'The customer asked for changes. Fix it and send it again.', act: 'active' };
+  if (task?.status === 'WORK_DONE')
     return { ...base, bucket: 1, state: 'WORK DONE · WAITING FOR CUSTOMER', tone: 'gold', meta: 'Customer confirms next', act: 'active' };
   if (task?.status === 'TASK_STARTED' || task?.status === 'OVERDUE' || a.status === 'started')
     return { ...base, bucket: 1, state: 'ACTIVE · TIMER RUNNING', tone: 'gold', meta: 'Task started · timer running', act: 'active' };
@@ -236,7 +275,7 @@ export function openRow(
     case 'confirm':
       return go('confirm', p);
     case 'review':
-      return go('review', p);
+      return go('review', { ...p, price: row.escrowLabel ?? row.priceLabel });
     case 'active':
       return go('active', p);
     case 'start':

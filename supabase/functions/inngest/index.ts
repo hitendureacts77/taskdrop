@@ -481,7 +481,7 @@ async function settleHolds(ids: string[]): Promise<Record<string, string>> {
   return out;
 }
 
-/** 284: collect and hold for invite rounds someone accepted. */
+/** 292: collect and hold for invite rounds someone accepted. */
 async function settleCaptures(ids: string[]): Promise<Record<string, string>> {
   if (ids.length === 0) return {};
   const { data, error } = await db.from("task_funds").select("id, provider").in("id", ids);

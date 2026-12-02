@@ -13,6 +13,7 @@ import {
   subscribeToPings,
   unreadSummaryFor,
   onUnreadChanged,
+  publicProfileStats,
 } from '../data/extras';
 import { imageSource, signedMediaUrl } from '../lib/media';
 import { Icon, type IconName } from './Icon';
@@ -216,6 +217,8 @@ export function AccountDrawer({ visible, onClose }: { visible: boolean; onClose:
   // Plan B has no balance to show: the line just says "Money".
   const { planB } = useMoneyMode();
   const [profile, setProfile] = useState<Profile | null>(null);
+  // Jobs done (released work): what the public profile levels on, not the number of reviews.
+  const [jobsDone, setJobsDone] = useState(0);
   const [balance, setBalance] = useState<number | null>(null);
   const [feedback, setFeedback] = useState(false);
   const [accounts, setAccounts] = useState(false);
@@ -237,6 +240,11 @@ export function AccountDrawer({ visible, onClose }: { visible: boolean; onClose:
   useEffect(() => {
     if (!visible || !userId) return;
     let alive = true;
+    void publicProfileStats(userId)
+      .then((st) => {
+        if (alive) setJobsDone(st?.jobsDone ?? 0);
+      })
+      .catch(() => {});
     void Promise.all([getProfile(userId), getWallet()])
       .then(([p, w]) => {
         if (!alive) return;
@@ -255,7 +263,7 @@ export function AccountDrawer({ visible, onClose }: { visible: boolean; onClose:
     fn();
   };
 
-  const level = levelFor(profile?.worker_rating_count ?? 0, Number(profile?.worker_rating_avg ?? 0));
+  const level = levelFor(jobsDone, Number(profile?.worker_rating_avg ?? 0));
 
   const row = (icon: IconName, label: string, sub: string, onPress: () => void, right?: React.ReactNode) => (
     <Pressable

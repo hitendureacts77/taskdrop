@@ -13,7 +13,7 @@ import { callJson, esc, hmacHex, num, payeeHint, refusalNote, safeEqual, sha256H
  *   release      PATCH /v1/transfers/:id {on_hold:false}
  *   refund       POST /v1/payments/:id/refund (reverse_all for a full refund; a split first reverses
  *                the refunded part of the transfer, POST /v1/transfers/:id/reversals)
- *   invites      (284) POST /v1/orders with payment.capture = "manual" and capture_options.manual_expiry_period
+ *   invites      (292) POST /v1/orders with payment.capture = "manual" and capture_options.manual_expiry_period
  *                (Razorpay gives an uncollected payment back by itself after that), then on accept:
  *                POST /v1/payments/:id/capture, POST /v1/payments/:id/transfers [{account, amount, on_hold:true}],
  *                and a partial refund of what a cheaper winner leaves over (capture options NOT CONFIRMED on
@@ -193,15 +193,19 @@ export function razorpayRouteProvider(cfg: RazorpayConfig, f: Fetch = fetch): Mo
       // 3. What a cheaper winner leaves over goes straight back to the poster.
       const extra = c.amountMinor - c.chargedMinor;
       let note: string | null = null;
+      let extraRefunded = true;
       if (extra > 0) {
         const key = `${c.key}:extra`;
         const refunds = await get(`/v1/payments/${pay}/refunds`);
         if (!items(refunds.body).some((r) => keyOf(r) === key)) {
           const r = await send("POST", `/v1/payments/${pay}/refund`, { amount: extra, speed: "normal", receipt: key.slice(0, 40), notes: { key } });
-          if (r.status >= 400) note = `Held, but the extra ${extra} was not refunded: ${refusalNote(r)}`;
+          if (r.status >= 400) {
+            note = `Held, but the extra ${extra} was not refunded: ${refusalNote(r)}`;
+            extraRefunded = false;
+          }
         }
       }
-      return { ok: true, ref: transfer, note };
+      return { ok: true, ref: transfer, note, extraRefunded };
     },
 
     async readPayment(orderId) {

@@ -1,5 +1,5 @@
 /**
- * Plain words for the "invite several helpers" round (Plan B, task 284), kept here so they can be tested
+ * Plain words for the "invite several helpers" round (Plan B, task 292), kept here so they can be tested
  * without a screen. The server decides every money rule; these only say what is happening.
  */
 import type { InviteRoundStatus, InviteStatus } from '../data/api';

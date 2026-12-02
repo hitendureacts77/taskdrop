@@ -134,7 +134,7 @@ export async function runMoves(db: Rpc, provider: MoneyProvider, holdId: string)
   return out;
 }
 
-// ------------------------------------------------------------------------- invite rounds (284) --
+// ------------------------------------------------------------------------- invite rounds (292) --
 
 export type CaptureOutcome =
   | { fund: string; done: "nothing" }
@@ -181,6 +181,8 @@ export async function runCapture(db: Rpc, provider: MoneyProvider, fundId: strin
   const r = await db.rpc("plan_b_record_capture", {
     p_fund_id: fundId, p_ok: result.ok, p_transfer_id: result.ok ? result.ref : null, p_note: result.ok ? result.note ?? null : result.note,
     p_collected: !result.ok && result.collected === true,
+    // A refused refund of the difference is not booked as refunded; the database tells staff to send it.
+    p_extra_refunded: !result.ok || result.extraRefunded !== false,
   });
   if (r.error) throw new Error(`plan_b_record_capture: ${r.error.message}`);
   if (r.data === "refund") await runMoves(db, provider, c.holdId);

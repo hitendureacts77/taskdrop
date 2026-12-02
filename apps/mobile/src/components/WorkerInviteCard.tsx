@@ -12,7 +12,7 @@ import { closesInText, workerInviteState } from '../lib/inviteText';
 type Worker = Extract<TaskInvites, { mine: 'worker' }>;
 
 /**
- * What an invited helper sees on the task page (Plan B, task 284): "You're invited. First to accept gets it."
+ * What an invited helper sees on the task page (Plan B, task 292): "You're invited. First to accept gets it."
  * Royal blue, because it is about earning. Accept needs a UPI or bank to be paid into; without one the button
  * opens the Get paid sheet instead. The server decides who is first.
  */

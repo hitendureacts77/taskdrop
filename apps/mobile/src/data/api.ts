@@ -259,6 +259,21 @@ export type TaskDetail = {
 
 export const getTaskDetail = (taskId: string) => act<TaskDetail | null>('getTaskDetail', { taskId });
 
+/** My own review of a task (one per task, migration 284). */
+export type MyReview = { rating: number; comment: string | null; createdAt: string };
+/** Who was hired on one of my tasks, what was held for it, and my own review of it. */
+export type MyTaskPerson = {
+  taskId: string;
+  /** null when nobody was hired, or the hired account is gone (then `hired` is still true). */
+  worker: Profile | null;
+  hired: boolean;
+  escrowMinor: number | null;
+  myReview: MyReview | null;
+};
+/** One read for up to 100 of my tasks (replaces looking each person up with getTaskDetail). */
+export const myTaskPeople = (taskIds: string[]) =>
+  taskIds.length === 0 ? Promise.resolve([] as MyTaskPerson[]) : act<MyTaskPerson[]>('myTaskPeople', { taskIds: taskIds.slice(0, 100) });
+
 export const getWallet = () => ask<Wallet | null>('getWallet', {}, null);
 
 /** Escrow tied up in live jobs. With a side, only that side. */
@@ -311,7 +326,7 @@ export type MoneyLedger = {
 export const getMoneyMode = () => ask<MoneyMode | null>('getMoneyMode', {}, null);
 /** The hold on one task, or null when it has none. */
 export const getTaskHold = (taskId: string) => ask<TaskHold | null>('getTaskHold', { taskId }, null);
-/** 284: pay once, invite several offers, the first invited helper to accept gets the task. */
+/** 292: pay once, invite several offers, the first invited helper to accept gets the task. */
 export type InviteStatus = 'waiting_payment' | 'invited' | 'accepted' | 'lost' | 'cancelled' | 'declined' | 'expired';
 export type InviteRoundStatus = 'awaiting_payment' | 'authorized' | 'capture_asked' | 'captured' | 'cancelled' | 'lapsed' | 'failed';
 export type TaskInvites =
@@ -536,6 +551,13 @@ export type NewTask = {
   benchmarkMinor: number;
   /** The share added with the top-up bar; benchmarkMinor already includes it. */
   topUpPct?: number;
+  /**
+   * Priced per hour, day or month (owner, 2 Dec 2026): benchmarkMinor stays the total and must equal
+   * priceRateMinor x priceQty (the server checks). Left out for a whole-task price.
+   */
+  priceUnit?: 'task' | 'hour' | 'day' | 'month';
+  priceQty?: number;
+  priceRateMinor?: number;
   timeLimitMinutes: number;
   flag?: Enums<'task_flag'>;
   media?: { kind: 'image' | 'video'; path: string; seconds?: number } | null;
@@ -1125,11 +1147,11 @@ export type InviteCheckout =
   | { ok: true; status: InviteRoundStatus }
   | { ok: true; status: 'awaiting_payment'; fundId: string; provider: string; chargedMinor: number; simulated: boolean; checkout: { url?: string; html?: string } };
 
-/** 284: pay for an invite round. The money is only authorised until a helper accepts. */
+/** 292: pay for an invite round. The money is only authorised until a helper accepts. */
 export const moneyFundCheckout = (taskId: string, returnUrl: string) =>
   callMoney<InviteCheckout>({ action: 'fund-checkout', taskId, returnUrl }, 'Could not start the payment. Nothing was charged. Please try again in a few minutes.');
 
-/** 284: did the invite payment go through? On staging, `simulate` is the test payment itself. */
+/** 292: did the invite payment go through? On staging, `simulate` is the test payment itself. */
 export const moneyFundSync = (taskId: string, simulate = false) =>
   callMoney<{ ok?: boolean; status: string }>(
     simulate ? { action: 'fund-sync', taskId, simulate: true } : { action: 'fund-sync', taskId },

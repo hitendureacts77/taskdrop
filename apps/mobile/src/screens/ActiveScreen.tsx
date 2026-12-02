@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { HoldLine } from '../components/HoldLine';
 import { View, Text as RNText, Pressable, Linking, ActivityIndicator } from 'react-native';
 import { Image } from 'expo-image';
@@ -116,9 +116,14 @@ export function ActiveScreen() {
   const [proofUrls, setProofUrls] = useState<Record<string, string>>({});
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
+  const sendingRef = useRef(false);
+  const sentProofRef = useRef<string | null>(null);
   // Releasing the money cannot be undone, so the button asks first (owner decision 2026-10-25).
   const [confirmingRelease, setConfirmingRelease] = useState(false);
   const [reporting, setReporting] = useState(false);
+  // Ask for changes: the poster says what to fix; it reaches the worker in the chat.
+  const [changing, setChanging] = useState(false);
+  const [changeNote, setChangeNote] = useState('');
 
   // The worker's proof, before it is sent.
   const [summary, setSummary] = useState('');
@@ -313,17 +318,25 @@ export function ActiveScreen() {
   });
 
   const finishWork = async () => {
-    if (!userId) return;
+    if (!userId || sendingRef.current) return;
     if (stillNeeded) return flash(stillNeeded);
+    // A ref, not only `busy`: two taps in the same moment both passed the state check and sent the proof twice.
+    sendingRef.current = true;
     setBusy(true);
     try {
-      await submitProof({ taskId: task.id, workerId: userId, summary: maskContacts(summary).text, files });
+      // When the proof went in but "done" failed, a retry sends only "done", not a second copy of the proof.
+      if (sentProofRef.current !== task.id) {
+        await submitProof({ taskId: task.id, workerId: userId, summary: maskContacts(summary).text, files });
+        sentProofRef.current = task.id;
+      }
       await markWorkDone(task.id);
+      sentProofRef.current = null;
       celebrate('Work sent to the customer');
       await load();
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Could not mark it done');
     } finally {
+      sendingRef.current = false;
       setBusy(false);
     }
   };
@@ -346,7 +359,9 @@ export function ActiveScreen() {
   const askChanges = async () => {
     setBusy(true);
     try {
-      await requestRevision(task.id);
+      await requestRevision(task.id, changeNote);
+      setChanging(false);
+      setChangeNote('');
       flash('Sent back for changes — the timer runs again');
       await load();
     } catch (e) {
@@ -505,7 +520,8 @@ export function ActiveScreen() {
   const bannerView = <StatusBanner {...banner} />;
 
   // Either side can raise a problem while the job is under way; it freezes the payment for the team to decide.
-  const canReport = !disputed && (running || status === 'WORK_DONE');
+  // A job the poster's worker has only just started (no proof yet) is the poster's to cancel, not report (open_dispute, 148).
+  const canReport = !disputed && (running || status === 'WORK_DONE') && !(!worker && status === 'TASK_STARTED');
   const reportLink = (
     <Pressable
       onPress={() => setReporting(true)}
@@ -522,11 +538,34 @@ export function ActiveScreen() {
   const reviewActions = reviewing ? (
     <>
       <PrimaryAction label="Approve and release payment" busy={busy} onPress={() => setConfirmingRelease(true)} />
-      <Pressable onPress={() => void askChanges()} disabled={busy} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: 12, padding: 4 }}>
-        <RNText style={tx('700', 13, t.colors.accentDeep)}>Ask for changes</RNText>
-      </Pressable>
+      {changing ? (
+        <View style={{ marginTop: 12, gap: 8 }}>
+          <Field
+            label="What should they change?"
+            value={changeNote}
+            onChangeText={setChangeNote}
+            multiline
+            maxLength={2000}
+            placeholder="E.g. the left corner still has paint on it"
+          />
+          <PrimaryAction label="Send back for changes" busy={busy} onPress={() => void askChanges()} />
+          <Pressable onPress={() => setChanging(false)} disabled={busy} accessibilityRole="button" style={{ alignSelf: 'center', padding: 4 }}>
+            <RNText style={tx('700', 13, t.colors.muted)}>Not now</RNText>
+          </Pressable>
+        </View>
+      ) : (
+        <Pressable onPress={() => setChanging(true)} disabled={busy} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: 12, padding: 4 }}>
+          <RNText style={tx('700', 13, t.colors.accentDeep)}>Ask for changes</RNText>
+        </Pressable>
+      )}
       {canReport ? reportLink : null}
     </>
+  ) : worker && finished ? (
+    // The worker rates the customer too (submit_review takes it); there was no way to reach it from here (sweep 2 Dec).
+    <PrimaryAction
+      label="Rate the customer"
+      onPress={() => go('review', { title: task.title ?? '', taskId: task.id, price: formatINR(offerMinor) })}
+    />
   ) : null;
 
   // Proof of work, once sent: both sides see it; the poster answers it right under the files.

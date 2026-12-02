@@ -20,9 +20,9 @@ import { type Environment, makeProvider, type MoneyProvider, readPayee, runCaptu
  *   payout-setup   a worker's "Get paid": name, PAN and UPI or bank go straight to Razorpay, never stored
  *   payout-status  re-read a pending payee account
  *   settle         run a task's waiting release or refund now, so people see it happen (Inngest retries)
- *   fund-checkout  (284) the poster's payment for an invite round: authorised now, collected on accept
- *   fund-sync      (284) ask whether that payment was authorised; simulate: true on staging is the test payment
- *   capture        (284) right after an accept: collect the payment and hold the winner's share now
+ *   fund-checkout  (292) the poster's payment for an invite round: authorised now, collected on accept
+ *   fund-sync      (292) ask whether that payment was authorised; simulate: true on staging is the test payment
+ *   capture        (292) right after an accept: collect the payment and hold the winner's share now
  *
  * Postgres decides every amount and state; this function only carries out outside calls. The money stop
  * (admin) is enforced in the database: checkout is refused and releases are not claimed while it is on.
@@ -219,7 +219,7 @@ Deno.serve(guarded("money", async (req: Request) => {
     });
   }
 
-  // ---- invite rounds (284) ------------------------------------------------------------------
+  // ---- invite rounds (292) ------------------------------------------------------------------
   if (body.action === "fund-checkout") {
     if (cfg.flow !== "plan_b") return json({ error: "This task is paid from the wallet.", code: "WALLET_FLOW" }, 409);
     const { data: terms, error: termsErr } = await admin.rpc("plan_b_fund_terms", { p_task_id: taskId, p_user: userId });
@@ -315,7 +315,7 @@ Deno.serve(guarded("money", async (req: Request) => {
 
   // Both the sync and the settle actions read the task's newest hold with the service role.
   const { data: hold } = await admin.from("task_holds")
-    .select("id, status, provider, poster_id, worker_id, provider_order_id, charged_minor")
+    .select("id, status, provider, poster_id, worker_id, provider_order_id, charged_minor, note")
     .eq("task_id", taskId).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (!hold || (hold.poster_id !== userId && hold.worker_id !== userId)) return json({ error: "No payment found for this task" }, 404);
 
@@ -349,6 +349,8 @@ Deno.serve(guarded("money", async (req: Request) => {
       return json({ error: "Paid, but not recorded yet. It will be, shortly." }, 500);
     }
     if (res === "amount_mismatch") {
+      // The hold stays awaiting_payment, so the app keeps polling: alert staff the first time only.
+      if (String(hold.note ?? "").startsWith("amount_mismatch")) return json({ ok: true, status: "amount_mismatch" });
       await logServer("error", "money", "paid amount differs from the hold, kept for staff", { task_id: taskId });
       await captureSecurityEvent("amount_mismatch", "money");
     }

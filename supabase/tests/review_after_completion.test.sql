@@ -1,4 +1,5 @@
--- A review needs finished work (migration 125). Rolls back; leaves nothing.
+-- A review needs finished work (migration 125) and is given once per person per task (284).
+-- Rolls back; leaves nothing.
 --
 -- Run with:  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/review_after_completion.test.sql
 
@@ -64,15 +65,24 @@ begin
   begin perform public.submit_review(v_task, 1::smallint, 'before approving'); exception when others then v_failed := true; end;
   assert v_failed, 'the poster cannot review while the work awaits approval';
 
-  -- Approved: both sides may review, a stranger still may not, and a review can be edited.
+  -- Approved: both sides may review once (migration 284), a stranger still may not.
   perform pg_temp.as_operator();
   update public.tasks set status = 'COMPLETED' where id = v_task;
   update public.assignments set status = 'released' where task_id = v_task;
   perform pg_temp.become(v_poster);
   perform public.submit_review(v_task, 5::smallint, 'great');
-  perform public.submit_review(v_task, 4::smallint, 'edited');
+  v_failed := false;
+  begin perform public.submit_review(v_task, 4::smallint, 'again'); exception when others then
+    v_failed := sqlerrm = 'You already reviewed this task';
+  end;
+  assert v_failed, 'the poster cannot review the same task twice';
   perform pg_temp.become(v_worker);
   perform public.submit_review(v_task, 5::smallint, 'clear brief');
+  v_failed := false;
+  begin perform public.submit_review(v_task, 1::smallint, 'again'); exception when others then
+    v_failed := sqlerrm = 'You already reviewed this task';
+  end;
+  assert v_failed, 'the worker cannot review the same task twice';
   perform pg_temp.become(v_stranger);
   v_failed := false;
   begin perform public.submit_review(v_task, 1::smallint, 'troll'); exception when others then v_failed := true; end;
@@ -80,8 +90,10 @@ begin
 
   perform pg_temp.as_operator();
   assert (select count(*) from public.reviews where task_id = v_task) = 2, 'one review per side';
-  assert (select rating from public.reviews where task_id = v_task and author_id = v_poster) = 4, 'the poster edited their own review';
-  -- AUTO_COMPLETED counts as finished too.
+  assert (select rating from public.reviews where task_id = v_task and author_id = v_poster) = 5, 'the refused second review changed nothing';
+  assert (select worker_rating_avg from public.profiles where id = v_worker) = 5.00, 'the refused second review left the average alone';
+  -- AUTO_COMPLETED counts as finished too (a task with no poster review yet).
+  delete from public.reviews where task_id = v_task and author_id = v_poster;
   update public.tasks set status = 'AUTO_COMPLETED' where id = v_task;
   perform pg_temp.become(v_poster);
   perform public.submit_review(v_task, 3::smallint, 'auto-completed still reviewable');

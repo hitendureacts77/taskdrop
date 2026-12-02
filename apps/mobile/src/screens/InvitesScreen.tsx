@@ -22,7 +22,7 @@ type Poster = Extract<TaskInvites, { mine: 'poster' }>;
 const PAID_STATES = ['authorized', 'capture_asked', 'captured'];
 
 /**
- * The poster's side of "invite several helpers" (Plan B, task 284): pay once, then the first invited helper to
+ * The poster's side of "invite several helpers" (Plan B, task 292): pay once, then the first invited helper to
  * accept gets the task. Every money rule is the server's; this screen shows the round and its next step.
  */
 export function InvitesScreen() {

@@ -529,7 +529,7 @@ await t("dropUnpaidHire needs a task id and calls the drop function with it", as
   assert.ok((await runOp("dropUnpaidHire", { taskId: TASK }, ctx(f))).ok);
 });
 
-await t("inviteHelpers sends each offer with the price the poster saw, in order (284)", async () => {
+await t("inviteHelpers sends each offer with the price the poster saw, in order (292)", async () => {
   const f = fake(() => ({ data: { status: "awaiting_payment" }, error: null }));
   const r = await runOp("inviteHelpers", { taskId: TASK, invites: [{ bidId: BID, priceMinor: 50000 }, { bidId: TASK2, priceMinor: 40000 }] }, ctx(f));
   assert.ok(r.ok);
@@ -543,7 +543,7 @@ await t("inviteHelpers sends each offer with the price the poster saw, in order 
   }
 });
 
-await t("cancelInvite takes one helper or none (all); accept and decline need only the task (284)", async () => {
+await t("cancelInvite takes one helper or none (all); accept and decline need only the task (292)", async () => {
   const one = fake(() => ({ data: {}, error: null }));
   assert.ok((await runOp("cancelInvite", { taskId: TASK, workerId: BID }, ctx(one))).ok);
   assert.deepEqual(one.calls[0].args, { p_task_id: TASK, p_worker: BID });
@@ -638,6 +638,41 @@ await t("internal database wording never leaves the server", async () => {
       }
     }
   }
+});
+
+await t("myTaskPeople: my tasks only, the hired person, the hold and my own review (migration 284)", async () => {
+  const W = "55555555-5555-4555-8555-555555555555";
+  const f = fake((c) => {
+    if (c.table === "tasks") return { data: [{ id: TASK, poster_id: UID }, { id: TASK2, poster_id: OTHER }], error: null };
+    if (c.table === "assignments") {
+      return {
+        data: [
+          { task_id: TASK, worker_id: W, status: "released", escrow_minor: 82400 },
+          { task_id: TASK2, worker_id: OTHER, status: "released", escrow_minor: 5000 },
+        ],
+        error: null,
+      };
+    }
+    if (c.table === "reviews") return { data: [{ task_id: TASK, rating: 5, comment: null, created_at: "2026-11-27T11:48:22Z" }], error: null };
+    if (c.table === "profiles") return { data: [{ id: W, display_name: "Fatima Al Mansoori" }], error: null };
+    return { data: [], error: null };
+  });
+  const r = await runOp("myTaskPeople", { taskIds: [TASK, TASK2] }, ctx(f));
+  assert.equal(r.ok, true);
+  const list = (r as { data: { taskId: string; worker: { display_name: string } | null; hired: boolean; escrowMinor: number; myReview: { rating: number } | null }[] }).data;
+  // TASK2 is someone else's task with someone else hired: left out.
+  assert.deepEqual(list.map((x) => x.taskId), [TASK]);
+  assert.equal(list[0].worker?.display_name, "Fatima Al Mansoori");
+  assert.equal(list[0].hired, true);
+  assert.equal(list[0].escrowMinor, 82400);
+  assert.equal(list[0].myReview?.rating, 5);
+  // Only my own reviews are read.
+  const rev = f.calls.find((c) => c.table === "reviews")!;
+  assert.deepEqual(steps(rev, "eq")[0], ["author_id", UID]);
+  // No ids, no reads.
+  const g = fake();
+  assert.deepEqual(((await runOp("myTaskPeople", { taskIds: [] }, ctx(g))) as { data: unknown }).data, []);
+  assert.equal(g.calls.length, 0);
 });
 
 await t("refused quotes and username clashes are worded for people", async () => {
@@ -2168,6 +2203,45 @@ await t("nonsense amounts, dates, places and reserved names are refused (break-i
     assert.equal(f.calls.length, 0, username);
   }
   assert.equal((await runOp("updateProfileExtras", { username: "ravi_fixes" }, ctx(fake()))).ok, true);
+});
+
+await t("a request priced per hour, day or month: the total is the rate times the count (owner, 2 Dec 2026)", async () => {
+  const task = { pillar: "services", title: "Maths tutor", benchmarkMinor: 60000, timeLimitMinutes: 600 };
+  assert.deepEqual([...packageRules.PRICE_UNITS], [...serverRules.PRICE_UNITS], "the server's copy of the units matches packages/rules");
+  assert.deepEqual(packageRules.PRICE_UNIT_QTY_MAX, serverRules.PRICE_UNIT_QTY_MAX, "the server's copy of the counts matches packages/rules");
+  // An old build sends no unit: a whole-task price, no count.
+  let f = fake();
+  assert.equal((await runOp("createTask", task, ctx(f))).ok, true);
+  assert.equal(inserted(f.calls[0]).price_unit, "task");
+  assert.equal(inserted(f.calls[0]).price_qty, null);
+  // ₹200 an hour for 3 hours = ₹600.
+  f = fake();
+  assert.equal((await runOp("createTask", { ...task, priceUnit: "hour", priceQty: 3, priceRateMinor: 20000 }, ctx(f))).ok, true);
+  assert.equal(inserted(f.calls[0]).price_unit, "hour");
+  assert.equal(inserted(f.calls[0]).price_qty, 3);
+  assert.equal(inserted(f.calls[0]).benchmark_minor, 60000, "the task's price stays the total");
+  for (const bad of [
+    { priceUnit: "week", priceQty: 3, priceRateMinor: 20000 },
+    { priceUnit: "hour", priceQty: 0, priceRateMinor: 0 },
+    { priceUnit: "hour", priceQty: 201, priceRateMinor: 300 },
+    { priceUnit: "month", priceQty: 13, priceRateMinor: 5000 },
+    { priceUnit: "hour", priceQty: "3", priceRateMinor: 20000 },
+    { priceUnit: "hour", priceQty: 2.5, priceRateMinor: 24000 },
+    { priceUnit: "hour", priceQty: 3 },
+    { priceUnit: "hour", priceQty: 3, priceRateMinor: 25000 },
+    { priceUnit: "hour", priceQty: 3, priceRateMinor: 19950 },
+    { priceUnit: "task", priceQty: 3 },
+    { priceUnit: "hour", priceQty: 3, priceRateMinor: 20000, kind: "service" },
+  ]) {
+    const g = fake();
+    const r = await runOp("createTask", { ...task, ...bad }, ctx(g));
+    assert.equal(r.ok, false, JSON.stringify(bad));
+    if (!r.ok) assert.equal(r.error.code, "BAD_ARGS", JSON.stringify(bad));
+    assert.ok(g.calls.every((c) => c.steps.length === 0), JSON.stringify(bad) + " must not write anything");
+  }
+  // The total's own limits still hold: ₹1,000 an hour for 200 hours is ₹2,00,000, over the most.
+  const big = await runOp("createTask", { ...task, benchmarkMinor: 20_000_000, priceUnit: "hour", priceQty: 200, priceRateMinor: 100_000 }, ctx(fake()));
+  assert.equal(big.ok, false);
 });
 
 await t("a typed door address stays private: only the area is published (P2-21, 2026-10-24)", async () => {

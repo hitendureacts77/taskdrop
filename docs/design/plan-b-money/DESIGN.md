@@ -43,7 +43,7 @@ Amounts, all in paise, worked out in one place (`packages/rules` `planBSplit`, a
 | 7 | Worker walks away | Full refund of `charged`; the task opens again; a new hire pays again | Back to the poster |
 | 8 | Dispute | The hold stays on hold. Staff decide: worker wins = row 4, poster wins = row 5 | The payment company |
 
-## 2a. Pay once, invite several, first to accept gets it (owner, 2 Dec 2026; migration 284)
+## 2a. Pay once, invite several, first to accept gets it (owner, 2 Dec 2026; migration 292)
 
 The poster ticks up to 5 offers (setting `plan_b_max_invites`), pays once, and the first invited worker to tap
 Accept is hired. Nobody is chosen when the poster pays, and Route can only hold money for a named linked

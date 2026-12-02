@@ -28,7 +28,7 @@ import { FadeIn, tx } from '../components/primitives';
 import { TaskDescription } from '../components/TaskDescription';
 import { AvatarPresence, PresenceLabel } from '../components/PresenceDot';
 import { useTheme } from '../providers/ThemeProvider';
-import { useNav, useFocusTick } from '../providers/NavProvider';
+import { useFocusTick, useNav } from '../providers/NavProvider';
 import { MAX_INVITES, inviteButtonLabel, roundHeadline, togglePick } from '../lib/inviteText';
 import { useAuth } from '../providers/AuthProvider';
 import { noteOffersSeen } from '../lib/seenOffersStore';
@@ -48,6 +48,7 @@ import {
   getTaskInvites,
   inviteHelpers,
   type TaskInvites,
+  myTaskPeople,
   refundEscrow,
   WalletShortError,
   type Bid,
@@ -61,7 +62,7 @@ import { useLayout } from '../lib/layout';
 import { DateTimeSheet, formatDeadline } from '../components/DateTimeSheet';
 import { messageWithoutTiming, offerTimingLine } from '../lib/offerTiming';
 import { dueFor } from '../lib/taskBrief';
-import { openDatePassed } from '../lib/myTasksBoard';
+import { openDatePassed, ratedLabel } from '../lib/myTasksBoard';
 import { useFees } from '../lib/useFees';
 import { claimCheckoutWindow, dropCheckoutWindow, handOffCheckoutWindow, newAutoPayToken } from '../lib/checkoutWindow';
 import { offerChosenToast } from '../lib/payStep';
@@ -119,6 +120,10 @@ export function TaskManageScreen() {
   const justPosted = params.posted === true || params.posted === '1';
   const { userId } = useAuth();
   const [detail, setDetail] = useState<TaskDetail | null | undefined>(undefined);
+  // My own rating of this task once it is finished (one review per task, migration 284); null = not given yet.
+  const [myRating, setMyRating] = useState<number | null>(null);
+  // Read again when the page comes back into view, so "Rate the worker" turns into "You rated" after a review.
+  const focusTick = useFocusTick();
   useDocumentTitle(detail?.task.title);
   const [bids, setBids] = useState<(Bid & { profiles: Profile | null })[]>([]);
   // 'offers' in the address (My tasks, the new-offer alert) opens the Worker offers tab straight away.
@@ -139,8 +144,8 @@ export function TaskManageScreen() {
   const [quoteFilter, setQuoteFilter] = useState<QuoteFilter>('newest');
   const [selecting, setSelecting] = useState<{ bidId: string; name: string; priceMinor: number; dueAt?: string | null; newDate?: string } | null>(null);
   const [locking, setLocking] = useState(false);
-  // Plan B "Invite several" (task 284): tick up to 5 offers, pay once, the first to accept gets the task.
-  const focusTick = useFocusTick();
+  // Plan B "Invite several" (task 292): tick up to 5 offers, pay once, the first to accept gets the task.
+  // Read again on coming back to this page (focusTick above), e.g. after paying in the browser.
   const [inviteMode, setInviteMode] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [inviting, setInviting] = useState(false);
@@ -161,13 +166,21 @@ export function TaskManageScreen() {
   const load = useCallback(async () => {
     if (!taskId) return setDetail(null);
     // Both or neither: an offers list that quietly failed would read as "no offers yet".
-    const [d, b] = await Promise.all([getTaskDetail(taskId), listBidsForTask(taskId)]);
+    const [d, b, mine] = await Promise.all([
+      getTaskDetail(taskId),
+      listBidsForTask(taskId),
+      // Only a nicety for the page: a failed read just keeps "Rate the worker" (the server refuses a repeat).
+      myTaskPeople([taskId]).catch(() => []),
+    ]);
     setDetail(d);
     setBids(b);
+    setMyRating(mine.find((x) => x.taskId === taskId)?.myReview?.rating ?? null);
     setLoadFailed(false);
     // These offers are now seen on this device: My tasks stops calling them new (lib/seenOffers).
     if (userId) void noteOffersSeen(userId, taskId, b.length);
-  }, [taskId, userId]);
+    // focusTick: read again on coming back to this page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taskId, userId, focusTick]);
 
   useEffect(() => {
     void load().catch((e) => {
@@ -299,7 +312,15 @@ export function TaskManageScreen() {
           : row.act === 'active'
             ? { label: 'Track the work', onPress: () => openRow(row, { go, flash, setOpenTask, startedOf }) }
             : row.act === 'review'
-              ? { label: 'Rate the worker', onPress: () => openRow(row, { go, flash, setOpenTask, startedOf }) }
+              ? {
+                  // Once rated, the button reads the review back (read-only); there is no second review.
+                  label: myRating != null ? ratedLabel(myRating) : 'Rate the worker',
+                  onPress: () => {
+                    const price = formatINR(escrow);
+                    setOpenTask({ title: task.title, price });
+                    go('review', { title: task.title, taskId: task.id, price });
+                  },
+                }
               : null;
 
   // Choosing an offer pays for it from the wallet in the same step. A wallet

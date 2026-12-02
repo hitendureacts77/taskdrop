@@ -158,7 +158,7 @@ test("moveFrom: a malformed claim is nothing to do", () => {
   assert.equal(moveFrom({ part: "release", key: "k" }), null);
 });
 
-// ------------------------------------------------------------------------- invite rounds (284) --
+// ------------------------------------------------------------------------- invite rounds (292) --
 
 type Call = { method: string; path: string; body: Record<string, unknown> };
 
@@ -199,7 +199,7 @@ test("razorpay invite round: the order is authorise-only with Razorpay's own giv
 test("razorpay capture: collects, holds the winner's share, refunds what a cheaper winner leaves over", async () => {
   const { p, calls } = fakeRazorpay({ payment: "authorized" });
   const r = await p.captureToHold(capture);
-  assert.deepEqual(r, { ok: true, ref: "trf_1", note: null });
+  assert.deepEqual(r, { ok: true, ref: "trf_1", note: null, extraRefunded: true });
   const posts = calls.filter((c) => c.method === "POST");
   assert.deepEqual(posts.map((c) => c.path), ["/v1/payments/pay_1/capture", "/v1/payments/pay_1/transfers", "/v1/payments/pay_1/refund"]);
   assert.equal(posts[0].body.amount, 103000, "the whole authorised amount is collected");
@@ -216,8 +216,30 @@ test("razorpay capture: a retry after an unknown outcome repeats nothing already
     refunds: [{ id: "rfnd_old", notes: { key: "capture:f1:extra" } }],
   });
   const r = await p.captureToHold(capture);
-  assert.deepEqual(r, { ok: true, ref: "trf_old", note: null });
+  assert.deepEqual(r, { ok: true, ref: "trf_old", note: null, extraRefunded: true });
   assert.equal(calls.filter((c) => c.method === "POST").length, 0);
+});
+
+test("razorpay capture: a refused refund of the difference is not reported as refunded", async () => {
+  const f = ((url: string | URL, init?: RequestInit) => {
+    const path = new URL(String(url)).pathname;
+    const method = init?.method ?? "GET";
+    if (method === "GET" && /\/payments\/[^/]+$/.test(path)) return Promise.resolve(new Response(JSON.stringify({ status: "captured" }), { status: 200 }));
+    if (method === "POST" && path.endsWith("/transfers")) return Promise.resolve(new Response(JSON.stringify({ items: [{ id: "trf_1" }] }), { status: 200 }));
+    if (method === "POST" && path.endsWith("/refund")) return Promise.resolve(new Response(JSON.stringify({ error: { description: "low balance" } }), { status: 400 }));
+    return Promise.resolve(new Response(JSON.stringify({ items: [] }), { status: 200 }));
+  }) as typeof fetch;
+  const r = await razorpayRouteProvider({ keyId: "rzp_test_x", keySecret: "s", webhookSecret: "w" }, f).captureToHold(capture);
+  assert.equal(r.ok, true, "the worker's share is held all the same");
+  assert.equal(r.ok && r.extraRefunded, false);
+});
+
+test("runCapture: a refused refund of the difference is recorded as not refunded", async () => {
+  const leftOver = { ...makeProvider("simulated", STAGING), captureToHold: () => Promise.resolve({ ok: true as const, ref: "trf_1", note: "refund refused", extraRefunded: false }) };
+  const { db, calls } = fakeCaptureDb(captureClaim);
+  await runCapture(db, leftOver, "f1");
+  const rec = calls.find((c) => c.name === "plan_b_record_capture")!;
+  assert.equal(rec.args.p_extra_refunded, false);
 });
 
 test("razorpay capture: a payment Razorpay already gave back is refused, not collected", async () => {
@@ -269,7 +291,7 @@ test("runCapture: a capture is recorded with the transfer", async () => {
   const { db, calls } = fakeCaptureDb(captureClaim);
   const o = await runCapture(db, makeProvider("simulated", STAGING), "f1");
   assert.equal(o.done, "held");
-  assert.deepEqual(calls[1].args, { p_fund_id: "f1", p_ok: true, p_transfer_id: "simtr_capture:f1", p_note: null, p_collected: false });
+  assert.deepEqual(calls[1].args, { p_fund_id: "f1", p_ok: true, p_transfer_id: "simtr_capture:f1", p_note: null, p_collected: false, p_extra_refunded: true });
 });
 
 test("runCapture: an unknown outcome records nothing; a refusal is recorded", async () => {

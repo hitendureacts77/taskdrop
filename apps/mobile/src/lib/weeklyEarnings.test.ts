@@ -68,3 +68,13 @@ test('the week count is clamped', () => {
   assert.equal(weeklyEarnings([], now, 0).length, 1);
   assert.equal(weeklyEarnings([], now, 500).length, 52);
 });
+
+test('a fine paid to the helper counts like a release, as on the Wallet', () => {
+  const rows = [
+    { kind: 'released', amount_minor: 50000, created_at: at(2026, 10, 24) },
+    { kind: 'fine_paid', amount_minor: 2500, created_at: at(2026, 10, 25) },
+    { kind: 'refunded', amount_minor: 2500, created_at: at(2026, 10, 25) },
+  ];
+  const w = weeklyEarnings(rows, now, 2);
+  assert.equal(w[1]!.minor, 52500);
+});

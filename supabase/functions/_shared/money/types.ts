@@ -52,7 +52,7 @@ export type StartInput = {
 export type StartResult = { orderId: string; ref: string };
 
 /**
- * 284: an invite round. The poster pays once for several invited offers; Razorpay only authorises it
+ * 292: an invite round. The poster pays once for several invited offers; Razorpay only authorises it
  * (capture = manual) until one worker accepts. acceptMinutes is Razorpay's own give-back clock.
  */
 export type FundStartInput = {
@@ -65,7 +65,7 @@ export type FundStartInput = {
   returnUrl?: string | null;
 };
 
-/** 284: what plan_b_claim_capture returned: collect the round's payment and hold the winner's share. */
+/** 292: what plan_b_claim_capture returned: collect the round's payment and hold the winner's share. */
 export type CaptureInput = {
   fundId: string;
   holdId: string;
@@ -79,9 +79,14 @@ export type CaptureInput = {
   payeeAccountId: string | null;
 };
 
-/** ok: collected and held (ref = the held transfer). note: something to tell staff even so (the extra refund). */
-/** collected: the payment was taken but not held for the worker, so it must all be refunded. */
-export type CaptureResult = { ok: true; ref: string; note?: string | null } | { ok: false; note: string; collected?: boolean };
+/**
+ * ok: collected and held (ref = the held transfer). note: something to tell staff even so. extraRefunded false:
+ * Razorpay refused to refund what a cheaper winner left over, so it is NOT booked as refunded and staff send it.
+ * collected: the payment was taken but not held for the worker, so it must all be refunded.
+ */
+export type CaptureResult =
+  | { ok: true; ref: string; note?: string | null; extraRefunded?: boolean }
+  | { ok: false; note: string; collected?: boolean };
 
 export type AuthState = { authorized: boolean; paymentId?: string | null; amountMinor?: number | null };
 
@@ -143,11 +148,11 @@ export interface MoneyProvider {
   startPayment(input: StartInput): Promise<StartResult>;
   /** tag: which notes key marks the payment for the nightly match ("hold_order", or "fund_order" for an invite round). */
   checkoutPage(ref: string, ctx: { orderId: string; chargedMinor: number; title: string; returnUrl?: string | null; tag?: "hold_order" | "fund_order" }): CheckoutPage;
-  /** 284: the order for an invite round, authorised now and collected when someone accepts. */
+  /** 292: the order for an invite round, authorised now and collected when someone accepts. */
   startFunding(input: FundStartInput): Promise<StartResult>;
-  /** 284: has the poster's payment for this round been authorised? */
+  /** 292: has the poster's payment for this round been authorised? */
   readAuthorization(orderId: string): Promise<AuthState>;
-  /** 284: collect the round's payment, hold the winner's share, refund what a cheaper winner leaves over. */
+  /** 292: collect the round's payment, hold the winner's share, refund what a cheaper winner leaves over. */
   captureToHold(c: CaptureInput): Promise<CaptureResult>;
   readPayment(orderId: string): Promise<PaymentState>;
   release(move: MoveInput): Promise<MoveResult>;

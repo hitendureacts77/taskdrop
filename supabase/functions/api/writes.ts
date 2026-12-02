@@ -6,7 +6,7 @@ import { assertOwnImage, isMediaRef } from "./media.ts";
 import { assertChatOpen, insertChatMessage } from "./chat.ts";
 import { catalogArgs, catalogCall, catalogContactRefusal, catalogKind, catalogRefusal, planBOn, readFees } from "./reads.ts";
 import { roughPlace } from "../_shared/place.ts";
-import { MEDIA, OFFER_LIMITS, PRICE_LIMITS, PROFILE_LIMITS, PROOF_LIMITS, TOP_UP_PCTS } from "../_shared/rules.ts";
+import { MEDIA, OFFER_LIMITS, PRICE_LIMITS, PROFILE_LIMITS, PROOF_LIMITS, TOP_UP_PCTS, priceUnitProblem } from "../_shared/rules.ts";
 import { contactIssueMessage, findContactIssue, maskContacts, nameCarriesContact, profileIssueMessage } from "../_shared/contacts.ts";
 import { PROFILE_OWNER_SELECT } from "./columns.ts";
 
@@ -201,7 +201,7 @@ async function keepAddress(ctx: Ctx, taskId: unknown, address: string | null): P
 
 const taskOnly = (a: Args) => ({ p_task_id: uuid(a, "taskId") });
 
-/** 284: the offers a poster invites, each with the price they saw (B53). At most 10 here; the database caps it lower. */
+/** 292: the offers a poster invites, each with the price they saw (B53). At most 10 here; the database caps it lower. */
 function invitePicks(a: Args): { p_bid_ids: string[]; p_prices: number[] } {
   const v = a.invites;
   if (!Array.isArray(v) || v.length === 0 || v.length > 10) throw bad("invites");
@@ -342,7 +342,7 @@ export const WRITE_OPS: Record<string, Op> = {
     return take(await ctx.db.rpc("lock_bid", args), offerChangedRefusal);
   },
   dropUnpaidHire: rpcOp("plan_b_drop_unpaid_hire", taskOnly),
-  // 284: pay once, invite several, the first to accept gets the task.
+  // 292: pay once, invite several, the first to accept gets the task.
   inviteHelpers: rpcOp("plan_b_invite", (a) => ({ ...taskOnly(a), ...invitePicks(a) })),
   cancelInvite: rpcOp("plan_b_cancel_invite", (a) => ({ ...taskOnly(a), p_worker: uuidOrNull(a, "workerId") })),
   acceptInvite: rpcOp("plan_b_accept_invite", taskOnly),
@@ -488,10 +488,18 @@ export const WRITE_OPS: Record<string, Op> = {
       kind: oneOf(a, "kind", ["request", "service"], "request"),
       // Only the top-up bar's own steps; benchmark_minor already includes it.
       topup_pct: topUpPct(a),
+      // Priced per hour, day or month (owner, 2 Dec 2026): benchmark_minor stays the total, checked below.
+      // Old builds send no unit: a whole-task price, as before.
+      price_unit: a.priceUnit == null ? "task" : String(a.priceUnit),
+      price_qty: a.priceQty == null ? null : (a.priceQty as number),
       // The options the poster switched on (migration 134). The database sets the
       // time windows itself and refuses any combination it does not accept.
       ...posterOptions(ctx, a),
     };
+    // The unit is one of the four, the count is in range, and the total is exactly the rate times the count.
+    const unitProblem = priceUnitProblem({ unit: row.price_unit, qty: row.price_qty, rateMinor: a.priceRateMinor, totalMinor: row.benchmark_minor });
+    if (unitProblem) throw new OpError(unitProblem, "BAD_ARGS");
+    if (row.price_unit !== "task" && row.kind !== "request") throw new OpError("Only a request can be priced per hour, day or month", "BAD_ARGS");
     // Crew: one row per helper, the budget split evenly between them.
     const crewSize = a.crewSize == null ? 1 : int(a, "crewSize", 1, 10);
     const each = Math.floor(row.benchmark_minor / crewSize);

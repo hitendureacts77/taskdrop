@@ -7,14 +7,14 @@ import { ASK_FOR_PRICE, servicePriceMinor } from '../lib/serviceWords';
 import { AvatarPresence, PresenceLabel } from './PresenceDot';
 import { rupees } from './kit';
 import { roughPlace } from '../lib/place';
+import { deliveryIn } from '../lib/serviceFacts';
 import { Pressy, tx } from './primitives';
 import { useRailItemWidth } from './Rail';
 import { cardSurface } from './ui';
 
-/** "3-day delivery", "Delivered in 1 day". */
+/** "Delivers in ~1 day": one wording with the service page (lib/serviceFacts). */
 export function deliveryLabel(minutes: number): string {
-  const days = Math.max(1, Math.round(minutes / 1440));
-  return days === 1 ? 'Delivers in ~1 day' : `Delivers in ~${days} days`;
+  return `Delivers in ${deliveryIn(minutes) ?? '~1 day'}`;
 }
 
 /**

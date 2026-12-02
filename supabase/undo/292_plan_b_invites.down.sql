@@ -1,4 +1,4 @@
--- Undo for 20261202180000_284_plan_b_invites.sql.
+-- Undo for 20261203000000_292_plan_b_invites.sql.
 -- Revert the PR first (the app stops showing invites, the money function stops paying invite rounds), then run
 -- this. Check first that no invite round is live: select status, count(*) from public.task_funds group by 1;
 -- an 'authorized' round is money Razorpay will give back by itself; a 'capture_asked' one must finish first.
@@ -7,6 +7,7 @@
 drop trigger if exists task_cancelled_ends_invites on public.tasks;
 drop function if exists private.plan_b_task_cancelled_ends_invites();
 drop function if exists public.plan_b_captures_due(integer);
+drop function if exists public.plan_b_record_capture(uuid, boolean, text, text, boolean, boolean);
 drop function if exists public.plan_b_record_capture(uuid, boolean, text, text, boolean);
 drop function if exists public.plan_b_claim_capture(uuid);
 drop function if exists public.plan_b_fund_authorized(text, text, bigint);
