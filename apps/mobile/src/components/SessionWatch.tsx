@@ -34,39 +34,32 @@ export function SessionWatch() {
   const userId = session?.user.id ?? null;
 
   // Hire / Earn is remembered per device. When a different person signs in on it, they start on the default side
-  // instead of the last person's (the same person signing in again keeps theirs).
+  // instead of the last person's (the same person signing in again keeps theirs). Then a person who has not set up
+  // Earn starts on Hire. One effect, in this order, so the two never race. Skipped while a guest finishes the action
+  // they made the account for (an offer from Earn, a post from Hire): the side they were on stays.
   useEffect(() => {
     if (!userId) return;
     let alive = true;
+    const pending = hasPendingAccountAction();
     void (async () => {
       try {
         const owner = await AsyncStorage.getItem(MODE_OWNER_KEY);
-        if (!alive) return;
-        if (modeBelongsToOtherPerson(owner, userId)) setMode('worker');
         await AsyncStorage.setItem(MODE_OWNER_KEY, userId);
+        if (alive && !pending && modeBelongsToOtherPerson(owner, userId)) setMode('worker');
       } catch {
         /* storage unavailable: the saved side stays as it is */
+      }
+      if (!alive || pending) return;
+      try {
+        const p = await getProfile(userId);
+        if (alive && p && !p.worker_onboarded_at) setMode('poster');
+      } catch {
+        /* profile not readable: keep the side */
       }
     })();
     return () => {
       alive = false;
     };
   }, [userId, setMode]);
-  useEffect(() => {
-    if (!userId) return;
-    if (hasPendingAccountAction()) return;
-    void getProfile(userId)
-      .then((p) => {
-        if (p && !p.worker_onboarded_at) setMode('poster');
-      })
-      .catch(() => {});
-  }, [userId, setMode]);
 
-  useEffect(() => {
-    if (!notice) return;
-    flash(notice);
-    clearNotice();
-  }, [notice, flash, clearNotice]);
 
-  return null;
-}
