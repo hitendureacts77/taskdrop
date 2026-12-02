@@ -129,9 +129,24 @@ export function payeeCard(
   }
 }
 
-/** A refusal when hiring, in words for the poster. Other messages pass through unchanged. */
+/** The server's answer when the poster tries to pay before the worker has added a UPI or bank (migration 281). */
+export function isWaitingForPayee(message: string): boolean {
+  return /waiting for the worker/i.test(message);
+}
+
+/** The server's answer to "pick someone else" when the worker has just added their UPI or bank (migration 282). */
+export const JUST_ADDED_PAYEE = 'They just added their UPI or bank. You can pay now.';
+
+/** A refusal when hiring or paying, in words for the poster. Other messages pass through unchanged. */
 export function hireRefusal(message: string): string {
-  return /not set up payments/i.test(message) ? 'Can be hired once they add their bank or UPI.' : message;
+  if (isWaitingForPayee(message)) return 'Waiting for the worker to add their UPI or bank. You can pay as soon as they do.';
+  // An older server still refuses the hire itself.
+  return /not set up payments/i.test(message) ? 'They need to add their UPI or bank before you can pay.' : message;
+}
+
+/** True when the poster must wait: the hire is waiting for payment and the worker cannot be paid yet. */
+export function waitingOnWorkerPayee(hold: { status: TaskHoldStatus; payee_ready?: boolean } | null | undefined): boolean {
+  return !!hold && hold.status === 'awaiting_payment' && hold.payee_ready === false;
 }
 
 /** How a withdrawal reads on the Wallet: Waiting, Paid, Returned (the team gave it back) or Cancelled. */

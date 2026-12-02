@@ -290,6 +290,8 @@ export type TaskHold = {
   settled_at: string | null;
   provider: string;
   mine: 'poster' | 'worker';
+  /** False only while awaiting_payment and the worker has no active payout account yet (migration 281). */
+  payee_ready?: boolean;
 };
 export type MoneyLedgerRow = {
   kind: 'paid' | 'on_hold' | 'hold_cancelled' | 'released' | 'fine_paid' | 'refunded';
@@ -653,6 +655,7 @@ export const cancelTask = async (taskId: string, reason?: string) => {
   settleIfPlanB(taskId); // refund (or split) at once (fire and forget)
   return task;
 };
+export const dropUnpaidHire = (taskId: string) => act<Task>('dropUnpaidHire', { taskId });
 export const openDispute = (taskId: string, reason?: string) =>
   act<Task>('openDispute', { taskId, reason: reason?.trim() || null });
 export const submitReview = (taskId: string, rating: number, comment?: string) =>

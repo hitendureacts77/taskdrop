@@ -268,6 +268,7 @@ footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line);
       <button class="scn" data-s="late" aria-pressed="false">Cancel after start</button>
       <button class="scn" data-s="walk" aria-pressed="false">Worker walks away</button>
       <button class="scn" data-s="split" aria-pressed="false">Dispute, staff split</button>
+      <button class="scn" data-s="nopayee" aria-pressed="false">Hired before adding UPI</button>
       <button class="scn" data-s="unpaid" aria-pressed="false">Never paid</button>
     </div>
     <div class="player">
@@ -570,7 +571,7 @@ footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line);
     <p>Each one follows from one rule: the money is never in TaskDrop's own account, not even for a moment.</p>
   </header>
   <div class="cards">
-    <div class="card"><h3>Worker sets up Get paid first</h3><p>A hold is made for a named worker at payment time, so a worker can send offers but can only be hired once their bank or UPI is set up with Razorpay.</p></div>
+    <div class="card"><h3>Hire first, UPI before payment</h3><p>A worker can send offers and be picked by the poster without UPI or bank (changed 2 Dec, migration 282). Auto-hire still needs it. Razorpay holds money for one named worker's account, so the poster's Pay waits until the worker adds it. Both are told at each step. Tired of waiting? The poster can tap “Pick someone else” and choose another offer at once.</p></div>
     <div class="card"><h3>Walk-away means a full refund</h3><p>Moving held money from one worker to another would mean TaskDrop holding it in between. The task opens again and the next hire pays again.</p></div>
     <div class="card"><h3>No 7-day clearing</h3><p>The 3-day approval window is the protection. After release, Razorpay pays out on its own schedule.</p></div>
     <div class="card"><h3>Unpaid hire expires in 24 h</h3><p>If the poster never pays, the hold expires, nothing is charged and the task takes offers again.</p></div>
@@ -600,6 +601,7 @@ footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line);
       <li><span class="d">28–29 Nov</span><span class="dot"><i></i></span><span class="x"><b>Admin v2 money tools</b><span>Dispute split (255), money moves list (251), Money check notes (250), stop covers every path (256), promotion refunds (257).</span></span></li>
       <li><span class="d">30 Nov</span><span class="dot"><i></i></span><span class="x"><b>Account deletion knows Plan B</b><span>Nobody can delete an account while money for their job is held (268). Money check reads the ledger once (273).</span></span></li>
       <li><span class="d">1 Dec</span><span class="dot"><i></i></span><span class="x"><b>Admin money totals from the database</b><span>Migrations 276 and 277.</span></span></li>
+      <li><span class="d">2 Dec</span><span class="dot"><i></i></span><span class="x"><b>Hire before UPI</b><span>A worker can be hired before adding UPI or bank; the poster pays once they add it (migration 282). S.4 now also asks Razorpay if money can be held before the bank is added.</span></span></li>
       <li class="now"><span class="d">2 Dec</span><span class="dot"><i></i></span><span class="x"><b>Today</b><span>Staging runs Plan B with the fake provider. Real money waits on the three items below.</span></span></li>
     </ol>
   </div>
@@ -639,7 +641,7 @@ footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line);
     <p>The build is done and tested on staging. These steps are in order; the first two are yours.</p>
   </header>
   <ol class="waits">
-    <li><span class="k">1</span><span><b>Razorpay's written answer (S.4)</b><span>Route's documented rule asks for more than ₹40 lakh of turnover, which a new business does not have. Ask for a path for a new business, and get "hold until the poster approves" written into the contract.</span></span></li>
+    <li><span class="k">1</span><span><b>Razorpay's written answer (S.4)</b><span>Route's documented rule asks for more than ₹40 lakh of turnover, which a new business does not have. Ask for a path for a new business, and get "hold until the poster approves" written into the contract. Also ask whether money can be held for a worker before their bank is added, so the poster could pay at once.</span></span></li>
     <li><span class="k">2</span><span><b>The lawyer's written yes (S.3)</b><span>Confirm that Route with held settlements is enough, so TaskDrop needs no wallet licence.</span></span></li>
     <li><span class="k">3</span><span><b>Route test keys and webhook secret</b><span>They go into <code>.env.all-secrets</code> and the function secret store. Then Claude switches <code>money_provider</code> to <code>razorpay_route</code> and runs the full test with test money.</span></span></li>
     <li><span class="k">4</span><span><b>Security round on the finished money code</b><span>The AI attacker (2.16), then one small paid outside tester (decision 30).</span></span></li>
@@ -720,6 +722,13 @@ footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line);
         { t: 'Poster reports a problem', d: 'A dispute. The money stays on hold while staff look.', st: 'held', held: a.charged },
         { t: 'Staff decide a split', d: 'The work is worth ' + fmt(a.P) + ' (60% of the price, in this example).', st: 'split_asked', held: a.charged },
         { t: 'Money splits', d: fmt(a.splitRel) + ' to the worker, ' + fmt(a.splitRef) + ' back to the poster, ' + fmt(a.splitKeep) + ' commission to TaskDrop.', st: 'split', moves: [['HW', a.splitRel, 'blue'], ['HP', a.splitRef, 'jade'], ['HT', a.splitKeep, 'ink']], held: 0 }],
+      nopayee: [
+        { t: 'Poster hires a worker with no UPI yet', d: 'The hire goes through. A hold opens, waiting for payment. The worker gets "You’re hired: add your UPI to start".', st: 'awaiting_payment', held: 0 },
+        { t: 'Poster’s Pay waits', d: 'Instead of a Pay button the poster sees "Waiting for them to add their UPI". Nothing is charged.', st: 'awaiting_payment', held: 0 },
+        { t: 'Or: poster picks someone else', d: 'If the wait is too long the poster taps “Pick someone else”. The hire ends, nothing was charged, the task takes offers again and this worker keeps their offer. In this story they add UPI instead:', st: 'awaiting_payment', held: 0 },
+        { t: 'Worker adds UPI or bank', d: 'It goes straight to Razorpay. The poster gets "Ready: pay to start".', st: 'awaiting_payment', held: 0 },
+        pay,
+        { t: 'Then as usual', d: 'Done, approved, released: ' + fmt(a.worker) + ' to the UPI they just added.', st: 'released', moves: [['HW', a.worker, 'blue'], ['HT', a.keep, 'ink']], held: 0 }],
       unpaid: [hire,
         { t: '24 hours pass, no payment', d: 'The hold expires. Nothing was charged. The task takes offers again.', st: 'expired', held: 0 }]
     };
