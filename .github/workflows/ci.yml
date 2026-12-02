@@ -31,6 +31,10 @@ jobs:
 
       - run: npm run check
 
+      # Speed review J1: the website's first script stays under its budget (scripts/check-web-size.mjs).
+      - name: web build size
+        run: npm run web:export && node scripts/check-web-size.mjs apps/mobile/dist
+
       # Fails on any new advisory at moderate or above, and on any critical one. The few
       # that cannot be fixed yet are listed with a reason and a review date in
       # audit-exceptions.json (scripts/audit-gate.mjs), instead of leaving CI red for good.
@@ -64,6 +68,10 @@ jobs:
       # The free AI helper (migration 266): the one function that calls an AI provider, and cost must stay zero.
       - name: type-check the AI helper function
         run: deno check --node-modules-dir=none supabase/functions/ai-helper/index.ts
+
+      # WhatsApp sign-in (plan S.6, migration 281): sign-in and the public webhook Meta calls.
+      - name: type-check phone sign-in and the WhatsApp webhook
+        run: deno check --node-modules-dir=none supabase/functions/phone-auth/index.ts supabase/functions/whatsapp-webhook/index.ts
 
   # Ground rule 4 (docs/UPGRADE_PLAN.md): until Phase 9 the old app (`main`) shares the database
   # and the `api` function with the upgrade. This runs the operations the old app calls through

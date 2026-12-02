@@ -77,12 +77,14 @@ test("Profile has How TaskDrop works, and the old practice tour is gone", async 
   await expect(heading(page, "How TaskDrop works")).toHaveCount(0);
 });
 
-test("Help & support: one Get help form, links in a short list, rarely used pages under More", async ({ page }) => {
+test("Help & support: safety line, search and articles, Contact support, links in a short list, rarely used pages under More", async ({ page }) => {
   await home(page);
   await page.getByText("Profile", { exact: true }).first().click();
   await page.getByText("Help & support", { exact: true }).first().click();
-  await expect(page.getByText("Get help", { exact: true }).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Send message", exact: true })).toBeVisible();
+  await expect(page.getByText("How can we help?", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("In danger right now?", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Search help articles")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Contact support", exact: true })).toBeVisible();
   await expect(page.getByText("Terms of Service", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: /^More/ }).click();
   for (const name of ["Copyright and takedowns", "Security reports and contact", "Terms of Service", "Privacy Policy"]) {

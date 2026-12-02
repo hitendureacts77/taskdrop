@@ -197,6 +197,56 @@ export async function searchTasksWithPosters(input: TaskSearch = {}): Promise<Ta
   }
 }
 
+/** Home's feed ready to draw, in one request (speed review J2, C8): see `homeFeed` in supabase/functions/api/home.ts. */
+export type HomeFeed = {
+  /** The caller's home place the feed was read around, or null when none is set. */
+  at: { lat: number; lng: number } | null;
+  rows: TaskWithPoster[];
+  /** Card-size signed links of the rows' pictures, by path. */
+  media: Record<string, string>;
+  /** The auction for these rows (surface 'home'), or null when not asked or refused. */
+  promoted: PromotedLive[] | null;
+};
+
+/**
+ * Home's feed in one request: the home place, the rows (near then remote with `around`), their posters, their
+ * picture links and, with `promo`, the promoted places. Null when the server does not know the op yet: the caller
+ * then reads Home the old way.
+ */
+export async function homeFeed(input: { kind: TaskKind; around?: boolean; promo?: boolean; limit?: number }): Promise<HomeFeed | null> {
+  try {
+    const got = await act<HomeFeed | null>('homeFeed', { ...input });
+    return got && Array.isArray(got.rows) ? got : null;
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.code !== 'UNKNOWN_OP') throw e;
+    return null;
+  }
+}
+
+/** The Earn Home lists the server can answer with their posters attached (POSTER_LISTS in supabase/functions/api/home.ts). */
+export type PosterList = 'remoteTasks' | 'tasksNear' | 'recommendedTasks' | 'urgentTasks';
+
+/**
+ * `read()` then attachPosters, in one request when signed in (speed review J2): the server runs the list `op` with
+ * `args` (the same arguments `read` sends) and attaches the posters. Rows keep the list's order and its own fields
+ * (tasksNear's km). A guest, or an older server, gets the two old reads.
+ */
+export async function listWithPosters<T extends Task>(op: PosterList, args: Record<string, unknown>, read: () => Promise<T[]>): Promise<(T & TaskWithPoster)[]> {
+  if (await myId()) {
+    try {
+      return await act<(T & TaskWithPoster)[]>('listWithPosters', { op, args });
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.code !== 'UNKNOWN_OP') throw e;
+    }
+  }
+  const rows = await read();
+  const attached = new Map((await attachPosters(rows)).map((x) => [x.id, x]));
+  return rows.flatMap((x) => {
+    const full = attached.get(x.id);
+    return full ? [{ ...x, ...full }] : [];
+  });
+}
+
 export const getTask = (taskId: string) => act<Task | null>('getTask', { taskId });
 
 export type TaskDetail = {
@@ -209,6 +259,21 @@ export type TaskDetail = {
 };
 
 export const getTaskDetail = (taskId: string) => act<TaskDetail | null>('getTaskDetail', { taskId });
+
+/** My own review of a task (one per task, migration 284). */
+export type MyReview = { rating: number; comment: string | null; createdAt: string };
+/** Who was hired on one of my tasks, what was held for it, and my own review of it. */
+export type MyTaskPerson = {
+  taskId: string;
+  /** null when nobody was hired, or the hired account is gone (then `hired` is still true). */
+  worker: Profile | null;
+  hired: boolean;
+  escrowMinor: number | null;
+  myReview: MyReview | null;
+};
+/** One read for up to 100 of my tasks (replaces looking each person up with getTaskDetail). */
+export const myTaskPeople = (taskIds: string[]) =>
+  taskIds.length === 0 ? Promise.resolve([] as MyTaskPerson[]) : act<MyTaskPerson[]>('myTaskPeople', { taskIds: taskIds.slice(0, 100) });
 
 export const getWallet = () => ask<Wallet | null>('getWallet', {}, null);
 
@@ -241,6 +306,8 @@ export type TaskHold = {
   settled_at: string | null;
   provider: string;
   mine: 'poster' | 'worker';
+  /** False only while awaiting_payment and the worker has no active payout account yet (migration 281). */
+  payee_ready?: boolean;
 };
 export type MoneyLedgerRow = {
   kind: 'paid' | 'on_hold' | 'hold_cancelled' | 'released' | 'fine_paid' | 'refunded';
@@ -432,6 +499,13 @@ export type NewTask = {
   benchmarkMinor: number;
   /** The share added with the top-up bar; benchmarkMinor already includes it. */
   topUpPct?: number;
+  /**
+   * Priced per hour, day or month (owner, 2 Dec 2026): benchmarkMinor stays the total and must equal
+   * priceRateMinor x priceQty (the server checks). Left out for a whole-task price.
+   */
+  priceUnit?: 'task' | 'hour' | 'day' | 'month';
+  priceQty?: number;
+  priceRateMinor?: number;
   timeLimitMinutes: number;
   flag?: Enums<'task_flag'>;
   media?: { kind: 'image' | 'video'; path: string; seconds?: number } | null;
@@ -604,6 +678,7 @@ export const cancelTask = async (taskId: string, reason?: string) => {
   settleIfPlanB(taskId); // refund (or split) at once (fire and forget)
   return task;
 };
+export const dropUnpaidHire = (taskId: string) => act<Task>('dropUnpaidHire', { taskId });
 export const openDispute = (taskId: string, reason?: string) =>
   act<Task>('openDispute', { taskId, reason: reason?.trim() || null });
 export const submitReview = (taskId: string, rating: number, comment?: string) =>

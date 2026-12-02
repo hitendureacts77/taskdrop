@@ -3,6 +3,7 @@ import type { PosterOptions } from '../components/PosterOptionsStep';
 import type { HuntNeed, HuntWindow } from './hunt';
 import type { TaskMedia } from './media';
 import type { Answer, Brief, QuickQuestion, WhenKey, WritingStyle } from './taskBrief';
+import type { PriceUnit } from './priceUnit';
 
 /**
  * Everything typed and chosen on the "Post a request" steps, as one plain
@@ -47,7 +48,12 @@ export type WizardSnapshot = {
   whenKey: WhenKey | 'custom' | 'open';
   /** ISO time, only for whenKey 'custom'. */
   customDue: string | null;
+  /** The amount typed: the whole price, or the rate per hour, day or month (priceUnit). */
   budget: number | null;
+  /** How the price is counted (owner, 2 Dec 2026); a snapshot saved before this reads as 'task'. */
+  priceUnit: PriceUnit;
+  /** How many hours, days or months; null for a whole-task price or before it is typed. */
+  priceQty: number | null;
   topUpStop: number;
   split: 0 | 2 | 3 | 4 | 5 | 6;
   mode: 'bids' | 'auto';
@@ -71,6 +77,7 @@ export const RESUME_WINDOW_MS = 2 * 3600_000;
 
 const WHEN_KEYS = ['now', 'today', '2days', 'weekend', 'week', 'custom', 'open'];
 const SPLITS = [0, 2, 3, 4, 5, 6];
+const PRICE_UNITS = ['task', 'hour', 'day', 'month'];
 const DEFAULT_OPTS: PosterOptions = {
   flash: false,
   liveAnswer: false,
@@ -181,6 +188,8 @@ export function validateSnapshot(raw: unknown): WizardSnapshot | null {
     strOrNull(v.customDue) &&
     (v.customDue === null || Number.isFinite(Date.parse(v.customDue))) &&
     numOrNull(v.budget) &&
+    (v.priceUnit === undefined || PRICE_UNITS.includes(v.priceUnit as string)) &&
+    (v.priceQty === undefined || v.priceQty === null || (isNum(v.priceQty) && Number.isInteger(v.priceQty) && v.priceQty >= 1)) &&
     isNum(v.topUpStop) &&
     Number.isInteger(v.topUpStop) &&
     v.topUpStop >= 0 &&
@@ -197,6 +206,8 @@ export function validateSnapshot(raw: unknown): WizardSnapshot | null {
   return {
     ...(v as unknown as WizardSnapshot),
     placeSource: (v.placeSource as WizardSnapshot['placeSource']) ?? null,
+    priceUnit: (v.priceUnit as PriceUnit | undefined) ?? 'task',
+    priceQty: v.priceUnit === undefined || v.priceUnit === 'task' ? null : ((v.priceQty as number | null | undefined) ?? null),
     aiUsed: v.aiUsed === true,
     opts: opts!,
   };

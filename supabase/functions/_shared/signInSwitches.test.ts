@@ -36,3 +36,21 @@ test("if the switches cannot be read, nobody is locked out", async () => {
   const throwing = { rpc: () => { throw new Error("boom"); } };
   assert.equal(await signInRefusal(throwing as never, headers("android"), "phone"), null);
 });
+
+test("WhatsApp sign-in is off unless the switch says exactly true", async () => {
+  const on = dbWith({ platform: "android", signin_whatsapp: true });
+  assert.equal(await signInRefusal(on, headers("android"), "whatsapp"), null);
+  assert.match((await signInRefusal(dbWith({ platform: "android" }), headers("android"), "whatsapp")) ?? "", /WhatsApp/, "missing field");
+  assert.match((await signInRefusal(dbWith({ platform: "android", signin_whatsapp: false }), headers("android"), "whatsapp")) ?? "", /WhatsApp/);
+  assert.match((await signInRefusal(dbWith({ platform: "android", signin_whatsapp: "true" }), headers("android"), "whatsapp")) ?? "", /WhatsApp/);
+  // The WhatsApp switch does not touch the other doors.
+  assert.equal(await signInRefusal(dbWith({ platform: "android", signin_whatsapp: false }), headers("android"), "phone"), null);
+  // Maintenance still wins.
+  assert.equal(await signInRefusal(dbWith({ platform: "web", signin_whatsapp: true, maintenance: true, maintenance_message: "Back at 6" }), headers("web"), "whatsapp"), "Back at 6");
+});
+
+test("if the switches cannot be read, WhatsApp sign-in stays off (the other doors stay open)", async () => {
+  assert.match((await signInRefusal(dbWith(null, { message: "down" }), headers("android"), "whatsapp")) ?? "", /WhatsApp/);
+  const throwing = { rpc: () => { throw new Error("boom"); } };
+  assert.match((await signInRefusal(throwing as never, headers("android"), "whatsapp")) ?? "", /WhatsApp/);
+});

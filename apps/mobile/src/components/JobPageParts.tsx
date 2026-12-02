@@ -25,7 +25,7 @@ export function StatusBanner({
   icon?: IconName;
   title?: string;
   body?: React.ReactNode;
-  timer?: string;
+  timer?: React.ReactNode;
 }) {
   const t = useTheme();
   const c = t.colors;
@@ -141,7 +141,7 @@ export function ProgressList({ steps, when }: { steps: ProgressStep[]; when: (is
 }
 
 /** One fact in Job details: an icon, the fact in bold and a small line under it. */
-export function DetailRow({ icon, value, sub }: { icon: IconName; value: string; sub: string }) {
+export function DetailRow({ icon, value, sub }: { icon: IconName; value: React.ReactNode; sub: string }) {
   const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 8 }}>

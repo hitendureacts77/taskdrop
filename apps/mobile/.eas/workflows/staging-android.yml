@@ -1,7 +1,5 @@
-# PENDING, NOT LIVE (plan task 5.0a). EAS only reads apps/mobile/.eas/workflows/*.yml, so this copy does nothing here.
-# Task 5.0c moves it to .eas/workflows/ (and deletes beta-android.yml) once the staging app
-# com.taskdrop.app.staging is registered in Firebase, the Google maps key lists it, and the owner has said
-# "Build the staging APK". Until then a push would build an app whose push, maps and sign-in are not set up.
+# Live EAS Workflow (plan task 5.0c step 10, turned on 2 Dec 2026): staging Android build-or-OTA.
+# EAS only reads apps/mobile/.eas/workflows/*.yml. Replaces beta-android.yml (deleted the same day).
 #
 # Same design as beta-android.yml (docs/EAS_AUTO_DEPLOY_PLAN.md), with profile staging-apk and channel staging.
 # The fingerprint/get-build/build/update comments below were written for beta and still apply.
