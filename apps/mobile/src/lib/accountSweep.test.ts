@@ -48,10 +48,15 @@ test('the username check forgets the last answer as soon as the name changes', (
 });
 
 test('money alerts without a task open the money page; a message push opens its chat', () => {
-  const n = read('screens/NotificationsScreen.tsx');
+  // The list and a tapped push share one routing (lib/openNotification.ts, poster sweep 2 Dec).
+  const n = read('lib/openNotification.ts');
   for (const kind of ['payout_paid', 'payout_failed', 'wallet_refund']) assert.match(n, new RegExp(`'${kind}'`));
-  assert.ok(n.indexOf('WALLET_KINDS.has(n.kind)') < n.indexOf("if (!n.task_id || !userId) return;"));
-  assert.match(read('components/PushBridge.tsx'), /data\.kind === 'message' && data\.taskId[\s\S]{0,200}go\('chat', \{ taskId: data\.taskId \}\)/);
+  assert.ok(n.indexOf("if (opensMoneyPage(n)) return go('wallet');") < n.indexOf('if (!n.task_id || !userId) return;'));
+  assert.match(n, /if \(n\.kind === 'message'\) return go\('chat', \{ taskId: n\.task_id \}\);/);
+  assert.match(read('screens/NotificationsScreen.tsx'), /openNotification\(/);
+  const bridge = read('components/PushBridge.tsx');
+  assert.match(bridge, /openNotification\(/);
+  assert.match(bridge, /!opensMoneyPage\(target\)\) return go\('notifications'\)/);
 });
 
 test('ideas votes, comments and feedback send once per tap', () => {

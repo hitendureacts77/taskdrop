@@ -16,8 +16,8 @@ How it was checked:
 - **SQL tests** run against staging for the changed functions, and the Plan B e2e walk extended (`e2e/planB.spec.ts`
   g, h).
 
-Result counts: **41 paths tried · 24 OK · 16 had bugs, 18 bugs fixed in PR #763 · 8 bugs left (with reasons) ·
-2 items for other sessions.**
+Result counts: **44 paths tried · 24 OK · 19 had bugs, 21 bugs fixed in PR #763 · 8 bugs left (with reasons) ·
+2 items for other sessions.** Rows 42-44 came from the worker-side sweep's notes.
 
 ## Paths tried
 
@@ -64,15 +64,18 @@ Result counts: **41 paths tried · 24 OK · 16 had bugs, 18 bugs fixed in PR #76
 | 39 | Guest posting then sign-in | OK by code and unit tests (`guestHandoff`): only the guest's own sign-in keeps the half-made post |
 | 40 | Tapping a phone push | **Bug → fixed**: every push opened the Notifications list, never the task, and a push that opened a closed app was not routed; it now opens the same screen as the in-app list, after sign-in is restored |
 | 41 | Money pushes on a locked screen | **Bug → fixed**: the Plan B money notices (refund, release, payment held, hire expired) showed names and amounts on the lock screen, against owner decision H42; now a plain line, in both push roads |
+| 42 | Ask for changes with a note | **Bug → fixed**: `request_revision` took the note and dropped it, and the app sent none, so the worker was told "open it to see what to fix" with nothing there. The poster now writes what to change; it reaches the worker in the task's chat (migration 291) |
+| 43 | Report a problem while the work has just started | **Bug → fixed**: the poster saw "Report a problem", and the server refused it ("cancel it instead", 148); the link now shows for the poster only once the work is late or sent |
+| 44 | Poster's My Tasks row after asking for changes | **Bug → fixed**: it read "MARKED DONE · REVIEW THE PROOF"; it now reads "CHANGES ASKED · Waiting for the worker to send it again" |
 
 ## Fixed in PR #763
 
-Migration `290_poster_sweep_notices` (notices only; no money moves differently), its SQL test
+Migrations `290_poster_sweep_notices` (notices only; no money moves differently) and `291_revision_note_to_chat`, its SQL test
 `supabase/tests/poster_notices.test.sql`, and app/function changes: `EscrowScreen.tsx` + `lib/payStep.ts`
 (`payOutcome`), `OrdersScreen.tsx`, `MoneyScreen.tsx` rows + `lib/moneyText.ts` (`ledgerSide`), `PushBridge.tsx` +
 `lib/push.ts` + new `lib/openNotification.ts` (shared with `NotificationsScreen.tsx`), `inngest/jobs.ts`
 (`PLAIN_PUSH`), `money/index.ts` (one alert per wrong amount). Rows 2, 8, 9, 10, 11, 12, 14, 15, 16, 22, 23, 24, 29,
-30, 40, 41 above.
+30, 40, 41, 42, 43, 44 above (`ActiveScreen.tsx`, `lib/taskRows.ts` for 42-44).
 
 ## Bugs left, and why
 
