@@ -18,11 +18,78 @@ export const WA_TTL_MIN = 10;
 /** How long after the message a new number may finish making its account (the birth-date step). */
 export const WA_FINISH_MIN = 15;
 
-/** The two replies the webhook sends. The first one's last line warns someone a scammer talked into sending a code. */
-export const WA_SIGNED_IN_REPLY =
-  "You're signed in to TaskDrop. Go back to the app.\n\nDidn't try to sign in? Don't send TaskDrop codes for anyone else.";
+/**
+ * The webhook's replies. Nobody is signed in by the first message alone: TaskDrop answers with confirmText and two
+ * buttons, and only "Yes, it's me" finishes the sign-in. That step is what stops the "send this code for me" scam
+ * (someone starts a sign-in on their own phone and talks the owner of a number into sending their code).
+ */
+export const WA_SIGNED_IN_REPLY = "You're signed in to TaskDrop. Go back to the app.";
 export const WA_EXPIRED_REPLY =
   "That sign-in code has expired. Go back to TaskDrop and tap Continue with WhatsApp again.";
+export const WA_BLOCKED_REPLY =
+  "Blocked. Nobody was signed in.\n\nIf someone asked you to send that code, they were trying to get into your TaskDrop account. Never send TaskDrop codes for anyone else.";
+/** A second, different number sent a code another number had already sent: nobody gets in. */
+export const WA_CLASH_REPLY =
+  "That code was already sent from another WhatsApp number, so it has been blocked and nobody was signed in. Go back to TaskDrop and start again.";
+/** A second, different number sent a code another number had already finished with. */
+export const WA_CLASH_USED_REPLY =
+  "That code was already used from another WhatsApp number. If TaskDrop now shows an account that isn't yours, sign out and start again.";
+
+/** The two buttons under confirmText. Ids carry the ref; titles are at most 20 characters (Cloud API limit). */
+export const WA_YES_TITLE = "Yes, it's me";
+export const WA_NO_TITLE = "No, block it";
+
+/** The confirmation question sent back to the number that sent the code. */
+export function confirmText(device: string, startedAt: Date): string {
+  const time = startedAt.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" });
+  return `Someone is signing in to TaskDrop with this WhatsApp number on ${device || "a new device"}, started at ${time}.\n\n` +
+    "Is this you, on your own phone or computer, right now?\n\n" +
+    "TaskDrop will never ask you to send a code or tap Yes for someone else. If anyone asked you to, tap No.";
+}
+
+/** "yes:REF" / "no:REF" for the two buttons. */
+export function buttonId(answer: "yes" | "no", ref: string): string {
+  return `${answer}:${ref}`;
+}
+
+/** A button id back from WhatsApp, or null when it is not one of ours. */
+export function parseButtonId(id: unknown): { answer: "yes" | "no"; ref: string } | null {
+  const m = /^(yes|no):([A-Za-z0-9]{8})$/.exec(String(id ?? ""));
+  if (!m) return null;
+  const ref = cleanRef(m[2]);
+  return ref ? { answer: m[1] as "yes" | "no", ref } : null;
+}
+
+/**
+ * A short, plain name for the device that started a sign-in, from its User-Agent ("Chrome on Windows", "the TaskDrop
+ * app on Android"). Shown in the confirmation so the person can tell their own sign-in from someone else's. The
+ * starter controls this header, so it is a hint, never a check; the Yes tap is the check.
+ */
+export function deviceLabel(userAgent: unknown): string {
+  const ua = String(userAgent ?? "").slice(0, 400);
+  if (!ua) return "a new device";
+  const os = /Android/i.test(ua) ? "Android"
+    : /iPhone|iPad|iPod|iOS/i.test(ua) ? "iPhone"
+    : /Windows/i.test(ua) ? "Windows"
+    : /CrOS/i.test(ua) ? "ChromeOS"
+    : /Mac OS X|Macintosh/i.test(ua) ? "Mac"
+    : /Linux/i.test(ua) ? "Linux"
+    : "";
+  if (!/Mozilla\//i.test(ua)) {
+    // React Native's fetch: okhttp on Android, CFNetwork/Darwin on iPhone.
+    if (/okhttp|Dalvik/i.test(ua)) return "the TaskDrop app on Android";
+    if (/CFNetwork|Darwin/i.test(ua)) return "the TaskDrop app on iPhone";
+    return "a new device";
+  }
+  const browser = /Edg\//.test(ua) ? "Edge"
+    : /OPR\/|Opera/.test(ua) ? "Opera"
+    : /SamsungBrowser/.test(ua) ? "Samsung Internet"
+    : /Firefox\/|FxiOS/.test(ua) ? "Firefox"
+    : /Chrome\/|CriOS/.test(ua) ? "Chrome"
+    : /Safari\//.test(ua) ? "Safari"
+    : "a browser";
+  return os ? `${browser} on ${os}` : browser;
+}
 
 const enc = new TextEncoder();
 
@@ -134,6 +201,28 @@ export function textMessages(payload: unknown): WaText[] {
         const body = obj(m.text).body;
         if (m.type === "text" && typeof m.id === "string" && typeof m.from === "string" && typeof body === "string") {
           out.push({ id: m.id, from: m.from, body });
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/** Every reply-button tap in a WhatsApp Cloud API webhook body (messages[] of type "interactive" / "button_reply"). */
+export function buttonReplies(payload: unknown): WaButton[] {
+  const out: WaButton[] = [];
+  const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+  const obj = (v: unknown): Record<string, unknown> =>
+    v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  for (const entry of list(obj(payload).entry)) {
+    for (const change of list(obj(entry).changes)) {
+      for (const msg of list(obj(obj(change).value).messages)) {
+        const m = obj(msg);
+        const inter = obj(m.interactive);
+        const buttonId = obj(inter.button_reply).id;
+        if (m.type === "interactive" && inter.type === "button_reply" && typeof m.id === "string" &&
+          typeof m.from === "string" && typeof buttonId === "string") {
+          out.push({ id: m.id, from: m.from, buttonId });
         }
       }
     }

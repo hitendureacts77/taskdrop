@@ -15,6 +15,7 @@ import {
   makeSecret,
   safeEqual as waSafeEqual,
   sha256Hex,
+  deviceLabel,
   signInText,
   waLink,
 } from "../_shared/whatsapp.ts";
@@ -298,10 +299,12 @@ async function whatsappAction(
     const secret = makeSecret();
     const secretHash = await sha256Hex(secret);
     const expiresAt = new Date(Date.now() + WA_TTL_MIN * 60_000).toISOString();
+    // Named in the "Is this you?" question the webhook sends (migration 283). A hint for the person, never a check.
+    const device = deviceLabel(req.headers.get("user-agent")).slice(0, 60);
     // A ref is about 40 bits, so a clash is rare; the unique index catches it and a new ref is drawn.
     for (let attempt = 0; attempt < 3; attempt++) {
       const ref = makeRef();
-      const { error } = await admin.from("whatsapp_signins").insert({ ref, secret_hash: secretHash, ip, expires_at: expiresAt });
+      const { error } = await admin.from("whatsapp_signins").insert({ ref, secret_hash: secretHash, ip, expires_at: expiresAt, device });
       if (!error) {
         const text = signInText(ref);
         return json({ ref, secret, text, waLink: waLink(number, text), expiresAt });
@@ -328,12 +331,19 @@ async function whatsappAction(
 
   const now = Date.now();
   if (row.status === "used") return json({ error: WA_START_AGAIN }, 409);
-  if (row.status === "waiting") {
+  // Blocked: the number's owner tapped "No, block it", or two different numbers sent this code (migration 283).
+  // Answered like an expired sign-in, so the app goes back to the start.
+  if (row.status === "refused") {
+    return action === "wa_status" ? json({ status: "expired" }) : json({ error: WA_START_AGAIN }, 409);
+  }
+  // "confirming": the message arrived and the sender has been asked "Is this you?". Nobody is signed in until they
+  // tap Yes, so the app keeps waiting (the answer the app already knows).
+  if (row.status === "waiting" || row.status === "confirming") {
     if (action === "wa_finish") return json({ error: WA_START_AGAIN }, 409);
     return json({ status: new Date(row.expires_at).getTime() > now ? "waiting" : "expired" });
   }
 
-  // Verified by the webhook: the number is WhatsApp's, never the caller's. It has 15 minutes to be used.
+  // Verified: WhatsApp sent the number (never the caller) and its owner tapped "Yes, it's me". 15 minutes to be used.
   const phone = String(row.phone ?? "");
   const verifiedAt = row.verified_at ? new Date(row.verified_at).getTime() : 0;
   if (row.status !== "verified" || !/^[0-9]{10}$/.test(phone) || now - verifiedAt > WA_FINISH_MIN * 60_000) {

@@ -81,9 +81,18 @@ begin
      and has_table_privilege('service_role', 'public.whatsapp_signins', 'update'),
     'FAIL: the service role cannot use whatsapp_signins';
 
-  -- Only the three states.
+  -- Only the five states (283 added confirming and refused).
   v_err := pg_temp.try($q$update public.whatsapp_signins set status = 'done' where ref = 'TESTREF2'$q$);
-  assert v_err is not null, 'FAIL: a status outside waiting/verified/used was accepted';
+  assert v_err is not null, 'FAIL: a status outside waiting/confirming/verified/used/refused was accepted';
+  update public.whatsapp_signins set status = 'confirming', phone = '9876543210' where ref = 'TESTREF2';
+  update public.whatsapp_signins set status = 'refused' where ref = 'TESTREF2';
+  update public.whatsapp_signins set status = 'waiting', phone = null where ref = 'TESTREF2';
+
+  -- 283: the device name is short, and a tap id can be stored.
+  v_err := pg_temp.try(format($q$update public.whatsapp_signins set device = %L where ref = 'TESTREF2'$q$, repeat('x', 61)));
+  assert v_err is not null, 'FAIL: a device name over 60 characters was accepted';
+  update public.whatsapp_signins set device = 'Chrome on Windows', confirm_message_id = 'wamid.T' where ref = 'TESTREF2';
+  update public.whatsapp_signins set device = null, confirm_message_id = null where ref = 'TESTREF2';
 end;
 $$;
 
