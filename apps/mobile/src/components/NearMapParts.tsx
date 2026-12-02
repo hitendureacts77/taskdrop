@@ -14,6 +14,7 @@ import { Icon } from './Icon';
 import { rupees } from './kit';
 import { Pressy, tx } from './primitives';
 import { wholeText } from '../lib/rupeeInput';
+import { unitLine } from '../lib/priceUnit';
 import { PromotedPill } from './PromotedPill';
 
 /**
@@ -193,7 +194,7 @@ export function JobRow({ job: j, on, onPress }: { job: MapJob; on: boolean; onPr
       {/* The Earn list keeps the Earn blue for every job, remote ones too (owner rule: never the Hire jade here). */}
       {now ? (
         <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: t.colors.onNow, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="bolt" size={20} color={t.colors.nowDeep} />
+          <Icon name="siren" size={22} color={t.colors.nowDeep} />
         </View>
       ) : (
         <IconTile name={j.remote ? 'home' : taskIcon(j)} tone="jobs" />
@@ -208,6 +209,7 @@ export function JobRow({ job: j, on, onPress }: { job: MapJob; on: boolean; onPr
       </View>
       <View style={{ alignItems: 'flex-end', gap: 3 }}>
         <RNText style={tx('800', 15, now ? t.colors.onNow : t.colors.ink, { fontVariant: ['tabular-nums'] })}>{price}</RNText>
+        {unitLine(j) ? <RNText style={tx('600', 11, now ? t.colors.onNowSoft : t.colors.muted, { fontVariant: ['tabular-nums'] })} numberOfLines={1}>{unitLine(j)}</RNText> : null}
         {now ? <NowBadge /> : j.fresh ? <JustPosted tone="jobs" /> : <TopUpBadge pct={j.topup_pct} compact />}
       </View>
     </Pressable>
@@ -259,7 +261,7 @@ export function HelperRow({ worker: w, now, on, onPress, promoted = false }: { w
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
-      accessibilityLabel={`${promoted ? 'Promoted. ' : ''}${o.what}${o.price ? `, from ${o.price}` : ''}${live ? ', active now' : ''}, ${areaName(w.loc_label)} area`}
+      accessibilityLabel={`${promoted ? 'Promoted. ' : ''}${o.what}${o.price ? `, from ${o.price}` : o.listed ? ', ask for a price' : ''}${live ? ', active now' : ''}, ${areaName(w.loc_label)} area`}
       style={({ pressed }) => ({
         height: ROW_H,
         flexDirection: 'row',
@@ -274,17 +276,18 @@ export function HelperRow({ worker: w, now, on, onPress, promoted = false }: { w
     >
       <IconTile name={o.icon} tone="people" />
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-        <RNText style={tx('700', 13.5, t.colors.ink)} numberOfLines={1}>
+        {/* The service leads; its price, when set, is a quiet second line (owner, 1 Dec 2026). */}
+        <RNText style={tx('800', 14.5, t.colors.ink)} numberOfLines={1}>
           {o.what}
           {o.more > 0 ? <RNText style={tx('600', 11.5, t.colors.muted)}>{`  +${o.more} more`}</RNText> : null}
         </RNText>
         <RNText style={tx('600', 11.5, t.colors.muted)} numberOfLines={1}>
+          {o.price ? `from ${o.price} · ` : o.listed ? 'Ask for a price · ' : 'Skills only · '}
           {areaName(w.loc_label)} · {farText(w.km)}
         </RNText>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 3 }}>
         {promoted ? <PromotedPill side="hire" /> : null}
-        <RNText style={tx('800', 14, o.price ? t.colors.ink : t.colors.muted, { fontVariant: ['tabular-nums'] })}>{o.price ? `from ${o.price}` : 'Skill only'}</RNText>
         {live ? <RNText style={tx('800', 10, t.colors.online)}>● Active</RNText> : null}
       </View>
     </Pressable>
@@ -375,6 +378,7 @@ export function JobCard({
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <RNText style={tx('800', big ? 26 : 24, t.colors.ink, { fontVariant: ['tabular-nums'], letterSpacing: -0.5 })}>{price}</RNText>
+        {unitLine(j) ? <RNText style={tx('600', 12, t.colors.muted, { fontVariant: ['tabular-nums'] })} numberOfLines={1}>{unitLine(j)}</RNText> : null}
         <TopUpBadge pct={j.topup_pct} compact />
         {j.fresh ? <JustPosted tone="jobs" /> : null}
       </View>
@@ -427,7 +431,10 @@ export function HeroCard({
   openLabel = 'View job',
   summary,
   compact = false,
+  wordy = false,
 }: {
+  /** The value is words (Hire: the nearest helper's service), not a number: smaller, up to two lines. */
+  wordy?: boolean;
   tone: MapTone;
   label: string;
   value: string;
@@ -451,9 +458,15 @@ export function HeroCard({
           <RNText style={tx('800', compact ? 10.5 : 11.5, c.ink, { letterSpacing: 0.6 })} numberOfLines={1}>
             {label}
           </RNText>
-          <RNText style={tx('800', compact ? 28 : 34, t.colors.ink, { letterSpacing: compact ? -0.8 : -1, lineHeight: compact ? 34 : 40, fontVariant: ['tabular-nums'] })} numberOfLines={1}>
-            {value}
-          </RNText>
+          {wordy ? (
+            <RNText style={tx('800', compact ? 21 : 24, t.colors.ink, { letterSpacing: -0.5, lineHeight: compact ? 26 : 30 })} numberOfLines={2}>
+              {value}
+            </RNText>
+          ) : (
+            <RNText style={tx('800', compact ? 28 : 34, t.colors.ink, { letterSpacing: compact ? -0.8 : -1, lineHeight: compact ? 34 : 40, fontVariant: ['tabular-nums'] })} numberOfLines={1}>
+              {value}
+            </RNText>
+          )}
           <RNText style={tx('700', compact ? 12.5 : 13.5, t.colors.ink)} numberOfLines={1}>
             {title}
           </RNText>

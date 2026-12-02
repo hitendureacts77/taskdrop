@@ -35,9 +35,9 @@ export const KEEP_ALIVE: ScreenName[] = ['home', 'explore', 'myTasks', 'wallet',
 // Feeds and lists: as wide as the window allows, up to FEED_MAX. workerSetup is here for its FormPage card (720) + aside (320).
 const WIDE: ScreenName[] = ['home', 'explore', 'myTasks', 'orders', 'saved', 'wallet', 'spending', 'inbox', 'taskManage', 'help', 'notifications', 'workerSetup'];
 // Forms on FormPage (card 720 + aside 320): the same wide column. Kept apart from WIDE so each form package lists its own.
-const WIDE_FORMS: ScreenName[] = ['listing', 'confirm', 'escrow', 'aiPost', 'postDetails', 'create'];
+const WIDE_FORMS: ScreenName[] = ['listing', 'confirm', 'escrow', 'invites', 'aiPost', 'postDetails', 'create'];
 // One list or one page of text: up to READ_MAX.
-const READ: ScreenName[] = ['search', 'chat', 'copyright', 'terms', 'privacy', 'support', 'ideas', 'ideaDetail'];
+const READ: ScreenName[] = ['search', 'chat', 'copyright', 'terms', 'privacy', 'support', 'ideas', 'ideaDetail', 'helpArticle'];
 // Screens that fill everything beside the menu: a full map has no reading column.
 const FULL: ScreenName[] = ['nearMap', 'explore'];
 // Two-pane pages (components/TwoPane.tsx): the feed width when both panes fit,
@@ -109,7 +109,7 @@ export function ScreenHost() {
             <View key={name} style={{ flex: 1, display: name === screen ? 'flex' : 'none' }}>
               {/* Desktop: only the tab in front may put its title in the page header. */}
               <DesktopPageScope active={name === screen}>
-                <ScreenScope params={k.params} focus={k.focus}>
+                <ScreenScope params={k.params} focus={k.focus} active={name === screen}>
                   <Tab />
                 </ScreenScope>
               </DesktopPageScope>

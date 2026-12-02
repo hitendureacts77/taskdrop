@@ -3,10 +3,10 @@ import {
   rows, rpcOp, str, strOrNull, strings, take, toOpError, USERNAME_REQUIRED_MESSAGE, uuid, uuidOrNull, uuids,
 } from "./core.ts";
 import { assertOwnImage, isMediaRef } from "./media.ts";
-import { assertChatOpen } from "./chat.ts";
+import { assertChatOpen, insertChatMessage } from "./chat.ts";
 import { catalogArgs, catalogCall, catalogContactRefusal, catalogKind, catalogRefusal, planBOn, readFees } from "./reads.ts";
 import { roughPlace } from "../_shared/place.ts";
-import { MEDIA, OFFER_LIMITS, PRICE_LIMITS, PROFILE_LIMITS, PROOF_LIMITS, TOP_UP_PCTS } from "../_shared/rules.ts";
+import { MEDIA, OFFER_LIMITS, PRICE_LIMITS, PROFILE_LIMITS, PROOF_LIMITS, TOP_UP_PCTS, priceUnitProblem } from "../_shared/rules.ts";
 import { contactIssueMessage, findContactIssue, maskContacts, nameCarriesContact, profileIssueMessage } from "../_shared/contacts.ts";
 import { PROFILE_OWNER_SELECT } from "./columns.ts";
 
@@ -200,6 +200,30 @@ async function keepAddress(ctx: Ctx, taskId: unknown, address: string | null): P
 }
 
 const taskOnly = (a: Args) => ({ p_task_id: uuid(a, "taskId") });
+
+/** 292: the offers a poster invites, each with the price they saw (B53). At most 10 here; the database caps it lower. */
+function invitePicks(a: Args): { p_bid_ids: string[]; p_prices: number[] } {
+  const v = a.invites;
+  if (!Array.isArray(v) || v.length === 0 || v.length > 10) throw bad("invites");
+  const ids: string[] = [];
+  const prices: number[] = [];
+  for (const x of v) {
+    if (!x || typeof x !== "object" || Array.isArray(x)) throw bad("invites");
+    ids.push(uuid(x as Args, "bidId"));
+    prices.push(int(x as Args, "priceMinor", 1, MONEY_MAX));
+  }
+  return { p_bid_ids: ids, p_prices: prices };
+}
+
+/**
+ * Photos on a help request message (migration 280): up to 3 "media:<id>" refs or storage paths, absent = none.
+ * Only the shape is checked here; the database accepts only the caller's own finished photos.
+ */
+const supportPhotos = (a: Args): string[] => {
+  const v = strings(a, "attachments", 3, 300);
+  if (v.some((s) => s.trim() === "")) throw bad("attachments");
+  return [...new Set(v)];
+};
 /**
  * A video must say how long it is, and 60 seconds is the most (S1-12, S4-21). A picture carries no length.
  * Returns the length to store: whole seconds for a video, null for a picture.
@@ -299,6 +323,11 @@ export const WRITE_OPS: Record<string, Op> = {
     void ctx.catalogEmbeddings?.().catch(() => {});
     return out;
   },
+  /** Hide (or show again) a skill learned from finished jobs, on the caller's own profile (migration 293). */
+  hideLearnedSkill: rpcOp("set_learned_skill_hidden", (a) => ({
+    p_category_key: str(a, "categoryKey", 80),
+    p_hidden: bool(a, "hidden", true),
+  })),
   // ---- the task lifecycle, where money moves (all decided in SQL) ----
   // The price the poster saw (B53, migration 167): the database refuses when the offer no longer
   // says that. Old app builds send no price and keep the two-argument call.
@@ -317,6 +346,12 @@ export const WRITE_OPS: Record<string, Op> = {
     }
     return take(await ctx.db.rpc("lock_bid", args), offerChangedRefusal);
   },
+  dropUnpaidHire: rpcOp("plan_b_drop_unpaid_hire", taskOnly),
+  // 292: pay once, invite several, the first to accept gets the task.
+  inviteHelpers: rpcOp("plan_b_invite", (a) => ({ ...taskOnly(a), ...invitePicks(a) })),
+  cancelInvite: rpcOp("plan_b_cancel_invite", (a) => ({ ...taskOnly(a), p_worker: uuidOrNull(a, "workerId") })),
+  acceptInvite: rpcOp("plan_b_accept_invite", taskOnly),
+  declineInvite: rpcOp("plan_b_decline_invite", taskOnly),
   payTaskFromWallet: rpcOp("pay_task_from_wallet", taskOnly),
   startTask: rpcOp("start_task", taskOnly),
   markWorkDone: rpcOp("mark_work_done", taskOnly),
@@ -458,10 +493,18 @@ export const WRITE_OPS: Record<string, Op> = {
       kind: oneOf(a, "kind", ["request", "service"], "request"),
       // Only the top-up bar's own steps; benchmark_minor already includes it.
       topup_pct: topUpPct(a),
+      // Priced per hour, day or month (owner, 2 Dec 2026): benchmark_minor stays the total, checked below.
+      // Old builds send no unit: a whole-task price, as before.
+      price_unit: a.priceUnit == null ? "task" : String(a.priceUnit),
+      price_qty: a.priceQty == null ? null : (a.priceQty as number),
       // The options the poster switched on (migration 134). The database sets the
       // time windows itself and refuses any combination it does not accept.
       ...posterOptions(ctx, a),
     };
+    // The unit is one of the four, the count is in range, and the total is exactly the rate times the count.
+    const unitProblem = priceUnitProblem({ unit: row.price_unit, qty: row.price_qty, rateMinor: a.priceRateMinor, totalMinor: row.benchmark_minor });
+    if (unitProblem) throw new OpError(unitProblem, "BAD_ARGS");
+    if (row.price_unit !== "task" && row.kind !== "request") throw new OpError("Only a request can be priced per hour, day or month", "BAD_ARGS");
     // Crew: one row per helper, the budget split evenly between them.
     const crewSize = a.crewSize == null ? 1 : int(a, "crewSize", 1, 10);
     const each = Math.floor(row.benchmark_minor / crewSize);
@@ -511,7 +554,9 @@ export const WRITE_OPS: Record<string, Op> = {
         .update({
           title: str(a, "title", 300),
           description: description(a),
-          benchmark_minor: priceMinor(a, "priceMinor", PRICE_LIMITS.MIN_MINOR, PRICE_LIMITS.MAX_MINOR),
+          // A service's price is optional (owner, 1 Dec 2026): 0 is "no price, ask me for a quote" (the tasks
+          // check allows it for services, migration 148); any other price is at least the smallest amount.
+          benchmark_minor: a.priceMinor === 0 ? 0 : priceMinor(a, "priceMinor", PRICE_LIMITS.MIN_MINOR, PRICE_LIMITS.MAX_MINOR),
           time_limit_minutes: int(a, "deliveryDays", 0, 3650) * 1440,
           category: strOrNull(a, "category", 100),
           loc_label: place.label,
@@ -604,18 +649,22 @@ export const WRITE_OPS: Record<string, Op> = {
   },
 
   sendMessage: async (ctx, a) => {
-    const { db, userId } = ctx;
+    const { db } = ctx;
     const body = str(a, "body", 10000);
+    // The phone's own id for this message (migration 278): a retry carries the same one and is saved once.
+    const clientId = uuidOrNull(a, "clientId");
     // A chat photo kept in ImageKit is "::media::media:<id>", and must be the sender's own.
     if (body.startsWith("::media::media:")) await assertOwnImage(ctx, body.slice("::media::".length), ["chat"]);
     // Any other chat photo is a plain storage path, and must be in the sender's own folder (B59).
     else if (body.startsWith("::media::")) assertOwnFolder(ctx, body.slice("::media::".length), "body");
     // 1.19 row B (migration 215): only while the task is locked to the two of them, and for 48 hours after it
-    // is completed. CHAT_CLOSED says why; the insert policy refuses it as well.
+    // is completed. The insert policy refuses a send outside that, and insertChatMessage reads why (CHAT_CLOSED)
+    // only then, so a plain send is one round trip (F6).
     const taskId = uuid(a, "taskId");
-    await assertChatOpen(ctx, taskId);
     // Until the work starts, contact details stay inside TaskDrop. The task is only looked up when the text needs it.
     if (!body.startsWith("::media::") && findContactIssue(body)) {
+      // A closed chat says so first, as it always did.
+      await assertChatOpen(ctx, taskId);
       const t = rows(await db.from("tasks").select("status").eq("id", taskId))[0] as { status?: string } | undefined;
       if (!t?.status || !CONTACTS_OPEN.includes(t.status)) {
         throw new OpError(
@@ -624,13 +673,7 @@ export const WRITE_OPS: Record<string, Op> = {
         );
       }
     }
-    return take(
-      await db
-        .from("messages")
-        .insert({ task_id: taskId, sender_id: userId, body })
-        .select()
-        .single(),
-    );
+    return await insertChatMessage(ctx, taskId, body, clientId);
   },
 
   /** The crew's shared chat. Row level security admits only the poster and the people hired. */
@@ -960,12 +1003,26 @@ export const WRITE_OPS: Record<string, Op> = {
   askTaskQuestion: rpcOp("task_question_ask", (a) => ({ p_task: uuid(a, "taskId"), p_body: str(a, "body", 300, 3) })),
   answerTaskQuestion: rpcOp("task_question_answer", (a) => ({ p_question: uuid(a, "questionId"), p_answer: str(a, "answer", 500) })),
 
+  // Help requests. taskId and attachments (migration 280) are optional, so older apps send what they always did; the
+  // database checks the task is the caller's (poster or hired worker) and the photos are the caller's own.
   openTicket: rpcOp("open_support_ticket", (a) => ({
     p_category: oneOf(a, "category", ["payment", "task", "account", "safety", "bug", "other"]),
     p_body: str(a, "body", 5000),
     p_page: strOrNull(a, "page", 200),
+    p_task_id: uuidOrNull(a, "taskId"),
+    p_attachments: supportPhotos(a),
   })),
-  replyTicket: rpcOp("reply_support_ticket", (a) => ({ p_ticket_id: uuid(a, "ticketId"), p_body: str(a, "body", 5000) })),
+  replyTicket: rpcOp("reply_support_ticket", (a) => ({
+    p_ticket_id: uuid(a, "ticketId"),
+    p_body: str(a, "body", 5000),
+    p_attachments: supportPhotos(a),
+  })),
   resolveTicket: rpcOp("resolve_support_ticket", (a) => ({ p_ticket_id: uuid(a, "ticketId") })),
+  reopenTicket: rpcOp("reopen_support_ticket", (a) => ({ p_ticket: uuid(a, "ticketId") })),
+  rateTicket: rpcOp("rate_support_ticket", (a) => ({
+    p_ticket: uuid(a, "ticketId"),
+    p_rating: int(a, "rating", 1, 5),
+    p_note: strOrNull(a, "note", 500),
+  })),
   applyReferralCode: rpcOp("apply_referral_code", (a) => ({ p_code: str(a, "code", 40) })),
 };

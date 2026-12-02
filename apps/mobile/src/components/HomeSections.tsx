@@ -13,6 +13,7 @@ import {
   getProfile,
   listMyTasks,
   listOpenTasks,
+  listWithPosters,
   myStats,
   updateProfile,
   type MyStats,
@@ -326,7 +327,6 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
               <Icon name="chevronRight" size={15} color={t.colors.onBtn} strokeWidth={2.4} />
             </View>
           </Pressable>
-          {/* Pick a day first (A6): the composer opens with that day already chosen. */}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 12 }}>
             {/* The Emergency control (docs/design/now-button): a small red pill, first in the row. Opens the Emergency sheet. */}
             <Pressable
@@ -348,27 +348,9 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
                 transform: [{ scale: pressed ? 0.96 : 1 }],
               })}
             >
-              <Icon name="bolt" size={13} color={t.colors.onNow} />
+              <Icon name="siren" size={14} color={t.colors.onNow} />
               <RNText style={tx('800', 12.5, t.colors.onNow)}>Emergency</RNText>
             </Pressable>
-            {DAY_CHIPS.map((d) => (
-              <Pressable
-                key={d.key}
-                onPress={() => go('aiPost', { when: d.key })}
-                accessibilityRole="button"
-                accessibilityLabel={`New task for ${d.label.toLowerCase()}`}
-                style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
-                  height: 32,
-                  borderRadius: 999,
-                  justifyContent: 'center',
-                  backgroundColor: hovered ? onHero.chipHover : onHero.chip,
-                  paddingHorizontal: 10,
-                  transform: [{ scale: pressed ? 0.96 : 1 }],
-                })}
-              >
-                <RNText style={tx('700', 12.5, onHero.text)}>{d.label}</RNText>
-              </Pressable>
-            ))}
           </View>
           {/* Decision 3: "Why hiring here is safer" is one line; the same words open in a sheet. */}
           <TrustLine worker={false} onPress={() => setSafeOpen(true)} />
@@ -745,8 +727,8 @@ function EarnTop() {
 
   const load = useCallback(async () => {
     if (!userId && !guest) return;
-    // Remote work does not depend on the profile, so it is asked for beside it.
-    const remoteAsked = remoteTasks(8).catch((): Task[] => []);
+    // Remote work does not depend on the profile, so it is asked for beside it, posters attached (J2).
+    const remoteAsked = listWithPosters('remoteTasks', { limit: 8 }, () => remoteTasks(8)).catch((): Task[] => []);
     // A guest has no stats or profile of their own; their saves sit on the phone.
     const [s, p, ids] = userId
       ? await Promise.all([
@@ -777,10 +759,8 @@ function EarnTop() {
     setPlaceKnown(true);
     // The skills and urgent lists depend on the area, so they are read below, once the area is known.
     setListTick((n) => n + 1);
-    const rem = await remoteAsked;
-    // A task no longer visible drops out.
-    const withPosters = new Map((await attachPosters(rem)).map((x) => [x.id, x]));
-    setRemote(rem.flatMap((x) => withPosters.get(x.id) ?? []));
+    // Posters came in the same answer; a task no longer visible has dropped out.
+    setRemote((await remoteAsked) as TaskWithPoster[]);
   }, [userId, guest]);
 
   useHomeLoad(load);
@@ -798,19 +778,26 @@ function EarnTop() {
     // No area yet (B156 / W2-20): only remote jobs, so more are asked for and the in-person ones dropped.
     // A guest with no area sees the newest open jobs from the city (the guest read of D15), in person or remote.
     const guestOpen = guest && !reach;
+    // Each list comes with its posters in the same answer, and the two travel together (J2); a task no longer
+    // visible drops out. A guest's newest open jobs keep the old two reads.
+    const recLimit = reach ? 8 : 30;
+    const urgLimit = reach ? 6 : 30;
     void Promise.all([
-      guestOpen ? listOpenTasks(8, 'request').catch((): Task[] => []) : recommendedTasks(mySkills, reach ? 8 : 30, reach).catch((): Task[] => []),
-      urgentTasks(reach ? 6 : 30, reach).catch((): Task[] => []),
+      guestOpen
+        ? listOpenTasks(8, 'request').then((rows) => attachPosters(rows)).catch((): TaskWithPoster[] => [])
+        : listWithPosters('recommendedTasks', reach ? { skills: mySkills, limit: recLimit, near: reach } : { skills: mySkills, limit: recLimit }, () =>
+            recommendedTasks(mySkills, recLimit, reach),
+          ).catch((): TaskWithPoster[] => []),
+      listWithPosters('urgentTasks', reach ? { limit: urgLimit, near: reach } : { limit: urgLimit }, () => urgentTasks(urgLimit, reach)).catch(
+        (): TaskWithPoster[] => [],
+      ),
     ])
-      .then(async ([r0, urg0]) => {
+      .then(([r0, urg0]) => {
         const r = guestOpen ? r0 : inReachWithoutArea(r0, reach !== null, 8);
         const urg = inReachWithoutArea(urg0, reach !== null, 6);
-        // One poster lookup for both lists, each keeping its own order (a task no longer visible drops out).
-        const withPosters = new Map((await attachPosters([...r, ...urg])).map((x) => [x.id, x]));
-        const posted = (list: Task[]) => list.flatMap((x) => withPosters.get(x.id) ?? []);
         if (!alive) return;
-        setRecs(posted(r));
-        setUrgent(posted(urg));
+        setRecs(r);
+        setUrgent(urg);
       })
       .catch(() => {
         if (!alive) return;
@@ -1338,13 +1325,6 @@ function HowButton({ onPress, size = 32 }: { onPress: () => void; size?: number 
     </Pressy>
   );
 }
-
-/** The day chips under the ask box; the keys are the composer's own When choices ("Right now" stays in the composer). */
-const DAY_CHIPS: { key: string; label: string }[] = [
-  { key: 'today', label: 'Today' },
-  { key: '2days', label: 'In 2 days' },
-  { key: 'week', label: 'This week' },
-];
 
 /**
  * "Only on TaskDrop" (plan D22, H1): what other apps do not do, as big icons. Every one of them already exists.

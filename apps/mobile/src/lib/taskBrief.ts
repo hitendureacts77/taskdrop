@@ -1409,7 +1409,7 @@ function writePost(prompt: string, answers: Answer[], style: WritingStyle): Brie
   const facts = picked.map((a) => `${factLabel(a.question)}: ${a.answer}`);
   const context: string[] = [];
   if (urgent) context.push('Needed urgently — please quote only if you can start soon');
-  if (regular) context.push('This is a regular job — quote your price per visit');
+  if (regular) context.push('This is a regular job, not a one-off');
   const trust = careBullets(topic.care);
 
   let bullets: string[];

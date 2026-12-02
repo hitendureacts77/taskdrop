@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bubbleRect, helperPinRects, overlaps, planLabels, planSpread, stackRects, tagRect, taskPinRects, youRect } from './mapLabels.ts';
+import { bubbleRect, compactWords, helperPinRects, overlaps, planLabels, planSpread, stackRects, tagRect, taskPinRects, youRect } from './mapLabels.ts';
 
 test('rectangles overlap only when they share area', () => {
   assert.equal(overlaps({ x: 0, y: 0, w: 10, h: 10 }, { x: 5, y: 5, w: 10, h: 10 }), true);
@@ -88,11 +88,11 @@ test('spread pins: far apart keep every tag; a tag never covers another pin\'s b
   assert.equal(planSpread([{ id: 'a', ...a, rank: 9 }, { id: 'b', ...b, rank: 1 }]).has('a'), true);
 });
 
-test('spread pins: a pin with no tag has nothing to step back; helpers drop the service text', () => {
+test('spread pins: a pin with no tag has nothing to step back; helpers shorten the service text', () => {
   const none = taskPinRects(200, 300, '₹500', null, null, false);
   assert.equal(none.full, none.compact);
-  const h1 = helperPinRects(200, 300, 'AC repair', '₹399');
-  const h2 = helperPinRects(300, 300, 'Wedding photography', '₹4,999');
+  const h1 = helperPinRects(200, 300, 'AC repair');
+  const h2 = helperPinRects(300, 300, 'Wedding photography');
   assert.ok(overlaps(h1.full, h2.full));
   const out = planSpread([{ id: 'live', ...h1, rank: 2 }, { id: 'other', ...h2, rank: 1 }]);
   assert.deepEqual([...out], ['other']);
@@ -132,4 +132,12 @@ test('task 1.21 row A: every price bubble makes room for its service icon; a bar
   const withIcon = bubbleRect(0, 0, '₹500');
   const bare = bubbleRect(0, 0, '₹500', false);
   assert.equal(withIcon.w - bare.w, 18);
+});
+
+// Owner, 1 Dec 2026: a crowded helper pin still names the service, by the word that says what it is.
+test('a crowded helper pin keeps its service: short names whole, long ones by their last word', () => {
+  assert.equal(compactWords('Maths tutor'), 'Maths tutor');
+  assert.equal(compactWords('Small business website'), 'Website');
+  assert.equal(compactWords('English translation'), 'Translation');
+  assert.ok(compactWords('Supercalifragilistic cleaning').length <= 13);
 });

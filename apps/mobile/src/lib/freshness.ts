@@ -33,12 +33,16 @@ export const NEVER_REUSE: ReadonlySet<string> = new Set([
   // own skills (row E): the already-covered check must see a term someone added a moment ago
   'checkCatalogTerm',
   // money
-  'getWallet', 'getEscrowHeld', 'listWalletActivity', 'getMoneyMode', 'getTaskHold', 'getMoneyLedger', 'listPayouts', 'listPayoutDestinations',
+  'getWallet', 'getEscrowHeld', 'listWalletActivity', 'getMoneyMode', 'getTaskHold', 'getTaskInvites', 'getMoneyLedger', 'listPayouts', 'listPayoutDestinations',
   'feesSince', 'platformFees', 'settleClearedEarnings', 'myStats', 'listPromotions',
   // promotions (migration 203): the auction charges and changes every time a list opens
   'promotionQuote', 'promotedLive', 'promotionResults', 'promotableTasksPage',
+  // Home's feed in one request: it can carry the same auction
+  'homeFeed',
   // task status and offers
   'getTask', 'getTaskDetail', 'canQuoteOn', 'getMyBid', 'myBidTaskIds', 'listBidsForTask', 'listMyBids', 'getProof',
+  // who was hired on my tasks and my own review: a card must flip to "You rated" the moment a review is posted
+  'myTaskPeople',
   // chat and contacts
   'listMessages', 'chatState', 'listThreads', 'listCrewMessages', 'taskContactPhone', 'getNotification',
   // City Hunt finds: what unlocks, and whether a find was accepted (money)
@@ -59,10 +63,12 @@ export const NEVER_REUSE: ReadonlySet<string> = new Set([
 export const PER_PERSON_REUSE: ReadonlySet<string> = new Set([
   // the ranked skills and categories list (row E); the app keeps its own 5-minute copy too
   'listCatalog',
+  // Work for you and the skills learned from finished jobs (row K)
+  'workForYou', 'myLearnedSkills',
   // feeds and task lists (row rules and blocked people make them per person)
   'listOpenTasks', 'listMyTasks', 'listMyAssignments', 'countBidsByTask', 'searchTasks', 'attachPosters',
   'searchTasksWithPosters', 'searchSuggest', 'searchFallbacks', 'getPosterStats', 'promotableTasks', 'recommendedTasks', 'remoteTasks',
-  'tasksNear', 'urgentTasks', 'listSavedTaskIds', 'listSavedTasks', 'listTaskQuestions', 'nearbyPulse',
+  'tasksNear', 'urgentTasks', 'listSavedTaskIds', 'listSavedTasks', 'listTaskQuestions', 'nearbyPulse', 'listWithPosters',
   // people and profiles
   'listBlockedUsers', 'getProfile', 'usernameAvailable', 'listActiveWorkers', 'workersNear',
   'workerServices', 'listReviewsAbout', 'publicProfileStats', 'crewOverview', 'workerProofPhotos',

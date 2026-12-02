@@ -23,12 +23,19 @@ export function taskLink(origin: string | null | undefined, taskId: string | nul
   return `${base}/task/${encodeURIComponent(id)}`;
 }
 
-type SharedTask = { id: string; title: string; loc_label?: string | null };
+type SharedTask = { id: string; title: string; loc_label?: string | null; benchmark_minor?: number | null };
 
-export type TaskShare = { title: string; message: string; url: string };
+/** "₹1,500" from paise; null when there is no budget to show. */
+export function budgetText(minor: number | null | undefined): string | null {
+  if (typeof minor !== 'number' || !Number.isFinite(minor) || minor <= 0) return null;
+  return `₹${Math.round(minor / 100).toLocaleString('en-IN')}`;
+}
+
+/** richMessage is the same words with a *bold* title, for WhatsApp only. */
+export type TaskShare = { title: string; message: string; url: string; richMessage: string };
 
 /**
- * What a poster shares: the title (with the rough area when there is one), the ask, and the link.
+ * What a poster shares: the title on its own line, budget and rough area, one line asking for an offer, then the link.
  * The share sheet adds the link on its own line after the message.
  */
 export function taskShare(
@@ -40,6 +47,9 @@ export function taskShare(
   if (!url) return null;
   const title = task.title.trim() || 'A task on TaskDrop';
   const area = rough(task.loc_label ?? null);
-  const headline = area ? `${title} (${area})` : title;
-  return { title, message: `${headline}\n${SHARE_ASK}`, url };
+  const budget = budgetText(task.benchmark_minor);
+  const facts = [budget ? `Budget ${budget}` : null, area].filter(Boolean).join(' · ');
+  const NL = '\n';
+  const tail = facts ? [facts, SHARE_ASK].join(NL) : SHARE_ASK;
+  return { title, message: [title, tail].join(NL), richMessage: [`*${title}*`, tail].join(NL), url };
 }

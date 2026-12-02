@@ -67,11 +67,16 @@ module.exports = ({ config }) => {
   const googleServicesFile = process.env.GOOGLE_SERVICES_JSON;
   const android = googleServicesFile ? { ...config.android, googleServicesFile } : config.android;
   // App Check on Android (Play Integrity) goes through React Native Firebase.
-  // Its app plugin throws when there is no google-services.json, so it is only
-  // added to an Android build that has the file; any other build (web export,
-  // Expo Go, no secret) skips it and sends no App Check header (docs/APP_CHECK.md).
+  // Its app plugin needs google-services.json, so it is only added when the file
+  // variable is set; without it (web export on Vercel, no secret) the build sends
+  // no App Check header (docs/APP_CHECK.md). The plugin's iOS steps need a plist
+  // we do not have, so an iOS build leaves it out.
+  // Decide this from variables every EAS job shares, never from `androidBuild`:
+  // the fingerprint job sets no EAS_BUILD_PLATFORM, so the plugin was missing
+  // there, its hash never matched an APK, and every push built a new APK instead
+  // of publishing an update.
   // Its app-check plugin only edits the iOS AppDelegate, so it is left out until iOS.
-  if (androidBuild && googleServicesFile) plugins.push('@react-native-firebase/app');
+  if (googleServicesFile && process.env.EAS_BUILD_PLATFORM !== 'ios') plugins.push('@react-native-firebase/app');
   // Android home-screen widgets (src/widgets, docs/design/home-widgets). The plugin only edits the Android project.
   plugins.push(['react-native-android-widget', HOME_WIDGETS]);
   return applyVariant({ ...config, android, plugins }, process.env);

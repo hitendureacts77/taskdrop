@@ -166,6 +166,14 @@ test('withAllDetails adds only the missing answers, ignoring case and spacing, w
   assert.equal(withAllDetails('Fix a kitchen tap', 'Drips.', [{ question: 'Where?', answer: 'kitchen' }]), 'Drips.');
 });
 
+test('withAllDetails treats a hyphen as the same as an en dash, and plain quotes as curly ones', () => {
+  const answers = [
+    { question: 'Which level?', answer: 'Classes 6–10' },
+    { question: 'Whose?', answer: 'My son’s' },
+  ];
+  assert.equal(withAllDetails('Math tutor', "• Level: Classes 6-10\nFor my son's homework.", answers), "• Level: Classes 6-10\nFor my son's homework.");
+});
+
 test('withAllDetails returns null when the result is over 1500 characters', () => {
   assert.equal(withAllDetails('t', 'x'.repeat(1490), [{ question: 'Q?', answer: 'long answer here' }]), null);
 });

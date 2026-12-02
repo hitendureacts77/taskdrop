@@ -171,6 +171,7 @@ const TAB_ONLY_TITLES: Record<string, string> = {
   myQuotes: 'My offers',
   confirm: 'Confirm the work',
   escrow: 'Lock the price',
+  invites: 'Invite helpers',
   swipe: 'Start the work',
   active: 'Task in progress',
   review: 'Ratings and review',
@@ -189,6 +190,8 @@ const TAB_ONLY_TITLES: Record<string, string> = {
   ideaDetail: 'Idea',
   bigDay: 'Plan a big day',
   ticket: 'Support ticket',
+  contact: 'Contact support',
+  helpArticle: 'Help article',
 };
 
 /** The site's own title: the splash, and any screen with no name. Same as dist/index.html (scripts/web-route-pages.mjs). */
@@ -225,8 +228,8 @@ export function isKnownPath(pathname: string | null | undefined): boolean {
  * finishes, its result replaces it in history, so browser Back never lands on the emptied form (board fix, PR 606).
  */
 export const FORM_SCREENS: readonly string[] = [
-  'aiPost', 'create', 'postDetails', 'listing', 'workerSetup', 'confirm', 'escrow', 'swipe', 'review', 'withdraw',
-  'promote', 'profileEdit', 'ticket', 'bigDay',
+  'aiPost', 'create', 'postDetails', 'listing', 'workerSetup', 'confirm', 'escrow', 'invites', 'swipe', 'review', 'withdraw',
+  'promote', 'profileEdit', 'ticket', 'contact', 'bigDay',
 ];
 /** Where a finished form sends people: a list, a tab or the task it made. */
 const FORM_RESULTS: readonly string[] = ['home', 'explore', 'myTasks', 'orders', 'wallet', 'profile', 'taskManage', 'myQuotes', 'promotions'];

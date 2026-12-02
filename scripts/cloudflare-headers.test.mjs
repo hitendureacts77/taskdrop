@@ -65,7 +65,10 @@ test('source patterns: splat, and the narrowed hashed-file regex is flagged', ()
 test('routes: the catch-all rewrite is the SPA fallback; regions is reported; the app screens are rewritten', () => {
   const r = routesFor(vercel);
   assert.equal(r.spaFallback, true);
-  assert.deepEqual(r.untranslated, ['regions: ["bom1"]']);
+  // The task and profile link previews (api/task-og, api/profile-og, only for link-preview bots) are Vercel functions;
+  // on Cloudflare the Worker in cloudflare/link-preview-worker.mjs gives them (wrangler run_worker_first), so they are
+  // reported, not copied into _redirects.
+  assert.deepEqual(r.untranslated, ['rewrite /task/:id -> /api/task-og?id=:id', 'rewrite /profile/:id -> /api/profile-og?id=:id', 'regions: ["bom1"]']);
   const lines = renderRedirectsFile(vercel).trim().split(/\r?\n/);
   assert.deepEqual(lines, APP_ROUTES.map((p) => `${p} / 200`));
   assert.ok(lines.includes('/task/* / 200'));
@@ -107,4 +110,18 @@ test('build script: target parsing and env check', () => {
   assert.equal(exportEnv({ EXPO_PUBLIC_APP_ENV: 'production' }, 'production').EXPO_PUBLIC_APP_ENV, 'production');
   assert.throws(() => exportEnv({ EXPO_PUBLIC_APP_ENV: 'production' }, 'staging'));
   assert.throws(() => exportEnv({ EXPO_PUBLIC_APP_ENV: 'staging' }, 'production'));
+});
+
+test('wrangler: both Workers run the link-preview Worker first only for task and profile links', () => {
+  for (const t of ['staging', 'production']) {
+    const text = readFileSync(new URL(`../wrangler.${t}.jsonc`, import.meta.url), 'utf8');
+    const cfg = JSON.parse(text.replace(/^\s*\/\/.*$/gm, ''));
+    assert.equal(cfg.main, './cloudflare/link-preview-worker.mjs', t);
+    assert.ok(cfg.compatibility_flags.includes('nodejs_compat'), t);
+    assert.equal(cfg.assets.binding, 'ASSETS', t);
+    assert.deepEqual(cfg.assets.run_worker_first, ['/task/*', '/profile/*'], t);
+    assert.equal(cfg.assets.not_found_handling, '404-page', t);
+    // The app screens stay in _redirects, so the files still answer /task/* and /profile/* for people.
+    assert.ok(APP_ROUTES.includes('/task/*') && APP_ROUTES.includes('/profile/*'));
+  }
 });

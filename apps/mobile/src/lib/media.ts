@@ -387,6 +387,17 @@ export function peekSignedUrl(path: string | null | undefined, size: ImageSize =
  * A list of tasks would otherwise make one request per thumbnail, which is the
  * difference between a feed that loads and a feed that crawls.
  */
+/**
+ * Keep links the server already signed inside another answer (Home's feed, J2), so the next signedMediaUrls for
+ * the same paths and size is answered here and no signMedia request leaves.
+ */
+export function primeSignedMedia(urls: Record<string, string> | null | undefined, size: ImageSize = 'card'): void {
+  if (!urls) return;
+  const keep = keeperFor(size);
+  const now = Date.now();
+  for (const [p, url] of Object.entries(urls)) if (p && typeof url === 'string' && url) keep(p, url, now);
+}
+
 export async function signedMediaUrls(paths: string[], size: ImageSize = 'card'): Promise<Record<string, string>> {
   const wanted = [...new Set(paths.filter(Boolean))];
   const out: Record<string, string> = {};

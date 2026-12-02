@@ -210,10 +210,10 @@ export function pageHtml(indexHtml, page, { noindex = false, site = null } = {})
   const { title, description } = page;
   let html = indexHtml.replace(HEAD_RE, '');
   const titleTag = `<title>${escapeHtml(title)}</title>`;
-  html = /<title>[\s\S]*?<\/title>/i.test(html) ? html.replace(/<title>[\s\S]*?<\/title>/i, titleTag) : html.replace(/<\/head>/i, `${titleTag}</head>`);
+  html = /<title>[\s\S]*?<\/title>/i.test(html) ? html.replace(/<title>[\s\S]*?<\/title>/i, () => titleTag) : html.replace(/<\/head>/i, () => `${titleTag}</head>`);
   const descTag = `<meta name="description" content="${escapeHtml(description)}">`;
   const descRe = /<meta\s+name="description"[^>]*>/i;
-  html = descRe.test(html) ? html.replace(descRe, descTag) : html.replace(/<\/head>/i, `${descTag}</head>`);
+  html = descRe.test(html) ? html.replace(descRe, () => descTag) : html.replace(/<\/head>/i, () => `${descTag}</head>`);
   if (noindex) html = html.replace(ROBOTS_RE, '').replace(/<\/head>/i, '<meta name="robots" content="noindex"></head>');
   if (!site) return html;
   const tags = headTags(page, site, { noindex, themeColor: !/<meta\s+name="theme-color"/i.test(html) });
@@ -225,13 +225,43 @@ export function pageHtml(indexHtml, page, { noindex = false, site = null } = {})
 }
 
 /**
+ * The first frame (speed review J1, D5): the drop, the wordmark and the tagline, drawn by the browser from the
+ * page itself while the script downloads, in the visitor's light or dark setting. It sits inside #root, so
+ * React clears it on the app's first draw; nothing else removes it. Plain HTML and CSS, no script (CSP).
+ */
+const FIRST_FRAME_STYLE = `<style id="td-first-frame-style">
+#td-first-frame{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;
+--bg:#0E1012;--ink:#F2F3F1;--muted:#9AA0A6;--accent:#2FBF96;background:var(--bg);color:var(--ink);
+font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+@media (prefers-color-scheme:light){#td-first-frame{--bg:#F3F4F1;--ink:#121417;--muted:#5F6368;--accent:#0E8F72}}
+#td-first-frame .td-word{margin:6px 0 0;font-size:44px;font-weight:800;letter-spacing:-2px;line-height:1.1}
+#td-first-frame .td-word span{color:var(--accent)}
+#td-first-frame .td-tag{margin:0;font-size:15px;color:var(--muted);max-width:320px}
+</style>`;
+const FIRST_FRAME = `<div id="td-first-frame" aria-hidden="true">
+<svg width="96" height="96" viewBox="0 0 100 100"><path d="M50 5C62 22 82 40 82 62A32 32 0 0 1 18 62C18 40 38 22 50 5Z" fill="var(--accent)"/><path d="M36 63l9 9 19-21" fill="none" stroke="var(--bg)" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<p class="td-word">taskdrop<span>.</span></p>
+<p class="td-tag">Ask for anything. Someone gets it done for you.</p>
+</div>`;
+const ROOT_RE = /<div id="root">\s*<\/div>/i;
+
+/** index.html with the first frame inside #root. Running it again changes nothing. */
+export function withFirstFrame(indexHtml) {
+  if (indexHtml.includes('id="td-first-frame"')) return indexHtml;
+  if (!ROOT_RE.test(indexHtml)) throw new Error('index.html has no empty <div id="root"></div> for the first frame');
+  return indexHtml
+    .replace(/<\/head>/i, `${FIRST_FRAME_STYLE}</head>`)
+    .replace(ROOT_RE, `<div id="root">${FIRST_FRAME}</div>`);
+}
+
+/**
  * Writes every page into `dist` from its index.html, and production's robots.txt and sitemap.xml. Returns the
  * files written.
  */
 export function run(dist, { production = isProductionBuild(), origin = namedOrigin() } = {}) {
   const indexFile = join(dist, 'index.html');
   if (!existsSync(indexFile)) throw new Error(`${indexFile} not found; run expo export first`);
-  const base = readFileSync(indexFile, 'utf8');
+  const base = withFirstFrame(readFileSync(indexFile, 'utf8'));
   const site = { production, origin: origin ?? DEFAULT_ORIGIN, canonical: production ? origin : null };
   const written = [];
   const write = (file, text) => {

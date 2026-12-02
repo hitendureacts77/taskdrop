@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { NowBadge } from '../components/NowParts';
 import { isNowTask } from '../lib/nowTask';
-import { Badge, BackButton, EmptyState, IconButton, TopBar, systemHeader, timeAgo, timeLeft } from '../components/kit';
+import { unitLine } from '../lib/priceUnit';
+import { Badge, BackButton, EmptyState, IconButton, LoadFailed, TopBar, systemHeader, timeAgo, timeLeft } from '../components/kit';
 import { ReportSheet } from '../components/ReportSheet';
 import { TaskQuestions } from '../components/TaskQuestions';
 import { Icon } from '../components/Icon';
@@ -32,7 +33,7 @@ import { PRICE_LIMITS, distanceKm, formatDistance } from '@taskdrop/rules';
 import { priceNote } from '../lib/limits';
 import { ShareSheet, useShare } from '../components/ShareSheet';
 import { taskUrl } from '../lib/links';
-import { TASK_UNAVAILABLE } from '../lib/taskLink';
+import { TASK_LOAD_FAILED, TASK_UNAVAILABLE, readTaskLink } from '../lib/taskLink';
 import { type Theme } from '../theme';
 import type { FeedRow } from './HomeScreen';
 import { FadeIn, tx } from '../components/primitives';
@@ -42,6 +43,7 @@ import { PersonSheet } from '../components/PersonSheet';
 import { BidSheet } from '../components/BidSheet';
 import { DateTimeSheet } from '../components/DateTimeSheet';
 import { OfferTimingPicker } from '../components/OfferTimingPicker';
+import { WorkerInviteCard } from '../components/WorkerInviteCard';
 import { initialTiming, timingFields, type OfferTiming } from '../lib/offerTiming';
 import { roughPlace } from '../lib/place';
 import { AvatarPresence, PresenceLabel } from '../components/PresenceDot';
@@ -56,6 +58,10 @@ import { useDesktopHeaderPortal } from '../components/pageHeader';
 import { useFees } from '../lib/useFees';
 import { takeHomeLine } from '../lib/heldWords';
 import { offerSentWords } from '../lib/offerWords';
+import { ASK_FOR_PRICE, servicePriceMinor, shortService } from '../lib/serviceWords';
+import { presenceOf } from '../lib/presence';
+import { publicProfileStats } from '../data/extras';
+import { deliveryIn, fromRate, sendTaskParams, serviceDistance, serviceFactRows } from '../lib/serviceFacts';
 
 /**
  * Task detail — pixel parity with docs/design/_design_markup.html lines
@@ -88,6 +94,13 @@ type Detail = {
   dur: string | null;
   /** The poster's options, as short labels (Flash Drop, Crew 1 of 3...). */
   options?: string[];
+  /** From the list that opened the page: what it is and who stands behind it (see FeedRow). */
+  kind?: 'request' | 'service';
+  posterId?: string;
+  poster?: Profile | null;
+  minutes?: number;
+  lat?: number | null;
+  lng?: number | null;
 };
 
 // Fallbacks mirror _design_source.jsx `fallbackDetail` (converted to paise).
@@ -151,15 +164,43 @@ function TaskUnavailable() {
   );
 }
 
+/**
+ * A shared link whose read failed (no connection, a blocked request, a server error): the task may be live, so it says
+ * it could not load and offers Try again, which reads it again and opens it (or "not available") on this same step.
+ */
+function TaskLoadFailed() {
+  const { params, back, replace } = useNav();
+  const [busy, setBusy] = useState(false);
+  const taskId = typeof params.taskId === 'string' ? params.taskId : null;
+  const retry = () => {
+    if (!taskId || busy) return;
+    setBusy(true);
+    void readTaskLink(taskId, getTask, roughPlace).then((to) => {
+      setBusy(false);
+      if (!('loadFailed' in to.params)) replace(to.screen, { ...to.params, taskId });
+    });
+  };
+  return (
+    <Screen padded={false}>
+      <TopBar title="Task" onBack={back} />
+      <LoadFailed title={TASK_LOAD_FAILED} onRetry={retry} />
+    </Screen>
+  );
+}
+
 export function TaskDetailScreen() {
   const { params } = useNav();
-  return params.unavailable === true ? <TaskUnavailable /> : <TaskDetailBody />;
+  if (params.loadFailed === true) return <TaskLoadFailed />;
+  // Keyed by the task, so opening another listing in the same place on the web never keeps the last one's worker,
+  // price or distance on screen.
+  const key = isFeedRow(params.row) ? (params.row.id ?? '') : typeof params.taskId === 'string' ? params.taskId : '';
+  return params.unavailable === true ? <TaskUnavailable /> : <TaskDetailBody key={key} />;
 }
 
 function TaskDetailBody() {
   const t = useTheme();
   const { params, back, go } = useNav();
-  const { mode } = useMode();
+  const { mode, setMode } = useMode();
   const { flash, celebrate } = useActions();
   const { userId, guest } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -187,6 +228,12 @@ function TaskDetailBody() {
         mediaSeconds: row.mediaSeconds,
         dur: row.dur,
         options: row.options ?? [],
+        ...(row.kind ? { kind: row.kind } : {}),
+        ...(row.posterId ? { posterId: row.posterId } : {}),
+        ...(row.poster ? { poster: row.poster } : {}),
+        ...(typeof row.minutes === 'number' ? { minutes: row.minutes } : {}),
+        ...(row.lat !== undefined ? { lat: row.lat } : {}),
+        ...(row.lng !== undefined ? { lng: row.lng } : {}),
       };
     }
     return worker ? FALLBACK_WORKER : FALLBACK_POSTER;
@@ -212,17 +259,14 @@ function TaskDetailBody() {
   const [me, setMe] = useState<Profile | null>(null);
   const [showPerson, setShowPerson] = useState(false);
   const [reporting, setReporting] = useState(false);
-  const [otherId, setOtherId] = useState<string | null>(null);
-  const [other, setOther] = useState<{
-    name: string;
-    record: string;
-    rating: number;
-    ratingCount: number;
-    locLabel: string | null;
-    locLat: number | null;
-    locLng: number | null;
-    lastSeen: string | null;
-  } | null>(null);
+  // The other person: the poster of a request, the worker behind a service. Seeded from the list's row so the header is
+  // complete on the first frame, then replaced by what the page reads (never blank on one open and full on the next).
+  const [otherId, setOtherId] = useState<string | null>(detail.posterId ?? null);
+  const [person, setPerson] = useState<{ profile: Profile | null; requestsPosted: number | null; jobsDone: number | null } | null>(
+    detail.poster ? { profile: detail.poster, requestsPosted: null, jobsDone: null } : null,
+  );
+  // The task is gone (a closed link, a removed listing, a deleted worker): the page says so instead of the row's last words.
+  const [gone, setGone] = useState(false);
   // The task as the database has it. The feed row is a summary — it carries no
   // description and, until now, the fetched task was used only for the poster
   // and then discarded, so a worker deciding whether to quote could see neither
@@ -252,6 +296,10 @@ function TaskDetailBody() {
     flag: string | null;
     /** The job's area name (never the street). */
     place: string | null;
+    /** A service's delivery time. */
+    minutes: number | null;
+    /** A counted price ("₹200/hr · 3 hrs"); null for a whole-task price. */
+    unit: string | null;
   } | null>(null);
   const [huntTask, setHuntTask] = useState<Task | null>(null);
 
@@ -264,13 +312,15 @@ function TaskDetailBody() {
     void (async () => {
       try {
         // Whether this worker may quote is asked beside the task, not after it: one round trip, not two.
+        // A service takes no offers, so a service opened from a list is not asked whether this person may quote on it.
         const [mine, td, verdictNow] = await Promise.all([
           userId ? getProfile(userId) : null,
           getTaskDetail(realId),
-          worker && userId ? canQuoteOn(realId, userId) : null,
+          worker && userId && detail.kind !== 'service' ? canQuoteOn(realId, userId) : null,
         ]);
         if (!alive) return;
         setMe(mine);
+        if (!td) setGone(true);
         // A City Hunt takes finds, not offers (D19); its own panel replaces the offer box.
         setHuntTask(td?.task && isHunt(td.task) ? td.task : null);
         if (td?.task && isHunt(td.task) && userId && td.task.poster_id === userId) {
@@ -293,9 +343,11 @@ function TaskDetailBody() {
             open: td.task.status === 'OPEN',
             flag: td.task.flag ?? null,
             place: roughPlace(td.task.loc_label),
+            minutes: td.task.time_limit_minutes ?? null,
+            unit: unitLine(td.task),
           });
         }
-        if (verdictNow) {
+        if (verdictNow && td?.task.kind !== 'service') {
           if (!verdictNow.allowed && verdictNow.code === 'own') {
             // Not a refusal — the wrong screen. Your own request has a poster
             // side, and what you want there is the quotes it has received.
@@ -319,26 +371,27 @@ function TaskDetailBody() {
         const posterId = td?.task.poster_id;
         if (!posterId) return;
         setOtherId(posterId);
+        if (td.task.kind === 'service') {
+          // The worker behind a service: the profile comes with the task; what they have done comes from their public
+          // stats (a poster's "requests posted" says nothing about a worker).
+          setPerson((p) => ({ profile: td.poster ?? p?.profile ?? null, requestsPosted: null, jobsDone: p?.jobsDone ?? null }));
+          const s = await publicProfileStats(posterId).catch(() => null);
+          if (!alive) return;
+          setPerson((p) => ({ profile: p?.profile ?? null, requestsPosted: null, jobsDone: s?.jobsDone ?? null }));
+          return;
+        }
         const stats = await getPosterStats(posterId);
         if (!alive) return;
-        const n = stats.requestsPosted;
-        setOther({
-          name: stats.profile?.display_name ?? 'Customer',
-          record: n + (n === 1 ? ' request posted' : ' requests posted'),
-          rating: Number(stats.profile?.poster_rating_avg ?? 0),
-          ratingCount: stats.profile?.poster_rating_count ?? 0,
-          locLabel: roughPlace(stats.profile?.loc_label),
-          locLat: stats.profile?.loc_lat ?? null,
-          locLng: stats.profile?.loc_lng ?? null,
-          lastSeen: stats.profile?.last_seen_at ?? null,
-        });
+        setPerson({ profile: stats.profile, requestsPosted: stats.requestsPosted, jobsDone: null });
       } catch {
-        /* leave the design copy in place */
+        /* leave the row's own words in place */
       }
     })();
     return () => {
       alive = false;
     };
+    // `detail.kind` is the row's, fixed for this page (it is keyed by the task).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [realId, userId, guest, worker, go]);
 
   const body = live?.body || detail.body;
@@ -347,15 +400,20 @@ function TaskDetailBody() {
   const mediaPath = live ? live.mediaPath : detail.mediaPath;
   const mediaKind = live ? live.mediaKind : detail.mediaKind;
   const mediaSeconds = live ? live.mediaSeconds : detail.mediaSeconds;
-  // An open task with no date, or whose date passed: the server switches it to no fixed date within
-  // 15 minutes (plan 1.19 J and K), so it reads the same either way.
-  const noDate = !!live && live.open && (!live.dueAt || new Date(live.dueAt).getTime() <= Date.now());
-  const shownBy = noDate ? 'No fixed date' : detail.by;
-
   // A request carries the poster's budget; a service listing carries the worker's rate.
-  // Drawn by the task's kind: in Hire mode someone's request still shows its budget, not a rate.
-  const view = taskPageView(mode, live?.kind);
+  // Drawn by the task's kind (the list's row says it on the first frame, the task itself after): in Hire mode someone's
+  // request still shows its budget, not a rate, and in Earn mode a service is still a service, not a request.
+  const view = taskPageView(mode, live?.kind ?? detail.kind);
+  const isService = !view.asRequest;
+  // An open task with no date, or whose date passed: the server switches it to no fixed date within
+  // 15 minutes (plan 1.19 J and K), so it reads the same either way. A service has no date at all: it delivers in a time.
+  const noDate = !isService && !!live && live.open && (!live.dueAt || new Date(live.dueAt).getTime() <= Date.now());
+  const shownBy = isService ? null : noDate ? 'No fixed date' : detail.by;
+
   const priceLabel = huntTask ? 'REWARD FOR THE FINDER' : view.asRequest ? 'BUDGET' : 'THEIR RATE';
+  // A service's price is optional (owner, 1 Dec 2026): none reads "Ask for a price", never ₹0; one reads "From ₹450".
+  const noPrice = (live?.kind ?? detail.kind) !== 'request' && !huntTask && servicePriceMinor(detail.amountMinor) === null;
+  const priceText = noPrice ? ASK_FOR_PRICE : isService ? (fromRate(detail.amountMinor, formatINR) ?? ASK_FOR_PRICE) : formatINR(detail.amountMinor);
   const delta = quote - detail.amountMinor;
   // W2-11 / W3-11: an offer outside the limits gets the post flow's plain words, and what was typed is kept as typed.
   const quoteNote = priceNote(quote / 100);
@@ -365,21 +423,54 @@ function TaskDetailBody() {
     : delta === 0 ? 'same as asked' : delta > 0 ? `+${formatINR(delta)} above` : `−${formatINR(-delta)} below`;
   const deltaColor = underMin ? t.colors.signalDeep : delta === 0 ? t.colors.muted : delta > 0 ? t.colors.goldInk : t.colors.accentDeep;
 
-  // The design's sample rows carry their record inside a display string; a real
-  // task has a real poster behind it, so use them rather than parsing that.
+  // The design's sample rows carry their record inside a display string. A real task has a real person behind it,
+  // so the string is used only for a sample (it held the poster's place for a real row: "Jobs completed: Madhapur").
   const whoMetaParts = detail.whoMeta.split(' · ');
-  const sampleRecord = whoMetaParts[0] ?? null;
-  const sampleDistance = whoMetaParts[1] ?? null;
+  const sampleRecord = realId ? null : (whoMetaParts[0] ?? null);
+  const sampleDistance = realId ? null : (whoMetaParts[1] ?? null);
 
-  const recordLabel = view.asRequest ? 'Requests posted' : 'Jobs completed';
-  const recordValue = other
-    ? other.ratingCount > 0
-      ? other.record + ' · ★ ' + other.rating.toFixed(1)
-      : other.record + ' · no reviews yet'
-    : (sampleRecord ?? 'New here');
+  // The other person, as read from the profile: a request's poster is judged by their poster record, a service's worker by
+  // their worker one. The two are never mixed (a worker's page said "1 request posted").
+  const prof = person?.profile ?? null;
+  const other = prof
+    ? {
+        name: prof.display_name || (isService ? 'This worker' : 'Customer'),
+        username: prof.username ?? null,
+        rating: Number((isService ? prof.worker_rating_avg : prof.poster_rating_avg) ?? 0),
+        ratingCount: (isService ? prof.worker_rating_count : prof.poster_rating_count) ?? 0,
+        locLabel: roughPlace(prof.loc_label),
+        lastSeen: prof.last_seen_at ?? null,
+      }
+    : null;
+  // Whether the worker's profile could not be read at all once the task was: a removed worker, so the page says so.
+  const workerGone = isService && person !== null && prof === null && (live !== null || gone);
 
-  // Never claim "nearby" when neither side has shared a location.
-  const distanceValue =
+  const recordLabel = isService ? 'Jobs done' : 'Requests posted';
+  const requests = person?.requestsPosted ?? null;
+  const posterRecord =
+    other && requests !== null
+      ? requests + (requests === 1 ? ' request posted' : ' requests posted') + (other.ratingCount > 0 ? ' · ★ ' + other.rating.toFixed(1) : ' · no reviews yet')
+      : null;
+  const serviceRows = serviceFactRows({
+    priceMinor: detail.amountMinor,
+    minutes: live?.minutes ?? detail.minutes ?? null,
+    area: live?.place ?? other?.locLabel ?? null,
+    remote: live ? live.lat === null : detail.lat === null,
+    distance: serviceDistance(
+      { lat: me?.loc_lat ?? null, lng: me?.loc_lng ?? null },
+      // The listing's own pin (rounded to about a kilometre by the database), the same source on every open.
+      { lat: live ? live.lat : (detail.lat ?? null), lng: live ? live.lng : (detail.lng ?? null) },
+    ),
+    jobsDone: person?.jobsDone ?? null,
+    ratingAvg: other?.rating ?? null,
+    ratingCount: other?.ratingCount ?? null,
+    lastSeenLabel: other ? presenceOf(other.lastSeen).label : null,
+  });
+  // The jobs line is the worker's record in the header sheet and the desktop card.
+  const recordValue = isService ? (serviceRows.find((r) => r.label === 'Jobs done')?.value ?? null) : (posterRecord ?? sampleRecord);
+
+  // Never claim "nearby" when neither side has shared a location: the row is then left out, not "Not shared".
+  const distanceValue: string | null =
     formatDistance(
       distanceKm(
         { lat: me?.loc_lat ?? null, lng: me?.loc_lng ?? null },
@@ -389,24 +480,27 @@ function TaskDetailBody() {
       ),
     ) ??
     (live && live.lat === null ? 'Remote / online' : null) ??
-    sampleDistance ??
-    'Not shared';
+    sampleDistance;
 
   // Identity in the header comes from the same loaded profile as the rows
   // below, so the two can never disagree.
-  const displayName = other?.name ?? detail.who;
+  const displayName = other?.name ?? (isService && detail.who === 'Customer' ? 'This worker' : detail.who);
   const ratingText = other
     ? other.ratingCount > 0
       ? '★ ' + other.rating.toFixed(1)
       : null
-    : detail.rating && detail.rating !== '—'
+    : !isService && detail.rating && detail.rating !== '—' && detail.rating !== 'new'
       ? '★ ' + detail.rating
       : null;
-  const displayMeta = other?.locLabel ?? detail.whoMeta;
-  const detailRows = [
-    { label: recordLabel, value: recordValue },
-    { label: 'Distance', value: distanceValue },
-  ];
+  const displayMeta = isService
+    ? [other?.username ? '@' + other.username : null, live?.place ?? other?.locLabel ?? null].filter(Boolean).join(' · ')
+    : (other?.locLabel ?? detail.whoMeta);
+  const detailRows: { label: string; value: string }[] = isService
+    ? serviceRows
+    : [
+        ...(recordValue ? [{ label: recordLabel, value: recordValue }] : []),
+        ...(distanceValue ? [{ label: 'Distance', value: distanceValue }] : []),
+      ];
 
   // Asking for the posted price is an offer; asking for a different one is a
   // counteroffer, and the button says which, so nobody wonders what it sends.
@@ -490,12 +584,21 @@ function TaskDetailBody() {
   // the worker named first, so the same person can be sent many tasks (each is its own request).
   const sendThemATask = () => {
     if (!otherId) return flash('This is a sample listing');
-    go('aiPost', { prompt: `${detail.title}: `, preferWorker: { id: otherId, name: displayName } });
+    if (!other) return flash('This worker is not available right now');
+    // The New task box opens empty: the poster says what they need, not what the worker offers. The worker stays the one
+    // to notify ("Also notify ..." is on at Extras), and the listing's category and a placeholder naming them go with it.
+    go('aiPost', { ...sendTaskParams({ id: otherId, name: displayName }, { service: shortService(detail.title, ''), category: detail.category }) });
   };
+
+  // The poster looking at their own task can write to support about it (the contact page links the task).
+  const ownerIsMe = Boolean(userId && otherId && otherId === userId);
+  const ownTask = Boolean(realId && ownerIsMe);
+  const getHelp = () => go('contact', { taskId: realId, taskTitle: detail.title, topic: 'task' });
 
   // Report and share: in the system header on phones, in the page's top row on the web.
   const actions = (
     <View style={{ flexDirection: 'row', gap: 8 }}>
+      {ownTask ? <IconButton icon="help" label="Get help with this task" onPress={getHelp} /> : null}
       {realId && otherId !== userId ? <IconButton icon="flag" label="Report this task" onPress={() => setReporting(true)} /> : null}
       <IconButton
         icon="share"
@@ -505,7 +608,7 @@ function TaskDetailBody() {
             realId && taskUrl(realId)
               ? {
                   title: detail.title,
-                  message: `${detail.title} · ${formatINR(detail.amountMinor)} on TaskDrop`,
+                  message: `${detail.title} · ${priceText} on TaskDrop`,
                   url: taskUrl(realId)!,
                 }
               : null,
@@ -517,7 +620,7 @@ function TaskDetailBody() {
 
   // Desktop (two panes, D31 board WebTaskPage): "< Find work / category" in the page header, with Share and
   // Report as outlined buttons on its right.
-  const outlined = (icon: 'share' | 'flag', label: string, onPress: () => void) => (
+  const outlined = (icon: 'share' | 'flag' | 'help', label: string, onPress: () => void) => (
     <Pressable
       key={label}
       onPress={onPress}
@@ -536,7 +639,7 @@ function TaskDetailBody() {
       })}
     >
       <Icon name={icon} size={15} color={t.colors.ink} strokeWidth={1.9} />
-      <RNText style={tx('700', 13.5, t.colors.ink)}>{icon === 'share' ? 'Share' : 'Report'}</RNText>
+      <RNText style={tx('700', 13.5, t.colors.ink)}>{icon === 'share' ? 'Share' : icon === 'help' ? 'Get help' : 'Report'}</RNText>
     </Pressable>
   );
   // Desktop web too narrow for two panes (docs/design/desktop-web/PLAN.md, package 8): the task's title, the back
@@ -554,10 +657,11 @@ function TaskDetailBody() {
               {outlined('share', 'Share this task', () =>
                 share.start(
                   realId && taskUrl(realId)
-                    ? { title: detail.title, message: `${detail.title} · ${formatINR(detail.amountMinor)} on TaskDrop`, url: taskUrl(realId)! }
+                    ? { title: detail.title, message: `${detail.title} · ${priceText} on TaskDrop`, url: taskUrl(realId)! }
                     : null,
                 ),
               )}
+              {ownTask ? outlined('help', 'Get help with this task', getHelp) : null}
               {realId && otherId !== userId ? outlined('flag', 'Report this task', () => setReporting(true)) : null}
             </View>
           ),
@@ -648,6 +752,7 @@ function TaskDetailBody() {
       <View style={{ gap: 6 }}>
         <RNText accessibilityRole="header" style={tx('800', 30, t.colors.onNow, { letterSpacing: -0.8, lineHeight: 36 })}>{detail.title}</RNText>
         <RNText style={tx('800', 56, t.colors.onNow, { letterSpacing: -2.2, lineHeight: 60, fontVariant: ['tabular-nums'] })}>{formatINR(detail.amountMinor)}</RNText>
+        {live?.unit ? <RNText style={tx('700', 14, t.colors.onNowSoft, { fontVariant: ['tabular-nums'] })}>{live.unit}</RNText> : null}
       </View>
       {body ? <RNText style={tx('600', 15, t.colors.onNow, { lineHeight: 22 })}>{body}</RNText> : null}
       <View style={{ gap: 10 }}>
@@ -690,6 +795,10 @@ function TaskDetailBody() {
         </>
   );
 
+  // The price's neighbour: a request's deadline, a service's delivery time. A service never shows "Complete by".
+  const delivers = deliveryIn(live?.minutes ?? detail.minutes ?? null);
+  const secondStat = isService ? (delivers ? { label: 'DELIVERS IN', value: delivers } : null) : shownBy ? { label: 'COMPLETE BY', value: shownBy } : null;
+
   const priceRow = (
         <View
           style={{
@@ -703,22 +812,23 @@ function TaskDetailBody() {
         >
           <View style={{ flex: 1, paddingVertical: 14 }}>
             <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 1.2 })}>{priceLabel}</RNText>
-            <RNText style={tx('800', 22, t.colors.accentDeep, { marginTop: 4, fontVariant: ['tabular-nums'], letterSpacing: -0.4 })}>{formatINR(detail.amountMinor)}</RNText>
+            <RNText style={tx('800', 22, t.colors.accentDeep, { marginTop: 4, fontVariant: ['tabular-nums'], letterSpacing: -0.4 })}>{priceText}</RNText>
+            {live?.unit ? <RNText style={tx('600', 12, t.colors.muted, { marginTop: 2, fontVariant: ['tabular-nums'] })}>{live.unit}</RNText> : null}
           </View>
           {/* Only shown when there is a real deadline. A worker's service listing
               has none — the poster sets it when engaging — so the column is
               omitted rather than showing a placeholder. */}
-          {shownBy ? (
+          {secondStat ? (
             <View style={{ flex: 1, paddingVertical: 14 }}>
-              <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 1.2 })}>COMPLETE BY</RNText>
-              <RNText style={tx('700', 20, t.colors.ink, { marginTop: 4, letterSpacing: -0.3 })}>{shownBy}</RNText>
+              <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 1.2 })}>{secondStat.label}</RNText>
+              <RNText style={tx('700', 20, t.colors.ink, { marginTop: 4, letterSpacing: -0.3 })}>{secondStat.value}</RNText>
             </View>
           ) : null}
         </View>
   );
 
   // A worker on a task with no fixed date gives their own finish date in the offer (plan 1.19 J).
-  const finishNote = worker && noDate ? (
+  const finishNote = worker && !isService && noDate ? (
     <RNText style={tx('500', 13, t.colors.muted, { marginTop: 10, lineHeight: 18 })}>Say in your offer when you can finish it.</RNText>
   ) : null;
   const optionsRow = detail.options?.length ? (
@@ -754,7 +864,7 @@ function TaskDetailBody() {
   );
 
   const questionsBlock =
-    worker && realId && !verdict ? (
+    worker && !isService && realId && !verdict ? (
       <TaskQuestions taskId={realId} role="ask" posterName={other?.name} style={{ marginTop: desk ? 0 : t.spacing.xl }} />
     ) : null;
 
@@ -772,6 +882,11 @@ function TaskDetailBody() {
     : desk
       ? { marginTop: 0, marginBottom: 0 }
       : { marginTop: t.spacing.xl, marginBottom: t.spacing.xl };
+  // Plan B invite (task 292): a helper invited with several others sees it here; it draws nothing when there is none.
+  const inviteCard =
+    worker && realId && userId ? (
+      <WorkerInviteCard taskId={realId} title={detail.title} style={offerGap} />
+    ) : null;
   const offerPanel = huntTask ? (
           <View style={offerGap}>
             <HuntFinderPanel task={huntTask} />
@@ -813,23 +928,44 @@ function TaskDetailBody() {
                 : `${displayName} is asking for help with this. Switch to Earn to send an offer.`}
             </RNText>
           </Card>
+        ) : isService && ownerIsMe ? (
+          /* Your own listing, in either mode: nothing to send yourself; what you can do is change it. */
+          <Card style={offerGap}>
+            <RNText style={tx('700', 11, t.colors.muted, { marginBottom: 10, letterSpacing: 1.2 })}>YOUR SERVICE</RNText>
+            <RNText style={tx('600', 15, t.colors.ink, { lineHeight: 22 })}>This is your own service. People who find it can send you a task.</RNText>
+            {realId ? <Button label="Edit this service" onPress={() => go('listing', { taskId: realId })} style={{ marginTop: t.spacing.lg }} /> : null}
+          </Card>
+        ) : workerGone ? (
+          /* The worker behind the listing is gone (removed, or their profile cannot be read): no button to send to nobody. */
+          <Card style={offerGap}>
+            <RNText style={tx('700', 11, t.colors.muted, { marginBottom: 10, letterSpacing: 1.2 })}>NOT AVAILABLE</RNText>
+            <RNText style={tx('600', 15, t.colors.ink, { lineHeight: 22 })}>This worker is not available right now, so you cannot send them a task. Post it for everyone instead.</RNText>
+            <Button label="Post a task" onPress={() => go('aiPost')} style={{ marginTop: t.spacing.lg }} />
+          </Card>
+        ) : view.panel === 'switchToHire' ? (
+          /* Earn mode on a worker's service: a service takes no offers. Sending them a task is the Hire side. */
+          <Card style={offerGap}>
+            <RNText style={tx('700', 11, t.colors.muted, { marginBottom: 10, letterSpacing: 1.2 })}>SEND THEM A TASK</RNText>
+            <RNText style={tx('600', 15, t.colors.ink, { lineHeight: 22 })}>
+              {`This is ${displayName}'s service. Switch to Hire to send them a task.`}
+            </RNText>
+            <Button
+              label="Switch to Hire"
+              onPress={() => {
+                setMode('poster');
+              }}
+              style={{ marginTop: t.spacing.lg }}
+            />
+          </Card>
         ) : view.panel === 'sendTask' ? (
           /* Reverse direction: a customer looking at a worker's service. They do not "send an offer" to a
              listing; they post their own task (open to everyone) and the worker is notified with its link. */
           <Card style={offerGap}>
-            <RNText style={tx('700', 11, t.colors.muted, { marginBottom: 10, letterSpacing: 1.2 })}>
-              {otherId && otherId === userId ? 'YOUR SERVICE' : 'SEND THEM A TASK'}
+            <RNText style={tx('700', 11, t.colors.muted, { marginBottom: 10, letterSpacing: 1.2 })}>SEND THEM A TASK</RNText>
+            <RNText style={tx('600', 15, t.colors.ink, { lineHeight: 22 })}>
+              {`Want ${displayName} to do this? Post your task. It is open to everyone, and ${displayName} gets a notification with the link. You can send them more than one task.`}
             </RNText>
-            {otherId && otherId === userId ? (
-              <RNText style={tx('600', 15, t.colors.ink, { lineHeight: 22 })}>This is your own service.</RNText>
-            ) : (
-              <>
-                <RNText style={tx('600', 15, t.colors.ink, { lineHeight: 22 })}>
-                  {`Want ${displayName} to do this? Post your task. It is open to everyone, and ${displayName} gets a notification with the link. You can send them more than one task.`}
-                </RNText>
-                <Button label={`Send ${displayName} a task`} onPress={sendThemATask} style={{ marginTop: t.spacing.lg }} />
-              </>
-            )}
+            <Button label={`Send ${displayName} a task`} onPress={sendThemATask} style={{ marginTop: t.spacing.lg }} />
           </Card>
         ) : (
         <Card style={offerGap}>
@@ -1073,7 +1209,7 @@ function TaskDetailBody() {
         onClose={() => setShowPerson(false)}
         userId={otherId}
         name={displayName}
-        meta={[other?.record, displayMeta].filter(Boolean).join(' · ') || displayMeta}
+        meta={[recordValue, displayMeta].filter(Boolean).join(' · ') || displayMeta}
         rating={other?.rating ?? 0}
         ratingCount={other?.ratingCount ?? 0}
         // A worker is looking at whoever posted the task, and vice versa.
@@ -1097,10 +1233,14 @@ function TaskDetailBody() {
   const deskRight = (top: number) => (
     <View style={{ paddingTop: top, gap: 16 }}>
       <View style={{ ...deskCard, paddingVertical: 0 }}>{priceRow}</View>
+      {inviteCard}
       {offerPanel}
       <View style={{ ...deskCard, padding: 18 }}>{posterCard}</View>
     </View>
   );
+
+  // A shared link or a listing that was removed: say so and give a way back, never the row's last words.
+  if (gone) return <TaskUnavailable />;
 
   if (split) {
     // An open task with no date (plan 1.19 K), or whose date passed (J): say so instead of a countdown.
@@ -1125,9 +1265,9 @@ function TaskDetailBody() {
       </View>
     );
     const stats: { label: string; value: string; money?: boolean }[] = [
-      { label: priceLabel, value: formatINR(detail.amountMinor), money: true },
-      ...(shownBy ? [{ label: 'COMPLETE BY', value: shownBy }] : []),
-      { label: 'DISTANCE', value: distanceValue },
+      { label: priceLabel, value: priceText, money: !noPrice && !isService },
+      ...(secondStat ? [{ label: secondStat.label, value: secondStat.value }] : []),
+      ...(isService ? [] : distanceValue ? [{ label: 'DISTANCE', value: distanceValue }] : []),
       ...(live && view.asRequest && !huntTask ? [{ label: 'HIRING', value: live.auto ? 'Auto-hire' : 'Open to offers' }] : []),
     ];
     // Two panes on a wide desktop (D31 board WebTaskPage): the task on the left, the offer and the poster on the
@@ -1167,7 +1307,7 @@ function TaskDetailBody() {
                 {finishNote}
                 {body ? (
                   <View style={{ marginTop: 22 }}>
-                    <RNText style={tx('800', 15, t.colors.ink, { marginBottom: 8 })}>What they need</RNText>
+                    <RNText style={tx('800', 15, t.colors.ink, { marginBottom: 8 })}>{isService ? 'About this service' : 'What they need'}</RNText>
                     <TaskDescription text={body} title={detail.title} />
                   </View>
                 ) : null}
@@ -1177,19 +1317,22 @@ function TaskDetailBody() {
                   <RNText style={tx('400', 12.5, t.colors.muted)}>Phone numbers stay hidden until the work starts.</RNText>
                 </View>
               </View>
-              {worker && realId && !verdict ? <TaskQuestions taskId={realId} role="ask" posterName={other?.name} style={{ marginTop: 16 }} /> : null}
+              {worker && !isService && realId && !verdict ? <TaskQuestions taskId={realId} role="ask" posterName={other?.name} style={{ marginTop: 16 }} /> : null}
             </FadeIn>
           }
           right={
             <FadeIn>
+              {inviteCard}
               {offerPanel}
               <View style={[cardSurface(t), { padding: 16 }]}>
-                <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 1.2 })}>POSTED BY</RNText>
+                <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 1.2 })}>{isService ? 'OFFERED BY' : 'POSTED BY'}</RNText>
                 {posterCard}
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: t.colors.line }}>
-                  <RNText style={tx('400', 13.5, t.colors.muted)}>{recordLabel}</RNText>
-                  <RNText style={tx('700', 13.5, t.colors.ink, { flexShrink: 1, textAlign: 'right' })}>{recordValue}</RNText>
-                </View>
+                {recordValue ? (
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: t.colors.line }}>
+                    <RNText style={tx('400', 13.5, t.colors.muted)}>{recordLabel}</RNText>
+                    <RNText style={tx('700', 13.5, t.colors.ink, { flexShrink: 1, textAlign: 'right' })}>{recordValue}</RNText>
+                  </View>
+                ) : null}
               </View>
             </FadeIn>
           }
@@ -1225,6 +1368,7 @@ function TaskDetailBody() {
         {optionsRow}
         {finishNote}
         {detailBlock}
+        {inviteCard}
         {offerPanel}
       </FadeIn>
       {sheets}

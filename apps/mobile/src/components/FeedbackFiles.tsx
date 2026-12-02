@@ -164,12 +164,15 @@ export function FeedbackAttach({
   onChange,
   onBusy,
   note,
+  photosOnly,
 }: {
   files: FeedbackFile[];
   onChange: (next: FeedbackFile[]) => void;
   onBusy?: (busy: boolean) => void;
   /** A line under the buttons, e.g. who will see the files. */
   note?: string;
+  /** Photos only: no PDF button (support messages). */
+  photosOnly?: boolean;
 }) {
   const t = useTheme();
   const [uploading, setUploading] = useState(false);
@@ -236,7 +239,7 @@ export function FeedbackAttach({
       ) : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
         <AddButton icon="camera" label="Add photo" onPress={addPhoto} disabled={full || uploading} />
-        <AddButton icon="paperclip" label="Add PDF" onPress={addPdf} disabled={full || uploading} />
+        {photosOnly ? null : <AddButton icon="paperclip" label="Add PDF" onPress={addPdf} disabled={full || uploading} />}
         {uploading ? <ActivityIndicator size="small" color={t.colors.muted} /> : null}
       </View>
       {error ? (
@@ -246,8 +249,10 @@ export function FeedbackAttach({
       ) : null}
       <RNText style={tx('400', 11, t.colors.muted, { marginTop: 8 })}>
         {full
-          ? 'That is the most you can attach: 3 files.'
-          : `Optional. Up to ${FEEDBACK_FILES_MAX} photos or PDFs. Photos are made smaller before they are sent. PDFs up to 2 MB.`}
+          ? photosOnly ? 'That is the most you can attach: 3 photos.' : 'That is the most you can attach: 3 files.'
+          : photosOnly
+            ? `Optional. Up to ${FEEDBACK_FILES_MAX} photos, such as a screenshot. Photos are made smaller before they are sent.`
+            : `Optional. Up to ${FEEDBACK_FILES_MAX} photos or PDFs. Photos are made smaller before they are sent. PDFs up to 2 MB.`}
         {note ? ` ${note}` : ''}
       </RNText>
     </View>

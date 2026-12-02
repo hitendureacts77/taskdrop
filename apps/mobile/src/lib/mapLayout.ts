@@ -130,6 +130,8 @@ function bubbleField() {
 }
 
 /**
+ * A stacked pin (not spread) stands at its first member's own point (`ax, ay`: the top offer, as pins come sorted by
+ * amount), so its price never drifts away from its task as pins join or leave.
  * Takes the pins already grouped (groupPins in mapCluster.ts) and spreads every
  * group out once the map is zoomed in to `spreadZoom`. Order is kept: put the
  * first one to show (the best offer, or someone active now) first.
@@ -145,7 +147,7 @@ export function layoutPins(
 ): MapItem[] {
   const spread = opts.zoom >= (opts.spreadZoom ?? SPREAD_ZOOM);
   if (!spread) {
-    return groups.map((g): MapItem => (g.ids.length === 1 ? { kind: 'one', id: g.ids[0]!, x: g.x, y: g.y, area: null } : { kind: 'group', ids: g.ids, x: g.x, y: g.y }));
+    return groups.map((g): MapItem => (g.ids.length === 1 ? { kind: 'one', id: g.ids[0]!, x: g.x, y: g.y, area: null } : { kind: 'group', ids: g.ids, x: g.ax, y: g.ay }));
   }
 
   const box = opts.box ?? (() => ({ x: -opts.gap.x * 0.36, y: -48, w: opts.gap.x * 0.72, h: 36 }));
@@ -190,4 +192,14 @@ export function topAmount(ids: string[], amountOf: (id: string) => number | unde
     if (a !== undefined && (best === null || a > best)) best = a;
   }
   return best;
+}
+
+/**
+ * Indexes of `items`, smallest shown offer first (a group shows its biggest).
+ * Drawn in this order, the bigger price sits on top wherever two pins overlap;
+ * equal offers keep their order. Things with no offer (people) keep theirs.
+ */
+export function drawOrder(items: MapItem[], amountOf: (id: string) => number | undefined): number[] {
+  const amount = items.map((it) => (it.kind === 'group' ? topAmount(it.ids, amountOf) : amountOf(it.id)) ?? 0);
+  return items.map((_, i) => i).sort((a, b) => amount[a]! - amount[b]! || a - b);
 }
