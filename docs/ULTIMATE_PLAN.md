@@ -1290,7 +1290,7 @@ This usually takes 1 to 3 weeks. One thing to check with a CA: GST law has speci
 </details>
 
 <details id="tS-6" data-short="SMS registration">
-<summary>[YOU] <b>S.6</b> SMS sign-in codes: cheapest route first, own DLT later <small>· You picked free WhatsApp sign-in 2 Dec (the person sends the message, ₹0) · built and merged 2 Dec (PRs 745, 744, admin 109), switched off until set up · waiting for your Meta WhatsApp setup (6 steps below, about 30 minutes) · SMS stays as the backup: Message Central sign-up still waiting for you</small></summary>
+<summary>[YOU] <b>S.6</b> SMS sign-in codes: cheapest route first, own DLT later <small>· You picked free WhatsApp sign-in 2 Dec (the person sends the message, ₹0) · built and merged 2 Dec (PRs 745, 744, admin 109), switched off until set up · verify token, webhook check and staging app update ready 2 Dec · waiting for you to sign in to Meta and finish the WhatsApp setup (steps below, about 20 minutes with the test number) · SMS stays as the backup: Message Central sign-up still waiting for you</small></summary>
 
 **Why:** in India, an SMS from an unregistered sender is silently blocked. Real phone sign-in needs a registered sender: your own (DLT), or a provider's that is already registered.
 
@@ -1310,13 +1310,17 @@ This usually takes 1 to 3 weeks. One thing to check with a CA: GST law has speci
 
 **Your pick, 2 Dec: free WhatsApp sign-in, where the person sends the message.** Design: `docs/design/whatsapp-signin/DESIGN.md`. Being built behind a new admin switch (Sign-in → WhatsApp, off by default) so nothing changes for anyone until the switch is on. **Built 2 Dec:** server (migration 281, `whatsapp-webhook`, phone-auth `wa_start`/`wa_status`/`wa_finish`, PR 745), app button and waiting screen (PR 744), admin switch (admin PR 109). Security review: no Critical or High findings. Not yet tried with a real WhatsApp message: that needs your Meta setup below. SMS through Message Central stays the backup for people without WhatsApp (route A steps above still apply).
 
+**Done for you, 2 Dec:** the webhook verify token is made up and saved in `.env.all-secrets` (`WHATSAPP_VERIFY_TOKEN`), already on staging, and Meta's subscribe check passes (right token echoes, wrong token gets 403). Chrome is open on Meta's sign-in page; Claude cannot type your password. **Staging app update 2 Dec:** OTA 0da04f28 on the staging channel (from 547207d9, runtime 0ef216b2 = your r2dec-b app) carries the WhatsApp button; it stays hidden until the switch is on, and the app takes it on its second launch.
+
+**Quicker for the staging test:** in step 3 you can use the free test number Meta gives on the app's WhatsApp → API Setup page (no spare SIM), and its temporary token instead of step 4. Steps 3 and 4 are then needed only before launch.
+
 **Your Meta steps (waiting for your setup, about 30 minutes):**
 1. business.facebook.com: make (or reuse) the TaskDrop business portfolio.
 2. developers.facebook.com: Create app → Business → add WhatsApp.
 3. Add a phone number that is not on WhatsApp yet (a spare SIM works), display name "TaskDrop", verify it with the code Meta sends. Meta reviews the name.
 4. Business settings → System users: make one, give it the app with `whatsapp_business_messaging` and `whatsapp_business_management`, make a permanent token.
-5. App → WhatsApp → Configuration → Webhook: callback `https://wjxvingpfbfvkfqhrguj.supabase.co/functions/v1/whatsapp-webhook`, a verify token you make up, subscribe to `messages`.
-6. Save in `.env.all-secrets` (PROD_ section): `WHATSAPP_APP_SECRET`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_NUMBER` (digits, with 91), `WHATSAPP_VERIFY_TOKEN`. Then tell Claude **"done S.6 whatsapp"**: the secrets get synced and the switch is turned on for staging.
+5. App → WhatsApp → Configuration → Webhook: callback `https://wjxvingpfbfvkfqhrguj.supabase.co/functions/v1/whatsapp-webhook`, verify token = the `WHATSAPP_VERIFY_TOKEN` value already in `.env.all-secrets`, subscribe to `messages`.
+6. Save in `.env.all-secrets` (plain names for staging, next to the verify token): `WHATSAPP_APP_SECRET` (App settings → Basic), `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_NUMBER` (digits, with 91). Then tell Claude **"done S.6 whatsapp"**: the secrets get synced and the switch is turned on for staging.
 
 **Update, 30 Nov (you asked for the cheapest; prices read on the providers' own pages that day):**
 
