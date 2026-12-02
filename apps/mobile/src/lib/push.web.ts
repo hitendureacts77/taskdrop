@@ -12,6 +12,11 @@ export async function pushPermission(): Promise<PushPermission> {
   return Notification.permission === 'default' ? 'ask' : Notification.permission;
 }
 
+/** Sign-out: a tab registers no push token, so there is none to forget (push.ts has the native one). */
+export function forgetPushRegistration(): string | null {
+  return null;
+}
+
 /** Once signed in. A tab has nothing to register, and it never asks here (see push.ts). */
 export async function setupPush(): Promise<void> {}
 

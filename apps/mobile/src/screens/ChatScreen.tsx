@@ -218,15 +218,10 @@ export function ChatScreen() {
       statusNow.current = detail?.task.status ?? null;
     };
 
-    // The task alone, to pick up a status change (work started) while the chat stays open.
-    refreshDetail.current = async () => {
-      const [detail, cs] = await Promise.all([getTaskDetail(taskId), chatState(taskId).catch(() => null)]);
-      if (!alive) return;
-      applyDetail(detail);
-      if (cs) setChat(cs);
-    };
-
-    void (async () => {
+    // Whether the first load of the thread worked. When it failed, coming back to the chat loads it again,
+    // so a failed load never stays a silent empty thread.
+    let loaded = false;
+    const loadThread = async () => {
       try {
         const [rows, detail, cs] = await Promise.all([
           listMessages(taskId),
@@ -238,10 +233,22 @@ export function ChatScreen() {
         // Merge, not replace: a message that arrived live, or one I am sending, while this was loading stays.
         setMessages((prev) => settle(prev, rows.map(toBubble)));
         applyDetail(detail);
+        loaded = true;
       } catch (e) {
         if (alive) flash(e instanceof Error ? e.message : 'Could not open this chat');
       }
-    })();
+    };
+
+    // The task alone, to pick up a status change (work started) while the chat stays open.
+    refreshDetail.current = async () => {
+      if (!loaded) return loadThread();
+      const [detail, cs] = await Promise.all([getTaskDetail(taskId), chatState(taskId).catch(() => null)]);
+      if (!alive) return;
+      applyDetail(detail);
+      if (cs) setChat(cs);
+    };
+
+    void loadThread();
 
     // Opening the conversation reads it (the Messages dot clears), unless this is the desktop hop that
     // replaces itself with the Messages pane.
