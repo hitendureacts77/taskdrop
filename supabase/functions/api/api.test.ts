@@ -30,6 +30,7 @@ import type { ImageKitConfig } from "../_shared/imagekit.ts";
 import { createHmac } from "node:crypto";
 import * as packageRules from "../../../packages/rules/src/index.ts";
 import { BATCHABLE_OPS } from "../../../apps/mobile/src/lib/batcher.ts";
+import { GROUP_OF } from "./routes.ts";
 
 const UID = "11111111-1111-4111-8111-111111111111";
 const OTHER = "99999999-9999-4999-8999-999999999999";
@@ -3338,4 +3339,98 @@ await t("S1-19: a guest's lists are held to the guest limits", async () => {
   const lim = f.calls.flatMap((c) => steps(c, "limit")).flat();
   assert.ok(lim.every((n) => (n as number) <= 100), `a guest read asked for ${lim.join(",")} rows`);
 });
+await t("support (280): openTicket sends the task and photos; an old call still works with empty extras", async () => {
+  const f = fake(() => ({ data: { id: "t1", number: 1042 }, error: null }));
+  const photos = ["media:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", `${UID}/p.jpg`];
+  const r = await runOp("openTicket", { category: "payment", body: "My refund did not arrive", taskId: TASK, attachments: photos }, ctx(f));
+  assert.ok(r.ok);
+  assert.deepEqual(f.calls[0].rpc, "open_support_ticket");
+  assert.deepEqual(f.calls[0].args, {
+    p_category: "payment", p_body: "My refund did not arrive", p_page: null, p_task_id: TASK, p_attachments: photos,
+  });
+  const old = fake(() => ({ data: { id: "t1" }, error: null }));
+  assert.ok((await runOp("openTicket", { category: "bug", body: "The map is blank", page: "Map" }, ctx(old))).ok);
+  assert.deepEqual(old.calls[0].args, { p_category: "bug", p_body: "The map is blank", p_page: "Map", p_task_id: null, p_attachments: [] });
+});
+
+await t("support (280): photos are at most 3 strings and a task id must be an id; bad input never reaches the database", async () => {
+  for (const extra of [
+    { attachments: ["a", "b", "c", "d"] },
+    { attachments: "media:x" },
+    { attachments: [5] },
+    { attachments: ["   "] },
+    { attachments: ["x".repeat(301)] },
+    { taskId: "not-a-task" },
+  ]) {
+    const f = fake();
+    const r = await runOp("openTicket", { category: "bug", body: "hello there", ...extra }, ctx(f));
+    assert.equal(r.ok, false, JSON.stringify(extra).slice(0, 80));
+    assert.equal(f.calls.length, 0);
+  }
+  const f = fake(() => ({ data: { id: "m1" }, error: null }));
+  assert.ok((await runOp("replyTicket", { ticketId: TASK, body: "Here it is", attachments: [`${UID}/a.jpg`, `${UID}/a.jpg`] }, ctx(f))).ok);
+  assert.deepEqual(f.calls[0].args, { p_ticket_id: TASK, p_body: "Here it is", p_attachments: [`${UID}/a.jpg`] });
+  const old = fake(() => ({ data: { id: "m1" }, error: null }));
+  assert.ok((await runOp("replyTicket", { ticketId: TASK, body: "No photos" }, ctx(old))).ok);
+  assert.deepEqual(old.calls[0].args, { p_ticket_id: TASK, p_body: "No photos", p_attachments: [] });
+});
+
+await t("support (280): reopenTicket and rateTicket call their functions; a rating is a whole 1-5", async () => {
+  const f = fake(() => ({ data: { id: TASK }, error: null }));
+  assert.ok((await runOp("reopenTicket", { ticketId: TASK }, ctx(f))).ok);
+  assert.equal(f.calls[0].rpc, "reopen_support_ticket");
+  assert.deepEqual(f.calls[0].args, { p_ticket: TASK });
+  assert.ok((await runOp("rateTicket", { ticketId: TASK, rating: 5, note: "  Quick and kind  " }, ctx(f))).ok);
+  assert.equal(f.calls[1].rpc, "rate_support_ticket");
+  assert.deepEqual(f.calls[1].args, { p_ticket: TASK, p_rating: 5, p_note: "Quick and kind" });
+  assert.ok((await runOp("rateTicket", { ticketId: TASK, rating: 1 }, ctx(f))).ok);
+  assert.deepEqual(f.calls[2].args, { p_ticket: TASK, p_rating: 1, p_note: null });
+  for (const rating of [0, 6, 4.5, "5", null]) {
+    const g = fake();
+    assert.equal((await runOp("rateTicket", { ticketId: TASK, rating }, ctx(g))).ok, false, String(rating));
+    assert.equal(g.calls.length, 0);
+  }
+  const g = fake();
+  assert.equal((await runOp("rateTicket", { ticketId: TASK, rating: 3, note: "x".repeat(501) }, ctx(g))).ok, false);
+  assert.equal((await runOp("reopenTicket", { ticketId: "nope" }, ctx(g))).ok, false);
+  assert.equal(g.calls.length, 0);
+});
+
+await t("support (280): a person gets only their own request and never an internal note", async () => {
+  const f = fake((c) =>
+    c.table === "support_tickets"
+      ? { data: { id: TASK, user_id: UID, number: 1042, task: { id: TASK2, title: "Fix tap" } }, error: null }
+      : { data: [{ id: "m1", body: "hi" }], error: null });
+  const r = await runOp("getTicket", { ticketId: TASK }, ctx(f));
+  assert.ok(r.ok && r.data);
+  const tq = f.calls.find((c) => c.table === "support_tickets")!;
+  assert.deepEqual(steps(tq, "eq"), [["id", TASK], ["user_id", UID]]);
+  const sel = String(steps(tq, "select")[0][0]);
+  for (const col of ["number", "task_id", "first_response_at", "resolved_at", "rating", "task:tasks(id, title)"]) assert.ok(sel.includes(col), col);
+  for (const col of ["assignee_id", "priority", "internal"]) assert.ok(!sel.includes(col), col);
+  const mq = f.calls.find((c) => c.table === "support_messages")!;
+  assert.deepEqual(steps(mq, "eq"), [["ticket_id", TASK], ["internal", false]]);
+  const msel = String(steps(mq, "select")[0][0]);
+  assert.ok(msel.includes("attachments"));
+  assert.ok(!msel.includes("internal"), "the internal flag is not sent");
+
+  const l = fake(() => ({ data: [], error: null }));
+  await runOp("listTickets", {}, ctx(l));
+  const lq = l.calls.find((c) => c.table === "support_tickets")!;
+  assert.deepEqual(steps(lq, "eq"), [["user_id", UID]]);
+  assert.ok(String(steps(lq, "select")[0][0]).includes("task:tasks(id, title)"));
+
+  const none = fake(() => ({ data: null, error: null }));
+  const n = await runOp("getTicket", { ticketId: TASK }, ctx(none));
+  assert.ok(n.ok && n.data === null);
+  assert.equal(none.calls.filter((c) => c.table === "support_messages").length, 0, "no thread read for a request that is not theirs");
+});
+
+await t("support (280): the new ops sit in the support group and are writes", () => {
+  for (const op of ["reopenTicket", "rateTicket"]) {
+    assert.equal(GROUP_OF[op], "support", op);
+    assert.ok(Object.prototype.hasOwnProperty.call(WRITE_OPS, op), op);
+  }
+});
+
 console.log(`\n${passed} passed`);

@@ -200,6 +200,16 @@ async function keepAddress(ctx: Ctx, taskId: unknown, address: string | null): P
 }
 
 const taskOnly = (a: Args) => ({ p_task_id: uuid(a, "taskId") });
+
+/**
+ * Photos on a help request message (migration 280): up to 3 "media:<id>" refs or storage paths, absent = none.
+ * Only the shape is checked here; the database accepts only the caller's own finished photos.
+ */
+const supportPhotos = (a: Args): string[] => {
+  const v = strings(a, "attachments", 3, 300);
+  if (v.some((s) => s.trim() === "")) throw bad("attachments");
+  return [...new Set(v)];
+};
 /**
  * A video must say how long it is, and 60 seconds is the most (S1-12, S4-21). A picture carries no length.
  * Returns the length to store: whole seconds for a video, null for a picture.
@@ -960,12 +970,26 @@ export const WRITE_OPS: Record<string, Op> = {
   askTaskQuestion: rpcOp("task_question_ask", (a) => ({ p_task: uuid(a, "taskId"), p_body: str(a, "body", 300, 3) })),
   answerTaskQuestion: rpcOp("task_question_answer", (a) => ({ p_question: uuid(a, "questionId"), p_answer: str(a, "answer", 500) })),
 
+  // Help requests. taskId and attachments (migration 280) are optional, so older apps send what they always did; the
+  // database checks the task is the caller's (poster or hired worker) and the photos are the caller's own.
   openTicket: rpcOp("open_support_ticket", (a) => ({
     p_category: oneOf(a, "category", ["payment", "task", "account", "safety", "bug", "other"]),
     p_body: str(a, "body", 5000),
     p_page: strOrNull(a, "page", 200),
+    p_task_id: uuidOrNull(a, "taskId"),
+    p_attachments: supportPhotos(a),
   })),
-  replyTicket: rpcOp("reply_support_ticket", (a) => ({ p_ticket_id: uuid(a, "ticketId"), p_body: str(a, "body", 5000) })),
+  replyTicket: rpcOp("reply_support_ticket", (a) => ({
+    p_ticket_id: uuid(a, "ticketId"),
+    p_body: str(a, "body", 5000),
+    p_attachments: supportPhotos(a),
+  })),
   resolveTicket: rpcOp("resolve_support_ticket", (a) => ({ p_ticket_id: uuid(a, "ticketId") })),
+  reopenTicket: rpcOp("reopen_support_ticket", (a) => ({ p_ticket: uuid(a, "ticketId") })),
+  rateTicket: rpcOp("rate_support_ticket", (a) => ({
+    p_ticket: uuid(a, "ticketId"),
+    p_rating: int(a, "rating", 1, 5),
+    p_note: strOrNull(a, "note", 500),
+  })),
   applyReferralCode: rpcOp("apply_referral_code", (a) => ({ p_code: str(a, "code", 40) })),
 };
