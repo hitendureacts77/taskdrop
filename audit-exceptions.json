@@ -1,12 +1,5 @@
 [
   {
-    "id": "GHSA-3g3m-2fjr-6pw4",
-    "package": "glob",
-    "severity": "moderate",
-    "reason": "Published 2026-10-30; fixed only in glob 14.0.2, a major version. The copy (13.0.6) comes from expo-updates, @expo/cli, @expo/config, @expo/config-plugins, @expo/fingerprint and @expo/metro-config, which run on a developer or build machine (expo start, export, prebuild, fingerprinting). glob reads the file system, so it is not in the phone app or the web bundle. The flaw needs a caller that cancels a glob with an AbortSignal; these tools do not. npm's only offered fix is an old expo-updates. Re-check when Expo moves to glob 14 (expected with SDK 58), then drop this exception.",
-    "reviewBy": "2026-12-13"
-  },
-  {
     "id": "GHSA-g3hv-75wg-m249",
     "package": "minimatch",
     "severity": "moderate",
@@ -21,10 +14,10 @@
     "reviewBy": "2026-12-13"
   },
   {
-    "id": "GHSA-fc5q-39xc-vjpf",
-    "package": "picomatch",
-    "severity": "high",
-    "reason": "Published 18 Nov 2026 (ReDoS through single-branch repeated extglobs); every picomatch up to 4.0.7, the newest, is affected and no fixed version exists yet. Owner accepted on 18 Nov 2026. The copies (2.3.2 and 4.0.7) come only from build and test tools: @expo/cli, @expo/metro-config, metro-file-map, jest-worker, micromatch, tinyglobby and fdir. They match file paths from this repository on a developer or build machine, never text a user sends; picomatch is not in the web bundle (checked an export: 0 hits) or the phone app, and none of our code imports it. Drop this exception as soon as a fixed picomatch is published (npm update, then npm run audit:gate).",
-    "reviewBy": "2026-12-02"
+    "id": "GHSA-c859-jr93-m5j4",
+    "package": "minimatch",
+    "severity": "moderate",
+    "reason": "Published 1 Dec 2026 (minimatch.escape() output can match more or less than the literal input); fixed only in minimatch 11.0.8, a major version. The vulnerable copy (10.2.6) is required as ^10 by @expo/fingerprint, which hashes this repository's own files on a developer or build machine (EAS / OTA fingerprints); it never sees text a user sends and is not in the web bundle or the phone app, and none of our code calls minimatch.escape(). Drop this exception when Expo moves @expo/fingerprint to minimatch 11 (npm update, then npm run audit:gate).",
+    "reviewBy": "2026-12-16"
   }
 ]
