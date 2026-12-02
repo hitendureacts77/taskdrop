@@ -224,6 +224,18 @@ begin
   select * into v_row from public.tasks where id = v_task;
   assert v_row.funded_at is not null and v_row.funded_via = 'payment' and v_row.funded_minor = v_charged,
     'a held payment funds the task';
+  -- the Wallet (282): the poster sees what is held now and for which task; the worker sees it held, not on its way
+  perform pg_temp.become(v_poster);
+  v_json := public.my_money_ledger(50);
+  assert (v_json ->> 'held_count')::int = 1 and jsonb_array_length(v_json -> 'held_tasks') = 1
+     and (v_json #>> '{held_tasks,0,amount_minor}')::bigint = v_charged
+     and v_json #>> '{held_tasks,0,task_id}' = v_task::text,
+    format('the poster Wallet should list the one held task, got %s', v_json);
+  perform pg_temp.become(v_worker);
+  v_json := public.my_money_ledger(50);
+  assert (v_json ->> 'held_for_me_now_minor')::bigint = v_share and (v_json ->> 'held_for_me_count')::int = 1
+     and (v_json ->> 'on_way_minor')::bigint = 0,
+    format('the worker Wallet should show the share held and nothing on its way, got %s', v_json);
 
   -- ---- rows 3-4: done, approved, released ---------------------------------------------------
   perform pg_temp.become(v_worker);
@@ -241,6 +253,16 @@ begin
     format('approval should ask for the worker share with its own key, was %s', v_hold.status);
   assert (select clearing_minor + balance_minor from public.wallets where user_id = v_worker) = 0,
     'a Plan B release must not credit the worker wallet';
+  -- the Wallet (282): approved means on its way to the bank, no longer held, and gone from the poster's held list
+  perform pg_temp.become(v_worker);
+  v_json := public.my_money_ledger(50);
+  assert (v_json ->> 'held_for_me_now_minor')::bigint = 0 and (v_json ->> 'on_way_minor')::bigint = v_share
+     and (v_json ->> 'on_way_count')::int = 1,
+    format('an approved release should show on its way, not held, got %s', v_json);
+  perform pg_temp.become(v_poster);
+  v_json := public.my_money_ledger(50);
+  assert (v_json ->> 'held_count')::int = 0 and jsonb_array_length(v_json -> 'held_tasks') = 0,
+    format('an approved task is no longer held for the poster, got %s', v_json);
 
   -- the money stop holds the release back
   perform pg_temp.as_operator();
@@ -265,6 +287,7 @@ begin
   perform pg_temp.become(v_worker);
   v_json := public.my_money_ledger(50);
   assert (v_json #>> '{totals,released_minor}')::bigint = v_share, format('the worker record is wrong: %s', v_json);
+  assert (v_json ->> 'on_way_minor')::bigint = v_share, format('a just-released share is still on its way to the bank: %s', v_json);
   assert public.my_task_hold(v_task) ->> 'status' = 'released', 'the worker sees the hold state';
   assert public.my_task_hold(v_task) ->> 'provider_payment_id' is null, 'provider ids stay on the server';
 

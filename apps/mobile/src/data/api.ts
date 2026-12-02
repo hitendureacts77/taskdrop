@@ -253,7 +253,18 @@ export type MoneyLedger = {
   on_hold_for_me_minor: number;
   my_money_held_minor: number;
   rows: MoneyLedgerRow[];
+  // Migration 282 (the Wallet shows what is held now). Missing on a server without 282: see lib/walletNow.ts.
+  /** Poster: holds Razorpay keeps now, and those tasks (newest paid first, at most 50). */
+  held_count?: number;
+  held_tasks?: MoneyHeldTask[];
+  /** Worker: share still held (nothing asked of Razorpay yet). */
+  held_for_me_now_minor?: number;
+  held_for_me_count?: number;
+  /** Worker: approved and asked of Razorpay, or released by it in the last 3 days (still travelling to the bank). */
+  on_way_minor?: number;
+  on_way_count?: number;
 };
+export type MoneyHeldTask = { task_id: string; task_title: string | null; amount_minor: number; paid_at: string | null };
 
 /** Which money flow is on and the caller's payee state. Null when signed out. */
 export const getMoneyMode = () => ask<MoneyMode | null>('getMoneyMode', {}, null);
