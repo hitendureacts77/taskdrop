@@ -186,7 +186,9 @@ begin
 
   -- Outside the 14-day window.
   reset role;
-  update public.support_tickets set status = 'resolved', resolved_at = now() - interval '15 days' where id = v_t.id;
+  -- Two steps: closing stamps resolved_at = now() (the trigger), then it is moved back.
+  update public.support_tickets set status = 'resolved' where id = v_t.id;
+  update public.support_tickets set resolved_at = now() - interval '15 days' where id = v_t.id;
   set local role authenticated;
   perform pg_temp.as_user(v_owner);
   assert pg_temp.try(format($q$ select public.reopen_support_ticket(%L) $q$, v_t.id)) like 'This request was closed more than 14 days ago%',
