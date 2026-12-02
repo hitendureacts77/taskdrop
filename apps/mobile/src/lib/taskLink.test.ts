@@ -57,3 +57,15 @@ test('B148 the shared-link handlers and the task page use it', () => {
   assert.match(page, /<LoadFailed title=\{TASK_LOAD_FAILED\}/);
   assert.equal(TASK_UNAVAILABLE, 'That task is not available');
 });
+
+test('a shared link to a service opens as a service, with its worker, delivery time and pin', () => {
+  const to = taskLinkTarget(
+    { id: 's1', title: 'I will tutor maths', description: '', loc_label: null, benchmark_minor: 45000, kind: 'service', poster_id: 'w1', time_limit_minutes: 2880, loc_lat: null, loc_lng: null },
+    rough,
+  );
+  const row = (to.params as { row: Record<string, unknown> }).row;
+  assert.equal(row.kind, 'service');
+  assert.equal(row.posterId, 'w1');
+  assert.equal(row.minutes, 2880);
+  assert.equal(row.lat, null);
+});
