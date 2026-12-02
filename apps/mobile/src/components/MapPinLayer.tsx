@@ -145,16 +145,6 @@ export function topPinOf(ids: string[], byId: Map<string, JobPin>): JobPin {
   return pick;
 }
 
-/** The Now pin with the biggest offer in a group, if the group holds one: the group is drawn red with its price. */
-export function nowPinOf(ids: string[], byId: Map<string, JobPin>): JobPin | undefined {
-  let pick: JobPin | undefined;
-  for (const id of ids) {
-    const p = byId.get(id);
-    if (p?.now && (!pick || (p.amount ?? 0) > (pick.amount ?? 0))) pick = p;
-  }
-  return pick;
-}
-
 /** One key per thing drawn: a group by its members, a pin by its id. */
 export function itemKey(it: MapItem): string {
   return it.kind === 'group' ? 'g-' + it.ids.join('|') : it.id;
@@ -373,19 +363,18 @@ export function MapPinLayer({ pins, tone, selectedId, onSelect, dim, callout, le
               </Pressable>
             );
           }
-          const nowPin = nowPinOf(it.ids, byId);
-          const topPin = nowPin ?? topPinOf(it.ids, byId);
+          const topPin = topPinOf(it.ids, byId);
           const best = offers?.top[i] !== null && offers?.top[i] === offers?.best;
           return (
             <Pressable
               key={key}
               onPress={into}
               accessibilityRole="button"
-              accessibilityLabel={`${it.ids.length} ${words.many} in ${placeOf(it.ids, byId)} area, ${nowPin ? 'one needs help now, ' : ''}biggest offer ${topPin.label}. Zoom in`}
-              style={[{ position: 'absolute', left: p.x - PRICE_PIN.w / 2, top: p.y - PRICE_PIN.anchor, zIndex: nowPin ? 6 : best ? 2 : 1 }, drop]}
+              accessibilityLabel={`${it.ids.length} ${words.many} in ${placeOf(it.ids, byId)} area, biggest offer ${topPin.label}. Zoom in`}
+              style={[{ position: 'absolute', left: p.x - PRICE_PIN.w / 2, top: p.y - PRICE_PIN.anchor, zIndex: best ? 2 : 1 }, drop]}
             >
               <PinMotion box={PRICE_PIN} enter={enter}>
-                <PricePin price={topPin.label} icon={topPin.face?.icon} best={best} now={Boolean(nowPin)} on={false} place={placeOf(it.ids, byId)} count={`${it.ids.length} ${words.many}`} hidePlace={!tagShown(it)} />
+                <PricePin price={topPin.label} icon={topPin.face?.icon} best={best} on={false} place={placeOf(it.ids, byId)} count={`${it.ids.length} ${words.many}`} hidePlace={!tagShown(it)} />
               </PinMotion>
             </Pressable>
           );
