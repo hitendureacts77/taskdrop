@@ -2176,6 +2176,45 @@ await t("nonsense amounts, dates, places and reserved names are refused (break-i
   assert.equal((await runOp("updateProfileExtras", { username: "ravi_fixes" }, ctx(fake()))).ok, true);
 });
 
+await t("a request priced per hour, day or month: the total is the rate times the count (owner, 2 Dec 2026)", async () => {
+  const task = { pillar: "services", title: "Maths tutor", benchmarkMinor: 60000, timeLimitMinutes: 600 };
+  assert.deepEqual([...packageRules.PRICE_UNITS], [...serverRules.PRICE_UNITS], "the server's copy of the units matches packages/rules");
+  assert.deepEqual(packageRules.PRICE_UNIT_QTY_MAX, serverRules.PRICE_UNIT_QTY_MAX, "the server's copy of the counts matches packages/rules");
+  // An old build sends no unit: a whole-task price, no count.
+  let f = fake();
+  assert.equal((await runOp("createTask", task, ctx(f))).ok, true);
+  assert.equal(inserted(f.calls[0]).price_unit, "task");
+  assert.equal(inserted(f.calls[0]).price_qty, null);
+  // ₹200 an hour for 3 hours = ₹600.
+  f = fake();
+  assert.equal((await runOp("createTask", { ...task, priceUnit: "hour", priceQty: 3, priceRateMinor: 20000 }, ctx(f))).ok, true);
+  assert.equal(inserted(f.calls[0]).price_unit, "hour");
+  assert.equal(inserted(f.calls[0]).price_qty, 3);
+  assert.equal(inserted(f.calls[0]).benchmark_minor, 60000, "the task's price stays the total");
+  for (const bad of [
+    { priceUnit: "week", priceQty: 3, priceRateMinor: 20000 },
+    { priceUnit: "hour", priceQty: 0, priceRateMinor: 0 },
+    { priceUnit: "hour", priceQty: 201, priceRateMinor: 300 },
+    { priceUnit: "month", priceQty: 13, priceRateMinor: 5000 },
+    { priceUnit: "hour", priceQty: "3", priceRateMinor: 20000 },
+    { priceUnit: "hour", priceQty: 2.5, priceRateMinor: 24000 },
+    { priceUnit: "hour", priceQty: 3 },
+    { priceUnit: "hour", priceQty: 3, priceRateMinor: 25000 },
+    { priceUnit: "hour", priceQty: 3, priceRateMinor: 19950 },
+    { priceUnit: "task", priceQty: 3 },
+    { priceUnit: "hour", priceQty: 3, priceRateMinor: 20000, kind: "service" },
+  ]) {
+    const g = fake();
+    const r = await runOp("createTask", { ...task, ...bad }, ctx(g));
+    assert.equal(r.ok, false, JSON.stringify(bad));
+    if (!r.ok) assert.equal(r.error.code, "BAD_ARGS", JSON.stringify(bad));
+    assert.ok(g.calls.every((c) => c.steps.length === 0), JSON.stringify(bad) + " must not write anything");
+  }
+  // The total's own limits still hold: ₹1,000 an hour for 200 hours is ₹2,00,000, over the most.
+  const big = await runOp("createTask", { ...task, benchmarkMinor: 20_000_000, priceUnit: "hour", priceQty: 200, priceRateMinor: 100_000 }, ctx(fake()));
+  assert.equal(big.ok, false);
+});
+
 await t("a typed door address stays private: only the area is published (P2-21, 2026-10-24)", async () => {
   const f = fake();
   const full = "Flat 402, Test Towers, Road 5, Near the park, Madhapur, Ward 104 Kondapur, Greater Hyderabad Municipal Corporation West Zone";

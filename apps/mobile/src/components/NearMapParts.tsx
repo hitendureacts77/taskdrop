@@ -14,6 +14,7 @@ import { Icon } from './Icon';
 import { rupees } from './kit';
 import { Pressy, tx } from './primitives';
 import { wholeText } from '../lib/rupeeInput';
+import { unitLine } from '../lib/priceUnit';
 import { PromotedPill } from './PromotedPill';
 
 /**
@@ -208,6 +209,7 @@ export function JobRow({ job: j, on, onPress }: { job: MapJob; on: boolean; onPr
       </View>
       <View style={{ alignItems: 'flex-end', gap: 3 }}>
         <RNText style={tx('800', 15, now ? t.colors.onNow : t.colors.ink, { fontVariant: ['tabular-nums'] })}>{price}</RNText>
+        {unitLine(j) ? <RNText style={tx('600', 11, now ? t.colors.onNowSoft : t.colors.muted, { fontVariant: ['tabular-nums'] })} numberOfLines={1}>{unitLine(j)}</RNText> : null}
         {now ? <NowBadge /> : j.fresh ? <JustPosted tone="jobs" /> : <TopUpBadge pct={j.topup_pct} compact />}
       </View>
     </Pressable>
@@ -376,6 +378,7 @@ export function JobCard({
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <RNText style={tx('800', big ? 26 : 24, t.colors.ink, { fontVariant: ['tabular-nums'], letterSpacing: -0.5 })}>{price}</RNText>
+        {unitLine(j) ? <RNText style={tx('600', 12, t.colors.muted, { fontVariant: ['tabular-nums'] })} numberOfLines={1}>{unitLine(j)}</RNText> : null}
         <TopUpBadge pct={j.topup_pct} compact />
         {j.fresh ? <JustPosted tone="jobs" /> : null}
       </View>

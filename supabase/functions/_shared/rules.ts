@@ -28,6 +28,25 @@ export const PROOF_LIMITS = {
 
 export const TOP_UP_PCTS = [0, 2, 3, 5, 10, 15, 20, 25] as const;
 
+/** How a request is priced (owner, 2 Dec 2026): see packages/rules. benchmark_minor is always the total. */
+export const PRICE_UNITS = ["task", "hour", "day", "month"] as const;
+export type PriceUnit = (typeof PRICE_UNITS)[number];
+export const PRICE_UNIT_QTY_MAX = { hour: 200, day: 90, month: 12 } as const;
+
+export function priceUnitProblem(p: { unit: unknown; qty: unknown; rateMinor: unknown; totalMinor: number }): string | null {
+  if (p.unit === "task") return p.qty == null ? null : "A whole-task price has no count";
+  if (p.unit !== "hour" && p.unit !== "day" && p.unit !== "month") return "Pick how the price is counted";
+  const max = PRICE_UNIT_QTY_MAX[p.unit];
+  if (typeof p.qty !== "number" || !Number.isInteger(p.qty) || p.qty < 1 || p.qty > max) {
+    return `Say how many ${p.unit}s, from 1 to ${max}`;
+  }
+  if (typeof p.rateMinor !== "number" || !Number.isInteger(p.rateMinor) || p.rateMinor < 100 || p.rateMinor % 100 !== 0) {
+    return `Say the price per ${p.unit} in whole rupees`;
+  }
+  if (p.rateMinor * p.qty !== p.totalMinor) return `The price must be the rate per ${p.unit} times the ${p.unit}s`;
+  return null;
+}
+
 export function workerNetPayout(lockedMinor: number): number {
   return Math.round(lockedMinor * (1 - FEES.WORKER_COMMISSION_PCT));
 }

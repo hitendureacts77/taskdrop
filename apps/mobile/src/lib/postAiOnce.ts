@@ -38,3 +38,35 @@ export function putDraft(rows: PostDraft[], draft: PostDraft): PostDraft[] {
 export function markDraftAi(rows: PostDraft[], id: string): PostDraft[] {
   return rows.map((d) => (d.id === id ? { ...d, aiUsed: true } : d));
 }
+
+/** The parts of the post an "Enhance" may touch, and the one it never may (owner, 2 Dec 2026: the category). */
+export type PostText = { title: string; description: string; category: string };
+
+export type EnhanceReply =
+  | { title: string; description: string; left?: number }
+  | { no: 'off' | 'not_set' | 'sign_in' | 'blocked' | 'limit_you' | 'limit_all' | 'busy' | 'unsafe'; left?: number };
+
+/**
+ * What one reply from the AI does to the post. A rewrite changes the title and description only, with every
+ * answer the person gave kept (`keepDetails`, lib/aiHelper withAllDetails); the category, and everything else,
+ * stays exactly as it was. Any "no", a slow or broken reply, or a rewrite too long to post changes nothing and
+ * does not use up the one rewrite.
+ */
+export function enhanceOutcome(
+  current: PostText,
+  reply: EnhanceReply,
+  keepDetails: (title: string, description: string) => string | null,
+):
+  | { applied: true; next: PostText }
+  | { applied: false; message: string; usedUp?: true; gone?: true } {
+  if ('no' in reply) {
+    if (reply.no === 'limit_you') return { applied: false, usedUp: true, message: "You have used today's AI help." };
+    if (reply.no === 'off' || reply.no === 'not_set' || reply.no === 'blocked' || reply.no === 'limit_all') {
+      return { applied: false, gone: true, message: 'AI help is not available right now. Your post is unchanged.' };
+    }
+    return { applied: false, message: 'AI could not improve this just now. Your post is unchanged.' };
+  }
+  const description = keepDetails(reply.title, reply.description);
+  if (description === null) return { applied: false, message: 'AI could not improve this just now. Your post is unchanged.' };
+  return { applied: true, next: { title: reply.title, description, category: current.category } };
+}

@@ -12,6 +12,7 @@ import { BottomSheet, rupees, timeAgo } from './kit';
 import { categoryIcon } from './WorkCard';
 import { cardSurface } from './ui';
 import { tx } from './primitives';
+import { unitLine } from '../lib/priceUnit';
 
 /**
  * Home's live parts (task 1.19 F and I, "Alive, gently"): the live dot with its soft ring, the live pill in the area
@@ -305,7 +306,10 @@ export function LiveSheet({
                     {meta ? <RNText style={tx('500', 12, t.colors.muted, { marginTop: 2 })}>{meta}</RNText> : null}
                   </View>
                   {r.benchmark_minor > 0 ? (
-                    <RNText style={tx('800', 14, t.colors.ink, { fontVariant: ['tabular-nums'] })}>{rupees(r.benchmark_minor / 100)}</RNText>
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <RNText style={tx('800', 14, t.colors.ink, { fontVariant: ['tabular-nums'] })}>{rupees(r.benchmark_minor / 100)}</RNText>
+                      {unitLine(r) ? <RNText style={tx('600', 11, t.colors.muted, { fontVariant: ['tabular-nums'] })}>{unitLine(r)}</RNText> : null}
+                    </View>
                   ) : null}
                 </>,
               );
