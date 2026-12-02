@@ -92,7 +92,9 @@ begin
        'can_use_task_thread', 'can_read_task_media', 'has_assignment', 'is_blocking', 'blocked_between',
        'bid_is_blocked', 'task_is_hidden', 'review_is_hidden', 'message_is_hidden', 'is_money_blind',
        'assert_not_money_blind', 'setting_num', 'ad_ectr', 'is_crew_member', 'user_working_task',
-       'can_read_task_message', 'can_send_task_message'
+       'can_read_task_message', 'can_send_task_message',
+       -- tasks_read (297): the caller''s own sets, worked out once per query
+       'my_bid_task_ids', 'my_assigned_task_ids', 'my_blocked_people', 'hidden_task_ids'
      ]);
   if cardinality(leaked) > 0 then
     raise exception 'T7: private SECURITY DEFINER functions the app roles can execute: %', leaked;
