@@ -1563,9 +1563,10 @@ await t("the public config has the shape the app and the admin preview read", ()
   assert.deepEqual(cfg.maintenance, { on: false, message: null });
   assert.equal(cfg.ttlSeconds, 60);
   assert.equal(OPEN_CONFIG.banner, null);
-  // Every switch is on, except "public cache: app" (3.5b): reusing answers is opt-in, off unless an admin turns it on.
-  const { publicCache, ...others } = OPEN_CONFIG.features;
+  // Every switch is on, except "public cache: app" (3.5b) and WhatsApp sign-in (S.6): both are opt-in, off unless an admin turns them on.
+  const { publicCache, signInWhatsApp, ...others } = OPEN_CONFIG.features;
   assert.equal(publicCache, false);
+  assert.equal(signInWhatsApp, false);
   assert.ok(Object.values(others).every(Boolean) && !OPEN_CONFIG.maintenance.on && !OPEN_CONFIG.update.required);
   assert.equal(parseControls("nope"), null);
 });

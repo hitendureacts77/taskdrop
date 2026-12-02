@@ -193,3 +193,13 @@ export function topAmount(ids: string[], amountOf: (id: string) => number | unde
   }
   return best;
 }
+
+/**
+ * Indexes of `items`, smallest shown offer first (a group shows its biggest).
+ * Drawn in this order, the bigger price sits on top wherever two pins overlap;
+ * equal offers keep their order. Things with no offer (people) keep theirs.
+ */
+export function drawOrder(items: MapItem[], amountOf: (id: string) => number | undefined): number[] {
+  const amount = items.map((it) => (it.kind === 'group' ? topAmount(it.ids, amountOf) : amountOf(it.id)) ?? 0);
+  return items.map((_, i) => i).sort((a, b) => amount[a]! - amount[b]! || a - b);
+}

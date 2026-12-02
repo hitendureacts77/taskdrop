@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { View, Pressable } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { groupPins } from '../lib/mapCluster';
-import { SPREAD_ZOOM, layoutPins, topAmount, type MapItem, type PinBox } from '../lib/mapLayout';
+import { SPREAD_ZOOM, drawOrder, layoutPins, topAmount, type MapItem, type PinBox } from '../lib/mapLayout';
 import { MAX_FRESH, TAG_MS, areaAt, easeOut, introDelays, introEnd } from '../lib/mapMotion';
 import type { PinEnter } from './MapMarkers';
 import { bubbleRect, helperPinRects, planLabels, planSpread, stackRects, taskPinRects, youRect, type LabelItem, type LabelPlan, type Rect, type SpreadItem } from '../lib/mapLabels';
@@ -338,7 +338,9 @@ export function MapPinLayer({ pins, tone, selectedId, onSelect, dim, callout, le
     <>
       {engine ? null : <AreaShapes items={items} offers={offers} hue={hue} delays={delays} introKey={introKey} count={pins.length} />}
 
-      {items.map((it, i) => {
+      {/* Smallest offer first, so a bigger price that overlaps a smaller one sits on top. */}
+      {drawOrder(items, (id) => byId.get(id)?.amount).map((i) => {
+        const it = items[i]!;
         // Intro for a new set of things; a group that appears after a fold scales in too.
         const enter: PinEnter | null = introLive ? { delay: delays[i]!, ms: TAG_MS, from: 0.8 } : foldLive && it.kind === 'group' ? { delay: 0, ms: TAG_MS, from: 0.6 } : null;
         const p = at(it, i);
