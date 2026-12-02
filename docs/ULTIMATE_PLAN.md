@@ -2441,7 +2441,7 @@ done 1.18
 </details>
 
 <details id="t1-23" data-short="Top-notch support">
-<summary>[CLAUDE] <b>1.23</b> Top-notch customer support + map shows the highest price when zoomed out <small>· added 2 Dec, from your message and video · you asked for these past the freeze, so they go in · built and merged 2 Dec (PRs 729, 731, 733, admin PR 108) · checked on web against staging · Done 2 Dec · waiting for your OK to send the phone update (OTA to beta)</small></summary>
+<summary>[CLAUDE] <b>1.23</b> Top-notch customer support + map shows the highest price when zoomed out <small>· added 2 Dec, from your message and video · you asked for these past the freeze, so they go in · built and merged 2 Dec (PRs 729, 731, 733, admin PR 108) · checked on web against staging · Done 2 Dec · phone: staging app updated over USB 2 Dec, map checked</small></summary>
 
 **In plain words:** help that answers first and a team that answers fast. People find an answer in the help centre, or send a message about a specific task with photos, get a ticket number and "We reply within 24 hours", see their ticket move (Sent, Support replied, Resolved), can reopen it for 14 days and rate the help. Staff see priority, a waiting timer, notes only staff see, saved replies and the person's history. The Find work map now shows each area's highest price when zoomed out, never the red Emergency pin first, and the price stays on its task instead of jumping.
 
@@ -2451,7 +2451,7 @@ done 1.18
 - [x] [sonnet] App: help centre (25 articles, search, popular, "Did this answer?"), "In danger right now? Call 112", new contact form (topic, task, photos, matching articles), ticket screen (steps, live refresh, reopen, rating), "Get help with this task" on task, complaint and money screens (PR 731) · Done 2 Dec
 - [x] [sonnet] Admin: inbox with #, priority, assignee, waiting colour, filters, search and figures; ticket view with staff notes, assign, priority, person panel; saved replies page (admin PR 108) · Done 2 Dec
 - [x] [opus] Checked on web (local build against staging): sent ticket #1019 about a task, receipt notification, staff reply appears by itself, staff note hidden, resolve, 4-star rating, reopen offer · Done 2 Dec
-- [ ] Phone update (OTA to beta): waiting for your OK
+- [x] Phone update: installed the staging app (build r2dec) over USB, as you asked instead of an OTA; it opens with no crash, and zoomed out the Find work map shows each group's highest price, none red · Done 2 Dec
 - [ ] admin.taskdrop.in rebuild: waits for Vercel's daily build limit
 
 **Your decision (default used):** reply promise 24 hours (the admin already flags a request as late after 24 hours). Say a different number to change it.
