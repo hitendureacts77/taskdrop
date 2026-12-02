@@ -132,6 +132,7 @@ declare
   v_res    text;
   v_c100   bigint;
   v_c80    bigint;
+  v_s100   bigint;
 begin
   perform pg_temp.as_operator();
   insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at)
@@ -152,6 +153,7 @@ begin
   perform public.plan_b_save_payee(v_b, 'simulated', 'acc_inv_b', 'active', 'upi', 'UPI ••••@okhdfc');
   v_c100 := (select a.charged from private.plan_b_amounts(100000) a);
   v_c80  := (select a.charged from private.plan_b_amounts(80000) a);
+  v_s100 := (select a.worker_share from private.plan_b_amounts(100000) a);
 
   -- ---- 1. invite three, pay once, the first to accept wins ------------------------------------
   v_task  := pg_temp.post(v_poster, 'invite main');
@@ -178,6 +180,7 @@ begin
   -- a single hire is refused while invites are live
   v_err := pg_temp.err_as(v_poster, format('select public.lock_bid(%L, ''one_time'', 100000)', v_bid_a));
   assert v_err ilike 'You have invited helpers%', format('a single hire must wait for the invites, got %s', coalesce(v_err, 'success'));
+  perform pg_temp.as_operator();
   assert (select status from public.tasks where id = v_task) = 'OPEN', 'the refused hire leaves the task open';
 
   -- the app cannot call the money function's side
@@ -200,7 +203,7 @@ begin
   perform pg_temp.become(v_a);
   v_json := public.my_task_invites(v_task);
   assert v_json ->> 'status' = 'invited' and (v_json ->> 'paid')::boolean, format('A sees the paid invite: %s', v_json);
-  assert (v_json ->> 'worker_share_minor')::bigint = (select a.worker_share from private.plan_b_amounts(100000) a), 'A sees their own share';
+  assert (v_json ->> 'worker_share_minor')::bigint = v_s100, 'A sees their own share';
 
   v_err := pg_temp.err_as(v_c, format('select public.plan_b_accept_invite(%L)', v_task));
   assert v_err ilike 'Add your UPI%', format('a worker without UPI cannot accept, got %s', coalesce(v_err, 'success'));
