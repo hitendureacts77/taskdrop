@@ -611,6 +611,41 @@ await t("internal database wording never leaves the server", async () => {
   }
 });
 
+await t("myTaskPeople: my tasks only, the hired person, the hold and my own review (migration 284)", async () => {
+  const W = "55555555-5555-4555-8555-555555555555";
+  const f = fake((c) => {
+    if (c.table === "tasks") return { data: [{ id: TASK, poster_id: UID }, { id: TASK2, poster_id: OTHER }], error: null };
+    if (c.table === "assignments") {
+      return {
+        data: [
+          { task_id: TASK, worker_id: W, status: "released", escrow_minor: 82400 },
+          { task_id: TASK2, worker_id: OTHER, status: "released", escrow_minor: 5000 },
+        ],
+        error: null,
+      };
+    }
+    if (c.table === "reviews") return { data: [{ task_id: TASK, rating: 5, comment: null, created_at: "2026-11-27T11:48:22Z" }], error: null };
+    if (c.table === "profiles") return { data: [{ id: W, display_name: "Fatima Al Mansoori" }], error: null };
+    return { data: [], error: null };
+  });
+  const r = await runOp("myTaskPeople", { taskIds: [TASK, TASK2] }, ctx(f));
+  assert.equal(r.ok, true);
+  const list = (r as { data: { taskId: string; worker: { display_name: string } | null; hired: boolean; escrowMinor: number; myReview: { rating: number } | null }[] }).data;
+  // TASK2 is someone else's task with someone else hired: left out.
+  assert.deepEqual(list.map((x) => x.taskId), [TASK]);
+  assert.equal(list[0].worker?.display_name, "Fatima Al Mansoori");
+  assert.equal(list[0].hired, true);
+  assert.equal(list[0].escrowMinor, 82400);
+  assert.equal(list[0].myReview?.rating, 5);
+  // Only my own reviews are read.
+  const rev = f.calls.find((c) => c.table === "reviews")!;
+  assert.deepEqual(steps(rev, "eq")[0], ["author_id", UID]);
+  // No ids, no reads.
+  const g = fake();
+  assert.deepEqual(((await runOp("myTaskPeople", { taskIds: [] }, ctx(g))) as { data: unknown }).data, []);
+  assert.equal(g.calls.length, 0);
+});
+
 await t("refused quotes and username clashes are worded for people", async () => {
   const rls = await runOp("placeBid", { taskId: TASK, priceMinor: 2000, timeLimitMinutes: 1 }, ctx(fake(() => ({ data: null, error: { message: 'new row violates row-level security policy for table "bids"', code: "42501" } }))));
   assert.ok(!rls.ok && /your own request, or it is no longer open/.test(rls.error.message));
