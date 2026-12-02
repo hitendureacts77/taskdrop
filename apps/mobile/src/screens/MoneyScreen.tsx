@@ -9,6 +9,7 @@ import { CountUp } from '../components/CountUp';
 import { SlideIn } from '../components/SlideIn';
 import { Icon } from '../components/Icon';
 import { LoadFailed, SectionTitle, UnderlineTabs } from '../components/kit';
+import { PaymentProblemLink } from '../components/HelpWithTask';
 import { DataTable } from '../components/DataTable';
 import { FEED_MAX, useLayout } from '../lib/layout';
 import { fitMoneyPair, fitMoneySize } from '../lib/fitMoney';
@@ -722,6 +723,7 @@ export function MoneyScreen() {
             {referral}
           </>
         )}
+        <PaymentProblemLink />
       </ScrollView>
 
       <GetPaidSheet visible={getPaid} onClose={() => setGetPaid(false)} onDone={() => void refreshMode()} />

@@ -852,6 +852,7 @@ export function TaskManageScreen() {
         {task.status === 'OPEN' ? (
           <MenuRow icon="share" label="Share this task" sub="Optional: send its link to a group or friend" onPress={() => { setMenu(false); shareTask(); }} />
         ) : null}
+        <MenuRow icon="help" label="Get help with this task" sub="Write to the TaskDrop team" onPress={() => { setMenu(false); go('contact', { taskId: task.id, taskTitle: task.title, topic: 'task' }); }} />
         <MenuRow icon="copy" label="Create similar" sub="Start a new post from this one" onPress={() => { setMenu(false); go('aiPost', { similar: task }); }} />
         {task.status === 'OPEN' ? (
           <MenuRow icon="trending" label="Promote this task" sub="Pay to show it to more people" onPress={() => { setMenu(false); go('promote', { taskId: task.id }); }} />

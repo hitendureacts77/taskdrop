@@ -39,7 +39,10 @@ import { TaskManageScreen } from '../screens/TaskManageScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { InboxScreen } from '../screens/InboxScreen';
 import { AccountScreen } from '../screens/AccountScreen';
-import { HelpScreen, TicketScreen } from '../screens/HelpScreen';
+import { HelpScreen } from '../screens/HelpScreen';
+import { TicketScreen } from '../screens/TicketScreen';
+import { ContactScreen } from '../screens/ContactScreen';
+import { HelpArticleScreen } from '../screens/HelpArticleScreen';
 import { PricingScreen } from '../screens/PricingScreen';
 import { DisputesScreen } from '../screens/DisputesScreen';
 import { ProfileEditScreen } from '../screens/ProfileEditScreen';
@@ -99,6 +102,8 @@ export const REGISTRY: Partial<Record<ScreenName, ComponentType>> = {
   account: AccountScreen,
   help: HelpScreen,
   ticket: TicketScreen,
+  contact: ContactScreen,
+  helpArticle: HelpArticleScreen,
   pricing: PricingScreen,
   disputes: DisputesScreen,
   profileEdit: ProfileEditScreen,

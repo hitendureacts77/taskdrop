@@ -9,6 +9,7 @@ import { lengthHint } from '../lib/fieldHint';
 import { BackButton, ConfirmDialog, EmptyState, Field, LoadFailed, systemHeader } from '../components/kit';
 import { reportError } from '../lib/errors';
 import { ReportProblemSheet } from '../components/ReportProblemSheet';
+import { HelpWithTask } from '../components/HelpWithTask';
 import { AvatarPresence, PresenceLabel } from '../components/PresenceDot';
 import { TwoPane } from '../components/TwoPane';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
@@ -729,7 +730,12 @@ export function ActiveScreen() {
       </SectionCard>
     ) : null;
 
-  const bottomReport = canReport && !reviewing ? reportLink : null;
+  const bottomReport = (
+    <>
+      {canReport && !reviewing ? reportLink : null}
+      <HelpWithTask taskId={task.id} title={task.title} />
+    </>
+  );
 
   const sheets = (
     <>

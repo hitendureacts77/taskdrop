@@ -522,9 +522,14 @@ function TaskDetailBody() {
     go('aiPost', { prompt: `${detail.title}: `, preferWorker: { id: otherId, name: displayName } });
   };
 
+  // The poster looking at their own task can write to support about it (the contact page links the task).
+  const ownTask = Boolean(realId && userId && otherId === userId);
+  const getHelp = () => go('contact', { taskId: realId, taskTitle: detail.title, topic: 'task' });
+
   // Report and share: in the system header on phones, in the page's top row on the web.
   const actions = (
     <View style={{ flexDirection: 'row', gap: 8 }}>
+      {ownTask ? <IconButton icon="help" label="Get help with this task" onPress={getHelp} /> : null}
       {realId && otherId !== userId ? <IconButton icon="flag" label="Report this task" onPress={() => setReporting(true)} /> : null}
       <IconButton
         icon="share"
@@ -546,7 +551,7 @@ function TaskDetailBody() {
 
   // Desktop (two panes, D31 board WebTaskPage): "< Find work / category" in the page header, with Share and
   // Report as outlined buttons on its right.
-  const outlined = (icon: 'share' | 'flag', label: string, onPress: () => void) => (
+  const outlined = (icon: 'share' | 'flag' | 'help', label: string, onPress: () => void) => (
     <Pressable
       key={label}
       onPress={onPress}
@@ -565,7 +570,7 @@ function TaskDetailBody() {
       })}
     >
       <Icon name={icon} size={15} color={t.colors.ink} strokeWidth={1.9} />
-      <RNText style={tx('700', 13.5, t.colors.ink)}>{icon === 'share' ? 'Share' : 'Report'}</RNText>
+      <RNText style={tx('700', 13.5, t.colors.ink)}>{icon === 'share' ? 'Share' : icon === 'help' ? 'Get help' : 'Report'}</RNText>
     </Pressable>
   );
   // Desktop web too narrow for two panes (docs/design/desktop-web/PLAN.md, package 8): the task's title, the back
@@ -587,6 +592,7 @@ function TaskDetailBody() {
                     : null,
                 ),
               )}
+              {ownTask ? outlined('help', 'Get help with this task', getHelp) : null}
               {realId && otherId !== userId ? outlined('flag', 'Report this task', () => setReporting(true)) : null}
             </View>
           ),
