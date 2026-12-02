@@ -28,9 +28,9 @@ import {
  */
 
 type Row = Record<string, unknown>;
-/** A learned skill as the worker's own screens read it (migration 280). */
+/** A learned skill as the worker's own screens read it (migration 293). */
 const LEARNED_SKILL_SELECT = "category_key, category, skill, jobs_done, last_done_at, hidden";
-type Task = Row &{ id: string; poster_id: string; status: string; loc_lat: number | null; loc_lng: number | null };
+type Task = Row & { id: string; poster_id: string; status: string; loc_lat: number | null; loc_lng: number | null };
 
 /**
  * Task rows that may belong to someone else, with the money and hiring fields kept only on the ones the caller is a
@@ -678,7 +678,7 @@ export const READ_OPS: Record<string, Op> = {
 
   /**
    * "Work for you" (row K): open requests the caller has not sent an offer on, ranked by the skills they picked and
-   * the skills they learned from finished jobs (migration 280), best first; each matched one carries `match` and
+   * the skills they learned from finished jobs (migration 293), best first; each matched one carries `match` and
    * `match_why` ("You did 3 Repairs jobs"). Posts that match nothing follow, newest first. With `near`, only
    * in-person requests in reach plus remote ones, as in recommendedTasks (B156).
    */
@@ -716,7 +716,7 @@ export const READ_OPS: Record<string, Op> = {
     return rankWorkForYou(open, chosen, learned, ctx.now?.() ?? new Date()).slice(0, n);
   },
 
-  /** The skills the caller learned from finished jobs (migration 280), most jobs first; hidden ones included. */
+  /** The skills the caller learned from finished jobs (migration 293), most jobs first; hidden ones included. */
   myLearnedSkills: async (ctx) =>
     rows(
       await ctx.db.from("worker_learned_skills").select(LEARNED_SKILL_SELECT).eq("worker_id", ctx.userId)

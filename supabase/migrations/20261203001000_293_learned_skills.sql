@@ -1,4 +1,4 @@
--- 280: skills a worker learned from the jobs they finished (owner video notes 1 Dec, row K).
+-- 293: skills a worker learned from the jobs they finished (owner video notes 1 Dec, row K).
 --
 -- Owner: "Capture the previous tasks done by this worker ... if he has done a similar task in the past he can do it
 -- again ... automatically maintain a skill set for him based on the tasks he completed ... you shouldn't need him to
@@ -45,7 +45,7 @@ create table if not exists public.worker_learned_skills (
 );
 
 comment on table public.worker_learned_skills is
-  'Skills learned from finished jobs (migration 280). Recounted from assignments + tasks; never edited by hand.';
+  'Skills learned from finished jobs (migration 293). Recounted from assignments + tasks; never edited by hand.';
 
 alter table public.worker_learned_skills enable row level security;
 

@@ -1,4 +1,4 @@
--- Skills learned from finished jobs (migration 280, owner video notes 1 Dec row K).
+-- Skills learned from finished jobs (migration 293, owner video notes 1 Dec row K).
 --
 --   * A finished job (assignment released + task COMPLETED / AUTO_COMPLETED) adds its category to the worker's
 --     learned skills, with a count, the last date and a skill tag; either order of the two updates works.

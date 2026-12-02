@@ -342,7 +342,7 @@ export type Reach = { lat: number; lng: number; radiusKm: number };
 export const recommendedTasks = (skills: string[], limit = 10, near?: Reach | null) =>
   act<Task[]>('recommendedTasks', near ? { skills, limit, near } : { skills, limit });
 
-/** A skill learned from finished jobs (migration 280): kept by the server, never typed by the worker. */
+/** A skill learned from finished jobs (migration 293): kept by the server, never typed by the worker. */
 export type LearnedSkill = {
   category_key: string;
   category: string;

@@ -1,6 +1,6 @@
 /**
  * "Work for you" ranking (owner video notes 1 Dec, row K): open requests ranked by the skills the worker picked
- * AND the skills they learned from finished jobs (migration 280, public.worker_learned_skills). A learned skill
+ * AND the skills they learned from finished jobs (migration 293, public.worker_learned_skills). A learned skill
  * weighs more the more jobs it came from and the more recent the last one was. Each matched post carries a short
  * reason the card shows ("You did 3 Repairs jobs").
  *

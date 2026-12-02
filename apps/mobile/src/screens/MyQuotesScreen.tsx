@@ -18,7 +18,7 @@ type WorkRow = TaskWithPoster & { match: WorkMatch | null };
 
 
 /** Worker flow, Profile > Work for you: open requests that fit the worker, not yet offered on. The server ranks them
- * by the skills the worker picked and the ones learned from finished jobs (row K, migration 280); a matched card says
+ * by the skills the worker picked and the ones learned from finished jobs (row K, migration 293); a matched card says
  * why ("You did 3 Repairs jobs"). _design_source.jsx lines 749-767, markup at TaskDrop App.dc.html lines 847-882. */
 export function MyQuotesScreen() {
   const t = useTheme();

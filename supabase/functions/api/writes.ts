@@ -309,7 +309,7 @@ export const WRITE_OPS: Record<string, Op> = {
     void ctx.catalogEmbeddings?.().catch(() => {});
     return out;
   },
-  /** Hide (or show again) a skill learned from finished jobs, on the caller's own profile (migration 280). */
+  /** Hide (or show again) a skill learned from finished jobs, on the caller's own profile (migration 293). */
   hideLearnedSkill: rpcOp("set_learned_skill_hidden", (a) => ({
     p_category_key: str(a, "categoryKey", 80),
     p_hidden: bool(a, "hidden", true),

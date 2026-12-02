@@ -9,7 +9,7 @@ import { Icon } from './Icon';
 
 /**
  * Earn profile, "From your jobs" (row K): the skills TaskDrop learned from the jobs this worker finished
- * (migration 280), e.g. "Repairs ×3". Read-only; each can be hidden when it is wrong (it then stops counting
+ * (migration 293), e.g. "Repairs ×3". Read-only; each can be hidden when it is wrong (it then stops counting
  * for Work for you) and shown again. Nothing here changes the skills the worker picked. Draws nothing until
  * there is at least one.
  */
