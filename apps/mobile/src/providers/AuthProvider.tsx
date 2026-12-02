@@ -19,6 +19,7 @@ import { forgetEverything } from '../lib/freshness';
 import { forgetPushRegistration } from '../lib/push';
 import { forgetPlacesOnDevice } from '../lib/recentPlaces';
 import { callApi } from '../lib/gateway';
+import { signOutScope, type SignOutOptions } from '../lib/signOutScope';
 
 /**
  * Real Supabase auth: phone OTP via the phone-auth Edge Function, or Google
@@ -29,6 +30,14 @@ import { callApi } from '../lib/gateway';
  * while the server's development switch is on and SMS is not configured. Verifying swaps a one-time token for a
  * genuine session, which supabase-js then persists and refreshes on its own.
  */
+
+export type WhatsAppStart = { ref: string; secret: string; text: string; waLink: string; expiresAt: string };
+
+export type WhatsAppStatus =
+  | { status: 'waiting' }
+  | { status: 'expired' }
+  | { status: 'needsAccount'; phoneLast4: string | null }
+  | { status: 'signedIn'; isNew: boolean };
 
 type AuthCtx = {
   session: Session | null;
@@ -58,6 +67,12 @@ type AuthCtx = {
     code: string,
     mode?: 'signin' | 'signup',
   ) => Promise<{ isNew: boolean }>;
+  /** WhatsApp sign-in (plan S.6): ask for a message to send. `secret` stays on this device and is the only way to poll. */
+  startWhatsApp: () => Promise<WhatsAppStart>;
+  /** Poll once. 'signedIn' means a session now exists (isNew is false); 'needsAccount' means the birth-date step comes next. */
+  whatsAppStatus: (ref: string, secret: string) => Promise<WhatsAppStatus>;
+  /** After the birth-date step: make the account for a verified WhatsApp number and sign in. */
+  finishWhatsApp: (ref: string, secret: string) => Promise<{ isNew: boolean }>;
   /** Start Google sign-in. Resolves on native once a session exists; on web
    *  the page navigates away and this never resolves. `intent` is which
    *  door was used: from "Create account", an account that already existed
@@ -73,7 +88,8 @@ type AuthCtx = {
   /** A one-off message for the person, e.g. "account already exists". */
   notice: string | null;
   clearNotice: () => void;
-  signOut: () => Promise<void>;
+  /** Signs out this device only; `{ everywhere: true }` ends the account's sessions on every device. */
+  signOut: (opts?: SignOutOptions) => Promise<void>;
   /**
    * Guest mode (D15): no session, and this device chose "Continue as guest". The app then opens on
    * Home with every tab; anything that needs an account opens the "Make your account" pop-up.
@@ -425,6 +441,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { devCode: typeof out.devCode === 'string' ? out.devCode : undefined };
   }, []);
 
+  // The one place a minted link becomes a session, shared by the code and WhatsApp doors.
+  const exchangeLink = useCallback(async (out: Record<string, unknown>, method: 'phone' | 'whatsapp') => {
+    const tokenHash = String(out.token_hash ?? '');
+    if (!tokenHash) throw new Error('Could not start a session');
+    const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'email' });
+    // An admin can suspend an account; Supabase then answers "User is banned".
+    if (error) {
+      log.warn('session exchange failed after a valid sign-in', { method, banned: /banned/i.test(error.message), code: error.code ?? null });
+      throw apiError(error);
+    }
+    log.info('signed in with ' + method, { isNew: out.isNew === true });
+    count(out.isNew === true ? 'auth.signed_up' : 'auth.signed_in', { method });
+    return { isNew: out.isNew === true };
+  }, []);
+
+  const startWhatsApp = useCallback<AuthCtx['startWhatsApp']>(async () => {
+    const out = await callFn({ action: 'wa_start' });
+    const ref = String(out.ref ?? '');
+    const secret = String(out.secret ?? '');
+    const waLink = String(out.waLink ?? '');
+    if (!ref || !secret || !waLink) throw new Error('Could not start WhatsApp sign-in');
+    return { ref, secret, text: String(out.text ?? ''), waLink, expiresAt: String(out.expiresAt ?? '') };
+  }, []);
+
+  const whatsAppStatus = useCallback<AuthCtx['whatsAppStatus']>(
+    async (ref, secret) => {
+      const out = await callFn({ action: 'wa_status', ref, secret });
+      if (out.token_hash && out.email) return { status: 'signedIn', ...(await exchangeLink(out, 'whatsapp')) };
+      if (out.status === 'expired') return { status: 'expired' };
+      if (out.needsAccount === true) return { status: 'needsAccount', phoneLast4: typeof out.phoneLast4 === 'string' ? out.phoneLast4 : null };
+      return { status: 'waiting' };
+    },
+    [exchangeLink],
+  );
+
+  const finishWhatsApp = useCallback<AuthCtx['finishWhatsApp']>(
+    async (ref, secret) => {
+      const out = await callFn({ action: 'wa_finish', ref, secret });
+      return exchangeLink(out, 'whatsapp');
+    },
+    [exchangeLink],
+  );
+
   const verifyCode = useCallback<AuthCtx['verifyCode']>(async (phone, code, mode = 'signup') => {
     // The mode matters server-side: only 'signup' is allowed to create an
     // account, so verifying in 'signin' mode against an unknown number fails
@@ -602,7 +661,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (error) throw apiError(error);
   }, []);
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (opts?: SignOutOptions) => {
     // Emptied now, and again when the sign-out is heard (lib/gateway.ts): nothing is kept for the next person.
     forgetEverything();
     // A half-made post stays with its account: the next person on this device never sees it.
@@ -620,7 +679,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       reportError(e, 'signout-push-token');
     }
-    await supabase.auth.signOut();
+    // Always say which sessions end: supabase-js ends every device's session when no scope is given.
+    await supabase.auth.signOut({ scope: signOutScope(opts) });
   }, []);
 
   const continueAsGuest = useCallback(() => {
@@ -637,6 +697,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       postAuthRoute,
       requestCode,
       verifyCode,
+      startWhatsApp,
+      whatsAppStatus,
+      finishWhatsApp,
       signInWithGoogle,
       signInWithApple,
       linkGoogle,
@@ -646,7 +709,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       notice,
       clearNotice,
     }),
-    [session, ready, postAuthRoute, requestCode, verifyCode, signInWithGoogle, signInWithApple, linkGoogle, signOut, guest, continueAsGuest, notice, clearNotice],
+    [session, ready, postAuthRoute, requestCode, verifyCode, startWhatsApp, whatsAppStatus, finishWhatsApp, signInWithGoogle, signInWithApple, linkGoogle, signOut, guest, continueAsGuest, notice, clearNotice],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

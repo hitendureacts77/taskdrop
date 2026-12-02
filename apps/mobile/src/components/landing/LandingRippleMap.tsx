@@ -203,9 +203,17 @@ export function LandingRippleMap() {
           ))}
         </View>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, alignSelf: 'flex-start', backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 999, paddingVertical: 6, paddingHorizontal: 13 }}>
-        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#7CF5C8' }} />
-        <RNText style={tx('700', 12.5, '#fff')}>3 offers in 9 min · money held until you approve</RNText>
+      {/* Tasks are local and remote: one online example under the map (full app review I1). */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+        {[
+          { text: '3 offers in 9 min · money held until you approve', dot: '#7CF5C8' },
+          { text: 'Priya offered ₹800 · online · logo', dot: '#AFC2FF' },
+        ].map((c) => (
+          <View key={c.text} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(0,0,0,0.35)', borderRadius: 999, paddingVertical: 6, paddingHorizontal: 13 }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.dot }} />
+            <RNText style={tx('700', 12.5, '#fff')}>{c.text}</RNText>
+          </View>
+        ))}
       </View>
     </View>
   );

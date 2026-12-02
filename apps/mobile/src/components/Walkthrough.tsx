@@ -418,7 +418,7 @@ function WideView({
 
         <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: tablet ? 20 : 48, maxWidth: 700 }}>
           <Segments i={i} count={walkCount(side)} progress={w.progress} reduced={reduced} />
-          <RNText style={tx('800', 12.5, t.colors.accent, { letterSpacing: 1, marginTop: 22, textTransform: 'uppercase' })}>{`Step ${i + 1} of ${walkCount(side)}`}</RNText>
+          <RNText style={tx('800', 12.5, t.colors.accentDeep, { letterSpacing: 1, marginTop: 22, textTransform: 'uppercase' })}>{`Step ${i + 1} of ${walkCount(side)}`}</RNText>
           <RNText accessibilityRole="header" style={tx('800', tablet ? 34 : 44, t.colors.ink, { letterSpacing: -1.4, lineHeight: tablet ? 40 : 50, marginTop: 6 })}>{cur.title}</RNText>
           <RNText style={tx('700', tablet ? 19 : 21, t.colors.accentDeep, { lineHeight: tablet ? 26 : 29, marginTop: 10 })}>{cur.purpose}</RNText>
           <RNText style={tx('400', 18, t.colors.muted, { lineHeight: 27, marginTop: 12, minHeight: 54 })}>{cur.body}</RNText>
@@ -589,7 +589,7 @@ function PhoneView({ w, reduced, onSkip, onFinish, extra }: { w: Walk; reduced: 
             borderColor: t.colors.line,
           }}
         >
-          <RNText style={tx('800', 11.5, t.colors.accent, { letterSpacing: 1, textTransform: 'uppercase' })}>{`Step ${i + 1} of ${walkCount(side)}`}</RNText>
+          <RNText style={tx('800', 11.5, t.colors.accentDeep, { letterSpacing: 1, textTransform: 'uppercase' })}>{`Step ${i + 1} of ${walkCount(side)}`}</RNText>
           <RNText accessibilityRole="header" style={tx('800', 24, t.colors.ink, { letterSpacing: -0.6, lineHeight: 29 })}>{cur.title}</RNText>
           <RNText style={tx('700', 15.5, t.colors.accentDeep, { lineHeight: 21 })}>{cur.purpose}</RNText>
           <RNText style={tx('400', 14, t.colors.muted, { lineHeight: 20, minHeight: 40 })}>{cur.body}</RNText>

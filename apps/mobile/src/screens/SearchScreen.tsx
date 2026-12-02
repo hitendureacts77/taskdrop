@@ -525,7 +525,7 @@ function HireSearch() {
             </RNText>
           </Pressy>
           <Pressy onPress={useMyLocation} label="Use my current location">
-            <RNText style={tx('600', 12, locationOff ? t.colors.signal : t.colors.accentDeep)}>
+            <RNText style={tx('600', 12, locationOff ? t.colors.signalDeep : t.colors.accentDeep)}>
               {locating ? 'Locating…' : locationOff ? 'Location is off' : 'Use my location'}
             </RNText>
           </Pressy>

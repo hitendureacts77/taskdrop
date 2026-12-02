@@ -45,7 +45,9 @@ const NotificationsScreen = lazyScreen(() => import('../screens/NotificationsScr
 const InboxScreen = lazyScreen(() => import('../screens/InboxScreen').then((m) => m.InboxScreen));
 const AccountScreen = lazyScreen(() => import('../screens/AccountScreen').then((m) => m.AccountScreen));
 const HelpScreen = lazyScreen(() => import('../screens/HelpScreen').then((m) => m.HelpScreen));
-const TicketScreen = lazyScreen(() => import('../screens/HelpScreen').then((m) => m.TicketScreen));
+const TicketScreen = lazyScreen(() => import('../screens/TicketScreen').then((m) => m.TicketScreen));
+const ContactScreen = lazyScreen(() => import('../screens/ContactScreen').then((m) => m.ContactScreen));
+const HelpArticleScreen = lazyScreen(() => import('../screens/HelpArticleScreen').then((m) => m.HelpArticleScreen));
 const PricingScreen = lazyScreen(() => import('../screens/PricingScreen').then((m) => m.PricingScreen));
 const DisputesScreen = lazyScreen(() => import('../screens/DisputesScreen').then((m) => m.DisputesScreen));
 const ProfileEditScreen = lazyScreen(() => import('../screens/ProfileEditScreen').then((m) => m.ProfileEditScreen));
@@ -103,6 +105,8 @@ export const REGISTRY: Partial<Record<ScreenName, ComponentType>> = {
   account: AccountScreen,
   help: HelpScreen,
   ticket: TicketScreen,
+  contact: ContactScreen,
+  helpArticle: HelpArticleScreen,
   pricing: PricingScreen,
   disputes: DisputesScreen,
   profileEdit: ProfileEditScreen,

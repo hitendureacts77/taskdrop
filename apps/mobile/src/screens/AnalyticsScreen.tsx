@@ -41,7 +41,7 @@ function Stat({
   t: Theme;
 }) {
   const ink =
-    tone === 'accent' ? t.colors.accentDeep : tone === 'gold' ? t.colors.gold : t.colors.ink;
+    tone === 'accent' ? t.colors.accentDeep : tone === 'gold' ? t.colors.goldInk : t.colors.ink;
   return (
     <View
       style={{

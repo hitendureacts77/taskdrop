@@ -60,7 +60,8 @@ export function ListingEditScreen() {
       if (!task) return;
       setWhat(task.title.replace(/^i will\s+/i, ''));
       setDetails(task.description ?? '');
-      setPrice(String(Math.round(task.benchmark_minor / 100)));
+      // A price is optional (owner, 1 Dec 2026): a service saved without one opens with the box empty.
+      setPrice(task.benchmark_minor > 0 ? String(Math.round(task.benchmark_minor / 100)) : '');
       setDays(Math.max(1, Math.round(task.time_limit_minutes / 1440)));
       setCategory(task.category);
       if (task.loc_label && task.loc_label !== 'Remote' && task.loc_lat != null && task.loc_lng != null) {
@@ -78,8 +79,8 @@ export function ListingEditScreen() {
       ? 'Say what you’ll do after “I will”'
       : details.trim().length < 10
         ? 'Add what’s included — a line or two'
-        : !priceNum || priceNum < 50
-          ? 'Set a starting price of at least ₹50'
+        : priceNum > 0 && priceNum < 50
+          ? 'A price, if you set one, is at least ₹50. Or leave it empty'
           : issue
             ? contactIssueMessage(issue)
             : !remote && !area
@@ -96,7 +97,8 @@ export function ListingEditScreen() {
       const input = {
         title,
         description: details.trim(),
-        priceMinor: Math.round(priceNum * 100),
+        // No price (0): people ask for a quote, and the helper answers with an offer on their task.
+        priceMinor: priceNum > 0 ? Math.round(priceNum * 100) : 0,
         deliveryDays: days,
         category,
         locLabel: remote || !area ? 'Remote' : area.label,
@@ -153,7 +155,7 @@ export function ListingEditScreen() {
   // The phone gaps (set under each phone label); on a desktop the sections space themselves.
   const gap = (phone: number, desk = 0) => (desktop ? desk : phone);
 
-  const intro = 'Say what you’ll do and what it costs. Customers looking for this can hire you straight from it.';
+  const intro = 'Say what you’ll do and, if you like, what it costs. Customers looking for this can hire you straight from it.';
   const previewLabel = 'PREVIEW · HOW CUSTOMERS SEE IT';
   const previewCard = (
     <ListingCard
@@ -258,17 +260,17 @@ export function ListingEditScreen() {
         <FormSection title="Price and where you offer this">
           <FieldRow>
             <>
-              {desktop ? fieldLabel('Starting price') : label('STARTING PRICE')}
+              {desktop ? fieldLabel('Your price (optional)') : label('YOUR PRICE (OPTIONAL)')}
               <View style={{ marginTop: gap(8) }}>
                 <Field
                   value={price}
                   onChangeText={(v) => setPrice(wholeText(v, 7))}
                   keyboardType="number-pad"
                   inputMode="numeric"
-                  placeholder="500"
+                  placeholder="e.g. 500"
                   left={<RNText style={tx('700', 15, t.colors.muted)}>₹</RNText>}
-                  error={price && priceNum < 50 ? 'At least ₹50' : null}
-                  hint="What a basic order costs. You can agree a different price with each customer."
+                  error={priceNum > 0 && priceNum < 50 ? 'At least ₹50, or leave it empty' : null}
+                  hint="Leave empty and people will ask you for a quote."
                 />
               </View>
             </>

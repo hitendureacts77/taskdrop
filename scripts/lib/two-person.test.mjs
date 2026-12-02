@@ -1,5 +1,7 @@
 // node --test scripts/lib/two-person.test.mjs
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import test from 'node:test';
 import {
   MEMO_ARGS, SKIPPED, cachePlan, differences, guestSharedOpNames, leaked, memoOpNames, memoProbes, neverReuseOpNames, opNames,
@@ -86,4 +88,11 @@ test('the picture of a person\'s state changes when a task, a destination, the w
   assert.notEqual(stateOf({ ...base, destinations: [] }), same);
   assert.notEqual(stateOf({ ...base, wallet: { balance: 4 } }), same);
   assert.notEqual(stateOf({ ...base, notifications: [1] }), same);
+});
+
+test('the staging sign-in script finds its packages from the repo root install (two-person.yml)', () => {
+  // The workflow only runs `npm ci` at the root; a package that stays inside a workspace is not found there.
+  const root = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+  assert.ok(root.devDependencies['@supabase/supabase-js'], 'declare it in the root package.json');
+  assert.doesNotThrow(() => createRequire(new URL('./staging-session.mjs', import.meta.url)).resolve('@supabase/supabase-js'));
 });

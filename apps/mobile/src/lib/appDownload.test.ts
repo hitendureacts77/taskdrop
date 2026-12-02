@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   apkDownloadUrl,
   bannerKind,
+  bannerWaits,
   BANNER_HIDE_DAYS,
   GET_PATH,
   isAndroidWeb,
@@ -127,4 +128,11 @@ test('the Get-the-app top bar: Android phones and desktops, never iPhone/iPad or
   assert.equal(bannerKind(IPHONE, 5, '/'), null);
   assert.equal(bannerKind(ANDROID, 5, GET_PATH), null);
   assert.equal(bannerKind(WIN_CHROME, 0, GET_PATH + '/'), null);
+});
+
+test('J4: the bar waits only on a phone-width first visit', () => {
+  assert.equal(bannerWaits(375, 1), true);
+  assert.equal(bannerWaits(375, 2), false);
+  assert.equal(bannerWaits(600, 1), false);
+  assert.equal(bannerWaits(1440, 1), false);
 });

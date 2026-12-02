@@ -34,6 +34,8 @@ export type AppConfig = {
     signInGoogle: boolean;
     signInApple: boolean;
     signInPassword: boolean;
+    /** WhatsApp sign-in (plan S.6). Unlike the other sign-in switches, missing means OFF. */
+    signInWhatsApp: boolean;
     posting: boolean;
     bidding: boolean;
     topups: boolean;
@@ -61,6 +63,7 @@ export const OPEN_CONFIG: AppConfig = {
     signInGoogle: true,
     signInApple: true,
     signInPassword: true,
+    signInWhatsApp: false,
     posting: true,
     bidding: true,
     topups: true,
@@ -98,6 +101,7 @@ export function normaliseConfig(raw: unknown): AppConfig {
       signInGoogle: feature('signInGoogle'),
       signInApple: feature('signInApple'),
       signInPassword: feature('signInPassword'),
+      signInWhatsApp: f.signInWhatsApp === true,
       posting: feature('posting'),
       bidding: feature('bidding'),
       topups: feature('topups'),

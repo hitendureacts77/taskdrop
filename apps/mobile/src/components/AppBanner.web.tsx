@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text as RNText, View } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import {
+  BANNER_SCROLL_PX,
   GET_PATH,
   bannerKind,
+  bannerWaits,
+  countVisit,
   browserInfo,
   readBannerDismissedAt,
   type BannerKind,
@@ -21,7 +24,7 @@ import { tx } from './primitives';
  * one line of why, a "Get app" pill and a close that hides it for 7 days.
  * On an Android phone the pill goes to /get; on a desktop it opens the QR code
  * to scan with the phone. Never on an iPhone or iPad, and not on the download
- * page itself.
+ * page itself. On a phone's first visit it waits for the first scroll.
  */
 export function AppBanner() {
   const t = useTheme();
@@ -31,7 +34,17 @@ export function AppBanner() {
   useEffect(() => {
     const { ua, touch } = browserInfo();
     const k = bannerKind(ua, touch, window.location.pathname);
-    setKind(k && shouldShowBanner(Date.now(), readBannerDismissedAt()) ? k : null);
+    if (!k || !shouldShowBanner(Date.now(), readBannerDismissedAt())) return;
+    if (!bannerWaits(window.innerWidth, countVisit())) return setKind(k);
+    // A phone's first visit: after the first scroll down. Screens scroll inside their own boxes, hence `capture`.
+    const onScroll = (e: Event) => {
+      const box = e.target instanceof Element ? e.target.scrollTop : window.scrollY;
+      if (box <= BANNER_SCROLL_PX) return;
+      document.removeEventListener('scroll', onScroll, true);
+      setKind(k);
+    };
+    document.addEventListener('scroll', onScroll, true);
+    return () => document.removeEventListener('scroll', onScroll, true);
   }, []);
 
   if (!kind) return null;

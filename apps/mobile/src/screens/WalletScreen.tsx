@@ -36,6 +36,7 @@ import { TabTitle } from '../components/TabTitle';
 import { walletHeldMinor, walletLine } from '../lib/tabLines';
 import { Icon } from '../components/Icon';
 import { LoadFailed, Pill, SectionTitle, TopBar, UnderlineTabs } from '../components/kit';
+import { PaymentProblemLink } from '../components/HelpWithTask';
 import { MoneyBars, type MoneyBar } from '../components/MoneyBars';
 import { DataTable } from '../components/DataTable';
 import { countMyReferrals, feesSince, platformFees } from '../data/extras';
@@ -1071,6 +1072,7 @@ function WalletBody({ insights = false }: { insights?: boolean } = {}) {
             {referral}
           </>
         )}
+        {insights ? null : <PaymentProblemLink />}
       </ScrollView>
 
       <AddFundsSheet
