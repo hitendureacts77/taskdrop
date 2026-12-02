@@ -6,6 +6,7 @@ import { signInRefusal } from "../_shared/signInSwitches.ts";
 import { acceptsPhone } from "../_shared/indianMobile.ts";
 import { accountFromMode, phoneCounterKey, smsRefusal } from "../_shared/sendCaps.ts";
 import { FAILED_SEND_PAUSE_SEC, undoFailedSend } from "../_shared/smsUndo.ts";
+import { spentCodePatch } from "../_shared/spentCode.ts";
 import {
   WA_FINISH_MIN,
   WA_TTL_MIN,
@@ -681,12 +682,13 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
         .eq("phone", phone)
         .maybeSingle();
       if (!existing) return json({ error: "Request a code first" }, 400);
-      await admin.from("auth_codes").delete().eq("phone", phone);
+      // The code dies, the send limits stay (_shared/spentCode.ts): deleting the row gave them back.
+      await admin.from("auth_codes").update(spentCodePatch()).eq("phone", phone);
       background(logServer("warn", "phone-auth", "code guess limit reached"));
       return json({ error: "Too many attempts. Request a new code." }, 429);
     }
     if (new Date(row.out_expires).getTime() < Date.now()) {
-      await admin.from("auth_codes").delete().eq("phone", phone);
+      await admin.from("auth_codes").update(spentCodePatch()).eq("phone", phone);
       return json({ error: "That code expired. Request a new one." }, 400);
     }
     if (!safeEqual(String(row.out_code), code)) {

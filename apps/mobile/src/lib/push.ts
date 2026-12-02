@@ -188,11 +188,14 @@ export async function showLocal(n: { title: string; body: string | null; id: str
 }
 
 /** Call back when the person taps a notification. Returns an unsubscribe. */
-export function onNotificationTap(cb: (data: { taskId?: string | null }) => void): () => void {
+/** What a push carries (supabase/functions/inngest/jobs.ts): the alert row, its kind and its task. */
+export type PushTapData = { taskId?: string | null; kind?: string | null; notificationId?: string | null };
+
+export function onNotificationTap(cb: (data: PushTapData) => void): () => void {
   const Notifications = Platform.OS === 'web' ? null : loadNotifications();
   if (!Notifications) return () => {};
   const sub = Notifications.addNotificationResponseReceivedListener((res) => {
-    cb((res.notification.request.content.data ?? {}) as { taskId?: string | null });
+    cb((res.notification.request.content.data ?? {}) as PushTapData);
   });
   return () => sub.remove();
 }
