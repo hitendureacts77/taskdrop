@@ -1290,7 +1290,7 @@ This usually takes 1 to 3 weeks. One thing to check with a CA: GST law has speci
 </details>
 
 <details id="tS-6" data-short="SMS registration">
-<summary>[YOU] <b>S.6</b> SMS sign-in codes: cheapest route first, own DLT later <small>· Route chosen 30 Nov (cheapest: no DLT fee) · free WhatsApp route found 2 Dec · waiting for your pick: free WhatsApp sign-in or SMS only · 10 minutes · free to start, then about ₹0.20 a code</small></summary>
+<summary>[YOU] <b>S.6</b> SMS sign-in codes: cheapest route first, own DLT later <small>· App side of WhatsApp sign-in built 2 Dec (button, waiting screen, admin switch; PR open, off until the server and owner steps are done) · Route chosen 30 Nov (cheapest: no DLT fee) · free WhatsApp route found 2 Dec · waiting for your pick: free WhatsApp sign-in or SMS only · 10 minutes · free to start, then about ₹0.20 a code</small></summary>
 
 **Why:** in India, an SMS from an unregistered sender is silently blocked. Real phone sign-in needs a registered sender: your own (DLT), or a provider's that is already registered.
 
