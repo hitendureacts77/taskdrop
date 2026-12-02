@@ -483,6 +483,13 @@ export type NewTask = {
   benchmarkMinor: number;
   /** The share added with the top-up bar; benchmarkMinor already includes it. */
   topUpPct?: number;
+  /**
+   * Priced per hour, day or month (owner, 2 Dec 2026): benchmarkMinor stays the total and must equal
+   * priceRateMinor x priceQty (the server checks). Left out for a whole-task price.
+   */
+  priceUnit?: 'task' | 'hour' | 'day' | 'month';
+  priceQty?: number;
+  priceRateMinor?: number;
   timeLimitMinutes: number;
   flag?: Enums<'task_flag'>;
   media?: { kind: 'image' | 'video'; path: string; seconds?: number } | null;

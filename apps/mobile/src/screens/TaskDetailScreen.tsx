@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { NowBadge } from '../components/NowParts';
 import { isNowTask } from '../lib/nowTask';
+import { unitLine } from '../lib/priceUnit';
 import { Badge, BackButton, EmptyState, IconButton, LoadFailed, TopBar, systemHeader, timeAgo, timeLeft } from '../components/kit';
 import { ReportSheet } from '../components/ReportSheet';
 import { TaskQuestions } from '../components/TaskQuestions';
@@ -294,8 +295,13 @@ function TaskDetailBody() {
     flag: string | null;
     /** The job's area name (never the street). */
     place: string | null;
+<<<<<<< HEAD
     /** A service's delivery time. */
     minutes: number | null;
+=======
+    /** A counted price ("₹200/hr · 3 hrs"); null for a whole-task price. */
+    unit: string | null;
+>>>>>>> origin/redesigned-2.0
   } | null>(null);
   const [huntTask, setHuntTask] = useState<Task | null>(null);
 
@@ -339,7 +345,11 @@ function TaskDetailBody() {
             open: td.task.status === 'OPEN',
             flag: td.task.flag ?? null,
             place: roughPlace(td.task.loc_label),
+<<<<<<< HEAD
             minutes: td.task.time_limit_minutes ?? null,
+=======
+            unit: unitLine(td.task),
+>>>>>>> origin/redesigned-2.0
           });
         }
         if (verdictNow && td?.task.kind !== 'service') {
@@ -747,6 +757,7 @@ function TaskDetailBody() {
       <View style={{ gap: 6 }}>
         <RNText accessibilityRole="header" style={tx('800', 30, t.colors.onNow, { letterSpacing: -0.8, lineHeight: 36 })}>{detail.title}</RNText>
         <RNText style={tx('800', 56, t.colors.onNow, { letterSpacing: -2.2, lineHeight: 60, fontVariant: ['tabular-nums'] })}>{formatINR(detail.amountMinor)}</RNText>
+        {live?.unit ? <RNText style={tx('700', 14, t.colors.onNowSoft, { fontVariant: ['tabular-nums'] })}>{live.unit}</RNText> : null}
       </View>
       {body ? <RNText style={tx('600', 15, t.colors.onNow, { lineHeight: 22 })}>{body}</RNText> : null}
       <View style={{ gap: 10 }}>
@@ -807,6 +818,7 @@ function TaskDetailBody() {
           <View style={{ flex: 1, paddingVertical: 14 }}>
             <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 1.2 })}>{priceLabel}</RNText>
             <RNText style={tx('800', 22, t.colors.accentDeep, { marginTop: 4, fontVariant: ['tabular-nums'], letterSpacing: -0.4 })}>{priceText}</RNText>
+            {live?.unit ? <RNText style={tx('600', 12, t.colors.muted, { marginTop: 2, fontVariant: ['tabular-nums'] })}>{live.unit}</RNText> : null}
           </View>
           {/* Only shown when there is a real deadline. A worker's service listing
               has none — the poster sets it when engaging — so the column is

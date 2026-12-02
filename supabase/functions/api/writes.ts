@@ -6,7 +6,7 @@ import { assertOwnImage, isMediaRef } from "./media.ts";
 import { assertChatOpen, insertChatMessage } from "./chat.ts";
 import { catalogArgs, catalogCall, catalogContactRefusal, catalogKind, catalogRefusal, planBOn, readFees } from "./reads.ts";
 import { roughPlace } from "../_shared/place.ts";
-import { MEDIA, OFFER_LIMITS, PRICE_LIMITS, PROFILE_LIMITS, PROOF_LIMITS, TOP_UP_PCTS } from "../_shared/rules.ts";
+import { MEDIA, OFFER_LIMITS, PRICE_LIMITS, PROFILE_LIMITS, PROOF_LIMITS, TOP_UP_PCTS, priceUnitProblem } from "../_shared/rules.ts";
 import { contactIssueMessage, findContactIssue, maskContacts, nameCarriesContact, profileIssueMessage } from "../_shared/contacts.ts";
 import { PROFILE_OWNER_SELECT } from "./columns.ts";
 
@@ -469,10 +469,18 @@ export const WRITE_OPS: Record<string, Op> = {
       kind: oneOf(a, "kind", ["request", "service"], "request"),
       // Only the top-up bar's own steps; benchmark_minor already includes it.
       topup_pct: topUpPct(a),
+      // Priced per hour, day or month (owner, 2 Dec 2026): benchmark_minor stays the total, checked below.
+      // Old builds send no unit: a whole-task price, as before.
+      price_unit: a.priceUnit == null ? "task" : String(a.priceUnit),
+      price_qty: a.priceQty == null ? null : (a.priceQty as number),
       // The options the poster switched on (migration 134). The database sets the
       // time windows itself and refuses any combination it does not accept.
       ...posterOptions(ctx, a),
     };
+    // The unit is one of the four, the count is in range, and the total is exactly the rate times the count.
+    const unitProblem = priceUnitProblem({ unit: row.price_unit, qty: row.price_qty, rateMinor: a.priceRateMinor, totalMinor: row.benchmark_minor });
+    if (unitProblem) throw new OpError(unitProblem, "BAD_ARGS");
+    if (row.price_unit !== "task" && row.kind !== "request") throw new OpError("Only a request can be priced per hour, day or month", "BAD_ARGS");
     // Crew: one row per helper, the budget split evenly between them.
     const crewSize = a.crewSize == null ? 1 : int(a, "crewSize", 1, 10);
     const each = Math.floor(row.benchmark_minor / crewSize);
