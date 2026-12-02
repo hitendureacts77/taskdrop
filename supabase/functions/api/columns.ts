@@ -91,8 +91,11 @@ export const REVIEW_SELECT = "id, task_id, author_id, subject_id, about_role, ra
 export const MESSAGE_SELECT = "id, task_id, sender_id, body, created_at, client_id";
 /** crew_messages: the crew's shared chat, members only. */
 export const CREW_MESSAGE_SELECT = "id, crew_id, sender_id, body, created_at";
-/** support_messages: one ticket's thread, the ticket's owner and staff. */
-export const SUPPORT_MESSAGE_SELECT = "id, ticket_id, sender_id, from_staff, body, created_at";
+/**
+ * support_messages: one ticket's thread, the ticket's owner and staff. attachments (280): up to 3 photo refs.
+ * The `internal` column is never sent: every read of this table also filters internal notes out (row rule + api).
+ */
+export const SUPPORT_MESSAGE_SELECT = "id, ticket_id, sender_id, from_staff, body, created_at, attachments";
 
 /** Embedded `tasks(...)` lists, for joins. */
 export const TASKS_PARTY_EMBED = `tasks(${TASK_PARTY_SELECT})`;
@@ -114,4 +117,8 @@ export const PAYOUT_DESTINATION_SELECT =
 export const PROMOTION_SELECT =
   "id, task_id, user_id, amount_minor, days, status, payment_id, starts_at, ends_at, created_at, updated_at, audience, settled_at";
 export const NOTIFICATION_SELECT = "id, user_id, kind, title, body, task_id, ticket_id, read_at, created_at";
-export const SUPPORT_TICKET_SELECT = "id, user_id, category, subject, page, status, created_at, updated_at";
+/** support_tickets (280 adds number..rated_at). assignee_id and priority are staff business and are not sent. */
+export const SUPPORT_TICKET_SELECT =
+  "id, user_id, category, subject, page, status, created_at, updated_at, number, task_id, first_response_at, resolved_at, reopened_count, rating, rating_note, rated_at";
+/** The task a ticket is about, for its title on the ticket. Row rules decide: the poster or the hired worker see it. */
+export const SUPPORT_TICKET_TASK_EMBED = "task:tasks(id, title)";

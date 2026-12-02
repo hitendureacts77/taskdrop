@@ -15,7 +15,7 @@ import { embedText, toVectorLiteral } from "../_shared/meaning.ts";
 import {
   ASSIGNMENT_SELECT, BID_SELECT, CREW_MESSAGE_SELECT, MESSAGE_SELECT, PROFILE_OWNER_SELECT, PROFILE_PUBLIC_SELECT, PROOF_SELECT,
   NOTIFICATION_SELECT, PAYMENT_SELECT, PAYOUT_DESTINATION_SELECT, PAYOUT_SELECT, PROMOTION_SELECT, REVIEW_SELECT,
-  SUPPORT_MESSAGE_SELECT, SUPPORT_TICKET_SELECT, WALLET_SELECT, TASKS_PARTY_EMBED, TASKS_PUBLIC_EMBED, TASK_PARTY_SELECT, TASK_PUBLIC_SELECT, redactTask,
+  SUPPORT_MESSAGE_SELECT, SUPPORT_TICKET_SELECT, SUPPORT_TICKET_TASK_EMBED, WALLET_SELECT, TASKS_PARTY_EMBED, TASKS_PUBLIC_EMBED, TASK_PARTY_SELECT, TASK_PUBLIC_SELECT, redactTask,
 } from "./columns.ts";
 
 /**
@@ -1323,14 +1323,28 @@ export const READ_OPS: Record<string, Op> = {
   })),
 
   // ------------------------------------------------------- support & more ----
+  // Help requests are the caller's own, even for a staff login (row rules let staff read everyone's), and internal
+  // notes (280) never leave here: the row rule hides them from the owner, and the filter below also hides them from a
+  // staff member reading their own request.
   listTickets: async (ctx) =>
-    rows(await ctx.db.from("support_tickets").select(SUPPORT_TICKET_SELECT).eq("user_id", ctx.userId).order("updated_at", { ascending: false }).limit(MY_LIST_MAX)),
+    rows(
+      await ctx.db.from("support_tickets").select(`${SUPPORT_TICKET_SELECT}, ${SUPPORT_TICKET_TASK_EMBED}`).eq("user_id", ctx.userId)
+        .order("updated_at", { ascending: false }).limit(MY_LIST_MAX),
+    ),
 
   getTicket: async (ctx, a) => {
     const id = uuid(a, "ticketId");
-    const ticket = take(await ctx.db.from("support_tickets").select(SUPPORT_TICKET_SELECT).eq("id", id).maybeSingle());
+    const ticket = take(
+      await ctx.db.from("support_tickets").select(`${SUPPORT_TICKET_SELECT}, ${SUPPORT_TICKET_TASK_EMBED}`).eq("id", id).eq("user_id", ctx.userId).maybeSingle(),
+    );
     if (!ticket) return null;
-    return { ticket, messages: rows(await ctx.db.from("support_messages").select(SUPPORT_MESSAGE_SELECT).eq("ticket_id", id).order("created_at").limit(MY_LIST_MAX)) };
+    return {
+      ticket,
+      messages: rows(
+        await ctx.db.from("support_messages").select(SUPPORT_MESSAGE_SELECT).eq("ticket_id", id).eq("internal", false)
+          .order("created_at").limit(MY_LIST_MAX),
+      ),
+    };
   },
 
   countMyReferrals: async (ctx) => {

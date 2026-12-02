@@ -63,7 +63,8 @@ export function alertFor(eventName: string, d: Record<string, unknown>, who?: st
     case "support.opened":
       return {
         kind: "support",
-        title: "New help request",
+        // reopen_support_ticket (280) sends the same event with reopened: true.
+        title: d.reopened === true ? "Help request reopened" : "New help request",
         body: `${text(who ?? d.from)} · ${text(d.category, "other")}. Open Help requests to read it.`,
       };
     case "withdrawal.requested":
