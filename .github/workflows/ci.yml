@@ -65,6 +65,10 @@ jobs:
       - name: type-check the AI helper function
         run: deno check --node-modules-dir=none supabase/functions/ai-helper/index.ts
 
+      # WhatsApp sign-in (plan S.6, migration 281): sign-in and the public webhook Meta calls.
+      - name: type-check phone sign-in and the WhatsApp webhook
+        run: deno check --node-modules-dir=none supabase/functions/phone-auth/index.ts supabase/functions/whatsapp-webhook/index.ts
+
   # Ground rule 4 (docs/UPGRADE_PLAN.md): until Phase 9 the old app (`main`) shares the database
   # and the `api` function with the upgrade. This runs the operations the old app calls through
   # both versions of `api` and fails if the new one refuses what the old accepted or answers with

@@ -267,6 +267,7 @@ export type Database = {
           signin_google: boolean
           signin_password: boolean
           signin_phone: boolean
+          signin_whatsapp: boolean
           signups_open: boolean
           topups: boolean
           update_url: string | null
@@ -293,6 +294,7 @@ export type Database = {
           signin_google?: boolean
           signin_password?: boolean
           signin_phone?: boolean
+          signin_whatsapp?: boolean
           signups_open?: boolean
           topups?: boolean
           update_url?: string | null
@@ -319,6 +321,7 @@ export type Database = {
           signin_google?: boolean
           signin_password?: boolean
           signin_phone?: boolean
+          signin_whatsapp?: boolean
           signups_open?: boolean
           topups?: boolean
           update_url?: string | null
@@ -2542,6 +2545,45 @@ export type Database = {
           currency?: string
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      whatsapp_signins: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          ip: string | null
+          phone: string | null
+          ref: string
+          secret_hash: string
+          status: string
+          verified_at: string | null
+          wa_message_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          expires_at: string
+          id?: string
+          ip?: string | null
+          phone?: string | null
+          ref: string
+          secret_hash: string
+          status?: string
+          verified_at?: string | null
+          wa_message_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          ip?: string | null
+          phone?: string | null
+          ref?: string
+          secret_hash?: string
+          status?: string
+          verified_at?: string | null
+          wa_message_id?: string | null
         }
         Relationships: []
       }

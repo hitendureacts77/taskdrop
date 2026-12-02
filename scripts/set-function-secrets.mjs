@@ -55,6 +55,12 @@ const COMMON = [
   "AI_HELPER_MODEL", // a setting: the model name at that provider
   "FIREBASE_PROJECT_NUMBER",
   "ALLOWED_ORIGINS", // browser origins the functions answer; differs per environment
+  // WhatsApp sign-in (plan S.6): phone-auth and whatsapp-webhook. All five, or WhatsApp sign-in stays off.
+  "WHATSAPP_APP_SECRET", // Meta app secret: checks X-Hub-Signature-256 on every webhook
+  "WHATSAPP_TOKEN", // permanent system-user token, sends the one reply
+  "WHATSAPP_PHONE_NUMBER_ID", // a setting: Meta's id for TaskDrop's WhatsApp number
+  "WHATSAPP_NUMBER", // a setting: that number, digits only with 91 (the wa.me link)
+  "WHATSAPP_VERIFY_TOKEN", // made up by us; Meta sends it back when the webhook is subscribed
 ];
 /** Test shortcuts: staging only, never on production. */
 export const STAGING_ONLY = ["ALLOW_ANY_OTP", "TEST_PHONES"];
