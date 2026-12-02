@@ -56,6 +56,9 @@ export type Palette = {
   /** Filled buttons: deep jade in light (6.1:1 with white), jade in dark (with ink text). */
   btn: string;
   onBtn: string;
+  /** The "Continue with WhatsApp" button (plan S.6): WhatsApp green with dark text, 4.5:1 or more in both themes. */
+  waBtn: string;
+  onWaBtn: string;
   /** Presence: "Active now". */
   online: string;
   /**
@@ -109,6 +112,8 @@ export const light: Palette = {
   heroTo: '#064A3B',
   btn: '#0A6F58',
   onBtn: '#FFFFFF',
+  waBtn: '#25D366',
+  onWaBtn: '#0B3D22',
   online: '#12804A',
   nowFill: '#C62828',
   nowDeep: '#A61B1B',
@@ -155,6 +160,8 @@ export const dark: Palette = {
   heroTo: '#06372C',
   btn: '#2FBF96',
   onBtn: '#04140D',
+  waBtn: '#2BD46E',
+  onWaBtn: '#052E16',
   online: '#4ADE9A',
   nowFill: '#C62828',
   nowDeep: '#FF9A9A',
@@ -189,7 +196,16 @@ export const fonts = {
   extrabold: 'PlusJakartaSans_800ExtraBold',
 } as const;
 
+/**
+ * The family to put on a text style. On the website the system face is named behind it: the page draws before
+ * the font file arrives, and without a second name the browser would use its serif default meanwhile.
+ */
 export function fontFamilyFor(weight?: string): string {
+  const family = faceFor(weight);
+  return process.env.EXPO_OS === 'web' ? `${family}, system-ui, sans-serif` : family;
+}
+
+function faceFor(weight?: string): string {
   switch (weight) {
     case '900':
     case '800':

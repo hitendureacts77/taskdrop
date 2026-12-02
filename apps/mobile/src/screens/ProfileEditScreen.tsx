@@ -12,7 +12,7 @@ import { useActions } from '../providers/AppStateProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { useMode } from '../providers/ModeProvider';
 import { getProfile, listReviewsAbout, updateProfile, type Profile } from '../data/api';
-import { updateProfileExtras, verificationState } from '../data/extras';
+import { publicProfileStats, updateProfileExtras, verificationState } from '../data/extras';
 import { PresenceDot } from '../components/PresenceDot';
 import { imageSource, pickMedia, pickedFromFile, signedMediaUrl, uploadMedia, type PickedMedia } from '../lib/media';
 import { useFileDrop } from '../lib/useFileDrop';
@@ -58,18 +58,21 @@ export function ProfileEditScreen() {
   const [reviews, setReviews] = useState(0);
   const [lastSeen, setLastSeen] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [jobsDone, setJobsDone] = useState(0);
 
   useEffect(() => {
     if (!userId) return;
     let alive = true;
     void (async () => {
-      const [profile, v, r] = await Promise.all([
+      const [profile, v, r, st] = await Promise.all([
         getProfile(userId),
         verificationState(),
         listReviewsAbout(userId, worker ? 'worker' : 'poster').catch(() => []),
+        publicProfileStats(userId).catch(() => null),
       ]);
       if (!alive || !profile) return;
       setP(profile);
+      setJobsDone(st?.jobsDone ?? 0);
       setBio((worker ? profile.worker_bio : profile.bio) ?? '');
       setSkills(profile.skills ?? []);
       setLangs(profile.languages ?? []);
@@ -98,7 +101,8 @@ export function ProfileEditScreen() {
       JSON.stringify(langs) !== JSON.stringify(p.languages ?? []) ||
       (place?.label ?? null) !== (p.loc_label ?? null));
   const strength = profileStrength(draft, verify, reviews, worker ? 'worker' : 'poster');
-  const level = levelFor(p?.worker_rating_count ?? 0, Number(p?.worker_rating_avg ?? 0));
+  // Levels go on jobs done, as on the public profile; not on how many reviews came in.
+  const level = levelFor(jobsDone, Number(p?.worker_rating_avg ?? 0));
   // Posters have no Skills tab: their second tab is Status.
   const view = worker ? tab : tab === 1 ? 2 : 0;
   const words = bio.trim().split(/\s+/).filter(Boolean).length;
@@ -108,9 +112,11 @@ export function ProfileEditScreen() {
   // The picker, or (on web) a photo dropped onto the profile card.
   const choosePhoto = async (pick: () => Promise<PickedMedia | null> = () => pickMedia('image')) => {
     if (!userId || photoBusy) return;
+    let before: string | null | undefined;
     try {
       const picked = await pick();
       if (!picked) return;
+      before = avatar;
       setAvatar(picked.uri);
       setPhotoBusy(true);
       const stored = await uploadMedia(picked, 'avatar');
@@ -118,6 +124,8 @@ export function ProfileEditScreen() {
       setP(next);
       celebrate('Photo updated');
     } catch (e) {
+      // Not saved: put the old photo back, so the card does not show one that is gone on the next visit.
+      if (before !== undefined) setAvatar(before);
       flash(e instanceof Error ? e.message : 'Could not add that photo');
     } finally {
       setPhotoBusy(false);

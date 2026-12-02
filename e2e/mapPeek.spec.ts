@@ -42,9 +42,9 @@ test.describe("the phone map's pull-up bar", () => {
     await seeAll(page).click();
     await expect(showMap(page)).toBeVisible();
     await expect(page.getByRole("button", { name: "Show the map" })).toBeVisible();
-    // Pulled up, the sheet takes most of the screen, so the list has room even on a short phone.
-    const top = (await showMap(page).boundingBox())!;
-    expect(top.y).toBeLessThan(608 / 2);
+    // Pulled up, the sheet takes most of the screen, so the list has room even on a short phone. It slides up,
+    // so the measure is taken until it has arrived.
+    await expect.poll(async () => (await showMap(page).boundingBox())!.y).toBeLessThan(608 / 2);
     await expect(page.getByText("Looking around…")).toHaveCount(0, { timeout: 15_000 });
     await shot(page, "2-up");
     await page.getByRole("button", { name: "Show the map" }).click();

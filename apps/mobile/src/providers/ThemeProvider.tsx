@@ -1,8 +1,9 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Platform, useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { makeTheme, type Theme } from '../theme';
 import { parseThemePref, type ThemePref } from '../lib/themePref';
+import { focusRingCss, watchKeyboard } from '../lib/focusRing';
 
 const FOCUS_STYLE_ID = 'taskdrop-focus-ring';
 
@@ -15,34 +16,33 @@ export const ring: object = Platform.OS === 'web' ? { dataSet: { ring: '1' } } :
 /**
  * On web, react-native-web renders TextInput as a real <input>/<textarea>, so
  * the browser paints its own focus ring — an amber box that has nothing to do
- * with our palette and reads as a mistake next to the green. Replace it with
- * the brand accent rather than removing it, so keyboard users keep a visible
- * focus indicator. No-op on native, which has no such ring.
+ * with our palette and reads as a mistake next to the green. It is replaced
+ * with the brand accent (lib/focusRing.ts): the field itself lights up -- an
+ * input with its own border recolours that border, and a container marked with
+ * `ring` (a search box, a phone field) gets an edge -- and keyboard users get a
+ * ring on every control. No-op on native, which has no such ring.
+ *
+ * `side` names a RoleTheme's own sheet: it outweighs the app-wide one and goes when that side does.
  */
-function useWebFocusRing(accent: string) {
+function useWebFocusRing(accent: string, halo: string, side?: string) {
+  const id = side ? `${FOCUS_STYLE_ID}-${side.replace(/\W/g, '')}` : FOCUS_STYLE_ID;
+  const root = side ? 'html:root' : 'html';
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
-    let el = document.getElementById(FOCUS_STYLE_ID) as HTMLStyleElement | null;
+    let el = document.getElementById(id) as HTMLStyleElement | null;
     if (!el) {
       el = document.createElement('style');
-      el.id = FOCUS_STYLE_ID;
+      el.id = id;
       document.head.appendChild(el);
     }
-    // No browser ring on the bare <input>: it drew a second, smaller box inside
-    // every bordered field. Instead the field itself lights up -- an input
-    // with its own border recolours that border, and a container marked with
-    // `ring` (a search box, a phone field) gets an edge. Outlining any parent
-    // of a focused input put stray boxes around rows of code boxes and cards.
-    el.textContent = `
-      input:focus, textarea:focus, select:focus, [contenteditable]:focus {
-        outline: none;
-        border-color: ${accent} !important;
-      }
-      [data-ring]:has(input:focus, textarea:focus) {
-        box-shadow: inset 0 0 0 1.5px ${accent};
-      }
-    `;
-  }, [accent]);
+    el.textContent = focusRingCss(accent, halo, root);
+  }, [accent, halo, id, root]);
+  useEffect(() => {
+    if (!side) return;
+    return () => {
+      if (typeof document !== 'undefined') document.getElementById(id)?.remove();
+    };
+  }, [side, id]);
 }
 
 type ThemeCtx = {
@@ -88,7 +88,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const isDark = pref === 'system' ? system === 'dark' : pref === 'dark';
   const theme = useMemo(() => makeTheme(isDark), [isDark]);
-  useWebFocusRing(theme.colors.accent);
+  useWebFocusRing(theme.colors.accent, theme.colors.surface);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    return watchKeyboard(document);
+  }, []);
 
   const value = useMemo<ThemeCtx>(
     () => ({
@@ -146,7 +150,8 @@ export function RoleTheme({ worker, children }: { worker: boolean; children: Rea
     const swap = outer.theme.isDark ? WORKER_ACCENT.dark : WORKER_ACCENT.light;
     return { ...outer.theme, colors: { ...outer.theme.colors, ...swap } };
   }, [outer.theme, worker]);
-  useWebFocusRing(theme.colors.accent);
+  const side = useId();
+  useWebFocusRing(theme.colors.accent, theme.colors.surface, side);
   const value = useMemo<ThemeCtx>(() => ({ ...outer, theme }), [outer, theme]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

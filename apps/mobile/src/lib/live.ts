@@ -6,15 +6,22 @@ import { noteChange } from './freshness';
 /**
  * Live "something changed" pings on this person's own private channel.
  *
- * A ping carries no data, only what to re-ask for ("a message on task X",
- * "notification Y"); the app then asks the server for it. Nothing about
- * tables or columns is named here, and only the signed-in person can join
- * their own channel (the server checks).
+ * A ping says what to re-ask for ("a message on task X", "notification Y");
+ * the app then asks the server for it. A chat ping also carries the new
+ * message itself (migration 279), drawn at once (data/api.ts checks its
+ * shape). Only the signed-in person can join their own channel, and no
+ * client may send on it (the server checks).
+ *
+ * 'resync' is not from the server: it fires each time the channel (re)joins,
+ * so a listener can catch up on anything sent while it was not connected.
  *
  * One channel per person, shared by every listener: the header, the bell and
  * an open chat all listen at once.
  */
-export type Ping = { kind: 'message'; taskId: string; id?: undefined } | { kind: 'notification'; id: string; taskId?: undefined };
+export type Ping =
+  | { kind: 'message'; taskId: string; id?: undefined; message?: unknown }
+  | { kind: 'notification'; id: string; taskId?: undefined }
+  | { kind: 'resync'; id?: undefined; taskId?: undefined };
 
 type Listener = (ping: Ping) => void;
 
@@ -22,6 +29,16 @@ const listeners = new Set<Listener>();
 let channel: RealtimeChannel | null = null;
 let channelFor: string | null = null;
 let opening: Promise<void> | null = null;
+
+function emit(ping: Ping): void {
+  for (const fn of [...listeners]) {
+    try {
+      fn(ping);
+    } catch (e) {
+      reportError(e, 'live');
+    }
+  }
+}
 
 async function open(): Promise<void> {
   const { data } = await supabase.auth.getSession();
@@ -31,21 +48,23 @@ async function open(): Promise<void> {
   // Private channels authorise with the signed-in token; supabase-js keeps it fresh.
   await supabase.realtime.setAuth();
   channelFor = uid;
+  let joined = false;
   channel = supabase
     .channel(`user:${uid}`, { config: { private: true } })
     .on('broadcast', { event: 'ping' }, ({ payload }) => {
       const ping = payload as Ping;
+      if (ping?.kind === 'resync') return; // only this file makes those
       // Before any listener re-asks: nothing read before this ping may be reused (lib/freshness.ts).
       noteChange();
-      for (const fn of [...listeners]) {
-        try {
-          fn(ping);
-        } catch (e) {
-          reportError(e, 'live');
-        }
-      }
+      emit(ping);
     })
-    .subscribe();
+    .subscribe((status) => {
+      if (status !== 'SUBSCRIBED') return;
+      // A rejoin after a drop may have missed pings: nothing read before it may be reused either.
+      if (joined) noteChange();
+      joined = true;
+      emit({ kind: 'resync' });
+    });
 }
 
 async function close(): Promise<void> {

@@ -38,6 +38,6 @@ export async function showLocal(n: { title: string; body: string | null; id: str
 }
 
 /** Taps on a browser notification just focus the tab; nothing to route. */
-export function onNotificationTap(_cb: (data: { taskId?: string | null }) => void): () => void {
+export function onNotificationTap(_cb: (data: { taskId?: string | null; kind?: string | null; notificationId?: string | null }) => void): () => void {
   return () => {};
 }

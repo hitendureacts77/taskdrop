@@ -19,26 +19,37 @@ import { WhyLine } from './SmartSearch';
 import { NowBadge } from './NowParts';
 import { isNowTask } from '../lib/nowTask';
 import { takeHomeLine } from '../lib/heldWords';
+import { keywordIcon } from '../lib/serviceWords';
+import { unitLine } from '../lib/priceUnit';
 
 const CATEGORY_ICON: Record<string, IconName> = {
   'Home Services': 'home',
   'Repairs & Maintenance': 'wrench',
-  'Errands & Delivery': 'send',
+  'Errands & Delivery': 'truck',
   'Shopping & Sourcing': 'tag',
   'Local Checks & Info': 'pin',
-  'Tech & Websites': 'compass',
-  'Design & Creative': 'edit',
+  // Owner, 1 Dec 2026: clearer icons than the old compass, pencil and list.
+  'Tech & Websites': 'code',
+  'Design & Creative': 'palette',
   'Writing & Content': 'edit',
   'Photo & Video': 'camera',
-  'Tutoring & Education': 'list',
+  'Tutoring & Education': 'school',
   'Career & Resume': 'briefcase',
   'Business & Consulting': 'briefcase',
   'Events & Planning': 'gift',
-  'Admin & Data Entry': 'list',
+  'Admin & Data Entry': 'file',
 };
 
 export function categoryIcon(category: string | null | undefined): IconName {
   return (category && CATEGORY_ICON[category]) || 'sparkle';
+}
+
+/**
+ * The icon for one service or task: what its title says first ("tutor" a cap, "plumber" a wrench, "logo" a
+ * palette), else its category's. So two different services in one category no longer share one glyph.
+ */
+export function workIcon(title: string | null | undefined, category: string | null | undefined): IconName {
+  return keywordIcon(title) ?? categoryIcon(category);
 }
 
 export function categoryLabel(task: { category?: string | null; pillar: string }): string {
@@ -140,6 +151,7 @@ export const WorkCard = memo(function WorkCard({
   const poster = task.poster?.username ? '@' + task.poster.username : (task.poster?.display_name ?? 'someone');
   const meta = [place, 'by ' + poster, rating ? '★ ' + rating : '', presence.label].filter(Boolean).join(' · ');
   const takeHome = takeHomeLine(task.benchmark_minor, commission, formatINR);
+  const unit = unitLine(task);
 
   const accept = (radius: number) =>
     onAccept ? (
@@ -206,6 +218,7 @@ export const WorkCard = memo(function WorkCard({
         </View>
         <View style={{ alignItems: 'flex-end', gap: 6 }}>
           <RNText style={tx('800', 20, cPrice, { fontVariant: ['tabular-nums'], letterSpacing: -0.3 })}>{rupees(task.benchmark_minor / 100)}</RNText>
+          {unit ? <RNText style={tx('600', 11.5, cSub, { fontVariant: ['tabular-nums'], marginTop: -4 })} numberOfLines={1}>{unit}</RNText> : null}
           {takeHome ? <RNText style={tx('600', 11.5, cSub, { fontVariant: ['tabular-nums'] })} numberOfLines={1}>{takeHome}</RNText> : null}
           {left && !hunt ? (
             <RNText style={tx('700', 12, now ? t.colors.onNowSoft : noDate ? t.colors.muted : left === 'overdue' ? t.colors.signalDeep : t.colors.goldInk)} numberOfLines={1}>
@@ -235,7 +248,7 @@ export const WorkCard = memo(function WorkCard({
     left && !hunt ? (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 1 }}>
         <Icon name="clock" size={12} color={now ? t.colors.onNowSoft : noDate ? t.colors.muted : left === 'overdue' ? t.colors.signal : t.colors.gold} strokeWidth={2} />
-        <RNText style={tx('700', 11.5, now ? t.colors.onNowSoft : noDate ? t.colors.muted : left === 'overdue' ? t.colors.signal : t.colors.goldInk)} numberOfLines={1}>{left}</RNText>
+        <RNText style={tx('700', 11.5, now ? t.colors.onNowSoft : noDate ? t.colors.muted : left === 'overdue' ? t.colors.signalDeep : t.colors.goldInk)} numberOfLines={1}>{left}</RNText>
       </View>
     ) : null;
 
@@ -295,6 +308,7 @@ export const WorkCard = memo(function WorkCard({
             {onAccept ? clock : null}
           </View>
         ) : null}
+        {unit ? <RNText style={tx('600', 11.5, cSub, { fontVariant: ['tabular-nums'] })} numberOfLines={1}>{unit}</RNText> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: onAccept ? 8 : 10 }}>
           <RNText style={tx('800', 20, cPrice, { fontVariant: ['tabular-nums'], letterSpacing: -0.3 })}>{rupees(task.benchmark_minor / 100)}</RNText>
           {onAccept ? null : clock}

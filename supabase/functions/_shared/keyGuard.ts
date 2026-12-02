@@ -34,9 +34,18 @@ export type KeyGuardAnswer = { status: 503; body: { error: string; code: string 
  * answer to send (HTTP 503), after the refusal has been logged and sent to
  * Sentry at `fatal`, so someone is told that a wrong key is sitting in the
  * project. The key itself is never logged, only its kind.
+ *
+ * Pass `environment` when the caller has already read it with `readEnvironment`
+ * in this request, so the admin switches are not read a second time (full app
+ * review F3). Left out, it is read here, as before.
  */
-export async function guardKey(db: Rpc, fn: string, keyId: string | null | undefined): Promise<KeyGuardAnswer | null> {
-  const environment = await readEnvironment(db, fn);
+export async function guardKey(
+  db: Rpc,
+  fn: string,
+  keyId: string | null | undefined,
+  environment?: Environment,
+): Promise<KeyGuardAnswer | null> {
+  environment ??= await readEnvironment(db, fn);
   const refusal = keyRefusal(environment, keyId);
   if (!refusal) return null;
   const kind = keyKind(keyId);

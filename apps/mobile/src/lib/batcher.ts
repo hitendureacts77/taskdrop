@@ -27,6 +27,8 @@ export const BATCHABLE_OPS: ReadonlySet<string> = new Set([
   'listActiveWorkers', 'trendingCategories', 'platformHighlights', 'topEarners', 'feesSince', 'notificationSides',
   'getNotification', 'getProof', 'listMyDisputes', 'listDisputeReasons', 'listBlockedUsers', 'usernameAvailable',
   'listTickets', 'getTicket', 'accountDeletionCheck', 'platformStats', 'huntFinds', 'huntCounts',
+  // Home in one request (speed review J2): the feed, and the two reads that used to leave on their own beside it.
+  'homeFeed', 'listWithPosters', 'nearbyPulse', 'promotedLive', 'myBidTaskIds',
 ]);
 
 export type Args = Record<string, unknown>;

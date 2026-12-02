@@ -41,7 +41,7 @@ function Stat({
   t: Theme;
 }) {
   const ink =
-    tone === 'accent' ? t.colors.accentDeep : tone === 'gold' ? t.colors.gold : t.colors.ink;
+    tone === 'accent' ? t.colors.accentDeep : tone === 'gold' ? t.colors.goldInk : t.colors.ink;
   return (
     <View
       style={{
@@ -214,17 +214,18 @@ export function AnalyticsScreen() {
               }}
             >
               <RNText style={tx('400', 11, t.colors.accentDeep, { letterSpacing: 1.4 })}>
-                {mine.role === 'worker' ? 'EARNED SO FAR' : 'SPENT SO FAR'}
+                {mine.role === 'worker' ? 'EARNED SO FAR' : 'HELD SAFELY RIGHT NOW'}
               </RNText>
               <RNText
                 style={tx('800', 32, t.colors.ink, { letterSpacing: -1, marginTop: 5 })}
               >
-                {formatINR(mine.role === 'worker' ? mine.earnedMinor : mine.spentMinor)}
+                {/* Owner, 2 Dec 2026: a poster never sees a running total of what they have paid. */}
+                {formatINR(mine.role === 'worker' ? mine.earnedMinor : mine.escrowHeldMinor)}
               </RNText>
               <RNText style={tx('400', 12, t.colors.accentDeep, { marginTop: 4, lineHeight: 18 })}>
                 {mine.role === 'worker'
                   ? earningsStatusLine(oldWallet, mine.availableMinor, mine.clearingMinor, formatINR)
-                  : `${formatINR(mine.escrowHeldMinor)} held safely right now`}
+                  : 'Razorpay holds it until you approve the work.'}
               </RNText>
             </View>
 

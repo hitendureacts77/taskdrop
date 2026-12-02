@@ -157,7 +157,7 @@ async function register(ask: boolean): Promise<boolean> {
 }
 
 /** Show one notification row on the device, unless remote push already will. */
-export async function showLocal(n: { title: string; body: string | null; id: string; task_id: string | null }) {
+export async function showLocal(n: { title: string; body: string | null; id: string; task_id: string | null; kind?: string }) {
   if (remoteRegistered) return;
   if (Platform.OS === 'web') {
     try {
@@ -178,7 +178,7 @@ export async function showLocal(n: { title: string; body: string | null; id: str
         title: n.title,
         body: n.body ?? '',
         sound: 'default',
-        data: { notificationId: n.id, taskId: n.task_id },
+        data: { notificationId: n.id, taskId: n.task_id, kind: n.kind },
       },
       trigger: null,
     });
@@ -187,12 +187,32 @@ export async function showLocal(n: { title: string; body: string | null; id: str
   }
 }
 
-/** Call back when the person taps a notification. Returns an unsubscribe. */
-export function onNotificationTap(cb: (data: { taskId?: string | null }) => void): () => void {
+export type NotificationTapData = {
+  taskId?: string | null;
+  ticketId?: string | null;
+  kind?: string | null;
+  notificationId?: string | null;
+};
+
+// Responses already handled, so the cold-start read and the live listener never route one tap twice.
+const handledTaps = new Set<string>();
+
+/** Call back when the person taps a notification, including the one that opened a closed app. Returns an unsubscribe. */
+export function onNotificationTap(cb: (data: NotificationTapData) => void): () => void {
   const Notifications = Platform.OS === 'web' ? null : loadNotifications();
   if (!Notifications) return () => {};
-  const sub = Notifications.addNotificationResponseReceivedListener((res) => {
-    cb((res.notification.request.content.data ?? {}) as { taskId?: string | null });
-  });
+  const handle = (res: { notification: { request: { identifier: string; content: { data?: unknown } } }; actionIdentifier?: string }) => {
+    const key = `${res.notification.request.identifier}:${res.actionIdentifier ?? ''}`;
+    if (handledTaps.has(key)) return;
+    handledTaps.add(key);
+    cb((res.notification.request.content.data ?? {}) as NotificationTapData);
+  };
+  const sub = Notifications.addNotificationResponseReceivedListener(handle);
+  // A push tapped while the app was closed arrived before the listener existed.
+  void Notifications.getLastNotificationResponseAsync?.()
+    .then((res) => {
+      if (res) handle(res);
+    })
+    .catch(() => {});
   return () => sub.remove();
 }

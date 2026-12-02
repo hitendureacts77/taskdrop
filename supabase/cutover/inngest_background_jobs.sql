@@ -7,7 +7,7 @@
 -- Supabase SQL editor, once, after ALL of these are true:
 --
 --   1. Migration 101 is applied and the `inngest` Edge Function is redeployed, so
---      Inngest lists push-notification, account-files, overdue-tasks and
+--      Inngest lists push-send, push-receipts, account-files, overdue-tasks and
 --      housekeeping.
 --   2. INNGEST_SIGNING_KEY and INNGEST_EVENT_KEY are set, the `inngest_event_url`
 --      Vault secret is set, and Inngest Cloud shows the app synced
@@ -17,7 +17,7 @@
 --
 -- Right after running it, check push on a test phone: sign in on it, then do
 -- something that notifies you (send yourself a chat message from a second
--- account). A `push-notification` run appears in Inngest and the phone buzzes.
+-- account). A `push-send` run appears in Inngest and the phone buzzes.
 -- If not, the "to go back" line at the bottom returns pushes to the old road at once.
 --
 -- 1. Move push to Inngest. Until this row exists, pushes go out the old way

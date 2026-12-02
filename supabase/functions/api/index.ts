@@ -1,15 +1,16 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2.116.0";
-import { type CatalogPhrase, fillEmbeddings, setCatalogLoader } from "./search.ts";
+import { type CatalogPhrase, fillEmbeddings, setCatalogLoader, setResultCache } from "./search.ts";
 import { APP_CHECK_HEADER, AppCheckLog, checkAppCheck } from "../_shared/appCheck.ts";
 import { ControlsCache,PLATFORM_HEADER, VERSION_HEADER, parseControls, readClient } from "../_shared/controls.ts";
 import { gatewayHeaders } from "../_shared/gateway.ts";
 import { configFrom as imageKitConfig } from "../_shared/imagekit.ts";
 import { type LogAttributes, captureSecurityEvent, guarded, background, captureServerError, logServer } from "../_shared/monitoring.ts";
 import { secret } from "../_shared/secrets.ts";
-import { type CatalogFn, type SessionCutoff, type Standing, StandingCache, callerFromClaims, cutoffOf, endedBefore, standingOf, tokenFacts } from "./core.ts";
+import { type CatalogFn, type SessionCutoff, type Standing, StandingCache, USERNAME_OPS, callerFromClaims, cutoffOf, endedBefore, standingOf, tokenFacts } from "./core.ts";
 import { MAX_BODY_BYTES, REQUEST_ID_HEADER, readBody, requestIdFrom, withGatewayHeaders } from "./http.ts";
 import { type Db, RecentlyLimited, batchCalls, rateBucket, rateCost, runBatch, runOp, spendRate } from "./ops.ts";
+import { dedupesItself } from "./chat.ts";
 import { type Claim, type RepeatStore, REPEAT_KEY_HEADER, REPLAYED_HEADER, repeatKeyFrom, runOnce } from "./repeat.ts";
 import { embedText, toVectorLiteral } from "../_shared/meaning.ts";
 import { PublicMemo } from "./publicMemo.ts";
@@ -56,7 +57,7 @@ const CORS = {
 };
 
 /** The operations that sign or check ImageKit pictures. */
-const IMAGE_OPS = new Set(["createUpload", "attachMedia", "signMedia"]);
+const IMAGE_OPS = new Set(["createUpload", "attachMedia", "signMedia", "homeFeed"]);
 
 /** The admin panel's switches per platform and version, kept for half a minute per instance. */
 const controlsCache = new ControlsCache(30_000);
@@ -82,9 +83,17 @@ const limitedLately = new RecentlyLimited();
 const standingCache = new StandingCache(5_000);
 /** Same memo, for when a person's sessions were last ended (migration 142). */
 const cutoffCache = new StandingCache<SessionCutoff>(5_000);
+/**
+ * People seen with a username, per instance (F6). A username is never cleared, so a "yes" is kept and the read
+ * is skipped next time; a "no" or "unknown" is asked again. Emptied when it grows past 5,000 people.
+ */
+const usernameSeen = new Set<string>();
 
 /** Which App Check results were logged lately, so the log shows who passes without a line per request. */
 const appCheckLog = new AppCheckLog();
+
+// A search repeated within half a minute reuses its ranked ids in this instance (F9, ./search.ts).
+setResultCache(true);
 
 // Catalog phrases (the other words staff keep for a skill or category) feed smart search's word list (plan 1.19
 // row T). Read with the service role, at most every 10 minutes per instance; only live terms' phrases are used.
@@ -316,6 +325,26 @@ async function handle(req: Request, requestId: string): Promise<Response> {
   // Started now, so its round trip overlaps the switches' below (when this
   // instance has to read them) and, for a read, the operation's own.
   const rate = checkRate();
+  // Plan 1.18: read only when the operation needs it (USERNAME_OPS). A failed read is "unknown", never a refusal.
+  // Asked once per request at most, and remembered per instance once it is "yes" (usernameSeen).
+  let usernameAsk: Promise<boolean | undefined> | null = null;
+  const usernameSet = (): Promise<boolean | undefined> => {
+    if (usernameSeen.has(userId)) return Promise.resolve(true);
+    usernameAsk ??= (async () => {
+      const { data, error } = await db.from("profiles").select("username").eq("id", userId).maybeSingle();
+      if (error || !data) return undefined;
+      const u = (data as { username?: unknown }).username;
+      const set = typeof u === "string" && u.length > 0;
+      if (set) {
+        if (usernameSeen.size >= 5000) usernameSeen.clear();
+        usernameSeen.add(userId);
+      }
+      return set;
+    })();
+    return usernameAsk;
+  };
+  // Started now, beside the rate counter it would otherwise wait behind (F6).
+  if (body.op !== "batch" && USERNAME_OPS.has(String(body.op))) void usernameSet().catch(() => undefined);
   // A token stays valid after a suspension or a deletion (up to an hour), so the person's standing is read too.
   // Asked now, beside the limiter and the switches, so it adds no round trip of its own to a call.
   const standing = admin
@@ -439,13 +468,6 @@ async function handle(req: Request, requestId: string): Promise<Response> {
   const isBatch = body.op === "batch";
   const needsImageKit = isBatch ? (batchCalls(body.args) ?? []).some((c) => IMAGE_OPS.has(c.op)) : IMAGE_OPS.has(String(body.op));
   const imagekit = needsImageKit ? await imageKitConfig(secret) : null;
-  // Plan 1.18: read only when the operation needs it (USERNAME_OPS). A failed read is "unknown", never a refusal.
-  const usernameSet = async (): Promise<boolean | undefined> => {
-    const { data, error } = await db.from("profiles").select("username").eq("id", userId).maybeSingle();
-    if (error || !data) return undefined;
-    const u = (data as { username?: unknown }).username;
-    return typeof u === "string" && u.length > 0;
-  };
   const ctx = { db: db as unknown as Db, userId, callFunction, removeOwnFiles, catalogEmbeddings, catalogRpc, client, controls, phoneVerified, usernameSet, imagekit, memo: publicMemo, searchFill: admin ? searchFiller(admin) : undefined };
   const onUnexpected = (e: unknown) => {
     // Both finish in the background after the response is sent.
@@ -453,7 +475,9 @@ async function handle(req: Request, requestId: string): Promise<Response> {
     background(captureServerError(e, { op: String(body.op), fn: "api", request_id: requestId }));
   };
   // A write with a key runs at most once per key; a repeat gets the saved reply (reads never need one).
-  if (repeatKey && admin && !isBatch && bucket !== "read") {
+  // A chat message with its own id (migration 278) is saved once by the database itself, so it skips the
+  // key store's two extra round trips (F6).
+  if (repeatKey && admin && !isBatch && bucket !== "read" && !dedupesItself(body.op, body.args)) {
     const store: RepeatStore = {
       claim: async (key, op, hash) => {
         const { data, error } = await admin.rpc("api_repeat_claim", { p_user: userId, p_key: key, p_op: op, p_hash: hash });

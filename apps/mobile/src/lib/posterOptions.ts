@@ -27,36 +27,56 @@ export type SuggestInput = {
 /** One, so the step never feels like a form. */
 export const MAX_SUGGESTIONS = 1;
 
-const CREW = /\b(shift(?:ing)?|mov(?:e|ing)|relocat\w*|packers?|movers?|event|party|wedding|function|deep[- ]?clean\w*|whole (?:house|flat|home))\b/i;
-
-const quoted = (m: RegExpMatchArray | null) => (m ? `You said “${m[0].trim()}”` : '');
+/**
+ * Crew: only when the task clearly needs several people at once: a house or
+ * office move, packers and movers, a wedding, party or event, a deep clean of a
+ * whole place. A single lift ("move my sofa") or a word like "function" is not enough.
+ */
+const CREW =
+  /\b(?:(?:shift(?:ing)?|mov(?:e|ing)|relocat(?:e|ing))\b(?:\s+\S+){0,3}?\s+(?:house|flat|home|office|shop|\d\s?bhk)|relocation|packers?|movers?|wedding|party|event|deep[- ]?clean\w*|whole (?:house|flat|home))\b/i;
 
 const FIND_WORDS =
   /\b(find(?:ing)?|in stock|lost|looking for|where can i (?:get|buy|find)|search(?:ing)? for|track down|hunt(?:ing)? for)\b/i;
 
+/** Words for a person or a trade. "Looking for a mechanic" is a normal hire, never a Hunt. */
+const PERSON =
+  '(?:someone|somebody|anyone|anybody|person|people|guy|man|woman|helper|help|worker|mechanic|plumber|electrician|painter|cleaner|driver|tutor|teacher|carpenter|maid|cook|technician|expert|professional|freelancer|developer|designer|photographer|babysitter|nurse|doctor|lawyer|agent)s?';
+const FIND_PERSON = new RegExp(String.raw
+  `\b(?:find(?:ing)?|looking for|search(?:ing)? for|track down|hunt(?:ing)? for|where can i (?:get|find))\s+(?:me\s+|us\s+)?(?:a\s+|an\s+|the\s+|some\s+|any\s+|good\s+|reliable\s+|nearby\s+)*${PERSON}\b`,
+  'i',
+);
+
 /**
- * Whether what the poster wrote is a find job ("Find Lantus pens in stock near
- * Kondapur", "Lost my cat", "Where can I get a 2016 Activa mirror"), and the
- * words that made it one, for the reason shown with the suggestion.
+ * Whether what the poster wrote is a find job for a THING ("Find Lantus pens in
+ * stock near Kondapur", "Lost my wallet near Ameerpet", "Where can I get a 2016
+ * Activa mirror"), and the words that made it one. Looking for a person to do
+ * work ("looking for someone who can fix my bike") is not a find job.
  */
 export function findWords(text: string): string | null {
   const m = text.match(FIND_WORDS);
-  return m ? m[0] : null;
+  if (!m) return null;
+  if (FIND_PERSON.test(text)) return null;
+  return m[0];
 }
 
 /**
- * The option worth suggesting for this task, if any. What the poster wrote
- * comes first (a find job, then a crew job), then the When step ("Now" → Flash Drop).
+ * The option worth suggesting for this task, if any, and only when the task
+ * clearly fits it (owner, 2026-12-01). Nothing clear: no suggestion, and the
+ * step just lists the add-ons. The reason is a plain fixed line, never an echo
+ * of the poster's words.
  */
 export function suggestOptions(i: SuggestInput): Suggestion[] {
   const out: Suggestion[] = [];
-  // A find job (find, in stock, lost, looking for...): many people can look at once (City Hunt, D19).
   const find = findWords(i.text);
-  if (find) out.push({ key: 'hunt', reason: `You said “${find.trim()}”. A Hunt lets many people look at once` });
-  // A flat size ("2BHK") is not a number of helpers (W2-10); a headcount of 2 or more ("3 people") is.
+  // A question that needs someone at the place right now (queue, open or closed, in stock).
+  if (!i.remote && !find && looksLikePlaceQuestion(i.text)) out.push({ key: 'liveAnswer', reason: 'Looks like a question about a place right now' });
+  // Finding a THING (lost item, a product, a rare part): many people can look at once.
+  if (find) out.push({ key: 'hunt', reason: 'Looks like finding a thing' });
+  // A flat size ("2BHK") is not a number of helpers; a headcount of 2 or more ("3 people") is.
   const crew = i.remote ? null : (i.text.match(CREW) ?? severalPeople(i.text));
-  if (crew) out.push({ key: 'crew', reason: quoted(crew) });
-  if (i.whenNow && !i.remote) out.push({ key: 'flash', reason: 'You picked “Now” on the When step' });
+  if (crew) out.push({ key: 'crew', reason: 'Looks like a job for several people' });
+  // Urgent help at a place: "Now" on the When step, and not a question or a find job.
+  if (i.whenNow && !i.remote && !find && !looksLikePlaceQuestion(i.text)) out.push({ key: 'flash', reason: 'You need help right now' });
   return out.slice(0, MAX_SUGGESTIONS);
 }
 

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useMemo, useState, useCallback, useEffect, useRef } from 'react';
 import { BackHandler, Platform } from 'react-native';
-import { useSyncVersion } from './SyncProvider';
+import { useSeenSyncVersion } from './SyncProvider';
 import { useAuth } from './AuthProvider';
 import { useMode } from './ModeProvider';
 import type { NavOptions, NavParams, ScreenName } from './navTypes';
@@ -8,7 +8,7 @@ import { finishesForm, FORM_SCREENS, OPEN_TO_ALL, OUTSIDE_APP, pathForStack, rou
 import { WebHistory, type HistoryHost } from '../navigation/webHistory';
 import { getTask } from '../data/api';
 import { roughPlace } from '../lib/place';
-import { taskLinkTarget } from '../lib/taskLink';
+import { readTaskLink } from '../lib/taskLink';
 
 export type { NavOptions, NavParams, ScreenName } from './navTypes';
 
@@ -44,16 +44,10 @@ const arrival = browser ? { pathname: browser.location.pathname, search: browser
 
 const outside = (s: ScreenName) => OUTSIDE_APP.includes(s);
 
-/** A task's page from its id: read the task, then open it, or "That task is not available" (B148). */
+/** A task's page from its id: read the task, then open it, "That task is not available" (B148), or Try again if the read failed. */
 async function taskEntry(taskId: string): Promise<Entry> {
-  let task: Awaited<ReturnType<typeof getTask>> = null;
-  try {
-    task = await getTask(taskId);
-  } catch {
-    task = null;
-  }
-  const to = taskLinkTarget(task, roughPlace);
-  // taskId keeps the address /task/<id>, also when the task is not available.
+  const to = await readTaskLink(taskId, getTask, roughPlace);
+  // taskId keeps the address /task/<id>, also when the task is not available or did not load.
   return { screen: to.screen, params: { ...to.params, taskId } };
 }
 
@@ -244,6 +238,8 @@ export function NavProvider({
 }
 
 const FocusCtx = createContext(0);
+/** Whether this tab is the one in front (true outside a tab). */
+const ActiveCtx = createContext(true);
 
 /**
  * A kept-alive tab sees its own last params, not whichever screen is on top.
@@ -254,10 +250,13 @@ const FocusCtx = createContext(0);
 export function ScreenScope({
   params,
   focus = 0,
+  active = true,
   children,
 }: {
   params: NavParams;
   focus?: number;
+  /** False while the tab is kept alive out of view: live changes wait until it is in front again (C6). */
+  active?: boolean;
   /** Used by the phone build only (NavProvider.native.tsx); here ScreenHost counts each tab's focus. */
   name?: ScreenName;
   children: React.ReactNode;
@@ -267,7 +266,9 @@ export function ScreenScope({
   const value = useMemo<NavCtx>(() => ({ ...outer, params }), [outer, params]);
   return (
     <Ctx.Provider value={value}>
-      <FocusCtx.Provider value={focus}>{children}</FocusCtx.Provider>
+      <FocusCtx.Provider value={focus}>
+        <ActiveCtx.Provider value={active}>{children}</ActiveCtx.Provider>
+      </FocusCtx.Provider>
     </Ctx.Provider>
   );
 }
@@ -277,9 +278,10 @@ export function ScreenScope({
  * server reports a change for the signed-in person (SyncProvider). Put it in a
  * load effect's dependencies to refresh quietly on return or on a live change.
  * 0 outside a tab. Both parts only ever increase, so the sum changes on any bump.
+ * A tab out of view does not see live changes until it is in front again (C6).
  */
 export function useFocusTick(): number {
-  return useContext(FocusCtx) + useSyncVersion();
+  return useContext(FocusCtx) + useSeenSyncVersion(useContext(ActiveCtx));
 }
 
 export function useNav() {

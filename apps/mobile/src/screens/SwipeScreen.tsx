@@ -111,16 +111,21 @@ export function SwipeScreen() {
       return;
     }
     setProgress(1);
+    // Marked at once, not only after the next render: a second tap in the same moment must not start twice.
+    startedRef.current = true;
     setStarted(true);
-    startTask(title);
     // First worker to reach TASK_STARTED wins; the server decides.
     startTaskOnServer(taskId)
       .then(() => {
+        // Noted as started only once the server agreed: a refused start used to leave the job "started" here, so
+        // tapping it again opened the job screen of a task that never started (sweep 2 Dec).
+        startTask(title);
         celebrate('Task started · contacts revealed');
         // Replace, not push: Back from the job must not land on "Swipe to start" for a job that has started (round 7, W3-8).
         navTimeoutRef.current = setTimeout(() => replace('active', params), 220);
       })
       .catch((e: unknown) => {
+        startedRef.current = false;
         setStarted(false);
         setProgress(0);
         flash(e instanceof Error ? e.message : 'Could not start this task');

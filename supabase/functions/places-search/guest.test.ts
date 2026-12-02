@@ -100,7 +100,7 @@ test("B100 places-search: guests are recognised as the api does and never reach 
 test("B181 places-search: the bare public key goes to the guest path before any auth.getUser call", () => {
   const src = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
   const serve = src.slice(src.indexOf("Deno.serve("));
-  const guestShortcut = serve.search(/if \(jwt && jwt === anonKey\) return await handleGuest\(req, url\);/);
+  const guestShortcut = serve.search(/if \(jwt && jwt === anonKey\) return await handleGuest\(req, url, deadline\);/);
   const getUser = serve.indexOf("auth.getUser()");
   assert.ok(guestShortcut > 0, "the public-key guest shortcut is missing");
   assert.ok(getUser > guestShortcut, "auth.getUser must come after the guest shortcut");

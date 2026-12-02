@@ -65,7 +65,8 @@ export function AgeGate({ children }: { children: React.ReactNode }) {
     return frame(
       <TurnedAway
         onDone={async () => {
-          await signOut().catch(() => {});
+          // A refused account stays signed in nowhere.
+          await signOut({ everywhere: true }).catch(() => {});
           setTurnedAway(false);
           reset('welcome');
         }}

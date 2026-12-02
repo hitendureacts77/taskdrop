@@ -18,13 +18,17 @@ on:
       - 'supabase/migrations/**'
       - 'scripts/two-person-test.mjs'
       - 'scripts/lib/two-person.mjs'
+      - 'scripts/lib/staging-session.mjs'
       - '.github/workflows/two-person.yml'
   schedule:
     - cron: '7 5 * * 1' # Mondays 05:07 UTC
 
+# Shared with e2e.yml. `queue: max` makes each run wait its turn: by default GitHub keeps only one waiting
+# run per group, so a run of this test cancelled the browser tests of the same commit.
 concurrency:
   group: e2e-test-project
   cancel-in-progress: false
+  queue: max
 
 permissions:
   contents: read

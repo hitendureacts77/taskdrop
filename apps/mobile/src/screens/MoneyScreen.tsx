@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text as RNText, ScrollView, RefreshControl, Pressable, Share } from 'react-native';
+import { View, Text as RNText, ScrollView, RefreshControl, Pressable, Share, useWindowDimensions } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Screen, formatINR, cardSurface } from '../components/ui';
 import { AppHeader } from '../components/AppHeader';
@@ -9,8 +9,10 @@ import { CountUp } from '../components/CountUp';
 import { SlideIn } from '../components/SlideIn';
 import { Icon } from '../components/Icon';
 import { LoadFailed, SectionTitle, UnderlineTabs } from '../components/kit';
+import { PaymentProblemLink } from '../components/HelpWithTask';
 import { DataTable } from '../components/DataTable';
 import { FEED_MAX, useLayout } from '../lib/layout';
+import { fitMoneySize } from '../lib/fitMoney';
 import { walletLine } from '../lib/tabLines';
 import { GetPaidSheet } from '../components/GetPaidSheet';
 import { Pressy, tx } from '../components/primitives';
@@ -24,7 +26,7 @@ import { getMoneyLedger, getProfile, listPayouts, type MoneyLedger, type MoneyLe
 import { countMyReferrals } from '../data/extras';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { useFees } from '../lib/useFees';
-import { ledgerIncoming, ledgerLabel, payeeCard, withdrawalLine, type WithdrawalTone } from '../lib/moneyText';
+import { ledgerIncoming, ledgerLabel, ledgerSide, payeeCard, withdrawalLine, type WithdrawalTone } from '../lib/moneyText';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
 import { WeekEarningsChart } from '../components/WeekEarningsChart';
 
@@ -42,11 +44,12 @@ const TX_FIRST = 7;
 /** A fee rate (0.1) as people read it ("10%"), the same way the Pricing page writes it. */
 const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;
 
-function inTab(tab: number, kind: MoneyLedgerRow['kind']): boolean {
+/** `side`: "All" lists the rows of the side the person is in now (Hire or Earn); the other tabs say which they show. */
+function inTab(tab: number, kind: MoneyLedgerRow['kind'], side: 'poster' | 'worker'): boolean {
   if (tab === 1) return kind === 'released' || kind === 'fine_paid';
   if (tab === 2) return kind === 'paid';
   if (tab === 3) return kind === 'refunded';
-  return true;
+  return ledgerSide(kind) === side;
 }
 
 /**
@@ -81,6 +84,8 @@ export function MoneyScreen() {
   // Withdrawals from the old wallet (B9): Plan B has no withdraw, but one asked for before the switch is still
   // paid or given back by the team, and the worker must see which. Only the signed-in person's own rows.
   const [payouts, setPayouts] = useState<Payout[]>([]);
+  const { width: screenW, fontScale } = useWindowDimensions();
+  const [heroW, setHeroW] = useState(0);
   useEffect(() => setTxAll(false), [txTab, worker]);
 
   const load = async () => {
@@ -124,7 +129,6 @@ export function MoneyScreen() {
   const rows = data?.rows ?? [];
   const payee = money?.payee ?? null;
   const card = worker ? payeeCard(payee) : null;
-  const paid = data?.totals.paid_minor ?? 0;
   const sent = data?.totals.released_minor ?? 0;
   const refunded = data?.totals.refunded_minor ?? 0;
   const heldForMe = data?.on_hold_for_me_minor ?? 0;
@@ -137,7 +141,7 @@ export function MoneyScreen() {
       .filter((r) => (r.kind === 'released' || r.kind === 'fine_paid') && new Date(r.created_at).getTime() >= from)
       .reduce((n, r) => n + r.amount_minor, 0);
   }, [rows]);
-  const txRows = rows.filter((r) => inTab(txTab, r.kind));
+  const txRows = rows.filter((r) => inTab(txTab, r.kind, worker ? 'worker' : 'poster'));
   const shownRows = txAll ? txRows : txRows.slice(0, TX_FIRST);
 
   const payeeLine =
@@ -146,7 +150,9 @@ export function MoneyScreen() {
       : card
         ? card.title
         : 'Add your bank or UPI to be hired';
-  const underButtons = worker ? payeeLine : 'Paid per task · held by Razorpay until you approve';
+  // The worker's payee line is said once: on a computer the "Where your money goes" card says it, and while setup
+  // is unfinished the "Get paid" card does. Only then is it left out from under the buttons.
+  const underButtons = !worker ? 'Paid per task · held by Razorpay until you approve' : desktop || card ? null : payeeLine;
   const canEditPayee = !payee || payee.status === 'rejected';
 
   // Desktop: one title, "Wallet", with the sentence under it, in the page header (no second "Money" heading).
@@ -185,12 +191,24 @@ export function MoneyScreen() {
     loaded ? (
       <CountUp
         value={value}
-        format={formatINR}
+        // Whole rupees count up in whole rupees: passing paise made the figure wider than the one it is sized for.
+        format={(n) => formatINR(value % 100 === 0 ? Math.round(n / 100) * 100 : n)}
+        oneLine
         style={tx('800', size, '#FFFFFF', { letterSpacing: size > 36 ? -1.6 : -1, marginTop: 4, fontVariant: ['tabular-nums'] })}
       />
     ) : (
       <RNText style={tx('800', size, '#FFFFFF', { letterSpacing: -1, marginTop: 4 })}>—</RNText>
     );
+  // The big figures are sized to fit their card on one line. The coloured card's inner width is measured once
+  // drawn; before that, on a phone, it is the screen less the page's and the card's 20 px sides.
+  const figureW = heroW || screenW - 80;
+  const sentSize = fitMoneySize(formatINR(sent), figureW, 44, fontScale);
+  // Owner, 2 Dec 2026: never show a poster the total they have paid for tasks (a big running total puts people off).
+  // The poster's card leads with what is held for them right now instead.
+  const heldSize = fitMoneySize(formatINR(myHeld), figureW, 44, fontScale);
+  // Computer: three cards of one width; the two plain ones lose 2 px to their border.
+  const deskSize = (value: number, max: number, border = 0) =>
+    heroW ? fitMoneySize(formatINR(value), heroW - border, max, fontScale) : max;
 
   // ---- The two buttons under the card: the old Add money / Withdraw look, with today's actions ----
   const primary = worker
@@ -243,37 +261,31 @@ export function MoneyScreen() {
   // ---- Phone: the big card ----
   const hero = (
     <HeroCard radius={24} padding={20}>
-      {worker ? (
-        <>
-          <RNText style={heroLabel}>Sent to your bank or UPI</RNText>
-          {heroNum(sent, 44)}
-          <RNText style={heroNote}>Held for you in ongoing tasks {formatINR(heldForMe)}</RNText>
-          {monthEarned > 0 ? (
-            <RNText style={tx('700', 12, '#FFFFFF', { marginTop: 4 })}>+{formatINR(monthEarned)} earned this month</RNText>
-          ) : null}
-        </>
-      ) : (
-        <>
-          <View style={{ flexDirection: 'row', gap: 16 }}>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <RNText style={heroLabel}>Paid for tasks</RNText>
-              {heroNum(paid, 30)}
-            </View>
-            <View style={{ width: 1, backgroundColor: 'rgba(255,255,255,0.3)' }} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <RNText style={heroLabel}>Held safely</RNText>
-              {heroNum(myHeld, 30)}
-            </View>
-          </View>
-          {refunded > 0 || heldForMe > 0 ? (
-            <RNText style={tx('500', 12, 'rgba(255,255,255,0.85)', { marginTop: 10, lineHeight: 18 })}>
-              {refunded > 0 ? `Refunded to you ${formatINR(refunded)}` : ''}
-              {refunded > 0 && heldForMe > 0 ? '\n' : ''}
-              {heldForMe > 0 ? `Coming to you from work you are doing ${formatINR(heldForMe)}` : ''}
-            </RNText>
-          ) : null}
-        </>
-      )}
+      <View onLayout={(e) => setHeroW(e.nativeEvent.layout.width)}>
+        {worker ? (
+          <>
+            <RNText style={heroLabel}>Sent to your bank or UPI</RNText>
+            {heroNum(sent, sentSize)}
+            <RNText style={heroNote}>Held for you in ongoing tasks {formatINR(heldForMe)}</RNText>
+            {monthEarned > 0 ? (
+              <RNText style={tx('700', 12, '#FFFFFF', { marginTop: 4 })}>+{formatINR(monthEarned)} earned this month</RNText>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <RNText style={heroLabel}>Held safely</RNText>
+            {heroNum(myHeld, heldSize)}
+            <RNText style={heroNote}>Razorpay holds it until you approve the work.</RNText>
+            {refunded > 0 || heldForMe > 0 ? (
+              <RNText style={tx('500', 12, 'rgba(255,255,255,0.85)', { marginTop: 10, lineHeight: 18 })}>
+                {refunded > 0 ? `Refunded to you ${formatINR(refunded)}` : ''}
+                {refunded > 0 && heldForMe > 0 ? '\n' : ''}
+                {heldForMe > 0 ? `Coming to you from work you are doing ${formatINR(heldForMe)}` : ''}
+              </RNText>
+            ) : null}
+          </>
+        )}
+      </View>
     </HeroCard>
   );
 
@@ -390,7 +402,12 @@ export function MoneyScreen() {
       {formatINR(r.amount_minor)}
     </RNText>
   );
-  const openRow = (r: MoneyLedgerRow) => (r.task_id ? () => go('taskManage', { taskId: r.task_id }) : undefined);
+  // A worker's row opens their job, not the poster's page for a task they do not own.
+  const openRow = (r: MoneyLedgerRow) => {
+    const taskId = r.task_id;
+    if (!taskId) return undefined;
+    return ledgerSide(r.kind) === 'worker' ? () => go('active', { taskId }) : () => go('taskManage', { taskId });
+  };
 
   const phoneTransactions = (
     <>
@@ -492,20 +509,27 @@ export function MoneyScreen() {
   const dLabel = tx('700', 13, t.colors.muted);
   const dNote = tx('500', 12, t.colors.muted, { marginTop: 8, lineHeight: 18 });
   const dBox = { flex: 1, minWidth: 0, ...cardSurface(t, 18), padding: 20 } as const;
+  const dNum = (value: number) => (
+    <RNText style={[dFigure, { fontSize: deskSize(value, 30, 2) }]} numberOfLines={1}>
+      {loaded ? formatINR(value) : '—'}
+    </RNText>
+  );
   const dCards = (
     <View nativeID="walletCards" style={{ flexDirection: 'row', gap: 16, alignItems: 'stretch' }}>
       {worker ? (
         <>
           <HeroCard radius={18} padding={20} style={{ flex: 1, minWidth: 0 }}>
-            <RNText style={heroLabel}>Sent to your bank or UPI</RNText>
-            {heroNum(sent, 40)}
-            {monthEarned > 0 ? (
-              <RNText style={tx('700', 12, '#FFFFFF', { marginTop: 8 })}>+{formatINR(monthEarned)} earned this month</RNText>
-            ) : null}
+            <View onLayout={(e) => setHeroW(e.nativeEvent.layout.width)}>
+              <RNText style={heroLabel}>Sent to your bank or UPI</RNText>
+              {heroNum(sent, deskSize(sent, 40))}
+              {monthEarned > 0 ? (
+                <RNText style={tx('700', 12, '#FFFFFF', { marginTop: 8 })}>+{formatINR(monthEarned)} earned this month</RNText>
+              ) : null}
+            </View>
           </HeroCard>
           <View style={dBox}>
             <RNText style={dLabel}>Held for you in ongoing tasks</RNText>
-            <RNText style={dFigure}>{loaded ? formatINR(heldForMe) : '—'}</RNText>
+            {dNum(heldForMe)}
           </View>
           <View style={dBox}>
             <RNText style={dLabel}>Where your money goes</RNText>
@@ -524,17 +548,15 @@ export function MoneyScreen() {
       ) : (
         <>
           <HeroCard radius={18} padding={20} style={{ flex: 1, minWidth: 0 }}>
-            <RNText style={heroLabel}>Paid for tasks</RNText>
-            {heroNum(paid, 40)}
+            <View onLayout={(e) => setHeroW(e.nativeEvent.layout.width)}>
+              <RNText style={heroLabel}>Held safely</RNText>
+              {heroNum(myHeld, deskSize(myHeld, 40))}
+              <RNText style={heroNote}>Razorpay holds it until you approve the work.</RNText>
+            </View>
           </HeroCard>
           <View style={dBox}>
-            <RNText style={dLabel}>Held safely</RNText>
-            <RNText style={dFigure}>{loaded ? formatINR(myHeld) : '—'}</RNText>
-            <RNText style={dNote}>Razorpay holds it until you approve the work.</RNText>
-          </View>
-          <View style={dBox}>
             <RNText style={dLabel}>Refunded to you</RNText>
-            <RNText style={dFigure}>{loaded ? formatINR(refunded) : '—'}</RNText>
+            {dNum(refunded)}
             {heldForMe > 0 ? (
               <RNText style={dNote}>Coming to you from work you are doing {formatINR(heldForMe)}</RNText>
             ) : null}
@@ -627,7 +649,7 @@ export function MoneyScreen() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 20 }}>
         {buttonPrimary(false)}
         {buttonSecondary(false)}
-        <RNText style={tx('400', 12, t.colors.muted, { flex: 1, lineHeight: 17 })}>{underButtons}</RNText>
+        {underButtons ? <RNText style={tx('400', 12, t.colors.muted, { flex: 1, lineHeight: 17 })}>{underButtons}</RNText> : null}
       </View>
       <View style={{ flexDirection: 'row', gap: 24, alignItems: 'flex-start', marginTop: 28 }}>
         {dTabList}
@@ -685,7 +707,7 @@ export function MoneyScreen() {
               {buttonPrimary(true)}
               {buttonSecondary(true)}
             </View>
-            <RNText style={tx('400', 12, t.colors.muted, { marginTop: 10, lineHeight: 17 })}>{underButtons}</RNText>
+            {underButtons ? <RNText style={tx('400', 12, t.colors.muted, { marginTop: 10, lineHeight: 17 })}>{underButtons}</RNText> : null}
             {payeeBox}
             {chart}
             {heldNote}
@@ -695,6 +717,7 @@ export function MoneyScreen() {
             {referral}
           </>
         )}
+        <PaymentProblemLink />
       </ScrollView>
 
       <GetPaidSheet visible={getPaid} onClose={() => setGetPaid(false)} onDone={() => void refreshMode()} />

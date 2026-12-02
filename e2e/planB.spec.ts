@@ -179,7 +179,9 @@ test("a. the worker adds Get paid details on the Money screen", async () => {
     await expect(page.getByText("You are set up to get paid")).toBeVisible();
     await page.getByRole("button", { name: "Done" }).click();
   }
-  await expect(page.getByText(/Get paid is set up/)).toBeVisible();
+  // On a computer the line is said once, in the "Where your money goes" card.
+  await expect(page.locator("#walletCards").getByText(/Get paid is set up/)).toBeVisible();
+  await expect(page.getByText(/Get paid is set up/).filter({ visible: true })).toHaveCount(1);
   expect(must(await worker<Mode>("getMoneyMode"), "getMoneyMode").payee?.status).toBe("active");
 });
 
@@ -219,11 +221,16 @@ test("b+c. hire, pay on the Plan B sheet, held, start, proof, done, approve, rel
 
   await page.getByText("Home", { exact: true }).first().click();
   await page.getByText("My Tasks", { exact: true }).first().click();
+  // A hired task is listed under "In progress"; the list opens on "Open", where only a stale copy still shows it.
+  await page.getByText("In progress", { exact: true }).filter({ visible: true }).first().click();
   await page.getByText(job.title, { exact: true }).filter({ visible: true }).first().click();
-  // The row's button can still say "Track the work" when the list was loaded before the work was done
-  // (the list is kept from the first visit); both lead to a release button.
-  await page.getByText(/^(Review the work and release|Track the work)$/).filter({ visible: true }).first().click();
-  await page.getByText(/^(Confirm and release payment|Approve and release payment)$/).filter({ visible: true }).first().click();
+  // On a computer the row opens the review itself. Where a row button comes first, it can still say "Track the
+  // work" (the list is kept from the first visit); every way leads to a release button.
+  const release = page.getByText(/^(Confirm and release payment|Approve and release payment)$/).filter({ visible: true }).first();
+  const rowButton = page.getByText(/^(Review the work and release|Track the work)$/).filter({ visible: true }).first();
+  await expect(release.or(rowButton).first()).toBeVisible();
+  if (await rowButton.isVisible()) await rowButton.click();
+  await release.click();
   await page.getByText("Yes, release payment").filter({ visible: true }).first().click({ timeout: 5_000 }).catch(() => undefined);
 
   // The app runs the release itself right after the tap: no settle from the test here.
@@ -279,4 +286,34 @@ test("f. a dispute keeps the money held; approving over it is refused", async ()
   const detail = must(await poster<{ task: { status: string } }>("getTaskDetail", { taskId: job.taskId }), "getTaskDetail");
   expect(detail.task.status).toBe("DISPUTED");
   // Only an admin resolves it (admin_resolve_dispute): there is no seed admin, so that half is not covered here.
+});
+
+// Poster flow sweep (2 Dec 2026, migration 290): who hears what, through the real api.
+type Note = { kind: string; task_id: string | null; title: string; body: string | null };
+const notesFor = async (who: Call, taskId: string) =>
+  must(await who<Note[]>("listNotifications", { limit: 200 }), "listNotifications").filter((n) => n.task_id === taskId);
+
+test("g. paying tells the worker once and gives the poster a receipt; a price change reaches the poster", async () => {
+  const job = await offeredJob("planb notices");
+  // The worker changes the price before the hire: the poster hears the new price.
+  must(await worker("updateBid", { bidId: job.bidId, priceMinor: PRICE + 1_000, timeLimitMinutes: 60, message: "I can do this today." }), "updateBid");
+  await expect.poll(async () => (await notesFor(poster, job.taskId)).some((n) => n.kind === "quote" && /changed their offer/.test(n.title)), { timeout: 15_000 }).toBe(true);
+
+  must(await poster("lockBid", { bidId: job.bidId, expectedPriceMinor: PRICE + 1_000 }), "lockBid");
+  await payHold(job.taskId);
+  const workerNotes = await notesFor(worker, job.taskId);
+  expect(workerNotes.filter((n) => n.kind === "funded" || n.kind === "task_funded")).toHaveLength(1);
+  expect(workerNotes.find((n) => n.kind === "funded")?.body ?? "").not.toMatch(/your payment/);
+  expect((await notesFor(poster, job.taskId)).some((n) => n.kind === "payment_held")).toBe(true);
+});
+
+test("h. a worker leaving an unpaid hire still tells the poster; the hold ends unpaid", async () => {
+  const job = await offeredJob("planb leave unpaid");
+  must(await poster("lockBid", { bidId: job.bidId }), "lockBid");
+  must(await worker("cancelTask", { taskId: job.taskId, reason: "End-to-end test: stepping off before payment." }), "cancelTask");
+  expect((await hold(poster, job.taskId))?.status).toBe("expired");
+  expect((await notesFor(poster, job.taskId)).some((n) => n.kind === "reopened")).toBe(true);
+  // Paying for the ended hire is refused, so nothing can be charged for it.
+  const out = await money(posterToken, { action: "checkout", taskId: job.taskId, returnUrl: `${SUPABASE_URL}/` });
+  expect(out.error).toBeTruthy();
 });

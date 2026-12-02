@@ -13,6 +13,7 @@ import {
   getProfile,
   listMyTasks,
   listOpenTasks,
+  listWithPosters,
   myStats,
   updateProfile,
   type MyStats,
@@ -63,7 +64,7 @@ import { readNearJobs } from '../lib/nearReads';
 import { setJobFilters, useJobFilters } from '../lib/jobFiltersStore';
 import { jobsSummary, matchesJob } from '../lib/mapFilters';
 import { NEAR_PEOPLE_KM, useNearPeople } from '../lib/useNearPeople';
-import { helpersLiveText, peopleCounts } from '../lib/presence';
+import { helpersLiveText, peopleCounts, shortLiveText } from '../lib/presence';
 import { useMyArea } from '../lib/useMyArea';
 import { guestAreaFromPicked } from '../lib/guestArea';
 import { readGuestArea, saveGuestArea } from '../lib/guestAreaStore';
@@ -140,7 +141,8 @@ const DONE = ['COMPLETED', 'AUTO_COMPLETED', 'CANCELLED'];
 function PostTop({ footer }: { footer?: React.ReactNode }) {
   const t = useTheme();
   // The wide composer gets its picture beside it (W2).
-  const { desktop, contentWidth } = useLayout();
+  const { desktop, tablet, nativeWide, contentWidth } = useLayout();
+  const phoneWidth = !desktop && !tablet && !nativeWide;
   const wideHero = desktop;
   // D9: the hero is a 7/5 row (composer, art); the picture grows a little once the column is wide.
   const artSize = contentWidth('feed') >= 1100 ? 260 : 220;
@@ -250,7 +252,11 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
   const openComposer = () => go('aiPost');
   const postLike = (prompt: string) => go('aiPost', { prompt });
   const busyPick = (c: TrendingCategory) => go('aiPost', { prompt: `I need help with ${c.category.toLowerCase()}: ` });
-  const pill = <LivePill text={helpersLiveText(people.list, people.now) ?? livePillText(shownPulse ? { ...shownPulse, activeNow: 0 } : null)} onPress={() => setLiveOpen(true)} />;
+  const liveText = helpersLiveText(people.list, people.now) ?? livePillText(shownPulse ? { ...shownPulse, activeNow: 0 } : null);
+  // On a phone the short words keep the pill on the location row (J4); a screen reader still hears the full line.
+  const pill = (
+    <LivePill text={phoneWidth ? shortLiveText(liveText) : liveText} label={`${liveText}. Opens what is live near you`} onPress={() => setLiveOpen(true)} />
+  );
 
   const areaBar = (inHeader: boolean) => (
     <AreaBar
@@ -321,7 +327,6 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
               <Icon name="chevronRight" size={15} color={t.colors.onBtn} strokeWidth={2.4} />
             </View>
           </Pressable>
-          {/* Pick a day first (A6): the composer opens with that day already chosen. */}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 12 }}>
             {/* The Emergency control (docs/design/now-button): a small red pill, first in the row. Opens the Emergency sheet. */}
             <Pressable
@@ -343,27 +348,9 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
                 transform: [{ scale: pressed ? 0.96 : 1 }],
               })}
             >
-              <Icon name="bolt" size={13} color={t.colors.onNow} />
+              <Icon name="siren" size={14} color={t.colors.onNow} />
               <RNText style={tx('800', 12.5, t.colors.onNow)}>Emergency</RNText>
             </Pressable>
-            {DAY_CHIPS.map((d) => (
-              <Pressable
-                key={d.key}
-                onPress={() => go('aiPost', { when: d.key })}
-                accessibilityRole="button"
-                accessibilityLabel={`New task for ${d.label.toLowerCase()}`}
-                style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
-                  height: 32,
-                  borderRadius: 999,
-                  justifyContent: 'center',
-                  backgroundColor: hovered ? onHero.chipHover : onHero.chip,
-                  paddingHorizontal: 10,
-                  transform: [{ scale: pressed ? 0.96 : 1 }],
-                })}
-              >
-                <RNText style={tx('700', 12.5, onHero.text)}>{d.label}</RNText>
-              </Pressable>
-            ))}
           </View>
           {/* Decision 3: "Why hiring here is safer" is one line; the same words open in a sheet. */}
           <TrustLine worker={false} onPress={() => setSafeOpen(true)} />
@@ -740,8 +727,8 @@ function EarnTop() {
 
   const load = useCallback(async () => {
     if (!userId && !guest) return;
-    // Remote work does not depend on the profile, so it is asked for beside it.
-    const remoteAsked = remoteTasks(8).catch((): Task[] => []);
+    // Remote work does not depend on the profile, so it is asked for beside it, posters attached (J2).
+    const remoteAsked = listWithPosters('remoteTasks', { limit: 8 }, () => remoteTasks(8)).catch((): Task[] => []);
     // A guest has no stats or profile of their own; their saves sit on the phone.
     const [s, p, ids] = userId
       ? await Promise.all([
@@ -772,10 +759,8 @@ function EarnTop() {
     setPlaceKnown(true);
     // The skills and urgent lists depend on the area, so they are read below, once the area is known.
     setListTick((n) => n + 1);
-    const rem = await remoteAsked;
-    // A task no longer visible drops out.
-    const withPosters = new Map((await attachPosters(rem)).map((x) => [x.id, x]));
-    setRemote(rem.flatMap((x) => withPosters.get(x.id) ?? []));
+    // Posters came in the same answer; a task no longer visible has dropped out.
+    setRemote((await remoteAsked) as TaskWithPoster[]);
   }, [userId, guest]);
 
   useHomeLoad(load);
@@ -793,19 +778,26 @@ function EarnTop() {
     // No area yet (B156 / W2-20): only remote jobs, so more are asked for and the in-person ones dropped.
     // A guest with no area sees the newest open jobs from the city (the guest read of D15), in person or remote.
     const guestOpen = guest && !reach;
+    // Each list comes with its posters in the same answer, and the two travel together (J2); a task no longer
+    // visible drops out. A guest's newest open jobs keep the old two reads.
+    const recLimit = reach ? 8 : 30;
+    const urgLimit = reach ? 6 : 30;
     void Promise.all([
-      guestOpen ? listOpenTasks(8, 'request').catch((): Task[] => []) : recommendedTasks(mySkills, reach ? 8 : 30, reach).catch((): Task[] => []),
-      urgentTasks(reach ? 6 : 30, reach).catch((): Task[] => []),
+      guestOpen
+        ? listOpenTasks(8, 'request').then((rows) => attachPosters(rows)).catch((): TaskWithPoster[] => [])
+        : listWithPosters('recommendedTasks', reach ? { skills: mySkills, limit: recLimit, near: reach } : { skills: mySkills, limit: recLimit }, () =>
+            recommendedTasks(mySkills, recLimit, reach),
+          ).catch((): TaskWithPoster[] => []),
+      listWithPosters('urgentTasks', reach ? { limit: urgLimit, near: reach } : { limit: urgLimit }, () => urgentTasks(urgLimit, reach)).catch(
+        (): TaskWithPoster[] => [],
+      ),
     ])
-      .then(async ([r0, urg0]) => {
+      .then(([r0, urg0]) => {
         const r = guestOpen ? r0 : inReachWithoutArea(r0, reach !== null, 8);
         const urg = inReachWithoutArea(urg0, reach !== null, 6);
-        // One poster lookup for both lists, each keeping its own order (a task no longer visible drops out).
-        const withPosters = new Map((await attachPosters([...r, ...urg])).map((x) => [x.id, x]));
-        const posted = (list: Task[]) => list.flatMap((x) => withPosters.get(x.id) ?? []);
         if (!alive) return;
-        setRecs(posted(r));
-        setUrgent(posted(urg));
+        setRecs(r);
+        setUrgent(urg);
       })
       .catch(() => {
         if (!alive) return;
@@ -1334,13 +1326,6 @@ function HowButton({ onPress, size = 32 }: { onPress: () => void; size?: number 
   );
 }
 
-/** The day chips under the ask box; the keys are the composer's own When choices ("Right now" stays in the composer). */
-const DAY_CHIPS: { key: string; label: string }[] = [
-  { key: 'today', label: 'Today' },
-  { key: '2days', label: 'In 2 days' },
-  { key: 'week', label: 'This week' },
-];
-
 /**
  * "Only on TaskDrop" (plan D22, H1): what other apps do not do, as big icons. Every one of them already exists.
  * Colours (THEME_AUDIT 34, task 1.19): the mode's own fills with their paired ink, so the icons read in light and
@@ -1368,7 +1353,7 @@ function OnlyOnTaskDrop({
     { icon: 'calendarCheck', title: 'Plan a\nbig day', bg: t.colors.btn, ink: t.colors.onBtn, onPress: onBigDay },
     { icon: 'users', title: 'Many\nhands', bg: t.colors.hero, ink: onHero.text, onPress: () => onPrompt('I need a few people together to ') },
     { icon: 'chat', title: 'Get\nopinions', bg: t.colors.signalFill, ink: onHero.text, onPress: () => onPrompt(opinions?.prompt ?? 'Ask people which they prefer: ') },
-    { icon: 'tag', title: 'Price\ncheck', bg: t.colors.accent, ink: t.colors.onAccent, onPress: () => onPrompt(prices?.prompt ?? 'Find 3 shops near me that sell ') },
+    { icon: 'tag', title: 'Price\ncheck', bg: t.colors.btn, ink: t.colors.onBtn, onPress: () => onPrompt(prices?.prompt ?? 'Find 3 shops near me that sell ') },
   ];
   return (
     <View testID="home-only-on-taskdrop" style={[cardSurface(t, 20), { marginTop: 28, padding: 16 }]}>

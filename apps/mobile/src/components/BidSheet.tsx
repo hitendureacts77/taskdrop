@@ -19,6 +19,7 @@ import { Icon } from './Icon';
 import { SafetyCardSheet } from './SafetyCardSheet';
 import { markSafetyCardSeen, needsSafetyCard } from '../lib/safetyCard';
 import { tx } from './primitives';
+import { unitLine } from '../lib/priceUnit';
 import { OFFER_COPY, isDuplicateOfferError } from '../lib/offerState';
 import { noteMyOffer } from '../lib/useMyOffers';
 import { wholeDigits, wholeText } from '../lib/rupeeInput';
@@ -91,6 +92,7 @@ export function BidSheet({
   const [blocked, setBlocked] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
+  const sendingRef = useRef(false);
   // "Staying safe on a job", once before a person's first offer on an in-person job (plan 4.9).
   const [safetyOpen, setSafetyOpen] = useState(false);
 
@@ -189,7 +191,7 @@ export function BidSheet({
     if (!userId) return flash('Sign in to send an offer');
     if (!price.trim()) return flash('Enter your price');
     if (pitch.trim().length < 10) return flash('Tell the customer a little about why you');
-    const timed = timingFields(timing, noDate ? null : task.due_at, Date.now());
+    const timed = timingFields(timing, noDate ? null : task.due_at, Date.now(), existing?.proposed_due_at);
     if ('error' in timed) return flash(timed.error);
     // A job with a place is in person; one without is remote.
     if (!existing && task.loc_lat !== null && !safetySeen) {
@@ -205,6 +207,10 @@ export function BidSheet({
         return;
       }
     }
+    // A ref, not only `busy`: a second tap before the next render sent a second offer, which came back as
+    // "already sent" over the success message (sweep 2 Dec).
+    if (sendingRef.current) return;
+    sendingRef.current = true;
     setBusy(true);
     try {
       // A dated task keeps the optional hours estimate; a no-date task says hours through the picker.
@@ -248,6 +254,7 @@ export function BidSheet({
       }
       flash(e instanceof Error ? e.message : 'Could not send your offer');
     } finally {
+      sendingRef.current = false;
       setBusy(false);
     }
   };
@@ -276,6 +283,7 @@ export function BidSheet({
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <RNText style={tx('600', 13, t.colors.muted)}>Customer’s budget</RNText>
               <RNText style={tx('800', 14, t.colors.accentDeep)}>{rupees(budget)}</RNText>
+              {unitLine(task) ? <RNText style={tx('600', 12, t.colors.muted, { fontVariant: ['tabular-nums'] })}>{`(${unitLine(task)})`}</RNText> : null}
               {existing ? (
                 <RNText style={tx('600', 12, t.colors.purpleDeep, { marginLeft: 'auto' })}>
                   Sent · {rupees(existing.price_minor / 100)}
