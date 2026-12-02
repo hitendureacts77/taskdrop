@@ -224,7 +224,7 @@ function PublicProfileBody() {
               <RNText style={tx('800', 19, '#FFFFFF')} numberOfLines={1}>{p.display_name}</RNText>
               {p.username ? <RNText style={tx('500', 13, 'rgba(255,255,255,0.75)', { marginTop: 2 })}>@{p.username}</RNText> : null}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                {/* Decided by the server (migration 269): bank or UPI checked by the payment company. Everyone sees it. */}
+                {/* Decided by the server (migration 296): bank or UPI checked by the payment company. Everyone sees it. */}
                 {stats?.verified ? <Badge label="Verified" /> : null}
                 {asWorker ? <Badge label={`Lvl ${level.index} · ${level.name}`} tone="gold" /> : null}
               </View>

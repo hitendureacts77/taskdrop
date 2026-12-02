@@ -332,7 +332,7 @@ export type Earner = {
 
 export const topEarners = (kind: EarnerKind, limit = 10) => actPublic<Earner[]>('topEarners', { kind, limit });
 
-/** `verified`: an active payout account, so the payment company checked their bank or UPI (migration 269). */
+/** `verified`: an active payout account, so the payment company checked their bank or UPI (migration 296). */
 export type PublicStats = { jobsDone: number; tasksPosted: number; tasksCompletedAsPoster: number; verified?: boolean };
 export const publicProfileStats = (userId: string) => act<PublicStats>('publicProfileStats', { userId });
 

@@ -40,7 +40,7 @@ The one place that shows how far the whole-app review has got: what was analysed
 
 **Built, pull request open, not merged (no boxes ticked):**
 
-- PR 693, I8 (Verified badge for everyone): waiting for your choice of what "Verified" means (an active payout account, "5+ jobs done", or either).
+- PR 693, I8 (Verified badge for everyone): merged 2 Dec (migration 296). Verified = an active payout account.
 - PR 695, G1 (one read rule for tasks): waiting for your OK. It replaces three database read rules with one, which drops rules, against "migrations only add" (AGENTS.md rule 2). It has an undo file.
 - PR 688, speed: tested on your Android phone on 1 Dec, 7 cold starts each. Without the change the Home shell showed in 1251 ms and the content in 2549 ms (medians); with it 1244 ms and 2530 ms, so there is no measurable cold start difference. No crash. **2 Dec, main screens opened on your phone** (staging app, speed stack of PRs 688, 718 and 720 on top of `redesigned-2.0` at 8c7ef57d): Home, Find work map and list, offer sheet and a task page all open, no crash. Home layout shows about 2 s after a cold start and real content about 3 s; scrolling the Find work list: 273 frames, 1.5% janky, 90th percentile 20 ms. Merged 2 Dec (PR 688), after it was brought up to date with main.
 - PR 718, J2 with C8 and C6 (Home in one call), built on PR 688 and merged 2 Dec (PR 718) after PR 688. New `homeFeed` and `listWithPosters` operations; Hire Home cold start goes from 7 server requests to 2 batches, Earn Home from 10 to 2 batches plus 2 small label reads; the other tabs no longer reload on every update, only the screen in front. No migration. The `api` function with these operations was deployed to staging to count calls; the next staging deploy without this PR removes them again, and the app falls back to the old reads. **Checked in Chrome on a local build of PRs 688 + 720 + 718 (1 Dec):** Hire Home cold start 2 batches done by 2.2 s, then the two bookkeeping calls after drawing (staging today: 7 requests in 4 rounds); Earn Home 2 batches, 2 label reads and the two bookkeeping calls; one live update cost 4 requests and no `getNotification`, against 8 on the staging build. Not tried on a phone.
@@ -118,7 +118,7 @@ Tick a box when the line is merged, and add `· Done <date> (PR n)`. Mark a line
 - [x] I4: Play text still says "withdraw" · Done 30 Nov (PR 682)
 - [x] A1: Wallet and Promotions open the old posting form with made-up stats · Done 30 Nov (PR 682, 684)
 - [x] J5: Wallet shows two different "held safely" amounts · Done 30 Nov (PR 682)
-- [ ] I8: Verified badge shows only on your own profile
+- [x] I8: Verified badge shows only on your own profile (PR 693, migration 296, 2 Dec)
 
 ### Line 3: wrong or missing messages (about one day) · Approved 30 Nov
 

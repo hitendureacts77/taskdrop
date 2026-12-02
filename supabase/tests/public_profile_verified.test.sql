@@ -1,4 +1,4 @@
--- The Verified badge other people see (migration 269).
+-- The Verified badge other people see (migration 296).
 --
 -- What is asserted, read by a different signed-in person:
 --   1. An active payout account makes `verified` true.
@@ -53,7 +53,7 @@ begin
     format('public_profile_stats must expose exactly four keys: %s', v_out);
 
   insert into public.payout_accounts (user_id, provider, provider_account_id, status, method, method_hint, status_note)
-  values (v_helper, 'simulated', 'acc_test_269', 'pending', 'upi', 'ab***@ok', 'kyc pending');
+  values (v_helper, 'simulated', 'acc_test_296', 'pending', 'upi', 'ab***@ok', 'kyc pending');
 
   foreach v_status in array array['pending', 'rejected', 'suspended'] loop
     update public.payout_accounts set status = v_status where user_id = v_helper;
@@ -68,7 +68,7 @@ begin
   v_out := public.public_profile_stats(v_helper);
   perform set_config('role', 'postgres', true);
   assert (v_out ->> 'verified')::boolean = true, format('active account must be verified: %s', v_out);
-  assert v_out::text not like '%acc_test_269%' and v_out::text not like '%ab***%' and v_out::text not ilike '%upi%'
+  assert v_out::text not like '%acc_test_296%' and v_out::text not like '%ab***%' and v_out::text not ilike '%upi%'
      and v_out::text not like '%kyc%', format('payout details leaked: %s', v_out);
 
   -- Deleted account.

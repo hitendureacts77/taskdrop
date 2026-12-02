@@ -1,4 +1,4 @@
--- 269: other people see the Verified badge (full app review I8).
+-- 296: other people see the Verified badge (full app review I8).
 --
 -- The badge on a profile showed only to its owner, and meant "signed in by phone or
 -- email", which is true for everybody. It now means something a visitor can trust,
