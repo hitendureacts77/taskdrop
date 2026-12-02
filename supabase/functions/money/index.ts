@@ -7,7 +7,7 @@ import { safeReturnUrl } from "../_shared/returnUrl.ts";
 import { STANDING_REFUSAL, mustRefuse, standingOf } from "../_shared/standing.ts";
 import { guarded, captureSecurityEvent, captureServerError, logServer } from "../_shared/monitoring.ts";
 import { PLATFORM_HEADER, VERSION_HEADER } from "../_shared/controls.ts";
-import { type Environment, makeProvider, type MoneyProvider, readPayee, runMoves, UnknownOutcome } from "../_shared/money/index.ts";
+import { type Environment, makeProvider, type MoneyProvider, readPayee, runCapture, runMoves, UnknownOutcome } from "../_shared/money/index.ts";
 
 /**
  * Plan B money for signed-in people (task 2.21, migration 195). Pay per task: Razorpay Route holds each
@@ -20,6 +20,9 @@ import { type Environment, makeProvider, type MoneyProvider, readPayee, runMoves
  *   payout-setup   a worker's "Get paid": name, PAN and UPI or bank go straight to Razorpay, never stored
  *   payout-status  re-read a pending payee account
  *   settle         run a task's waiting release or refund now, so people see it happen (Inngest retries)
+ *   fund-checkout  (284) the poster's payment for an invite round: authorised now, collected on accept
+ *   fund-sync      (284) ask whether that payment was authorised; simulate: true on staging is the test payment
+ *   capture        (284) right after an accept: collect the payment and hold the winner's share now
  *
  * Postgres decides every amount and state; this function only carries out outside calls. The money stop
  * (admin) is enforced in the database: checkout is refused and releases are not claimed while it is on.
@@ -214,6 +217,100 @@ Deno.serve(guarded("money", async (req: Request) => {
       chargedMinor: ctx.chargedMinor, workerShareMinor: Number(t.worker_share_minor),
       simulated: provider.name === "simulated", checkout: page,
     });
+  }
+
+  // ---- invite rounds (284) ------------------------------------------------------------------
+  if (body.action === "fund-checkout") {
+    if (cfg.flow !== "plan_b") return json({ error: "This task is paid from the wallet.", code: "WALLET_FLOW" }, 409);
+    const { data: terms, error: termsErr } = await admin.rpc("plan_b_fund_terms", { p_task_id: taskId, p_user: userId });
+    if (termsErr) return json({ error: plain(termsErr.message) }, 409);
+    const t = terms as Record<string, unknown>;
+    if (t.status !== "awaiting_payment") return json({ ok: true, status: t.status });
+
+    const provider = await providerFor(admin, String(t.provider), environment);
+    if (provider instanceof Response) return provider;
+    const returnUrl = safeReturnUrl(body.returnUrl, Deno.env.get("ALLOWED_ORIGINS"));
+    const ctx = { chargedMinor: Number(t.amount_minor), title: String(t.task_title ?? "TaskDrop task"), returnUrl, tag: "fund_order" as const };
+    let orderId = typeof t.provider_order_id === "string" ? t.provider_order_id : null;
+    let ref = typeof t.checkout_url === "string" ? t.checkout_url : null;
+    if (!orderId || !ref) {
+      try {
+        const made = await provider.startFunding({
+          fundId: String(t.fund_id), taskId, title: ctx.title, amountMinor: ctx.chargedMinor,
+          acceptMinutes: Number(t.accept_minutes), posterId: userId, returnUrl,
+        });
+        const { data: kept, error: keepErr } = await admin.rpc("plan_b_set_fund_order", {
+          p_fund_id: String(t.fund_id), p_order_id: made.orderId, p_checkout_url: made.ref,
+        });
+        if (keepErr) throw new Error(keepErr.message);
+        const k = kept as { order_id?: string; checkout_url?: string; status?: string };
+        if (k.status !== "awaiting_payment" || !k.order_id) return json({ error: "These invites are no longer waiting for payment." }, 409);
+        orderId = k.order_id;
+        ref = k.checkout_url ?? made.ref;
+      } catch (e) {
+        await logServer("error", "money", "could not start the invite payment", { task_id: taskId, provider: provider.name, error: e instanceof Error ? e.message : String(e) });
+        await captureServerError(e, { fn: "money", step: "fund-checkout" });
+        return json({ error: "The payment company did not open the payment. Nothing was charged. Please try again." }, 502);
+      }
+    }
+    return json({
+      ok: true, status: "awaiting_payment", fundId: t.fund_id, provider: provider.name,
+      chargedMinor: ctx.chargedMinor, simulated: provider.name === "simulated",
+      checkout: provider.checkoutPage(ref!, { ...ctx, orderId: orderId! }),
+    });
+  }
+
+  if (body.action === "fund-sync" || body.action === "capture") {
+    const { data: fund } = await admin.from("task_funds")
+      .select("id, status, provider, poster_id, winner_id, provider_order_id, amount_minor")
+      .eq("task_id", taskId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (!fund || (fund.poster_id !== userId && fund.winner_id !== userId)) return json({ error: "No invites found for this task" }, 404);
+    const provider = await providerFor(admin, fund.provider, environment);
+    if (provider instanceof Response) return body.action === "capture" ? json({ ok: true, status: fund.status, later: true }) : provider;
+
+    if (body.action === "capture") {
+      if (fund.status !== "capture_asked") return json({ ok: true, status: fund.status });
+      try {
+        const o = await runCapture(admin, provider, fund.id);
+        await logServer("info", "money", "capture ran", { task_id: taskId, done: o.done });
+        if (o.done === "held" && o.note) {
+          await captureServerError(new Error("invite extra refund refused"), { fn: "money", step: "capture_extra" });
+        }
+      } catch (e) {
+        // The hourly money-moves run retries; the person needs no error here.
+        await captureServerError(e, { fn: "money", step: "capture" });
+      }
+      const { data: after } = await admin.from("task_funds").select("status").eq("id", fund.id).maybeSingle();
+      return json({ ok: true, status: after?.status ?? fund.status });
+    }
+
+    if (fund.poster_id !== userId) return json({ error: "Only the poster pays for a task" }, 403);
+    if (fund.status !== "awaiting_payment" || !fund.provider_order_id) return json({ ok: true, status: fund.status });
+    let auth: { authorized: boolean; paymentId?: string | null; amountMinor?: number | null };
+    if (provider.name === "simulated") {
+      if (!body.simulate) return json({ ok: true, status: fund.status });
+      auth = { authorized: true, paymentId: `simpay_${fund.id}`, amountMinor: Number(fund.amount_minor) };
+    } else {
+      try {
+        auth = await provider.readAuthorization(fund.provider_order_id);
+      } catch (e) {
+        await logServer("warn", "money", "could not read the invite payment", { task_id: taskId, error: e instanceof Error ? e.message : String(e) });
+        return json({ ok: true, status: fund.status, checked: false });
+      }
+    }
+    if (!auth.authorized) return json({ ok: true, status: fund.status });
+    const { data: res, error } = await admin.rpc("plan_b_fund_authorized", {
+      p_order_id: fund.provider_order_id, p_payment_id: auth.paymentId ?? null, p_amount_minor: auth.amountMinor ?? null,
+    });
+    if (error) {
+      await captureServerError(error, { fn: "money", step: "fund_authorized" });
+      return json({ error: "Paid, but not recorded yet. It will be, shortly." }, 500);
+    }
+    if (res === "amount_mismatch") {
+      await logServer("error", "money", "invite payment differs from the round, kept for staff", { task_id: taskId });
+      await captureSecurityEvent("amount_mismatch", "money");
+    }
+    return json({ ok: true, status: res === "authorized" || res === "already" ? "authorized" : String(res) });
   }
 
   // Both the sync and the settle actions read the task's newest hold with the service role.

@@ -6,7 +6,7 @@ import { serve } from "npm:inngest@4.23.0/edge";
 import { devModeAllowed } from "../_shared/devMode.ts";
 import { configFrom as imageKitConfig } from "../_shared/imagekit.ts";
 import { guardKey, readEnvironment } from "../_shared/keyGuard.ts";
-import { makeProvider, type MoneyProvider, runMoves } from "../_shared/money/index.ts";
+import { makeProvider, type MoneyProvider, runCapture, runMoves } from "../_shared/money/index.ts";
 import { captureServerError, logServer } from "../_shared/monitoring.ts";
 import { alarmMessage, FORBIDDEN_IN_PRODUCTION, isProductionProject, safetyFindings } from "../_shared/safetyAlarm.ts";
 import { secret } from "../_shared/secrets.ts";
@@ -481,6 +481,26 @@ async function settleHolds(ids: string[]): Promise<Record<string, string>> {
   return out;
 }
 
+/** 284: collect and hold for invite rounds someone accepted. */
+async function settleCaptures(ids: string[]): Promise<Record<string, string>> {
+  if (ids.length === 0) return {};
+  const { data, error } = await db.from("task_funds").select("id, provider").in("id", ids);
+  if (error) throw new Error(`task_funds: ${error.message}`);
+  const out: Record<string, string> = {};
+  const providers = new Map<string, MoneyProvider | null>();
+  for (const f of data ?? []) {
+    if (!providers.has(f.provider)) providers.set(f.provider, await moneyProvider(f.provider));
+    const provider = providers.get(f.provider);
+    if (!provider) { out[f.id] = "provider unavailable"; continue; }
+    const o = await runCapture(db, provider, f.id);
+    out[f.id] = o.done;
+    if (o.done === "refused" || (o.done === "held" && o.note)) {
+      await captureServerError(new Error(`An invite capture needs a look (${o.done})`), { job: "money-moves", fund: f.id }, "fatal");
+    }
+  }
+  return out;
+}
+
 /**
  * Plan B: every waiting release or refund is sent (approval, auto-complete, cancel, dispute and a
  * staff retry all write a money.move event, which runs this at once); unpaid hires past their time
@@ -498,12 +518,16 @@ const moneyMoves = inngest.createFunction(
   async ({ event, step }) => {
     // A cron run has no hold id; a money.move event names one hold.
     const holdId = (event?.data as Record<string, unknown> | undefined)?.hold_id;
+    const fundId = (event?.data as Record<string, unknown> | undefined)?.fund_id;
+    if (typeof fundId === "string") return { captured: await step.run("capture one round", () => settleCaptures([fundId])) };
     const one = typeof holdId === "string" ? [holdId] : null;
     if (one) return { moved: await step.run("move one hold", () => settleHolds(one)) };
     const expired = await step.run("expire unpaid hires", () => call<number>(rpc, "plan_b_expire_unpaid"));
     const due = await step.run("holds waiting", () => call<string[]>(rpc, "plan_b_moves_due", { p_limit: 50 }));
     const moved = await step.run("send moves", () => settleHolds(due ?? []));
-    return { expired, moved };
+    const captures = await step.run("captures waiting", () => call<string[]>(rpc, "plan_b_captures_due", { p_limit: 50 }));
+    const captured = await step.run("send captures", () => settleCaptures(captures ?? []));
+    return { expired, moved, captured };
   },
 );
 

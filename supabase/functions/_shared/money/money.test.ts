@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { makeProvider, moveFrom, readPayee, runMove, runMoves, type Rpc, UnknownOutcome } from "./index.ts";
+import { captureFrom, makeProvider, moveFrom, readPayee, runCapture, runMove, runMoves, type Rpc, UnknownOutcome } from "./index.ts";
 import { razorpayRouteProvider } from "./razorpayRoute.ts";
 import { hmacHex, payeeHint } from "./util.ts";
 
@@ -156,4 +156,141 @@ test("moveFrom: a malformed claim is nothing to do", () => {
   assert.equal(moveFrom(null), null);
   assert.equal(moveFrom({ hold_id: "h", part: "steal", key: "k" }), null);
   assert.equal(moveFrom({ part: "release", key: "k" }), null);
+});
+
+// ------------------------------------------------------------------------- invite rounds (284) --
+
+type Call = { method: string; path: string; body: Record<string, unknown> };
+
+/** A fake Razorpay for the invite calls. `state` says what already exists, as after an earlier try. */
+function fakeRazorpay(state: { payment: string; transfers?: Record<string, unknown>[]; refunds?: Record<string, unknown>[] }) {
+  const calls: Call[] = [];
+  const f = ((url: string | URL, init?: RequestInit) => {
+    const path = new URL(String(url)).pathname;
+    const method = init?.method ?? "GET";
+    const body = init?.body ? JSON.parse(String(init.body)) : {};
+    calls.push({ method, path, body });
+    let out: unknown = { id: "x_1" };
+    if (method === "GET" && /\/payments\/[^/]+$/.test(path)) out = { id: "pay_1", status: state.payment };
+    else if (method === "GET" && path.endsWith("/transfers")) out = { items: state.transfers ?? [] };
+    else if (method === "GET" && path.endsWith("/refunds")) out = { items: state.refunds ?? [] };
+    else if (method === "POST" && path.endsWith("/capture")) out = { id: "pay_1", status: "captured" };
+    else if (method === "POST" && path.endsWith("/transfers")) out = { items: [{ id: "trf_1" }] };
+    else if (method === "POST" && path === "/v1/orders") out = { id: "order_f1" };
+    return Promise.resolve(new Response(JSON.stringify(out), { status: 200 }));
+  }) as typeof fetch;
+  return { p: razorpayRouteProvider({ keyId: "rzp_test_x", keySecret: "s", webhookSecret: "w" }, f), calls };
+}
+
+const capture = {
+  fundId: "f1", holdId: "h1", key: "capture:f1", paymentId: "pay_1",
+  amountMinor: 103000, chargedMinor: 82400, workerShareMinor: 64000, payeeAccountId: "acc_b",
+};
+
+test("razorpay invite round: the order is authorise-only with Razorpay's own give-back clock", async () => {
+  const { p, calls } = fakeRazorpay({ payment: "created" });
+  const r = await p.startFunding({ fundId: "f1", taskId: "t1", title: "x", amountMinor: 103000, acceptMinutes: 1560, posterId: "u" });
+  assert.equal(r.orderId, "order_f1");
+  const order = calls.find((c) => c.path === "/v1/orders")!;
+  assert.deepEqual(order.body.payment, { capture: "manual", capture_options: { manual_expiry_period: 1560, refund_speed: "normal" } });
+  assert.equal(order.body.transfers, undefined, "no worker is named until someone accepts");
+});
+
+test("razorpay capture: collects, holds the winner's share, refunds what a cheaper winner leaves over", async () => {
+  const { p, calls } = fakeRazorpay({ payment: "authorized" });
+  const r = await p.captureToHold(capture);
+  assert.deepEqual(r, { ok: true, ref: "trf_1", note: null });
+  const posts = calls.filter((c) => c.method === "POST");
+  assert.deepEqual(posts.map((c) => c.path), ["/v1/payments/pay_1/capture", "/v1/payments/pay_1/transfers", "/v1/payments/pay_1/refund"]);
+  assert.equal(posts[0].body.amount, 103000, "the whole authorised amount is collected");
+  const t = (posts[1].body.transfers as Record<string, unknown>[])[0];
+  assert.deepEqual({ account: t.account, amount: t.amount, on_hold: t.on_hold }, { account: "acc_b", amount: 64000, on_hold: true });
+  assert.equal(posts[2].body.amount, 103000 - 82400, "only the difference is refunded");
+  assert.equal(posts[2].body.reverse_all, undefined, "the held transfer is not touched");
+});
+
+test("razorpay capture: a retry after an unknown outcome repeats nothing already done", async () => {
+  const { p, calls } = fakeRazorpay({
+    payment: "captured",
+    transfers: [{ id: "trf_old", notes: { key: "capture:f1" } }],
+    refunds: [{ id: "rfnd_old", notes: { key: "capture:f1:extra" } }],
+  });
+  const r = await p.captureToHold(capture);
+  assert.deepEqual(r, { ok: true, ref: "trf_old", note: null });
+  assert.equal(calls.filter((c) => c.method === "POST").length, 0);
+});
+
+test("razorpay capture: a payment Razorpay already gave back is refused, not collected", async () => {
+  const { p, calls } = fakeRazorpay({ payment: "refunded" });
+  const r = await p.captureToHold(capture);
+  assert.equal(r.ok, false);
+  assert.equal(calls.filter((c) => c.method === "POST").length, 0);
+});
+
+test("razorpay webhook: payment.authorized is read for invite rounds", async () => {
+  const p = razorpayRouteProvider({ keyId: "rzp_test_x", keySecret: "s", webhookSecret: "whsec" }, (() => { throw new Error("no calls"); }) as typeof fetch);
+  const raw = JSON.stringify({ event: "payment.authorized", payload: { payment: { entity: { id: "pay_2", order_id: "order_f1", amount: 103000 } } } });
+  const e = await p.verifyWebhook(raw, new Headers({ "x-razorpay-signature": await hmacHex("whsec", raw) }));
+  assert.deepEqual({ kind: e?.kind, orderId: e?.orderId, amountMinor: e?.amountMinor }, { kind: "payment.authorized", orderId: "order_f1", amountMinor: 103000 });
+});
+
+test("razorpay checkout page: an invite round is tagged fund_order for the nightly match", () => {
+  const p = razorpayRouteProvider({ keyId: "rzp_test_pub", keySecret: "k", webhookSecret: "w" });
+  const page = p.checkoutPage("rzp_hosted", { orderId: "order_f1", chargedMinor: 103000, title: "x", tag: "fund_order" });
+  assert.ok(page.html?.includes('name="notes[fund_order]"') && !page.html.includes("hold_order"));
+});
+
+const captureClaim = {
+  fund_id: "f1", hold_id: "h1", key: "capture:f1", provider_payment_id: "pay_1",
+  amount_minor: 103000, charged_minor: 82400, worker_share_minor: 64000, payee_account_id: "acc_b",
+};
+
+function fakeCaptureDb(claimed: unknown, recordAnswer = "held") {
+  const calls: { name: string; args: Record<string, unknown> }[] = [];
+  const db: Rpc = {
+    rpc(name, args) {
+      calls.push({ name, args: args ?? {} });
+      if (name === "plan_b_claim_capture") return Promise.resolve({ data: claimed, error: null });
+      if (name === "plan_b_record_capture") return Promise.resolve({ data: args?.p_ok ? recordAnswer : "failed", error: null });
+      if (name === "plan_b_claim_move") return Promise.resolve({ data: null, error: null });
+      return Promise.resolve({ data: null, error: { message: "unexpected " + name } });
+    },
+  };
+  return { db, calls };
+}
+
+test("runCapture: nothing claimed, nothing sent", async () => {
+  const { db, calls } = fakeCaptureDb(null);
+  assert.equal((await runCapture(db, makeProvider("simulated", STAGING), "f1")).done, "nothing");
+  assert.deepEqual(calls.map((c) => c.name), ["plan_b_claim_capture"]);
+});
+
+test("runCapture: a capture is recorded with the transfer", async () => {
+  const { db, calls } = fakeCaptureDb(captureClaim);
+  const o = await runCapture(db, makeProvider("simulated", STAGING), "f1");
+  assert.equal(o.done, "held");
+  assert.deepEqual(calls[1].args, { p_fund_id: "f1", p_ok: true, p_transfer_id: "simtr_capture:f1", p_note: null });
+});
+
+test("runCapture: an unknown outcome records nothing; a refusal is recorded", async () => {
+  const flaky = { ...makeProvider("simulated", STAGING), captureToHold: () => Promise.reject(new UnknownOutcome("timeout")) };
+  const a = fakeCaptureDb(captureClaim);
+  assert.equal((await runCapture(a.db, flaky, "f1")).done, "unknown");
+  assert.equal(a.calls.length, 1);
+  const no = { ...makeProvider("simulated", STAGING), captureToHold: () => Promise.resolve({ ok: false as const, note: "expired" }) };
+  const b = fakeCaptureDb(captureClaim);
+  assert.equal((await runCapture(b.db, no, "f1")).done, "refused");
+  assert.equal(b.calls[1].args.p_ok, false);
+  assert.equal(b.calls[1].args.p_note, "expired");
+});
+
+test("runCapture: a task cancelled meanwhile sends the hold's refund at once", async () => {
+  const { db, calls } = fakeCaptureDb(captureClaim, "refund");
+  await runCapture(db, makeProvider("simulated", STAGING), "f1");
+  assert.ok(calls.some((c) => c.name === "plan_b_claim_move" && c.args.p_hold_id === "h1"));
+});
+
+test("captureFrom: a malformed claim is nothing to do", () => {
+  assert.equal(captureFrom(null), null);
+  assert.equal(captureFrom({ fund_id: "f1", key: "k" }), null);
 });

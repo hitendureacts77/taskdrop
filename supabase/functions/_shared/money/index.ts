@@ -2,6 +2,7 @@ import { razorpayRouteProvider, type RazorpayConfig } from "./razorpayRoute.ts";
 import { simulatedProvider } from "./simulated.ts";
 import { devModeAllowed } from "../devMode.ts";
 import {
+  type CaptureInput,
   type Environment,
   type Fetch,
   type MoneyProvider,
@@ -131,6 +132,59 @@ export async function runMoves(db: Rpc, provider: MoneyProvider, holdId: string)
     if (o.done !== "sent") break;
   }
   return out;
+}
+
+// ------------------------------------------------------------------------- invite rounds (284) --
+
+export type CaptureOutcome =
+  | { fund: string; done: "nothing" }
+  | { fund: string; done: "held"; result: string; holdId: string; note: string | null }
+  | { fund: string; done: "refused"; note: string }
+  | { fund: string; done: "unknown"; note: string };
+
+/** Turn plan_b_claim_capture's answer into a CaptureInput, or null when there is nothing to do. */
+export function captureFrom(claim: unknown): CaptureInput | null {
+  if (!claim || typeof claim !== "object") return null;
+  const c = claim as Record<string, unknown>;
+  const s = (k: string) => (typeof c[k] === "string" && c[k] !== "" ? (c[k] as string) : null);
+  if (!s("fund_id") || !s("hold_id") || !s("key")) return null;
+  return {
+    fundId: s("fund_id")!,
+    holdId: s("hold_id")!,
+    key: s("key")!,
+    paymentId: s("provider_payment_id"),
+    amountMinor: Number(c.amount_minor ?? 0),
+    chargedMinor: Number(c.charged_minor ?? 0),
+    workerShareMinor: Number(c.worker_share_minor ?? 0),
+    payeeAccountId: s("payee_account_id"),
+  };
+}
+
+/**
+ * Someone accepted an invite: collect the poster's authorised payment, hold the winner's share, and record it.
+ * Safe to call from anywhere at any time, like runMove: the claim lasts 10 minutes, the provider call is keyed,
+ * and an unknown outcome is left for the next try. When the task was cancelled meanwhile the record answers
+ * 'refund' and the hold's refund is sent at once.
+ */
+export async function runCapture(db: Rpc, provider: MoneyProvider, fundId: string): Promise<CaptureOutcome> {
+  const { data, error } = await db.rpc("plan_b_claim_capture", { p_fund_id: fundId });
+  if (error) throw new Error(`plan_b_claim_capture: ${error.message}`);
+  const c = captureFrom(data);
+  if (!c) return { fund: fundId, done: "nothing" };
+  let result;
+  try {
+    result = await provider.captureToHold(c);
+  } catch (e) {
+    if (e instanceof UnknownOutcome) return { fund: fundId, done: "unknown", note: e.message };
+    throw e;
+  }
+  const r = await db.rpc("plan_b_record_capture", {
+    p_fund_id: fundId, p_ok: result.ok, p_transfer_id: result.ok ? result.ref : null, p_note: result.ok ? result.note ?? null : result.note,
+  });
+  if (r.error) throw new Error(`plan_b_record_capture: ${r.error.message}`);
+  if (!result.ok) return { fund: fundId, done: "refused", note: result.note };
+  if (r.data === "refund") await runMoves(db, provider, c.holdId);
+  return { fund: fundId, done: "held", result: String(r.data ?? ""), holdId: c.holdId, note: result.note ?? null };
 }
 
 // ------------------------------------------------------------------------------- Get paid --

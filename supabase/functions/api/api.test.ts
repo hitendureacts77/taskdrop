@@ -529,6 +529,35 @@ await t("dropUnpaidHire needs a task id and calls the drop function with it", as
   assert.ok((await runOp("dropUnpaidHire", { taskId: TASK }, ctx(f))).ok);
 });
 
+await t("inviteHelpers sends each offer with the price the poster saw, in order (284)", async () => {
+  const f = fake(() => ({ data: { status: "awaiting_payment" }, error: null }));
+  const r = await runOp("inviteHelpers", { taskId: TASK, invites: [{ bidId: BID, priceMinor: 50000 }, { bidId: TASK2, priceMinor: 40000 }] }, ctx(f));
+  assert.ok(r.ok);
+  assert.equal(f.calls[0].rpc, "plan_b_invite");
+  assert.deepEqual(f.calls[0].args, { p_task_id: TASK, p_bid_ids: [BID, TASK2], p_prices: [50000, 40000] });
+  for (const invites of [[], [{ bidId: BID }], [{ bidId: "nope", priceMinor: 1 }], Array.from({ length: 11 }, () => ({ bidId: BID, priceMinor: 1 })), "x"]) {
+    const g = fake();
+    const bad = await runOp("inviteHelpers", { taskId: TASK, invites }, ctx(g));
+    assert.ok(!bad.ok && bad.error.code === "BAD_ARGS", JSON.stringify(invites));
+    assert.equal(g.calls.length, 0);
+  }
+});
+
+await t("cancelInvite takes one helper or none (all); accept and decline need only the task (284)", async () => {
+  const one = fake(() => ({ data: {}, error: null }));
+  assert.ok((await runOp("cancelInvite", { taskId: TASK, workerId: BID }, ctx(one))).ok);
+  assert.deepEqual(one.calls[0].args, { p_task_id: TASK, p_worker: BID });
+  const all = fake(() => ({ data: {}, error: null }));
+  assert.ok((await runOp("cancelInvite", { taskId: TASK }, ctx(all))).ok);
+  assert.deepEqual(all.calls[0].args, { p_task_id: TASK, p_worker: null });
+  for (const op of ["acceptInvite", "declineInvite", "getTaskInvites"]) {
+    const g = fake(() => ({ data: {}, error: null }));
+    assert.ok((await runOp(op, { taskId: TASK }, ctx(g))).ok, op);
+    assert.deepEqual(g.calls[0].args, { p_task_id: TASK }, op);
+    assert.equal((await runOp(op, {}, ctx(fake()))).ok, false, op);
+  }
+});
+
 // ------------------------------------------------------- safe error text --
 
 await t("a message a SQL function wrote on purpose passes through, with its detail", async () => {

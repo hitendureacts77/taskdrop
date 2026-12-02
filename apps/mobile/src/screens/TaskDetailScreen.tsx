@@ -42,6 +42,7 @@ import { PersonSheet } from '../components/PersonSheet';
 import { BidSheet } from '../components/BidSheet';
 import { DateTimeSheet } from '../components/DateTimeSheet';
 import { OfferTimingPicker } from '../components/OfferTimingPicker';
+import { WorkerInviteCard } from '../components/WorkerInviteCard';
 import { initialTiming, timingFields, type OfferTiming } from '../lib/offerTiming';
 import { roughPlace } from '../lib/place';
 import { AvatarPresence, PresenceLabel } from '../components/PresenceDot';
@@ -807,6 +808,11 @@ function TaskDetailBody() {
     : desk
       ? { marginTop: 0, marginBottom: 0 }
       : { marginTop: t.spacing.xl, marginBottom: t.spacing.xl };
+  // Plan B invite (task 284): a helper invited with several others sees it here; it draws nothing when there is none.
+  const inviteCard =
+    worker && realId && userId ? (
+      <WorkerInviteCard taskId={realId} title={detail.title} style={offerGap} />
+    ) : null;
   const offerPanel = huntTask ? (
           <View style={offerGap}>
             <HuntFinderPanel task={huntTask} />
@@ -1132,6 +1138,7 @@ function TaskDetailBody() {
   const deskRight = (top: number) => (
     <View style={{ paddingTop: top, gap: 16 }}>
       <View style={{ ...deskCard, paddingVertical: 0 }}>{priceRow}</View>
+      {inviteCard}
       {offerPanel}
       <View style={{ ...deskCard, padding: 18 }}>{posterCard}</View>
     </View>
@@ -1217,6 +1224,7 @@ function TaskDetailBody() {
           }
           right={
             <FadeIn>
+              {inviteCard}
               {offerPanel}
               <View style={[cardSurface(t), { padding: 16 }]}>
                 <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 1.2 })}>POSTED BY</RNText>
@@ -1260,6 +1268,7 @@ function TaskDetailBody() {
         {optionsRow}
         {finishNote}
         {detailBlock}
+        {inviteCard}
         {offerPanel}
       </FadeIn>
       {sheets}

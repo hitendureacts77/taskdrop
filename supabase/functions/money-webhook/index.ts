@@ -14,6 +14,7 @@ import { makeProvider, runMoves } from "../_shared/money/index.ts";
  * or fund twice; each message id is also kept once in money_webhook_events.
  *
  *   payment.captured / order.paid   the poster's payment arrived: hold it and fund the task
+ *   payment.authorized              (284) an invite round's payment is authorised: send the invites
  *   account.* / product.route.*     a worker's linked account changed (activated, under review, ...)
  *   transfer.failed / refund.failed a money move failed after Razorpay accepted it: tell the team
  *
@@ -70,6 +71,20 @@ Deno.serve(guarded("money-webhook", async (req: Request) => {
     }
     // "unknown" is an order that is not a Plan B hold (another flow's payment): nothing to do here.
     await logServer("info", "money-webhook", "payment message", { event: event.raw, result: String(res) });
+  } else if (event.kind === "payment.authorized" && event.orderId) {
+    // 'unknown' = an ordinary hire's order (it is collected at once and arrives as payment.captured).
+    const { data: res, error } = await admin.rpc("plan_b_fund_authorized", {
+      p_order_id: event.orderId, p_payment_id: event.paymentId ?? null, p_amount_minor: event.amountMinor ?? null,
+    });
+    if (error) {
+      await captureServerError(error, { fn: "money-webhook", step: "fund_authorized" });
+      return json({ error: "Try again" }, 500);
+    }
+    if (res === "amount_mismatch") {
+      await logServer("error", "money-webhook", "invite payment differs from the round, kept for staff", { event: event.raw });
+      await captureSecurityEvent("amount_mismatch", "money-webhook");
+    }
+    await logServer("info", "money-webhook", "authorised message", { event: event.raw, result: String(res) });
   } else if (event.kind === "payee.status" && event.accountId && event.payeeStatus) {
     const { error } = await admin.rpc("plan_b_payee_status", {
       p_provider: "razorpay_route", p_account_id: event.accountId, p_status: event.payeeStatus, p_note: null,

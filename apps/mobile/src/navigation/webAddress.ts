@@ -171,6 +171,7 @@ const TAB_ONLY_TITLES: Record<string, string> = {
   myQuotes: 'My offers',
   confirm: 'Confirm the work',
   escrow: 'Lock the price',
+  invites: 'Invite helpers',
   swipe: 'Start the work',
   active: 'Task in progress',
   review: 'Ratings and review',
@@ -227,7 +228,7 @@ export function isKnownPath(pathname: string | null | undefined): boolean {
  * finishes, its result replaces it in history, so browser Back never lands on the emptied form (board fix, PR 606).
  */
 export const FORM_SCREENS: readonly string[] = [
-  'aiPost', 'create', 'postDetails', 'listing', 'workerSetup', 'confirm', 'escrow', 'swipe', 'review', 'withdraw',
+  'aiPost', 'create', 'postDetails', 'listing', 'workerSetup', 'confirm', 'escrow', 'invites', 'swipe', 'review', 'withdraw',
   'promote', 'profileEdit', 'ticket', 'contact', 'bigDay',
 ];
 /** Where a finished form sends people: a list, a tab or the task it made. */

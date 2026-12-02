@@ -19,6 +19,7 @@ export const NATIVE_HEADER_SCREENS: readonly ScreenName[] = [
   'copyright',
   'disputes',
   'escrow',
+  'invites',
   'help',
   'ideas',
   'ideaDetail',

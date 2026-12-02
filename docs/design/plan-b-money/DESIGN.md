@@ -43,6 +43,28 @@ Amounts, all in paise, worked out in one place (`packages/rules` `planBSplit`, a
 | 7 | Worker walks away | Full refund of `charged`; the task opens again; a new hire pays again | Back to the poster |
 | 8 | Dispute | The hold stays on hold. Staff decide: worker wins = row 4, poster wins = row 5 | The payment company |
 
+## 2a. Pay once, invite several, first to accept gets it (owner, 2 Dec 2026; migration 284)
+
+The poster ticks up to 5 offers (setting `plan_b_max_invites`), pays once, and the first invited worker to tap
+Accept is hired. Nobody is chosen when the poster pays, and Route can only hold money for a named linked
+account, so the payment is taken in two steps and TaskDrop's own account never holds it:
+
+| # | Moment | What happens | Who holds the money |
+|---|---|---|---|
+| I1 | Poster invites | A **round** (`task_funds`) and one `task_invites` row per offer, at the price the poster saw. The amount is the dearest offer's `charged`. Before payment, a new pick replaces the round. Workers see nothing yet | Nobody |
+| I2 | Poster pays | A Razorpay Order with `payment.capture = manual`: the payment is only **authorised** (blocked for the poster). `payment.authorized` (webhook or the app's sync) opens the invites; Razorpay's own give-back clock is the accept window (24 h, `plan_b_invite_hours`) + 2 h | Blocked at Razorpay, not collected |
+| I3 | First worker accepts | Under the task's row lock: the worker must have an active payee account; the hire is made as `lock_bid` makes it; the others become "lost" and are told. The money function then **captures** the payment, makes a held transfer of `worker_share` to the winner (`POST /payments/:id/transfers`, on_hold) and refunds `amount − charged` if a cheaper offer won. From here it is row 2 onwards | Razorpay, held for the winner |
+| I4 | Poster cancels one invite / all, the last invitee says no, 24 h pass, or the task is cancelled | The round ends with nothing collected; Razorpay gives the authorisation back by itself (no fee is lost) | Back to the poster |
+| I5 | Capture refused (for example the authorisation lapsed) | The hire is undone and the task opens again; staff are told | Back to the poster |
+| I6 | Task cancelled after an accept, before the capture | The capture still runs and `plan_b_mark_paid` sends it all straight back | Back to the poster |
+
+Safety: the winner's hold gets the round's order id only when the capture is recorded, so Razorpay's own
+"captured" message can never mark it paid before the held transfer exists. A single hire is refused while a
+round is live. The capture is keyed (`capture:<round>`, `:extra` for the difference), claimed for 10 minutes and
+retried hourly by `money-moves`. The ledger writes the difference as paid and refunded, so the nightly match
+adds up; an invite paid late at night and accepted after midnight can still show a one-day difference there.
+Open with Razorpay (S.4 question 5): manual capture on our account, early release of an authorisation.
+
 ## 3. Three safety rules
 
 1. **Nothing pays twice.** Every provider message is recorded once (the webhook keeps the event id).
