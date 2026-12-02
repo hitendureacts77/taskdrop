@@ -5,7 +5,7 @@ import { View, Text as RNText, Animated, ScrollView, Modal, Platform } from 'rea
 import Svg, { Path } from 'react-native-svg';
 import { Screen, formatINR } from '../components/ui';
 import { useTheme } from '../providers/ThemeProvider';
-import { useNav } from '../providers/NavProvider';
+import { useNav, useFocusTick } from '../providers/NavProvider';
 import { useApp } from '../providers/AppStateProvider';
 import { reportError } from '../lib/errors';
 import {
@@ -24,6 +24,7 @@ import { claimCheckoutWindow, dropCheckoutWindow, fillCheckoutWindow, spendAutoP
 import { canTapPay, payButtonMode, payWaitExpired } from '../lib/payStep';
 import { PaymentSheet } from '../components/PaymentSheet';
 import { hireFineNote } from '../lib/closeTaskText';
+import { isWaitingForPayee, waitingOnWorkerPayee } from '../lib/moneyText';
 import { useFees } from '../lib/useFees';
 import { Pressy, tx } from '../components/primitives';
 import { AddFundsSheet } from '../components/AddFundsSheet';
@@ -68,6 +69,7 @@ export function EscrowScreen() {
   const t = useTheme();
   const { desktop } = useLayout();
   const { params, go, back } = useNav();
+  const focusTick = useFocusTick();
   const { celebrate, flash } = useApp();
   const [busy, setBusy] = useState(false);
   const [balanceMinor, setBalanceMinor] = useState<number | null>(null);
@@ -128,6 +130,19 @@ export function EscrowScreen() {
       alive = false;
     };
   }, [taskId, planB, modeLoaded]);
+
+  // Migration 280: the worker may be hired before they add a UPI or bank. Then only the poster's payment waits.
+  const [payeeWait, setPayeeWait] = useState(false);
+  useEffect(() => {
+    if (!modeLoaded || !planB || !taskId) return;
+    let alive = true;
+    void getTaskHold(taskId)
+      .then((h) => alive && h && setPayeeWait(waitingOnWorkerPayee(h)))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [taskId, planB, modeLoaded, focusTick]);
 
   const totalMinor =
     dueMinor ??
@@ -193,7 +208,9 @@ export function EscrowScreen() {
       else setPayOpen(true);
     } catch (e) {
       dropCheckoutWindow(winRef.current);
-      flash(e instanceof Error ? e.message : 'Could not start the payment. Nothing was charged.');
+      // The worker has not added where to be paid yet: a calm waiting state, not an error.
+      if (e instanceof Error && isWaitingForPayee(e.message)) setPayeeWait(true);
+      else flash(e instanceof Error ? e.message : 'Could not start the payment. Nothing was charged.');
     } finally {
       setBusy(false);
     }
@@ -403,7 +420,21 @@ export function EscrowScreen() {
     </View>
   );
 
-  const payButton = (
+  // Plan B, worker not payable yet: no Pay button, a waiting card instead (jade: protected money).
+  const waitCard = (
+    <View
+      accessibilityLiveRegion="polite"
+      style={{ backgroundColor: t.colors.accentSoft, borderWidth: 1, borderColor: t.colors.accentBorder, borderRadius: 14, padding: 16 }}
+    >
+      <RNText style={tx('700', 15, t.colors.accentDeep)}>Waiting for {who ?? 'the worker'} to add their UPI</RNText>
+      <RNText style={tx('400', 13, t.colors.accentDeep, { marginTop: 6, lineHeight: 19.5 })}>
+        We've told them. You'll get a notice the moment you can pay. Nothing is charged until then. If they don't add it within 24 hours, the hire ends and your task takes offers again.
+      </RNText>
+    </View>
+  );
+  const showWait = planB && payeeWait;
+
+  const payButton = showWait ? waitCard : (
     <Pressy
       onPress={() =>
         planB
@@ -451,7 +482,7 @@ export function EscrowScreen() {
   // A7: while waiting, a way back into the same payment; after two minutes, say what is happening.
   const linkStyle = { paddingVertical: 8, paddingHorizontal: 6, alignItems: 'center' as const };
   const payStatus =
-    planB && (mode === 'waiting' || mode === 'stale') ? (
+    planB && !payeeWait && (mode === 'waiting' || mode === 'stale') ? (
       <View style={{ marginTop: 10 }}>
         {mode === 'stale' ? (
           <View

@@ -182,3 +182,4 @@ and the other way round. Use test keys on staging only.
 12. Full list of linked account activation statuses and the time it takes for individuals.
 13. A reconciliation report that shows transfers (not only settlements) per day.
 14. RBI position on a marketplace using Route in this way (we do not hold funds).
+15. Can an Order carry a held transfer for a linked account that is not activated yet (no bank or UPI added), with the settlement account added before release? Since migration 280 (2 Dec 2026) a worker can be hired before adding UPI or bank, and the poster pays once they add it. A yes would let the poster pay at once.

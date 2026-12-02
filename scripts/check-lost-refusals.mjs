@@ -25,6 +25,14 @@ export const ACCEPTED = new Map([
     'private.bids_wait_for_regular: The customer asked someone they hired before first. It opens to everyone in % min',
     '231: the 10-minute first look was removed (owner, 27 Nov 2026); tasks are open to everyone at once',
   ],
+  [
+    'private.plan_b_open_hold: This worker has not set up payments yet',
+    '280: a worker can be hired before adding UPI or bank (owner, 2 Dec 2026); plan_b_checkout_terms still refuses the payment until they have',
+  ],
+  [
+    'public.plan_b_checkout_terms: This worker has not set up payments yet',
+    '280: same refusal, reworded for the poster ("Waiting for the worker to add their UPI or bank...")',
+  ],
 ]);
 
 const HEAD = /create\s+or\s+replace\s+function\s+([a-z_]+\.)?([a-z0-9_]+)\s*\(/gi;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { afterWorkNote, earningsNote, earningsStatusLine, jobOnWallet, withdrawalLine } from './moneyText.ts';
+import { afterWorkNote, earningsNote, earningsStatusLine, hireRefusal, jobOnWallet, waitingOnWorkerPayee, withdrawalLine } from './moneyText.ts';
 
 const day = (iso: string) => iso.slice(0, 10);
 const base = {
@@ -72,4 +72,18 @@ test('earnings line: pay per task names no withdraw, but never hides money left 
     'Released to your bank or UPI when each job is approved · ₹15 left in your old wallet',
   );
   assert.equal(earningsStatusLine(true, 500, 1000, money), '₹5 ready to withdraw · ₹10 still on the way');
+});
+
+test('hireRefusal: the waiting message and the older refusal read in plain words', () => {
+  assert.match(hireRefusal('Waiting for the worker to add their UPI or bank. You can pay as soon as they do.'), /^Waiting for the worker/);
+  assert.equal(hireRefusal('This worker has not set up payments yet'), 'They need to add their UPI or bank before you can pay.');
+  assert.equal(hireRefusal('Something else'), 'Something else');
+});
+
+test('waitingOnWorkerPayee: only an unpaid hire whose worker is not payable', () => {
+  assert.equal(waitingOnWorkerPayee({ status: 'awaiting_payment', payee_ready: false }), true);
+  assert.equal(waitingOnWorkerPayee({ status: 'awaiting_payment', payee_ready: true }), false);
+  assert.equal(waitingOnWorkerPayee({ status: 'awaiting_payment' }), false);
+  assert.equal(waitingOnWorkerPayee({ status: 'held', payee_ready: false }), false);
+  assert.equal(waitingOnWorkerPayee(null), false);
 });

@@ -3,7 +3,7 @@
 -- Pay per task, the payment company holds the money, TaskDrop never holds a balance. This walks every
 -- money row in docs/design/plan-b-money/DESIGN.md §2 against the database, with the provider played
 -- by the service-role calls the money function makes (set_order, mark_paid, claim_move, record_move):
---   hire needs a payee account; hire opens a hold; paying holds it (once, exact amount only);
+--   a worker with no payee account can be hired but paying waits for one (280); hire opens a hold; paying holds it (once, exact amount only);
 --   approve / auto-complete release; cancel before start refunds; cancel after start splits;
 --   walk-away refunds and reopens; disputes both ways; the money stop blocks releases, never refunds;
 --   unpaid hires expire; a late payment for an ended hire goes straight back; the ledger is
@@ -169,13 +169,34 @@ begin
   update public.settings set value = to_jsonb('simulated'::text) where key = 'money_provider';
   update public.settings set value = 'false'::jsonb where key = 'money_paused';
 
-  -- ---- row 1: a worker who has not set up payments cannot be hired --------------------------
+  -- ---- row 1 (280): a worker with no payee account can be hired; only the payment waits ------
+  v_task := pg_temp.hire(v_poster, v_nopay, v_price, 'planb no payee');
+  v_hold := pg_temp.hold_of(v_task);
+  assert v_hold.status = 'awaiting_payment', format('hiring a worker with no payee account should open an unpaid hold, was %s', v_hold.status);
+  perform pg_temp.as_operator();
+  assert exists (select 1 from public.notifications where user_id = v_nopay and task_id = v_task and kind = 'payee_needed'),
+    'the hired worker should be asked to add their UPI or bank';
+  perform pg_temp.become(v_poster);
+  v_json := public.my_task_hold(v_task);
+  assert (v_json ->> 'payee_ready')::boolean = false, format('the poster should see the worker is not payable yet: %s', v_json);
+  perform pg_temp.as_operator();
   v_err := null;
   begin
-    perform pg_temp.hire(v_poster, v_nopay, v_price, 'planb no payee');
+    perform public.plan_b_checkout_terms(v_task, v_poster);
   exception when others then v_err := sqlerrm;
   end;
-  assert v_err like '%not set up payments%', format('hiring a worker with no payee account should be refused, got %s', v_err);
+  assert v_err like 'Waiting for the worker%', format('paying before the worker can be paid must be refused, got %s', v_err);
+
+  -- the worker adds their UPI: the poster is told and can pay; the money is then held as usual
+  perform public.plan_b_save_payee(v_nopay, 'simulated', 'acc_test_nopay', 'active', 'upi', 'UPI ••••@okaxis');
+  assert exists (select 1 from public.notifications where user_id = v_poster and task_id = v_task and kind = 'payee_ready'),
+    'the waiting poster should be told they can pay now';
+  v_json := public.plan_b_checkout_terms(v_task, v_poster);
+  assert v_json ->> 'payee_account_id' = 'acc_test_nopay', format('checkout should name the new payee account: %s', v_json);
+  perform pg_temp.become(v_poster);
+  assert (public.my_task_hold(v_task) ->> 'payee_ready')::boolean, 'the poster should see the worker is payable now';
+  v_res := pg_temp.pay(v_task);
+  assert v_res = 'held', format('once the worker is payable the payment should hold, got %s', v_res);
 
   perform pg_temp.as_operator();
   perform public.plan_b_save_payee(v_worker, 'simulated', 'acc_test_worker', 'active', 'upi', 'UPI ••••@okhdfc');

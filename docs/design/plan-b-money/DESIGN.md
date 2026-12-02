@@ -34,7 +34,7 @@ Amounts, all in paise, worked out in one place (`packages/rules` `planBSplit`, a
 
 | # | Moment | What the server does | Who holds the money |
 |---|---|---|---|
-| 1 | Poster hires (offer accepted) | The task is LOCKED and a **hold** row is opened, "waiting for payment". The worker must already be set up to be paid | Nobody yet |
+| 1 | Poster hires (offer accepted) | The task is LOCKED and a **hold** row is opened, "waiting for payment". If the worker has not added UPI or bank yet, they are asked to now, and the poster's Pay waits until they have (migration 280) | Nobody yet |
 | 2 | Poster pays | Razorpay takes `charged` on an Order whose transfer marks `worker_share` for the worker's linked account, **on hold**. The hold becomes "held", the task is funded, work can start | Razorpay |
 | 3 | Worker marks done | Nothing moves. 3 days to approve or report | The payment company |
 | 4 | Poster approves, or 3 days pass | The hold becomes "release asked". The money worker releases `worker_share` to the worker. TaskDrop's part settles to TaskDrop | Worker and TaskDrop |
@@ -82,8 +82,9 @@ A dispute has no state of its own: the hold simply stays `held` until staff deci
 
 Changed functions, **only when `money_flow = 'plan_b'`** (under `wallet` they behave exactly as today):
 
-- `lock_bid` and the auto-hire trigger: no wallet charge. Refuse if the worker's payout account is not
-  active ("This worker has not set up payments yet"). Open the hold.
+- `lock_bid` and the auto-hire trigger: no wallet charge. Open the hold. Since migration 280 a worker
+  without an active payout account is hired too (and told to add UPI or bank); `plan_b_checkout_terms`
+  refuses the poster's payment until the account is active, and the poster is told when it is.
 - `confirm_release`, `auto_complete_due`, `admin_resolve_dispute` (worker wins): no wallet credit. The
   hold moves to `release_asked` and an outbox event `money_move` is written.
 - `cancel_task` and `admin_resolve_dispute` (poster wins): no wallet refund or fine credit. The hold moves
@@ -176,8 +177,11 @@ Waits for you:
 
 ## 9. Decisions made in this design (say if you want any changed)
 
-1. **A worker must set up payments before they can be hired.** The hold is made for a named worker at the
-   moment of payment, so the money is never in TaskDrop's own account. Offers can still be sent before.
+1. **A worker must set up payments before the poster can pay** (changed 2 Dec 2026, owner; migration 280).
+   They can send offers and be hired without it. The hold is made for a named worker's Razorpay account
+   at the moment of payment, so the money is never in TaskDrop's own account; the poster's Pay waits for
+   the worker's UPI or bank, and an unpaid hire still ends after 24 h. S.4 asks Razorpay whether money can
+   be held for a worker before their bank is added, which would let the poster pay at once.
 2. **A worker who walks away means a full refund**, and the next hire pays again. Moving held money from
    one worker to another would mean TaskDrop holding it in between.
 3. **No 7-day clearing under Plan B.** The 3-day approval window is the protection; after it the payment

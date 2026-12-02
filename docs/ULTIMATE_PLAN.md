@@ -1175,9 +1175,10 @@ Please send me, in writing:
 1. Your rate for UPI, cards and netbanking, separately.
 2. Whether your fee is returned when we refund a cancelled task.
 3. Razorpay Route (split payments with settlements on hold): its fee, whether a new business with no turnover history can get it, and what each worker must do to be set up (each worker is a linked account with their own KYC).
-4. Whether our use case (money held until approval, then paid to a third party) is approved under the RBI payment aggregator rules.
-5. Your settlement time (T+1, T+2).
-6. Whether your KYC accepts a ___ (your business type).
+4. Whether a payment can be held for a worker who has not yet added a bank account or UPI (a linked account not yet activated), with the bank added later, before the money is released. If not, how long a new individual linked account takes to activate.
+5. Whether our use case (money held until approval, then paid to a third party) is approved under the RBI payment aggregator rules.
+6. Your settlement time (T+1, T+2).
+7. Whether your KYC accepts a ___ (your business type).
 
 Expected volume at the start: about ___ payments a month, ₹150 to ₹1,000 each.
 
