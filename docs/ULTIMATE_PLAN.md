@@ -1290,9 +1290,21 @@ This usually takes 1 to 3 weeks. One thing to check with a CA: GST law has speci
 </details>
 
 <details id="tS-6" data-short="SMS registration">
-<summary>[YOU] <b>S.6</b> SMS sign-in codes: cheapest route first, own DLT later <small>· Route chosen 30 Nov (cheapest: no DLT fee) · waiting for your Message Central account · 10 minutes · free to start, then about ₹0.20 to ₹0.30 a code</small></summary>
+<summary>[YOU] <b>S.6</b> SMS sign-in codes: cheapest route first, own DLT later <small>· Route chosen 30 Nov (cheapest: no DLT fee) · free WhatsApp route found 2 Dec · waiting for your pick: free WhatsApp sign-in or SMS only · 10 minutes · free to start, then about ₹0.20 a code</small></summary>
 
 **Why:** in India, an SMS from an unregistered sender is silently blocked. Real phone sign-in needs a registered sender: your own (DLT), or a provider's that is already registered.
+
+**Update, 2 Dec (you asked for the cheapest way, free if possible; prices from Meta's rate card as quoted by chatmitra.com, msg91.com, messagecentral.com and firebase.google.com that day):**
+
+| Way to check the phone number | Cost per sign-in | Notes |
+|---|---|---|
+| **WhatsApp, the person sends the message** ("Verify with WhatsApp": WhatsApp opens with a ready message such as `Sign me in to TaskDrop: 4821`, they tap Send, our server reads their number from Meta) | **₹0** | Messages people send to a business are free. One "You're signed in" reply is free up to 1,000 a month per number, then ₹0.115. Needs a Meta Business account and a spare phone number for WhatsApp Business. Works on Android, iPhone and web |
+| Firebase phone sign-in | first 10 a day free, then about ₹6 | Free only at tester volume |
+| Truecaller SDK | ₹0 | Android only, needs a new APK; missed-call check for non-Truecaller users is marked "deprecating soon" |
+| WhatsApp, we send the code | ₹0.115 (Meta) | Shows the TaskDrop name |
+| SMS: MSG91 ₹0.15 to ₹0.25, Message Central ₹0.20 (₹0.10 above 1 lakh a month), 2Factor from ₹0.15 | ₹0.15 to ₹0.25 | Still needed for people without WhatsApp |
+
+**Suggested:** Google first, then free WhatsApp sign-in, then Message Central SMS only when WhatsApp is not there. Waiting for your pick.
 
 **Update, 30 Nov (you asked for the cheapest; prices read on the providers' own pages that day):**
 
