@@ -63,6 +63,7 @@ export const API_GROUPS = {
   support: ["listTickets", "getTicket", "openTicket", "replyTicket", "resolveTicket", "reopenTicket", "rateTicket"],
   referrals: ["countMyReferrals", "applyReferralCode"],
   catalog: ["listCatalog", "checkCatalogTerm", "addCatalogTerm"],
+  skills: ["workForYou", "myLearnedSkills", "hideLearnedSkill"],
   media: ["createUpload", "attachMedia", "signMedia", "removeMedia"],
 } as const satisfies Record<string, readonly string[]>;
 

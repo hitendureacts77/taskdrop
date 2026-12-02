@@ -2496,6 +2496,7 @@ done 1.18
 - [x] [opus] Checked on web (local build against staging): sent ticket #1019 about a task, receipt notification, staff reply appears by itself, staff note hidden, resolve, 4-star rating, reopen offer · Done 2 Dec
 - [x] Phone update: installed the staging app (build r2dec) over USB, as you asked instead of an OTA; it opens with no crash, and zoomed out the Find work map shows each group's highest price, none red · Done 2 Dec
 - [x] [opus] Map: where two price labels overlap, the bigger price now sits on top (seen on your phone: ₹3,500 half covered ₹4,500); phone map and website (PR 739) · Done 2 Dec
+- [x] [sonnet] Row K (1 Dec video): a worker's skills are learned from the jobs they finish ("Repairs ×3"), kept apart from the skills they picked, hideable when wrong, and used to match Find work; migration 293 (PR 726) · Done 3 Dec
 - [x] [sonnet] Wallet rows H, I, J (owner video 1 Dec; PR 724, merged 2 Dec on top of PR 761): the poster's card shows only **Held safely by Razorpay** and a "Held now" list (one row per task, its title and amount, newest first) with older payments folded under "Past payments" — never a spent total; the worker's card shows **Held for you by Razorpay** next to **On its way to your bank** (approved, or released in the last 3 days); the card is livelier (count-up numbers, rows slide in). Migration 295 (my_money_ledger only adds keys) · Done 2 Dec
 - [ ] admin.taskdrop.in rebuild: waits for Vercel's daily build limit
 
