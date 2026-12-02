@@ -20,6 +20,7 @@ export type ScreenName =
   | 'myQuotes'
   | 'confirm'
   | 'escrow'
+  | 'invites'
   | 'swipe'
   | 'active'
   | 'chat'

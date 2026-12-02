@@ -201,6 +201,20 @@ async function keepAddress(ctx: Ctx, taskId: unknown, address: string | null): P
 
 const taskOnly = (a: Args) => ({ p_task_id: uuid(a, "taskId") });
 
+/** 292: the offers a poster invites, each with the price they saw (B53). At most 10 here; the database caps it lower. */
+function invitePicks(a: Args): { p_bid_ids: string[]; p_prices: number[] } {
+  const v = a.invites;
+  if (!Array.isArray(v) || v.length === 0 || v.length > 10) throw bad("invites");
+  const ids: string[] = [];
+  const prices: number[] = [];
+  for (const x of v) {
+    if (!x || typeof x !== "object" || Array.isArray(x)) throw bad("invites");
+    ids.push(uuid(x as Args, "bidId"));
+    prices.push(int(x as Args, "priceMinor", 1, MONEY_MAX));
+  }
+  return { p_bid_ids: ids, p_prices: prices };
+}
+
 /**
  * Photos on a help request message (migration 280): up to 3 "media:<id>" refs or storage paths, absent = none.
  * Only the shape is checked here; the database accepts only the caller's own finished photos.
@@ -328,6 +342,11 @@ export const WRITE_OPS: Record<string, Op> = {
     return take(await ctx.db.rpc("lock_bid", args), offerChangedRefusal);
   },
   dropUnpaidHire: rpcOp("plan_b_drop_unpaid_hire", taskOnly),
+  // 292: pay once, invite several, the first to accept gets the task.
+  inviteHelpers: rpcOp("plan_b_invite", (a) => ({ ...taskOnly(a), ...invitePicks(a) })),
+  cancelInvite: rpcOp("plan_b_cancel_invite", (a) => ({ ...taskOnly(a), p_worker: uuidOrNull(a, "workerId") })),
+  acceptInvite: rpcOp("plan_b_accept_invite", taskOnly),
+  declineInvite: rpcOp("plan_b_decline_invite", taskOnly),
   payTaskFromWallet: rpcOp("pay_task_from_wallet", taskOnly),
   startTask: rpcOp("start_task", taskOnly),
   markWorkDone: rpcOp("mark_work_done", taskOnly),

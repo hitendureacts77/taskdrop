@@ -31,7 +31,7 @@ export const isGuestOp = (op: string) => GUEST_OPS.has(op);
  */
 export const ACCOUNT_WRITES: ReadonlySet<string> = new Set([
   'activatePromotion', 'addCatalogTerm', 'addPayoutDestination', 'answerTaskQuestion', 'applyReferralCode', 'askTaskQuestion', 'attachMedia',
-  'blockUser', 'cancelPromotion', 'cancelTask', 'cancelWithdrawal', 'dropUnpaidHire', 'commentFeedbackIdea', 'confirmRelease', 'createTask',
+  'blockUser', 'cancelPromotion', 'cancelTask', 'cancelWithdrawal', 'dropUnpaidHire', 'inviteHelpers', 'cancelInvite', 'acceptInvite', 'declineInvite', 'commentFeedbackIdea', 'confirmRelease', 'createTask',
   'createUpload', 'deleteMyAccount', 'endMySessions', 'lockBid', 'markWorkDone', 'notifyHelperAboutTask', 'openDispute', 'openTicket',
   'payTaskFromWallet', 'placeBid', 'postFeedbackIdea', 'rateTicket', 'removeListing', 'removeMedia', 'removePayoutDestination', 'reopenTicket',
   'replyTicket', 'reportContent', 'requestRevision', 'requestWithdrawal', 'resolveTicket', 'sendCrewMessage', 'sendFeedback',

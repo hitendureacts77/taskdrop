@@ -327,6 +327,59 @@ export type MoneyLedger = {
 export const getMoneyMode = () => ask<MoneyMode | null>('getMoneyMode', {}, null);
 /** The hold on one task, or null when it has none. */
 export const getTaskHold = (taskId: string) => ask<TaskHold | null>('getTaskHold', { taskId }, null);
+/** 292: pay once, invite several offers, the first invited helper to accept gets the task. */
+export type InviteStatus = 'waiting_payment' | 'invited' | 'accepted' | 'lost' | 'cancelled' | 'declined' | 'expired';
+export type InviteRoundStatus = 'awaiting_payment' | 'authorized' | 'capture_asked' | 'captured' | 'cancelled' | 'lapsed' | 'failed';
+export type TaskInvites =
+  | {
+      mine: 'poster';
+      status: InviteRoundStatus;
+      /** What the poster pays: the dearest invited offer plus the service fee. */
+      amount_minor: number;
+      /** Before payment: when the unpaid pick ends. After: when invites stop being acceptable. */
+      expires_at: string;
+      paid_at: string | null;
+      provider: string;
+      winner_id: string | null;
+      invites: {
+        worker_id: string;
+        bid_id: string;
+        status: InviteStatus;
+        offer_minor: number;
+        charged_minor: number;
+        name: string;
+        payee_ready: boolean;
+      }[];
+    }
+  | {
+      mine: 'worker';
+      status: InviteStatus;
+      round: InviteRoundStatus;
+      offer_minor: number;
+      worker_share_minor: number;
+      expires_at: string;
+      /** The worker must have UPI or bank set up before Accept works. */
+      payee_ready: boolean;
+      paid: boolean;
+    };
+/** The task's invite round as the caller may see it, or null when there is none (or nothing for them). */
+export const getTaskInvites = (taskId: string) => ask<TaskInvites | null>('getTaskInvites', { taskId }, null);
+/** Invite up to 5 offers. Each carries the price the poster saw, so an offer edited since is refused. */
+export const inviteHelpers = (taskId: string, picks: { bidId: string; priceMinor: number }[]) =>
+  act<TaskInvites>('inviteHelpers', { taskId, invites: picks });
+/** Take back one invite (workerId) or all of them (no workerId), before anyone accepts. */
+export const cancelInvite = (taskId: string, workerId?: string) =>
+  act<TaskInvites>('cancelInvite', workerId ? { taskId, workerId } : { taskId });
+/** The invited helper takes the task. The payment is then collected and held at once (moneyCapture). */
+export const acceptInvite = async (taskId: string) => {
+  const out = await act<{ ok: boolean; status: string }>('acceptInvite', { taskId });
+  void callMoney({ action: 'capture', taskId }, 'capture failed').catch(() => {
+    // The server retries every hour; nothing for the helper to do.
+  });
+  return out;
+};
+export const declineInvite = (taskId: string) => act<TaskInvites | null>('declineInvite', { taskId });
+
 export const getMoneyLedger = (limit = 100) => ask<MoneyLedger | null>('getMoneyLedger', { limit }, null);
 
 export type Review = Tables<'reviews'> & { author: Profile | null };
@@ -1090,6 +1143,21 @@ export type MoneyCheckout =
 /** Start paying for a hired task: the payment company's checkout, or "already held". */
 export const moneyCheckout = (taskId: string, returnUrl: string) =>
   callMoney<MoneyCheckout>({ action: 'checkout', taskId, returnUrl }, 'Could not start the payment. Nothing was charged. Please try again in a few minutes.');
+
+export type InviteCheckout =
+  | { ok: true; status: InviteRoundStatus }
+  | { ok: true; status: 'awaiting_payment'; fundId: string; provider: string; chargedMinor: number; simulated: boolean; checkout: { url?: string; html?: string } };
+
+/** 292: pay for an invite round. The money is only authorised until a helper accepts. */
+export const moneyFundCheckout = (taskId: string, returnUrl: string) =>
+  callMoney<InviteCheckout>({ action: 'fund-checkout', taskId, returnUrl }, 'Could not start the payment. Nothing was charged. Please try again in a few minutes.');
+
+/** 292: did the invite payment go through? On staging, `simulate` is the test payment itself. */
+export const moneyFundSync = (taskId: string, simulate = false) =>
+  callMoney<{ ok?: boolean; status: string }>(
+    simulate ? { action: 'fund-sync', taskId, simulate: true } : { action: 'fund-sync', taskId },
+    'Could not check the payment',
+  );
 
 /** Ask whether the payment arrived. On staging, `simulate` is the test payment itself. */
 export const moneySync = (taskId: string, simulate = false) =>
