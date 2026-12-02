@@ -529,6 +529,35 @@ await t("dropUnpaidHire needs a task id and calls the drop function with it", as
   assert.ok((await runOp("dropUnpaidHire", { taskId: TASK }, ctx(f))).ok);
 });
 
+await t("inviteHelpers sends each offer with the price the poster saw, in order (292)", async () => {
+  const f = fake(() => ({ data: { status: "awaiting_payment" }, error: null }));
+  const r = await runOp("inviteHelpers", { taskId: TASK, invites: [{ bidId: BID, priceMinor: 50000 }, { bidId: TASK2, priceMinor: 40000 }] }, ctx(f));
+  assert.ok(r.ok);
+  assert.equal(f.calls[0].rpc, "plan_b_invite");
+  assert.deepEqual(f.calls[0].args, { p_task_id: TASK, p_bid_ids: [BID, TASK2], p_prices: [50000, 40000] });
+  for (const invites of [[], [{ bidId: BID }], [{ bidId: "nope", priceMinor: 1 }], Array.from({ length: 11 }, () => ({ bidId: BID, priceMinor: 1 })), "x"]) {
+    const g = fake();
+    const bad = await runOp("inviteHelpers", { taskId: TASK, invites }, ctx(g));
+    assert.ok(!bad.ok && bad.error.code === "BAD_ARGS", JSON.stringify(invites));
+    assert.equal(g.calls.length, 0);
+  }
+});
+
+await t("cancelInvite takes one helper or none (all); accept and decline need only the task (292)", async () => {
+  const one = fake(() => ({ data: {}, error: null }));
+  assert.ok((await runOp("cancelInvite", { taskId: TASK, workerId: BID }, ctx(one))).ok);
+  assert.deepEqual(one.calls[0].args, { p_task_id: TASK, p_worker: BID });
+  const all = fake(() => ({ data: {}, error: null }));
+  assert.ok((await runOp("cancelInvite", { taskId: TASK }, ctx(all))).ok);
+  assert.deepEqual(all.calls[0].args, { p_task_id: TASK, p_worker: null });
+  for (const op of ["acceptInvite", "declineInvite", "getTaskInvites"]) {
+    const g = fake(() => ({ data: {}, error: null }));
+    assert.ok((await runOp(op, { taskId: TASK }, ctx(g))).ok, op);
+    assert.deepEqual(g.calls[0].args, { p_task_id: TASK }, op);
+    assert.equal((await runOp(op, {}, ctx(fake()))).ok, false, op);
+  }
+});
+
 // ------------------------------------------------------- safe error text --
 
 await t("a message a SQL function wrote on purpose passes through, with its detail", async () => {
@@ -931,6 +960,26 @@ await t("B156: recommendedTasks with near keeps in-person jobs within the radius
   // No point given: every open request, as before (older apps keep working).
   const all = await runOp("recommendedTasks", { skills: ["errands"], limit: 10 }, ctx(tableFake({ tasks: B156_TASKS })));
   assert.equal((all.data as unknown[]).length, B156_TASKS.length);
+});
+
+await t("row K: workForYou ranks by learned skills, says why, skips posts already offered on and hidden skills", async () => {
+  const tasks = [
+    { id: "fix", title: "Fix the door", category: "Repairs & Maintenance", created_at: "2026-11-01T00:00:00Z" },
+    { id: "fix-old", title: "Fix a shelf", category: "Repairs & Maintenance", created_at: "2026-10-01T00:00:00Z" },
+    { id: "bake", title: "Bake a cake", category: "Other", created_at: "2026-11-20T00:00:00Z" },
+    { id: "clean", title: "Clean the flat", category: "Home Services", created_at: "2026-11-21T00:00:00Z" },
+  ].map((x) => ({ ...x, poster_id: OTHER, status: "OPEN", kind: "request", loc_lat: null, loc_lng: null, skills: [], description: "" }));
+  const learned = [
+    { worker_id: UID, category_key: "repair maintenance", category: "Repairs & Maintenance", skill: "Repairs", jobs_done: 3, last_done_at: "2026-11-25T00:00:00Z", hidden: false },
+    { worker_id: UID, category_key: "home service", category: "Home Services", skill: null, jobs_done: 9, last_done_at: "2026-11-25T00:00:00Z", hidden: true },
+  ];
+  const bids = [{ task_id: "fix-old", worker_id: UID }];
+  const r = await runOp("workForYou", { limit: 10 }, ctx(tableFake({ tasks, worker_learned_skills: learned, bids, profiles: [] })));
+  assert.ok(r.ok);
+  const out = r.data as { id: string; match_why: string | null }[];
+  assert.deepEqual(out.map((x) => x.id), ["fix", "clean", "bake"]);
+  assert.equal(out[0].match_why, "You did 3 Repairs jobs");
+  assert.equal(out[1].match_why, null);
 });
 
 await t("B156: urgentTasks with near leaves out urgent jobs in other cities, soonest due first", async () => {

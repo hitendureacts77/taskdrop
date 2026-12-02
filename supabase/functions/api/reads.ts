@@ -8,6 +8,7 @@ import {
 } from "./core.ts";
 import { noKeep } from "./publicMemo.ts";
 import { type PromotableRow, crewFilled, isPromotable, pageOf, toPromotable } from "./promotable.ts";
+import { type LearnedSkill, type MatchTask, rankWorkForYou } from "./workMatch.ts";
 import { chatStateFrom, readChatStates } from "./chat.ts";
 import { type Understanding, fitOf, nearConcepts, nearLine, rankedSearch, refreshCatalogSynonyms, relevantOnly, suggestConcepts, understand, whyLine } from "./search.ts";
 import { findContactIssue } from "../_shared/contacts.ts";
@@ -27,6 +28,8 @@ import {
  */
 
 type Row = Record<string, unknown>;
+/** A learned skill as the worker's own screens read it (migration 293). */
+const LEARNED_SKILL_SELECT = "category_key, category, skill, jobs_done, last_done_at, hidden";
 type Task = Row & { id: string; poster_id: string; status: string; loc_lat: number | null; loc_lng: number | null };
 
 /**
@@ -673,6 +676,53 @@ export const READ_OPS: Record<string, Op> = {
     return found.map((t) => ({ t, s: score(t) })).sort((x, y) => y.s - x.s).map((x) => x.t).slice(0, n);
   },
 
+  /**
+   * "Work for you" (row K): open requests the caller has not sent an offer on, ranked by the skills they picked and
+   * the skills they learned from finished jobs (migration 293), best first; each matched one carries `match` and
+   * `match_why` ("You did 3 Repairs jobs"). Posts that match nothing follow, newest first. With `near`, only
+   * in-person requests in reach plus remote ones, as in recommendedTasks (B156).
+   */
+  workForYou: async (ctx, a) => {
+    const n = limit(a, "limit", 40, 60);
+    const near = nearArgOf(a);
+    const [profile, learnedRes] = await Promise.all([
+      ctx.db.from("profiles").select("skills").eq("id", ctx.userId).maybeSingle(),
+      ctx.db.from("worker_learned_skills").select(LEARNED_SKILL_SELECT).eq("worker_id", ctx.userId).eq("hidden", false),
+    ]);
+    const chosen = ((profile.data as { skills?: string[] | null } | null)?.skills ?? []).filter((s) => typeof s === "string");
+    // A failed learned read only loses the extra ranking, never the list.
+    const learned = learnedRes.error ? [] : rows<LearnedSkill>(learnedRes);
+    // Category text was typed by posters: a quote or backslash could upset the filter's list, so those are left to
+    // the newest-posts read (they still rank there).
+    const cats = [...new Set(learned.map((l) => l.category))].filter((c) => !/["\\]/.test(c)).slice(0, 30);
+    const read = async (shape: (q: ReturnType<typeof openTasksQuery>) => PromiseLike<DbResult>) =>
+      near ? await requestsInReach(ctx, near, shape) : rows<Task>(await shape(openTasksQuery(ctx, "request")));
+    const newest = (q: ReturnType<typeof openTasksQuery>) => q.order("created_at", { ascending: false }).limit(60);
+    // The newest posts, plus the newest in the categories they learned, so a fitting post is not lost behind 60 others.
+    const [recent, fitting] = await Promise.all([
+      read(newest),
+      // A failed extra read only loses the extra posts, never the list.
+      cats.length ? read((q) => newest(q.in("category", cats))).catch((): Task[] => []) : Promise.resolve([] as Task[]),
+    ]);
+    const byId = new Map<string, Task>();
+    for (const t of [...fitting, ...recent]) if (!byId.has(t.id)) byId.set(t.id, t);
+    const ids = [...byId.keys()];
+    const quoted = ids.length
+      ? new Set(rows<{ task_id: string }>(
+        await ctx.db.from("bids").select("task_id").eq("worker_id", ctx.userId).in("task_id", ids),
+      ).map((r) => r.task_id))
+      : new Set<string>();
+    const open = [...byId.values()].filter((t) => !quoted.has(t.id)) as (Task & MatchTask)[];
+    return rankWorkForYou(open, chosen, learned, ctx.now?.() ?? new Date()).slice(0, n);
+  },
+
+  /** The skills the caller learned from finished jobs (migration 293), most jobs first; hidden ones included. */
+  myLearnedSkills: async (ctx) =>
+    rows(
+      await ctx.db.from("worker_learned_skills").select(LEARNED_SKILL_SELECT).eq("worker_id", ctx.userId)
+        .order("jobs_done", { ascending: false }).order("last_done_at", { ascending: false }).limit(50),
+    ),
+
   /** Open requests that can be done from anywhere: no pin at all. */
   remoteTasks: async (ctx, a) =>
     rows(
@@ -1133,6 +1183,7 @@ export const READ_OPS: Record<string, Op> = {
 
   /** Plan B: the hold on one task (null when none), for either side of the task. */
   getTaskHold: rpcOp("my_task_hold", (a) => ({ p_task_id: uuid(a, "taskId") })),
+  getTaskInvites: rpcOp("my_task_invites", (a) => ({ p_task_id: uuid(a, "taskId") })),
 
   /** Plan B: the caller's own money record and totals. */
   getMoneyLedger: rpcOp("my_money_ledger", (a) => ({ p_limit: limit(a, "limit", 100, 500) })),

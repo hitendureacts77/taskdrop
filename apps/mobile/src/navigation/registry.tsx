@@ -16,6 +16,7 @@ import { CompareScreen } from '../screens/CompareScreen';
 import { MyQuotesScreen } from '../screens/MyQuotesScreen';
 import { ConfirmScreen } from '../screens/ConfirmScreen';
 import { EscrowScreen } from '../screens/EscrowScreen';
+import { InvitesScreen } from '../screens/InvitesScreen';
 // Active work (Sonnet agent)
 import { SwipeScreen } from '../screens/SwipeScreen';
 import { ActiveScreen } from '../screens/ActiveScreen';
@@ -82,6 +83,7 @@ export const REGISTRY: Partial<Record<ScreenName, ComponentType>> = {
   get myQuotes() { return MyQuotesScreen; },
   get confirm() { return ConfirmScreen; },
   get escrow() { return EscrowScreen; },
+  get invites() { return InvitesScreen; },
   get swipe() { return SwipeScreen; },
   get active() { return ActiveScreen; },
   get chat() { return ChatScreen; },

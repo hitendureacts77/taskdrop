@@ -33,7 +33,7 @@ export const NEVER_REUSE: ReadonlySet<string> = new Set([
   // own skills (row E): the already-covered check must see a term someone added a moment ago
   'checkCatalogTerm',
   // money
-  'getWallet', 'getEscrowHeld', 'listWalletActivity', 'getMoneyMode', 'getTaskHold', 'getMoneyLedger', 'listPayouts', 'listPayoutDestinations',
+  'getWallet', 'getEscrowHeld', 'listWalletActivity', 'getMoneyMode', 'getTaskHold', 'getTaskInvites', 'getMoneyLedger', 'listPayouts', 'listPayoutDestinations',
   'feesSince', 'platformFees', 'settleClearedEarnings', 'myStats', 'listPromotions',
   // promotions (migration 203): the auction charges and changes every time a list opens
   'promotionQuote', 'promotedLive', 'promotionResults', 'promotableTasksPage',
@@ -63,6 +63,8 @@ export const NEVER_REUSE: ReadonlySet<string> = new Set([
 export const PER_PERSON_REUSE: ReadonlySet<string> = new Set([
   // the ranked skills and categories list (row E); the app keeps its own 5-minute copy too
   'listCatalog',
+  // Work for you and the skills learned from finished jobs (row K)
+  'workForYou', 'myLearnedSkills',
   // feeds and task lists (row rules and blocked people make them per person)
   'listOpenTasks', 'listMyTasks', 'listMyAssignments', 'countBidsByTask', 'searchTasks', 'attachPosters',
   'searchTasksWithPosters', 'searchSuggest', 'searchFallbacks', 'getPosterStats', 'promotableTasks', 'recommendedTasks', 'remoteTasks',
