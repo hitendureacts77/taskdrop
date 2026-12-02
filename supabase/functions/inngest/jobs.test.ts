@@ -53,6 +53,10 @@ test("alert wording carries the facts and survives missing fields", () => {
   const s = alertFor("taskdrop/support.opened", { from: "Meera", category: "payment" });
   assert.equal(s?.title, "New help request");
   assert.equal(s?.body, "Meera · payment. Open Help requests to read it.");
+  // reopen_support_ticket (migration 280) raises the same event, marked as a reopen.
+  const r = alertFor("taskdrop/support.opened", { user_id: "u1", category: "safety", reopened: true }, "Meera");
+  assert.equal(r?.title, "Help request reopened");
+  assert.equal(r?.body, "Meera · safety. Open Help requests to read it.");
 });
 
 test("alerts name people from a database lookup; events carry ids only", () => {

@@ -1840,26 +1840,32 @@ export type Database = {
       }
       support_messages: {
         Row: {
+          attachments: string[]
           body: string
           created_at: string
           from_staff: boolean
           id: string
+          internal: boolean
           sender_id: string | null
           ticket_id: string
         }
         Insert: {
+          attachments?: string[]
           body: string
           created_at?: string
           from_staff?: boolean
           id?: string
+          internal?: boolean
           sender_id?: string | null
           ticket_id: string
         }
         Update: {
+          attachments?: string[]
           body?: string
           created_at?: string
           from_staff?: boolean
           id?: string
+          internal?: boolean
           sender_id?: string | null
           ticket_id?: string
         }
@@ -1875,32 +1881,60 @@ export type Database = {
       }
       support_tickets: {
         Row: {
+          assignee_id: string | null
           category: string
           created_at: string
+          first_response_at: string | null
           id: string
+          number: number
           page: string | null
+          priority: string
+          rated_at: string | null
+          rating_note: string | null
+          rating: number | null
+          reopened_count: number
+          resolved_at: string | null
           status: string
           subject: string
+          task_id: string | null
           updated_at: string
           user_id: string
         }
         Insert: {
+          assignee_id?: string | null
           category: string
           created_at?: string
+          first_response_at?: string | null
           id?: string
           page?: string | null
+          priority?: string
+          rated_at?: string | null
+          rating_note?: string | null
+          rating?: number | null
+          reopened_count?: number
+          resolved_at?: string | null
           status?: string
           subject: string
+          task_id?: string | null
           updated_at?: string
           user_id: string
         }
         Update: {
+          assignee_id?: string | null
           category?: string
           created_at?: string
+          first_response_at?: string | null
           id?: string
           page?: string | null
+          priority?: string
+          rated_at?: string | null
+          rating_note?: string | null
+          rating?: number | null
+          reopened_count?: number
+          resolved_at?: string | null
           status?: string
           subject?: string
+          task_id?: string | null
           updated_at?: string
           user_id?: string
         }

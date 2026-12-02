@@ -38,7 +38,7 @@ const sameSpot = [
 test('zoomed out, things in one area make one group; far ones stay alone', () => {
   const items = layoutPins(groupPins(sameSpot, 60), { zoom: SPREAD_ZOOM - 2, gap });
   assert.equal(items.length, 2);
-  assert.deepEqual(items[0], { kind: 'group', ids: ['a', 'b', 'c'], x: (200 + 200 + 201) / 3, y: (200 + 200 + 199) / 3 });
+  assert.deepEqual(items[0], { kind: 'group', ids: ['a', 'b', 'c'], x: 200, y: 200 });
   assert.equal(items[1]!.kind, 'one');
 });
 
@@ -153,4 +153,9 @@ test('zoomed out nothing moves: stacks and price pins stay on their points', () 
   const groups = groupPins(pins, 80);
   const items = layoutPins(groups, { zoom: SPREAD_ZOOM - 1, gap: TASK_GAP, box: taskBox });
   assert.deepEqual(items.map((it) => [it.x, it.y]), groups.map((g) => [g.x, g.y]));
+});
+
+test('zoomed out, a stacked pin stands on its top pin, not the average of the stack', () => {
+  const items = layoutPins(groupPins([{ id: 'top', x: 100, y: 100 }, { id: 'b', x: 130, y: 100 }], 60), { zoom: SPREAD_ZOOM - 2, gap });
+  assert.deepEqual(items[0], { kind: 'group', ids: ['top', 'b'], x: 100, y: 100 });
 });
