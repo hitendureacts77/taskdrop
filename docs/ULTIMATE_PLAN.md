@@ -2466,6 +2466,7 @@ done 1.18
 - [x] [sonnet] Admin: inbox with #, priority, assignee, waiting colour, filters, search and figures; ticket view with staff notes, assign, priority, person panel; saved replies page (admin PR 108) · Done 2 Dec
 - [x] [opus] Checked on web (local build against staging): sent ticket #1019 about a task, receipt notification, staff reply appears by itself, staff note hidden, resolve, 4-star rating, reopen offer · Done 2 Dec
 - [x] Phone update: installed the staging app (build r2dec) over USB, as you asked instead of an OTA; it opens with no crash, and zoomed out the Find work map shows each group's highest price, none red · Done 2 Dec
+- [x] [opus] Map: where two price labels overlap, the bigger price now sits on top (seen on your phone: ₹3,500 half covered ₹4,500); phone map and website (PR 739) · Done 2 Dec
 - [ ] admin.taskdrop.in rebuild: waits for Vercel's daily build limit
 
 **Your decision (default used):** reply promise 24 hours (the admin already flags a request as late after 24 hours). Say a different number to change it.
