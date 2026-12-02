@@ -202,6 +202,35 @@ async function forgetDraftsOnDevice(userId: string | null): Promise<void> {
   await forgetGuestThingsOnDevice();
 }
 
+/**
+ * Everything one account kept on this device: the half-made post, drafts, templates, big days, what a guest left,
+ * and the push registration memo. Each step on its own (account sweep, 2 Dec): one failing (storage full) must never
+ * stop the rest, nor the sign-out that follows. Used by sign-out and by account deletion. Returns the push token that
+ * was registered, so sign-out can tell the server to stop sending to it.
+ */
+export async function forgetAccountOnDevice(userId: string | null): Promise<string | null> {
+  const step = async (what: string, run: () => Promise<unknown>) => {
+    try {
+      await run();
+    } catch (e) {
+      reportError(e, `forget-${what}`);
+    }
+  };
+  await step('wizard', () => clearWizard());
+  await step('drafts', () => forgetDraftsOnDevice(userId));
+  try {
+    return forgetPushRegistration();
+  } catch (e) {
+    reportError(e, 'forget-push');
+    return null;
+  }
+}
+
+/** Settles within `ms`: a hung network must not keep the Sign out button spinning. */
+function within<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
+  return Promise.race([p, new Promise<undefined>((done) => setTimeout(() => done(undefined), ms))]);
+}
+
 WebBrowser.maybeCompleteAuthSession();
 
 /**
@@ -664,17 +693,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = useCallback(async (opts?: SignOutOptions) => {
     // Emptied now, and again when the sign-out is heard (lib/gateway.ts): nothing is kept for the next person.
     forgetEverything();
-    // A half-made post stays with its account: the next person on this device never sees it.
-    await clearWizard();
-    // Nor this person's drafts, nor anything a guest left on the device (B31).
+    // A half-made post stays with its account: the next person on this device never sees it. Nor this person's
+    // drafts, nor anything a guest left on the device (B31). A failing step never stops the sign-out below.
     const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
-    await forgetDraftsOnDevice(data.session?.user.id ?? signedInAs);
+    const token = await forgetAccountOnDevice(data.session?.user.id ?? signedInAs);
     // This phone stops getting the signed-out person's alerts. Needs the session, so before signOut; never blocks it.
     try {
-      const token = forgetPushRegistration();
       const me = data.session?.user.id;
       if (token && me) {
-        await callApi('forgetPushToken', { token });
+        await within(callApi('forgetPushToken', { token }), 5000);
       }
     } catch (e) {
       reportError(e, 'signout-push-token');

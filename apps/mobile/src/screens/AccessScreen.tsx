@@ -371,6 +371,8 @@ export function AccessScreen() {
    * it again once the account exists, and has the final say.
    */
   const confirmBirth = async () => {
+    // A second tap while the code is being sent would ask again and get the one-a-minute refusal.
+    if (busy) return;
     const date = parseBirthDate(dob.day, dob.month, dob.year);
     if (!date) return flash('Enter a real date of birth');
     if (ageOn(date) < MIN_SIGNUP_AGE) {
@@ -414,8 +416,13 @@ export function AccessScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [complete, busy, stage]);
 
+  // One verify at a time, whoever starts it (the auto-submit above or the button): a tap on "Verify" right after
+  // the sixth digit sent the spent code again and flashed "not right" over a sign-in that worked (sweep, 2 Dec).
+  const verifyInFlight = useRef(false);
   const verify = async () => {
     if (!complete) return flash('Enter all six digits');
+    if (verifyInFlight.current || accepted.current) return;
+    verifyInFlight.current = true;
     setBusy(true);
     try {
       await verifyCode(phone, otp, door);
@@ -432,7 +439,8 @@ export function AccessScreen() {
         }
       }
       celebrate(door === 'signin' ? 'Welcome back' : 'Number verified');
-      await proceed();
+      // Signed in: a hiccup while choosing the next page must not say the code was wrong and leave them here.
+      await proceed().catch(() => reset('home'));
     } catch (e) {
       if (e instanceof AuthError && (e.accountExists || e.noAccount)) {
         // The number changed hands between sending and verifying. Start over
@@ -447,6 +455,7 @@ export function AccessScreen() {
       // Clear it, or the auto-submit cannot fire again for a retry.
       setOtp('');
     } finally {
+      verifyInFlight.current = false;
       setBusy(false);
     }
   };
@@ -481,10 +490,14 @@ export function AccessScreen() {
     }
   };
 
+  // A ref, not pwBusy: two Enters in one frame both saw pwBusy false, and a wrong password counted twice toward the lockout.
+  const pwInFlight = useRef(false);
   const passwordSignIn = async () => {
+    if (pwInFlight.current) return;
     const missing = !username.trim() && !password ? 'Enter your username and password.' : !username.trim() ? 'Enter your username.' : !password ? 'Enter your password.' : null;
     setPwMissing(missing);
     if (missing) return flash(missing);
+    pwInFlight.current = true;
     setPwBusy(true);
     try {
       await signInWithUsername(username, password);
@@ -494,6 +507,7 @@ export function AccessScreen() {
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Could not sign in');
     } finally {
+      pwInFlight.current = false;
       setPwBusy(false);
     }
   };
