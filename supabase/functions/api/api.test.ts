@@ -522,6 +522,13 @@ await t("searchTasksWithPosters answers what searchTasks then attachPosters woul
   assert.equal(h.calls.filter((c) => c.table === "profiles").length, 0);
 });
 
+await t("dropUnpaidHire needs a task id and calls the drop function with it", async () => {
+  const bad = await runOp("dropUnpaidHire", {}, ctx(fake()));
+  assert.equal(bad.ok, false);
+  const f = fake(() => ({ data: { id: TASK }, error: null }));
+  assert.ok((await runOp("dropUnpaidHire", { taskId: TASK }, ctx(f))).ok);
+});
+
 // ------------------------------------------------------- safe error text --
 
 await t("a message a SQL function wrote on purpose passes through, with its detail", async () => {

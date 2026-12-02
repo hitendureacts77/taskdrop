@@ -605,6 +605,7 @@ export const cancelTask = async (taskId: string, reason?: string) => {
   settleIfPlanB(taskId); // refund (or split) at once (fire and forget)
   return task;
 };
+export const dropUnpaidHire = (taskId: string) => act<Task>('dropUnpaidHire', { taskId });
 export const openDispute = (taskId: string, reason?: string) =>
   act<Task>('openDispute', { taskId, reason: reason?.trim() || null });
 export const submitReview = (taskId: string, rating: number, comment?: string) =>

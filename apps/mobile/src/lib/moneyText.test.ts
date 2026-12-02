@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { afterWorkNote, earningsNote, earningsStatusLine, hireRefusal, jobOnWallet, waitingOnWorkerPayee, withdrawalLine } from './moneyText.ts';
+import { afterWorkNote, earningsNote, earningsStatusLine, hireRefusal, jobOnWallet, waitingOnWorkerPayee, withdrawalLine, JUST_ADDED_PAYEE } from './moneyText.ts';
 
 const day = (iso: string) => iso.slice(0, 10);
 const base = {
@@ -86,4 +86,8 @@ test('waitingOnWorkerPayee: only an unpaid hire whose worker is not payable', ()
   assert.equal(waitingOnWorkerPayee({ status: 'awaiting_payment' }), false);
   assert.equal(waitingOnWorkerPayee({ status: 'held', payee_ready: false }), false);
   assert.equal(waitingOnWorkerPayee(null), false);
+});
+
+test('JUST_ADDED_PAYEE is the exact server refusal the Pay screen watches for', () => {
+  assert.equal(JUST_ADDED_PAYEE, 'They just added their UPI or bank. You can pay now.');
 });

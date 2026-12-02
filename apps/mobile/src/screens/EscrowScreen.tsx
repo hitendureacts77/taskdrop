@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BackButton, systemHeader } from '../components/kit';
+import { BackButton, ConfirmDialog, systemHeader } from '../components/kit';
 import { Icon } from '../components/Icon';
 import { View, Text as RNText, Animated, ScrollView, Modal, Platform } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -11,6 +11,7 @@ import { reportError } from '../lib/errors';
 import {
   getTaskDetail,
   getTaskHold,
+  dropUnpaidHire,
   getWallet,
   moneyCheckout,
   moneySync,
@@ -24,7 +25,7 @@ import { claimCheckoutWindow, dropCheckoutWindow, fillCheckoutWindow, spendAutoP
 import { canTapPay, payButtonMode, payWaitExpired } from '../lib/payStep';
 import { PaymentSheet } from '../components/PaymentSheet';
 import { hireFineNote } from '../lib/closeTaskText';
-import { isWaitingForPayee, waitingOnWorkerPayee } from '../lib/moneyText';
+import { isWaitingForPayee, waitingOnWorkerPayee, JUST_ADDED_PAYEE } from '../lib/moneyText';
 import { useFees } from '../lib/useFees';
 import { Pressy, tx } from '../components/primitives';
 import { AddFundsSheet } from '../components/AddFundsSheet';
@@ -143,6 +144,32 @@ export function EscrowScreen() {
       alive = false;
     };
   }, [taskId, planB, modeLoaded, focusTick]);
+
+  // Poster drops a hire that is only waiting for the worker's UPI and goes back to the offers.
+  const [dropAsk, setDropAsk] = useState(false);
+  const [dropping, setDropping] = useState(false);
+  const dropHire = async () => {
+    if (dropping || !taskId) return;
+    setDropping(true);
+    try {
+      await dropUnpaidHire(taskId);
+      setDropAsk(false);
+      flash('Hire dropped. Pick another offer.');
+      go('taskManage', { taskId });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Could not drop this hire';
+      setDropAsk(false);
+      if (msg === JUST_ADDED_PAYEE) {
+        // They added their UPI while we looked: re-read the hold so the Pay button appears.
+        void getTaskHold(taskId)
+          .then((h) => setPayeeWait(waitingOnWorkerPayee(h)))
+          .catch((er) => reportError(er, 'money'));
+      }
+      flash(msg);
+    } finally {
+      setDropping(false);
+    }
+  };
 
   const totalMinor =
     dueMinor ??
@@ -428,8 +455,16 @@ export function EscrowScreen() {
     >
       <RNText style={tx('700', 15, t.colors.accentDeep)}>Waiting for {who ?? 'the worker'} to add their UPI</RNText>
       <RNText style={tx('400', 13, t.colors.accentDeep, { marginTop: 6, lineHeight: 19.5 })}>
-        We've told them. You'll get a notice the moment you can pay. Nothing is charged until then. If they don't add it within 24 hours, the hire ends and your task takes offers again.
+        We've told them. You'll get a notice the moment you can pay. Nothing is charged until then. If they don't add it within 24 hours, the hire ends and your task takes offers again. Or pick someone else now.
       </RNText>
+      <Pressy
+        onPress={() => setDropAsk(true)}
+        disabled={dropping}
+        scaleTo={0.97}
+        style={{ marginTop: 12, borderRadius: 999, borderWidth: 1, borderColor: t.colors.accentBorder, paddingVertical: 12, alignItems: 'center', opacity: dropping ? 0.6 : 1 }}
+      >
+        <RNText style={tx('700', 14, t.colors.accentDeep)}>Pick someone else</RNText>
+      </Pressy>
     </View>
   );
   const showWait = planB && payeeWait;
@@ -541,6 +576,17 @@ export function EscrowScreen() {
           </View>
         </View>
       </Modal>
+      <ConfirmDialog
+        visible={dropAsk}
+        icon="close"
+        title="Pick someone else?"
+        message={`${who ?? 'The worker'} will be told you went with another offer. Your task goes back to taking offers, and their offer stays in the list in case they add their UPI later.`}
+        confirmLabel="Pick someone else"
+        cancelLabel="Keep waiting"
+        busy={dropping}
+        onCancel={() => setDropAsk(false)}
+        onConfirm={() => void dropHire()}
+      />
     </>
   ) : (
     <AddFundsSheet

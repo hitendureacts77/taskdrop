@@ -1,4 +1,4 @@
--- 281: hire before the worker adds where to be paid (owner, 2 Dec 2026).
+-- 282: hire before the worker adds where to be paid (owner, 2 Dec 2026).
 --
 -- Before: under Plan B a worker could send offers without a payout account, but hiring them was refused
 -- ("This worker has not set up payments yet") and auto-hire skipped them.
@@ -14,10 +14,11 @@
 --   * plan_b_save_payee / plan_b_payee_status: when an account turns active, posters waiting on it are told.
 --   * my_task_hold: adds payee_ready, so the Pay screen can show "waiting for their UPI" instead of a button.
 -- The unpaid hire still expires after plan_b_unpaid_hours (24 h) and the task takes offers again.
--- Undo: re-run the five function bodies from 195 (open_hold, checkout_terms, save_payee, payee_status, my_task_hold) and drop private.plan_b_tell_waiting_posters.
--- Additive only: function bodies replaced, one new private function, no table change.
+-- Undo: re-run the five function bodies from 195 (open_hold, checkout_terms, save_payee, payee_status, my_task_hold) and drop private.plan_b_tell_waiting_posters and public.plan_b_drop_unpaid_hire.
+--   * plan_b_drop_unpaid_hire (new): the poster drops a hire still waiting for the worker's UPI and picks another offer.
+-- Additive only: function bodies replaced, one new private and one new public function, no table change.
 
--- 281: a worker just became payable. Each poster whose unpaid hire waits on them is told.
+-- 282: a worker just became payable. Each poster whose unpaid hire waits on them is told.
 create or replace function private.plan_b_tell_waiting_posters(p_worker uuid)
 returns void
 language plpgsql
@@ -76,7 +77,7 @@ begin
   update public.assignments set escrow_minor = v_amt.charged
    where task_id = p_task_id and worker_id = v_worker;
 
-  -- 281: hired before adding where to be paid. The poster's Pay waits for it; tell the worker now.
+  -- 282: hired before adding where to be paid. The poster's Pay waits for it; tell the worker now.
   if not private.payee_ready(v_worker) then
     perform private.notify(v_worker, 'payee_needed', 'You''re hired: add your UPI to start',
       'You were chosen for ' || private.label(v_task.title)
@@ -148,7 +149,7 @@ begin
         status = excluded.status, method = coalesce(excluded.method, a.method),
         method_hint = coalesce(excluded.method_hint, a.method_hint),
         status_note = excluded.status_note, updated_at = now();
-  -- 281: posters waiting to pay this worker can pay now.
+  -- 282: posters waiting to pay this worker can pay now.
   if p_status = 'active' then
     perform private.plan_b_tell_waiting_posters(p_user);
   end if;
@@ -169,7 +170,7 @@ begin
   update public.payout_accounts
      set status = p_status, status_note = left(p_note, 200), updated_at = now()
    where provider = p_provider and provider_account_id = p_account_id;
-  -- 281: posters waiting to pay this worker can pay now.
+  -- 282: posters waiting to pay this worker can pay now.
   if p_status = 'active' then
     perform private.plan_b_tell_waiting_posters(a.user_id)
        from public.payout_accounts a where a.provider = p_provider and a.provider_account_id = p_account_id;
@@ -201,9 +202,58 @@ begin
     'release_minor', v_hold.release_minor, 'refund_minor', v_hold.refund_minor,
     'expires_at', v_hold.expires_at, 'paid_at', v_hold.paid_at, 'settled_at', v_hold.settled_at,
     'provider', v_hold.provider, 'mine', case when auth.uid() = v_hold.poster_id then 'poster' else 'worker' end,
-    -- 281: false while an unpaid hire waits for the worker to add their UPI or bank.
+    -- 282: false while an unpaid hire waits for the worker to add their UPI or bank.
     'payee_ready', v_hold.status <> 'awaiting_payment' or private.payee_ready(v_hold.worker_id));
 end;
 $$;
 revoke all on function public.my_task_hold(uuid) from public, anon;
 grant execute on function public.my_task_hold(uuid) to authenticated;
+
+-- 282: the poster drops an unpaid hire that waits for the worker's UPI or bank, and picks another offer now
+-- instead of waiting out plan_b_unpaid_hours. Only while the worker still cannot be paid: then no checkout can
+-- exist (plan_b_checkout_terms refuses), so no money is in flight. Once the worker is payable the poster pays,
+-- or cancels the task as before. Same clean-up as plan_b_expire_unpaid; the worker's offer stays, unlocked,
+-- so the poster can still pick them later. A payment that somehow lands on the ended hold is sent straight
+-- back by plan_b_mark_paid (195), as for an expired hire.
+create or replace function public.plan_b_drop_unpaid_hire(p_task_id uuid)
+returns public.tasks
+language plpgsql
+security definer
+set search_path to 'public', 'private', 'pg_temp'
+as $$
+declare
+  v_task public.tasks;
+  v_hold public.task_holds;
+begin
+  if auth.uid() is null then raise exception 'Sign in first'; end if;
+  select * into v_task from public.tasks where id = p_task_id for update;
+  if not found or v_task.poster_id is distinct from auth.uid() then
+    raise exception 'Only the poster can do this.';
+  end if;
+  select * into v_hold from public.task_holds
+   where task_id = p_task_id and status = 'awaiting_payment'
+   order by created_at desc limit 1 for update;
+  if not found or v_task.status <> 'LOCKED' or v_task.funded_at is not null then
+    raise exception 'This hire is not waiting for payment any more.';
+  end if;
+  if private.payee_ready(v_hold.worker_id) then
+    raise exception 'They just added their UPI or bank. You can pay now.';
+  end if;
+
+  update public.task_holds set status = 'expired', settled_at = now(), updated_at = now() where id = v_hold.id;
+  update public.assignments set status = 'refunded'
+   where task_id = p_task_id and worker_id = v_hold.worker_id and status = 'assigned';
+  update public.bids set is_locked = false where task_id = p_task_id and worker_id = v_hold.worker_id;
+  update public.tasks set status = 'OPEN', locked_bid_id = null, locked_minor = null
+   where id = p_task_id
+   returning * into v_task;
+
+  perform private.notify(v_hold.worker_id, 'hire_dropped', 'The poster went with another offer',
+    'You were not set up to be paid yet, so ' || private.label(v_task.title)
+      || ' is taking offers again. Your offer is still there. Add your UPI or bank so you can be hired next time.',
+    p_task_id);
+  return v_task;
+end;
+$$;
+revoke all on function public.plan_b_drop_unpaid_hire(uuid) from public, anon;
+grant execute on function public.plan_b_drop_unpaid_hire(uuid) to authenticated;

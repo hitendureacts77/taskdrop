@@ -134,6 +134,9 @@ export function isWaitingForPayee(message: string): boolean {
   return /waiting for the worker/i.test(message);
 }
 
+/** The server's answer to "pick someone else" when the worker has just added their UPI or bank (migration 282). */
+export const JUST_ADDED_PAYEE = 'They just added their UPI or bank. You can pay now.';
+
 /** A refusal when hiring or paying, in words for the poster. Other messages pass through unchanged. */
 export function hireRefusal(message: string): string {
   if (isWaitingForPayee(message)) return 'Waiting for the worker to add their UPI or bank. You can pay as soon as they do.';

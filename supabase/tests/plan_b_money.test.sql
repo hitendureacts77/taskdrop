@@ -3,7 +3,7 @@
 -- Pay per task, the payment company holds the money, TaskDrop never holds a balance. This walks every
 -- money row in docs/design/plan-b-money/DESIGN.md §2 against the database, with the provider played
 -- by the service-role calls the money function makes (set_order, mark_paid, claim_move, record_move):
---   a worker with no payee account can be hired but paying waits for one (281); hire opens a hold; paying holds it (once, exact amount only);
+--   a worker with no payee account can be hired but paying waits for one (282); hire opens a hold; paying holds it (once, exact amount only);
 --   approve / auto-complete release; cancel before start refunds; cancel after start splits;
 --   walk-away refunds and reopens; disputes both ways; the money stop blocks releases, never refunds;
 --   unpaid hires expire; a late payment for an ended hire goes straight back; the ledger is
@@ -169,7 +169,7 @@ begin
   update public.settings set value = to_jsonb('simulated'::text) where key = 'money_provider';
   update public.settings set value = 'false'::jsonb where key = 'money_paused';
 
-  -- ---- row 1 (281): a worker with no payee account can be hired; only the payment waits ------
+  -- ---- row 1 (282): a worker with no payee account can be hired; only the payment waits ------
   v_task := pg_temp.hire(v_poster, v_nopay, v_price, 'planb no payee');
   v_hold := pg_temp.hold_of(v_task);
   assert v_hold.status = 'awaiting_payment', format('hiring a worker with no payee account should open an unpaid hold, was %s', v_hold.status);
@@ -187,10 +187,51 @@ begin
   end;
   assert v_err like 'Waiting for the worker%', format('paying before the worker can be paid must be refused, got %s', v_err);
 
+  -- the poster can drop a hire that waits for the worker's UPI and pick another offer (282)
+  declare
+    v_drop uuid := pg_temp.hire(v_poster, v_nopay, v_price, 'planb drop waiting hire');
+  begin
+    perform pg_temp.become(v_worker);
+    v_err := null;
+    begin
+      perform public.plan_b_drop_unpaid_hire(v_drop);
+    exception when others then v_err := sqlerrm;
+    end;
+    assert v_err = 'Only the poster can do this.', format('only the poster may drop a hire, got %s', v_err);
+    perform pg_temp.become(v_poster);
+    select * into v_row from public.plan_b_drop_unpaid_hire(v_drop);
+    assert v_row.status = 'OPEN' and v_row.locked_bid_id is null, format('a dropped hire should reopen the task, was %s', v_row.status);
+    perform pg_temp.as_operator();
+    assert pg_temp.hold_of(v_drop).status = 'expired', 'a dropped hire should end its unpaid hold';
+    assert not exists (select 1 from public.bids where task_id = v_drop and worker_id = v_nopay and is_locked),
+      'the dropped worker''s offer should be unlocked, not locked';
+    assert exists (select 1 from public.bids where task_id = v_drop and worker_id = v_nopay),
+      'the dropped worker''s offer should stay in the list';
+    assert exists (select 1 from public.notifications where user_id = v_nopay and task_id = v_drop and kind = 'hire_dropped'),
+      'the dropped worker should be told';
+    perform pg_temp.become(v_poster);
+    v_err := null;
+    begin
+      perform public.plan_b_drop_unpaid_hire(v_drop);
+    exception when others then v_err := sqlerrm;
+    end;
+    assert v_err like 'This hire is not waiting%', format('dropping twice must be refused, got %s', v_err);
+    perform pg_temp.as_operator();
+  end;
+
   -- the worker adds their UPI: the poster is told and can pay; the money is then held as usual
   perform public.plan_b_save_payee(v_nopay, 'simulated', 'acc_test_nopay', 'active', 'upi', 'UPI ••••@okaxis');
   assert exists (select 1 from public.notifications where user_id = v_poster and task_id = v_task and kind = 'payee_ready'),
     'the waiting poster should be told they can pay now';
+  -- once the worker is payable the poster pays (or cancels); dropping is refused, so no checkout is cut off
+  perform pg_temp.become(v_poster);
+  v_err := null;
+  begin
+    perform public.plan_b_drop_unpaid_hire(v_task);
+  exception when others then v_err := sqlerrm;
+  end;
+  assert v_err like 'They just added%', format('dropping a payable hire must be refused, got %s', v_err);
+  perform pg_temp.as_operator();
   v_json := public.plan_b_checkout_terms(v_task, v_poster);
   assert v_json ->> 'payee_account_id' = 'acc_test_nopay', format('checkout should name the new payee account: %s', v_json);
   perform pg_temp.become(v_poster);

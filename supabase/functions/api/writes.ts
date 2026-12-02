@@ -327,6 +327,7 @@ export const WRITE_OPS: Record<string, Op> = {
     }
     return take(await ctx.db.rpc("lock_bid", args), offerChangedRefusal);
   },
+  dropUnpaidHire: rpcOp("plan_b_drop_unpaid_hire", taskOnly),
   payTaskFromWallet: rpcOp("pay_task_from_wallet", taskOnly),
   startTask: rpcOp("start_task", taskOnly),
   markWorkDone: rpcOp("mark_work_done", taskOnly),
