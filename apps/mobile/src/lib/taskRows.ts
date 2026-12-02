@@ -118,8 +118,9 @@ export function posterRow(task: Task, quoteCount = 0): ViewRow {
     case 'OVERDUE':
       return { ...base, bucket: 1, state: 'OVERDUE', tone: 'signal', meta: 'Past the agreed time', act: 'active' };
     case 'WORK_DONE':
-    case 'REVISION_REQUESTED':
       return { ...base, bucket: 1, state: 'MARKED DONE · REVIEW THE PROOF', tone: 'gold', meta: 'Tap to see the proof and release', act: 'active' };
+    case 'REVISION_REQUESTED':
+      return { ...base, bucket: 1, state: 'CHANGES ASKED', tone: 'blue', meta: 'Waiting for the worker to send it again', act: 'active' };
     case 'COMPLETED':
     case 'AUTO_COMPLETED':
       // What was paid (offer + service fee), the figure the card and the review screen both show.

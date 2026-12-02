@@ -1,6 +1,9 @@
 import { useEffect } from 'react';
 import { useAuth } from '../providers/AuthProvider';
 import { useNav } from '../providers/NavProvider';
+import { useMode } from '../providers/ModeProvider';
+import { useApp } from '../providers/AppStateProvider';
+import { openNotification, opensMoneyPage } from '../lib/openNotification';
 import { markNotificationsRead, subscribeToNotifications } from '../data/extras';
 import { onNotificationTap, setupPush, showLocal } from '../lib/push';
 import { appPlatform, appVersion, installId, osVersion } from '../lib/appInfo';
@@ -16,6 +19,8 @@ import { afterDraw } from '../lib/afterDraw';
 export function PushBridge() {
   const { userId } = useAuth();
   const { go } = useNav();
+  const { setMode } = useMode();
+  const { flash, setOpenTask, startedOf } = useApp();
 
   useEffect(() => {
     if (!userId) return;
@@ -38,18 +43,23 @@ export function PushBridge() {
     };
   }, [userId]);
 
-  // A message opens its chat (and that alert is read); everything else opens the alerts list, where the row says
-  // what happened and opens the right page. The tap used to drop the task and always land on the list (sweep, 2 Dec).
+  // A tapped push opens the task it is about (and is marked read); with no task it opens the list.
+  // Only once signed in: on a cold start the tap that opened the app is read once, and must not be spent
+  // before the session is back (it would open nothing and never be tried again).
   useEffect(
     () =>
-      onNotificationTap((data) => {
-        if (data.kind === 'message' && data.taskId) {
-          if (data.notificationId) void markNotificationsRead([data.notificationId]).catch(() => {});
-          return go('chat', { taskId: data.taskId });
-        }
-        go('notifications');
+      !userId
+        ? undefined
+        : onNotificationTap((data) => {
+        const target = { kind: data.kind, task_id: data.taskId, ticket_id: data.ticketId };
+        if (!data.taskId && !data.ticketId && !opensMoneyPage(target)) return go('notifications');
+        if (data.notificationId) void markNotificationsRead([data.notificationId]).catch(() => {});
+        void openNotification(
+          target,
+          { userId, go, flash, setMode, setOpenTask, startedOf },
+        ).catch(() => go('notifications'));
       }),
-    [go],
+    [go, userId, flash, setMode, setOpenTask, startedOf],
   );
 
   return null;
