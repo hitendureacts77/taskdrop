@@ -3,7 +3,7 @@
 -- Pay per task, the payment company holds the money, TaskDrop never holds a balance. This walks every
 -- money row in docs/design/plan-b-money/DESIGN.md §2 against the database, with the provider played
 -- by the service-role calls the money function makes (set_order, mark_paid, claim_move, record_move):
---   a worker with no payee account can be hired but paying waits for one (280); hire opens a hold; paying holds it (once, exact amount only);
+--   a worker with no payee account can be hired but paying waits for one (281); hire opens a hold; paying holds it (once, exact amount only);
 --   approve / auto-complete release; cancel before start refunds; cancel after start splits;
 --   walk-away refunds and reopens; disputes both ways; the money stop blocks releases, never refunds;
 --   unpaid hires expire; a late payment for an ended hire goes straight back; the ledger is
@@ -169,7 +169,7 @@ begin
   update public.settings set value = to_jsonb('simulated'::text) where key = 'money_provider';
   update public.settings set value = 'false'::jsonb where key = 'money_paused';
 
-  -- ---- row 1 (280): a worker with no payee account can be hired; only the payment waits ------
+  -- ---- row 1 (281): a worker with no payee account can be hired; only the payment waits ------
   v_task := pg_temp.hire(v_poster, v_nopay, v_price, 'planb no payee');
   v_hold := pg_temp.hold_of(v_task);
   assert v_hold.status = 'awaiting_payment', format('hiring a worker with no payee account should open an unpaid hold, was %s', v_hold.status);

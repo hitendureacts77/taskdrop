@@ -131,7 +131,7 @@ export function EscrowScreen() {
     };
   }, [taskId, planB, modeLoaded]);
 
-  // Migration 280: the worker may be hired before they add a UPI or bank. Then only the poster's payment waits.
+  // Migration 281: the worker may be hired before they add a UPI or bank. Then only the poster's payment waits.
   const [payeeWait, setPayeeWait] = useState(false);
   useEffect(() => {
     if (!modeLoaded || !planB || !taskId) return;

@@ -129,7 +129,7 @@ export function payeeCard(
   }
 }
 
-/** The server's answer when the poster tries to pay before the worker has added a UPI or bank (migration 280). */
+/** The server's answer when the poster tries to pay before the worker has added a UPI or bank (migration 281). */
 export function isWaitingForPayee(message: string): boolean {
   return /waiting for the worker/i.test(message);
 }

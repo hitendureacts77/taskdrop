@@ -27,11 +27,11 @@ export const ACCEPTED = new Map([
   ],
   [
     'private.plan_b_open_hold: This worker has not set up payments yet',
-    '280: a worker can be hired before adding UPI or bank (owner, 2 Dec 2026); plan_b_checkout_terms still refuses the payment until they have',
+    '281: a worker can be hired before adding UPI or bank (owner, 2 Dec 2026); plan_b_checkout_terms still refuses the payment until they have',
   ],
   [
     'public.plan_b_checkout_terms: This worker has not set up payments yet',
-    '280: same refusal, reworded for the poster ("Waiting for the worker to add their UPI or bank...")',
+    '281: same refusal, reworded for the poster ("Waiting for the worker to add their UPI or bank...")',
   ],
 ]);
 

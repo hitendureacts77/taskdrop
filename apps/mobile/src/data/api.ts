@@ -240,7 +240,7 @@ export type TaskHold = {
   settled_at: string | null;
   provider: string;
   mine: 'poster' | 'worker';
-  /** False only while awaiting_payment and the worker has no active payout account yet (migration 280). */
+  /** False only while awaiting_payment and the worker has no active payout account yet (migration 281). */
   payee_ready?: boolean;
 };
 export type MoneyLedgerRow = {

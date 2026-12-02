@@ -34,7 +34,7 @@ Amounts, all in paise, worked out in one place (`packages/rules` `planBSplit`, a
 
 | # | Moment | What the server does | Who holds the money |
 |---|---|---|---|
-| 1 | Poster hires (offer accepted) | The task is LOCKED and a **hold** row is opened, "waiting for payment". If the worker has not added UPI or bank yet, they are asked to now, and the poster's Pay waits until they have (migration 280) | Nobody yet |
+| 1 | Poster hires (offer accepted) | The task is LOCKED and a **hold** row is opened, "waiting for payment". If the worker has not added UPI or bank yet, they are asked to now, and the poster's Pay waits until they have (migration 281) | Nobody yet |
 | 2 | Poster pays | Razorpay takes `charged` on an Order whose transfer marks `worker_share` for the worker's linked account, **on hold**. The hold becomes "held", the task is funded, work can start | Razorpay |
 | 3 | Worker marks done | Nothing moves. 3 days to approve or report | The payment company |
 | 4 | Poster approves, or 3 days pass | The hold becomes "release asked". The money worker releases `worker_share` to the worker. TaskDrop's part settles to TaskDrop | Worker and TaskDrop |
@@ -82,9 +82,11 @@ A dispute has no state of its own: the hold simply stays `held` until staff deci
 
 Changed functions, **only when `money_flow = 'plan_b'`** (under `wallet` they behave exactly as today):
 
-- `lock_bid` and the auto-hire trigger: no wallet charge. Open the hold. Since migration 280 a worker
-  without an active payout account is hired too (and told to add UPI or bank); `plan_b_checkout_terms`
-  refuses the poster's payment until the account is active, and the poster is told when it is.
+- `lock_bid` and the auto-hire trigger: no wallet charge. Open the hold. Since migration 281 `lock_bid`
+  (a worker the poster picks) also hires a worker without an active payout account, who is told to add
+  UPI or bank; `plan_b_checkout_terms` refuses the poster's payment until the account is active, and the
+  poster is told when it is. Auto-hire still skips such a worker: nobody chose them, and an unpaid hire
+  would block the task for up to 24 h.
 - `confirm_release`, `auto_complete_due`, `admin_resolve_dispute` (worker wins): no wallet credit. The
   hold moves to `release_asked` and an outbox event `money_move` is written.
 - `cancel_task` and `admin_resolve_dispute` (poster wins): no wallet refund or fine credit. The hold moves
@@ -177,7 +179,7 @@ Waits for you:
 
 ## 9. Decisions made in this design (say if you want any changed)
 
-1. **A worker must set up payments before the poster can pay** (changed 2 Dec 2026, owner; migration 280).
+1. **A worker must set up payments before the poster can pay** (changed 2 Dec 2026, owner; migration 281).
    They can send offers and be hired without it. The hold is made for a named worker's Razorpay account
    at the moment of payment, so the money is never in TaskDrop's own account; the poster's Pay waits for
    the worker's UPI or bank, and an unpaid hire still ends after 24 h. S.4 asks Razorpay whether money can

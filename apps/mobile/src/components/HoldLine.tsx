@@ -41,7 +41,7 @@ export function HoldLine({ taskId }: { taskId: string }) {
   if (!planB || !hold) return null;
   const line = holdLine(hold.status, hold.stuck, hold.mine);
   if (!line) return null;
-  // Hired before adding where to be paid (migration 280): the worker is asked to add it so the poster can pay.
+  // Hired before adding where to be paid (migration 281): the worker is asked to add it so the poster can pay.
   const addPayee = hold.mine === 'worker' && hold.status === 'awaiting_payment' && mode?.payee?.status !== 'active' && mode?.payee?.status !== 'pending';
   return (
     <>

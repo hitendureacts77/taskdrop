@@ -1,4 +1,4 @@
--- 280: hire before the worker adds where to be paid (owner, 2 Dec 2026).
+-- 281: hire before the worker adds where to be paid (owner, 2 Dec 2026).
 --
 -- Before: under Plan B a worker could send offers without a payout account, but hiring them was refused
 -- ("This worker has not set up payments yet") and auto-hire skipped them.
@@ -7,15 +7,17 @@
 -- Route marks the held money for one activated linked account at the moment of payment. So money is never
 -- taken for a worker who cannot receive it, and TaskDrop never holds it in between.
 --   * plan_b_open_hold: no payee check; the worker is told "You're hired: add your UPI to start".
---   * auto_accept_bid: auto-hires a worker without a payout account too; the poster is told to wait.
+--   * auto_accept_bid is NOT changed: auto-hire still skips a worker who cannot be paid yet. The poster did
+--     not choose them, and an unpaid hire blocks the task for up to 24 h, so one worker without a UPI could
+--     freeze a poster's auto-hire task. A poster who picks such a worker by hand gets the waiting card.
 --   * plan_b_checkout_terms: same check, plain words for the poster.
 --   * plan_b_save_payee / plan_b_payee_status: when an account turns active, posters waiting on it are told.
 --   * my_task_hold: adds payee_ready, so the Pay screen can show "waiting for their UPI" instead of a button.
 -- The unpaid hire still expires after plan_b_unpaid_hours (24 h) and the task takes offers again.
--- Undo: re-run the five function bodies from 195 and drop private.plan_b_tell_waiting_posters.
+-- Undo: re-run the five function bodies from 195 (open_hold, checkout_terms, save_payee, payee_status, my_task_hold) and drop private.plan_b_tell_waiting_posters.
 -- Additive only: function bodies replaced, one new private function, no table change.
 
--- 280: a worker just became payable. Each poster whose unpaid hire waits on them is told.
+-- 281: a worker just became payable. Each poster whose unpaid hire waits on them is told.
 create or replace function private.plan_b_tell_waiting_posters(p_worker uuid)
 returns void
 language plpgsql
@@ -74,7 +76,7 @@ begin
   update public.assignments set escrow_minor = v_amt.charged
    where task_id = p_task_id and worker_id = v_worker;
 
-  -- 280: hired before adding where to be paid. The poster's Pay waits for it; tell the worker now.
+  -- 281: hired before adding where to be paid. The poster's Pay waits for it; tell the worker now.
   if not private.payee_ready(v_worker) then
     perform private.notify(v_worker, 'payee_needed', 'You''re hired: add your UPI to start',
       'You were chosen for ' || private.label(v_task.title)
@@ -84,86 +86,6 @@ begin
 end;
 $$;
 revoke all on function private.plan_b_open_hold(uuid) from public, anon, authenticated;
-
--- From 195 (the latest), without the payee condition.
-create or replace function private.auto_accept_bid()
-returns trigger
-language plpgsql
-security definer
-set search_path to 'public', 'pg_temp'
-as $$
-declare
-  v_task   public.tasks;
-  v_fee    numeric;
-  v_escrow bigint;
-  v_mode   public.payout_mode;
-  v_planb  boolean := private.plan_b_on();
-begin
-  select * into v_task from public.tasks where id = new.task_id for update;
-  if not found
-     or v_task.assignment_mode <> 'auto'
-     or v_task.status <> 'OPEN'
-     or new.price_minor is null
-     or new.price_minor <= 0
-     or new.price_minor > v_task.benchmark_minor
-     or private.blocked_between(v_task.poster_id, new.worker_id)
-     or exists (select 1 from public.user_suspensions s
-                 where s.user_id = new.worker_id and s.lifted_at is null) then
-    return new;
-  end if;
-
-  v_fee := private.setting_num('poster_service_fee_pct', 0.03);
-  v_escrow := round(new.price_minor * (1 + v_fee));
-  v_mode := coalesce(v_task.payout_mode, 'one_time');
-
-  if v_escrow <= 0
-     or (not v_planb and v_task.funded_at is not null and private.task_paid_in_minor(v_task.id) < v_escrow) then
-    return new;
-  end if;
-
-  insert into public.assignments (task_id, bid_id, worker_id, escrow_minor, payout_mode)
-  values (v_task.id, new.id, new.worker_id, v_escrow, v_mode)
-  on conflict (task_id, worker_id) do update
-    set escrow_minor = excluded.escrow_minor, status = 'assigned', created_at = now();
-
-  update public.bids set is_locked = true where id = new.id;
-
-  update public.tasks
-     set status = 'LOCKED',
-         locked_bid_id = new.id,
-         locked_minor = new.price_minor,
-         payout_mode = v_mode
-   where id = v_task.id;
-
-  if v_planb then
-    perform private.plan_b_open_hold(v_task.id);
-    if private.payee_ready(new.worker_id) then
-      perform private.notify(v_task.poster_id, 'auto_locked', 'Offer accepted: pay to start',
-        private.who(new.worker_id, 'The worker') || ' will do ' || private.label(v_task.title)
-          || '. Pay for this task so they can start. The money is held until you approve.', v_task.id);
-    else
-      perform private.notify(v_task.poster_id, 'auto_locked', 'Offer accepted',
-        private.who(new.worker_id, 'The worker') || ' will do ' || private.label(v_task.title)
-          || '. They are adding their UPI or bank. We''ll tell you when you can pay.', v_task.id);
-    end if;
-    return new;
-  end if;
-
-  begin
-    perform private.fund_task_from_wallet(v_task.id);
-    perform private.notify(v_task.poster_id, 'auto_locked', 'Offer accepted automatically',
-      private.who(new.worker_id, 'The worker') || ' will do ' || private.label(v_task.title)
-        || '. Paid from your wallet, so they can start.', v_task.id);
-  exception when others then
-    perform private.notify(v_task.poster_id, 'auto_locked', 'Offer accepted: payment needed',
-      private.who(new.worker_id, 'The worker') || ' is ready to do ' || private.label(v_task.title)
-        || '. Add money to your wallet so they can start.', v_task.id);
-  end;
-  return new;
-exception when others then
-  return new;
-end;
-$$;
 
 -- From 195, plainer words when the worker is not payable yet.
 create or replace function public.plan_b_checkout_terms(p_task_id uuid, p_user uuid)
@@ -226,7 +148,7 @@ begin
         status = excluded.status, method = coalesce(excluded.method, a.method),
         method_hint = coalesce(excluded.method_hint, a.method_hint),
         status_note = excluded.status_note, updated_at = now();
-  -- 280: posters waiting to pay this worker can pay now.
+  -- 281: posters waiting to pay this worker can pay now.
   if p_status = 'active' then
     perform private.plan_b_tell_waiting_posters(p_user);
   end if;
@@ -247,7 +169,7 @@ begin
   update public.payout_accounts
      set status = p_status, status_note = left(p_note, 200), updated_at = now()
    where provider = p_provider and provider_account_id = p_account_id;
-  -- 280: posters waiting to pay this worker can pay now.
+  -- 281: posters waiting to pay this worker can pay now.
   if p_status = 'active' then
     perform private.plan_b_tell_waiting_posters(a.user_id)
        from public.payout_accounts a where a.provider = p_provider and a.provider_account_id = p_account_id;
@@ -279,10 +201,9 @@ begin
     'release_minor', v_hold.release_minor, 'refund_minor', v_hold.refund_minor,
     'expires_at', v_hold.expires_at, 'paid_at', v_hold.paid_at, 'settled_at', v_hold.settled_at,
     'provider', v_hold.provider, 'mine', case when auth.uid() = v_hold.poster_id then 'poster' else 'worker' end,
-    -- 280: false while an unpaid hire waits for the worker to add their UPI or bank.
+    -- 281: false while an unpaid hire waits for the worker to add their UPI or bank.
     'payee_ready', v_hold.status <> 'awaiting_payment' or private.payee_ready(v_hold.worker_id));
 end;
 $$;
 revoke all on function public.my_task_hold(uuid) from public, anon;
 grant execute on function public.my_task_hold(uuid) to authenticated;
-revoke all on function private.auto_accept_bid() from public, anon, authenticated;
