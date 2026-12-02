@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { TextInput, type TextStyle, type StyleProp } from 'react-native';
+import { useState, type RefObject } from 'react';
+import { StyleSheet, Text, TextInput, View, type TextInputInstance, type TextStyle, type StyleProp } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { typingDisplay, wholeDigits, wholeText } from '../lib/rupeeInput';
 
@@ -13,6 +13,10 @@ import { typingDisplay, wholeDigits, wholeText } from '../lib/rupeeInput';
  * `rupees` may be null for "not set yet", which renders the placeholder instead
  * of a number. A screen that pre-fills an amount is deciding for the user, so
  * the amount they publish should start empty.
+ *
+ * `prefix` draws the ₹ beside the box instead of inside the text (the post flow's Budget step, owner video
+ * 2 Dec 2026): the typed text is then only digits, so Android never has a ₹ added in front of what was just
+ * typed, which moved the cursor and made taps and keys seem to do nothing.
  */
 export function AmountField({
   rupees,
@@ -22,6 +26,9 @@ export function AmountField({
   max,
   align = 'center',
   placeholder = '₹0',
+  prefix = false,
+  inputRef,
+  accessibilityLabel,
 }: {
   rupees: number | null;
   onChangeRupees: (next: number | null) => void;
@@ -31,6 +38,10 @@ export function AmountField({
   max?: number;
   align?: TextStyle['textAlign'];
   placeholder?: string;
+  /** Draw the ₹ outside the editable text. */
+  prefix?: boolean;
+  inputRef?: RefObject<TextInputInstance | null>;
+  accessibilityLabel?: string;
 }) {
   const t = useTheme();
   const [draft, setDraft] = useState<string | null>(null);
@@ -38,10 +49,21 @@ export function AmountField({
   // The typed digits show only while they still are the amount. A chip or a
   // slider that sets it from outside wins, even with the keypad open.
   const typing = draft !== null && (draft === '' ? rupees === null : Number(wholeDigits(draft)) === rupees);
-  const display = typing ? typingDisplay(draft) : rupees === null ? '' : `₹${rupees.toLocaleString('en-IN')}`;
+  const display = prefix
+    ? typing
+      ? (draft ?? '')
+      : rupees === null
+        ? ''
+        : rupees.toLocaleString('en-IN')
+    : typing
+      ? typingDisplay(draft ?? '')
+      : rupees === null
+        ? ''
+        : `₹${rupees.toLocaleString('en-IN')}`;
 
-  return (
+  const input = (extra?: TextStyle) => (
     <TextInput
+      ref={inputRef}
       value={display}
       onFocus={() => setDraft(rupees === null ? '' : String(rupees))}
       onChangeText={(text) => {
@@ -60,10 +82,35 @@ export function AmountField({
       }}
       keyboardType="number-pad"
       inputMode="numeric"
-      selectTextOnFocus
+      // Selecting on focus is left off with the prefix: on Android it fought the first key typed.
+      selectTextOnFocus={!prefix}
       placeholder={placeholder}
-      style={[{ padding: 0, textAlign: align, color: t.colors.ink }, style]}
+      accessibilityLabel={accessibilityLabel}
+      style={[{ padding: 0, textAlign: align, color: t.colors.ink }, style, extra]}
       placeholderTextColor={t.colors.muted}
     />
+  );
+
+  if (!prefix) return input();
+
+  // Sized to what it holds, so "₹" and the digits sit together in the middle of the line.
+  const look = StyleSheet.flatten(style) ?? {};
+  const size = typeof look.fontSize === 'number' ? look.fontSize : 16;
+  const chars = Math.max(1, (display || placeholder).length);
+  const { width: _w, ...textLook } = look;
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start',
+        width: '100%',
+      }}
+    >
+      <Text style={[textLook, { color: display ? t.colors.ink : t.colors.muted }]} accessible={false}>
+        ₹
+      </Text>
+      {input({ width: Math.ceil(chars * size * 0.66) + 8, maxWidth: '85%', textAlign: 'left' })}
+    </View>
   );
 }

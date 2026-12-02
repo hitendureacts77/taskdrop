@@ -67,3 +67,25 @@ test('a crowded town (200 pins): groups stay apart, every pin still there', () =
   apart(g, 40);
   assert.equal(g.reduce((n, x) => n + x.ids.length, 0), 200);
 });
+
+test('a group anchors at its first (top) pin, not the average', () => {
+  const g = groupPins([{ id: 'top', x: 100, y: 100 }, { id: 'b', x: 120, y: 110 }], 60);
+  assert.equal(g.length, 1);
+  assert.equal(g[0]!.ax, 100);
+  assert.equal(g[0]!.ay, 100);
+  assert.equal(g[0]!.x, 110);
+});
+
+test('the top pin anchor does not move when a cheaper pin joins or leaves', () => {
+  const top = { id: 'top', x: 100, y: 100 };
+  const alone = groupPins([top, { id: 'b', x: 130, y: 100 }], 60)[0]!;
+  const more = groupPins([top, { id: 'b', x: 130, y: 100 }, { id: 'c', x: 90, y: 140 }], 60)[0]!;
+  const fewer = groupPins([top, { id: 'c', x: 90, y: 140 }], 60)[0]!;
+  for (const g of [alone, more, fewer]) assert.deepEqual([g.ax, g.ay], [100, 100]);
+});
+
+test('merged groups keep the anchor of the earlier (higher) group', () => {
+  const g = groupPins([{ id: 'top', x: 0, y: 0 }, { id: 'far', x: 70, y: 0 }, { id: 'mid', x: 30, y: 0 }], 60);
+  assert.equal(g.length, 1);
+  assert.deepEqual([g[0]!.ids[0], g[0]!.ax], ['top', 0]);
+});

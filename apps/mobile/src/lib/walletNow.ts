@@ -6,7 +6,7 @@ import type { MoneyHeldTask, MoneyLedger } from '../data/api';
  * worker, and what is on its way to their bank (approved and asked of Razorpay, or released by it in the last
  * few days). Lifetime totals stay in the record, not on the card. Pure, tested in Node (walletNow.test.ts).
  *
- * A server without migration 282 has no held list and no "on its way" figure: the worker's held figure then falls
+ * A server without migration 295 has no held list and no "on its way" figure: the worker's held figure then falls
  * back to the old one (which also counts approved money still being sent), and `fresh` is false.
  */
 export type WalletNow = {
@@ -22,7 +22,7 @@ export type WalletNow = {
   /** Worker: on its way to their bank (0 when the server cannot say). */
   onWay: number;
   onWayCount: number | null;
-  /** Whether the server sent the 282 figures. */
+  /** Whether the server sent the 295 figures. */
   fresh: boolean;
 };
 

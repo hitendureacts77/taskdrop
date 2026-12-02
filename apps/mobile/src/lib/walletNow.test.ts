@@ -10,7 +10,7 @@ const base: MoneyLedger = {
   rows: [],
 };
 
-test('a server with 282: held now and on its way are kept apart', () => {
+test('a server with 295: held now and on its way are kept apart', () => {
   const w = walletNow({
     ...base,
     held_count: 2,
@@ -33,7 +33,7 @@ test('a server with 282: held now and on its way are kept apart', () => {
   assert.equal(w.workerHeld + w.onWay, base.on_hold_for_me_minor);
 });
 
-test('a server without 282 falls back to the old held figures and shows nothing on its way', () => {
+test('a server without 295 falls back to the old held figures and shows nothing on its way', () => {
   const w = walletNow(base);
   assert.equal(w.fresh, false);
   assert.equal(w.heldTasks, null);

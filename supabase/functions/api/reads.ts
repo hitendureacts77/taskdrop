@@ -12,10 +12,11 @@ import { chatStateFrom, readChatStates } from "./chat.ts";
 import { type Understanding, fitOf, nearConcepts, nearLine, rankedSearch, refreshCatalogSynonyms, relevantOnly, suggestConcepts, understand, whyLine } from "./search.ts";
 import { findContactIssue } from "../_shared/contacts.ts";
 import { embedText, toVectorLiteral } from "../_shared/meaning.ts";
+import { posterNeedCount, workerNeedCount, type NeedBid, type NeedJob, type NeedTask } from "./needs.ts";
 import {
   ASSIGNMENT_SELECT, BID_SELECT, CREW_MESSAGE_SELECT, MESSAGE_SELECT, PROFILE_OWNER_SELECT, PROFILE_PUBLIC_SELECT, PROOF_SELECT,
   NOTIFICATION_SELECT, PAYMENT_SELECT, PAYOUT_DESTINATION_SELECT, PAYOUT_SELECT, PROMOTION_SELECT, REVIEW_SELECT,
-  SUPPORT_MESSAGE_SELECT, SUPPORT_TICKET_SELECT, WALLET_SELECT, TASKS_PARTY_EMBED, TASKS_PUBLIC_EMBED, TASK_PARTY_SELECT, TASK_PUBLIC_SELECT, redactTask,
+  SUPPORT_MESSAGE_SELECT, SUPPORT_TICKET_SELECT, SUPPORT_TICKET_TASK_EMBED, WALLET_SELECT, TASKS_PARTY_EMBED, TASKS_PUBLIC_EMBED, TASK_PARTY_SELECT, TASK_PUBLIC_SELECT, redactTask,
 } from "./columns.ts";
 
 /**
@@ -67,6 +68,11 @@ function openTasksQuery(ctx: Ctx, kind: "request" | "service") {
     .or(`hunt_until.is.null,hunt_until.gt.${nowIso(ctx)}`)
     .eq("kind", kind)
     .neq("poster_id", ctx.userId);
+}
+
+/** Open posts of one kind with no pin (can be done from anywhere), newest first: Home's remote rows (./home.ts). */
+export async function remoteOpenTasks(ctx: Ctx, kind: "request" | "service", n: number): Promise<Task[]> {
+  return rows<Task>(await openTasksQuery(ctx, kind).is("loc_lat", null).order("created_at", { ascending: false }).limit(n));
 }
 
 /** The two kinds of catalog term. */
@@ -518,6 +524,45 @@ export const READ_OPS: Record<string, Op> = {
     };
   },
 
+  /**
+   * For a list of my tasks, in one read: who was hired, what was held for it, and my own review of it (2 Dec 2026).
+   * My tasks used to look the person up one task at a time and only for the first 12, so later finished cards had
+   * no name ("?", "Done"), and nothing told the card a review was already given. Only tasks the caller posted or
+   * was hired on come back; the review is the caller's own (one per task, migration 284).
+   */
+  myTaskPeople: async (ctx, a) => {
+    const ids = uuids(a, "taskIds", 100);
+    if (ids.length === 0) return [];
+    const [tasksRes, assignmentsRes, reviewsRes] = await Promise.all([
+      ctx.db.from("tasks").select("id, poster_id").in("id", ids),
+      ctx.db.from("assignments").select(ASSIGNMENT_SELECT).in("task_id", ids).order("created_at", { ascending: false }),
+      ctx.db.from("reviews").select("task_id, rating, comment, created_at").eq("author_id", ctx.userId).in("task_id", ids),
+    ]);
+    const tasks = rows<{ id: string; poster_id: string }>(tasksRes);
+    const holds = rows<Row & { task_id: string; status: string; worker_id: string; escrow_minor: number | null }>(assignmentsRes);
+    const reviews = rows<{ task_id: string; rating: number; comment: string | null; created_at: string }>(reviewsRes);
+    // The same pick as getTaskDetail: the hold that started (or was paid out), else the newest.
+    const holdOf = (taskId: string) => {
+      const mine = holds.filter((h) => h.task_id === taskId);
+      return mine.find((h) => h.status === "started" || h.status === "released") ?? mine[0] ?? null;
+    };
+    const parts = tasks
+      .map((t) => ({ t, hold: holdOf(t.id) }))
+      .filter(({ t, hold }) => t.poster_id === ctx.userId || hold?.worker_id === ctx.userId);
+    const people = await profilesById(ctx, parts.map((x) => x.hold?.worker_id));
+    return parts.map(({ t, hold }) => {
+      const review = reviews.find((r) => r.task_id === t.id) ?? null;
+      return {
+        taskId: t.id,
+        worker: hold ? (people.get(hold.worker_id) ?? null) : null,
+        // A hire whose profile is gone (account deleted) still has a hold: the card says so instead of guessing.
+        hired: Boolean(hold),
+        escrowMinor: hold?.escrow_minor ?? null,
+        myReview: review ? { rating: review.rating, comment: review.comment, createdAt: review.created_at } : null,
+      };
+    });
+  },
+
   getPosterStats: async (ctx, a) => {
     const posterId = uuid(a, "posterId");
     const [profile, tasks] = await Promise.all([
@@ -893,9 +938,17 @@ export const READ_OPS: Record<string, Op> = {
         byWorker.set(as.worker_id, seen);
       }
     }
+    if (byWorker.size === 0) return [];
     const people = await profilesById(ctx, [...byWorker.keys()]);
+    // Not someone this poster blocked, nor a closed account: they cannot be notified (can_notify_helper refuses
+    // both), so the list showed a Notify button that always failed (account sweep, 2 Dec).
+    const blocked = new Set(
+      rows<{ blocked_id: string }>(
+        await ctx.db.from("blocks").select("blocked_id").eq("blocker_id", ctx.userId).in("blocked_id", [...byWorker.keys()]),
+      ).map((b) => b.blocked_id),
+    );
     return [...byWorker.entries()]
-      .filter(([id]) => people.has(id))
+      .filter(([id]) => people.has(id) && !people.get(id)?.deleted_at && !blocked.has(id))
       .map(([id, s]) => ({ profile: people.get(id), jobs: s.jobs, categories: [...s.categories], lastAt: s.lastAt }))
       .sort((x, y) => y.jobs - x.jobs)
       .slice(0, 20);
@@ -1177,22 +1230,24 @@ export const READ_OPS: Record<string, Op> = {
   })),
 
   // ----------------------------------------------------- attention & inbox ----
-  /** How many things are waiting on the caller right now, for one side. */
+  /** How many things are waiting on the caller right now, for one side: the tab badge (./needs.ts says what counts). */
   countNeedsAttention: async (ctx, a) => {
     if (oneOf(a, "mode", ["poster", "worker"]) === "poster") {
-      const mine = rows<{ id: string; status: string }>(await ctx.db.from("tasks").select("id,status").eq("poster_id", ctx.userId).limit(MY_LIST_MAX));
-      let count = mine.filter((t) => t.status === "WORK_DONE").length; // waiting on them to release
+      const mine = rows<NeedTask>(
+        await ctx.db.from("tasks").select("id,status,funded_at,due_at,due_lapsed_at").eq("poster_id", ctx.userId).limit(MY_LIST_MAX),
+      );
       const open = mine.filter((t) => t.status === "OPEN").map((t) => t.id);
-      if (open.length) {
-        const quoted = new Set(rows<{ task_id: string }>(await ctx.db.from("bids").select("task_id").in("task_id", open)).map((b) => b.task_id));
-        count += open.filter((id) => quoted.has(id)).length; // quotes arrived on something open
-      }
-      return count;
+      const quoted = new Set(
+        open.length ? rows<{ task_id: string }>(await ctx.db.from("bids").select("task_id").in("task_id", open)).map((b) => b.task_id) : [],
+      );
+      return posterNeedCount(mine, (id) => quoted.has(id), Date.now());
     }
-    const list = rows<{ tasks: { status?: string } | null }>(
-      await ctx.db.from("assignments").select("status, tasks(status)").eq("worker_id", ctx.userId).in("status", ["assigned", "started"]).limit(MY_LIST_MAX),
-    );
-    return list.filter((x) => x.tasks?.status === "LOCKED").length; // picked but not started
+    const [jobs, bids] = await Promise.all([
+      ctx.db.from("assignments").select("task_id, status, tasks(status, funded_at)").eq("worker_id", ctx.userId)
+        .in("status", ["assigned", "started"]).limit(MY_LIST_MAX),
+      ctx.db.from("bids").select("task_id, tasks(status)").eq("worker_id", ctx.userId).eq("is_locked", false).limit(MY_LIST_MAX),
+    ]);
+    return workerNeedCount(rows<NeedJob>(jobs), rows<NeedBid>(bids));
   },
 
   /** Every conversation the caller is part of, newest first. A thread exists from the hire, not the first message. */
@@ -1323,14 +1378,28 @@ export const READ_OPS: Record<string, Op> = {
   })),
 
   // ------------------------------------------------------- support & more ----
+  // Help requests are the caller's own, even for a staff login (row rules let staff read everyone's), and internal
+  // notes (280) never leave here: the row rule hides them from the owner, and the filter below also hides them from a
+  // staff member reading their own request.
   listTickets: async (ctx) =>
-    rows(await ctx.db.from("support_tickets").select(SUPPORT_TICKET_SELECT).eq("user_id", ctx.userId).order("updated_at", { ascending: false }).limit(MY_LIST_MAX)),
+    rows(
+      await ctx.db.from("support_tickets").select(`${SUPPORT_TICKET_SELECT}, ${SUPPORT_TICKET_TASK_EMBED}`).eq("user_id", ctx.userId)
+        .order("updated_at", { ascending: false }).limit(MY_LIST_MAX),
+    ),
 
   getTicket: async (ctx, a) => {
     const id = uuid(a, "ticketId");
-    const ticket = take(await ctx.db.from("support_tickets").select(SUPPORT_TICKET_SELECT).eq("id", id).maybeSingle());
+    const ticket = take(
+      await ctx.db.from("support_tickets").select(`${SUPPORT_TICKET_SELECT}, ${SUPPORT_TICKET_TASK_EMBED}`).eq("id", id).eq("user_id", ctx.userId).maybeSingle(),
+    );
     if (!ticket) return null;
-    return { ticket, messages: rows(await ctx.db.from("support_messages").select(SUPPORT_MESSAGE_SELECT).eq("ticket_id", id).order("created_at").limit(MY_LIST_MAX)) };
+    return {
+      ticket,
+      messages: rows(
+        await ctx.db.from("support_messages").select(SUPPORT_MESSAGE_SELECT).eq("ticket_id", id).eq("internal", false)
+          .order("created_at").limit(MY_LIST_MAX),
+      ),
+    };
   },
 
   countMyReferrals: async (ctx) => {

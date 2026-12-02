@@ -1,4 +1,4 @@
--- 282: the Wallet shows what is held now (owner video notes, 1 Dec, rows H and I).
+-- 295: the Wallet shows what is held now (owner video notes, 1 Dec, rows H and I).
 --
 -- Hire: the card leads with only what Razorpay holds for the poster now, and the tasks it is for; the lifetime
 -- "Paid for tasks" total leaves the card. Earn: the card shows what Razorpay holds for the worker and what is on
@@ -54,7 +54,7 @@ begin
          where l.user_id = v_me
          order by l.created_at desc
          limit greatest(1, least(coalesce(p_limit, 100), 300))) r), '[]'::jsonb),
-    -- 282 additions ------------------------------------------------------------------------------------------
+    -- 295 additions ------------------------------------------------------------------------------------------
     'held_count', (select count(*) from public.task_holds h where h.poster_id = v_me and h.status = 'held'),
     'held_tasks', coalesce((select jsonb_agg(r order by r.paid_at desc nulls last) from (
         select h.task_id, left(t.title, 80) as task_title, h.charged_minor as amount_minor, h.paid_at

@@ -20,8 +20,9 @@ export type AiPostResult = { title: string; description: string; left: number } 
 export type AiTermsResult = { terms: string[]; left?: number } | { no: AiNoReason; left?: number };
 
 const TIMEOUT_MS = 5000;
-// The post call is longer and the person waits on purpose; the server gives the models 9 seconds.
-const POST_TIMEOUT_MS = 12000;
+// The post call is longer and the person waits on purpose; the server gives the models 6.5 seconds. Short on
+// purpose (owner, 2 Dec 2026: 15 s of "Enhancing" was too long): a slow answer is dropped, the post unchanged.
+const POST_TIMEOUT_MS = 8000;
 const REMEMBER_MS = 10 * 60 * 1000;
 const CACHE_MAX = 50;
 const LIMITS = { prompt: 600, answers: 8, answer: 200, text: 200, title: 80, description: 1500, terms: 4, term: 30 };
@@ -156,7 +157,16 @@ export async function aiWritePost(input: AiPostInput): Promise<AiPostResult> {
   }
 }
 
-const squeeze = (s: string) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+// Dashes and quotes count as one kind: the AI often writes "6-10" for "6–10" or ' for ’, and the answer was
+// then added back as a second line (2 Dec 2026).
+const squeeze = (s: string) =>
+  String(s ?? '')
+    .toLowerCase()
+    .replace(/[‐-―−]/g, '-')
+    .replace(/[‘’ʼ]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 /**
  * The description with every answer the person gave still in it: an answer that the AI's text (or the title)

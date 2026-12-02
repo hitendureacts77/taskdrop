@@ -99,3 +99,17 @@ test('timing lines come out of the shown message', () => {
   assert.equal(messageWithoutTiming('I paint well\nEstimated time: 3 hours\nWhy more time: Paint dries'), 'I paint well');
   assert.equal(messageWithoutTiming(null), '');
 });
+
+test('an edit that keeps the offer’s own date saves even after that date has passed (sweep 2 Dec)', () => {
+  const now = Date.parse('2026-12-10T10:00:00Z');
+  const saved = '2026-12-05T10:00:00.000Z';
+  const kept = { ...initialTiming(true), mode: 'date' as const, finishBy: new Date(saved) };
+  const out = timingFields(kept, null, now, saved);
+  assert.ok(!('error' in out));
+  assert.equal('error' in out ? null : out.proposedDueAt, saved);
+  // A new date in the past is still refused, and so is the old one when nothing says it was the saved one.
+  assert.deepEqual(timingFields({ ...kept, finishBy: new Date('2026-12-06T10:00:00Z') }, null, now, saved), { error: 'Pick a finish time from now on' });
+  assert.deepEqual(timingFields(kept, null, now), { error: 'Pick a finish time from now on' });
+  const more = { ...initialTiming(false), mode: 'more' as const, finishBy: new Date(saved), reason: '' };
+  assert.ok(!('error' in timingFields(more, '2026-12-04T10:00:00Z', now, saved)));
+});
