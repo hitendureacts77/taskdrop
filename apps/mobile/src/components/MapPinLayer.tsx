@@ -2,13 +2,13 @@ import { useEffect, useMemo } from 'react';
 import { View, Pressable } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { groupPins } from '../lib/mapCluster';
-import { SPREAD_ZOOM, layoutPins, topAmount, type MapItem, type PinBox } from '../lib/mapLayout';
+import { SPREAD_ZOOM, drawOrder, layoutPins, topAmount, type MapItem, type PinBox } from '../lib/mapLayout';
 import { MAX_FRESH, TAG_MS, areaAt, easeOut, introDelays, introEnd } from '../lib/mapMotion';
 import type { PinEnter } from './MapMarkers';
 import { bubbleRect, helperPinRects, planLabels, planSpread, stackRects, taskPinRects, youRect, type LabelItem, type LabelPlan, type Rect, type SpreadItem } from '../lib/mapLabels';
 import { useMapClock } from './useMapClock';
 import { usePinEpoch } from './usePinEpoch';
-import { FACE_PIN, FACE_STACK, FacePin, FaceStack, PRICE_PIN, PROMO_PIN, PinMotion, PricePin, PromotedPin, TASK_PIN, TaskPin, sideHue, type Face } from './MapMarkers';
+import { FACE_PIN, FACE_STACK, FacePin, FaceStack, NowPin, PRICE_PIN, PROMO_PIN, PinMotion, PricePin, PromotedPin, TASK_PIN, TaskPin, sideHue, type Face } from './MapMarkers';
 
 /**
  * One thing on the map. Jobs carry their price as `label` and in rupees as
@@ -29,6 +29,8 @@ export type JobPin = {
   face?: Face;
   name?: string;
   price?: string | null;
+  /** A helper who lists skills but no service yet: a dashed tag. */
+  skillOnly?: boolean;
   more?: number;
   amount?: number;
   /** A job's service, for screen readers ("Repairs & Maintenance"). */
@@ -38,6 +40,8 @@ export type JobPin = {
   area?: string;
   /** A live promotion (task 1.19 row C): a bigger, side-coloured pin drawn above the others. */
   promoted?: boolean;
+  /** An emergency task (flag emergency, the Emergency button): a bigger red pin with a bolt and a soft pulse, above the others. */
+  now?: boolean;
 };
 
 /** Jobs are money (royal blue, Earn); helpers are service icons on jade (Hire). */
@@ -66,7 +70,7 @@ export function mapWords(tone: MapTone) {
 
 /** What a screen reader says for a helper's pin: the service, never the name. */
 export function helperSays(pin: JobPin): string {
-  const what = pin.price ? `${pin.label}, from ${pin.price}` : pin.label;
+  const what = pin.skillOnly ? `${pin.label}, no services listed yet` : pin.label;
   const more = pin.more ? `, ${pin.more} more ${pin.more === 1 ? 'service' : 'services'}` : '';
   return `${what}${more}${pin.face?.live ? ', active now' : ''}, ${pin.area ?? 'nearby'} area. Tap to see who`;
 }
@@ -113,7 +117,7 @@ const POINTER = 16;
 export function pinBox(pin: JobPin | undefined, people: boolean, spread: boolean): PinBox {
   if (!pin) return { x: -50, y: -48, w: 100, h: 36 + POINTER };
   if (pin.promoted) return promoRect(0, 0);
-  if (people) return helperPinRects(0, 0, pin.label, pin.price).compact;
+  if (people) return helperPinRects(0, 0, pin.label, pin.skillOnly).compact;
   const b = spread ? taskPinRects(0, 0, pin.label, pin.who, pin.title, !!pin.face).compact : bubbleRect(0, 0, pin.label, true);
   return { ...b, h: b.h + POINTER };
 }
@@ -186,7 +190,7 @@ export function pinLabels(
     if (!pin) return;
     // A promoted pin has no words to step back: one box (the same object) for both.
     const promo = pin.promoted ? promoRect(it.x, it.y) : null;
-    const r = promo ? { full: promo, compact: promo } : people ? helperPinRects(it.x, it.y, pin.label, pin.price) : taskPinRects(it.x, it.y, pin.label, pin.who, pin.title, !!pin.face);
+    const r = promo ? { full: promo, compact: promo } : people ? helperPinRects(it.x, it.y, pin.label, pin.skillOnly) : taskPinRects(it.x, it.y, pin.label, pin.who, pin.title, !!pin.face);
     spreadList.push({ id: it.id, ...r, rank: -i, keep: it.id === selectedId });
   });
   const fixed = list.map((l) => bubbleRect(l.x, l.y, l.price));
@@ -334,7 +338,9 @@ export function MapPinLayer({ pins, tone, selectedId, onSelect, dim, callout, le
     <>
       {engine ? null : <AreaShapes items={items} offers={offers} hue={hue} delays={delays} introKey={introKey} count={pins.length} />}
 
-      {items.map((it, i) => {
+      {/* Smallest offer first, so a bigger price that overlaps a smaller one sits on top. */}
+      {drawOrder(items, (id) => byId.get(id)?.amount).map((i) => {
+        const it = items[i]!;
         // Intro for a new set of things; a group that appears after a fold scales in too.
         const enter: PinEnter | null = introLive ? { delay: delays[i]!, ms: TAG_MS, from: 0.8 } : foldLive && it.kind === 'group' ? { delay: 0, ms: TAG_MS, from: 0.6 } : null;
         const p = at(it, i);
@@ -391,7 +397,7 @@ export function MapPinLayer({ pins, tone, selectedId, onSelect, dim, callout, le
               style={[{ position: 'absolute', left: p.x - PROMO_PIN.w / 2, top: p.y - PROMO_PIN.anchor, zIndex: on ? 5 : 4 }, drop]}
             >
               <PinMotion box={PROMO_PIN} enter={enter}>
-                <PromotedPin side="hire" price={pin.price ?? null} on={on} />
+                <PromotedPin side="hire" price={null} on={on} {...(pin.face?.icon ? { icon: pin.face.icon } : {})} />
               </PinMotion>
             </Pressable>
           );
@@ -407,7 +413,7 @@ export function MapPinLayer({ pins, tone, selectedId, onSelect, dim, callout, le
               style={[{ position: 'absolute', left: p.x - FACE_PIN.w / 2, top: p.y - FACE_PIN.anchor, zIndex: on ? 3 : 1 }, drop]}
             >
               <PinMotion box={FACE_PIN} enter={enter}>
-                <FacePin face={pin.face ?? { initials: '?', live: false }} seed={pin.id} what={pin.label} price={pin.price} more={pin.more} on={on} glow compact={!tagShown(it)} />
+                <FacePin face={pin.face ?? { initials: '?', live: false }} seed={pin.id} what={pin.label} skillOnly={pin.skillOnly} more={pin.more} on={on} glow compact={!tagShown(it)} />
               </PinMotion>
             </Pressable>
           );
@@ -424,6 +430,24 @@ export function MapPinLayer({ pins, tone, selectedId, onSelect, dim, callout, le
               >
                 <PinMotion box={PROMO_PIN} enter={enter}>
                   <PromotedPin side="earn" price={pin.label} on={on} icon={pin.face?.icon} />
+                </PinMotion>
+              </Pressable>
+            </View>
+          );
+        }
+        if (pin.now) {
+          // An emergency task: bigger, red, pulsing and above the others (same box as a price pin).
+          return (
+            <View key={'n-' + it.id} pointerEvents="box-none" style={{ position: 'absolute', left: 0, top: 0, zIndex: on ? 7 : 6 }}>
+              <Pressable
+                onPress={pick}
+                accessibilityRole="button"
+                accessibilityLabel={`Needs help now. ${jobSays(pin)}`}
+                accessibilityState={{ selected: on }}
+                style={[{ position: 'absolute', left: p.x - PRICE_PIN.w / 2, top: p.y - PRICE_PIN.anchor }, drop]}
+              >
+                <PinMotion box={PRICE_PIN} enter={enter}>
+                  <NowPin price={pin.label} on={on} place={pin.area ?? 'Nearby'} hidePlace={!tagShown(it)} />
                 </PinMotion>
               </Pressable>
             </View>

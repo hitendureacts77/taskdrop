@@ -12,6 +12,7 @@ import { WorkCard, categoryLabel } from '../components/WorkCard';
 import { BidSheet } from '../components/BidSheet';
 import { useUnsaveConfirm } from '../components/UnsaveConfirm';
 import { FairRulesNote } from '../components/PromotedPill';
+import { NOW_LIST_NOTE, countNow, nowFirst } from '../lib/nowTask';
 import { SORT_PHRASES, fairRulesTasks, auctionIds, liftPromoted, pickPromotedItems } from '../lib/promoted';
 import { usePromotedLive } from '../lib/usePromotedLive';
 import { HowItWorks } from '../components/HowItWorks';
@@ -45,10 +46,16 @@ import { DropFilters, FiltersButton, FiltersPanel, JobChips, QuickChip, WorkSwit
 import { FIND_WORK_LIMIT, REMOTE_LIMIT, capped, findWorkSearches, joinFindWork } from '../lib/findWorkRead';
 import { SORT_LABELS, changedFilters, clearJobFilters, filterList, jobsSummary, narrowsJobs, taskKm, type MapFilters } from '../lib/mapFilters';
 import { setJobFilters, useJobFilters } from '../lib/jobFiltersStore';
+import { aiJobTerms, looksLikeSentence } from '../lib/aiHelper';
 import { LooksLikeYouMean, SearchEmpty, SearchLoading, SearchUnderstood, TypoNote } from '../components/SmartSearch';
 import { useRecentSearches, useSearchUnderstood, useTypingSuggestions } from '../lib/useSmartSearch';
 import { WIDER_KM } from '../lib/smartSearch';
+import { emptyFeedNext } from '../lib/emptyFeed';
 import { LocationSheet } from '../components/LocationSheet';
+import { useFees } from '../lib/useFees';
+import { useQuickOffer } from '../components/useQuickOffer';
+import { PRICE_LIMITS } from '@taskdrop/rules';
+import { isHunt } from '../lib/hunt';
 import { LocationPrompt } from '../components/LocationPrompt';
 import { useMyArea } from '../lib/useMyArea';
 import { LaunchAreaNote } from '../components/LaunchAreaNote';
@@ -56,6 +63,7 @@ import { useLivePlace } from '../lib/useLivePlace';
 import { LOCATION_DISMISSED_KEY, dismissedRecently, locationAskedThisLaunch, markLocationAsked, shouldAskForLocation } from '../lib/locationAsk';
 import { pickedPlaceName, roughPlace } from '../lib/place';
 import { useReducedMotion } from '../lib/motion';
+import { useItemHandlers } from '../lib/itemHandlers';
 import { TABLET_CONTENT, useLayout } from '../lib/layout';
 import { ListPage } from '../components/ListPage';
 import { DesktopPageFrame, DesktopPageHeader, DesktopPageScope } from '../navigation/DesktopPage';
@@ -139,6 +147,14 @@ export function ExploreScreen() {
       intentSinceExit.current = false;
     }
   }, [screen, params]);
+
+  // Search hands over the place it looked around; without one, Find work is back on your own place.
+  const handoff = params.keepFilters;
+  useEffect(() => {
+    if (handoff === undefined) return;
+    const { lookLat, lookLng, lookLabel } = params;
+    setLookAt(typeof lookLat === 'number' && typeof lookLng === 'number' ? { lat: lookLat, lng: lookLng, label: String(lookLabel ?? 'Picked place') } : null);
+  }, [handoff]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Each side starts on its own layer, and starts over when the mode flips.
   useEffect(() => setLayer(defaultLayer(mode)), [mode]);
@@ -720,6 +736,7 @@ function FindWork({
   };
   const [fallbacks, setFallbacks] = useState<SearchFallbacks | null>(null);
   const { recent, remember } = useRecentSearches('earn');
+  const { commission } = useFees();
   const filters = useJobFilters();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [rows, setRows] = useState<TaskWithPoster[] | null>(null);
@@ -730,8 +747,13 @@ function FindWork({
   const [failed, setFailed] = useState(false);
   const focusTick = useFocusTick();
   const searchRef = useRef<TextInputInstance>(null);
+  // The free AI helper (plan F.18): search words for a sentence, and the one term searched for an empty answer.
+  const [aiTerms, setAiTerms] = useState<{ origin: string; terms: string[] } | null>(null);
+  const [autoTerm, setAutoTerm] = useState<string | null>(null);
+  const aiSkip = useRef<string | null>(null);
   const runSearch = (word: string) => {
     const w = word.trim();
+    setAutoTerm(null);
     setQ(word);
     setQuery(w);
     setFocused(false);
@@ -739,6 +761,12 @@ function FindWork({
     if (w) {
       remember(w);
     }
+  };
+  // A tap on a related term searches it; the row stays, the terms belong to the sentence searched.
+  const searchTerm = (term: string, auto: boolean) => {
+    aiSkip.current = term.trim() !== query.trim() ? term.trim() : null;
+    runSearch(term);
+    if (auto) setAutoTerm(term);
   };
   const applyFilters = (f: MapFilters) => {
     setJobFilters(f);
@@ -759,15 +787,17 @@ function FindWork({
     setTab(0);
     setTimeout(() => searchRef.current?.focus(), 250);
   }, [focusSearch]);
-  // A search handed over with a query replaces the old one, filters cleared.
+  // A search handed over with a query replaces the old one, filters cleared. The Search screen is the exception
+  // (`keepFilters`, review B8): the filters were chosen there, in this same shared set, so they stay.
   const handedQ = typeof params.q === 'string' ? params.q : null;
+  const handoff = params.keepFilters;
   useEffect(() => {
     if (handedQ === null) return;
     setQ(handedQ);
     setQuery(handedQ);
-    setJobFilters(clearJobFilters(filters));
+    if (handoff === undefined) setJobFilters(clearJobFilters(filters));
     setTab(0);
-  }, [handedQ]);
+  }, [handedQ, handoff]);
   const [saved, setSavedIds] = useState<Set<string>>(new Set());
   const unsaveConfirm = useUnsaveConfirm();
   const [bidTask, setBidTask] = useState<Task | null>(null);
@@ -805,19 +835,30 @@ function FindWork({
     return joinFindWork(nearRows, wideRows);
   }, [query, drop, exact, focusTick, atLat, atLng, filters.km]);
 
+  // What the jobs on screen answer: a re-read of the same question (a server ping, coming back to the tab)
+  // keeps them there and swaps them quietly (speed review C19).
+  const question = JSON.stringify([query, drop, exact, atLat, atLng, filters.km]);
+  const onScreen = useRef<string | null>(null);
   useEffect(() => {
     let alive = true;
-    setRows(null);
-    setFailed(false);
+    const quiet = onScreen.current === question;
+    if (!quiet) {
+      onScreen.current = null;
+      setRows(null);
+      setFailed(false);
+    }
     load()
       .then((r) => {
         if (!alive) return;
+        onScreen.current = question;
         setRows(r);
         setFailed(false);
       })
       .catch((e) => {
         if (!alive) return;
         reportError(e, 'explore.load');
+        // A quiet re-read that fails leaves what is on screen.
+        if (quiet) return;
         setRows([]);
         setFailed(true);
       });
@@ -847,6 +888,34 @@ function FindWork({
   const typing = useTypingSuggestions(q, focused && q.trim().length >= 2, 'earn', nearArg);
   // Nothing found: ask what to try instead (wider area, remote jobs, close matches).
   const nothing = query !== '' && rows !== null && rows.length === 0 && !failed;
+  // The sentence is searched as today; in the background the AI helper offers search words (never for guests).
+  useEffect(() => {
+    if (aiSkip.current !== null && aiSkip.current === query.trim()) {
+      aiSkip.current = null;
+      return;
+    }
+    aiSkip.current = null;
+    setAiTerms(null);
+    if (!userId || guest || !query.trim() || !looksLikeSentence(query)) return;
+    let alive = true;
+    void aiJobTerms(query).then((r) => {
+      if (alive && 'terms' in r) setAiTerms({ origin: query, terms: r.terms });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [query, userId, guest]);
+  // An empty box takes the row away.
+  useEffect(() => {
+    if (!q.trim()) {
+      setAiTerms(null);
+      setAutoTerm(null);
+    }
+  }, [q]);
+  // Nothing found for the worker's own words: search the best AI term once.
+  useEffect(() => {
+    if (nothing && aiTerms && aiTerms.origin === query && autoTerm === null && aiTerms.terms[0]) searchTerm(aiTerms.terms[0], true);
+  }, [nothing, aiTerms, query]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     setFallbacks(null);
     if (!nothing) return;
@@ -874,7 +943,10 @@ function FindWork({
     () => (shown ? pickPromotedItems({ items: shown, live: promoLive, keyOf: (r) => r.id }) : null),
     [shown, promoLive],
   );
-  const ordered = useMemo(() => (shown && promo ? liftPromoted(shown, promo.top) : shown), [shown, promo]);
+  // Emergency tasks are red and stay on top, above promoted ones; the order inside each group is kept.
+  const ordered = useMemo(() => (shown ? nowFirst(promo ? liftPromoted(shown, promo.top) : shown) : shown), [shown, promo]);
+  const hasNow = countNow(ordered ?? []) > 0;
+  const nowNote = hasNow ? <RNText style={tx('600', 12, t.colors.muted, { marginTop: 2 })}>{NOW_LIST_NOTE}</RNText> : null;
   const topIds = useMemo(() => new Set((promo?.top ?? []).map((r) => r.id)), [promo]);
   const promoState = (id: string): 'top' | 'badge' | undefined =>
     topIds.has(id) ? 'top' : promo?.badged.has(id) ? 'badge' : undefined;
@@ -918,12 +990,33 @@ function FindWork({
   const open = (task: TaskWithPoster) => {
     // Opening a promoted post counts as "opened it" for whoever promoted it.
     if (promo?.badged.has(task.id)) void recordAdClick(task.id).catch(() => {});
-    setOpenTask({ title: task.title, price: '₹' + Math.round(task.benchmark_minor / 100) });
+    setOpenTask({ title: task.title, price: task.benchmark_minor > 0 ? '₹' + Math.round(task.benchmark_minor / 100) : 'Ask for a price' });
     go('taskDetail', { row: taskToFeedRow(task) });
   };
 
   // Tasks this worker already sent an offer on: their button says Edit offer.
   const offers = useMyOffers(userId, (shown ?? []).map((r) => r.id), !guest);
+
+  // One-tap Accept at the posted price, asking first (review B3): any open job but a Hunt (it takes finds), your
+  // own, or one you already sent an offer on.
+  const quick = useQuickOffer({
+    onSent: () => void refresh(),
+    onDuplicate: (id) => {
+      const task = shown?.find((x) => x.id === id);
+      if (task) open(task);
+    },
+  });
+  const canAccept = (task: TaskWithPoster) =>
+    !(isHunt(task) || offers.has(task.id) || task.poster_id === userId || task.benchmark_minor < PRICE_LIMITS.MIN_MINOR);
+
+  // Steady handlers per card, so WorkCard's memo can skip the cards nothing changed on.
+  const cardActions = useItemHandlers((task: TaskWithPoster) => task.id, {
+    open,
+    apply: (task: TaskWithPoster) => setBidTask(task),
+    accept: (task: TaskWithPoster) =>
+      quick.accept({ id: task.id, title: task.title, priceMinor: task.benchmark_minor, auto: task.assignment_mode === 'auto', inPerson: task.loc_lat !== null }),
+    save: (task: TaskWithPoster) => toggleSave(task.id),
+  });
 
   // The pieces both layouts draw: the phone and tablet in one scrolling list (as ever), the desktop on a ListPage
   // (D31 board WebFindWork: filter column on the left, the jobs as rows of one list card).
@@ -934,10 +1027,12 @@ function FindWork({
       index={i}
       saved={saved.has(task.id)}
       quoted={offers.has(task.id)}
+      commission={commission}
       km={taskKm(at, task)}
-      onOpen={() => open(task)}
-      onApply={() => setBidTask(task)}
-      onToggleSave={() => toggleSave(task.id)}
+      onOpen={cardActions(task).open}
+      onApply={cardActions(task).apply}
+      onAccept={canAccept(task) ? cardActions(task).accept : undefined}
+      onToggleSave={cardActions(task).save}
       promoted={promoState(task.id)}
     />
   );
@@ -991,6 +1086,25 @@ function FindWork({
         <SearchUnderstood role="earn" chips={understood.chips} onDrop={(id) => setDrop((d) => [...d, id])} />
       </View>
     ) : null;
+  const aiRow =
+    aiTerms && q.trim() ? (
+      <View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          <View style={{ paddingVertical: 3, paddingHorizontal: 8, borderRadius: 999, backgroundColor: t.colors.aiSoft }}>
+            <RNText style={tx('800', 11, t.colors.aiInk, { letterSpacing: 0.6 })}>AI</RNText>
+          </View>
+          <RNText style={tx('600', 12, t.colors.muted)}>Related work</RNText>
+          {aiTerms.terms.map((term) => (
+            <QuickChip key={term} label={term} on={term === query.trim()} onPress={() => searchTerm(term, false)} />
+          ))}
+        </View>
+        {autoTerm ? (
+          <RNText style={tx('400', 12, t.colors.muted, { marginTop: 8 })} accessibilityLiveRegion="polite">
+            {`Showing work for "${autoTerm}"`}
+          </RNText>
+        ) : null}
+      </View>
+    ) : null;
   const noResults =
     shown === null || shown.length > 0 ? null : failed ? (
       <LoadFailed onRetry={() => void refresh()} />
@@ -1005,6 +1119,20 @@ function FindWork({
         onRemote={filters.work === 'local' ? () => setJobFilters({ ...filters, work: 'all' }) : undefined}
         onRelated={runSearch}
       />
+    ) : !query && !narrowed ? (
+      // No filter on and still nothing: the area is quiet, not "filtered out" (review I14).
+      (() => {
+        const next = emptyFeedNext({ km: filters.km, widerKm: WIDER_KM, located: at !== null && filters.work !== 'remote' });
+        return (
+          <EmptyState
+            icon="compass"
+            title={next.title}
+            body={next.body}
+            actionLabel={next.action?.label}
+            onAction={next.action ? () => setJobFilters({ ...filters, km: next.action!.km }) : undefined}
+          />
+        );
+      })()
     ) : (
       <View style={{ gap: 12 }}>
         <EmptyState
@@ -1031,6 +1159,7 @@ function FindWork({
     <>
       <BidSheet task={bidTask} visible={bidTask !== null} onClose={() => setBidTask(null)} onPlaced={() => void refresh()} />
       {unsaveConfirm.dialog}
+      {quick.dialogs}
       <BottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="Filters">
         <FiltersPanel
           initial={filters}
@@ -1075,6 +1204,7 @@ function FindWork({
               <JobsNearHero onOpenMap={onMap} />
             </View>
             {tab === 0 && (looksLike || understoodRows) ? <View style={{ marginBottom: 16 }}>{looksLike ?? understoodRows}</View> : null}
+            {tab === 0 && aiRow ? <View style={{ marginBottom: 16 }}>{aiRow}</View> : null}
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap', marginBottom: 16 }}>
               <View style={{ flex: 1, minWidth: 280 }}>
                 <UnderTabs tabs={['Jobs', 'Busy now', 'How it works']} active={tab} onPick={setTab} />
@@ -1086,6 +1216,7 @@ function FindWork({
                 </View>
               ) : null}
             </View>
+            {tab === 0 && hasNow ? <View style={{ marginTop: -8, marginBottom: 12 }}>{nowNote}</View> : null}
             {tab === 2 ? (
               <HowItWorks side="earn" />
             ) : tab === 1 ? (
@@ -1107,10 +1238,12 @@ function FindWork({
                     index={i}
                     saved={saved.has(task.id)}
                     quoted={offers.has(task.id)}
+                    commission={commission}
                     km={taskKm(at, task)}
-                    onOpen={() => open(task)}
-                    onApply={() => setBidTask(task)}
-                    onToggleSave={() => toggleSave(task.id)}
+                    onOpen={cardActions(task).open}
+                    onApply={cardActions(task).apply}
+                    onAccept={canAccept(task) ? cardActions(task).accept : undefined}
+                    onToggleSave={cardActions(task).save}
                     promoted={promoState(task.id)}
                   />
                 ))}
@@ -1149,6 +1282,7 @@ function FindWork({
         </View>
         {searchBox}
         {looksLike || understoodRows ? <View style={{ paddingHorizontal: 20 }}>{looksLike ?? understoodRows}</View> : null}
+        {aiRow ? <View style={{ paddingHorizontal: 20, marginTop: 10 }}>{aiRow}</View> : null}
         <View style={{ marginTop: 16 }}>
           <UnderlineTabs tabs={['Jobs', 'Busy now', 'How it works']} active={tab} onPick={setTab} />
         </View>
@@ -1174,6 +1308,7 @@ function FindWork({
                 {clearAllButton}
               </View>
               <RNText style={tx('500', 12, t.colors.muted, { marginTop: 2 })}>Sorted by {SORT_LABELS[filters.sort].toLowerCase()}</RNText>
+              {nowNote}
               {areaNote}
 
               {shown === null ? loadingCards : noResults}

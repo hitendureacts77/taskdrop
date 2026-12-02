@@ -1,10 +1,25 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "jsr:@supabase/supabase-js@2.116.0";
+import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2.116.0";
 import { background, captureSecurityEvent, captureServerError, guarded, logServer } from "../_shared/monitoring.ts";
 import { outsideCall } from "../_shared/timeouts.ts";
 import { signInRefusal } from "../_shared/signInSwitches.ts";
 import { acceptsPhone } from "../_shared/indianMobile.ts";
 import { accountFromMode, phoneCounterKey, smsRefusal } from "../_shared/sendCaps.ts";
+import { FAILED_SEND_PAUSE_SEC, undoFailedSend } from "../_shared/smsUndo.ts";
+import { spentCodePatch } from "../_shared/spentCode.ts";
+import {
+  WA_FINISH_MIN,
+  WA_TTL_MIN,
+  cleanRef,
+  cleanSecret,
+  makeRef,
+  makeSecret,
+  safeEqual as waSafeEqual,
+  sha256Hex,
+  deviceLabel,
+  signInText,
+  waLink,
+} from "../_shared/whatsapp.ts";
 
 /**
  * Phone sign-in for TaskDrop.
@@ -16,6 +31,15 @@ import { accountFromMode, phoneCounterKey, smsRefusal } from "../_shared/sendCap
  *                      hand back a magic-link token the client swaps for a real
  *                      session via supabase.auth.verifyOtp().
  *
+ * WhatsApp sign-in (plan S.6, docs/design/whatsapp-signin/DESIGN.md), where the
+ * person sends the message and Meta tells whatsapp-webhook which number sent it:
+ *   action "wa_start"  -> a ref, a poll secret (kept only on the device), the
+ *                         message text and the wa.me link
+ *   action "wa_status" -> waiting / expired / signed in (returning number) /
+ *                         needs an account (new number, after the birth step)
+ *   action "wa_finish" -> makes the new number's account and signs it in
+ * These take no phone number: the number comes from WhatsApp, never the caller.
+ *
  * The code is never returned to the caller. This endpoint is public
  * (verify_jwt = false — requiring a session to sign in would be circular), so
  * anything in the response body is readable by anyone who knows a phone number.
@@ -25,6 +49,8 @@ import { accountFromMode, phoneCounterKey, smsRefusal } from "../_shared/sendCap
  *   MSG91_AUTHKEY      MSG91 auth key
  *   MSG91_TEMPLATE_ID  DLT-approved OTP template id, which must contain ##OTP##
  *   TEST_PHONES        optional, comma-separated 10-digit numbers that skip SMS
+ *   WHATSAPP_APP_SECRET, WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID,
+ *   WHATSAPP_NUMBER, WHATSAPP_VERIFY_TOKEN   WhatsApp sign-in; all five or it is off
  *
  * Development codes for every number: while SMS is not configured, setting
  * public.settings key 'dev_otp_for_all' to true makes every number get a fresh
@@ -88,7 +114,7 @@ if (DEV_BYPASS) {
  * The development switch in public.settings. Read per request so it can be
  * flipped off without a redeploy, and never armed once real SMS is set up.
  */
-async function devCodesForAll(admin: ReturnType<typeof createClient>): Promise<boolean> {
+async function devCodesForAll(admin: SupabaseClient): Promise<boolean> {
   if (MSG91_AUTHKEY || MSG91_TEMPLATE_ID) return false;
   const { data } = await admin.from("settings").select("value").eq("key", "dev_otp_for_all").maybeSingle();
   return data?.value === true;
@@ -132,7 +158,7 @@ function clientIp(req: Request): string {
 /** Admin accounts sign in with Google or a username, never a text code (migration 078). */
 const ADMIN_NO_SMS = "This number cannot sign in with a text code. Use Google or your username.";
 
-async function isAdminAccount(admin: ReturnType<typeof createClient>, email: string): Promise<boolean> {
+async function isAdminAccount(admin: SupabaseClient, email: string): Promise<boolean> {
   const { data, error } = await admin.rpc("phone_account_is_admin", { p_email: email });
   if (error) throw new Error("Could not check that number. Try again in a moment.");
   return data === true;
@@ -187,6 +213,9 @@ async function accountExists(email: string): Promise<boolean> {
  * MSG91 purely as a transport: passing `otp` makes it send our value instead of
  * minting its own.
  */
+/** MSG91 answered and said no. Only then is it certain no SMS went out (a timeout may still have delivered one). */
+class SmsRefused extends Error {}
+
 async function sendSms(phone: string, code: string): Promise<void> {
   // v5/otp takes its parameters on the query string; the JSON body is only for
   // extra template variables, which our template does not have.
@@ -206,8 +235,203 @@ async function sendSms(phone: string, code: string): Promise<void> {
   // outside the DLT scrub list, so the status line alone proves nothing.
   const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok || body.type !== "success") {
-    throw new Error(String(body.message ?? `MSG91 refused the send (${res.status})`));
+    throw new SmsRefused(String(body.message ?? `MSG91 refused the send (${res.status})`));
   }
+}
+
+// ---- WhatsApp sign-in (plan S.6) ------------------------------------------
+
+type Admin = SupabaseClient;
+type WaAction = "wa_start" | "wa_status" | "wa_finish";
+type WaRow = { id: string; secret_hash: string; status: string; phone: string | null; expires_at: string; verified_at: string | null };
+
+const WA_STARTS_PER_IP_PER_HOUR = 10;
+/** One answer for an unknown ref, a wrong secret and a sign-in already used, so none can be told apart. */
+const WA_START_AGAIN = "Start again";
+
+/** The TaskDrop WhatsApp number when all five WhatsApp secrets are set, else null (not ready). */
+function whatsappNumber(): string | null {
+  const names = ["WHATSAPP_APP_SECRET", "WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_VERIFY_TOKEN"];
+  const number = (Deno.env.get("WHATSAPP_NUMBER") ?? "").replace(/[^0-9]/g, "");
+  return names.every((n) => (Deno.env.get(n) ?? "").trim()) && number.length >= 10 ? number : null;
+}
+
+const errText = (e: unknown) => ({ message: e instanceof Error ? e.message : String(e) });
+
+/**
+ * wa_start, wa_status and wa_finish (docs/design/whatsapp-signin/DESIGN.md). The phone number never appears in an
+ * answer or a log; only its last four digits, for the screen. dev_otp_for_all and TEST_PHONES do not apply here.
+ */
+async function whatsappAction(
+  admin: Admin,
+  req: Request,
+  action: WaAction,
+  body: { ref?: unknown; secret?: unknown },
+): Promise<Response> {
+  // Off unless the admin switched it on (migration 281); a sign-in already started stops too when it is switched off.
+  const refused = await signInRefusal(admin, req.headers, "whatsapp");
+  if (refused) return json({ error: refused, switchedOff: true }, 403);
+
+  // ---- wa_start ----
+  if (action === "wa_start") {
+    const number = whatsappNumber();
+    if (!number) {
+      background(logServer("error", "phone-auth", "WhatsApp sign-in is not configured"));
+      return json({ error: "WhatsApp sign-in isn't ready yet" }, 503);
+    }
+
+    // 10 starts per network address an hour, counted from the table (index on ip, created_at). A count that cannot be
+    // read refuses rather than lets everything by.
+    const ip = clientIp(req);
+    const { count, error: countErr } = await admin
+      .from("whatsapp_signins")
+      .select("id", { count: "exact", head: true })
+      .eq("ip", ip)
+      .gte("created_at", new Date(Date.now() - 60 * 60_000).toISOString());
+    if (countErr) {
+      background(logServer("error", "phone-auth", "WhatsApp start budget unavailable", { error: countErr.message }));
+      return json({ error: "Could not start right now. Try again in a minute." }, 503);
+    }
+    if ((count ?? 0) >= WA_STARTS_PER_IP_PER_HOUR) {
+      background(logServer("warn", "phone-auth", "per-IP WhatsApp start budget used up"));
+      return json({ error: "Too many tries. Try again later." }, 429);
+    }
+
+    const secret = makeSecret();
+    const secretHash = await sha256Hex(secret);
+    const expiresAt = new Date(Date.now() + WA_TTL_MIN * 60_000).toISOString();
+    // Named in the "Is this you?" question the webhook sends (migration 283). A hint for the person, never a check.
+    const device = deviceLabel(req.headers.get("user-agent")).slice(0, 60);
+    // A ref is about 40 bits, so a clash is rare; the unique index catches it and a new ref is drawn.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const ref = makeRef();
+      const { error } = await admin.from("whatsapp_signins").insert({ ref, secret_hash: secretHash, ip, expires_at: expiresAt, device });
+      if (!error) {
+        const text = signInText(ref);
+        return json({ ref, secret, text, waLink: waLink(number, text), expiresAt });
+      }
+      if (error.code !== "23505") return failed("store WhatsApp sign-in", error);
+    }
+    return failed("store WhatsApp sign-in", { message: "ref clashed three times" });
+  }
+
+  // ---- wa_status / wa_finish: the device proves it started this sign-in with the poll secret ----
+  const ref = cleanRef(body.ref);
+  const secret = cleanSecret(body.secret);
+  if (!ref || !secret) return json({ error: WA_START_AGAIN }, 404);
+
+  const { data, error: readErr } = await admin
+    .from("whatsapp_signins")
+    .select("id, secret_hash, status, phone, expires_at, verified_at")
+    .eq("ref", ref)
+    .maybeSingle();
+  if (readErr) return failed("read WhatsApp sign-in", readErr);
+  const row = data as WaRow | null;
+  const hash = await sha256Hex(secret);
+  if (!row || !waSafeEqual(hash, String(row.secret_hash))) return json({ error: WA_START_AGAIN }, 404);
+
+  const now = Date.now();
+  if (row.status === "used") return json({ error: WA_START_AGAIN }, 409);
+  // Blocked: the number's owner tapped "No, block it", or two different numbers sent this code (migration 283).
+  // Answered like an expired sign-in, so the app goes back to the start.
+  if (row.status === "refused") {
+    return action === "wa_status" ? json({ status: "expired" }) : json({ error: WA_START_AGAIN }, 409);
+  }
+  // "confirming": the message arrived and the sender has been asked "Is this you?". Nobody is signed in until they
+  // tap Yes, so the app keeps waiting (the answer the app already knows).
+  if (row.status === "waiting" || row.status === "confirming") {
+    if (action === "wa_finish") return json({ error: WA_START_AGAIN }, 409);
+    return json({ status: new Date(row.expires_at).getTime() > now ? "waiting" : "expired" });
+  }
+
+  // Verified: WhatsApp sent the number (never the caller) and its owner tapped "Yes, it's me". 15 minutes to be used.
+  const phone = String(row.phone ?? "");
+  const verifiedAt = row.verified_at ? new Date(row.verified_at).getTime() : 0;
+  if (row.status !== "verified" || !/^[0-9]{10}$/.test(phone) || now - verifiedAt > WA_FINISH_MIN * 60_000) {
+    return action === "wa_status" ? json({ status: "expired" }) : json({ error: WA_START_AGAIN }, 409);
+  }
+  const email = `p${phone}@phone.taskdrop.app`;
+
+  /** verified -> used in one conditional update, so two polls (or a poll and a finish) cannot both sign in. */
+  const markUsed = async (): Promise<boolean> => {
+    const { data: used, error } = await admin
+      .from("whatsapp_signins")
+      .update({ status: "used" })
+      .eq("id", row.id)
+      .eq("status", "verified")
+      .select("id");
+    if (error) throw new Error(error.message);
+    return Array.isArray(used) && used.length > 0;
+  };
+
+  // Never a session for an admin account (migration 078), the same guard as SMS.
+  try {
+    if (await isAdminAccount(admin, email)) {
+      await markUsed().catch(() => false);
+      return json({ error: ADMIN_NO_SMS }, 403);
+    }
+  } catch (e) {
+    return json({ error: e instanceof Error ? e.message : "Could not check that number" }, 503);
+  }
+
+  // ---- wa_status, verified ----
+  if (action === "wa_status") {
+    let exists: boolean;
+    try {
+      exists = await accountExists(email);
+    } catch (e) {
+      return failed("look up account", errText(e));
+    }
+    // A new number: nothing is used yet; the app asks for the birth date, then calls wa_finish.
+    if (!exists) return json({ status: "verified", needsAccount: true, phoneLast4: phone.slice(-4) });
+
+    try {
+      if (!(await markUsed())) return json({ error: WA_START_AGAIN }, 409);
+    } catch (e) {
+      return failed("use WhatsApp sign-in", errText(e));
+    }
+    const link = await admin.auth.admin.generateLink({ type: "magiclink", email });
+    if (link.error) return failed("mint link", link.error);
+    return json({ ok: true, isNew: false, token_hash: link.data.properties?.hashed_token, email });
+  }
+
+  // ---- wa_finish: the new number's account, after the birth step ----
+  const closed = await signInRefusal(admin, req.headers, "signup");
+  if (closed) return json({ error: closed, switchedOff: true }, 403);
+  try {
+    if (!(await markUsed())) return json({ error: WA_START_AGAIN }, 409);
+  } catch (e) {
+    return failed("use WhatsApp sign-in", errText(e));
+  }
+
+  // Today's sign-up path, as verify does it: a squatter's unconfirmed account on this address (hole H21) goes first.
+  let squatter: FoundUser | null;
+  try {
+    squatter = await findAccount(email);
+  } catch (e) {
+    return failed("look up account", errText(e));
+  }
+  if (squatter && !squatter.email_confirmed_at) {
+    const { error: delErr } = await admin.auth.admin.deleteUser(squatter.id);
+    if (delErr) return failed("remove unconfirmed account", delErr);
+    background(logServer("warn", "phone-auth", "removed an unconfirmed account squatting a phone address"));
+    background(captureSecurityEvent("refused_login", "phone-auth"));
+  }
+  const created = await admin.auth.admin.createUser({
+    email,
+    email_confirm: true,
+    password: crypto.randomUUID(),
+    user_metadata: { phone },
+  });
+  if (created.error && !/already|registered|exists/i.test(created.error.message)) {
+    return failed("create user", created.error);
+  }
+  // Someone made the account between wa_status and now: WhatsApp proved the number, so this signs into it.
+  const isNew = !created.error;
+
+  const link = await admin.auth.admin.generateLink({ type: "magiclink", email });
+  if (link.error) return failed("mint link", link.error);
+  return json({ ok: true, isNew, token_hash: link.data.properties?.hashed_token, email });
 }
 
 Deno.serve(guarded("phone-auth", async (req: Request) => {
@@ -219,11 +443,16 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
     { auth: { persistSession: false } },
   );
 
-  let body: { action?: string; phone?: string; code?: string; mode?: "signin" | "signup" };
+  let body: { action?: string; phone?: string; code?: string; mode?: "signin" | "signup"; ref?: string; secret?: string };
   try {
     body = await req.json();
   } catch {
     return json({ error: "Expected a JSON body" }, 400);
+  }
+
+  // WhatsApp sign-in takes no phone number, so it is answered before the number checks below.
+  if (body?.action === "wa_start" || body?.action === "wa_status" || body?.action === "wa_finish") {
+    return await whatsappAction(admin, req, body.action, body);
   }
 
   // A number may carry spaces, dashes, dots, brackets and a leading +; anything else (letters, SQL, "; drop table")
@@ -326,7 +555,7 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
 
     const { data: prior } = await admin
       .from("auth_codes")
-      .select("attempts, sends_in_window, window_started_at, last_sent_at")
+      .select("attempts, sends_in_window, window_started_at, last_sent_at, code, expires_at")
       .eq("phone", phone)
       .maybeSingle();
 
@@ -374,6 +603,7 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
     // Under the bypass, store the fixed code so the normal verify path matches
     // it with no special-casing downstream.
     const code = DEV_BYPASS ? DEV_OTP : sixDigits();
+    const sentAt = new Date(now).toISOString();
 
     const { error } = await admin.from("auth_codes").upsert(
       {
@@ -385,7 +615,7 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
         expires_at: new Date(now + CODE_TTL_MIN * 60_000).toISOString(),
         sends_in_window: fresh ? prior!.sends_in_window + 1 : 1,
         window_started_at: fresh ? prior!.window_started_at : new Date(now).toISOString(),
-        last_sent_at: new Date(now).toISOString(),
+        last_sent_at: sentAt,
       },
       { onConflict: "phone" },
     );
@@ -408,8 +638,21 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
     } catch (e) {
       releaseCount();
       background(logServer("error", "phone-auth", "SMS provider failed", { error: e instanceof Error ? e.message : String(e) }));
+      // A timeout or dropped connection may still have delivered the SMS, so only a clear refusal from MSG91 gives the
+      // count and the wait back; otherwise both stay, and a slow MSG91 cannot be used to flood a number every 10 s.
+      if (!(e instanceof SmsRefused)) return json({ error: "We could not send the code. Try again in a minute." }, 502);
+      // Nothing reached the phone: give back the per-number count and most of the 60-second wait (review F4,
+      // _shared/smsUndo.ts). Only where the row is still this send's, so a send that worked meanwhile stays.
+      const undo = undoFailedSend(prior ?? null, fresh, now, SEND_COOLDOWN_SEC);
+      const { error: undoErr } = await admin
+        .from("auth_codes")
+        .update(undo)
+        .eq("phone", phone)
+        .eq("code", code)
+        .eq("last_sent_at", sentAt);
+      if (undoErr) background(logServer("warn", "phone-auth", "could not undo a failed send", { error: undoErr.message }));
       // The provider's own words stay in the log above; the person gets a plain sentence (S1-18).
-      return json({ error: "We could not send the code. Try again in a minute." }, 502);
+      return json({ error: `We could not send the code. Try again in ${FAILED_SEND_PAUSE_SEC} seconds.` }, 502);
     }
 
     return json({ ok: true });
@@ -439,12 +682,13 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
         .eq("phone", phone)
         .maybeSingle();
       if (!existing) return json({ error: "Request a code first" }, 400);
-      await admin.from("auth_codes").delete().eq("phone", phone);
+      // The code dies, the send limits stay (_shared/spentCode.ts): deleting the row gave them back.
+      await admin.from("auth_codes").update(spentCodePatch()).eq("phone", phone);
       background(logServer("warn", "phone-auth", "code guess limit reached"));
       return json({ error: "Too many attempts. Request a new code." }, 429);
     }
     if (new Date(row.out_expires).getTime() < Date.now()) {
-      await admin.from("auth_codes").delete().eq("phone", phone);
+      await admin.from("auth_codes").update(spentCodePatch()).eq("phone", phone);
       return json({ error: "That code expired. Request a new one." }, 400);
     }
     if (!safeEqual(String(row.out_code), code)) {

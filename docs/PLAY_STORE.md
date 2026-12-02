@@ -6,13 +6,13 @@ Drafted 2026-10-24 from the code, for task 8.3 of `docs/OWNER_MANUAL.md`. Every 
 
 | Field | Answer |
 |---|---|
-| App name | `taskdrop` |
+| App name (30 characters max) | `taskdrop: tasks, errands, help` (30; the icon on the phone still says TaskDrop) |
 | Default language | English (India) |
 | App or game | App |
 | Free or paid | Free |
 | Package | `com.taskdrop.app` |
 | Category | Business (alternative: Lifestyle) |
-| Contact email | `hitendureacts@gmail.com` (add the support email when you have one) |
+| Contact email | `admin@taskdrop.in` (the app's public address; set up its forwarding first, task 2.22 b, or mail sent there does not reach you) |
 | Website | https://taskdrop.in |
 | Privacy policy URL | https://taskdrop.in/?page=privacy |
 | Account deletion URL (Play asks for one) | https://taskdrop.in/?page=support (the in-app route is Account → Delete account; the support page says how to ask from outside the app) |
@@ -60,8 +60,8 @@ Expected result: Teen / "Rated for 12+" or similar because of user-to-user inter
 | Phone number | Yes | Shared with the other party only once work starts | Account management, app functionality | Required for phone sign-in |
 | User IDs (username) | Yes | Yes | Account management | Optional |
 | Other info: date of birth | Yes | No | Account management (18+ check) | Required |
-| Financial info: payment info | Yes | Yes, with Razorpay/RazorpayX (processors) | App functionality | Needed to pay or withdraw |
-| Financial info: other (legal name and PAN before the first withdrawal) | Yes | Yes, with RazorpayX | Compliance | Needed to withdraw |
+| Financial info: payment info | Yes | Yes, with Razorpay (processor) | App functionality | Needed to pay or get paid |
+| Financial info: other (name on PAN, PAN, and UPI ID or bank account, before a worker can be hired) | Yes | Yes, with Razorpay | Compliance | Needed to get paid |
 | Messages: other in-app messages | Yes | Yes (to the other person in the chat) | App functionality | Required for chat |
 | Photos and videos | Yes | Yes (to people who may see the task) | App functionality | Optional |
 | Files and docs | Yes (proof of work) | Yes, to the other party | App functionality | Optional |
@@ -79,11 +79,13 @@ Notes for the form:
 
 **Short description (80 characters max):**
 
-> Ask for anything. Someone gets it done for you.
+> Post any task, nearby or online. Your payment is held until you approve.
 
 **Full description (4,000 characters max):**
 
-> taskdrop. is where you post a task in plain words and people near you, or online from anywhere, send offers to do it. You pick the person you like, and TaskDrop holds your money until you approve the work.
+> Ask for anything. Someone gets it done for you.
+>
+> taskdrop. is where you post a task in plain words and people near you, or online from anywhere, send offers to do it. You pick the person you like, pay for that task, and the payment is held by Razorpay until you approve the work.
 >
 > HIRE
 > • Describe what you need in a few lines, add photos, set a budget and a deadline.
@@ -94,7 +96,7 @@ Notes for the form:
 > EARN
 > • Switch to Earn with one tap. Find work near you or online, and send an offer with your own price.
 > • Chat with the poster, send proof of your work, and get paid after approval.
-> • Withdraw your earnings to UPI or your bank account.
+> • Your share is paid to your UPI or bank account when the poster approves the work.
 >
 > BUILT FOR TRUST
 > • Only the area of a task shows until a worker is chosen; the exact address unlocks when work starts.

@@ -8,6 +8,7 @@ import { useNav, type NavParams, type ScreenName, useFocusTick } from '../provid
 import { useMode } from '../providers/ModeProvider';
 import { useSwitchMode } from '../lib/useSwitchMode';
 import { useAuth } from '../providers/AuthProvider';
+import { visibleForRole, type RoleList } from '../lib/reviewsByRole';
 import { getProfile, listReviewsAbout, myRegulars, type Profile, type Regular, type Review } from '../data/api';
 import { verificationState } from '../data/extras';
 import { imageSource, signedMediaUrl } from '../lib/media';
@@ -28,6 +29,7 @@ import { CONTENT_INSET } from '../navigation/DesktopPage';
 import { onHero } from '../theme';
 import { useActions } from '../providers/AppStateProvider';
 import { NotifyHelperSheet, type NotifyHelper } from '../components/NotifyHelperSheet';
+import { LearnedSkills } from '../components/LearnedSkills';
 
 function SlideIn({ delay, children }: { delay: number; children: React.ReactNode }) {
   const v = useRef(new Animated.Value(0)).current;
@@ -124,7 +126,9 @@ export function ProfileScreen() {
   const { userId, guest, signOut } = useAuth();
   const focusTick = useFocusTick();
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [reviews, setReviews] = useState<Review[]>([]);
+  const [held, setHeld] = useState<RoleList<Review>>(null);
+  // Only the list fetched for the side on screen; null while it loads (a skeleton shows, never the other side's list).
+  const reviews = visibleForRole(held, worker ? 'worker' : 'poster');
   // The bucket is private, so the stored path has to be signed before an
   // <Image> can load it. Null just means we fall back to the initial.
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -162,19 +166,20 @@ export function ProfileScreen() {
   useEffect(() => {
     if (!userId) {
       setProfile(null);
-      setReviews([]);
+      setHeld(null);
       return;
     }
     let alive = true;
     void (async () => {
       try {
+        const side = worker ? 'worker' : 'poster';
         const [p, r] = await Promise.all([
           getProfile(userId),
-          listReviewsAbout(userId, worker ? 'worker' : 'poster'),
+          listReviewsAbout(userId, side).catch(() => [] as Review[]),
         ]);
         if (!alive) return;
         setProfile(p);
-        setReviews(r);
+        setHeld({ role: side, rows: r });
         if (p?.avatar_url) {
           const url = await signedMediaUrl(p.avatar_url, 'card');
           if (alive) setAvatarUrl(url);
@@ -409,6 +414,9 @@ export function ProfileScreen() {
             </View>
           ) : null;
 
+  // Earn: the skills learned from finished jobs (row K); draws nothing until there is one.
+  const learnedBlock = worker && !guest ? <LearnedSkills desk={desk} refreshKey={focusTick} /> : null;
+
   const regularsBlock = !worker && !guest && regulars.length > 0 ? (
             <View style={desk ? deskCard : { marginTop: 28 }}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
@@ -443,6 +451,7 @@ export function ProfileScreen() {
     <Pressable
       key={r.label}
       onPress={() => (r.act ? r.act() : go(r.go, r.params))}
+      accessibilityRole="button"
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
@@ -532,21 +541,28 @@ export function ProfileScreen() {
   const reviewsBlock = (
         <>
           {guest ? null : sectionLabel(worker ? 'WORKER REVIEWS' : 'CUSTOMER REVIEWS', { marginTop: desk ? 0 : 32 })}
-          {!guest && reviews.length === 0 && (
+          {!guest && reviews === null && (
+            <View accessibilityLabel="Loading reviews" style={{ marginTop: 12, gap: 10 }}>
+              {[0, 1].map((k) => (
+                <View key={k} style={{ height: 52, borderRadius: 10, backgroundColor: t.colors.line, opacity: 0.5 }} />
+              ))}
+            </View>
+          )}
+          {!guest && reviews !== null && reviews.length === 0 && (
             <RNText style={tx('400', 13, t.colors.muted, { marginTop: 12, lineHeight: 19.5 })}>
               {worker
-                ? 'Finish a job and the customer’s review shows up here.'
-                : 'Post a request and the worker’s review shows up here.'}
+                ? 'No reviews as a worker yet. Finish a job and the customer’s review shows up here.'
+                : 'No reviews as a poster yet. Post a request and the worker’s review shows up here.'}
             </RNText>
           )}
-          {reviews.map((r, i) => (
+          {(reviews ?? []).map((r, i) => (
             <SlideIn key={r.id} delay={i * 80}>
               <View
                 style={{
                   paddingVertical: 14,
-                  borderBottomWidth: desk && i === reviews.length - 1 ? 0 : 1,
+                  borderBottomWidth: desk && i === (reviews ?? []).length - 1 ? 0 : 1,
                   borderBottomColor: t.colors.line,
-                  ...(desk && i === reviews.length - 1 ? { paddingBottom: 0 } : null),
+                  ...(desk && i === (reviews ?? []).length - 1 ? { paddingBottom: 0 } : null),
                 }}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
@@ -628,6 +644,7 @@ export function ProfileScreen() {
             <View style={{ paddingTop: desk ? 16 : 20, ...stack }}>
               {modeBlock}
               {progressCard}
+              {learnedBlock}
               {regularsBlock}
               {/* Side by side, theme and reviews sit under you so the two columns end close together. */}
               {themeCard}
@@ -648,6 +665,7 @@ export function ProfileScreen() {
             <View style={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 16, ...stack }}>
               {modeBlock}
               {progressCard}
+              {learnedBlock}
               {regularsBlock}
               {menuCard}
               {rest}

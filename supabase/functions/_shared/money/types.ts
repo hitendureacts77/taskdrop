@@ -51,6 +51,45 @@ export type StartInput = {
  */
 export type StartResult = { orderId: string; ref: string };
 
+/**
+ * 292: an invite round. The poster pays once for several invited offers; Razorpay only authorises it
+ * (capture = manual) until one worker accepts. acceptMinutes is Razorpay's own give-back clock.
+ */
+export type FundStartInput = {
+  fundId: string;
+  taskId: string;
+  title: string;
+  amountMinor: number;
+  acceptMinutes: number;
+  posterId: string;
+  returnUrl?: string | null;
+};
+
+/** 292: what plan_b_claim_capture returned: collect the round's payment and hold the winner's share. */
+export type CaptureInput = {
+  fundId: string;
+  holdId: string;
+  key: string;
+  paymentId: string | null;
+  /** What the poster paid (the dearest invite). */
+  amountMinor: number;
+  /** What the winner's hold is for; amountMinor - chargedMinor is refunded at once. */
+  chargedMinor: number;
+  workerShareMinor: number;
+  payeeAccountId: string | null;
+};
+
+/**
+ * ok: collected and held (ref = the held transfer). note: something to tell staff even so. extraRefunded false:
+ * Razorpay refused to refund what a cheaper winner left over, so it is NOT booked as refunded and staff send it.
+ * collected: the payment was taken but not held for the worker, so it must all be refunded.
+ */
+export type CaptureResult =
+  | { ok: true; ref: string; note?: string | null; extraRefunded?: boolean }
+  | { ok: false; note: string; collected?: boolean };
+
+export type AuthState = { authorized: boolean; paymentId?: string | null; amountMinor?: number | null };
+
 /** A page the app opens to pay: a plain address, or a small HTML page that hands over to the provider. */
 export type CheckoutPage = { url?: string; html?: string };
 
@@ -89,7 +128,7 @@ export type MoveResult = { ok: true; ref: string } | { ok: false; note: string }
 export type WebhookEvent = {
   /** The provider's own id for this message, so a repeat is dropped. */
   id: string;
-  kind: "payment.paid" | "payee.status" | "move.failed" | "other";
+  kind: "payment.paid" | "payment.authorized" | "payee.status" | "move.failed" | "other";
   raw: string;
   orderId?: string | null;
   paymentId?: string | null;
@@ -107,7 +146,14 @@ export interface MoneyProvider {
   setupPayee(input: PayeeInput): Promise<PayeeResult>;
   payeeStatus(accountId: string): Promise<{ status: PayeeStatus; note?: string | null }>;
   startPayment(input: StartInput): Promise<StartResult>;
-  checkoutPage(ref: string, ctx: { orderId: string; chargedMinor: number; title: string; returnUrl?: string | null }): CheckoutPage;
+  /** tag: which notes key marks the payment for the nightly match ("hold_order", or "fund_order" for an invite round). */
+  checkoutPage(ref: string, ctx: { orderId: string; chargedMinor: number; title: string; returnUrl?: string | null; tag?: "hold_order" | "fund_order" }): CheckoutPage;
+  /** 292: the order for an invite round, authorised now and collected when someone accepts. */
+  startFunding(input: FundStartInput): Promise<StartResult>;
+  /** 292: has the poster's payment for this round been authorised? */
+  readAuthorization(orderId: string): Promise<AuthState>;
+  /** 292: collect the round's payment, hold the winner's share, refund what a cheaper winner leaves over. */
+  captureToHold(c: CaptureInput): Promise<CaptureResult>;
   readPayment(orderId: string): Promise<PaymentState>;
   release(move: MoveInput): Promise<MoveResult>;
   refund(move: MoveInput): Promise<MoveResult>;

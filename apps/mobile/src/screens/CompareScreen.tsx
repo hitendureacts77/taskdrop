@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { completeByDate } from '../lib/taskStatusText';
-import { BackButton } from '../components/kit';
+import { BackButton, LoadFailed } from '../components/kit';
 import { Icon } from '../components/Icon';
 import {
   View,
@@ -14,6 +14,7 @@ import { useNav, useFocusTick } from '../providers/NavProvider';
 import { useActions } from '../providers/AppStateProvider';
 import { listBidsForTask, lockBid, getTask, isOfferChanged, offerChangedMessage, WalletShortError, type Task } from '../data/api';
 import { AddFundsSheet } from '../components/AddFundsSheet';
+import { reportError } from '../lib/errors';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { hireRefusal } from '../lib/moneyText';
 import { formatDeadline } from '../components/DateTimeSheet';
@@ -25,6 +26,8 @@ import { AvatarPresence, PresenceLabel } from '../components/PresenceDot';
 import { KeyboardSafe } from '../components/KeyboardSafe';
 import { hoursLabel } from '../lib/hoursLabel';
 import { offerKey, pickOffer } from '../lib/pickOffer';
+import { claimCheckoutWindow, dropCheckoutWindow, handOffCheckoutWindow, newAutoPayToken } from '../lib/checkoutWindow';
+import { listView, offerChosenToast } from '../lib/payStep';
 
 type Quote = {
   bidId?: string;
@@ -80,6 +83,8 @@ export function CompareScreen() {
   const [sortLow, setSortLow] = useState(true);
   const [picked, setPicked] = useState<string | null>(null);
   const [rows, setRows] = useState<Quote[] | null>(null);
+  // The offer list failed to load: say so with Retry, never "No offers yet" (review A8).
+  const [rowsFailed, setRowsFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   // What the wallet is short by when an offer cannot be paid for yet.
   const [shortBy, setShortBy] = useState<number | null>(null);
@@ -137,8 +142,14 @@ export function CompareScreen() {
             chosen: b.is_locked,
           })),
         );
+        setRowsFailed(false);
       })
-      .catch(() => setRows([]));
+      .catch((e) => {
+        if (!alive) return;
+        reportError(e, 'compare');
+        // Keep any rows already shown; an empty list here would read as "nobody offered".
+        setRowsFailed(true);
+      });
     return () => {
       alive = false;
     };
@@ -147,6 +158,7 @@ export function CompareScreen() {
   // No invented quotes. An empty list is a true statement about a new
   // request; four imaginary taskers with ratings is not.
   const source: Quote[] = rows ?? [];
+  const offersView = listView(rows, rowsFailed);
 
   const sorted = useMemo(() => {
     const list = source.slice();
@@ -175,20 +187,24 @@ export function CompareScreen() {
     // Real quote -> lock it server-side (creates the assignment + escrow).
     if (pickRow.bidId) {
       setBusy(true);
+      // Plan B, one confirm (review A6): web claims the payment tab inside this tap, before any wait.
+      const win = planB && taskId ? claimCheckoutWindow() : null;
       try {
         // The price and finish date shown are the ones hired on: a changed offer is refused (B53, 227).
         await lockBid(pickRow.bidId, 'one_time', pickRow.priceMinor, pickRow.canFinishBy ?? null);
         setLockedBidId(pickRow.bidId);
         setTask((prev) => (prev ? { ...prev, status: 'LOCKED' } : prev));
         if (planB && taskId) {
-          // Pay per task: hired, now pay for this one task.
-          celebrate(`${pickRow.who} is hired`);
-          go('escrow', { taskId, title, who: pickRow.who, priceMinor: pickRow.priceMinor });
+          // Pay per task: the offer is chosen, and the payment opens straight away. Nobody is hired until it is held.
+          handOffCheckoutWindow(win);
+          celebrate(offerChosenToast(pickRow.who, true));
+          go('escrow', { taskId, title, who: pickRow.who, priceMinor: pickRow.priceMinor, autoPay: newAutoPayToken() });
           return;
         }
-        celebrate(`${pickRow.who} is hired · paid from your wallet`);
+        celebrate(offerChosenToast(pickRow.who, false));
         if (taskId) go('taskManage', { taskId });
       } catch (e) {
+        dropCheckoutWindow(win);
         if (e instanceof WalletShortError && !planB) setShortBy(e.shortMinor);
         else if (isOfferChanged(e)) {
           flash(offerChangedMessage(e));
@@ -376,7 +392,11 @@ export function CompareScreen() {
           );
         })}
 
-        {sorted.length === 0 && (
+        {offersView === 'failed' && (
+          <LoadFailed title="Couldn’t load the offers" onRetry={() => setReloadTick((n) => n + 1)} style={{ marginTop: 12 }} />
+        )}
+
+        {sorted.length === 0 && offersView !== 'failed' && (
           <View
             style={{
               marginTop: 12,
@@ -397,7 +417,7 @@ export function CompareScreen() {
 
         {/* What a quote will look like when one arrives. Marked as an example
             and not tappable, so it can never be mistaken for a real offer. */}
-        {sorted.length === 0 && (
+        {sorted.length === 0 && offersView !== 'failed' && (
           <View
             style={{
               marginTop: 12,
@@ -450,10 +470,10 @@ export function CompareScreen() {
           <RNText style={tx('700', 16, t.colors.onAccent)}>Offer chosen · View task</RNText>
         </Pressy>
         <RNText style={tx('400', 12, t.colors.muted, { textAlign: 'center', marginTop: 10, lineHeight: 18 })}>
-          {pickRow ? `${pickRow.who} is hired.` : 'An offer has been chosen.'} Phone numbers are shared once the work starts.
+          {pickRow ? `${pickRow.who}’s offer is chosen.` : 'An offer has been chosen.'} Phone numbers are shared once the work starts.
         </RNText>
         </>
-        ) : !pickRow ? (
+        ) : !pickRow && offersView === 'failed' ? null : !pickRow ? (
           <RNText style={tx('400', 12, t.colors.muted, { textAlign: 'center', lineHeight: 18 })}>
             Nothing to choose yet. You will get a notification when the first offer arrives.
           </RNText>

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Text as RNText } from 'react-native';
+import { View, Text as RNText } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { useFocusTick } from '../providers/NavProvider';
 import { getTaskHold, moneySettle, type TaskHold } from '../data/api';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { holdLine } from '../lib/moneyText';
-import { tx } from './primitives';
+import { Pressy, tx } from './primitives';
+import { GetPaidSheet } from './GetPaidSheet';
 
 const ASKED = new Set(['release_asked', 'refund_asked', 'split_asked']);
 
@@ -15,7 +16,8 @@ const ASKED = new Set(['release_asked', 'refund_asked', 'split_asked']);
  */
 export function HoldLine({ taskId }: { taskId: string }) {
   const t = useTheme();
-  const { planB } = useMoneyMode();
+  const { planB, mode, refresh } = useMoneyMode();
+  const [getPaid, setGetPaid] = useState(false);
   const focusTick = useFocusTick();
   const [hold, setHold] = useState<TaskHold | null>(null);
 
@@ -39,9 +41,30 @@ export function HoldLine({ taskId }: { taskId: string }) {
   if (!planB || !hold) return null;
   const line = holdLine(hold.status, hold.stuck, hold.mine);
   if (!line) return null;
+  // Hired before adding where to be paid (migration 281): the worker is asked to add it so the poster can pay.
+  const addPayee = hold.mine === 'worker' && hold.status === 'awaiting_payment' && mode?.payee?.status !== 'active' && mode?.payee?.status !== 'pending';
   return (
-    <RNText style={tx('600', 12, hold.stuck ? t.colors.signalDeep : t.colors.accentDeep, { marginTop: 10 })} accessibilityLiveRegion="polite">
-      {line}
-    </RNText>
+    <>
+      <RNText style={tx('600', 12, hold.stuck ? t.colors.signalDeep : t.colors.accentDeep, { marginTop: 10 })} accessibilityLiveRegion="polite">
+        {line}
+      </RNText>
+      {addPayee ? (
+        <View
+          style={{ marginTop: 10, backgroundColor: t.colors.accentSoft, borderRadius: 12, padding: 14 }}
+        >
+          <RNText style={tx('700', 14, t.colors.accentDeep)}>You're hired.</RNText>
+          <RNText style={tx('400', 13, t.colors.accentDeep, { marginTop: 4, lineHeight: 19 })}>
+            Add your UPI or bank so the poster can pay and you can start.
+          </RNText>
+          <Pressy
+            onPress={() => setGetPaid(true)}
+            style={{ marginTop: 10, alignSelf: 'flex-start', backgroundColor: t.colors.btn, borderRadius: 999, paddingVertical: 10, paddingHorizontal: 18 }}
+          >
+            <RNText style={tx('700', 14, t.colors.onAccent)}>Add UPI or bank</RNText>
+          </Pressy>
+        </View>
+      ) : null}
+      <GetPaidSheet visible={getPaid} onClose={() => setGetPaid(false)} onDone={() => void refresh()} />
+    </>
   );
 }

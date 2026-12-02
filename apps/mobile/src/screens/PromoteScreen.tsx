@@ -294,7 +294,7 @@ function PromoteBody() {
         <RNText style={tx('700', 14, t.colors.ink)} numberOfLines={1}>
           {picked.title}
         </RNText>
-        <RNText style={tx('400', 11, t.colors.muted, { marginTop: 1 })}>{formatINR(picked.benchmark_minor)}</RNText>
+        <RNText style={tx('400', 11, t.colors.muted, { marginTop: 1 })}>{picked.benchmark_minor > 0 ? formatINR(picked.benchmark_minor) : 'Ask for a price'}</RNText>
       </View>
       <RNText style={tx('700', 12, t.colors.accentDeep)}>Change</RNText>
     </Pressable>

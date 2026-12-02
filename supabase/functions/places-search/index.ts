@@ -8,6 +8,7 @@ import { GuestCeiling, GuestLocalLimit, guestAddress, guestNetKey, guestRateKey,
 import { answerGuest, guestPlaceAsk, guestPlacesAllowed, roundForGuest } from "./guest.ts";
 import { INDIA_BBOX, photonAreaName, photonPlaces, type PhotonFeature } from "./photon.ts";
 import { googleAreaName, googlePlaces, sourceOf, type GooglePlace } from "./google.ts";
+import { MIN_HOP_MS, PlaceMemo, deadlineFrom, hopMs } from "./keep.ts";
 
 /**
  * Place search for the app, so no Google key ships in the web bundle or APK.
@@ -20,7 +21,10 @@ import { googleAreaName, googlePlaces, sourceOf, type GooglePlace } from "./goog
  *   - a daily cap on billed Google calls per account (150) and in total (3,000), after which the free OpenStreetMap
  *     search answers (public.take_places_daily, migration 153),
  *   - the key lives here: an Edge Function secret GOOGLE_MAPS_API_KEY, or a
- *     Vault entry of the same name.
+ *     Vault entry of the same name;
+ *   - each outside service is waited on for at most 2.5 s and one request stops asking after 7 s (./keep.ts), and an
+ *     OpenStreetMap answer is kept for a day in this instance's memory (never Google's: its terms forbid storing
+ *     place names and addresses).
  * With no key set it answers { configured: false } and the app falls back to
  * OpenStreetMap, exactly as it did before a key existed.
  *
@@ -51,9 +55,14 @@ async function mapsKey(admin: ReturnType<typeof createClient>): Promise<string> 
   return vaultKey;
 }
 
+/** OpenStreetMap answers already asked for, for this instance (F10). */
+const memo = new PlaceMemo();
+
 Deno.serve(guarded("places-search", async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  // From here on, how long outside services may still be asked.
+  const deadline = deadlineFrom();
 
   const url = Deno.env.get("SUPABASE_URL")!;
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -61,13 +70,15 @@ Deno.serve(guarded("places-search", async (req: Request) => {
     global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
     auth: { persistSession: false },
   });
+  // Guest mode (B100): exactly the project's public key with nobody behind it, recognised as the api does.
+  const sentJwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  const jwt = sentJwt || (req.headers.get("apikey") === anonKey ? anonKey : "");
+  // The public key alone names nobody, so do not ask the auth service about it first (B181: one refused call per guest search).
+  if (jwt && jwt === anonKey) return await handleGuest(req, url, deadline);
   const { data: who } = await asCaller.auth.getUser();
   if (!who?.user) {
-    // Guest mode (B100): exactly the project's public key with nobody behind it, recognised as the api does.
-    const sentJwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-    const jwt = sentJwt || (req.headers.get("apikey") === anonKey ? anonKey : "");
     const claims = jwt ? await asCaller.auth.getClaims(jwt).catch(() => null) : null;
-    if (jwt && isGuestToken(jwt, anonKey, claims)) return await handleGuest(req, url);
+    if (jwt && isGuestToken(jwt, anonKey, claims)) return await handleGuest(req, url, deadline);
     return json({ error: "Sign in first" }, 401);
   }
 
@@ -107,12 +118,12 @@ Deno.serve(guarded("places-search", async (req: Request) => {
   if (within !== true) return json({ error: "Too many searches. Try again in a few minutes." }, 429);
 
   // An area name is all that is asked for, so the point is rounded to about a kilometre before it leaves (S1-24).
-  if (reverse) return json({ label: await osmReverse(roundForGuest(lat), roundForGuest(lng)) });
+  if (reverse) return json({ label: await osmReverse(roundForGuest(lat), roundForGuest(lng), deadline) });
 
   const key = await mapsKey(admin);
   // No Google key, or Google has nothing: OpenStreetMap answers, from here, so
   // the app does not have to call it (it refuses anonymous app traffic).
-  if (!key) return json(await osmAnswer(q, false));
+  if (!key) return json(await osmAnswer(q, false, deadline));
 
   // Google bills per call, so each one is counted against a daily cap per person and a daily total (migration 153,
   // finding H39). Past either cap, or if the counter cannot be reached, the free OpenStreetMap search answers instead:
@@ -123,7 +134,7 @@ Deno.serve(guarded("places-search", async (req: Request) => {
     await captureServerError(new Error(dailyErr.message), { fn: "places-search", step: "take_places_daily" });
   }
   if (placesSource(dailyErr ? null : daily) === "osm") {
-    return json(await osmAnswer(q, true));
+    return json(await osmAnswer(q, true, deadline));
   }
 
   try {
@@ -135,12 +146,12 @@ Deno.serve(guarded("places-search", async (req: Request) => {
         "X-Goog-FieldMask": "places.displayName,places.formattedAddress,places.location",
       },
       body: JSON.stringify({ textQuery: q, maxResultCount: 6 }),
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(hopMs(deadline) || MIN_HOP_MS),
     });
     if (!res.ok) {
       // A rejected key or an exhausted quota shows up here first.
       await logServer("error", "places-search", "Google rejected the search", { http_status: res.status });
-      return json(await osmAnswer(q, true));
+      return json(await osmAnswer(q, true, deadline));
     }
     const out = (await res.json()) as {
       places?: {
@@ -157,11 +168,11 @@ Deno.serve(guarded("places-search", async (req: Request) => {
       }))
       .filter((p) => p.lat !== null && p.lng !== null);
     if (places.length) return json({ configured: true, places, source: "google" });
-    return json(await osmAnswer(q, true));
+    return json(await osmAnswer(q, true, deadline));
   } catch (e) {
     // Google unreachable: fall back to OpenStreetMap.
     await logServer("warn", "places-search", "Google unreachable", { error: e instanceof Error ? e.message : String(e) });
-    return json(await osmAnswer(q, true));
+    return json(await osmAnswer(q, true, deadline));
   }
 }));
 
@@ -174,7 +185,7 @@ const guestCeiling = new GuestCeiling();
  * to about a kilometre and the guest limits of ./guest.ts. Never the signed-in quotas; Google only as the capped
  * backup when both OpenStreetMap services refuse this server (migration 243).
  */
-async function handleGuest(req: Request, url: string): Promise<Response> {
+async function handleGuest(req: Request, url: string, deadline: number): Promise<Response> {
   const raw = await req.text().catch(() => "");
   if (raw.length > 2_000) return json({ error: "Bad request" }, 400);
   let body: unknown = null;
@@ -195,7 +206,10 @@ async function handleGuest(req: Request, url: string): Promise<Response> {
   });
   if (verdict === "limited") return json({ error: "Too many searches. Try again in a few minutes." }, 429);
   if (verdict === "busy") return json({ error: "Try again in a moment" }, 503);
-  return json(await answerGuest(ask, { search: osmSearch, reverse: osmReverse }));
+  return json(await answerGuest(ask, {
+    search: (q) => osmSearch(q, deadline),
+    reverse: (lat, lng) => osmReverse(lat, lng, deadline),
+  }));
 }
 
 // OpenStreetMap's Nominatim asks every client to identify itself and to stay
@@ -215,92 +229,104 @@ function tidy(label: string): string {
 }
 
 /** The OpenStreetMap answer, crediting Google when the capped Google backup answered instead. */
-async function osmAnswer(q: string, configured: boolean) {
-  const places = await osmSearch(q);
+async function osmAnswer(q: string, configured: boolean, deadline: number) {
+  const places = await osmSearch(q, deadline);
   return { configured, places, source: sourceOf(places) };
 }
 
-async function osmSearch(q: string): Promise<{ label: string; lat: number; lng: number; via?: string }[]> {
-  if (Date.now() < osmSkipUntil) return await photonSearch(q);
+async function osmSearch(q: string, deadline: number): Promise<{ label: string; lat: number; lng: number; via?: string }[]> {
+  const kept = await memo.places(q);
+  if (kept) return kept;
+  if (Date.now() < osmSkipUntil) return await photonSearch(q, deadline);
+  const ms = hopMs(deadline);
+  if (!ms) return [];
   try {
     const res = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=in&q=${encodeURIComponent(q)}`, {
       headers: OSM,
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(ms),
     });
     if (!res.ok) {
       if (refused(res.status)) osmSkipUntil = Date.now() + SKIP_MS;
       await logServer("warn", "places-search", "OpenStreetMap search refused", { http_status: res.status });
-      return await photonSearch(q);
+      return await photonSearch(q, deadline);
     }
     const list = (await res.json()) as { display_name?: string; name?: string; lat?: string; lon?: string }[];
-    return list
+    return await memo.keepPlaces(q, list
       .map((r) => ({
         // The full display_name is a mouthful; the first few parts read like an address.
         label: tidy(r.display_name?.split(",").slice(0, 3).join(",") ?? "") || r.name || q,
         lat: Number(r.lat),
         lng: Number(r.lon),
       }))
-      .filter((r) => Number.isFinite(r.lat) && Number.isFinite(r.lng));
+      .filter((r) => Number.isFinite(r.lat) && Number.isFinite(r.lng)));
   } catch (e) {
     await logServer("warn", "places-search", "OpenStreetMap unreachable", { error: e instanceof Error ? e.message : String(e) });
-    return await photonSearch(q);
+    return await photonSearch(q, deadline);
   }
 }
 
 /** A short name for a point (an area, not a door), or null when there is none. */
-async function osmReverse(lat: number, lng: number): Promise<string | null> {
-  if (Date.now() < osmSkipUntil) return await photonReverse(lat, lng);
+async function osmReverse(lat: number, lng: number, deadline: number): Promise<string | null> {
+  const kept = await memo.area(lat, lng);
+  if (kept) return kept;
+  if (Date.now() < osmSkipUntil) return await photonReverse(lat, lng, deadline);
+  const ms = hopMs(deadline);
+  if (!ms) return null;
   try {
     const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&lat=${lat}&lon=${lng}`, {
       headers: OSM,
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(ms),
     });
     if (!res.ok) {
       if (refused(res.status)) osmSkipUntil = Date.now() + SKIP_MS;
       await logServer("warn", "places-search", "OpenStreetMap reverse lookup refused", { http_status: res.status });
-      return await photonReverse(lat, lng);
+      return await photonReverse(lat, lng, deadline);
     }
     const out = (await res.json()) as { display_name?: string; name?: string };
-    return out.name || tidy(out.display_name?.split(",").slice(0, 3).join(",") ?? "") || null;
+    return await memo.keepArea(lat, lng, out.name || tidy(out.display_name?.split(",").slice(0, 3).join(",") ?? "") || null);
   } catch {
-    return await photonReverse(lat, lng);
+    return await photonReverse(lat, lng, deadline);
   }
 }
 
 // Backup when Nominatim refuses this server (403 from 27 Nov 2026): Photon, the free OpenStreetMap search by komoot.
-async function photonSearch(q: string): Promise<{ label: string; lat: number; lng: number; via?: string }[]> {
-  if (Date.now() < photonSkipUntil) return await googleBackupSearch(q);
+async function photonSearch(q: string, deadline: number): Promise<{ label: string; lat: number; lng: number; via?: string }[]> {
+  if (Date.now() < photonSkipUntil) return await googleBackupSearch(q, deadline);
+  const ms = hopMs(deadline);
+  if (!ms) return [];
   try {
     const res = await fetch(`https://photon.komoot.io/api/?limit=10&lang=en&bbox=${INDIA_BBOX}&q=${encodeURIComponent(q)}`, {
       headers: OSM,
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(ms),
     });
     if (!res.ok) {
       if (refused(res.status)) photonSkipUntil = Date.now() + SKIP_MS;
       await logServer("warn", "places-search", "Photon search refused", { http_status: res.status });
-      return await googleBackupSearch(q);
+      return await googleBackupSearch(q, deadline);
     }
     const out = (await res.json()) as { features?: PhotonFeature[] };
-    return photonPlaces(out.features ?? [], q).map((p) => ({ ...p, label: tidy(p.label) }));
+    return await memo.keepPlaces(q, photonPlaces(out.features ?? [], q).map((p) => ({ ...p, label: tidy(p.label) })));
   } catch (e) {
     await logServer("warn", "places-search", "Photon unreachable", { error: e instanceof Error ? e.message : String(e) });
-    return await googleBackupSearch(q);
+    return await googleBackupSearch(q, deadline);
   }
 }
 
-async function photonReverse(lat: number, lng: number): Promise<string | null> {
-  if (Date.now() < photonSkipUntil) return await googleBackupReverse(lat, lng);
+async function photonReverse(lat: number, lng: number, deadline: number): Promise<string | null> {
+  if (Date.now() < photonSkipUntil) return await googleBackupReverse(lat, lng, deadline);
+  const ms = hopMs(deadline);
+  if (!ms) return null;
   try {
-    const res = await fetch(`https://photon.komoot.io/reverse?lang=en&lat=${lat}&lon=${lng}`, { headers: OSM, signal: AbortSignal.timeout(6000) });
+    const res = await fetch(`https://photon.komoot.io/reverse?lang=en&lat=${lat}&lon=${lng}`, { headers: OSM, signal: AbortSignal.timeout(ms) });
     if (!res.ok) {
       if (refused(res.status)) photonSkipUntil = Date.now() + SKIP_MS;
-      return await googleBackupReverse(lat, lng);
+      return await googleBackupReverse(lat, lng, deadline);
     }
     const out = (await res.json()) as { features?: PhotonFeature[] };
     const name = photonAreaName(out.features ?? []);
-    return name ? tidy(name) : null;
+    return await memo.keepArea(lat, lng, name ? tidy(name) : null);
   } catch {
-    return await googleBackupReverse(lat, lng);
+    return await googleBackupReverse(lat, lng, deadline);
   }
 }
 
@@ -323,7 +349,9 @@ async function googleBackupKey(): Promise<string> {
   return data === "ok" ? key : "";
 }
 
-async function googleBackupSearch(q: string): Promise<{ label: string; lat: number; lng: number; via?: string }[]> {
+async function googleBackupSearch(q: string, deadline: number): Promise<{ label: string; lat: number; lng: number; via?: string }[]> {
+  // Checked before the backup's daily count is taken, so a call that will not be made is not counted.
+  if (!hopMs(deadline)) return [];
   try {
     const key = await googleBackupKey();
     if (!key) return [];
@@ -331,7 +359,7 @@ async function googleBackupSearch(q: string): Promise<{ label: string; lat: numb
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": "places.displayName,places.formattedAddress,places.location" },
       body: JSON.stringify({ textQuery: q, maxResultCount: 6, regionCode: "IN" }),
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(hopMs(deadline) || MIN_HOP_MS),
     });
     if (!res.ok) {
       await logServer("warn", "places-search", "Google backup search refused", { http_status: res.status });
@@ -345,7 +373,8 @@ async function googleBackupSearch(q: string): Promise<{ label: string; lat: numb
   }
 }
 
-async function googleBackupReverse(lat: number, lng: number): Promise<string | null> {
+async function googleBackupReverse(lat: number, lng: number, deadline: number): Promise<string | null> {
+  if (!hopMs(deadline)) return null;
   try {
     const key = await googleBackupKey();
     if (!key) return null;
@@ -353,7 +382,7 @@ async function googleBackupReverse(lat: number, lng: number): Promise<string | n
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": "places.addressComponents" },
       body: JSON.stringify({ maxResultCount: 1, rankPreference: "DISTANCE", locationRestriction: { circle: { center: { latitude: lat, longitude: lng }, radius: 1000 } } }),
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(hopMs(deadline) || MIN_HOP_MS),
     });
     if (!res.ok) {
       await logServer("warn", "places-search", "Google backup area name refused", { http_status: res.status });

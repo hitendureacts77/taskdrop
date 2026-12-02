@@ -37,7 +37,7 @@ endpoint (`/api/wallet/listOpenTasks`, `/api/tasks/noSuchOp`) answers **404 UNKN
 | `/api/jobs/…` | `listMyAssignments`, `getProof` | `startTask`, `markWorkDone`, `submitProof`, `requestRevision`, `confirmRelease` |
 | `/api/disputes/…` | `listMyDisputes`, `listDisputeReasons` | `openDispute` |
 | `/api/profile/…` | `getProfile`, `isAdmin`, `usernameAvailable`, `ageStatus`, `myStats`, `myStreaks`, `myRegulars` | `updateProfile`, `updateProfileExtras`, `recordBirthDate`, `setWeeklyGoal` |
-| `/api/reviews/…` | `listReviewsAbout`, `publicProfileStats`, `workerProofPhotos` | `submitReview` |
+| `/api/reviews/…` | `listReviewsAbout`, `publicProfileStats`, `workerProofPhotos`, `myTaskPeople` (who was hired on my tasks + my own review, migration 284) | `submitReview` (once per person per task) |
 | `/api/workers/…` | `listActiveWorkers`, `workersNear`, `workerServices`, `topEarners` | – |
 | `/api/map/…` | `mapPeople`, `mapSharing` | `setMapSharing`, `setMapAudience`, `clearMapSpot` |
 | `/api/crew/…` | `crewOverview`, `listCrewMessages` | `sendCrewMessage` |
@@ -53,6 +53,7 @@ endpoint (`/api/wallet/listOpenTasks`, `/api/tasks/noSuchOp`) answers **404 UNKN
 | `/api/support/…` | `listTickets`, `getTicket` | `openTicket`, `replyTicket`, `resolveTicket` |
 | `/api/referrals/…` | `countMyReferrals` | `applyReferralCode` |
 | `/api/catalog/…` | `listCatalog`, `checkCatalogTerm` | `addCatalogTerm` |
+| `/api/skills/…` | `workForYou`, `myLearnedSkills` | `hideLearnedSkill` |
 | `/api/media/…` | `signMedia` | `createUpload`, `attachMedia`, `removeMedia` |
 
 The table lives in one file, [`supabase/functions/api/routes.ts`](../supabase/functions/api/routes.ts). The

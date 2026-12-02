@@ -3,11 +3,17 @@
  * One HTML file per website address, so each page has its own title and description in the raw page
  * (plan task 3.6, T13 points 5, 6 and 8). Runs after web-env-guard.mjs in the `web:export` script.
  *
- * The website is one app (dist/index.html). Each file written here is a copy of that page with only its
- * <title> and description changed, so Google and link previews read the right words before the app loads:
+ * The website is one app (dist/index.html). Each file written here is a copy of that page with its own head, so
+ * Google and link previews read the right words before the app loads:
  *   /terms, /privacy, /support, /copyright, /get   -> dist/<name>.html (Cloudflare serves /terms from terms.html)
  *   any other address                              -> dist/404.html, "Page not found", never indexed
  * dist/index.html itself gets the Home title and description.
+ *
+ * Every page also gets (full app review D2, D4): share-preview tags (Open Graph, Twitter), the touch icon and web
+ * manifest (apps/mobile/public/), and a few plain words in <noscript>. A production build also gets (D3, D12, D20):
+ * canonical links, organisation data on Home, robots.txt and sitemap.xml, and noindex on the app's own screens
+ * (they are all answered with index.html). Staging stays hidden: web-env-guard.mjs blocks it and none of the
+ * production search things are added. Canonical links and the sitemap need EXPO_PUBLIC_APP_URL: they never guess.
  *
  * On Cloudflare (wrangler.*.jsonc, not_found_handling "404-page") an address with no file gets 404.html with
  * status 404, and the app shows its own "Page not found" screen (src/components/NotFound.tsx). The list of real
@@ -15,9 +21,10 @@
  *
  *   node apps/mobile/scripts/web-route-pages.mjs [distFolder]
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_ORIGIN, isProductionBuild, namedOrigin } from './web-env-guard.mjs';
 
 /** Every address with a page of its own. `file` is under dist/. Titles match titleForScreen in webAddress.ts. */
 export const ROUTE_PAGES = [
@@ -25,7 +32,8 @@ export const ROUTE_PAGES = [
     path: '/',
     file: 'index.html',
     title: 'TaskDrop · Ask for anything. Someone gets it done for you.',
-    description: 'Post a task in your area, from repairs and errands to one-off jobs, and a local helper gets it done. Pay safely once the work is done.',
+    description: 'Post any task, nearby or online: repairs, errands, design work and more. Helpers send offers and your payment is held until you approve.',
+    heading: 'Ask for anything. Someone gets it done for you.',
   },
   {
     path: '/terms',
@@ -55,7 +63,7 @@ export const ROUTE_PAGES = [
     path: '/get',
     file: 'get.html',
     title: 'Get TaskDrop for Android',
-    description: 'Download the TaskDrop app for Android: post tasks, find work near you and get alerts the moment someone answers.',
+    description: 'Download the TaskDrop app for Android: post tasks, find work nearby or online and get alerts the moment someone answers.',
   },
 ];
 
@@ -91,37 +99,180 @@ export const NOT_FOUND_PAGE = {
   description: 'This address does not lead anywhere on TaskDrop. Go to Home, or open Help and support.',
 };
 
+export const SITE_NAME = 'TaskDrop';
+/** The browser bar colour (app.json web.themeColor). Expo writes the tag; it is added only if a build lacks it. */
+export const THEME_COLOR = '#0E8F72';
+/** The picture a shared link shows (apps/mobile/public/, copied to dist/ by the export). */
+export const SHARE_IMAGE = {
+  file: 'og.jpg',
+  width: 1200,
+  height: 630,
+  alt: 'TaskDrop. Ask for anything. Someone gets it done for you. Nearby or online.',
+};
+
 const ROBOTS_RE = /<meta\s+name="robots"[^>]*>/gi;
+// Everything this script adds to <head> sits between these two, so a second run replaces it.
+const HEAD_START = '<!--td-head-->';
+const HEAD_END = '<!--/td-head-->';
+const HEAD_RE = /<!--td-head-->[\s\S]*?<!--\/td-head-->/g;
 const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/** JSON that is safe inside a <script> element. */
+const scriptJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
+
+/**
+ * index.html answers "/" and every app screen (APP_ROUTES), so on production its search tags depend on the address:
+ * "/" names itself as the real address; any other address says noindex (Cloudflare also sends that as a header).
+ */
+export function indexingScript(origin) {
+  const home = origin
+    ? `if(l.search)return;e=document.createElement('link');e.rel='canonical';e.href=${scriptJson(`${origin}/`)}`
+    : 'return';
+  return `<script>(function(){var l=location,e;if(l.pathname==='/'){${home}}else{e=document.createElement('meta');e.name='robots';e.content='noindex'}document.head.appendChild(e)})()</script>`;
+}
+
+/** Who runs the site, for search engines (production Home only). */
+export function siteData(origin) {
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'Organization', '@id': `${origin}/#organisation`, name: SITE_NAME, url: `${origin}/`, logo: `${origin}/icon-512.png` },
+      { '@type': 'WebSite', '@id': `${origin}/#website`, name: SITE_NAME, url: `${origin}/`, publisher: { '@id': `${origin}/#organisation` } },
+    ],
+  };
+}
+
+/**
+ * The extra <head> tags of one page. `site.origin` is where the picture is served from; `site.canonical` is the
+ * production address (null on staging, or when the build was not told its address). Home gets no og:url: its file
+ * also answers /task/... and /profile/..., and a preview must not send those to Home.
+ */
+export function headTags(page, site, { noindex = false, themeColor = true } = {}) {
+  const meta = (attr, name, content) => `<meta ${attr}="${name}" content="${escapeHtml(String(content))}">`;
+  const home = page.path === '/';
+  const image = `${site.origin}/${SHARE_IMAGE.file}`;
+  const tags = [
+    ...(themeColor ? [meta('name', 'theme-color', THEME_COLOR)] : []),
+    '<link rel="apple-touch-icon" href="/apple-touch-icon.png">',
+    '<link rel="manifest" href="/manifest.webmanifest">',
+    meta('property', 'og:type', 'website'),
+    meta('property', 'og:site_name', SITE_NAME),
+    meta('property', 'og:locale', 'en_IN'),
+    meta('property', 'og:title', page.title),
+    meta('property', 'og:description', page.description),
+    meta('property', 'og:image', image),
+    meta('property', 'og:image:width', SHARE_IMAGE.width),
+    meta('property', 'og:image:height', SHARE_IMAGE.height),
+    meta('property', 'og:image:alt', SHARE_IMAGE.alt),
+    meta('name', 'twitter:card', 'summary_large_image'),
+    meta('name', 'twitter:title', page.title),
+    meta('name', 'twitter:description', page.description),
+    meta('name', 'twitter:image', image),
+  ];
+  if (page.path && !home && !noindex) {
+    tags.push(meta('property', 'og:url', `${site.origin}${page.path}`));
+    if (site.canonical) tags.push(`<link rel="canonical" href="${escapeHtml(`${site.canonical}${page.path}`)}">`);
+  }
+  if (home && site.production) {
+    tags.push(indexingScript(site.canonical));
+    if (site.canonical) tags.push(`<script type="application/ld+json">${scriptJson(siteData(site.canonical))}</script>`);
+  }
+  return `${HEAD_START}${tags.join('')}${HEAD_END}`;
+}
+
+/** The few words someone (or a crawler) without JavaScript reads, with links to the public pages. */
+export function noscriptBlock({ title, description, heading }) {
+  const h = heading ?? title.replace(/ · TaskDrop$/, '');
+  return (
+    `<noscript><h1>${escapeHtml(h)}</h1><p>${escapeHtml(description)}</p>` +
+    '<p>You need to enable JavaScript to run this app.</p>' +
+    '<p><a href="/">Home</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/support">Help and support</a></p></noscript>'
+  );
+}
+
+/** robots.txt for the production site. The app's screens are not blocked here: a crawler must read their noindex. */
+export function productionRobots(origin) {
+  return `# TaskDrop\nUser-agent: *\nAllow: /\n${origin ? `\nSitemap: ${origin}/sitemap.xml\n` : ''}`;
+}
+
+/** The public pages, for search engines. */
+export function sitemapXml(origin) {
+  const urls = ROUTE_PAGES.map((p) => `  <url><loc>${escapeHtml(`${origin}${p.path}`)}</loc></url>`).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+}
 
 /**
  * The app page with this title and description. Any description tag already there is replaced; one is added
- * when there is none. `noindex` replaces any robots tag with a plain noindex (the 404 page).
+ * when there is none. `noindex` replaces any robots tag with a plain noindex (the 404 page). With `site`, the
+ * share tags (headTags) and the <noscript> words are added too.
  */
-export function pageHtml(indexHtml, { title, description }, { noindex = false } = {}) {
+export function pageHtml(indexHtml, page, { noindex = false, site = null } = {}) {
   if (!/<\/head>/i.test(indexHtml)) throw new Error('index.html has no </head>');
-  let html = indexHtml;
+  const { title, description } = page;
+  let html = indexHtml.replace(HEAD_RE, '');
   const titleTag = `<title>${escapeHtml(title)}</title>`;
-  html = /<title>[\s\S]*?<\/title>/i.test(html) ? html.replace(/<title>[\s\S]*?<\/title>/i, titleTag) : html.replace(/<\/head>/i, `${titleTag}</head>`);
+  html = /<title>[\s\S]*?<\/title>/i.test(html) ? html.replace(/<title>[\s\S]*?<\/title>/i, () => titleTag) : html.replace(/<\/head>/i, () => `${titleTag}</head>`);
   const descTag = `<meta name="description" content="${escapeHtml(description)}">`;
   const descRe = /<meta\s+name="description"[^>]*>/i;
-  html = descRe.test(html) ? html.replace(descRe, descTag) : html.replace(/<\/head>/i, `${descTag}</head>`);
+  html = descRe.test(html) ? html.replace(descRe, () => descTag) : html.replace(/<\/head>/i, () => `${descTag}</head>`);
   if (noindex) html = html.replace(ROBOTS_RE, '').replace(/<\/head>/i, '<meta name="robots" content="noindex"></head>');
-  return html;
+  if (!site) return html;
+  const tags = headTags(page, site, { noindex, themeColor: !/<meta\s+name="theme-color"/i.test(html) });
+  // Function replacements: a "$" in the text must stay a "$".
+  html = html.replace(/<\/head>/i, () => `${tags}</head>`);
+  const words = noscriptBlock(page);
+  const noscriptRe = /<noscript>[\s\S]*?<\/noscript>/i;
+  return noscriptRe.test(html) ? html.replace(noscriptRe, () => words) : html.replace(/<body[^>]*>/i, (body) => `${body}${words}`);
 }
 
-/** Writes every page into `dist` from its index.html. Returns the files written. */
-export function run(dist) {
+/**
+ * The first frame (speed review J1, D5): the drop, the wordmark and the tagline, drawn by the browser from the
+ * page itself while the script downloads, in the visitor's light or dark setting. It sits inside #root, so
+ * React clears it on the app's first draw; nothing else removes it. Plain HTML and CSS, no script (CSP).
+ */
+const FIRST_FRAME_STYLE = `<style id="td-first-frame-style">
+#td-first-frame{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;
+--bg:#0E1012;--ink:#F2F3F1;--muted:#9AA0A6;--accent:#2FBF96;background:var(--bg);color:var(--ink);
+font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+@media (prefers-color-scheme:light){#td-first-frame{--bg:#F3F4F1;--ink:#121417;--muted:#5F6368;--accent:#0E8F72}}
+#td-first-frame .td-word{margin:6px 0 0;font-size:44px;font-weight:800;letter-spacing:-2px;line-height:1.1}
+#td-first-frame .td-word span{color:var(--accent)}
+#td-first-frame .td-tag{margin:0;font-size:15px;color:var(--muted);max-width:320px}
+</style>`;
+const FIRST_FRAME = `<div id="td-first-frame" aria-hidden="true">
+<svg width="96" height="96" viewBox="0 0 100 100"><path d="M50 5C62 22 82 40 82 62A32 32 0 0 1 18 62C18 40 38 22 50 5Z" fill="var(--accent)"/><path d="M36 63l9 9 19-21" fill="none" stroke="var(--bg)" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<p class="td-word">taskdrop<span>.</span></p>
+<p class="td-tag">Ask for anything. Someone gets it done for you.</p>
+</div>`;
+const ROOT_RE = /<div id="root">\s*<\/div>/i;
+
+/** index.html with the first frame inside #root. Running it again changes nothing. */
+export function withFirstFrame(indexHtml) {
+  if (indexHtml.includes('id="td-first-frame"')) return indexHtml;
+  if (!ROOT_RE.test(indexHtml)) throw new Error('index.html has no empty <div id="root"></div> for the first frame');
+  return indexHtml
+    .replace(/<\/head>/i, `${FIRST_FRAME_STYLE}</head>`)
+    .replace(ROOT_RE, `<div id="root">${FIRST_FRAME}</div>`);
+}
+
+/**
+ * Writes every page into `dist` from its index.html, and production's robots.txt and sitemap.xml. Returns the
+ * files written.
+ */
+export function run(dist, { production = isProductionBuild(), origin = namedOrigin() } = {}) {
   const indexFile = join(dist, 'index.html');
   if (!existsSync(indexFile)) throw new Error(`${indexFile} not found; run expo export first`);
-  const base = readFileSync(indexFile, 'utf8');
+  const base = withFirstFrame(readFileSync(indexFile, 'utf8'));
+  const site = { production, origin: origin ?? DEFAULT_ORIGIN, canonical: production ? origin : null };
   const written = [];
-  for (const p of ROUTE_PAGES) {
-    writeFileSync(join(dist, p.file), pageHtml(base, p));
-    written.push(p.file);
-  }
-  writeFileSync(join(dist, NOT_FOUND_PAGE.file), pageHtml(base, NOT_FOUND_PAGE, { noindex: true }));
-  written.push(NOT_FOUND_PAGE.file);
+  const write = (file, text) => {
+    writeFileSync(join(dist, file), text);
+    written.push(file);
+  };
+  for (const p of ROUTE_PAGES) write(p.file, pageHtml(base, p, { site }));
+  write(NOT_FOUND_PAGE.file, pageHtml(base, NOT_FOUND_PAGE, { noindex: true, site }));
+  if (production) write('robots.txt', productionRobots(site.canonical));
+  if (site.canonical) write('sitemap.xml', sitemapXml(site.canonical));
+  else rmSync(join(dist, 'sitemap.xml'), { force: true });
   return written;
 }
 
@@ -129,4 +280,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const dist = resolve(process.argv[2] ?? join(dirname(fileURLToPath(import.meta.url)), '..', 'dist'));
   const files = run(dist);
   console.log(`[web-route-pages] wrote ${files.join(', ')}`);
+  if (isProductionBuild() && !namedOrigin()) {
+    console.warn('::warning:: [web-route-pages] EXPO_PUBLIC_APP_URL is not set: no sitemap and no canonical links in this production build.');
+  }
 }

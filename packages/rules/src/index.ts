@@ -56,6 +56,43 @@ export const PROOF_LIMITS = {
  */
 export const TOP_UP_PCTS = [0, 2, 3, 5, 10, 15, 20, 25] as const;
 
+/**
+ * How a request is priced (owner, 2 Dec 2026): for the whole task (the default, and every task before this),
+ * or at a rate per hour, day or month times how many. The task's price (benchmark_minor) is always the total:
+ * offers, the money held and auto-hire all use the total. The rate is never stored; it is the total over the
+ * count. A copy lives in supabase/functions/_shared/rules.ts (a test keeps them equal) and the tasks table
+ * checks the same counts (migration 285).
+ */
+export const PRICE_UNITS = ['task', 'hour', 'day', 'month'] as const;
+export type PriceUnit = (typeof PRICE_UNITS)[number];
+
+/** The most hours, days or months one task may be priced for. */
+export const PRICE_UNIT_QTY_MAX = { hour: 200, day: 90, month: 12 } as const;
+
+/** The price posted for a rate and a count, top-up included: the topped-up rate (whole rupees) times the count. */
+export function unitTotalMinor(rateRupees: number, qty: number, topUpPct = 0): number {
+  return Math.round(rateRupees * (1 + topUpPct / 100)) * qty * 100;
+}
+
+/**
+ * Why a task's price unit is refused, in plain words, or null when it is fine: the unit is one of PRICE_UNITS,
+ * a count goes with every unit but 'task' (whole, 1 to the unit's most), and the total is the rate times the count.
+ * The total's own limits (PRICE_LIMITS) are checked where the total is.
+ */
+export function priceUnitProblem(p: { unit: unknown; qty: unknown; rateMinor: unknown; totalMinor: number }): string | null {
+  if (p.unit === 'task') return p.qty == null ? null : 'A whole-task price has no count';
+  if (p.unit !== 'hour' && p.unit !== 'day' && p.unit !== 'month') return 'Pick how the price is counted';
+  const max = PRICE_UNIT_QTY_MAX[p.unit];
+  if (typeof p.qty !== 'number' || !Number.isInteger(p.qty) || p.qty < 1 || p.qty > max) {
+    return `Say how many ${p.unit}s, from 1 to ${max}`;
+  }
+  if (typeof p.rateMinor !== 'number' || !Number.isInteger(p.rateMinor) || p.rateMinor < 100 || p.rateMinor % 100 !== 0) {
+    return `Say the price per ${p.unit} in whole rupees`;
+  }
+  if (p.rateMinor * p.qty !== p.totalMinor) return `The price must be the rate per ${p.unit} times the ${p.unit}s`;
+  return null;
+}
+
 /** Media constraints. */
 export const MEDIA = {
   /** Max length of a feed / task showcase video, in seconds. */

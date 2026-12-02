@@ -8,14 +8,16 @@ import {
 } from "./core.ts";
 import { noKeep } from "./publicMemo.ts";
 import { type PromotableRow, crewFilled, isPromotable, pageOf, toPromotable } from "./promotable.ts";
+import { type LearnedSkill, type MatchTask, rankWorkForYou } from "./workMatch.ts";
 import { chatStateFrom, readChatStates } from "./chat.ts";
-import { type Understanding, nearConcepts, rankedSearch, suggestConcepts, understand, whyLine } from "./search.ts";
+import { type Understanding, fitOf, nearConcepts, nearLine, rankedSearch, refreshCatalogSynonyms, relevantOnly, suggestConcepts, understand, whyLine } from "./search.ts";
 import { findContactIssue } from "../_shared/contacts.ts";
 import { embedText, toVectorLiteral } from "../_shared/meaning.ts";
+import { posterNeedCount, workerNeedCount, type NeedBid, type NeedJob, type NeedTask } from "./needs.ts";
 import {
   ASSIGNMENT_SELECT, BID_SELECT, CREW_MESSAGE_SELECT, MESSAGE_SELECT, PROFILE_OWNER_SELECT, PROFILE_PUBLIC_SELECT, PROOF_SELECT,
   NOTIFICATION_SELECT, PAYMENT_SELECT, PAYOUT_DESTINATION_SELECT, PAYOUT_SELECT, PROMOTION_SELECT, REVIEW_SELECT,
-  SUPPORT_MESSAGE_SELECT, SUPPORT_TICKET_SELECT, WALLET_SELECT, TASKS_PARTY_EMBED, TASKS_PUBLIC_EMBED, TASK_PARTY_SELECT, TASK_PUBLIC_SELECT, redactTask,
+  SUPPORT_MESSAGE_SELECT, SUPPORT_TICKET_SELECT, SUPPORT_TICKET_TASK_EMBED, WALLET_SELECT, TASKS_PARTY_EMBED, TASKS_PUBLIC_EMBED, TASK_PARTY_SELECT, TASK_PUBLIC_SELECT, redactTask,
 } from "./columns.ts";
 
 /**
@@ -26,6 +28,8 @@ import {
  */
 
 type Row = Record<string, unknown>;
+/** A learned skill as the worker's own screens read it (migration 293). */
+const LEARNED_SKILL_SELECT = "category_key, category, skill, jobs_done, last_done_at, hidden";
 type Task = Row & { id: string; poster_id: string; status: string; loc_lat: number | null; loc_lng: number | null };
 
 /**
@@ -67,6 +71,11 @@ function openTasksQuery(ctx: Ctx, kind: "request" | "service") {
     .or(`hunt_until.is.null,hunt_until.gt.${nowIso(ctx)}`)
     .eq("kind", kind)
     .neq("poster_id", ctx.userId);
+}
+
+/** Open posts of one kind with no pin (can be done from anywhere), newest first: Home's remote rows (./home.ts). */
+export async function remoteOpenTasks(ctx: Ctx, kind: "request" | "service", n: number): Promise<Task[]> {
+  return rows<Task>(await openTasksQuery(ctx, kind).is("loc_lat", null).order("created_at", { ascending: false }).limit(n));
 }
 
 /** The two kinds of catalog term. */
@@ -250,6 +259,8 @@ const dropArg = (a: Args): string[] =>
 /**
  * Ranked rows, best first. With a point: only those within the exact radius, and a small nudge for being closer
  * (up to half the weight of the freshness part), so two equally good matches show the nearer one first.
+ * When the search names a kind of work, posts plainly about another kind are left out and close kinds come after
+ * the real matches with a line saying so (fitOf in ./search.ts).
  */
 export function orderRanked<T extends { id: string; loc_lat: unknown; loc_lng: unknown; title?: unknown; description?: unknown; category?: unknown }>(
   found: T[],
@@ -259,13 +270,17 @@ export function orderRanked<T extends { id: string; loc_lat: unknown; loc_lng: u
   const score = new Map(ranked.ids.map((r) => [r.id, r.score]));
   return found
     .map((t) => {
+      const fit = fitOf(t, ranked.u);
+      if (fit === "off") return null;
       let s = score.get(t.id) ?? 0;
+      // A close kind of work never outranks a real match.
+      if (fit === "near") s -= 10;
       if (near) {
         const km = distanceKm(near, { lat: t.loc_lat as number | null, lng: t.loc_lng as number | null });
         if (km === null || km > near.radius) return null;
         s += 0.05 * (1 - km / Math.max(near.radius, 0.1));
       }
-      return { t: { ...t, match_why: whyLine(t, ranked.u) }, s };
+      return { t: { ...t, match_why: fit === "near" ? nearLine(t, ranked.u) : whyLine(t, ranked.u) }, s };
     })
     .filter((x): x is { t: T & { match_why: string | null }; s: number } => x !== null)
     .sort((x, y) => y.s - x.s)
@@ -286,13 +301,13 @@ export function searchHintOps(rowsFor: RowsFor, viewer: (ctx: Ctx) => string | n
     const ranked = await rankedSearch(ctx.db as never, { kind, text, viewer: viewer(ctx), box: near ? nearBox(near, near.radius) : null, limit: 200 });
     if (!ranked || ranked.ids.length === 0) return 0;
     const list = await rowsFor(ctx, kind, ranked.ids.map((r) => r.id));
-    return near ? orderRanked(list, ranked, near).length : list.length;
+    return near ? orderRanked(list, ranked, near).length : relevantOnly(list, ranked.u).length;
   };
   /** How many remote posts (no pin) a search finds anywhere. */
   const remoteCount = async (ctx: Ctx, kind: "request" | "service", text: string): Promise<number> => {
     const ranked = await rankedSearch(ctx.db as never, { kind, text, viewer: viewer(ctx), limit: 200 });
     if (!ranked || ranked.ids.length === 0) return 0;
-    return (await rowsFor(ctx, kind, ranked.ids.map((r) => r.id))).filter((t) => t.loc_lat == null).length;
+    return relevantOnly(await rowsFor(ctx, kind, ranked.ids.map((r) => r.id)), ranked.u).filter((t) => t.loc_lat == null).length;
   };
   return {
     /**
@@ -301,6 +316,7 @@ export function searchHintOps(rowsFor: RowsFor, viewer: (ctx: Ctx) => string | n
      * `counts: false` skips the counts, for every keystroke.
      */
     searchSuggest: async (ctx, a) => {
+      await refreshCatalogSynonyms();
       const near = nearArgOf(a);
       const text = typeof a.q === "string" ? a.q.trim().slice(0, 200) : "";
       const kind = kindArg(a);
@@ -313,6 +329,7 @@ export function searchHintOps(rowsFor: RowsFor, viewer: (ctx: Ctx) => string | n
     },
     /** Next steps when a search finds nothing: how many within 25 km, how many remote, close kinds of work. */
     searchFallbacks: async (ctx, a) => {
+      await refreshCatalogSynonyms();
       const near = nearArgOf(a);
       const text = typeof a.q === "string" ? a.q.trim().slice(0, 200) : "";
       if (!text) return { wider: null, remote: 0, related: null };
@@ -510,6 +527,45 @@ export const READ_OPS: Record<string, Op> = {
     };
   },
 
+  /**
+   * For a list of my tasks, in one read: who was hired, what was held for it, and my own review of it (2 Dec 2026).
+   * My tasks used to look the person up one task at a time and only for the first 12, so later finished cards had
+   * no name ("?", "Done"), and nothing told the card a review was already given. Only tasks the caller posted or
+   * was hired on come back; the review is the caller's own (one per task, migration 284).
+   */
+  myTaskPeople: async (ctx, a) => {
+    const ids = uuids(a, "taskIds", 100);
+    if (ids.length === 0) return [];
+    const [tasksRes, assignmentsRes, reviewsRes] = await Promise.all([
+      ctx.db.from("tasks").select("id, poster_id").in("id", ids),
+      ctx.db.from("assignments").select(ASSIGNMENT_SELECT).in("task_id", ids).order("created_at", { ascending: false }),
+      ctx.db.from("reviews").select("task_id, rating, comment, created_at").eq("author_id", ctx.userId).in("task_id", ids),
+    ]);
+    const tasks = rows<{ id: string; poster_id: string }>(tasksRes);
+    const holds = rows<Row & { task_id: string; status: string; worker_id: string; escrow_minor: number | null }>(assignmentsRes);
+    const reviews = rows<{ task_id: string; rating: number; comment: string | null; created_at: string }>(reviewsRes);
+    // The same pick as getTaskDetail: the hold that started (or was paid out), else the newest.
+    const holdOf = (taskId: string) => {
+      const mine = holds.filter((h) => h.task_id === taskId);
+      return mine.find((h) => h.status === "started" || h.status === "released") ?? mine[0] ?? null;
+    };
+    const parts = tasks
+      .map((t) => ({ t, hold: holdOf(t.id) }))
+      .filter(({ t, hold }) => t.poster_id === ctx.userId || hold?.worker_id === ctx.userId);
+    const people = await profilesById(ctx, parts.map((x) => x.hold?.worker_id));
+    return parts.map(({ t, hold }) => {
+      const review = reviews.find((r) => r.task_id === t.id) ?? null;
+      return {
+        taskId: t.id,
+        worker: hold ? (people.get(hold.worker_id) ?? null) : null,
+        // A hire whose profile is gone (account deleted) still has a hold: the card says so instead of guessing.
+        hired: Boolean(hold),
+        escrowMinor: hold?.escrow_minor ?? null,
+        myReview: review ? { rating: review.rating, comment: review.comment, createdAt: review.created_at } : null,
+      };
+    });
+  },
+
   getPosterStats: async (ctx, a) => {
     const posterId = uuid(a, "posterId");
     const [profile, tasks] = await Promise.all([
@@ -620,6 +676,53 @@ export const READ_OPS: Record<string, Op> = {
     return found.map((t) => ({ t, s: score(t) })).sort((x, y) => y.s - x.s).map((x) => x.t).slice(0, n);
   },
 
+  /**
+   * "Work for you" (row K): open requests the caller has not sent an offer on, ranked by the skills they picked and
+   * the skills they learned from finished jobs (migration 293), best first; each matched one carries `match` and
+   * `match_why` ("You did 3 Repairs jobs"). Posts that match nothing follow, newest first. With `near`, only
+   * in-person requests in reach plus remote ones, as in recommendedTasks (B156).
+   */
+  workForYou: async (ctx, a) => {
+    const n = limit(a, "limit", 40, 60);
+    const near = nearArgOf(a);
+    const [profile, learnedRes] = await Promise.all([
+      ctx.db.from("profiles").select("skills").eq("id", ctx.userId).maybeSingle(),
+      ctx.db.from("worker_learned_skills").select(LEARNED_SKILL_SELECT).eq("worker_id", ctx.userId).eq("hidden", false),
+    ]);
+    const chosen = ((profile.data as { skills?: string[] | null } | null)?.skills ?? []).filter((s) => typeof s === "string");
+    // A failed learned read only loses the extra ranking, never the list.
+    const learned = learnedRes.error ? [] : rows<LearnedSkill>(learnedRes);
+    // Category text was typed by posters: a quote or backslash could upset the filter's list, so those are left to
+    // the newest-posts read (they still rank there).
+    const cats = [...new Set(learned.map((l) => l.category))].filter((c) => !/["\\]/.test(c)).slice(0, 30);
+    const read = async (shape: (q: ReturnType<typeof openTasksQuery>) => PromiseLike<DbResult>) =>
+      near ? await requestsInReach(ctx, near, shape) : rows<Task>(await shape(openTasksQuery(ctx, "request")));
+    const newest = (q: ReturnType<typeof openTasksQuery>) => q.order("created_at", { ascending: false }).limit(60);
+    // The newest posts, plus the newest in the categories they learned, so a fitting post is not lost behind 60 others.
+    const [recent, fitting] = await Promise.all([
+      read(newest),
+      // A failed extra read only loses the extra posts, never the list.
+      cats.length ? read((q) => newest(q.in("category", cats))).catch((): Task[] => []) : Promise.resolve([] as Task[]),
+    ]);
+    const byId = new Map<string, Task>();
+    for (const t of [...fitting, ...recent]) if (!byId.has(t.id)) byId.set(t.id, t);
+    const ids = [...byId.keys()];
+    const quoted = ids.length
+      ? new Set(rows<{ task_id: string }>(
+        await ctx.db.from("bids").select("task_id").eq("worker_id", ctx.userId).in("task_id", ids),
+      ).map((r) => r.task_id))
+      : new Set<string>();
+    const open = [...byId.values()].filter((t) => !quoted.has(t.id)) as (Task & MatchTask)[];
+    return rankWorkForYou(open, chosen, learned, ctx.now?.() ?? new Date()).slice(0, n);
+  },
+
+  /** The skills the caller learned from finished jobs (migration 293), most jobs first; hidden ones included. */
+  myLearnedSkills: async (ctx) =>
+    rows(
+      await ctx.db.from("worker_learned_skills").select(LEARNED_SKILL_SELECT).eq("worker_id", ctx.userId)
+        .order("jobs_done", { ascending: false }).order("last_done_at", { ascending: false }).limit(50),
+    ),
+
   /** Open requests that can be done from anywhere: no pin at all. */
   remoteTasks: async (ctx, a) =>
     rows(
@@ -648,7 +751,8 @@ export const READ_OPS: Record<string, Op> = {
     const n = limit(a, "limit", 3);
     const near = nearArgOf(a);
     const soonest = (q: ReturnType<typeof openTasksQuery>) =>
-      q.eq("flag", "urgent").order("due_at", { ascending: true, nullsFirst: false });
+      // Emergencies (migration 267) are urgent too, so they stay in this list.
+      q.in("flag", ["urgent", "emergency"]).order("due_at", { ascending: true, nullsFirst: false });
     if (!near) return rows(await soonest(openTasksQuery(ctx, "request")).limit(n));
     // The pinned read is cut to the circle after SQL, so each read takes more than a page.
     return (await requestsInReach(ctx, near, (q) => soonest(q).limit(nearFetch(n)))).sort(soonestDue).slice(0, n);
@@ -884,12 +988,32 @@ export const READ_OPS: Record<string, Op> = {
         byWorker.set(as.worker_id, seen);
       }
     }
+    if (byWorker.size === 0) return [];
+    // Removed with the heart (migration 294): hidden until a newer finished job with them, like private.regulars_of.
+    const removed = new Map<string, number>();
+    if (byWorker.size > 0) {
+      for (const r of rows<{ worker_id: string; created_at: string }>(
+        await ctx.db.from("regulars_removed").select("worker_id, created_at").eq("poster_id", ctx.userId),
+      )) removed.set(r.worker_id, Date.parse(r.created_at));
+    }
+    const stillRegular = (id: string, lastAt: string | null) => {
+      const at = removed.get(id);
+      return at === undefined || (lastAt !== null && Date.parse(lastAt) > at);
+    };
     const people = await profilesById(ctx, [...byWorker.keys()]);
+    // Not someone this poster blocked, nor a closed account: they cannot be notified (can_notify_helper refuses
+    // both), so the list showed a Notify button that always failed (account sweep, 2 Dec).
+    const blocked = new Set(
+      rows<{ blocked_id: string }>(
+        await ctx.db.from("blocks").select("blocked_id").eq("blocker_id", ctx.userId).in("blocked_id", [...byWorker.keys()]),
+      ).map((b) => b.blocked_id),
+    );
     return [...byWorker.entries()]
-      .filter(([id]) => people.has(id))
+      .filter(([id, s]) => people.has(id) && id !== ctx.userId && !people.get(id)?.deleted_at && !blocked.has(id) && stillRegular(id, s.lastAt))
       .map(([id, s]) => ({ profile: people.get(id), jobs: s.jobs, categories: [...s.categories], lastAt: s.lastAt }))
       .sort((x, y) => y.jobs - x.jobs)
-      .slice(0, 20);
+      // The same cap as "Send to my regulars" (private.regulars_of), so the count on its button matches.
+      .slice(0, 50);
   },
 
   /**
@@ -1029,7 +1153,22 @@ export const READ_OPS: Record<string, Op> = {
       });
     }
 
-    for (const p of rows<{ id: string; purpose: string; amount_minor: number; paid_at: string | null; created_at: string }>(payments)) {
+    const posterTitles = new Map<string, string>();
+    for (const t of rows<{ id: string; title: string }>(asPoster)) posterTitles.set(t.id, t.title);
+    for (const p of rows<{
+      id: string; purpose: string; amount_minor: number; paid_at: string | null; created_at: string;
+      task_id: string | null; refunded_minor: number | null; refunded_at: string | null;
+    }>(payments)) {
+      // A Razorpay refund (staff or the poster's own button, or a stopped promotion's unused part, migration
+      // 257) goes back to the card or UPI it came from, not to the wallet; listed so it is not invisible (B10).
+      const refunded = Number(p.refunded_minor ?? 0);
+      if (refunded > 0 && (p.purpose === "escrow" || p.purpose === "promotion")) {
+        const what = p.purpose === "promotion" ? "Promotion, unused part" : (p.task_id && posterTitles.get(p.task_id)) || "Task";
+        events.push({
+          id: "rf-" + p.id, kind: "topup", title: "Refunded", meta: what + " · back to the account you paid from",
+          amountMinor: refunded, incoming: true, at: p.refunded_at ?? p.paid_at ?? p.created_at,
+        });
+      }
       // An escrow payment is already listed as its task's event; only top-ups stand alone.
       if (p.purpose !== "topup") continue;
       events.push({ id: "c-" + p.id, kind: "topup", title: "Deposit via Razorpay", meta: "Added to your wallet", amountMinor: p.amount_minor, incoming: true, at: p.paid_at ?? p.created_at });
@@ -1044,6 +1183,7 @@ export const READ_OPS: Record<string, Op> = {
 
   /** Plan B: the hold on one task (null when none), for either side of the task. */
   getTaskHold: rpcOp("my_task_hold", (a) => ({ p_task_id: uuid(a, "taskId") })),
+  getTaskInvites: rpcOp("my_task_invites", (a) => ({ p_task_id: uuid(a, "taskId") })),
 
   /** Plan B: the caller's own money record and totals. */
   getMoneyLedger: rpcOp("my_money_ledger", (a) => ({ p_limit: limit(a, "limit", 100, 500) })),
@@ -1153,22 +1293,24 @@ export const READ_OPS: Record<string, Op> = {
   })),
 
   // ----------------------------------------------------- attention & inbox ----
-  /** How many things are waiting on the caller right now, for one side. */
+  /** How many things are waiting on the caller right now, for one side: the tab badge (./needs.ts says what counts). */
   countNeedsAttention: async (ctx, a) => {
     if (oneOf(a, "mode", ["poster", "worker"]) === "poster") {
-      const mine = rows<{ id: string; status: string }>(await ctx.db.from("tasks").select("id,status").eq("poster_id", ctx.userId).limit(MY_LIST_MAX));
-      let count = mine.filter((t) => t.status === "WORK_DONE").length; // waiting on them to release
+      const mine = rows<NeedTask>(
+        await ctx.db.from("tasks").select("id,status,funded_at,due_at,due_lapsed_at").eq("poster_id", ctx.userId).limit(MY_LIST_MAX),
+      );
       const open = mine.filter((t) => t.status === "OPEN").map((t) => t.id);
-      if (open.length) {
-        const quoted = new Set(rows<{ task_id: string }>(await ctx.db.from("bids").select("task_id").in("task_id", open)).map((b) => b.task_id));
-        count += open.filter((id) => quoted.has(id)).length; // quotes arrived on something open
-      }
-      return count;
+      const quoted = new Set(
+        open.length ? rows<{ task_id: string }>(await ctx.db.from("bids").select("task_id").in("task_id", open)).map((b) => b.task_id) : [],
+      );
+      return posterNeedCount(mine, (id) => quoted.has(id), Date.now());
     }
-    const list = rows<{ tasks: { status?: string } | null }>(
-      await ctx.db.from("assignments").select("status, tasks(status)").eq("worker_id", ctx.userId).in("status", ["assigned", "started"]).limit(MY_LIST_MAX),
-    );
-    return list.filter((x) => x.tasks?.status === "LOCKED").length; // picked but not started
+    const [jobs, bids] = await Promise.all([
+      ctx.db.from("assignments").select("task_id, status, tasks(status, funded_at)").eq("worker_id", ctx.userId)
+        .in("status", ["assigned", "started"]).limit(MY_LIST_MAX),
+      ctx.db.from("bids").select("task_id, tasks(status)").eq("worker_id", ctx.userId).eq("is_locked", false).limit(MY_LIST_MAX),
+    ]);
+    return workerNeedCount(rows<NeedJob>(jobs), rows<NeedBid>(bids));
   },
 
   /** Every conversation the caller is part of, newest first. A thread exists from the hire, not the first message. */
@@ -1299,14 +1441,28 @@ export const READ_OPS: Record<string, Op> = {
   })),
 
   // ------------------------------------------------------- support & more ----
+  // Help requests are the caller's own, even for a staff login (row rules let staff read everyone's), and internal
+  // notes (280) never leave here: the row rule hides them from the owner, and the filter below also hides them from a
+  // staff member reading their own request.
   listTickets: async (ctx) =>
-    rows(await ctx.db.from("support_tickets").select(SUPPORT_TICKET_SELECT).eq("user_id", ctx.userId).order("updated_at", { ascending: false }).limit(MY_LIST_MAX)),
+    rows(
+      await ctx.db.from("support_tickets").select(`${SUPPORT_TICKET_SELECT}, ${SUPPORT_TICKET_TASK_EMBED}`).eq("user_id", ctx.userId)
+        .order("updated_at", { ascending: false }).limit(MY_LIST_MAX),
+    ),
 
   getTicket: async (ctx, a) => {
     const id = uuid(a, "ticketId");
-    const ticket = take(await ctx.db.from("support_tickets").select(SUPPORT_TICKET_SELECT).eq("id", id).maybeSingle());
+    const ticket = take(
+      await ctx.db.from("support_tickets").select(`${SUPPORT_TICKET_SELECT}, ${SUPPORT_TICKET_TASK_EMBED}`).eq("id", id).eq("user_id", ctx.userId).maybeSingle(),
+    );
     if (!ticket) return null;
-    return { ticket, messages: rows(await ctx.db.from("support_messages").select(SUPPORT_MESSAGE_SELECT).eq("ticket_id", id).order("created_at").limit(MY_LIST_MAX)) };
+    return {
+      ticket,
+      messages: rows(
+        await ctx.db.from("support_messages").select(SUPPORT_MESSAGE_SELECT).eq("ticket_id", id).eq("internal", false)
+          .order("created_at").limit(MY_LIST_MAX),
+      ),
+    };
   },
 
   countMyReferrals: async (ctx) => {

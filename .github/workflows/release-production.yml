@@ -8,7 +8,9 @@ name: Release to production
 # Run workflow, branch redesigned-2.0. In order:
 #
 #   1. guard     the branch is redesigned-2.0, and staging already runs this commit: the last green
-#                "Deploy (staging backend + web)" run is this commit, or differs from it only in docs.
+#                "Deploy (staging backend + web)" run is this commit, or differs from it only in docs. And the
+#                browser tests (e2e.yml) and the two-person test (two-person.yml) are green on this code
+#                (scripts/release-test-gate.mjs).
 #   2. database  production-database.yml: migrations, first-day safety, Edge Functions, function secrets,
 #                Inngest sync, first-day checks. It still waits for the owner's Approve on the environment
 #                `production-database` while the repository is public (docs/RELEASE.md section 4).
@@ -72,6 +74,12 @@ jobs:
             exit 1
           fi
           echo "Only docs differ from the staging commit."
+      # Full app review H2 (30 Nov 2026): no release while the browser tests or the two-person test are red,
+      # or have not passed on this code. Nothing after this job runs if it refuses.
+      - name: the browser tests and the two-person test are green
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-test-gate.mjs
 
   database:
     name: database and server code
@@ -93,10 +101,18 @@ jobs:
       PROD_SENTRY_ENVIRONMENT: ${{ secrets.PROD_SENTRY_ENVIRONMENT }}
       PROD_EXPO_BUILDS_TOKEN: ${{ secrets.PROD_EXPO_BUILDS_TOKEN }}
       PROD_GOOGLE_MAPS_API_KEY: ${{ secrets.PROD_GOOGLE_MAPS_API_KEY }}
+      PROD_AI_HELPER_API_KEY: ${{ secrets.PROD_AI_HELPER_API_KEY }}
+      PROD_AI_HELPER_BASE_URL: ${{ secrets.PROD_AI_HELPER_BASE_URL }}
+      PROD_AI_HELPER_MODEL: ${{ secrets.PROD_AI_HELPER_MODEL }}
       PROD_FIREBASE_PROJECT_NUMBER: ${{ secrets.PROD_FIREBASE_PROJECT_NUMBER }}
       PROD_ALLOWED_ORIGINS: ${{ secrets.PROD_ALLOWED_ORIGINS }}
       PROD_MSG91_AUTHKEY: ${{ secrets.PROD_MSG91_AUTHKEY }}
       PROD_MSG91_TEMPLATE_ID: ${{ secrets.PROD_MSG91_TEMPLATE_ID }}
+      PROD_WHATSAPP_APP_SECRET: ${{ secrets.PROD_WHATSAPP_APP_SECRET }}
+      PROD_WHATSAPP_TOKEN: ${{ secrets.PROD_WHATSAPP_TOKEN }}
+      PROD_WHATSAPP_PHONE_NUMBER_ID: ${{ secrets.PROD_WHATSAPP_PHONE_NUMBER_ID }}
+      PROD_WHATSAPP_NUMBER: ${{ secrets.PROD_WHATSAPP_NUMBER }}
+      PROD_WHATSAPP_VERIFY_TOKEN: ${{ secrets.PROD_WHATSAPP_VERIFY_TOKEN }}
 
   web:
     name: website

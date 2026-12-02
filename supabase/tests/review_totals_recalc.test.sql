@@ -63,11 +63,11 @@ begin
   update public.reviews set rating = 2 where task_id = v_task and about_role = 'worker';
   assert (select worker_rating_avg from public.profiles where id = v_worker) = 2.00, 'a changed rating is recounted';
 
-  -- Hiding through review_moderation takes it out; showing it puts it back.
+  -- Hiding through content_hidden takes it out; showing it puts it back.
   select id into v_review from public.reviews where task_id = v_task and about_role = 'worker';
-  insert into public.review_moderation (review_id, reason) values (v_review, 'test');
+  insert into public.content_hidden (review_id, reason) values (v_review, 'test');
   assert (select worker_rating_count from public.profiles where id = v_worker) = 0, 'a hidden review does not count';
-  delete from public.review_moderation where review_id = v_review;
+  delete from public.content_hidden where review_id = v_review;
   assert (select worker_rating_count from public.profiles where id = v_worker) = 1, 'an unhidden review counts again';
 
   -- Deleting the reviews puts both totals back to none.
@@ -85,11 +85,11 @@ begin
        and (p.worker_rating_count <> (
              select count(*) from public.reviews r
               where r.subject_id = p.id and r.about_role = 'worker'
-                and not exists (select 1 from public.review_moderation m where m.review_id = r.id))
+                and not exists (select 1 from public.content_hidden m where m.review_id = r.id))
         or p.poster_rating_count <> (
              select count(*) from public.reviews r
               where r.subject_id = p.id and r.about_role = 'poster'
-                and not exists (select 1 from public.review_moderation m where m.review_id = r.id)))
+                and not exists (select 1 from public.content_hidden m where m.review_id = r.id)))
   ) = 0, 'no profile has totals out of step with its reviews';
 end;
 $$;

@@ -41,15 +41,17 @@ import {
   listMyBids,
   listMyTasks,
   myStats,
+  myTaskPeople,
   refundEscrow,
   setTaskDue,
   type MyStats,
+  type MyTaskPerson,
   type Profile,
   type Task,
   type TaskWithPoster,
 } from '../data/api';
 import { listSavedTasks, listSavedTaskIds, setSaved } from '../data/extras';
-import { openPostedTask, openRow, posterRow, workerAssignmentRow, workerBidRow, type ViewRow } from '../lib/taskRows';
+import { openPostedTask, openRow, workerRows, type ViewRow } from '../lib/taskRows';
 import { closedLine, customerShown, isHired, posterNeeds, posterTabOf, workerNeeds, type Need } from '../lib/myTasksBoard';
 import { ListingCard } from '../components/ListingCard';
 import { AlertsCard } from '../components/AlertsCard';
@@ -76,8 +78,8 @@ const LIST_SCROLL = { paddingTop: 8, paddingBottom: 32, paddingHorizontal: CONTE
 /** Desktop table rows shown before "Show more". */
 const DESK_PAGE = 10;
 
-/** How many hired tasks the list looks up the person for (one batched read; the rest just say "Hired"). */
-const PEOPLE_LOOKUP = 12;
+/** The server answers the hired-person look-up for up to this many tasks per call (myTaskPeople). */
+const PEOPLE_CHUNK = 100;
 
 /**
  * My Tasks (posting) / My Work (earning), the Upwork way (D31 v11).
@@ -138,9 +140,8 @@ function MyPosted() {
   const [drafts, setDrafts] = useState<PostDraft[]>([]);
   // The draft whose X was tapped: it goes only once they say yes (P1-21).
   const [confirmDraft, setConfirmDraft] = useState<PostDraft | null>(null);
-  // The person hired on each task, once looked up (getTaskDetail, the job page's own read).
-  const [people, setPeople] = useState<Map<string, Profile | null>>(new Map());
-  const asked = useRef(new Set<string>());
+  // Per hired task: who was hired, what was held and my own review (myTaskPeople, one read per 100 tasks).
+  const [people, setPeople] = useState<Map<string, MyTaskPerson>>(new Map());
   // Desktop: how many table rows are shown.
   const [limit, setLimit] = useState(DESK_PAGE);
   useEffect(() => {
@@ -183,26 +184,21 @@ function MyPosted() {
     void loadOrFail();
   }, [loadOrFail]);
 
-  // Who was hired: in-progress tasks first, then completed ones, in one batched read. A miss just leaves the
-  // card without the person row.
+  // Who was hired on every hired task, and whether I reviewed it: read again whenever the list is (a focus, a
+  // pull-down, a review just posted), so a card flips to "You rated" at once. A miss leaves the card's defaults.
+  // It used to be getTaskDetail one task at a time for the first 12 only, so later finished cards had no name.
   useEffect(() => {
-    const want = (tasks ?? [])
-      .filter((x) => isHired(x.status) && !asked.current.has(x.id))
-      .sort((a, b) => posterTabOf(a.status) - posterTabOf(b.status))
-      .slice(0, Math.max(0, PEOPLE_LOOKUP - asked.current.size));
-    if (want.length === 0) return;
-    want.forEach((x) => asked.current.add(x.id));
+    const ids = (tasks ?? []).filter((x) => isHired(x.status)).map((x) => x.id);
+    if (ids.length === 0) return;
     let alive = true;
-    void Promise.all(want.map((x) => getTaskDetail(x.id).then((d) => [x.id, d?.worker ?? null] as const).catch(() => [x.id, null] as const))).then(
-      (pairs) => {
+    const chunks: string[][] = [];
+    for (let i = 0; i < ids.length; i += PEOPLE_CHUNK) chunks.push(ids.slice(i, i + PEOPLE_CHUNK));
+    void Promise.all(chunks.map((c) => myTaskPeople(c)))
+      .then((lists) => {
         if (!alive) return;
-        setPeople((cur) => {
-          const next = new Map(cur);
-          for (const [id, who] of pairs) next.set(id, who);
-          return next;
-        });
-      },
-    );
+        setPeople(new Map(lists.flat().map((x) => [x.taskId, x])));
+      })
+      .catch(() => {});
     return () => {
       alive = false;
     };
@@ -248,7 +244,9 @@ function MyPosted() {
   // Money previews from packages/rules with the live fee rate; the server prices the real charge.
   const priceOf = (task: Task) => task.locked_minor ?? task.benchmark_minor;
   const payTextOf = (task: Task) => formatINR(posterEscrowCharge(priceOf(task), fees.posterFee));
-  const heldTextOf = (task: Task) => formatINR(task.funded_minor ?? posterEscrowCharge(priceOf(task), fees.posterFee));
+  // What was held (and, once done, paid): the payment on record, else the hold the server keeps, else the preview.
+  const heldTextOf = (task: Task) =>
+    formatINR(task.funded_minor ?? people.get(task.id)?.escrowMinor ?? posterEscrowCharge(priceOf(task), fees.posterFee));
   const closedTextOf = (task: Task) =>
     closedLine(task, { money: formatINR, fineMinor: Math.round((task.locked_minor ?? 0) * cancelPct), finePct: Math.round(cancelPct * 100) });
 
@@ -299,7 +297,7 @@ function MyPosted() {
         ? []
         : posterNeeds(tasks, {
             offersOf: (id) => quotes.get(id) ?? 0,
-            nameOf: (id) => people.get(id)?.display_name ?? null,
+            nameOf: (id) => people.get(id)?.worker?.display_name ?? null,
             payText: (x) => payTextOf(x as Task),
             now: Date.now(),
           }),
@@ -314,8 +312,13 @@ function MyPosted() {
     openPostedTask(task, go, { offers: (quotes.get(task.id) ?? 0) > 0 });
   };
 
-  // The finished task's review: the same route the orders list's done row takes (taskRows act 'review').
-  const review = (task: Task) => openRow(posterRow(task), { go, flash, setOpenTask, startedOf: () => false });
+  // The finished task's review, with the same figure the card shows ("₹824 paid": offer + service fee). The review
+  // screen reads whether I already rated it and then shows it read-only.
+  const review = (task: Task) => {
+    const price = heldTextOf(task);
+    setOpenTask({ title: task.title, price });
+    go('review', { title: task.title, taskId: task.id, price });
+  };
 
   const refreshControl = <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.colors.accent} />;
   const pickTab = (i: number) => {
@@ -482,12 +485,13 @@ function MyPosted() {
     ) : null;
 
   /**
-   * A finished task's "Notify about a task". Only the first few cards have the person hired looked up
-   * (PEOPLE_LOOKUP), so the rest look them up on the tap; a task with nobody found falls back to Post again.
+   * A finished task's "Notify about a task". Until the hired-person look-up answers, the tap looks the person up
+   * itself; a task whose person is gone falls back to Post again.
    */
   const notifyFor = (task: Task) => {
     const done = task.status === 'COMPLETED' || task.status === 'AUTO_COMPLETED';
-    const known = people.get(task.id);
+    const rec = people.get(task.id);
+    const known = rec ? rec.worker : undefined;
     if (!done || known === null) return undefined;
     return () => {
       const open = (who: Profile | null | undefined) =>
@@ -501,7 +505,9 @@ function MyPosted() {
     task,
     offers: quotes.get(task.id) ?? 0,
     newOffers: freshOffers.get(task.id),
-    worker: people.get(task.id),
+    worker: people.get(task.id)?.worker,
+    hired: people.get(task.id)?.hired,
+    myRating: people.has(task.id) ? (people.get(task.id)?.myReview?.rating ?? null) : undefined,
     onOpen: () => openPostedTask(task, go, { offers: (quotes.get(task.id) ?? 0) > 0 }),
     onMenu: () => setMenu(task),
     onTopUp: () => setTopUp(task),
@@ -761,11 +767,7 @@ function MyWork() {
       listMyTasks(userId, 'service').catch(() => [] as Task[]),
     ]);
     setListings(mine.filter((x) => x.status !== 'CANCELLED'));
-    const assigned = new Set(assignments.map((a) => a.task_id));
-    setRows([
-      ...assignments.map(workerAssignmentRow),
-      ...bids.filter((b) => !assigned.has(b.task_id)).map(workerBidRow),
-    ]);
+    setRows(workerRows(assignments, bids));
     const byId = new Map<string, Task>();
     for (const b of bids) if (b.tasks) byId.set(b.task_id, b.tasks);
     for (const a of assignments) if (a.tasks) byId.set(a.task_id, a.tasks);
@@ -966,6 +968,7 @@ function MyWork() {
               index={i}
               saved={savedIds.has(task.id)}
               quoted={offers.has(task.id)}
+              commission={fees.commission}
               onOpen={() => go('taskDetail', { row: taskToFeedRow(task) })}
               onApply={() => setBidTask(task)}
               onToggleSave={() => unsaveConfirm.ask(() => void unsave(task.id))}

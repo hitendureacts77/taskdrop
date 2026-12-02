@@ -8,6 +8,7 @@ import { AgeGate } from './src/components/AgeGate';
 import { ResumePost } from './src/components/ResumePost';
 import { Overlays } from './src/components/Overlays';
 import { AccountPrompt } from './src/components/AccountPrompt';
+import { PayoutNudge } from './src/components/PayoutNudge';
 import { StagingWelcome } from './src/components/StagingWelcome';
 import { WalkthroughHost } from './src/components/WalkthroughHost';
 import { AppSheet } from './src/components/AppSheet';
@@ -59,6 +60,7 @@ function Routes() {
           <ErrorBoundary silent>
             <Overlays />
             <AccountPrompt />
+            <PayoutNudge />
             <StagingWelcome />
             <AppSheet />
           </ErrorBoundary>

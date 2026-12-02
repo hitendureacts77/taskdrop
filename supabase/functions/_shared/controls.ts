@@ -44,6 +44,7 @@ export type Controls = {
   signin_google: boolean;
   signin_apple: boolean;
   signin_password: boolean;
+  signin_whatsapp: boolean;
   posting: boolean;
   bidding: boolean;
   topups: boolean;
@@ -217,6 +218,7 @@ export function parseControls(data: unknown): Controls | null {
     signin_google: bool("signin_google", true),
     signin_apple: bool("signin_apple", true),
     signin_password: bool("signin_password", true),
+    signin_whatsapp: bool("signin_whatsapp", false),
     posting: bool("posting", true),
     bidding: bool("bidding", true),
     topups: bool("topups", true),
@@ -251,6 +253,7 @@ export type AppConfig = {
     signInGoogle: boolean;
     signInApple: boolean;
     signInPassword: boolean;
+    signInWhatsApp: boolean;
     posting: boolean;
     bidding: boolean;
     topups: boolean;
@@ -287,6 +290,7 @@ export function publicConfig(c: Controls, client: Client): AppConfig {
       signInGoogle: c.signin_google,
       signInApple: c.signin_apple,
       signInPassword: c.signin_password,
+      signInWhatsApp: c.signin_whatsapp,
       posting: c.posting,
       bidding: c.bidding,
       topups: c.topups,

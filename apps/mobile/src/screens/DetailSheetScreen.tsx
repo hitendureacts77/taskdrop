@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useEscapeKey } from '../lib/useEscapeKey';
 import { Icon } from '../components/Icon';
 import { View, Text as RNText, Pressable, Animated, ScrollView, type TextStyle } from 'react-native';
 import { formatINR } from '../components/ui';
@@ -16,6 +17,8 @@ import { TaskDescription } from '../components/TaskDescription';
 import { KeyboardSafe } from '../components/KeyboardSafe';
 import { isDuplicateOfferError } from '../lib/offerState';
 import { noteMyOffer } from '../lib/useMyOffers';
+import { sendTaskParams } from '../lib/serviceFacts';
+import { shortService } from '../lib/serviceWords';
 
 const STEP = 5000; // ₹50 in paise
 
@@ -37,6 +40,7 @@ export function DetailSheetScreen() {
   const { celebrate, flash } = useActions();
   const { userId, guest } = useAuth();
   const [busy, setBusy] = useState(false);
+  useEscapeKey(back);
 
   const worker = mode === 'worker';
   const row = (params.row ?? {}) as SheetRow;
@@ -65,7 +69,7 @@ export function DetailSheetScreen() {
   const quoteNote = priceNote(quote / 100);
   const deltaText = quoteNote ??
     (delta === 0 ? 'same as asked' : delta > 0 ? `+${formatINR(delta)} above` : `−${formatINR(-delta)} below`);
-  const deltaInk = quoteNote ? t.colors.signalDeep : delta === 0 ? t.colors.muted : delta > 0 ? t.colors.gold : t.colors.accentDeep;
+  const deltaInk = quoteNote ? t.colors.signalDeep : delta === 0 ? t.colors.muted : delta > 0 ? t.colors.goldInk : t.colors.accentDeep;
 
   const cta = worker ? 'Send offer' : `Send ${who} a task`;
 
@@ -111,8 +115,10 @@ export function DetailSheetScreen() {
     }
 
     // Reverse direction: a customer asks this worker to do a task of their own; a listing cannot be paid
-    // for directly, so this starts a new request.
-    go('aiPost', { prompt: `${title}: ` });
+    // for directly, so this starts a new request. It opens empty (the listing's words are the worker's, not the
+    // customer's need); the worker stays the one to notify when we know who they are.
+    const posterId = (row as { posterId?: string }).posterId;
+    go('aiPost', posterId ? { ...sendTaskParams({ id: posterId, name: who }, { service: shortService(title, '') }) } : {});
   };
 
   const label = (s: string, extra?: TextStyle) => (

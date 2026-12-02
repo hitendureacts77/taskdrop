@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, Text as RNText, Pressable } from 'react-native';
 import { Image } from 'expo-image';
+import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { Screen, cardSurface } from '../components/ui';
 import { HeroBackground, heroStops } from '../components/Hero';
 import { Icon } from '../components/Icon';
@@ -10,7 +11,7 @@ import { PersonTheme, useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { getProfile, listReviewsAbout, type Profile, type Review } from '../data/api';
-import { publicProfileStats, verificationState, type PublicStats } from '../data/extras';
+import { publicProfileStats, type PublicStats } from '../data/extras';
 import { imageSource, signedMediaUrl } from '../lib/media';
 import { levelFor } from '../lib/levels';
 import { presenceOf } from '../lib/presence';
@@ -62,11 +63,11 @@ function PublicProfileBody() {
   const [stats, setStats] = useState<PublicStats | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [avatar, setAvatar] = useState<string | null>(null);
-  const [verified, setVerified] = useState<{ phone: boolean; email: boolean } | null>(null);
   const [reporting, setReporting] = useState(false);
   const [reportingReview, setReportingReview] = useState<Review | null>(null);
   const { twoPane, contentWidth, desktop: desk } = useLayout();
   const mx = twoPane ? 0 : 20;
+  useDocumentTitle(p?.display_name);
   // Desktop web (docs/design/desktop-web/PLAN.md, package 10): what they do and their reviews sit on cards. Under 1024
   // and in the apps desk is false and the page is as it was.
   const deskCard = desk ? ({ ...cardSurface(t, 18), padding: 20 } as const) : null;
@@ -88,12 +89,11 @@ function PublicProfileBody() {
         const url = await signedMediaUrl(profile.avatar_url, 'card');
         if (alive) setAvatar(url);
       }
-      if (self) setVerified(await verificationState());
     })();
     return () => {
       alive = false;
     };
-  }, [id, self, role]);
+  }, [id, role]);
 
   if (p === undefined) {
     return (
@@ -224,7 +224,8 @@ function PublicProfileBody() {
               <RNText style={tx('800', 19, '#FFFFFF')} numberOfLines={1}>{p.display_name}</RNText>
               {p.username ? <RNText style={tx('500', 13, 'rgba(255,255,255,0.75)', { marginTop: 2 })}>@{p.username}</RNText> : null}
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                {verified && (verified.phone || verified.email) ? <Badge label="Verified" /> : null}
+                {/* Decided by the server (migration 296): bank or UPI checked by the payment company. Everyone sees it. */}
+                {stats?.verified ? <Badge label="Verified" /> : null}
                 {asWorker ? <Badge label={`Lvl ${level.index} · ${level.name}`} tone="gold" /> : null}
               </View>
             </View>

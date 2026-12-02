@@ -9,6 +9,7 @@ import { attachPosters } from '../data/api';
 import { remoteTasks, tasksNear, workersNear, type NearbyWorker } from '../data/extras';
 import { JobsMap, mapWords, type JobPin } from './JobsMap';
 import { HelperSheet } from './HelperSheet';
+import { hireColours } from './MapMarkers';
 import { ModeLockSheet } from './ModeLockSheet';
 import { MapSheet } from './MapSheet';
 import {
@@ -38,7 +39,8 @@ import { setJobFilters, useJobFilters } from '../lib/jobFiltersStore';
 import { REFRESH_DEBOUNCE_MS, createRefreshCache, refreshKey, shouldRefresh } from '../lib/mapRefresh';
 import { activeFirst, areaName, farText, jobPin, kmBetween, offerOf, personPin, taskIcon } from './mapPins';
 import { categoryLabel } from './WorkCard';
-import { Icon } from './Icon';
+import { countNow, nowFirst, withNowTail } from '../lib/nowTask';
+import { Icon, type IconName } from './Icon';
 import { BottomSheet, rupees } from './kit';
 import { FadeIn, Pressy, tx } from './primitives';
 import { useReducedMotion } from '../lib/motion';
@@ -671,7 +673,9 @@ export function NearMap({
   const sub = loading ? 'Looking around…' : `${placeName} · ${within}${mode === 'people' && live > 0 ? ` · ${live} active now` : ''}`;
   // Jobs: the one shared line ("62 jobs within 10 km · 20 remote"), the same as the Find work list and card (B170).
   const countWords =
-    mode === 'jobs' ? jobsSummary(nearJobs.length, homeCount, radius, filters.work, mapCaps) : `${count} ${count === 1 ? words.one : words.many}`;
+    mode === 'jobs'
+      ? withNowTail(jobsSummary(nearJobs.length, homeCount, radius, filters.work, mapCaps), countNow(nearJobs))
+      : `${count} ${count === 1 ? words.one : words.many}`;
   const withinTail = mode === 'jobs' ? '' : ` · ${within}`;
   const pillText = busy ? 'Looking around…' : fromHome ? 'Remote jobs are in the list, not on the map' : mapPillText(total, mode === 'jobs' ? nearJobs.length : count, radius, words);
   const nextReach = KM_STEPS.find((k) => k > radius) ?? null;
@@ -722,6 +726,10 @@ export function NearMap({
     onOpen: () => void;
     openLabel?: string;
     summary: string;
+    /** The nearest helper's service icon (Hire). */
+    icon?: IconName;
+    /** The value is words (a service), not a number: drawn smaller, on up to two lines. */
+    wordy?: boolean;
   } | null => {
     if (mode === 'jobs') {
       if (!bestJob) return null;
@@ -744,8 +752,11 @@ export function NearMap({
     const top = topLabel(listPeople.map((w) => offerOf(w).what));
     return {
       label: 'NEAREST HELPER',
-      value: kmValue(near.km),
-      title: o.price ? `${o.what} · from ${o.price}` : o.what,
+      // The service leads, not the distance or a price (owner, 1 Dec 2026): the price shows on the helper's sheet.
+      value: o.what,
+      title: `${kmValue(near.km)} from you`,
+      wordy: true,
+      icon: o.icon,
       meta: `${areaName(near.loc_label)}${presenceOf(near.last_seen_at, now).online ? ' · Active now' : ''}`,
       onFocus: () => pick(near.id),
       onOpen: () => pick(near.id),
@@ -765,6 +776,7 @@ export function NearMap({
         onFocus={hero.onFocus}
         onOpen={hero.onOpen}
         {...(hero.openLabel ? { openLabel: hero.openLabel } : {})}
+        {...(hero.wordy ? { wordy: true } : {})}
         summary={hero.summary}
       />
     ) : null;
@@ -824,7 +836,7 @@ export function NearMap({
     ) : tab === 'areas' ? (
       areas.map((a, i) => <AreaRow key={a.name} area={a} best={areas[0]!.top.benchmark_minor} first={i === 0} onPress={() => pick(a.top.id)} />)
     ) : (
-      listJobs.map((j) => <JobRow key={j.id} job={j} on={picked === j.id} onPress={() => (j.remote ? openJob(j) : pick(j.id))} />)
+      nowFirst(listJobs).map((j) => <JobRow key={j.id} job={j} on={picked === j.id} onPress={() => (j.remote ? openJob(j) : pick(j.id))} />)
     ));
 
   // The tab row (jobs only): "Jobs · 15" / "Best-paying areas". From-home jobs have no area, so that tab goes then.
@@ -1039,8 +1051,11 @@ export function NearMap({
   const sheetHigh = Math.max(sheetLow + 120, screenH - bottomInset - topBar - 90 - tabHeaderH);
   const bottom = (pickedHelper ? HELPER_H : pickedJob ? CARD_H : sheetLow) + insets.bottom;
   // The low bar's line: the best offer or nearest person, else why there is nothing yet.
+  // Hire leads with the nearest helper's service ("Maths tutor"), Earn with the money (owner, 1 Dec 2026).
+  const heroLine = hero ? `${hero.label.charAt(0)}${hero.label.slice(1).toLowerCase()} · ${hero.value}` : '';
+  const serviceFirst = mode === 'people' && !!hero;
   const peekTitle = hero
-    ? `${hero.label.charAt(0)}${hero.label.slice(1).toLowerCase()} · ${hero.value}`
+    ? serviceFirst ? hero.value : heroLine
     : loading
       ? 'Looking around…'
       : count === 0
@@ -1048,7 +1063,7 @@ export function NearMap({
           ? 'No remote jobs right now'
           : `No ${words.many} within ${radius} km yet`
         : countWords;
-  const peekSub = hero ? hero.title : loading ? '' : 'Swipe up for the list';
+  const peekSub = hero ? (serviceFirst ? `Nearest helper · ${hero.title}` : hero.title) : loading ? '' : 'Swipe up for the list';
   const here = pickedJob && step ? { title: `${areaName(pickedJob.loc_label)} area`, sub: `${step.here} ${step.here === 1 ? words.one : words.many} here · ${farText(pickedJob.km)} from you` } : null;
 
   return (
@@ -1185,6 +1200,11 @@ export function NearMap({
                     // The best offer's service icon, as on its pin (task 1.21 row A).
                     <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
                       <Icon name={bestJob.remote ? 'home' : taskIcon(bestJob)} size={18} color={t.colors.purple} />
+                    </View>
+                  ) : serviceFirst && hero?.icon ? (
+                    // The nearest helper's service icon, as on their pin (jade: the Hire side).
+                    <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: hireColours(t.isDark).soft, alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon name={hero.icon} size={18} color={hireColours(t.isDark).deep} />
                     </View>
                   ) : null}
                   <View style={{ flex: 1, minWidth: 0 }}>

@@ -34,7 +34,7 @@ begin
   values (v_live, 'services', 'hdl service listing', 100000, 240, 'Plumbing', 'service');
   insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes, category)
   values (v_live, 'services', 'hdl removed by staff', 100000, 240, 'Plumbing') returning id into v_hidden;
-  insert into public.task_moderation (task_id, reason) values (v_hidden, 'test');
+  insert into public.content_hidden (task_id, reason) values (v_hidden, 'test');
   insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes, category)
   values (v_gone, 'services', 'hdl deleted poster', 100000, 240, 'Plumbing');
 

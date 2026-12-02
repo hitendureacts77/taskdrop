@@ -7,6 +7,7 @@
  *   unset or anything but "production"  -> staging: dist/robots.txt blocks every crawler and
  *                                          dist/index.html gets <meta name="robots" content="noindex, nofollow">
  *   "production"                        -> nothing is added, and any noindex left in the build is taken out
+ *                                          (web-route-pages.mjs then writes production's robots.txt and sitemap.xml)
  *
  * Staging is the default on purpose: a build that forgets the flag stays hidden from search engines,
  * and a production build has to say so. The Vercel project that serves production sets
@@ -41,8 +42,13 @@ export const SUPPORT_URL = `${DEFAULT_ORIGIN}/?page=support`;
  * (plan task 5.10) and not staging's. Unset means taskdrop.in, which is staging's.
  */
 export function originOf(raw = process.env.EXPO_PUBLIC_APP_URL) {
+  return namedOrigin(raw) ?? DEFAULT_ORIGIN;
+}
+
+/** The address the build was told it is served from, or null: the production sitemap and canonical links never guess. */
+export function namedOrigin(raw = process.env.EXPO_PUBLIC_APP_URL) {
   const v = String(raw ?? '').trim().replace(/\/+$/, '');
-  return /^https:\/\/[^\s/]+$/.test(v) ? v : DEFAULT_ORIGIN;
+  return /^https:\/\/[^\s/"'<>]+$/.test(v) ? v : null;
 }
 
 /**

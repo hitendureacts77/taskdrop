@@ -267,6 +267,7 @@ export type Database = {
           signin_google: boolean
           signin_password: boolean
           signin_phone: boolean
+          signin_whatsapp: boolean
           signups_open: boolean
           topups: boolean
           update_url: string | null
@@ -293,6 +294,7 @@ export type Database = {
           signin_google?: boolean
           signin_password?: boolean
           signin_phone?: boolean
+          signin_whatsapp?: boolean
           signups_open?: boolean
           topups?: boolean
           update_url?: string | null
@@ -319,6 +321,7 @@ export type Database = {
           signin_google?: boolean
           signin_password?: boolean
           signin_phone?: boolean
+          signin_whatsapp?: boolean
           signups_open?: boolean
           topups?: boolean
           update_url?: string | null
@@ -597,6 +600,36 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      content_hidden: {
+        Row: {
+          hidden_at: string
+          hidden_by: string | null
+          id: number
+          message_id: string | null
+          reason: string
+          review_id: string | null
+          task_id: string | null
+        }
+        Insert: {
+          hidden_at?: string
+          hidden_by?: string | null
+          id?: never
+          message_id?: string | null
+          reason: string
+          review_id?: string | null
+          task_id?: string | null
+        }
+        Update: {
+          hidden_at?: string
+          hidden_by?: string | null
+          id?: never
+          message_id?: string | null
+          reason?: string
+          review_id?: string | null
+          task_id?: string | null
+        }
+        Relationships: []
       }
       copyright_notices: {
         Row: {
@@ -1072,6 +1105,7 @@ export type Database = {
       messages: {
         Row: {
           body: string
+          client_id: string | null
           created_at: string
           id: string
           sender_id: string
@@ -1079,6 +1113,7 @@ export type Database = {
         }
         Insert: {
           body: string
+          client_id?: string | null
           created_at?: string
           id?: string
           sender_id: string
@@ -1086,6 +1121,7 @@ export type Database = {
         }
         Update: {
           body?: string
+          client_id?: string | null
           created_at?: string
           id?: string
           sender_id?: string
@@ -1807,26 +1843,32 @@ export type Database = {
       }
       support_messages: {
         Row: {
+          attachments: string[]
           body: string
           created_at: string
           from_staff: boolean
           id: string
+          internal: boolean
           sender_id: string | null
           ticket_id: string
         }
         Insert: {
+          attachments?: string[]
           body: string
           created_at?: string
           from_staff?: boolean
           id?: string
+          internal?: boolean
           sender_id?: string | null
           ticket_id: string
         }
         Update: {
+          attachments?: string[]
           body?: string
           created_at?: string
           from_staff?: boolean
           id?: string
+          internal?: boolean
           sender_id?: string | null
           ticket_id?: string
         }
@@ -1842,32 +1884,60 @@ export type Database = {
       }
       support_tickets: {
         Row: {
+          assignee_id: string | null
           category: string
           created_at: string
+          first_response_at: string | null
           id: string
+          number: number
           page: string | null
+          priority: string
+          rated_at: string | null
+          rating_note: string | null
+          rating: number | null
+          reopened_count: number
+          resolved_at: string | null
           status: string
           subject: string
+          task_id: string | null
           updated_at: string
           user_id: string
         }
         Insert: {
+          assignee_id?: string | null
           category: string
           created_at?: string
+          first_response_at?: string | null
           id?: string
           page?: string | null
+          priority?: string
+          rated_at?: string | null
+          rating_note?: string | null
+          rating?: number | null
+          reopened_count?: number
+          resolved_at?: string | null
           status?: string
           subject: string
+          task_id?: string | null
           updated_at?: string
           user_id: string
         }
         Update: {
+          assignee_id?: string | null
           category?: string
           created_at?: string
+          first_response_at?: string | null
           id?: string
           page?: string | null
+          priority?: string
+          rated_at?: string | null
+          rating_note?: string | null
+          rating?: number | null
+          reopened_count?: number
+          resolved_at?: string | null
           status?: string
           subject?: string
+          task_id?: string | null
           updated_at?: string
           user_id?: string
         }
@@ -1907,42 +1977,6 @@ export type Database = {
             foreignKeyName: "task_disputes_task_id_fkey"
             columns: ["task_id"]
             isOneToOne: false
-            referencedRelation: "tasks"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      task_moderation: {
-        Row: {
-          hidden_at: string
-          hidden_by: string | null
-          reason: string
-          task_id: string
-        }
-        Insert: {
-          hidden_at?: string
-          hidden_by?: string | null
-          reason: string
-          task_id: string
-        }
-        Update: {
-          hidden_at?: string
-          hidden_by?: string | null
-          reason?: string
-          task_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "task_moderation_task_id_fkey"
-            columns: ["task_id"]
-            isOneToOne: true
-            referencedRelation: "refunds_outstanding"
-            referencedColumns: ["task_id"]
-          },
-          {
-            foreignKeyName: "task_moderation_task_id_fkey"
-            columns: ["task_id"]
-            isOneToOne: true
             referencedRelation: "tasks"
             referencedColumns: ["id"]
           },
@@ -2246,6 +2280,8 @@ export type Database = {
           milestones: Json
           payout_mode: Database["public"]["Enums"]["payout_mode"] | null
           pillar: Database["public"]["Enums"]["pillar"]
+          price_qty: number | null
+          price_unit: string
           poster_id: string
           skills: string[]
           started_at: string | null
@@ -2303,6 +2339,8 @@ export type Database = {
           milestones?: Json
           payout_mode?: Database["public"]["Enums"]["payout_mode"] | null
           pillar: Database["public"]["Enums"]["pillar"]
+          price_qty?: number | null
+          price_unit?: string
           poster_id: string
           skills?: string[]
           started_at?: string | null
@@ -2360,6 +2398,8 @@ export type Database = {
           milestones?: Json
           payout_mode?: Database["public"]["Enums"]["payout_mode"] | null
           pillar?: Database["public"]["Enums"]["pillar"]
+          price_qty?: number | null
+          price_unit?: string
           poster_id?: string
           skills?: string[]
           started_at?: string | null
@@ -2511,6 +2551,51 @@ export type Database = {
           currency?: string
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      whatsapp_signins: {
+        Row: {
+          confirm_message_id: string | null
+          created_at: string
+          device: string | null
+          expires_at: string
+          id: string
+          ip: string | null
+          phone: string | null
+          ref: string
+          secret_hash: string
+          status: string
+          verified_at: string | null
+          wa_message_id: string | null
+        }
+        Insert: {
+          confirm_message_id?: string | null
+          created_at?: string
+          device?: string | null
+          expires_at: string
+          id?: string
+          ip?: string | null
+          phone?: string | null
+          ref: string
+          secret_hash: string
+          status?: string
+          verified_at?: string | null
+          wa_message_id?: string | null
+        }
+        Update: {
+          confirm_message_id?: string | null
+          created_at?: string
+          device?: string | null
+          expires_at?: string
+          id?: string
+          ip?: string | null
+          phone?: string | null
+          ref?: string
+          secret_hash?: string
+          status?: string
+          verified_at?: string | null
+          wa_message_id?: string | null
         }
         Relationships: []
       }
@@ -4422,7 +4507,7 @@ export type Database = {
         | "failed"
         | "cancelled"
       pillar: "services" | "procurement" | "local_intel"
-      task_flag: "none" | "urgent" | "unique"
+      task_flag: "none" | "urgent" | "unique" | "emergency"
       task_status:
         | "OPEN"
         | "LOCKED"
@@ -4570,7 +4655,7 @@ export const Constants = {
       payout_mode: ["one_time", "milestones"],
       payout_status: ["requested", "processing", "paid", "failed", "cancelled"],
       pillar: ["services", "procurement", "local_intel"],
-      task_flag: ["none", "urgent", "unique"],
+      task_flag: ["none", "urgent", "unique", "emergency"],
       task_status: [
         "OPEN",
         "LOCKED",

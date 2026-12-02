@@ -1,13 +1,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GUEST_DRAFTS_OWNER } from './guest';
+import { markDraftAi, putDraft, type PostDraft } from './postAiOnce';
 
 /**
  * Half-written posts. Leaving the posting flow with something typed keeps the
  * words here, on this device and for this account, and My Tasks lists them under
  * Drafts. Only the request text is kept: the steps after it are asked again,
- * which also refreshes the price and the deadline.
+ * which also refreshes the price and the deadline. A draft also remembers that
+ * its post has had its one AI rewrite.
  */
-export type PostDraft = { id: string; prompt: string; savedAt: number };
+export type { PostDraft };
 
 const KEY = (userId: string) => `taskdrop.postDrafts.v1.${userId}`;
 const MAX = 10;
@@ -31,12 +33,15 @@ async function write(userId: string, rows: PostDraft[]) {
 }
 
 /** Keeps the text as a draft; an existing draft id is updated in place. Returns its id. */
-export async function saveDraft(userId: string, prompt: string, id?: string | null): Promise<string> {
-  const text = prompt.trim();
-  const rows = (await listDrafts(userId)).filter((d) => d.id !== id && d.prompt !== text);
+export async function saveDraft(userId: string, prompt: string, id?: string | null, aiUsed?: boolean): Promise<string> {
   const draftId = id || `d${Date.now().toString(36)}`;
-  await write(userId, [{ id: draftId, prompt: text, savedAt: Date.now() }, ...rows]);
+  await write(userId, putDraft(await listDrafts(userId), { id: draftId, prompt: prompt.trim(), savedAt: Date.now(), aiUsed }));
   return draftId;
+}
+
+/** The post picked up from this draft has had its AI rewrite, whether or not it is saved again. */
+export async function markDraftAiUsed(userId: string, id: string): Promise<void> {
+  await write(userId, markDraftAi(await listDrafts(userId), id));
 }
 
 export async function removeDraft(userId: string, id: string): Promise<void> {

@@ -12,7 +12,8 @@ import {
   Pressable,
   RefreshControl,
 } from 'react-native';
-import { Grid, UnderlineTabs } from '../components/kit';
+import { Grid, LoadFailed, UnderlineTabs } from '../components/kit';
+import { reportError } from '../lib/errors';
 import { ListPage, SegmentedTabs } from '../components/ListPage';
 import { CONTENT_INSET } from '../navigation/DesktopPage';
 import { useLayout } from '../lib/layout';
@@ -39,8 +40,7 @@ import {
   posterRow,
   toneDot,
   toneInk,
-  workerAssignmentRow,
-  workerBidRow,
+  workerRows,
   type ViewRow,
 } from '../lib/taskRows';
 import { FadeIn, Pressy, tx } from '../components/primitives';
@@ -155,6 +155,8 @@ export function OrdersScreen() {
   // assignments they hold as a worker. Status drives the label, tone and the
   // action a tap performs.
   const [rows, setRows] = useState<ViewRow[]>([]);
+  // The list failed to load: show that with Retry, never "Nothing here yet" (review A9).
+  const [failed, setFailed] = useState(false);
   // The posted tasks behind the rows, so Delete can show the keep-it sheet and the exact refund words.
   const postedRef = useRef<Map<string, Task>>(new Map());
   const [loading, setLoading] = useState(true);
@@ -179,14 +181,13 @@ export function OrdersScreen() {
           listMyAssignments(userId),
         ]);
         // An assignment supersedes the quote it came from.
-        const assignedTaskIds = new Set(assignments.map((a) => a.task_id));
-        setRows([
-          ...assignments.map(workerAssignmentRow),
-          ...bids.filter((b) => !assignedTaskIds.has(b.task_id)).map(workerBidRow),
-        ]);
+        setRows(workerRows(assignments, bids));
       }
-    } catch {
-      setRows([]);
+      setFailed(false);
+    } catch (e) {
+      reportError(e, 'orders.load');
+      // Keep whatever was already on screen; an empty list would read as "you have none".
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -225,6 +226,8 @@ export function OrdersScreen() {
   const [keepIt, setKeepIt] = useState<Task | null>(null);
   const [topUp, setTopUp] = useState<Task | null>(null);
   const [confirmClose, setConfirmClose] = useState<Task | null>(null);
+  // A worker stepping off a job is asked once: one tap used to drop a started job (sweep 2 Dec).
+  const [confirmStepBack, setConfirmStepBack] = useState<ViewRow | null>(null);
   const { planB } = useMoneyMode();
   const fees = useFees();
   const cancelPct = fees.cancelFine ?? FEES.POST_START_CANCEL_PENALTY_PCT;
@@ -239,28 +242,43 @@ export function OrdersScreen() {
         refundTo: planB || (confirmClose.funded_via ?? 'wallet') !== 'wallet' ? 'source' : 'wallet',
       })
     : null;
-  // A poster deleting a task they posted sees the keep-it sheet first; a worker stepping off goes straight through.
+  // A poster deleting a task they posted sees the keep-it sheet first; a worker stepping off is asked to confirm.
   const askCancel = (row: ViewRow) => {
     const posted = !worker && row.taskId ? postedRef.current.get(row.taskId) : undefined;
     if (posted) setKeepIt(posted);
+    else if (worker) setConfirmStepBack(row);
     else void cancelRow(row);
   };
 
   const cancelRow = async (row: Pick<ViewRow, 'taskId'>) => {
     if (!row.taskId || cancelling) return;
-    const funded = Boolean(postedRef.current.get(row.taskId)?.funded_at);
+    const posted = postedRef.current.get(row.taskId);
+    const funded = Boolean(posted?.funded_at);
+    // Cancelled after the work started: part of the payment goes to the worker (the fine), the rest comes back.
+    const fineMinor =
+      funded && (posted?.status === 'TASK_STARTED' || posted?.status === 'OVERDUE') ? Math.round((posted?.locked_minor ?? 0) * cancelPct) : 0;
     setCancelling(row.taskId);
     try {
       await cancelTask(row.taskId);
       // The wording differs because the outcome does: a worker stepping off
       // puts the task back on the market rather than ending it.
-      flash(worker ? 'You stepped off — the task is open again' : planB && funded ? 'Your refund has started. It goes back to the card or UPI you paid with.' : 'Request cancelled');
+      flash(
+        worker
+          ? 'You stepped off — the task is open again'
+          : planB && funded
+            ? fineMinor > 0
+              ? `Cancelled. ${formatINR(fineMinor)} goes to the worker for the time already spent; the rest goes back to the card or UPI you paid with.`
+              : 'Your refund has started. It goes back to the card or UPI you paid with.'
+            : 'Request cancelled',
+      );
       await load();
 
       // A poster who paid gets that money back now, not when somebody
       // remembers. The refund is attempted quietly: the cancellation already
       // succeeded and must not be reported as having failed.
-      if (!worker) {
+      // Plan B: cancel_task itself starts the refund at the payment company; the old escrow refund call is
+      // only for the wallet flow (under Plan B it found nothing and could show a wrong "being processed" line).
+      if (!worker && !planB) {
         try {
           const out = await refundEscrow(row.taskId);
           if (!planB && out.refundedMinor > 0) {
@@ -316,7 +334,11 @@ export function OrdersScreen() {
           />
         ))}
 
-      {!loading && orderRows.length === 0 && (
+      {!loading && orderRows.length === 0 && failed && rows.length === 0 && (
+        <LoadFailed title={worker ? 'Couldn’t load your work' : 'Couldn’t load your requests'} onRetry={() => void load()} style={{ marginTop: 24 }} />
+      )}
+
+      {!loading && orderRows.length === 0 && !(failed && rows.length === 0) && (
         <FadeIn duration={400} style={{ paddingVertical: 70, alignItems: 'center' }}>
           <EmptyBoxIcon t={t} />
           <RNText style={tx('800', 18, t.colors.ink, { marginTop: 18, letterSpacing: -0.3 })}>Nothing here yet</RNText>
@@ -324,11 +346,11 @@ export function OrdersScreen() {
             {emptyLine}
           </RNText>
           <Pressy
-            onPress={() => go('home')}
+            onPress={() => (worker ? go('home') : go('aiPost'))}
             scaleTo={0.96}
             style={{ marginTop: 20, backgroundColor: t.colors.btn, borderRadius: 999, paddingVertical: 12, paddingHorizontal: 22 }}
           >
-            <RNText style={tx('700', 14, t.colors.onBtn)}>Browse jobs</RNText>
+            <RNText style={tx('700', 14, t.colors.onBtn)}>{worker ? 'Browse jobs' : 'Post a task'}</RNText>
           </Pressy>
         </FadeIn>
       )}
@@ -361,6 +383,22 @@ export function OrdersScreen() {
           const c = confirmClose;
           setConfirmClose(null);
           if (c) void cancelRow({ taskId: c.id });
+        }}
+      />
+      <ConfirmDialog
+        visible={confirmStepBack !== null}
+        danger
+        icon="close"
+        title="Step back from this job?"
+        message="The customer gets their money back and the job goes back to offers. You won’t be paid for it."
+        confirmLabel="Yes, step back"
+        cancelLabel="Keep the job"
+        busy={cancelling !== null}
+        onCancel={() => setConfirmStepBack(null)}
+        onConfirm={() => {
+          const r = confirmStepBack;
+          setConfirmStepBack(null);
+          if (r) void cancelRow(r);
         }}
       />
     </>

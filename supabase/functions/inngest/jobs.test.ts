@@ -5,11 +5,12 @@
  *   node --experimental-strip-types --no-warnings --test supabase/functions/inngest/jobs.test.ts
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   ALERT_EVENTS, alertFor, call, chunk, compareProviderPayment, deadKeys, expoReceipts, expoSend, lockScreenSafe, ownFiles, personIdFor, PLAIN_PUSH,
-  cronHealthReport, jobFailure, readTickets, safeData, saveAlert, toEvents, tokenKey, tokensForKeys, userSyncArgs, USER_EVENTS, type Fetch, type PushMessage, type Rpc,
+  cronHealthReport, jobFailure, readTickets, safeData, saveAlert, toEvents, tokenKey, tokensForKeys, type Fetch, type PushMessage, type Rpc,
+  PUSH_MAX_MESSAGES, readPushReceipts, RECEIPT_BATCH, sendPush,
 } from "./jobs.ts";
 
 test("outbox rows become Inngest events keyed by the outbox id", () => {
@@ -52,6 +53,10 @@ test("alert wording carries the facts and survives missing fields", () => {
   const s = alertFor("taskdrop/support.opened", { from: "Meera", category: "payment" });
   assert.equal(s?.title, "New help request");
   assert.equal(s?.body, "Meera · payment. Open Help requests to read it.");
+  // reopen_support_ticket (migration 280) raises the same event, marked as a reopen.
+  const r = alertFor("taskdrop/support.opened", { user_id: "u1", category: "safety", reopened: true }, "Meera");
+  assert.equal(r?.title, "Help request reopened");
+  assert.equal(r?.body, "Meera · safety. Open Help requests to read it.");
 });
 
 test("alerts name people from a database lookup; events carry ids only", () => {
@@ -179,30 +184,182 @@ test("deleted-account files: only the person's own folder, never a path that cli
   assert.deepEqual(chunk([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
 });
 
-test("people: each lifecycle event becomes the right ledger call, and nothing but ids and field names goes through", () => {
-  const uid = "11111111-1111-1111-1111-111111111111";
-  assert.deepEqual(
-    userSyncArgs("taskdrop/user.signed_up", "evt-1", { user_id: uid, name: "Asha" }),
-    { p_user: uid, p_event: "signed_up", p_event_id: "evt-1", p_fields: [], p_by_admin: null },
-  );
-  assert.deepEqual(
-    userSyncArgs("taskdrop/user.updated", "evt-2", { user_id: uid.toUpperCase(), changed: ["bio", 7, "skills"] }),
-    { p_user: uid, p_event: "updated", p_event_id: "evt-2", p_fields: ["bio", "skills"], p_by_admin: null },
-  );
-  assert.deepEqual(
-    userSyncArgs("taskdrop/user.deleted", undefined, { user_id: uid, by_admin: true }),
-    { p_user: uid, p_event: "deleted", p_event_id: null, p_fields: [], p_by_admin: true },
-  );
-  // the removed-from-auth case sends by_admin: null
-  assert.equal(userSyncArgs("taskdrop/user.deleted", "e", { user_id: uid, by_admin: null, removed: true })?.p_by_admin, null);
+// ---------------------------------------------------------- one run per push --
+
+/**
+ * A fake database and Expo that behave like push_job_load, push_tickets_record, push_receipts_due,
+ * push_receipts_done and push_remove_tokens (migration 275): a device whose ticket is kept is not
+ * loaded again. `broken` names calls that fail; `answer` is what Expo says per device.
+ */
+function pushWorld(tokens: string[], answer: (token: string) => unknown = (t) => ({ status: "ok", id: `tk-${t.slice(18, 19)}` })) {
+  const world = {
+    tokens: [...tokens],
+    tickets: [] as { id: string; token: string; checked: boolean }[],
+    sends: [] as string[][],
+    receiptAsks: [] as string[][],
+    broken: new Set<string>(),
+    expoStatus: [] as number[], // one per coming Expo call; 200 when empty
+    receipts: {} as Record<string, unknown>,
+    reports: [] as string[],
+  };
+  const rpc: Rpc = async (name, args) => {
+    if (world.broken.has(name)) return { data: null, error: { message: "database down" } };
+    const a = (args ?? {}) as Record<string, never>;
+    if (name === "push_job_load") {
+      const left = world.tokens.filter((t) => !world.tickets.some((k) => k.token === t));
+      return { data: left.map((to) => ({ to, title: "Ravi sent you a message", body: "typed text", data: { kind: "message" } })), error: null };
+    }
+    if (name === "push_tickets_record") {
+      for (const t of a.p_tickets as unknown as { id: string; token: string }[]) world.tickets.push({ ...t, checked: false });
+      return { data: 1, error: null };
+    }
+    if (name === "push_remove_tokens") {
+      world.tokens = world.tokens.filter((t) => !(a.p_tokens as unknown as string[]).includes(t));
+      return { data: 1, error: null };
+    }
+    if (name === "push_receipts_due") return { data: world.tickets.filter((t) => !t.checked).map((t) => t.id), error: null };
+    if (name === "push_receipts_done") {
+      const { p_checked, p_dead } = a as unknown as { p_checked: string[]; p_dead: string[] };
+      for (const t of world.tickets) if (p_checked.includes(t.id)) t.checked = true;
+      const dead = world.tickets.filter((t) => p_dead.includes(t.id)).map((t) => t.token);
+      const before = world.tokens.length;
+      world.tokens = world.tokens.filter((t) => !dead.includes(t));
+      return { data: before - world.tokens.length, error: null };
+    }
+    return { data: null, error: { message: `unexpected ${name}` } };
+  };
+  const expo: Fetch = async (url, init) => {
+    const status = world.expoStatus.shift() ?? 200;
+    const body = JSON.parse(init.body);
+    if (url.endsWith("/send")) {
+      world.sends.push((body as PushMessage[]).map((m) => m.to));
+      return { ok: status === 200, status, json: async () => ({ data: (body as PushMessage[]).map((m) => answer(m.to)) }) };
+    }
+    const ids = (body as { ids: string[] }).ids;
+    world.receiptAsks.push(ids);
+    return { ok: status === 200, status, json: async () => ({ data: Object.fromEntries(ids.filter((i) => i in world.receipts).map((i) => [i, world.receipts[i]])) }) };
+  };
+  const report = (_e: unknown, stage: string) => { world.reports.push(stage); };
+  return { world, rpc, expo, send: () => sendPush(rpc, expo, "n1", report), read: () => readPushReceipts(rpc, expo) };
+}
+
+test("a push is sent once to every device, with the lock-screen wording, and its tickets are kept", async () => {
+  const w = pushWorld([T1, T2]);
+  let wire = "";
+  const spy: Fetch = (url, init) => { wire = init.body; return w.expo(url, init); };
+  const out = await sendPush(w.rpc, spy, "n1", () => assert.fail("nothing to report"));
+  assert.deepEqual(out, { sent: 2, failed: 0, gone: 0 });
+  assert.deepEqual(w.world.sends, [[T1, T2]]);
+  assert.ok(wire.includes(PLAIN_PUSH.message.title) && !wire.includes("Ravi") && !wire.includes("typed text"));
+  assert.deepEqual(w.world.tickets.map((t) => [t.id, t.token]), [["tk-a", T1], ["tk-b", T2]]);
+  // What Inngest keeps of the run is counts: no token, title or body.
+  assert.ok(Object.values(out).every((v) => typeof v === "number"));
 });
 
-test("people: an event that does not name a person, or is not a user event, is skipped", () => {
-  assert.equal(userSyncArgs("taskdrop/user.updated", "e", {}), null);
-  assert.equal(userSyncArgs("taskdrop/user.updated", "e", { user_id: "not-a-uuid" }), null);
-  assert.equal(userSyncArgs("taskdrop/user.updated", "e", { user_id: 42 }), null);
-  assert.equal(userSyncArgs("taskdrop/support.opened", "e", { user_id: "11111111-1111-1111-1111-111111111111" }), null);
-  assert.deepEqual(Object.values(USER_EVENTS).sort(), ["deleted", "signed_up", "updated"]);
+test("a repeated run (Inngest lost the answer) does not send the push a second time", async () => {
+  const w = pushWorld([T1, T2]);
+  await w.send();
+  assert.deepEqual(await w.send(), { sent: 0, failed: 0, gone: 0 });
+  assert.equal(w.world.sends.length, 1);
+});
+
+test("no device, no notification: Expo is not called", async () => {
+  const w = pushWorld([]);
+  assert.deepEqual(await w.send(), { sent: 0, failed: 0, gone: 0 });
+  assert.equal(w.world.sends.length, 0);
+});
+
+test("when Expo or the database cannot be reached the run throws, so the retry delivers it: nothing is lost", async () => {
+  const w = pushWorld([T1]);
+  w.world.broken.add("push_job_load");
+  await assert.rejects(w.send(), /push_job_load/);
+  assert.equal(w.world.sends.length, 0);
+  w.world.broken.clear();
+  w.world.expoStatus = [503];
+  await assert.rejects(w.send(), /HTTP 503/);
+  assert.equal(w.world.tickets.length, 0);
+  assert.deepEqual(await w.send(), { sent: 1, failed: 0, gone: 0 });
+});
+
+test("partial failure: accepted, gone and refused devices are each handled, and the run does not throw", async () => {
+  const w = pushWorld([T1, T2, T3], (t) =>
+    t === T1 ? { status: "ok", id: "tk-a" } : { status: "error", details: { error: t === T2 ? "DeviceNotRegistered" : "MessageRateExceeded" } });
+  assert.deepEqual(await w.send(), { sent: 1, failed: 1, gone: 1 });
+  assert.deepEqual(w.world.tokens, [T1, T3]);
+  assert.deepEqual(w.world.tickets.map((t) => t.token), [T1]);
+  assert.deepEqual(w.world.reports, []);
+});
+
+test("once Expo has the message a database failure is reported, never thrown, so it is not sent again", async () => {
+  const w = pushWorld([T1, T2], (t) => (t === T1 ? { status: "ok", id: "tk-a" } : { status: "error", details: { error: "DeviceNotRegistered" } }));
+  w.world.broken.add("push_tickets_record").add("push_remove_tokens");
+  assert.deepEqual(await w.send(), { sent: 1, failed: 0, gone: 1 });
+  assert.deepEqual(w.world.reports, ["keep tickets", "remove dead tokens"]);
+  assert.equal(w.world.sends.length, 1);
+});
+
+test("only the first hundred devices are in one send", async () => {
+  const many = Array.from({ length: PUSH_MAX_MESSAGES + 5 }, (_, i) => `ExponentPushToken[${i}]`);
+  const w = pushWorld(many, (t) => ({ status: "ok", id: t }));
+  assert.equal((await w.send()).sent, PUSH_MAX_MESSAGES);
+  assert.equal(w.world.sends[0].length, PUSH_MAX_MESSAGES);
+});
+
+test("receipts: one run reads every push at once and forgets only the devices that are gone", async () => {
+  const w = pushWorld([T1, T2, T3]);
+  await w.send();
+  w.world.receipts = {
+    "tk-a": { status: "ok" },
+    "tk-b": { status: "error", details: { error: "DeviceNotRegistered" } },
+    // tk-c: Expo has no answer yet
+  };
+  assert.deepEqual(await w.read(), { asked: 3, answered: 2, gone: 1 });
+  assert.deepEqual(w.world.receiptAsks, [["tk-a", "tk-b", "tk-c"]]);
+  assert.deepEqual(w.world.tokens, [T1, T3]);
+  // Next hour only the unanswered one is asked about; an error that is not "gone" keeps the device.
+  w.world.receipts = { "tk-c": { status: "error", details: { error: "MessageTooBig" } } };
+  assert.deepEqual(await w.read(), { asked: 1, answered: 1, gone: 0 });
+  assert.deepEqual(w.world.tokens, [T1, T3]);
+  assert.deepEqual(await w.read(), { asked: 0, answered: 0, gone: 0 });
+  assert.equal(w.world.receiptAsks.length, 2, "nothing due: Expo is not called");
+});
+
+test("receipts: tickets go to Expo a thousand at a time; a failed batch is retried without redoing the others", async () => {
+  const w = pushWorld([T1]);
+  const ids = Array.from({ length: RECEIPT_BATCH + 2 }, (_, i) => `r${i}`);
+  w.world.tickets = ids.map((id) => ({ id, token: T1, checked: false }));
+  w.world.receipts = Object.fromEntries(ids.map((id) => [id, { status: "ok" }]));
+  w.world.expoStatus = [200, 500];
+  await assert.rejects(w.read(), /HTTP 500/);
+  assert.equal(w.world.tickets.filter((t) => t.checked).length, RECEIPT_BATCH);
+  assert.deepEqual(await w.read(), { asked: 2, answered: 2, gone: 0 });
+  assert.deepEqual(w.world.receiptAsks.map((a) => a.length), [RECEIPT_BATCH, 2, 2]);
+});
+
+test("receipts: if the database cannot record them the run throws and asks again", async () => {
+  const w = pushWorld([T1]);
+  await w.send();
+  w.world.receipts = { "tk-a": { status: "ok" } };
+  w.world.broken.add("push_receipts_done");
+  await assert.rejects(w.read(), /push_receipts_done/);
+  w.world.broken.clear();
+  assert.deepEqual(await w.read(), { asked: 1, answered: 1, gone: 0 });
+});
+
+test("one push is one execution: push-send and push-receipts use no steps, and only push-send hears new pushes", () => {
+  const src = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+  const body = (name: string) => src.slice(src.indexOf(`const ${name} = inngest.createFunction(`), src.indexOf("\n);", src.indexOf(`const ${name} = inngest.createFunction(`)));
+  for (const name of ["pushSend", "pushReceipts"]) {
+    assert.ok(body(name).length > 50, `${name} exists`);
+    assert.doesNotMatch(body(name), /\bstep\b/, `${name} must use no step`);
+  }
+  assert.equal(src.match(/event: "taskdrop\/notification\.created" \}/g)?.length, 1);
+  assert.ok(body("pushSend").includes('event: "taskdrop/notification.created" }'));
+  // The retired function keeps its id and steps, so a run it had started is never sent twice.
+  assert.ok(body("pushNotification").includes('id: "push-notification"'));
+  assert.ok(body("pushNotification").includes('step.run("send"'));
+  assert.ok(body("pushNotification").includes("notification.created.retired"));
+  assert.match(src, /functions: \[[^\]]*pushSend, pushReceipts, pushNotification,/);
 });
 
 // ----------------------------------------------------------------- pictures --
@@ -402,6 +559,12 @@ const SENSITIVE: Record<string, { title: string; body: string; secrets: string[]
   wallet: { title: "₹500 added to your wallet", body: "Open your wallet to see why.", secrets: ["500", "₹"] },
   wallet_refund: { title: "₹98 is back in your wallet", body: '"Fix the tap" was cancelled. ₹5 went to the worker.', secrets: ["98", "₹", "Fix the tap", "worker"] },
   cancel_fine: { title: "Asha cancelled after you started", body: 'You were paid ₹5 for your time on "Fix the tap".', secrets: ["Asha", "₹", "Fix the tap"] },
+  money_refunded: { title: "Your money is coming back", body: "Asha cancelled \"Fix the tap\". Rupees on the way.", secrets: ["Asha","Fix the tap","Rupees"] },
+  money_released: { title: "Your money is on its way", body: "Asha approved Fix the tap.", secrets: ["Asha","Fix the tap"] },
+  refund_sent: { title: "Refund sent", body: "Your refund for Fix the tap has been sent.", secrets: ["refund","Fix the tap"] },
+  task_funded: { title: "Paid and held: you can start", body: "Asha paid for Fix the tap.", secrets: ["Asha","Fix the tap"] },
+  payment_held: { title: "Your payment is held", body: "Fix the tap is funded; money is safe.", secrets: ["Fix the tap","funded"] },
+  hire_expired: { title: "Hire expired", body: "You did not pay for Fix the tap in time.", secrets: ["Fix the tap"] },
   support: { title: "Support replied", body: "Your refund of 450 is approved, ref ABC123", secrets: ["refund", "450", "ABC123"] },
   security: { title: "Wrong password entered on your account", body: "Password sign-in is paused for 15 minutes.", secrets: ["password", "Password", "15 minutes"] },
   admin_warning: { title: "A warning from TaskDrop", body: "You posted a phone number in a task. Please follow the rules.", secrets: ["phone number", "warning", "rules"] },
@@ -439,8 +602,16 @@ test("a plain push keeps the deep link data and delivery settings, and the in-ap
   assert.notEqual(out, input);
 });
 
-test("the database's direct push road (migration 155) uses the very same plain lines", () => {
-  const sql = readFileSync(new URL("../../migrations/20261105151000_155_plain_pushes.sql", import.meta.url), "utf8");
+test("the database's direct push road (latest private.push_plain_line) uses the very same plain lines", () => {
+  // The newest migration that defines it (155, then 290 for the Plan B money kinds).
+  const dir = new URL("../../migrations/", import.meta.url);
+  const file = readdirSync(dir)
+    .filter((f) => f.endsWith(".sql"))
+    .sort()
+    .filter((f) => readFileSync(new URL(f, dir), "utf8").includes("function private.push_plain_line"))
+    .pop();
+  assert.ok(file, "a migration defines private.push_plain_line");
+  const sql = readFileSync(new URL(file, dir), "utf8");
   const rows = [...sql.matchAll(/when '([a-z_]+)'\s+then array\['([^']+)', '([^']+)'\]/g)];
   assert.deepEqual(rows.map((r) => r[1]).sort(), Object.keys(PLAIN_PUSH).sort());
   for (const [, kind, title, body] of rows) {

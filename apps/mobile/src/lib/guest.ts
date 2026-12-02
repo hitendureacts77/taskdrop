@@ -31,13 +31,14 @@ export const isGuestOp = (op: string) => GUEST_OPS.has(op);
  */
 export const ACCOUNT_WRITES: ReadonlySet<string> = new Set([
   'activatePromotion', 'addCatalogTerm', 'addPayoutDestination', 'answerTaskQuestion', 'applyReferralCode', 'askTaskQuestion', 'attachMedia',
-  'blockUser', 'cancelPromotion', 'cancelTask', 'cancelWithdrawal', 'commentFeedbackIdea', 'confirmRelease', 'createTask',
-  'createUpload', 'deleteMyAccount', 'endMySessions', 'lockBid', 'markWorkDone', 'notifyHelperAboutTask', 'openDispute', 'openTicket',
-  'payTaskFromWallet', 'placeBid', 'postFeedbackIdea', 'removeListing', 'removeMedia', 'removePayoutDestination',
+  'blockUser', 'cancelPromotion', 'cancelTask', 'cancelWithdrawal', 'dropUnpaidHire', 'inviteHelpers', 'cancelInvite', 'acceptInvite', 'declineInvite', 'commentFeedbackIdea', 'confirmRelease', 'createTask',
+  'createUpload', 'deleteMyAccount', 'endMySessions', 'lockBid', 'markWorkDone', 'notifyHelperAboutTask', 'notifyRegularsAboutTask', 'openDispute', 'openTicket',
+  'payTaskFromWallet', 'placeBid', 'postFeedbackIdea', 'rateTicket', 'removeListing', 'removeMedia', 'removePayoutDestination', 'removeRegular', 'reopenTicket',
   'replyTicket', 'reportContent', 'requestRevision', 'requestWithdrawal', 'resolveTicket', 'sendCrewMessage', 'sendFeedback',
   'sendMessage', 'setDefaultPayoutDestination', 'setPromoAlerts', 'setRepeat', 'setTaskDue', 'raiseTopUp', 'setSaved', 'setWeeklyGoal', 'startPromotion', 'startTask',
   'submitProof', 'submitReview', 'unblockUser', 'updateBid', 'updateListing', 'updateProfile', 'updateProfileExtras',
   'voteFeedbackIdea', 'huntLook', 'huntSendFind', 'huntAcceptFind', 'huntDeclineFind', 'huntAskPart', 'setMapSharing', 'setMapAudience', 'clearMapSpot',
+  'hideLearnedSkill',
 ]);
 
 /** Writes the app makes on its own (presence, ad counters, devices): signed out they simply do not happen. */
@@ -80,7 +81,7 @@ export const ACCOUNT_COPY: Record<AccountReason, { title: string; body: string }
   offer: { title: 'Your offer is ready. One step left.', body: 'Make your account to send it. Takes a minute: your number, date of birth and a code.' },
   hire: { title: 'Make your account to hire.', body: 'Your money is held safely until you approve the work.' },
   chat: { title: 'Make your account to chat.', body: 'Messages and alerts need an account, so people know who they are talking to.' },
-  money: { title: 'Money needs an account.', body: 'Add money and withdraw once your account is made.' },
+  money: { title: 'Money needs an account.', body: 'Pay for tasks and get paid once your account is made.' },
   profile: { title: 'Make your account to set up your profile.', body: 'Your name, photo and skills go on your account.' },
   save: { title: 'Make your account first.', body: 'This needs an account.' },
   general: { title: 'Make your account first.', body: 'You can look around as much as you like. This step needs an account.' },

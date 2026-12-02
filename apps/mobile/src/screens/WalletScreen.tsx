@@ -33,9 +33,10 @@ import { Pressy, tx } from '../components/primitives';
 import { AddFundsSheet } from '../components/AddFundsSheet';
 import { AppHeader } from '../components/AppHeader';
 import { TabTitle } from '../components/TabTitle';
-import { walletLine } from '../lib/tabLines';
+import { walletHeldMinor, walletLine } from '../lib/tabLines';
 import { Icon } from '../components/Icon';
 import { LoadFailed, Pill, SectionTitle, TopBar, UnderlineTabs } from '../components/kit';
+import { PaymentProblemLink } from '../components/HelpWithTask';
 import { MoneyBars, type MoneyBar } from '../components/MoneyBars';
 import { DataTable } from '../components/DataTable';
 import { countMyReferrals, feesSince, platformFees } from '../data/extras';
@@ -328,6 +329,7 @@ function WalletBody({ insights = false }: { insights?: boolean } = {}) {
   // The "held" figure at the top is the sum of the held rows listed below it,
   // so the two can never disagree. Until the list loads, the server total.
   const heldMinor = ledgerLoading ? shown.escrow : held.reduce((n, l) => n + l.amountMinor, 0);
+  const titleHeld = walletHeldMinor(worker, heldMinor, shown.earningEscrow);
 
   const available = shown.balance + shown.credits;
   // W3-3: earned money that is still clearing is said in words, with the day it joins Available.
@@ -1030,8 +1032,8 @@ function WalletBody({ insights = false }: { insights?: boolean } = {}) {
         title={insights ? 'Spending insights' : 'Wallet'}
         reason="money"
         icon="wallet"
-        heading="Your wallet needs an account"
-        body="Money you add, pay and earn shows up here once your account is made."
+        heading="Your money needs an account"
+        body="Money you pay and earn shows up here once your account is made."
       />
     );
   }
@@ -1042,7 +1044,7 @@ function WalletBody({ insights = false }: { insights?: boolean } = {}) {
       {insights || desktop ? null : (
         <TabTitle
           title="Wallet"
-          live={walletLine({ loaded, held: formatINR(heldMinor + shown.earningEscrow), heldMinor: heldMinor + shown.earningEscrow, available: formatINR(available) })}
+          live={walletLine({ loaded, held: formatINR(titleHeld), heldMinor: titleHeld, available: formatINR(available) })}
           action={
             <Pressable
               onPress={() => go('pricing')}
@@ -1070,6 +1072,7 @@ function WalletBody({ insights = false }: { insights?: boolean } = {}) {
             {referral}
           </>
         )}
+        {insights ? null : <PaymentProblemLink />}
       </ScrollView>
 
       <AddFundsSheet

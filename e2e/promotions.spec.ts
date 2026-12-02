@@ -29,25 +29,46 @@ function fakePage(offset: number, limit: number) {
   return { items, hasMore: offset + limit < TOTAL };
 }
 
+type Call = { op?: string; args?: { offset?: number; limit?: number; taskId?: string; calls?: Call[] } };
+
+/** The made-up card a read of one task is asking about, if it is one of ours. */
+const askedCard = (c: Call) => (c.op === "getTask" ? fakePage(0, TOTAL).items.find((i) => i.id === c.args?.taskId) : undefined);
+
 async function mockPromotable(page: Page, calls: { offset: number; limit: number }[], empty = false) {
   await page.route("**/functions/v1/api**", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
-    const body = JSON.parse(route.request().postData() || "{}") as { op?: string; args?: { offset?: number; limit?: number } };
+    const body = JSON.parse(route.request().postData() || "{}") as Call;
+    const reply = (data: unknown) =>
+      route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ ok: true, data }) });
+    // The budget step reads the picked task back. The cards exist only here, so that read is answered too,
+    // whether it travels alone or in a batch with others (which still go to the server).
+    if (askedCard(body)) return reply(askedCard(body));
+    const batch = body.op === "batch" ? (body.args?.calls ?? []) : [];
+    if (batch.some(askedCard)) {
+      const response = await route.fetch();
+      const json = (await response.json()) as { data: unknown[] };
+      batch.forEach((c, i) => {
+        if (askedCard(c)) json.data[i] = { ok: true, data: askedCard(c) };
+      });
+      return route.fulfill({ response, json });
+    }
     if (body.op !== "promotableTasksPage") return route.fallback();
     const offset = body.args?.offset ?? 0;
     const limit = body.args?.limit ?? 10;
     calls.push({ offset, limit });
-    const data = empty ? { items: [], hasMore: false } : fakePage(offset, limit);
-    await route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ ok: true, data }) });
+    await reply(empty ? { items: [], hasMore: false } : fakePage(offset, limit));
   });
 }
 
 async function openPromotions(page: Page) {
+  // Promoting a task is the Hire side. Asha's account can also earn, and the app opens on Earn then.
+  await page.addInitScript(() => localStorage.setItem("taskdrop.mode", "poster"));
   await page.goto("/");
   await expectSignedIn(page);
-  await page.getByRole("button", { name: "Profile" }).first().click();
+  // The side menu's items are links on a computer (desktop tidy, 28 Nov 2026).
+  await page.getByRole("link", { name: "Profile", exact: true }).first().click();
   await expect(page.getByRole("button", { name: "Promote a request" })).toHaveCount(0);
-  await page.getByRole("button", { name: /^Promotions/ }).first().click();
+  await page.getByRole("button", { name: "Promotions", exact: true }).first().click();
   await expect(page.getByText("PROMOTE A TASK")).toBeVisible();
 }
 

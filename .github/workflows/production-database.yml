@@ -24,7 +24,10 @@ name: Production database and functions
 #   PROD_<NAME> for each function secret: INNGEST_EVENT_KEY, INNGEST_SIGNING_KEY,
 #     INNGEST_PUSH_RECEIPT_WAIT, IMAGEKIT_PUBLIC_KEY, IMAGEKIT_PRIVATE_KEY, IMAGEKIT_URL_ENDPOINT, IMAGEKIT_ENV,
 #     SENTRY_DSN, SENTRY_ENVIRONMENT, EXPO_BUILDS_TOKEN, GOOGLE_MAPS_API_KEY, FIREBASE_PROJECT_NUMBER, ALLOWED_ORIGINS,
-#     MSG91_AUTHKEY, MSG91_TEMPLATE_ID. A name not set is skipped and listed, never blanked in Supabase.
+#     AI_HELPER_API_KEY, AI_HELPER_BASE_URL, AI_HELPER_MODEL (the free AI helper; not set = the helper is off),
+#     MSG91_AUTHKEY, MSG91_TEMPLATE_ID,
+#     WHATSAPP_APP_SECRET, WHATSAPP_TOKEN, WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_NUMBER, WHATSAPP_VERIFY_TOKEN (WhatsApp
+#     sign-in, plan S.6; not set = it stays off). A name not set is skipped and listed, never blanked in Supabase.
 # Variables of the same environment (not secret, both optional):
 #   PROD_SUPABASE_POOLER_HOST     only if the dashboard's Session pooler host is not aws-0-ap-south-1.pooler.supabase.com
 #   PROD_DASHBOARD_DONE           "yes" once the owner has done the Supabase dashboard steps in task 5.9 (sign-up guard
@@ -65,6 +68,12 @@ on:
         required: false
       PROD_GOOGLE_MAPS_API_KEY:
         required: false
+      PROD_AI_HELPER_API_KEY:
+        required: false
+      PROD_AI_HELPER_BASE_URL:
+        required: false
+      PROD_AI_HELPER_MODEL:
+        required: false
       PROD_FIREBASE_PROJECT_NUMBER:
         required: false
       PROD_ALLOWED_ORIGINS:
@@ -72,6 +81,16 @@ on:
       PROD_MSG91_AUTHKEY:
         required: false
       PROD_MSG91_TEMPLATE_ID:
+        required: false
+      PROD_WHATSAPP_APP_SECRET:
+        required: false
+      PROD_WHATSAPP_TOKEN:
+        required: false
+      PROD_WHATSAPP_PHONE_NUMBER_ID:
+        required: false
+      PROD_WHATSAPP_NUMBER:
+        required: false
+      PROD_WHATSAPP_VERIFY_TOKEN:
         required: false
 
 permissions:
@@ -169,10 +188,18 @@ jobs:
           PROD_SENTRY_ENVIRONMENT: ${{ secrets.PROD_SENTRY_ENVIRONMENT }}
           PROD_EXPO_BUILDS_TOKEN: ${{ secrets.PROD_EXPO_BUILDS_TOKEN }}
           PROD_GOOGLE_MAPS_API_KEY: ${{ secrets.PROD_GOOGLE_MAPS_API_KEY }}
+          PROD_AI_HELPER_API_KEY: ${{ secrets.PROD_AI_HELPER_API_KEY }}
+          PROD_AI_HELPER_BASE_URL: ${{ secrets.PROD_AI_HELPER_BASE_URL }}
+          PROD_AI_HELPER_MODEL: ${{ secrets.PROD_AI_HELPER_MODEL }}
           PROD_FIREBASE_PROJECT_NUMBER: ${{ secrets.PROD_FIREBASE_PROJECT_NUMBER }}
           PROD_ALLOWED_ORIGINS: ${{ secrets.PROD_ALLOWED_ORIGINS }}
           PROD_MSG91_AUTHKEY: ${{ secrets.PROD_MSG91_AUTHKEY }}
           PROD_MSG91_TEMPLATE_ID: ${{ secrets.PROD_MSG91_TEMPLATE_ID }}
+          PROD_WHATSAPP_APP_SECRET: ${{ secrets.PROD_WHATSAPP_APP_SECRET }}
+          PROD_WHATSAPP_TOKEN: ${{ secrets.PROD_WHATSAPP_TOKEN }}
+          PROD_WHATSAPP_PHONE_NUMBER_ID: ${{ secrets.PROD_WHATSAPP_PHONE_NUMBER_ID }}
+          PROD_WHATSAPP_NUMBER: ${{ secrets.PROD_WHATSAPP_NUMBER }}
+          PROD_WHATSAPP_VERIFY_TOKEN: ${{ secrets.PROD_WHATSAPP_VERIFY_TOKEN }}
         run: node scripts/set-function-secrets.mjs --production --from-env
 
       - name: 5. Inngest sync (warning only)

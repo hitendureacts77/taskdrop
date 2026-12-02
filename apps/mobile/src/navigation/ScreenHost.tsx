@@ -8,6 +8,8 @@ import { titleForScreen } from './webAddress';
 import { useMode } from '../providers/ModeProvider';
 import { BottomTabBar } from '../components/BottomTabBar';
 import { SideNav } from '../components/SideNav';
+import { MAIN_ID, SkipToContent, useFocusMainOnChange } from '../components/SkipToContent';
+import { useReducedMotion } from '../lib/motion';
 import { DesktopAuthFrame } from '../components/DesktopAuthFrame';
 import { TABLET_CONTENT, useLayout, type ColumnClass } from '../lib/layout';
 import { DesktopPageFrame, DesktopPageScope } from './DesktopPage';
@@ -33,9 +35,9 @@ export const KEEP_ALIVE: ScreenName[] = ['home', 'explore', 'myTasks', 'wallet',
 // Feeds and lists: as wide as the window allows, up to FEED_MAX. workerSetup is here for its FormPage card (720) + aside (320).
 const WIDE: ScreenName[] = ['home', 'explore', 'myTasks', 'orders', 'saved', 'wallet', 'spending', 'inbox', 'taskManage', 'help', 'notifications', 'workerSetup'];
 // Forms on FormPage (card 720 + aside 320): the same wide column. Kept apart from WIDE so each form package lists its own.
-const WIDE_FORMS: ScreenName[] = ['listing', 'confirm', 'escrow', 'aiPost', 'postDetails', 'create'];
+const WIDE_FORMS: ScreenName[] = ['listing', 'confirm', 'escrow', 'invites', 'aiPost', 'postDetails', 'create'];
 // One list or one page of text: up to READ_MAX.
-const READ: ScreenName[] = ['search', 'chat', 'copyright', 'terms', 'privacy', 'support', 'ideas', 'ideaDetail'];
+const READ: ScreenName[] = ['search', 'chat', 'copyright', 'terms', 'privacy', 'support', 'ideas', 'ideaDetail', 'helpArticle'];
 // Screens that fill everything beside the menu: a full map has no reading column.
 const FULL: ScreenName[] = ['nearMap', 'explore'];
 // Two-pane pages (components/TwoPane.tsx): the feed width when both panes fit,
@@ -93,6 +95,8 @@ export function ScreenHost() {
   useEffect(() => {
     if (typeof document !== 'undefined') document.title = titleForScreen(screen, mode);
   }, [screen, mode]);
+  useFocusMainOnChange(screen);
+  const still = useReducedMotion();
   // The address bar, browser history and links that open a screen (/task/<id>, ?task=, /terms) are
   // NavProvider's (providers/NavProvider.tsx, navigation/webHistory.ts).
 
@@ -105,7 +109,7 @@ export function ScreenHost() {
             <View key={name} style={{ flex: 1, display: name === screen ? 'flex' : 'none' }}>
               {/* Desktop: only the tab in front may put its title in the page header. */}
               <DesktopPageScope active={name === screen}>
-                <ScreenScope params={k.params} focus={k.focus}>
+                <ScreenScope params={k.params} focus={k.focus} active={name === screen}>
                   <Tab />
                 </ScreenScope>
               </DesktopPageScope>
@@ -115,7 +119,7 @@ export function ScreenHost() {
         {KEEP_ALIVE.includes(screen) ? null : (
           // A screen opened on top eases in rather than snapping into place
           // (SYS-Motion "screen push": a short rise plus a fade).
-          <FadeIn key={screen} duration={320} translateY={14} style={{ flex: 1 }}>
+          <FadeIn key={screen} duration={still ? 0 : 320} translateY={still ? 0 : 14} style={{ flex: 1 }}>
             <DesktopPageScope active>{Comp ? <Comp /> : <Placeholder name={screen} />}</DesktopPageScope>
           </FadeIn>
         )}
@@ -155,8 +159,9 @@ export function ScreenHost() {
     const full = cls === 'full';
     return (
       <View style={{ flex: 1, flexDirection: 'row', backgroundColor: t.colors.bg }}>
+        <SkipToContent />
         <SideNav />
-        <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: full ? 0 : gutter }}>
+        <View nativeID={MAIN_ID} role="main" tabIndex={-1} style={{ flex: 1, alignItems: 'center', paddingHorizontal: full ? 0 : gutter }}>
           <View style={{ flex: 1, width: '100%', maxWidth: full ? undefined : contentWidth(cls) }}>
             <DesktopPageFrame screen={screen} header={!full}>
               {content}
@@ -175,8 +180,9 @@ export function ScreenHost() {
   const phoneBars = !rail;
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: t.colors.bg }}>
+      {rail ? <SkipToContent /> : null}
       {rail ? <SideNav rail /> : null}
-      <View style={{ flex: 1, alignItems: 'center' }}>
+      <View nativeID={MAIN_ID} role="main" tabIndex={-1} style={{ flex: 1, alignItems: 'center' }}>
         <View style={{ flex: 1, width: '100%', maxWidth: rail && !FULL.includes(screen) ? TABLET_CONTENT : undefined }}>
           {content}
           {phoneBars && screen === 'home' && !keyboardOpen && <CreateFab />}

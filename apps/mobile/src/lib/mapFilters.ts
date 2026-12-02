@@ -62,7 +62,8 @@ export const PRICE_PRESETS: { min: number; max: number }[] = [
   { min: 5000, max: 0 },
 ];
 /** Where one one-tap range ends and the next begins (₹300, ₹1,000, ₹5,000). */
-const RANGE_EDGES = new Set(PRICE_PRESETS.filter((p) => p.min > 0).map((p) => p.min));
+const isPresetRange = (f: { minPay: number; maxPay: number }) =>
+  PRICE_PRESETS.some((p) => p.max > 0 && p.min === f.minPay && p.max === f.maxPay);
 
 export const WORK_LABELS: Record<WorkType, string> = { all: 'All', local: 'Nearby', remote: 'Remote' };
 export const SORT_LABELS: Record<JobSort, string> = { pay: 'Best pay', near: 'Nearest', new: 'Newest' };
@@ -141,7 +142,8 @@ export function matchesJob(j: FilterableJob, f: MapFilters, now: number = Date.n
   if (f.maxPay > 0 && rupees > f.maxPay) return false;
   // A price on the edge of two one-tap ranges belongs to the upper one, so each job sits in exactly one
   // range and the ranges add up to "Any price" (B179: a ₹300 job was in "Under ₹300" and "₹300–₹1,000").
-  if (f.maxPay > 0 && rupees === f.maxPay && RANGE_EDGES.has(f.maxPay)) return false;
+  // Only for the one-tap ranges themselves: a typed custom max is inclusive.
+  if (f.maxPay > 0 && rupees === f.maxPay && isPresetRange(f)) return false;
   if (f.auto !== f.offers) {
     const auto = j.assignment_mode === 'auto';
     if (f.auto ? !auto : auto) return false;
@@ -149,7 +151,7 @@ export function matchesJob(j: FilterableJob, f: MapFilters, now: number = Date.n
   if (f.dueSoon) {
     const due = j.due_at ? Date.parse(j.due_at) : NaN;
     // A date already gone by is not "due soon" (the task stays open after it, plan 1.19 J).
-    if (j.flag !== 'urgent' && !(Number.isFinite(due) && due > now && due <= now + DUE_SOON_MS)) return false;
+    if (j.flag !== 'urgent' && j.flag !== 'emergency' && !(Number.isFinite(due) && due > now && due <= now + DUE_SOON_MS)) return false;
   }
   return true;
 }
