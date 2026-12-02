@@ -53,8 +53,8 @@ const no = (reason: NoReason, left?: number) => json(left === undefined ? { ai: 
 
 /** The provider has 4.5 seconds for search words; the app waits 5 and then carries on with its own rules. */
 const PROVIDER_TIMEOUT_MS = 4500;
-/** A post is longer and the person waits on purpose (Enhance button): 9 seconds; the app waits 12. */
-const POST_PROVIDER_TIMEOUT_MS = 9000;
+/** A post is longer and the person waits on purpose (Enhance button): 6.5 seconds; the app waits 8 (owner, 2 Dec: fail fast). */
+const POST_PROVIDER_TIMEOUT_MS = 6500;
 /** Not worth starting another model with less time than this left. */
 const MIN_ATTEMPT_MS = 700;
 
