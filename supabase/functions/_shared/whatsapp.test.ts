@@ -8,6 +8,13 @@ import test from "node:test";
 import { createHmac } from "node:crypto";
 import {
   REF_ALPHABET,
+  WA_NO_TITLE,
+  WA_YES_TITLE,
+  buttonId,
+  buttonReplies,
+  confirmText,
+  deviceLabel,
+  parseButtonId,
   checkSignature,
   cleanRef,
   cleanSecret,
@@ -123,4 +130,59 @@ test("textMessages reads text messages out of a Cloud API delivery and skips the
   ]);
   assert.deepEqual(textMessages(null), []);
   assert.deepEqual(textMessages({ entry: "nope" }), []);
+});
+
+test("buttonReplies reads Yes/No taps and skips everything else", () => {
+  const payload = {
+    entry: [{
+      changes: [{
+        value: {
+          messages: [
+            { id: "wamid.9", from: "919876543210", type: "interactive", interactive: { type: "button_reply", button_reply: { id: "yes:7K3QX9MA", title: "Yes" } } },
+            { id: "wamid.8", from: "919876543210", type: "interactive", interactive: { type: "list_reply", list_reply: { id: "x" } } },
+            { id: "wamid.7", from: "919876543210", type: "text", text: { body: "yes:7K3QX9MA" } },
+          ],
+        },
+      }],
+    }],
+  };
+  assert.deepEqual(buttonReplies(payload), [{ id: "wamid.9", from: "919876543210", buttonId: "yes:7K3QX9MA" }]);
+  assert.deepEqual(buttonReplies(null), []);
+});
+
+test("button ids carry the answer and the ref, and only ours parse", () => {
+  assert.equal(buttonId("yes", "7K3QX9MA"), "yes:7K3QX9MA");
+  assert.deepEqual(parseButtonId("yes:7K3QX9MA"), { answer: "yes", ref: "7K3QX9MA" });
+  assert.deepEqual(parseButtonId("no:7k3qx9ma"), { answer: "no", ref: "7K3QX9MA" });
+  assert.equal(parseButtonId("maybe:7K3QX9MA"), null);
+  assert.equal(parseButtonId("yes:7K3QX9M0"), null, "0 is not a ref letter");
+  assert.equal(parseButtonId("yes:7K3QX9MA:extra"), null);
+  assert.equal(parseButtonId(undefined), null);
+  // Cloud API limit: a button title is at most 20 characters.
+  assert.ok(WA_YES_TITLE.length <= 20 && WA_NO_TITLE.length <= 20);
+});
+
+test("the confirmation names the device and the time in India, and warns about the scam", () => {
+  const text = confirmText("Chrome on Windows", new Date("2026-12-02T09:35:00Z"));
+  assert.match(text, /Chrome on Windows/);
+  assert.match(text, /3:05\s?pm/i);
+  assert.match(text, /never ask you to send a code or tap Yes for someone else/);
+  assert.match(confirmText("", new Date()), /a new device/);
+  assert.ok(text.length <= 1024, "Cloud API body limit");
+});
+
+test("deviceLabel gives a short plain name from a User-Agent", () => {
+  const win = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
+  assert.equal(deviceLabel(win), "Chrome on Windows");
+  assert.equal(deviceLabel(win + " Edg/142.0.0.0"), "Edge on Windows");
+  assert.equal(
+    deviceLabel("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"),
+    "Safari on iPhone",
+  );
+  assert.equal(deviceLabel("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/142.0 Mobile Safari/537.36"), "Chrome on Android");
+  assert.equal(deviceLabel("okhttp/4.12.0"), "the TaskDrop app on Android");
+  assert.equal(deviceLabel("TaskDrop/1 CFNetwork/1568 Darwin/24.0.0"), "the TaskDrop app on iPhone");
+  assert.equal(deviceLabel(""), "a new device");
+  assert.equal(deviceLabel(null), "a new device");
+  assert.ok(deviceLabel("x".repeat(5000)).length <= 60);
 });

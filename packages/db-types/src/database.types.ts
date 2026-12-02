@@ -2550,7 +2550,9 @@ export type Database = {
       }
       whatsapp_signins: {
         Row: {
+          confirm_message_id: string | null
           created_at: string
+          device: string | null
           expires_at: string
           id: string
           ip: string | null
@@ -2562,7 +2564,9 @@ export type Database = {
           wa_message_id: string | null
         }
         Insert: {
+          confirm_message_id?: string | null
           created_at?: string
+          device?: string | null
           expires_at: string
           id?: string
           ip?: string | null
@@ -2574,7 +2578,9 @@ export type Database = {
           wa_message_id?: string | null
         }
         Update: {
+          confirm_message_id?: string | null
           created_at?: string
+          device?: string | null
           expires_at?: string
           id?: string
           ip?: string | null

@@ -516,7 +516,7 @@ export function AccessScreen() {
       : stage === 'whatsapp'
       ? {
           title: 'Send the message\nin WhatsApp.',
-          sub: 'WhatsApp should open with the message already typed. Tap send, then come back here.',
+          sub: 'WhatsApp should open with the message already typed. Tap send, then tap "Yes, it\'s me" in TaskDrop\'s reply and come back here.',
         }
       : stage === 'birth'
       ? {

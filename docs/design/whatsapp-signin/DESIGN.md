@@ -92,9 +92,20 @@ prune that clears `auth_codes`, or a new `private.cron_jobs` entry following the
   take the session.
 - A forged webhook is refused by the signature check; a guessed ref (40 bits, 10-minute life, 10 starts per IP hour)
   can only sign the guesser's own WhatsApp number into someone else's waiting screen, which gives them nothing.
-- Known risk, same as SMS codes: a scammer can talk someone into sending "Sign me in to TaskDrop: TD-…" for them. The
-  "signed in" reply ends with "Didn't try to sign in? Don't send TaskDrop codes for anyone else." so a tricked person
-  learns at once; the security review checks this line again before launch.
+- **"Is this you?" step (migration 283, security pass 2 Dec).** The first message no longer signs anyone in. The
+  webhook moves the row to `confirming` and replies to the sender with the device that started ("Chrome on Windows",
+  from its User-Agent: a hint, never a check), the start time in India, a warning that TaskDrop never asks anyone to
+  send a code or tap Yes for someone else, and two buttons: **Yes, it's me** (row -> `verified`, then wa_status signs
+  the waiting screen in as before) and **No, block it** (row -> `refused`, security event, "Blocked. Nobody was
+  signed in."). Only the number that sent the code can answer, within the 10 minutes. This is the answer to the
+  "send this code for me" scam (someone starts on their own phone and talks the owner of a number into sending their
+  code). The buttons are free: they answer a message the person just sent.
+- **One code, two numbers.** If a second, different number sends a code that is `confirming` or `verified`, the row
+  becomes `refused` and nobody is signed in (someone read the code off another person's screen and sent it first).
+  If the code was already `used`, the second sender is told to sign out if TaskDrop shows an account that isn't
+  theirs. Both raise a security event.
+- `refused` answers wa_status like an expired sign-in; `confirming` answers "waiting", so apps already out need no
+  update (the new waiting-screen line "tap Yes, it's me" ships with the next app update).
 - Admin accounts never get a session this way (same guard as SMS).
 - `dev_otp_for_all` and `TEST_PHONES` do not apply here.
 
