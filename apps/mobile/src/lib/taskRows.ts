@@ -132,15 +132,21 @@ export function workerBidRow(bid: Bid & { tasks: Task | null }): ViewRow {
   // Once the poster has locked a worker -- this one or another -- the offer can
   // no longer be changed, so it leaves the Offers tab instead of inviting an edit.
   if (bid.is_locked || (bid.tasks && bid.tasks.status !== 'OPEN')) {
+    // A request the customer cancelled before picking anyone is not "chose another worker" (sweep 2 Dec).
+    const cancelled = !bid.is_locked && bid.tasks?.status === 'CANCELLED';
     return {
       taskId: bid.task_id,
       bucket: 3,
-      state: bid.is_locked ? 'OFFER ACCEPTED' : 'NOT SELECTED',
+      state: bid.is_locked ? 'OFFER ACCEPTED' : cancelled ? 'CLOSED' : 'NOT SELECTED',
       tone: 'neutral',
       title: bid.tasks?.title ?? 'Task',
       priceLabel: formatINR(bid.price_minor),
       priceMinor: bid.price_minor,
-      meta: bid.is_locked ? 'The customer accepted this offer' : 'The customer chose another worker',
+      meta: bid.is_locked
+        ? 'The customer accepted this offer'
+        : cancelled
+          ? 'The customer closed this request'
+          : 'The customer chose another worker',
       act: null,
     };
   }
@@ -171,11 +177,24 @@ export function workerAssignmentRow(a: Assignment & { tasks: Task | null }): Vie
       (a.status === 'assigned' || a.status === 'started') &&
       (task?.status === 'LOCKED' || task?.status === 'TASK_STARTED' || task?.status === 'OVERDUE'),
   };
-  if (a.status === 'refunded')
+  // A cancelled job sets the hire to 'refunded' too (cancel_task), so the task's own status is read first:
+  // "Another worker started first" was shown for a job the customer cancelled (sweep 2 Dec).
+  if (task?.status === 'CANCELLED')
+    return { ...base, bucket: 3, state: 'CANCELLED', tone: 'neutral', meta: 'This job was cancelled. Any pay for your time shows in Wallet.', act: null };
+  if (a.status === 'refunded') {
+    // Taken off a job that went back to offers (the worker stepped back, or the customer dropped an unpaid hire).
+    if (task?.status === 'OPEN')
+      return { ...base, bucket: 3, state: 'NO LONGER HIRED', tone: 'neutral', meta: 'This job went back to offers', act: null };
     return { ...base, bucket: 3, state: 'NOT SELECTED', tone: 'neutral', meta: 'Another worker started first', act: null };
+  }
   if (a.status === 'released' || task?.status === 'COMPLETED' || task?.status === 'AUTO_COMPLETED')
     return { ...base, bucket: 3, state: 'DONE · PAID', tone: 'accent', meta: 'Earnings on the way', act: 'active' };
-  if (task?.status === 'WORK_DONE' || task?.status === 'REVISION_REQUESTED')
+  // A dispute keeps the hire 'started'; it read "ACTIVE · TIMER RUNNING" before.
+  if (task?.status === 'DISPUTED')
+    return { ...base, bucket: 1, state: 'IN REVIEW · TASKDROP TEAM', tone: 'signal', meta: 'A problem was reported. Our team is looking at it.', act: 'active' };
+  if (task?.status === 'REVISION_REQUESTED')
+    return { ...base, bucket: 1, state: 'WORK DONE · WAITING FOR CUSTOMER', tone: 'gold', meta: 'The customer asked for changes. Fix it and send it again.', act: 'active' };
+  if (task?.status === 'WORK_DONE')
     return { ...base, bucket: 1, state: 'WORK DONE · WAITING FOR CUSTOMER', tone: 'gold', meta: 'Customer confirms next', act: 'active' };
   if (task?.status === 'TASK_STARTED' || task?.status === 'OVERDUE' || a.status === 'started')
     return { ...base, bucket: 1, state: 'ACTIVE · TIMER RUNNING', tone: 'gold', meta: 'Task started · timer running', act: 'active' };
