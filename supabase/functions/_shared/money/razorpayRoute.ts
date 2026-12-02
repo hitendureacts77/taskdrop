@@ -13,6 +13,11 @@ import { callJson, esc, hmacHex, num, payeeHint, refusalNote, safeEqual, sha256H
  *   release      PATCH /v1/transfers/:id {on_hold:false}
  *   refund       POST /v1/payments/:id/refund (reverse_all for a full refund; a split first reverses
  *                the refunded part of the transfer, POST /v1/transfers/:id/reversals)
+ *   invites      (292) POST /v1/orders with payment.capture = "manual" and capture_options.manual_expiry_period
+ *                (Razorpay gives an uncollected payment back by itself after that), then on accept:
+ *                POST /v1/payments/:id/capture, POST /v1/payments/:id/transfers [{account, amount, on_hold:true}],
+ *                and a partial refund of what a cheaper winner leaves over (capture options NOT CONFIRMED on
+ *                our account; read from razorpay.com/docs on 2 Dec 2026)
  *   webhooks     X-Razorpay-Signature = hex HMAC-SHA256(raw body), x-razorpay-event-id to dedupe
  *
  * Razorpay documents no idempotency header for refunds or reversals (NOT CONFIRMED), so each one carries
@@ -116,7 +121,7 @@ export function razorpayRouteProvider(cfg: RazorpayConfig, f: Fetch = fetch): Mo
         currency: "INR",
         name: "TaskDrop",
         description: ctx.title.slice(0, 60),
-        "notes[hold_order]": ctx.orderId,
+        [`notes[${ctx.tag ?? "hold_order"}]`]: ctx.orderId,
         ...(ctx.returnUrl ? { callback_url: ctx.returnUrl, cancel_url: ctx.returnUrl } : {}),
       };
       const inputs = Object.entries(fields)
@@ -127,6 +132,80 @@ export function razorpayRouteProvider(cfg: RazorpayConfig, f: Fetch = fetch): Mo
           `<p>Opening Razorpay…</p><form id="f" method="POST" action="${BASE}/v1/checkout/embedded">${inputs}` +
           `<button type="submit">Continue to pay</button></form><script>document.getElementById("f").submit()</script></body></html>`,
       };
+    },
+
+    async startFunding(input) {
+      const a = await send("POST", "/v1/orders", {
+        amount: input.amountMinor,
+        currency: "INR",
+        receipt: input.fundId.slice(0, 40),
+        notes: { fund_id: input.fundId, task_id: input.taskId },
+        payment: {
+          capture: "manual",
+          capture_options: { manual_expiry_period: Math.max(12, Math.round(input.acceptMinutes)), refund_speed: "normal" },
+        },
+      });
+      if (a.status >= 400) throw new Error(refusalNote(a));
+      const id = str(a.body.id);
+      if (!id) throw new Error("Razorpay did not return an order id");
+      return { orderId: id, ref: "rzp_hosted" };
+    },
+
+    async readAuthorization(orderId) {
+      const o = await get(`/v1/orders/${encodeURIComponent(orderId)}/payments`);
+      if (o.status >= 400) throw new Error(refusalNote(o));
+      const p = items(o.body).find((x) => x.status === "authorized" || x.status === "captured");
+      if (!p) return { authorized: false };
+      return { authorized: true, paymentId: str(p.id), amountMinor: num(p.amount) };
+    },
+
+    async captureToHold(c) {
+      if (!c.paymentId) return { ok: false, note: "No payment to collect" };
+      if (!c.payeeAccountId) return { ok: false, note: "The worker has no linked account" };
+      const pay = encodeURIComponent(c.paymentId);
+
+      // 1. Collect it, unless an earlier try already did.
+      const p = await get(`/v1/payments/${pay}`);
+      if (p.status >= 400) return { ok: false, note: refusalNote(p) };
+      if (p.body.status === "authorized") {
+        const cap = await send("POST", `/v1/payments/${pay}/capture`, { amount: c.amountMinor, currency: "INR" });
+        if (cap.status >= 400 && cap.body.status !== "captured") return { ok: false, note: refusalNote(cap) };
+      } else if (p.body.status !== "captured") {
+        return { ok: false, note: `The payment is ${str(p.body.status) ?? "not collectable"}` };
+      }
+
+      // 2. The worker's share, held on their linked account. Our key in notes makes a retry the same transfer.
+      const earlier = await get(`/v1/payments/${pay}/transfers`);
+      let transfer = str(items(earlier.body).find((t) => keyOf(t) === c.key)?.id);
+      if (!transfer) {
+        const t = await send("POST", `/v1/payments/${pay}/transfers`, {
+          transfers: [{
+            account: c.payeeAccountId, amount: c.workerShareMinor, currency: "INR", on_hold: true,
+            notes: { key: c.key, fund_id: c.fundId, hold_id: c.holdId },
+          }],
+        });
+        // From here the money is collected: a refusal means it must all go back to the poster.
+        if (t.status >= 400) return { ok: false, note: refusalNote(t), collected: true };
+        transfer = str(items(t.body)[0]?.id) ?? str(t.body.id);
+        if (!transfer) return { ok: false, note: "Razorpay did not return a transfer id", collected: true };
+      }
+
+      // 3. What a cheaper winner leaves over goes straight back to the poster.
+      const extra = c.amountMinor - c.chargedMinor;
+      let note: string | null = null;
+      let extraRefunded = true;
+      if (extra > 0) {
+        const key = `${c.key}:extra`;
+        const refunds = await get(`/v1/payments/${pay}/refunds`);
+        if (!items(refunds.body).some((r) => keyOf(r) === key)) {
+          const r = await send("POST", `/v1/payments/${pay}/refund`, { amount: extra, speed: "normal", receipt: key.slice(0, 40), notes: { key } });
+          if (r.status >= 400) {
+            note = `Held, but the extra ${extra} was not refunded: ${refusalNote(r)}`;
+            extraRefunded = false;
+          }
+        }
+      }
+      return { ok: true, ref: transfer, note, extraRefunded };
     },
 
     async readPayment(orderId) {
@@ -202,7 +281,9 @@ export function razorpayRouteProvider(cfg: RazorpayConfig, f: Fetch = fetch): Mo
         const page = items(a.body);
         for (const p of page) {
           if (p.status !== "captured" && p.status !== "refunded") continue;
-          if (!str((p.notes as Record<string, unknown> | undefined)?.hold_order)) continue;
+          const notes = p.notes as Record<string, unknown> | undefined;
+          // An invite round counts only once collected: an authorisation Razorpay gave back was never ours.
+          if (!str(notes?.hold_order) && !(str(notes?.fund_order) && p.captured === true)) continue;
           total += num(p.amount) ?? 0;
           rows += 1;
         }
@@ -223,6 +304,9 @@ export function razorpayRouteProvider(cfg: RazorpayConfig, f: Fetch = fetch): Mo
       const id = headers.get("x-razorpay-event-id") ?? `sha:${(await sha256Hex(raw)).slice(0, 40)}`;
       const payment = e.payload?.payment?.entity ?? {};
       const kind = e.event ?? "";
+      if (kind === "payment.authorized") {
+        return { id, raw: kind, kind: "payment.authorized", orderId: str(payment.order_id), paymentId: str(payment.id), amountMinor: num(payment.amount) };
+      }
       if (kind === "payment.captured" || kind === "order.paid") {
         return {
           id, raw: kind, kind: "payment.paid",

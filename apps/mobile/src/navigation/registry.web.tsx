@@ -26,6 +26,7 @@ const CompareScreen = lazyScreen(() => import('../screens/CompareScreen').then((
 const MyQuotesScreen = lazyScreen(() => import('../screens/MyQuotesScreen').then((m) => m.MyQuotesScreen));
 const ConfirmScreen = lazyScreen(() => import('../screens/ConfirmScreen').then((m) => m.ConfirmScreen));
 const EscrowScreen = lazyScreen(() => import('../screens/EscrowScreen').then((m) => m.EscrowScreen));
+const InvitesScreen = lazyScreen(() => import('../screens/InvitesScreen').then((m) => m.InvitesScreen));
 const SwipeScreen = lazyScreen(() => import('../screens/SwipeScreen').then((m) => m.SwipeScreen));
 const ActiveScreen = lazyScreen(() => import('../screens/ActiveScreen').then((m) => m.ActiveScreen));
 const ChatScreen = lazyScreen(() => import('../screens/ChatScreen').then((m) => m.ChatScreen));
@@ -83,6 +84,7 @@ export const REGISTRY: Partial<Record<ScreenName, ComponentType>> = {
   myQuotes: MyQuotesScreen,
   confirm: ConfirmScreen,
   escrow: EscrowScreen,
+  invites: InvitesScreen,
   swipe: SwipeScreen,
   active: ActiveScreen,
   chat: ChatScreen,

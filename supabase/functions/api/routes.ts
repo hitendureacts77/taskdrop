@@ -27,7 +27,8 @@ export const API_GROUPS = {
     "listSavedTaskIds", "listSavedTasks", "setSaved", "homeFeed", "listWithPosters",
   ],
   questions: ["listTaskQuestions", "askTaskQuestion", "answerTaskQuestion"],
-  bids: ["listMyBids", "listBidsForTask", "countBidsByTask", "myBidTaskIds", "getMyBid", "canQuoteOn", "placeBid", "updateBid", "lockBid", "dropUnpaidHire"],
+  bids: ["listMyBids", "listBidsForTask", "countBidsByTask", "myBidTaskIds", "getMyBid", "canQuoteOn", "placeBid", "updateBid", "lockBid", "dropUnpaidHire",
+    "inviteHelpers", "cancelInvite", "acceptInvite", "declineInvite", "getTaskInvites"],
   jobs: ["listMyAssignments", "startTask", "markWorkDone", "submitProof", "getProof", "requestRevision", "confirmRelease"],
   disputes: ["listMyDisputes", "listDisputeReasons", "openDispute"],
   profile: [
@@ -62,6 +63,7 @@ export const API_GROUPS = {
   support: ["listTickets", "getTicket", "openTicket", "replyTicket", "resolveTicket", "reopenTicket", "rateTicket"],
   referrals: ["countMyReferrals", "applyReferralCode"],
   catalog: ["listCatalog", "checkCatalogTerm", "addCatalogTerm"],
+  skills: ["workForYou", "myLearnedSkills", "hideLearnedSkill"],
   media: ["createUpload", "attachMedia", "signMedia", "removeMedia"],
 } as const satisfies Record<string, readonly string[]>;
 

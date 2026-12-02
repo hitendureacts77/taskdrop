@@ -332,7 +332,8 @@ export type Earner = {
 
 export const topEarners = (kind: EarnerKind, limit = 10) => actPublic<Earner[]>('topEarners', { kind, limit });
 
-export type PublicStats = { jobsDone: number; tasksPosted: number; tasksCompletedAsPoster: number };
+/** `verified`: an active payout account, so the payment company checked their bank or UPI (migration 296). */
+export type PublicStats = { jobsDone: number; tasksPosted: number; tasksCompletedAsPoster: number; verified?: boolean };
 export const publicProfileStats = (userId: string) => act<PublicStats>('publicProfileStats', { userId });
 
 /** A worker's area for the Earn Home lists: in-person tasks only within `radiusKm` of it, remote ones from anywhere (B156). */
@@ -341,6 +342,36 @@ export type Reach = { lat: number; lng: number; radiusKm: number };
 /** Open tasks that match this worker's skills, best match first; with `near`, only those in reach of it. */
 export const recommendedTasks = (skills: string[], limit = 10, near?: Reach | null) =>
   act<Task[]>('recommendedTasks', near ? { skills, limit, near } : { skills, limit });
+
+/** A skill learned from finished jobs (migration 293): kept by the server, never typed by the worker. */
+export type LearnedSkill = {
+  category_key: string;
+  category: string;
+  /** The skill tag the category teaches ("Repairs"), or null when none fits. */
+  skill: string | null;
+  jobs_done: number;
+  last_done_at: string;
+  hidden: boolean;
+};
+
+/** Why a post is in "Work for you": a learned skill ("You did 3 Repairs jobs") or a picked one. */
+export type WorkMatch = { kind: 'learned' | 'chosen'; label: string; jobs: number; why: string };
+export type WorkForYouTask = Task & { match: WorkMatch | null; match_why: string | null };
+
+/** Open requests ranked by the worker's picked and learned skills, not yet offered on; with `near`, only in reach. */
+export const workForYou = (limit = 40, near?: Reach | null) =>
+  act<WorkForYouTask[]>('workForYou', near ? { limit, near } : { limit });
+
+/** The caller's learned skills, most jobs first, hidden ones included. */
+export const myLearnedSkills = () => act<LearnedSkill[]>('myLearnedSkills', {});
+
+/** Hide a learned skill that is wrong, or show it again. */
+export const hideLearnedSkill = (categoryKey: string, hidden: boolean) =>
+  act<boolean>('hideLearnedSkill', { categoryKey, hidden });
+
+/** How a learned skill reads in a list: "Repairs ×3". */
+export const learnedSkillLabel = (l: Pick<LearnedSkill, 'skill' | 'category' | 'jobs_done'>) =>
+  `${l.skill?.trim() || l.category.trim()} ×${l.jobs_done}`;
 
 // ----------------------------------------------------------------- inbox ----
 
