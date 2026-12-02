@@ -60,7 +60,9 @@ declare
   v public.task_funds;
 begin
   perform pg_temp.as_operator();
-  select * into v from public.task_funds where task_id = p_task order by created_at desc limit 1;
+  -- Live round first: every row in this one test transaction has the same created_at.
+  select * into v from public.task_funds where task_id = p_task
+   order by (status in ('awaiting_payment', 'authorized', 'capture_asked')) desc, created_at desc limit 1;
   return v;
 end;
 $$;
@@ -72,7 +74,8 @@ declare
 begin
   perform pg_temp.as_operator();
   select i.status into v from public.task_invites i join public.task_funds f on f.id = i.fund_id
-   where i.task_id = p_task and i.worker_id = p_worker order by f.created_at desc limit 1;
+   where i.task_id = p_task and i.worker_id = p_worker
+   order by (f.status in ('awaiting_payment', 'authorized', 'capture_asked')) desc, f.created_at desc limit 1;
   return v;
 end;
 $$;
