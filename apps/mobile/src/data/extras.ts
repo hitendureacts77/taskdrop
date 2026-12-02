@@ -6,7 +6,8 @@ import { subscribeLive } from '../lib/live';
 import { UNREAD_WINDOW, unreadSummary } from '../lib/unread';
 import { forgetEverything, reusePublic, reuseWhileFresh } from '../lib/freshness';
 import type { Tables } from '@taskdrop/db-types';
-import { guestGate, primeProfile, type Task, type Profile } from './api';
+import { guestGate, primeProfile, listMyTasks, listMyAssignments, type Task, type Profile } from './api';
+import { TICKET_CATEGORIES, type SupportMessage, type SupportTicket, type TicketCategory } from '../lib/supportTicket';
 import { isGuestOp } from '../lib/guest';
 import type { Idea, IdeaComment, IdeaKind, IdeaStatus } from '../lib/ideas';
 import type { FeedbackFile } from '../lib/media';
@@ -142,30 +143,55 @@ export async function setSaved(taskId: string, saved: boolean): Promise<void> {
 
 // ---------------------------------------------------------- help & support --
 
-export type Ticket = Tables<'support_tickets'>;
-export type TicketMessage = Tables<'support_messages'>;
-export type TicketCategory = 'payment' | 'task' | 'account' | 'safety' | 'bug' | 'other';
+export type Ticket = SupportTicket;
+export type TicketMessage = SupportMessage;
+export { TICKET_CATEGORIES, type TicketCategory };
 
-export const TICKET_CATEGORIES: { key: TicketCategory; label: string }[] = [
-  { key: 'payment', label: 'Payment or withdrawal' },
-  { key: 'task', label: 'A task or a worker' },
-  { key: 'account', label: 'My account' },
-  { key: 'safety', label: 'Safety concern' },
-  { key: 'bug', label: 'Something is broken' },
-  { key: 'other', label: 'Something else' },
-];
-
-export const listTickets = () => ask<Ticket[]>('listTickets', {}, []);
+export const listTickets = () => ask<SupportTicket[]>('listTickets', {}, []);
 
 export const getTicket = (id: string) =>
-  act<{ ticket: Ticket; messages: TicketMessage[] } | null>('getTicket', { ticketId: id });
+  act<{ ticket: SupportTicket; messages: SupportMessage[] } | null>('getTicket', { ticketId: id });
 
-export const openTicket = (category: TicketCategory, body: string, page?: string) =>
-  act<Ticket>('openTicket', { category, body, page: page ?? null });
+/** Optional extras (Piece S): the task the message is about, and up to 3 photo references. An old server ignores them. */
+export type TicketExtras = { taskId?: string | null; attachments?: string[] };
 
-export const replyTicket = (ticketId: string, body: string) => act<TicketMessage>('replyTicket', { ticketId, body });
+export const openTicket = (category: TicketCategory, body: string, page?: string, extras: TicketExtras = {}) =>
+  act<SupportTicket>('openTicket', {
+    category,
+    body,
+    page: page ?? null,
+    ...(extras.taskId ? { taskId: extras.taskId } : {}),
+    ...(extras.attachments?.length ? { attachments: extras.attachments } : {}),
+  });
 
-export const resolveTicket = (ticketId: string) => act<Ticket>('resolveTicket', { ticketId });
+export const replyTicket = (ticketId: string, body: string, attachments: string[] = []) =>
+  act<SupportMessage>('replyTicket', { ticketId, body, ...(attachments.length ? { attachments } : {}) });
+
+export const resolveTicket = (ticketId: string) => act<SupportTicket>('resolveTicket', { ticketId });
+
+export const reopenTicket = (ticketId: string) => act<SupportTicket>('reopenTicket', { ticketId });
+
+export const rateTicket = (ticketId: string, rating: number, note?: string) =>
+  act<SupportTicket>('rateTicket', { ticketId, rating, ...(note?.trim() ? { note: note.trim().slice(0, 500) } : {}) });
+
+export type SupportTask = { id: string; title: string; role: 'posted' | 'working'; at: string };
+
+/** The person's recent tasks to link a message to: ones they posted, and ones they are working on. Newest first. */
+export async function listSupportTasks(userId: string, limit = 8): Promise<SupportTask[]> {
+  const [posted, working] = await Promise.all([
+    listMyTasks(userId).catch(() => [] as Task[]),
+    listMyAssignments(userId).catch(() => []),
+  ]);
+  const rows: SupportTask[] = [
+    ...posted.map((t) => ({ id: t.id, title: t.title, role: 'posted' as const, at: t.updated_at })),
+    ...working.flatMap((x) => (x.tasks ? [{ id: x.tasks.id, title: x.tasks.title, role: 'working' as const, at: x.tasks.updated_at }] : [])),
+  ];
+  const seen = new Set<string>();
+  return rows
+    .sort((p, q) => Date.parse(q.at) - Date.parse(p.at))
+    .filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)))
+    .slice(0, limit);
+}
 
 // ---------------------------------------------------------------- feedback --
 
