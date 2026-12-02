@@ -19,6 +19,7 @@ import { Icon } from './Icon';
 import { SafetyCardSheet } from './SafetyCardSheet';
 import { markSafetyCardSeen, needsSafetyCard } from '../lib/safetyCard';
 import { tx } from './primitives';
+import { unitLine } from '../lib/priceUnit';
 import { OFFER_COPY, isDuplicateOfferError } from '../lib/offerState';
 import { noteMyOffer } from '../lib/useMyOffers';
 import { wholeDigits, wholeText } from '../lib/rupeeInput';
@@ -276,6 +277,7 @@ export function BidSheet({
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <RNText style={tx('600', 13, t.colors.muted)}>Customer’s budget</RNText>
               <RNText style={tx('800', 14, t.colors.accentDeep)}>{rupees(budget)}</RNText>
+              {unitLine(task) ? <RNText style={tx('600', 12, t.colors.muted, { fontVariant: ['tabular-nums'] })}>{`(${unitLine(task)})`}</RNText> : null}
               {existing ? (
                 <RNText style={tx('600', 12, t.colors.purpleDeep, { marginLeft: 'auto' })}>
                   Sent · {rupees(existing.price_minor / 100)}
