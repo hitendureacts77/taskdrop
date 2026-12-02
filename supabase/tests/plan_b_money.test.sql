@@ -289,10 +289,11 @@ begin
   -- the Wallet (295): the poster sees what is held now and for which task; the worker sees it held, not on its way
   perform pg_temp.become(v_poster);
   v_json := public.my_money_ledger(50);
-  assert (v_json ->> 'held_count')::int = 1 and jsonb_array_length(v_json -> 'held_tasks') = 1
-     and (v_json #>> '{held_tasks,0,amount_minor}')::bigint = v_charged
-     and v_json #>> '{held_tasks,0,task_id}' = v_task::text,
-    format('the poster Wallet should list the one held task, got %s', v_json);
+  -- (the earlier hire-before-payee task in this test is held too, so look this task up by id, not by position)
+  assert (v_json ->> 'held_count')::int = jsonb_array_length(v_json -> 'held_tasks')
+     and (select count(*) from jsonb_array_elements(v_json -> 'held_tasks') e
+           where e ->> 'task_id' = v_task::text and (e ->> 'amount_minor')::bigint = v_charged) = 1,
+    format('the poster Wallet should list this held task once, got %s', v_json);
   perform pg_temp.become(v_worker);
   v_json := public.my_money_ledger(50);
   assert (v_json ->> 'held_for_me_now_minor')::bigint = v_share and (v_json ->> 'held_for_me_count')::int = 1
@@ -323,7 +324,8 @@ begin
     format('an approved release should show on its way, not held, got %s', v_json);
   perform pg_temp.become(v_poster);
   v_json := public.my_money_ledger(50);
-  assert (v_json ->> 'held_count')::int = 0 and jsonb_array_length(v_json -> 'held_tasks') = 0,
+  assert (v_json ->> 'held_count')::int = jsonb_array_length(v_json -> 'held_tasks')
+     and not exists (select 1 from jsonb_array_elements(v_json -> 'held_tasks') e where e ->> 'task_id' = v_task::text),
     format('an approved task is no longer held for the poster, got %s', v_json);
 
   -- the money stop holds the release back
