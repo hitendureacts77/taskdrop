@@ -634,11 +634,16 @@ begin
              provider_payment_id = v_fund.provider_payment_id, paid_at = now(), note = 'collected, transfer refused',
              release_minor = 0, refund_minor = v_fund.amount_minor, refund_key = 'refund:' || id,
              asked_at = now(), settled_at = null, updated_at = now()
-       where id = v_hold.id and status = 'awaiting_payment'
+       -- 'expired' too: the hire was dropped or the task cancelled while the capture ran (as plan_b_mark_paid does).
+       where id = v_hold.id and status in ('awaiting_payment', 'expired')
       returning * into v_hold;
       if found then
         perform private.ledger_add(v_hold, v_hold.poster_id, 'paid', v_fund.amount_minor, 'paid:' || v_hold.id, v_fund.provider_payment_id);
         perform private.emit_event('money.move', jsonb_build_object('hold_id', v_hold.id, 'task_id', v_hold.task_id, 'move', 'refund'));
+      else
+        perform private.notify_staff('money', 'Refund an invite payment by hand',
+          'Razorpay collected an invite payment of ' || private.rupees(v_fund.amount_minor)
+            || ' but refused the held transfer, and the hold could not carry the refund. Refund it in Razorpay.');
       end if;
     else
       update public.task_holds set status = 'expired', note = 'capture refused', settled_at = now(), updated_at = now()

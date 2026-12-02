@@ -413,6 +413,24 @@ begin
   assert (select note from public.task_funds where id = v_fund.id) like 'extra_refund_due:%',
     'the round keeps what is still owed to the poster';
 
+  -- ---- 11. hire dropped while the capture ran, then the transfer was refused: still refunded --------
+  v_task  := pg_temp.post(v_poster, 'invite dropped then refused');
+  v_bid_b := pg_temp.offer(v_task, v_b, 80000);
+  perform pg_temp.become(v_poster);
+  perform public.plan_b_invite(v_task, array[v_bid_b], array[80000]::bigint[]);
+  perform pg_temp.pay_round(v_task);
+  perform pg_temp.become(v_b);
+  perform public.plan_b_accept_invite(v_task);
+  perform pg_temp.as_operator();
+  v_fund := pg_temp.fund_of(v_task);
+  update public.task_holds set status = 'expired', settled_at = now() where id = v_fund.hold_id;
+  perform public.plan_b_claim_capture(v_fund.id);
+  v_res := public.plan_b_record_capture(v_fund.id, false, null, 'transfer refused', true);
+  assert v_res = 'refund', format('collected money is sent back even after the hire ended, got %s', v_res);
+  select * into v_hold from public.task_holds where id = v_fund.hold_id;
+  assert v_hold.status = 'refund_asked' and v_hold.refund_minor = v_fund.amount_minor,
+    format('the expired hold carries the full refund: %s', to_jsonb(v_hold));
+
   raise notice 'plan_b_invites: all checks passed';
 end;
 $$;
