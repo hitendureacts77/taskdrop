@@ -187,6 +187,8 @@ export function phoneFromWa(from: unknown): string | null {
 
 /** One text message out of a webhook delivery. */
 export type WaText = { id: string; from: string; body: string };
+/** One tap on a reply button out of a webhook delivery (type "interactive", button_reply). */
+export type WaButton = { id: string; from: string; buttonId: string };
 
 /** Every text message in a WhatsApp Cloud API webhook body (entry[].changes[].value.messages[], type "text"). */
 export function textMessages(payload: unknown): WaText[] {
