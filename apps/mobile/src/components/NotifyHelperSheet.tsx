@@ -24,7 +24,7 @@ export type NotifyHelper = {
  * hired before, never for a blocked or deleted person, and once per person per task (migration 231).
  *
  * With `all` (My regulars "Notify all about a task", row N, owner 1 Dec 2026) the picked task goes to every
- * regular in one tap (migration 281), each of them once per task.
+ * regular in one tap (migration 294), each of them once per task.
  */
 export function NotifyHelperSheet({
   helper,

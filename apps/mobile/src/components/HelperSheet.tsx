@@ -10,7 +10,8 @@ import { useReducedMotion } from '../lib/motion';
 import { FaceDisc, hireColours } from './MapMarkers';
 import { areaName, farText, firstName, initialsOf, mainSkill, ratingOf } from './mapPins';
 import { workIcon } from './WorkCard';
-import { ASK_FOR_PRICE, servicePriceMinor } from '../lib/serviceWords';
+import { ASK_FOR_PRICE, servicePriceMinor, shortService } from '../lib/serviceWords';
+import { sendTaskParams } from '../lib/serviceFacts';
 import { PresenceLabel } from './PresenceDot';
 import { Icon } from './Icon';
 import { Shimmer, rupees } from './kit';
@@ -162,7 +163,7 @@ export function HelperSheet({ worker: w, onClose }: { worker: NearbyWorker; onCl
                       {time ? ` · ${time}` : ''}
                     </RNText>
                     <Pressy
-                      onPress={() => go('taskDetail', { row: taskToFeedRow({ ...s, poster: null }) })}
+                      onPress={() => go('taskDetail', { row: { ...taskToFeedRow({ ...s, poster: null }), who: name } })}
                       label={`See service: ${s.title}`}
                       style={{ marginTop: 2, height: 36, borderRadius: 11, borderWidth: 1.5, borderColor: t.colors.line, alignItems: 'center', justifyContent: 'center' }}
                     >
@@ -186,10 +187,12 @@ export function HelperSheet({ worker: w, onClose }: { worker: NearbyWorker; onCl
         {/* Only in Hire mode: an Earn-mode helper has no reason to post a task for another helper. */}
         {mode === 'poster' ? (
           <Pressy
-            onPress={() => go('aiPost')}
+            // The helper stays the one to notify ("Also notify ..." at Extras); the box opens empty.
+            onPress={() => go('aiPost', { ...sendTaskParams({ id: w.id, name }, { service: shortService(w.top_service?.title ?? services?.[0]?.title ?? '', ''), category: w.top_service?.category ?? services?.[0]?.category ?? null }) })}
+            label={`Send ${first} a task`}
             style={{ flex: 1, height: 44, borderRadius: 999, backgroundColor: t.colors.btn, alignItems: 'center', justifyContent: 'center' }}
           >
-            <RNText style={tx('800', 14, t.colors.onBtn)}>Post a task</RNText>
+            <RNText style={tx('800', 14, t.colors.onBtn)} numberOfLines={1}>{`Send ${first} a task`}</RNText>
           </Pressy>
         ) : null}
       </View>

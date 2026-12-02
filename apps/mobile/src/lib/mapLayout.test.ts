@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SPREAD_ZOOM, layoutPins, ringSpots, topAmount } from './mapLayout.ts';
+import { SPREAD_ZOOM, drawOrder, layoutPins, ringSpots, topAmount, type MapItem } from './mapLayout.ts';
 import { groupPins } from './mapCluster.ts';
 import { bubbleRect, helperPinRects, overlaps, taskPinRects } from './mapLabels.ts';
 
@@ -38,7 +38,7 @@ const sameSpot = [
 test('zoomed out, things in one area make one group; far ones stay alone', () => {
   const items = layoutPins(groupPins(sameSpot, 60), { zoom: SPREAD_ZOOM - 2, gap });
   assert.equal(items.length, 2);
-  assert.deepEqual(items[0], { kind: 'group', ids: ['a', 'b', 'c'], x: (200 + 200 + 201) / 3, y: (200 + 200 + 199) / 3 });
+  assert.deepEqual(items[0], { kind: 'group', ids: ['a', 'b', 'c'], x: 200, y: 200 });
   assert.equal(items[1]!.kind, 'one');
 });
 
@@ -153,4 +153,23 @@ test('zoomed out nothing moves: stacks and price pins stay on their points', () 
   const groups = groupPins(pins, 80);
   const items = layoutPins(groups, { zoom: SPREAD_ZOOM - 1, gap: TASK_GAP, box: taskBox });
   assert.deepEqual(items.map((it) => [it.x, it.y]), groups.map((g) => [g.x, g.y]));
+});
+
+test('zoomed out, a stacked pin stands on its top pin, not the average of the stack', () => {
+  const items = layoutPins(groupPins([{ id: 'top', x: 100, y: 100 }, { id: 'b', x: 130, y: 100 }], 60), { zoom: SPREAD_ZOOM - 2, gap });
+  assert.deepEqual(items[0], { kind: 'group', ids: ['top', 'b'], x: 100, y: 100 });
+});
+
+test('draw order: smallest offer first, so the biggest price sits on top of an overlap', () => {
+  const amounts: Record<string, number> = { a: 3500, b: 4500, c: 400, d: 4500 };
+  const items: MapItem[] = [
+    { kind: 'one', id: 'a', x: 0, y: 0, area: null },
+    { kind: 'group', ids: ['c', 'b'], x: 5, y: 5 },
+    { kind: 'one', id: 'c', x: 9, y: 9, area: null },
+    { kind: 'one', id: 'd', x: 2, y: 2, area: null },
+  ];
+  // The group shows its biggest (4,500); equal offers keep their order.
+  assert.deepEqual(drawOrder(items, (id) => amounts[id]), [2, 0, 1, 3]);
+  // No offers (people): nothing moves.
+  assert.deepEqual(drawOrder(items, () => undefined), [0, 1, 2, 3]);
 });

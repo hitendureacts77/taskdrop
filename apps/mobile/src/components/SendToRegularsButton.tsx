@@ -10,7 +10,7 @@ import { regularsSentText, sendToRegularsLabel } from '../lib/regularsText';
 /**
  * "Send to my regulars (N)" (owner video, 1 Dec 2026, row N): one tap tells every regular about this open task,
  * next to "Share this task" on the task page and right after posting. Hidden when the poster has no regulars.
- * The server checks everything (migration 281): only the poster, task open, never a blocked person, each regular
+ * The server checks everything (migration 294): only the poster, task open, never a blocked person, each regular
  * once per task, 50 a tap and 200 a day.
  */
 export function SendToRegularsButton({ taskId, flash }: { taskId: string; flash: (msg: string) => void }) {

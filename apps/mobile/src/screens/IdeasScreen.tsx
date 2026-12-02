@@ -95,7 +95,12 @@ export function IdeasScreen() {
 
   const swap = (id: string, fn: (i: Idea) => Idea) => setIdeas((cur) => (cur ?? []).map((i) => (i.id === id ? fn(i) : i)));
 
+  // One vote request per idea at a time: two quick taps sent on then off, and answers arriving out of order left
+  // the heart showing the opposite of what was saved (sweep, 2 Dec).
+  const voting = useRef(new Set<string>());
   const vote = async (idea: Idea) => {
+    if (voting.current.has(idea.id)) return;
+    voting.current.add(idea.id);
     const on = !idea.iVoted;
     swap(idea.id, (i) => withVote(i, on));
     try {
@@ -105,6 +110,8 @@ export function IdeasScreen() {
       swap(idea.id, (i) => withVote(i, !on));
       if (isNeedsAccount(e)) return;
       flash(e instanceof Error ? e.message : 'Could not save your vote');
+    } finally {
+      voting.current.delete(idea.id);
     }
   };
 

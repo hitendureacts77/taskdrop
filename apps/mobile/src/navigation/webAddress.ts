@@ -189,6 +189,8 @@ const TAB_ONLY_TITLES: Record<string, string> = {
   ideaDetail: 'Idea',
   bigDay: 'Plan a big day',
   ticket: 'Support ticket',
+  contact: 'Contact support',
+  helpArticle: 'Help article',
 };
 
 /** The site's own title: the splash, and any screen with no name. Same as dist/index.html (scripts/web-route-pages.mjs). */
@@ -226,7 +228,7 @@ export function isKnownPath(pathname: string | null | undefined): boolean {
  */
 export const FORM_SCREENS: readonly string[] = [
   'aiPost', 'create', 'postDetails', 'listing', 'workerSetup', 'confirm', 'escrow', 'swipe', 'review', 'withdraw',
-  'promote', 'profileEdit', 'ticket', 'bigDay',
+  'promote', 'profileEdit', 'ticket', 'contact', 'bigDay',
 ];
 /** Where a finished form sends people: a list, a tab or the task it made. */
 const FORM_RESULTS: readonly string[] = ['home', 'explore', 'myTasks', 'orders', 'wallet', 'profile', 'taskManage', 'myQuotes', 'promotions'];

@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { View, Pressable } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { groupPins } from '../lib/mapCluster';
-import { SPREAD_ZOOM, layoutPins, topAmount, type MapItem, type PinBox } from '../lib/mapLayout';
+import { SPREAD_ZOOM, drawOrder, layoutPins, topAmount, type MapItem, type PinBox } from '../lib/mapLayout';
 import { MAX_FRESH, TAG_MS, areaAt, easeOut, introDelays, introEnd } from '../lib/mapMotion';
 import type { PinEnter } from './MapMarkers';
 import { bubbleRect, helperPinRects, planLabels, planSpread, stackRects, taskPinRects, youRect, type LabelItem, type LabelPlan, type Rect, type SpreadItem } from '../lib/mapLabels';
@@ -141,16 +141,6 @@ export function topPinOf(ids: string[], byId: Map<string, JobPin>): JobPin {
   for (const id of ids) {
     const p = byId.get(id)!;
     if ((p.amount ?? 0) > (pick.amount ?? 0)) pick = p;
-  }
-  return pick;
-}
-
-/** The Now pin with the biggest offer in a group, if the group holds one: the group is drawn red with its price. */
-export function nowPinOf(ids: string[], byId: Map<string, JobPin>): JobPin | undefined {
-  let pick: JobPin | undefined;
-  for (const id of ids) {
-    const p = byId.get(id);
-    if (p?.now && (!pick || (p.amount ?? 0) > (pick.amount ?? 0))) pick = p;
   }
   return pick;
 }
@@ -348,7 +338,9 @@ export function MapPinLayer({ pins, tone, selectedId, onSelect, dim, callout, le
     <>
       {engine ? null : <AreaShapes items={items} offers={offers} hue={hue} delays={delays} introKey={introKey} count={pins.length} />}
 
-      {items.map((it, i) => {
+      {/* Smallest offer first, so a bigger price that overlaps a smaller one sits on top. */}
+      {drawOrder(items, (id) => byId.get(id)?.amount).map((i) => {
+        const it = items[i]!;
         // Intro for a new set of things; a group that appears after a fold scales in too.
         const enter: PinEnter | null = introLive ? { delay: delays[i]!, ms: TAG_MS, from: 0.8 } : foldLive && it.kind === 'group' ? { delay: 0, ms: TAG_MS, from: 0.6 } : null;
         const p = at(it, i);
@@ -373,19 +365,18 @@ export function MapPinLayer({ pins, tone, selectedId, onSelect, dim, callout, le
               </Pressable>
             );
           }
-          const nowPin = nowPinOf(it.ids, byId);
-          const topPin = nowPin ?? topPinOf(it.ids, byId);
+          const topPin = topPinOf(it.ids, byId);
           const best = offers?.top[i] !== null && offers?.top[i] === offers?.best;
           return (
             <Pressable
               key={key}
               onPress={into}
               accessibilityRole="button"
-              accessibilityLabel={`${it.ids.length} ${words.many} in ${placeOf(it.ids, byId)} area, ${nowPin ? 'one needs help now, ' : ''}biggest offer ${topPin.label}. Zoom in`}
-              style={[{ position: 'absolute', left: p.x - PRICE_PIN.w / 2, top: p.y - PRICE_PIN.anchor, zIndex: nowPin ? 6 : best ? 2 : 1 }, drop]}
+              accessibilityLabel={`${it.ids.length} ${words.many} in ${placeOf(it.ids, byId)} area, biggest offer ${topPin.label}. Zoom in`}
+              style={[{ position: 'absolute', left: p.x - PRICE_PIN.w / 2, top: p.y - PRICE_PIN.anchor, zIndex: best ? 2 : 1 }, drop]}
             >
               <PinMotion box={PRICE_PIN} enter={enter}>
-                <PricePin price={topPin.label} icon={topPin.face?.icon} best={best} now={Boolean(nowPin)} on={false} place={placeOf(it.ids, byId)} count={`${it.ids.length} ${words.many}`} hidePlace={!tagShown(it)} />
+                <PricePin price={topPin.label} icon={topPin.face?.icon} best={best} on={false} place={placeOf(it.ids, byId)} count={`${it.ids.length} ${words.many}`} hidePlace={!tagShown(it)} />
               </PinMotion>
             </Pressable>
           );

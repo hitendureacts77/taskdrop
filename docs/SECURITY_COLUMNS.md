@@ -60,6 +60,7 @@ A person's **own** profile read adds only `referral_code`, `weekly_goal_minor` a
 | repeat_every, repeated_from | public | "Posted again by itself" is shown on the post. |
 | preferred_until | public | The "asked a regular first" badge. |
 | hunt_until, hunt_window, hunt_needs | public | City Hunt (migration 158): when the Hunt ends and what a find must show, shown on the card (guests too). The finds themselves are in `hunt_finds`: the finder only, and the poster through `hunt_finds_for_task()`, masked until accepted. |
+| price_unit, price_qty | public | How the price is counted (migration 285, owner 2 Dec 2026): the whole task, or per hour, day or month times price_qty. benchmark_minor stays the total; shown on the card (guests too). |
 | funded_at | public | When payment was held. The app shows "payment held" on screens; it is a time, not an amount. |
 | started_at, work_done_at, auto_complete_at, completed_at, clear_at, cleared_at | public | Progress times, shown on the task's timeline. |
 | created_at, updated_at | public | When posted and changed. |

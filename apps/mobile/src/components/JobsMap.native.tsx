@@ -24,11 +24,11 @@ import {
 import { groupPins, metresPerPixel } from '../lib/mapCluster';
 import { zoomToFit } from '../lib/mapReach';
 import { useReducedMotion } from '../lib/motion';
-import { SPREAD_ZOOM, layoutPins } from '../lib/mapLayout';
+import { SPREAD_ZOOM, drawOrder, layoutPins } from '../lib/mapLayout';
 import { youRect } from '../lib/mapLabels';
 import { SRC, buildingLayer, glToTile, sceneShapes, shapeLayers, tileToGl, tiltAfterZoom } from '../lib/mapLayers';
 import { glStyleUrl } from '../lib/mapStyle';
-import { SPREAD_MS, controlsRect, itemKey, jobSays, nowPinOf, pinBox, pinLabels, stackLabel } from './MapPinLayer';
+import { SPREAD_MS, controlsRect, itemKey, jobSays, pinBox, pinLabels, stackLabel } from './MapPinLayer';
 import { MAX_FRESH, TAG_MS, introDelays, introEnd } from '../lib/mapMotion';
 import { RIPPLE_ROOM } from '../lib/mapMotion';
 import { usePinEpoch } from './usePinEpoch';
@@ -245,6 +245,7 @@ function NativeJobsMap({ me, pins, selectedId, onSelect, height = 320, ringKm = 
   const youAt = me ? project(me.lat, me.lng, zoom) : null;
   const youOnScreen = youAt ? { x: youAt.x - left, y: youAt.y - top } : null;
   // Names that would overlap step back, and pins under the buttons step aside (P1-14, lib/mapLabels.ts).
+  const order = drawOrder(items, (id) => byId.get(id)?.amount);
   const labels = pinLabels(items, byId, offers, selectedId, mapWords(tone).many, {
     avoid: youOnScreen ? [youRect(youOnScreen.x, youOnScreen.y, meKind === 'live')] : [],
     controls: controlsRect(size, { right: 8, top: 8 + padTop, button: 36, gap: 6, count: bare ? 0 : (onExpand ? 1 : 0) + 2 + (me ? 1 : 0) }),
@@ -349,7 +350,10 @@ function NativeJobsMap({ me, pins, selectedId, onSelect, height = 320, ringKm = 
 
         {me ? <YouDot at={me} color={blue} kind={meKind} /> : null}
 
-        {items.map((it, i) => {
+        {/* Smallest offer first, and each pin lifted a little by its rank, so a bigger price that overlaps a smaller one sits on top. */}
+        {order.map((i, rank) => {
+          const it = items[i]!;
+          const lift = rank / (order.length + 1);
           const plan = labels.get(itemKey(it));
           const place = toPlace(it.x + (plan?.dx ?? 0), it.y);
           const hidePlace = plan ? !plan.showTag : false;
@@ -373,8 +377,7 @@ function NativeJobsMap({ me, pins, selectedId, onSelect, height = 320, ringKm = 
                 </PinMarker>
               );
             }
-            const nowPin = nowPinOf(it.ids, byId);
-            const topPin = nowPin ?? topPinOf(it.ids, byId);
+            const topPin = topPinOf(it.ids, byId);
             const best = offers?.top[i] !== null && offers?.top[i] === offers?.best;
             return (
               <PinMarker
@@ -383,11 +386,11 @@ function NativeJobsMap({ me, pins, selectedId, onSelect, height = 320, ringKm = 
                 faded={back}
                 at={place}
                 box={PRICE_PIN}
-                z={nowPin ? 7 : best ? 3 : 2}
-                label={`${it.ids.length} ${words.many} in ${name} area, ${nowPin ? 'one needs help now, ' : ''}biggest offer ${topPin.label}. Zoom in`}
+                z={(best ? 3 : 2) + lift}
+                label={`${it.ids.length} ${words.many} in ${name} area, biggest offer ${topPin.label}. Zoom in`}
                 onPress={into}
               >
-                <PricePin price={topPin.label} icon={topPin.face?.icon} best={best} now={Boolean(nowPin)} on={false} place={name} count={`${it.ids.length} ${words.many}`} hidePlace={hidePlace} />
+                <PricePin price={topPin.label} icon={topPin.face?.icon} best={best} on={false} place={name} count={`${it.ids.length} ${words.many}`} hidePlace={hidePlace} />
               </PinMarker>
             );
           }
@@ -439,7 +442,7 @@ function NativeJobsMap({ me, pins, selectedId, onSelect, height = 320, ringKm = 
               faded={back}
               at={place}
               box={spread ? TASK_PIN : PRICE_PIN}
-              z={on ? 4 : best ? 3 : 2}
+              z={(on ? 4 : best ? 3 : 2) + lift}
               label={jobSays(pin)}
               onPress={pick}
             >

@@ -1,4 +1,4 @@
-/** What "Send to my regulars" answered (migration 281), as the app reads it. */
+/** What "Send to my regulars" answered (migration 294), as the app reads it. */
 export type RegularsResult = { sent: number; already: number; skipped: number; total: number };
 
 /** The button label: "Send to my regulars (4)". */

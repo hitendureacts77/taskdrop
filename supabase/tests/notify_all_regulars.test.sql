@@ -1,4 +1,4 @@
--- Send to my regulars in one tap, and the heart that removes a regular (migration 281, owner video 1 Dec, row N).
+-- Send to my regulars in one tap, and the heart that removes a regular (migration 294, owner video 1 Dec, row N).
 --
 -- One transaction, rolled back, so no rows are left behind.
 --

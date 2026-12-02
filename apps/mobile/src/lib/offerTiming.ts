@@ -67,9 +67,13 @@ export function timingFields(
   timing: OfferTiming,
   taskDueAt: string | null,
   now: number,
+  /** The date the offer being edited already carries. Kept as it is, it is not checked again (the server checks a
+   * date only when it changes), so a price-only edit of an offer whose date has passed still saves. */
+  savedDueAt?: string | null,
 ): { proposedDueAt: string | null; timeLimitMinutes: number | null; lines: string[] } | { error: string } {
+  const past = (d: Date) => d.getTime() < now - 5 * 60_000 && !(savedDueAt && d.getTime() === Date.parse(savedDueAt));
   if (timing.mode === 'date') {
-    if (timing.finishBy && timing.finishBy.getTime() < now - 5 * 60_000) return { error: 'Pick a finish time from now on' };
+    if (timing.finishBy && past(timing.finishBy)) return { error: 'Pick a finish time from now on' };
     return { proposedDueAt: timing.finishBy ? timing.finishBy.toISOString() : null, timeLimitMinutes: null, lines: [] };
   }
   if (timing.mode === 'hours') {
@@ -80,7 +84,7 @@ export function timingFields(
     if (!timing.finishBy) return { error: 'Pick the date you can finish by' };
     const due = taskDueAt ? Date.parse(taskDueAt) : NaN;
     if (Number.isFinite(due) && timing.finishBy.getTime() <= due) return { error: 'Pick a date after the customer’s date' };
-    if (timing.finishBy.getTime() < now - 5 * 60_000) return { error: 'Pick a finish time from now on' };
+    if (past(timing.finishBy)) return { error: 'Pick a finish time from now on' };
     const reason = timing.reason.replace(/\s+/g, ' ').trim().slice(0, REASON_MAX);
     return { proposedDueAt: timing.finishBy.toISOString(), timeLimitMinutes: null, lines: reason ? [`Why more time: ${reason}`] : [] };
   }

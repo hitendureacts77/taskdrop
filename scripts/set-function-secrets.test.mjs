@@ -62,6 +62,15 @@ test('staging-only test shortcuts never reach production; real SMS keys never re
   assert.ok(PRODUCTION_ONLY.every((n) => !allowList(false).includes(n)));
 });
 
+test('the five WhatsApp sign-in names go to staging and production alike (plan S.6)', () => {
+  const names = ['WHATSAPP_APP_SECRET', 'WHATSAPP_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_NUMBER', 'WHATSAPP_VERIFY_TOKEN'];
+  for (const production of [false, true]) {
+    for (const n of names) assert.ok(allowList(production).includes(n), `${n} (production: ${production})`);
+  }
+  assert.deepEqual(pick({ WHATSAPP_NUMBER: '91999', PROD_WHATSAPP_NUMBER: '91888' }).send, { WHATSAPP_NUMBER: '91999' });
+  assert.deepEqual(pick({ WHATSAPP_NUMBER: '91999', PROD_WHATSAPP_NUMBER: '91888' }, { production: true }).send, { WHATSAPP_NUMBER: '91888' });
+});
+
 test('Razorpay and the gateway secret are not in either list (they live in Vault or one function secret)', () => {
   for (const production of [false, true]) {
     assert.ok(allowList(production).every((n) => !/^RAZORPAY|^API_GATEWAY_SECRET/.test(n)));

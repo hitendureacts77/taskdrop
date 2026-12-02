@@ -7,7 +7,7 @@
 
 export type TaskPageKind = 'request' | 'service' | null | undefined;
 
-export type TaskPanel = 'offer' | 'sendTask' | 'switchToEarn';
+export type TaskPanel = 'offer' | 'sendTask' | 'switchToEarn' | 'switchToHire';
 
 export type TaskPageView = {
   /** Draw the page as a request: "Budget" and a poster's record. Otherwise as a service: "Their rate". */
@@ -17,8 +17,9 @@ export type TaskPageView = {
 };
 
 export function taskPageView(mode: 'worker' | 'poster', kind: TaskPageKind): TaskPageView {
-  // Earn mode is unchanged: it is always the request view with the offer box.
-  if (mode === 'worker') return { asRequest: true, panel: 'offer' };
+  // Earn mode on a worker's service (owner, 2 Dec 2026): a service takes no offers, so it is drawn as the service it is,
+  // with a way to switch to Hire and send them a task. Before, it was the request view with an offer box that could not send.
+  if (mode === 'worker') return kind === 'service' ? { asRequest: false, panel: 'switchToHire' } : { asRequest: true, panel: 'offer' };
   // Hire mode on a request: shown as a request, but you cannot send an offer to it from here.
   if (kind === 'request') return { asRequest: true, panel: 'switchToEarn' };
   // Hire mode on a service (or a kind not known yet): today's Hire view.

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text as RNText, TextInput, Pressable, KeyboardAvoidingView } from 'react-native';
 import { Screen } from '../components/ui';
 import { Icon } from '../components/Icon';
@@ -54,7 +54,12 @@ export function IdeaDetailScreen() {
     void load();
   }, [load]);
 
+  // One vote request at a time (see IdeasScreen), and one comment: a double tap posted it twice.
+  const voting = useRef(false);
+  const sending = useRef(false);
   const vote = async (current: Idea) => {
+    if (voting.current) return;
+    voting.current = true;
     const on = !current.iVoted;
     setIdea((i) => (i ? withVote(i, on) : i));
     try {
@@ -64,11 +69,14 @@ export function IdeaDetailScreen() {
       setIdea((i) => (i ? withVote(i, !on) : i));
       if (isNeedsAccount(e)) return;
       flash(e instanceof Error ? e.message : 'Could not save your vote');
+    } finally {
+      voting.current = false;
     }
   };
 
   const send = async () => {
-    if (!idea || !draft.trim()) return;
+    if (!idea || !draft.trim() || sending.current) return;
+    sending.current = true;
     setBusy(true);
     try {
       const c = await commentOnIdea(idea.id, draft);
@@ -79,6 +87,7 @@ export function IdeaDetailScreen() {
       if (isNeedsAccount(e)) return;
       flash(e instanceof Error ? e.message : 'Could not send that');
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   };

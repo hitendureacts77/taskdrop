@@ -12,6 +12,12 @@
       ],
       "port": 8081,
       "autoPort": true
+    },
+    {
+      "name": "dist",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["e2e/serve-dist.mjs", "8099"],
+      "port": 8099
     }
   ]
 }

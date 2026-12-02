@@ -6,7 +6,7 @@ import { assertOwnImage, isMediaRef } from "./media.ts";
 import { assertChatOpen, insertChatMessage } from "./chat.ts";
 import { catalogArgs, catalogCall, catalogContactRefusal, catalogKind, catalogRefusal, planBOn, readFees } from "./reads.ts";
 import { roughPlace } from "../_shared/place.ts";
-import { MEDIA, OFFER_LIMITS, PRICE_LIMITS, PROFILE_LIMITS, PROOF_LIMITS, TOP_UP_PCTS } from "../_shared/rules.ts";
+import { MEDIA, OFFER_LIMITS, PRICE_LIMITS, PROFILE_LIMITS, PROOF_LIMITS, TOP_UP_PCTS, priceUnitProblem } from "../_shared/rules.ts";
 import { contactIssueMessage, findContactIssue, maskContacts, nameCarriesContact, profileIssueMessage } from "../_shared/contacts.ts";
 import { PROFILE_OWNER_SELECT } from "./columns.ts";
 
@@ -200,6 +200,16 @@ async function keepAddress(ctx: Ctx, taskId: unknown, address: string | null): P
 }
 
 const taskOnly = (a: Args) => ({ p_task_id: uuid(a, "taskId") });
+
+/**
+ * Photos on a help request message (migration 280): up to 3 "media:<id>" refs or storage paths, absent = none.
+ * Only the shape is checked here; the database accepts only the caller's own finished photos.
+ */
+const supportPhotos = (a: Args): string[] => {
+  const v = strings(a, "attachments", 3, 300);
+  if (v.some((s) => s.trim() === "")) throw bad("attachments");
+  return [...new Set(v)];
+};
 /**
  * A video must say how long it is, and 60 seconds is the most (S1-12, S4-21). A picture carries no length.
  * Returns the length to store: whole seconds for a video, null for a picture.
@@ -317,6 +327,7 @@ export const WRITE_OPS: Record<string, Op> = {
     }
     return take(await ctx.db.rpc("lock_bid", args), offerChangedRefusal);
   },
+  dropUnpaidHire: rpcOp("plan_b_drop_unpaid_hire", taskOnly),
   payTaskFromWallet: rpcOp("pay_task_from_wallet", taskOnly),
   startTask: rpcOp("start_task", taskOnly),
   markWorkDone: rpcOp("mark_work_done", taskOnly),
@@ -458,10 +469,18 @@ export const WRITE_OPS: Record<string, Op> = {
       kind: oneOf(a, "kind", ["request", "service"], "request"),
       // Only the top-up bar's own steps; benchmark_minor already includes it.
       topup_pct: topUpPct(a),
+      // Priced per hour, day or month (owner, 2 Dec 2026): benchmark_minor stays the total, checked below.
+      // Old builds send no unit: a whole-task price, as before.
+      price_unit: a.priceUnit == null ? "task" : String(a.priceUnit),
+      price_qty: a.priceQty == null ? null : (a.priceQty as number),
       // The options the poster switched on (migration 134). The database sets the
       // time windows itself and refuses any combination it does not accept.
       ...posterOptions(ctx, a),
     };
+    // The unit is one of the four, the count is in range, and the total is exactly the rate times the count.
+    const unitProblem = priceUnitProblem({ unit: row.price_unit, qty: row.price_qty, rateMinor: a.priceRateMinor, totalMinor: row.benchmark_minor });
+    if (unitProblem) throw new OpError(unitProblem, "BAD_ARGS");
+    if (row.price_unit !== "task" && row.kind !== "request") throw new OpError("Only a request can be priced per hour, day or month", "BAD_ARGS");
     // Crew: one row per helper, the budget split evenly between them.
     const crewSize = a.crewSize == null ? 1 : int(a, "crewSize", 1, 10);
     const each = Math.floor(row.benchmark_minor / crewSize);
@@ -910,9 +929,9 @@ export const WRITE_OPS: Record<string, Op> = {
   unblockUser: rpcOp("unblock_user", (a) => ({ p_user: uuid(a, "userId") })),
   // My regulars: tell someone hired before about an open task (migration 230). One notice per helper per task.
   notifyHelperAboutTask: rpcOp("notify_helper_about_task", (a) => ({ p_task: uuid(a, "taskId"), p_worker: uuid(a, "workerId") })),
-  // Send to my regulars in one tap (migration 281): each regular told once per task, 50 a tap, 200 notices a day.
+  // Send to my regulars in one tap (migration 294): each regular told once per task, 50 a tap, 200 notices a day.
   notifyRegularsAboutTask: rpcOp("notify_regulars_about_task", (a) => ({ p_task: uuid(a, "taskId") })),
-  // The heart on My regulars (migration 281): hide this helper until a newer finished job with them.
+  // The heart on My regulars (migration 294): hide this helper until a newer finished job with them.
   removeRegular: rpcOp("remove_regular", (a) => ({ p_worker: uuid(a, "workerId") })),
 
   // ---- saved tasks, notifications, feedback, support, referrals ----
@@ -964,12 +983,26 @@ export const WRITE_OPS: Record<string, Op> = {
   askTaskQuestion: rpcOp("task_question_ask", (a) => ({ p_task: uuid(a, "taskId"), p_body: str(a, "body", 300, 3) })),
   answerTaskQuestion: rpcOp("task_question_answer", (a) => ({ p_question: uuid(a, "questionId"), p_answer: str(a, "answer", 500) })),
 
+  // Help requests. taskId and attachments (migration 280) are optional, so older apps send what they always did; the
+  // database checks the task is the caller's (poster or hired worker) and the photos are the caller's own.
   openTicket: rpcOp("open_support_ticket", (a) => ({
     p_category: oneOf(a, "category", ["payment", "task", "account", "safety", "bug", "other"]),
     p_body: str(a, "body", 5000),
     p_page: strOrNull(a, "page", 200),
+    p_task_id: uuidOrNull(a, "taskId"),
+    p_attachments: supportPhotos(a),
   })),
-  replyTicket: rpcOp("reply_support_ticket", (a) => ({ p_ticket_id: uuid(a, "ticketId"), p_body: str(a, "body", 5000) })),
+  replyTicket: rpcOp("reply_support_ticket", (a) => ({
+    p_ticket_id: uuid(a, "ticketId"),
+    p_body: str(a, "body", 5000),
+    p_attachments: supportPhotos(a),
+  })),
   resolveTicket: rpcOp("resolve_support_ticket", (a) => ({ p_ticket_id: uuid(a, "ticketId") })),
+  reopenTicket: rpcOp("reopen_support_ticket", (a) => ({ p_ticket: uuid(a, "ticketId") })),
+  rateTicket: rpcOp("rate_support_ticket", (a) => ({
+    p_ticket: uuid(a, "ticketId"),
+    p_rating: int(a, "rating", 1, 5),
+    p_note: strOrNull(a, "note", 500),
+  })),
   applyReferralCode: rpcOp("apply_referral_code", (a) => ({ p_code: str(a, "code", 40) })),
 };

@@ -6,7 +6,7 @@ import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { useMode } from '../providers/ModeProvider';
 import { useApp } from '../providers/AppStateProvider';
-import { submitReview } from '../data/api';
+import { myTaskPeople, submitReview, type MyReview } from '../data/api';
 import { fontFamilyFor } from '../theme';
 import { tx } from '../components/primitives';
 import { KeyboardSafe } from '../components/KeyboardSafe';
@@ -14,6 +14,8 @@ import { ActionBar, FormPage, FormSection } from '../components/FormPage';
 import { PrimaryButton, TopBar } from '../components/kit';
 import { useLayout } from '../lib/layout';
 import { REVIEW_COMMENT_MAX, canSubmitReview, praiseAllowed, reviewBody } from '../lib/reviewBody';
+import { ALREADY_REVIEWED, reviewPriceLine } from '../lib/reviewOnce';
+import { dayMonth } from '../lib/myTasksBoard';
 
 /**
  * Ratings & review — pixel parity with docs/design/_design_markup.html lines
@@ -91,6 +93,25 @@ export function ReviewScreen() {
   const [busy, setBusy] = useState(false);
 
   const taskId = typeof params.taskId === 'string' ? params.taskId : null;
+  // One review per task (migration 284): my review once given (read-only), null when not given, undefined while asking.
+  const [given, setGiven] = useState<MyReview | null | undefined>(taskId ? undefined : null);
+  const [whoName, setWhoName] = useState<string | null>(null);
+  useEffect(() => {
+    if (!taskId) return;
+    let live = true;
+    myTaskPeople([taskId])
+      .then((list) => {
+        if (!live) return;
+        const mine = list.find((x) => x.taskId === taskId);
+        setGiven(mine?.myReview ?? null);
+        if (mode !== 'worker') setWhoName(mine?.worker?.display_name ?? null);
+      })
+      // Not known: show the form; the server still refuses a second review.
+      .catch(() => live && setGiven(null));
+    return () => {
+      live = false;
+    };
+  }, [taskId, mode]);
 
   const fallback = FALLBACK_TASK[mode];
   const title = typeof params.title === 'string' ? params.title : (openTask?.title ?? fallback.title);
@@ -98,14 +119,16 @@ export function ReviewScreen() {
   // the sample price is only for a review opened with no task at all.
   const price = typeof params.price === 'string' ? params.price : (openTask?.price ?? fallback.price);
 
-  const reviewWho = mode === 'worker' ? 'the customer' : 'the worker';
+  const reviewWho = mode === 'worker' ? 'the customer' : (whoName ?? 'the worker');
+  // The same figure the card shows: on the hiring side, what was paid (offer + service fee).
+  const priceLine = reviewPriceLine(price, mode === 'worker' ? 'earn' : 'hire');
 
   const togglePraise = (i: number) => {
     setPraise((prev) => (prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i]));
   };
 
   const submit = async () => {
-    if (busy || !canSubmitReview(stars)) return;
+    if (busy || !canSubmitReview(stars) || given) return;
     if (!taskId) {
       flash('This is a sample task — open a real one from your requests');
       return;
@@ -123,7 +146,10 @@ export function ReviewScreen() {
       // My Tasks is a tab, so the bar stays; 'orders' is a pushed screen with none on phones.
       go('myTasks');
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'Could not post that review');
+      const msg = e instanceof Error ? e.message : 'Could not post that review';
+      flash(msg);
+      // Already reviewed (another device, or a double tap): show the review that stands instead of the form.
+      if (msg === ALREADY_REVIEWED && taskId) void myTaskPeople([taskId]).then((l) => setGiven(l.find((x) => x.taskId === taskId)?.myReview ?? null)).catch(() => {});
     } finally {
       setBusy(false);
     }
@@ -143,7 +169,7 @@ export function ReviewScreen() {
       <RNText style={tx('700', 15, t.colors.ink)} numberOfLines={2}>
         {title}
       </RNText>
-      <RNText style={tx('400', 13, t.colors.muted, { marginTop: 4 })}>{price}</RNText>
+      <RNText style={tx('400', 13, t.colors.muted, { marginTop: 4 })}>{priceLine}</RNText>
       {stars > 0 ? (
         <View style={{ marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: t.colors.line }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -157,6 +183,41 @@ export function ReviewScreen() {
       ) : null}
     </View>
   );
+
+  if (given) {
+    return (
+      <Screen padded={false}>
+        <TopBar title="Your review" onBack={back} />
+        <View style={{ paddingHorizontal: 20, paddingTop: 10, alignItems: 'center' }}>
+          <RNText style={tx('800', 22, t.colors.ink, { letterSpacing: -0.6, textAlign: 'center' })}>
+            {mode === 'worker' ? 'You rated the customer' : whoName ? `You rated ${whoName}` : 'You rated the worker'}
+          </RNText>
+          <RNText style={tx('400', 14, t.colors.muted, { marginTop: 8, textAlign: 'center' })}>
+            {title} · {priceLine}
+          </RNText>
+          <View accessible accessibilityLabel={`${given.rating} out of 5 stars`} style={{ flexDirection: 'row', gap: 12, marginTop: 22 }}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <RNText key={n} style={tx('400', 33, n <= given.rating ? t.colors.accentDeep : t.colors.line)}>★</RNText>
+            ))}
+          </View>
+          <RNText style={tx('700', 14, t.colors.accentDeep, { marginTop: 11 })}>
+            {WORDS[given.rating - 1]} · posted {dayMonth(given.createdAt)}
+          </RNText>
+          {given.comment ? (
+            <View style={{ ...cardSurface(t, 14), padding: 14, marginTop: 20, alignSelf: 'stretch' }}>
+              <RNText style={tx('400', 14, t.colors.text, { lineHeight: 20 })}>{given.comment}</RNText>
+            </View>
+          ) : null}
+          <RNText style={tx('400', 13, t.colors.muted, { marginTop: 18, textAlign: 'center', lineHeight: 19 })}>
+            You review a task once, so this is the review that stays on their profile.
+          </RNText>
+          <View style={{ alignSelf: 'stretch', marginTop: 22 }}>
+            <PrimaryButton label="Done" onPress={back} />
+          </View>
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen padded={false}>
@@ -176,14 +237,14 @@ export function ReviewScreen() {
               <PrimaryButton
                 label={busy ? 'Posting…' : 'Submit review'}
                 onPress={() => void submit()}
-                disabled={!canSubmitReview(stars)}
+                disabled={!canSubmitReview(stars) || given === undefined}
               />
             </ActionBar>
           ) : (
             <KeyboardSafe style={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 24 }}>
               <Pressable
                 onPress={submit}
-                disabled={!canSubmitReview(stars) || busy}
+                disabled={!canSubmitReview(stars) || busy || given === undefined}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: !canSubmitReview(stars) || busy }}
                 style={({ pressed }) => [
@@ -235,7 +296,7 @@ export function ReviewScreen() {
           </RNText>
           {desktop ? null : (
             <RNText style={tx('400', 14, t.colors.muted, { marginTop: 8, textAlign: 'center' })}>
-              {title} · {price}
+              {title} · {priceLine}
             </RNText>
           )}
 

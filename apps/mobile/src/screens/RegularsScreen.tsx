@@ -17,7 +17,7 @@ import { NotifyHelperSheet, type NotifyHelper } from '../components/NotifyHelper
 /**
  * The people this poster hired for finished jobs (Regulars, migration 134):
  * notify one about a task (owner, 27 Nov 2026: it replaced "Book again"), or all of them in one tap
- * ("Notify all about a task", owner 1 Dec 2026, row N, migration 281). They get one notification with the
+ * ("Notify all about a task", owner 1 Dec 2026, row N, migration 294). They get one notification with the
  * link; the task stays open to everyone and nothing is reserved for them. The heart removes someone from the
  * list (after a confirm) until you finish another job with them.
  */

@@ -29,7 +29,7 @@ export function weekStart(ms: number): number {
 
 /**
  * The last `weeks` weeks, oldest first, ending with this week, each with what was released to the helper in it.
- * Only `released` rows count: a hold is not earned yet, and a refund or fine is not the helper's money.
+ * Only `released` and `fine_paid` rows count (as in the Wallet's "earned this month"): a hold is not earned yet, and a refund is not the helper's money.
  */
 export function weeklyEarnings(rows: LedgerLike[], now: number = Date.now(), weeks = 8): WeekTotal[] {
   const n = Math.max(1, Math.min(52, Math.floor(weeks)));
@@ -43,7 +43,7 @@ export function weeklyEarnings(rows: LedgerLike[], now: number = Date.now(), wee
   }
   const first = out[0]!.start;
   for (const r of rows) {
-    if (r.kind !== 'released') continue;
+    if (r.kind !== 'released' && r.kind !== 'fine_paid') continue;
     const at = Date.parse(r.created_at);
     const amount = Number(r.amount_minor);
     if (!Number.isFinite(at) || !Number.isFinite(amount) || amount <= 0 || at < first || at > now) continue;

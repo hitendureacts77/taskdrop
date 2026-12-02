@@ -1,4 +1,4 @@
--- 281: "Send to my regulars" in one tap, and the heart on My regulars removes someone (owner video, 1 Dec 2026, row N).
+-- 294: "Send to my regulars" in one tap, and the heart on My regulars removes someone (owner video, 1 Dec 2026, row N).
 --
 -- The owner: "Instead of notifying each single person ... give me the option to share my task with my regulars, so
 -- with one tap I can send a task to all my regulars." And: "this heart also is not working."
@@ -32,7 +32,7 @@ drop policy if exists regulars_removed_own_read on public.regulars_removed;
 create policy regulars_removed_own_read on public.regulars_removed
   for select to authenticated using (poster_id = (select auth.uid()));
 comment on table public.regulars_removed is
-  'People a poster removed from My regulars (the heart, migration 281). Hidden until a newer finished job with them.';
+  'People a poster removed from My regulars (the heart, migration 294). Hidden until a newer finished job with them.';
 
 -- ---- 2. the regulars of a poster, most jobs first ---------------------------------------------------------------
 
@@ -122,7 +122,7 @@ $$;
 revoke all on function public.notify_regulars_about_task(uuid) from public, anon;
 grant execute on function public.notify_regulars_about_task(uuid) to authenticated;
 comment on function public.notify_regulars_about_task(uuid) is
-  'Send to my regulars (migration 281): one notification per regular about an open task, through notify_helper_once. '
+  'Send to my regulars (migration 294): one notification per regular about an open task, through notify_helper_once. '
   'Up to 50 regulars a tap, 200 helper notices per poster a day; each regular is told once per task.';
 
 -- ---- 4. the heart: remove someone from My regulars -------------------------------------------------------------
@@ -151,4 +151,4 @@ $$;
 revoke all on function public.remove_regular(uuid) from public, anon;
 grant execute on function public.remove_regular(uuid) to authenticated;
 comment on function public.remove_regular(uuid) is
-  'The heart on My regulars (migration 281): hides this helper from the list and from Send to my regulars until a newer finished job with them.';
+  'The heart on My regulars (migration 294): hides this helper from the list and from Send to my regulars until a newer finished job with them.';
