@@ -15,13 +15,20 @@ export function useUsernameCheck(username: string): { ok: boolean; free: boolean
   const [free, setFree] = useState<boolean | null>(null);
   useEffect(() => {
     const h = username.trim();
-    if (!usernameFormatOk(h)) {
-      setFree(null);
-      return;
-    }
+    // Unknown again as soon as the name changes: the last name's "✓ Available" must not show (or let Continue
+    // through) for this one while it is being asked about (sweep, 2 Dec).
+    setFree(null);
+    if (!usernameFormatOk(h)) return;
     // alive: a slow answer for an earlier handle must not overwrite the answer for the one now typed (Y4).
     let alive = true;
-    const id = setTimeout(() => void usernameAvailable(h).then((ok) => alive && setFree(ok)), 350);
+    const id = setTimeout(
+      () =>
+        void usernameAvailable(h)
+          .then((ok) => alive && setFree(ok))
+          // Could not ask: stays unknown, and the server still refuses a taken name on save.
+          .catch(() => alive && setFree(null)),
+      350,
+    );
     return () => {
       alive = false;
       clearTimeout(id);
