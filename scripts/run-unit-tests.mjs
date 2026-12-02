@@ -36,11 +36,9 @@ const EXCLUDE = new Set([
   // app checked out in OLD_APP_DIR and different node flags.
   'supabase/functions/api/contract.test.ts',
   // Never added to the old hand-kept list in package.json, so `npm test` has
-  // not been running them. They pass today (checked 26 Nov); kept off only so
-  // this change runs exactly the same set as before. Delete these two lines to
-  // switch them on.
+  // not been running it. It passes today (checked 26 Nov). Delete this line to
+  // switch it on. (offerTiming.test.ts was switched on in the 2 Dec worker sweep.)
   'apps/mobile/src/lib/chatWindow.test.ts',
-  'apps/mobile/src/lib/offerTiming.test.ts',
 ]);
 
 const HOOK_TEST = /import\s*\{[^}]*\bregister\b[^}]*\}\s*from\s*['"]node:module['"]/;

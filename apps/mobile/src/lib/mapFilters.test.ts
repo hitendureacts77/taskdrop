@@ -162,3 +162,12 @@ test('taskKm gives the distance for a pinned task and nothing for a remote one o
   assert.equal(taskKm(KONDAPUR, { loc_lat: null, loc_lng: null }), undefined);
   assert.equal(taskKm(null, { loc_lat: 17.4, loc_lng: 78.3 }), undefined);
 });
+
+test('a typed custom max is inclusive: a ₹1,000 job stays under a ₹1,000 ceiling', () => {
+  const rows = [job('a', KONDAPUR.lat, KONDAPUR.lng, 999), job('b', KONDAPUR.lat, KONDAPUR.lng, 1000), job('c', KONDAPUR.lat, KONDAPUR.lng, 1001)];
+  const ids = (f: Partial<typeof DEFAULT_FILTERS>) => filterList(rows, KONDAPUR, { ...DEFAULT_FILTERS, ...f }, NOW).map((j) => j.id).sort();
+  assert.deepEqual(ids({ maxPay: 1000 }), ['a', 'b']);
+  assert.deepEqual(ids({ minPay: 100, maxPay: 1000 }), ['a', 'b']);
+  // The real one-tap range still leaves the edge to the next range.
+  assert.deepEqual(ids({ minPay: 300, maxPay: 1000 }), ['a']);
+});
