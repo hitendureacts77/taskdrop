@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useMemo, useRef } from 'react';
 import { useIsFocused, usePathname, useRouter } from 'expo-router';
-import { useSyncVersion } from './SyncProvider';
+import { useSeenSyncVersion } from './SyncProvider';
 import type { NavParams, ScreenName } from './navTypes';
 import { TAB_ROUTE, isNativeTab, tabForPath } from '../navigation/nativeTabs';
 import { clearParams, putParams, setTabParams } from '../navigation/navParams';
@@ -29,7 +29,7 @@ function screenForPath(pathname: string): ScreenName {
   return m ? (decodeURIComponent(m[1]!) as ScreenName) : 'home';
 }
 
-type Scope = { params: NavParams; focus: number };
+type Scope = { params: NavParams; focus: number; active: boolean };
 const ScopeCtx = createContext<Scope | null>(null);
 const EMPTY: NavParams = {};
 
@@ -64,7 +64,7 @@ export function ScreenScope({
     loaded.current = stamp();
   }
   was.current = focused;
-  const value = useMemo<Scope>(() => ({ params, focus: count.current }), [params, focused]); // eslint-disable-line react-hooks/exhaustive-deps
+  const value = useMemo<Scope>(() => ({ params, focus: count.current, active: focused }), [params, focused]); // eslint-disable-line react-hooks/exhaustive-deps
   return <ScopeCtx.Provider value={value}>{children}</ScopeCtx.Provider>;
 }
 
@@ -75,7 +75,8 @@ export function ScreenScope({
  */
 export function useFocusTick(): number {
   const scope = useContext(ScopeCtx);
-  return (scope?.focus ?? 0) + useSyncVersion();
+  // Out of view, live changes wait until the screen is in front again: one refetch then, not one per ping (C6).
+  return (scope?.focus ?? 0) + useSeenSyncVersion(scope ? scope.active : true);
 }
 
 export function useNav() {

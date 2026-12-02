@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text as RNText, Pressable, TextInput, Animated, Platform, type ScrollViewInstance, type ViewStyle } from 'react-native';
+import { View, Text as RNText, Pressable, TextInput, Animated, Platform, ActivityIndicator, type ScrollViewInstance, type TextInputInstance, type ViewStyle } from 'react-native';
 import { Screen, formatINR, cardSurface } from '../components/ui';
 import { Icon, type IconName } from '../components/Icon';
 import { AmountField } from '../components/AmountField';
@@ -9,7 +9,10 @@ import { CategoryPicker } from '../components/CategoryPicker';
 import { LocationSheet, type PickedPlace } from '../components/LocationSheet';
 import { DateTimeSheet, formatDeadline } from '../components/DateTimeSheet';
 import { Field, IconButton, PrimaryButton, rupees } from '../components/kit';
-import { removeDraft, saveDraft } from '../lib/drafts';
+import { listDrafts, markDraftAiUsed, removeDraft, saveDraft } from '../lib/drafts';
+import { enhanceOutcome, keptAiCarries, offerEnhance } from '../lib/postAiOnce';
+import { PRICE_UNIT_CHOICES, cleanQty, countShort, isCounted, perShort, postedPrice, qtyMax, unitSum, type PriceUnit } from '../lib/priceUnit';
+import { listTemplates, type PostTemplate } from '../lib/postTemplatesStore';
 import { markBigDayPosted } from '../lib/bigDayStore';
 import { bigDayParam } from '../lib/bigDays';
 import { GUEST_DRAFTS_OWNER, isNeedsAccount, needAccount } from '../lib/guest';
@@ -18,6 +21,7 @@ import { FadeIn, HitArea, Pressy, tx } from '../components/primitives';
 import { KeyboardSafe } from '../components/KeyboardSafe';
 import { TaskDescription } from '../components/TaskDescription';
 import { roughPlace } from '../lib/place';
+import { whenFromText } from '../lib/whenFromText';
 import { MAX_PRICE_INR, MIN_PRICE_INR, priceState } from '../lib/limits';
 import { TOP_UP_PCTS, posterEscrowCharge, posterServiceFee } from '@taskdrop/rules';
 import { useTheme } from '../providers/ThemeProvider';
@@ -39,6 +43,7 @@ import { NOT_ALLOWED_LINE } from '../legal/disputePolicy';
 import type { TaskMedia } from '../lib/media';
 import { useVoiceInput } from '../lib/speech';
 import { contactIssueMessage, findContactIssue } from '../lib/mask';
+import { aiWritePost, withAllDetails } from '../lib/aiHelper';
 import { useFees } from '../lib/useFees';
 import { useLayout } from '../lib/layout';
 import { ActionBar, FormPage } from '../components/FormPage';
@@ -128,7 +133,7 @@ let lastParams: object | null = null;
 const OTHER = 'Something else';
 
 /** One picture per "when" choice, so the rows tell apart at a glance. */
-const WHEN_ICONS: Record<WhenKey, IconName> = { now: 'bolt', today: 'sun', '2days': 'calendarTwo', week: 'calendarWeek' };
+const WHEN_ICONS: Record<WhenKey, IconName> = { now: 'bolt', today: 'sun', '2days': 'calendarTwo', weekend: 'calendar', week: 'calendarWeek' };
 
 function isTask(v: unknown): v is Task {
   return !!v && typeof v === 'object' && 'title' in v && 'benchmark_minor' in v;
@@ -208,22 +213,67 @@ export function AiPostScreen() {
   // it is only rewritten when one of those actually changed.
   const [brief, setBrief] = useState<Brief | null>(null);
   const [writtenFrom, setWrittenFrom] = useState<string | null>(null);
+  // The free AI helper (plan F.18): waiting for it, whether it wrote the text, whether this post has had
+  // its one rewrite (owner, 30 Nov), and the one muted line once today's help is used up.
+  const [aiBusy, setAiBusy] = useState(false);
+  const [byAi, setByAi] = useState(false);
+  // Only ever goes from false to true: kept with the saved steps and the draft, never given back.
+  const [aiUsed, setAiUsed] = useState(false);
+  const [aiUsedUp, setAiUsedUp] = useState(false);
+  const [aiGone, setAiGone] = useState(false);
+  // The post as the rules wrote it, kept for "Back to my text" once the AI has rewritten it.
+  const [beforeAi, setBeforeAi] = useState<{ title: string; description: string } | null>(null);
+  const aiReq = useRef(0);
+  // Taken on the tap itself, so a second tap before the screen redraws sends nothing.
+  const aiSending = useRef(false);
+  // A reply that arrives after the screen has closed is dropped: nothing was enhanced, so nothing is used up.
+  useEffect(
+    () => () => {
+      aiReq.current += 1;
+    },
+    [],
+  );
+  // A post picked up from Drafts brings its mark with it.
+  useEffect(() => {
+    if (!draftOwner || !draftId) return;
+    let alive = true;
+    void listDrafts(draftOwner).then((rows) => {
+      if (alive && rows.some((d) => d.id === draftId && d.aiUsed)) setAiUsed(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [draftOwner, draftId]);
   const [title, setTitle] = useState(similar?.title ?? '');
   const [description, setDescription] = useState(similar?.description ?? '');
-  const [category, setCategory] = useState<string>(similar?.category ?? 'Other');
+  // "Send <worker> a task" opens the writer with that person's category (params.category) and its own hint.
+  const presetCategory = typeof params.category === 'string' && params.category.trim() ? params.category.trim().slice(0, 100) : null;
+  const askPlaceholder =
+    typeof params.placeholder === 'string' && params.placeholder.trim()
+      ? params.placeholder.trim().slice(0, 160)
+      : 'What do you need done? E.g. fix the side stand of my scooter at home';
+  const [category, setCategory] = useState<string>(similar?.category ?? presetCategory ?? 'Other');
   const [style, setStyle] = useState<WritingStyle>('professional');
   const [media, setMedia] = useState<TaskMedia | null>(null);
 
   // When.
   // Home's day chips (plan D22, A6) open the composer with the day already picked.
-  const [whenKey, setWhenKey] = useState<WhenKey | 'custom'>(() =>
-    WHEN_OPTIONS.some((o) => o.key === params.when) ? (params.when as WhenKey) : 'today',
+  const [whenKey, setWhenKey] = useState<WhenKey | 'custom' | 'open'>(() =>
+    // No day picked on Home: an open task, no fixed date (owner, 25 Nov, plan 1.19 K).
+    WHEN_OPTIONS.some((o) => o.key === params.when) ? (params.when as WhenKey) : 'open',
   );
   const [customDue, setCustomDue] = useState<Date | null>(null);
+  // The choice filled in from the words of the request ("From what you wrote"); null once the poster picks.
+  const [whenAuto, setWhenAuto] = useState<WhenKey | null>(null);
   const [showDate, setShowDate] = useState(false);
 
-  // Budget.
-  const [budget, setBudget] = useState<number | null>(similar ? Math.round(similar.benchmark_minor / 100) : null);
+  // Budget. A copy of a task priced per hour, day or month starts with the same rate and count.
+  const similarQty = similar && isCounted(similar.price_unit) && similar.price_qty ? similar.price_qty : null;
+  const [priceUnit, setPriceUnit] = useState<PriceUnit>(similarQty && similar && isCounted(similar.price_unit) ? similar.price_unit : 'task');
+  // How many hours, days or months (owner, 2 Dec 2026); null until typed, and for a whole-task price.
+  const [priceQty, setPriceQty] = useState<number | null>(similarQty);
+  // The amount typed: the whole price, or the rate for one hour, day or month.
+  const [budget, setBudget] = useState<number | null>(similar ? Math.round(similar.benchmark_minor / 100 / (similarQty ?? 1)) : null);
   // The top-up bar: an index into TOP_UP_STOPS. The posted price is the typed
   // amount plus that share, so workers see one figure.
   const [topUpStop, setTopUpStop] = useState(0);
@@ -237,6 +287,8 @@ export function AiPostScreen() {
   const [remote, setRemote] = useState(false);
   const [showLoc, setShowLoc] = useState(false);
   const [posting, setPosting] = useState(false);
+  const postingRef = useRef(false);
+  const amountRef = useRef<TextInputInstance>(null);
   // "Staying safe on a job", once before a person's first in-person post (plan 4.9).
   const [safetyOpen, setSafetyOpen] = useState(false);
 
@@ -270,6 +322,30 @@ export function AiPostScreen() {
       alive = false;
     };
   }, [userId]);
+  // "Save as template" on a task's options keeps it here (on this device, for this account).
+  const [templates, setTemplates] = useState<PostTemplate[]>([]);
+  useEffect(() => {
+    if (!userId) return;
+    let alive = true;
+    void listTemplates(userId).then((r) => alive && setTemplates(r));
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
+  // A template starts the post already written, like "Create similar": the poster checks it and goes on.
+  const applyTemplate = (tpl: PostTemplate) => {
+    setPrompt(tpl.title);
+    setAskedFor(tpl.title);
+    setQuestions([]);
+    setAnswers([]);
+    setTitle(tpl.title);
+    setDescription(tpl.description);
+    setCategory(tpl.category);
+    setBudget(tpl.budget > 0 ? tpl.budget : null);
+    setPriceUnit('task');
+    setPriceQty(null);
+    setPhase('brief');
+  };
   // Asked once per request, on the Ask step; "Keep as a task" hides it.
   const [liveAnswerDismissed, setLiveAnswerDismissed] = useState<string | null>(null);
 
@@ -313,6 +389,8 @@ export function AiPostScreen() {
           whenKey,
           customDue: customDue ? customDue.toISOString() : null,
           budget,
+          priceUnit,
+          priceQty: priceUnit === 'task' ? null : priceQty,
           topUpStop,
           split,
           mode,
@@ -321,6 +399,7 @@ export function AiPostScreen() {
           remote,
           opts,
           draftId,
+          aiUsed,
           submitAfterAuth: false,
         }
       : null;
@@ -343,6 +422,8 @@ export function AiPostScreen() {
     setWhenKey(s.whenKey);
     setCustomDue(s.customDue ? new Date(s.customDue) : null);
     setBudget(s.budget);
+    setPriceUnit(s.priceUnit);
+    setPriceQty(s.priceQty);
     setTopUpStop(Math.min(s.topUpStop, TOP_UP_STOPS.length - 1));
     setSplit(s.split);
     setAssign(s.mode);
@@ -351,6 +432,7 @@ export function AiPostScreen() {
     setRemote(s.remote);
     setOpts(s.opts);
     setDraftId(s.draftId);
+    setAiUsed((used) => used || s.aiUsed);
   };
 
   /** Stops any save still waiting: the post is about to be saved by hand, posted or dropped. */
@@ -393,9 +475,10 @@ export function AiPostScreen() {
       // A new post replaces the kept one; an older one with words in it goes to Drafts rather than being lost.
       void loadWizard().then((old) => {
         const o = usable(old);
+        if (keptAiCarries(o, { prompt, draftId: paramDraftId })) setAiUsed(true);
         if (!o || !viewer || o.prompt.trim().length < 3 || o.prompt.trim() === prompt.trim()) return;
         if (o.draftId && o.draftId === paramDraftId) return;
-        void saveDraft(viewer, o.prompt, o.draftId);
+        void saveDraft(viewer, o.prompt, o.draftId, o.aiUsed);
       });
       setHydrated(true);
       return;
@@ -442,7 +525,7 @@ export function AiPostScreen() {
     };
     // `snapshot` reads exactly these.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, viewer, phase, reached, prompt, questions, askedFor, answers, brief, writtenFrom, title, description, category, style, media, whenKey, customDue, budget, topUpStop, split, mode, place, placeSource, remote, opts, draftId]);
+  }, [hydrated, viewer, phase, reached, prompt, questions, askedFor, answers, brief, writtenFrom, title, description, category, style, media, whenKey, customDue, budget, priceUnit, priceQty, topUpStop, split, mode, place, placeSource, remote, opts, draftId, aiUsed]);
 
   // Closing under a save still waiting (a tab tapped, a screen opened on top): save it now.
   useEffect(
@@ -487,9 +570,20 @@ export function AiPostScreen() {
     };
   }, [hydrated, userId, guest]);
 
+  // Spoken words show in the box while the person talks: each partial result
+  // replaces the last one after whatever was typed before they tapped Speak.
+  const promptNow = useRef(prompt);
+  promptNow.current = prompt;
+  const voiceBase = useRef<string | null>(null);
   const voice = useVoiceInput(
-    (text) => setPrompt((cur) => (cur.trim() ? cur.trim() + ' ' + text : text)),
+    (text, partial) => {
+      if (voiceBase.current === null) voiceBase.current = promptNow.current.trim();
+      const base = voiceBase.current;
+      if (!partial) voiceBase.current = null;
+      setPrompt(base ? base + ' ' + text : text);
+    },
     flash,
+    { interim: true },
   );
 
   // Home's mic opens this screen already listening (plan item 2), once.
@@ -505,17 +599,20 @@ export function AiPostScreen() {
 
   /** Forward from `from` -- or, when an earlier step was being changed, straight back to where they were. */
   const advance = (from: Phase) => {
+    // Place and Extras are steps of their own again (owner, 28 Nov: keep all eight steps).
     setPhase(ORDER[Math.max(at(from) + 1, reached)] ?? 'review');
   };
 
   /** Reopen a finished step. Only ever backwards, and never while posting. */
   const reopen = (p: Phase) => {
     if (posting || at(p) > reached) return;
+    cancelEnhance();
     setPhase(p);
   };
 
   /** One step back; Details is passed over when the request had no questions. */
   const stepBack = () => {
+    cancelEnhance();
     let i = at(phase) - 1;
     if (ORDER[i] === 'picks' && questions.length === 0) i -= 1;
     const p = ORDER[i];
@@ -523,12 +620,72 @@ export function AiPostScreen() {
   };
 
   const writeBrief = (with_: Answer[], nextStyle: WritingStyle = style) => {
+    aiReq.current += 1;
+    aiSending.current = false;
+    setAiBusy(false);
+    setByAi(false);
+    setBeforeAi(null);
     const b = askBrief(prompt.trim(), with_, nextStyle);
     setBrief(b);
     setWrittenFrom(JSON.stringify([prompt.trim(), with_, nextStyle]));
     setTitle(b.title);
     setDescription(briefToDescription(b));
-    setCategory(b.category);
+    // The rules' category, unless they found none and the post was opened with one (Send <worker> a task).
+    setCategory(b.category === 'Other' && presetCategory ? presetCategory : b.category);
+  };
+
+  /**
+   * "Enhance my post with AI": only when the person taps it, after the rules wrote the post, and once per post.
+   * The AI gets the current text and the answers; every answer it leaves out is added back. Any "no" leaves the
+   * text as it is and does not use up the one rewrite.
+   */
+  const enhance = () => {
+    if (aiSending.current || aiBusy || aiUsed || !userId) return;
+    aiSending.current = true;
+    // What "Back to my text" returns to: the text as it stood before the rewrite.
+    const before = { title, description, category };
+    const id = ++aiReq.current;
+    setAiBusy(true);
+    // On Review (owner, 2 Dec 2026), in place: no scroll and no skeleton, so nothing moves under a finger, and
+    // Post stays on. The post shows as it is, dimmed, until the answer comes.
+    const answers = liveAnswers();
+    void aiWritePost({ prompt: prompt.trim() || title.trim(), answers, style, draft: { title, description } }).then((r) => {
+      // Posted, an Edit tapped, or the screen closed meanwhile: the answer is dropped and nothing is used up.
+      if (id !== aiReq.current) return;
+      aiSending.current = false;
+      setAiBusy(false);
+      const out = enhanceOutcome(before, r, (newTitle, newText) => withAllDetails(newTitle, newText, answers));
+      if (!out.applied) {
+        if (out.usedUp) setAiUsedUp(true);
+        if (out.gone) setAiGone(true);
+        flash(out.message);
+        return;
+      }
+      // Title and description only: the category the poster left is never touched by the AI.
+      setBeforeAi({ title: before.title, description: before.description });
+      setTitle(out.next.title);
+      setDescription(out.next.description);
+      setByAi(true);
+      setAiUsed(true);
+      if (draftOwner && draftId) void markDraftAiUsed(draftOwner, draftId);
+    });
+  };
+
+  /** Stops waiting for the AI (Post, or an Edit, was tapped): the post stays as it is and nothing is used up. */
+  const cancelEnhance = () => {
+    if (!aiBusy && !aiSending.current) return;
+    aiReq.current += 1;
+    aiSending.current = false;
+    setAiBusy(false);
+  };
+
+  /** "Back to my text": the post as it was before the AI touched it. Does not give the rewrite back. */
+  const backToMyText = () => {
+    if (!beforeAi) return;
+    setTitle(beforeAi.title);
+    setDescription(beforeAi.description);
+    setByAi(false);
+    setBeforeAi(null);
   };
 
   /** Ask -> Details. The questions are only asked again if the request changed. */
@@ -537,6 +694,15 @@ export function AiPostScreen() {
     if (req.length < 5) return flash('Tell us a bit more about what you need');
     if (promptTooLong(prompt)) return flash(`That is too long. Keep it under ${PROMPT_MAX} characters.`);
     if (looksLikeGibberish(req)) return flash('That doesn’t read like a task yet. Say what you need in a few real words.');
+    // A day named in the request pre-picks the closest choice, unless the poster already chose one.
+    const named = whenFromText(req);
+    if (named && (whenKey === 'open' || (whenAuto !== null && whenKey === whenAuto))) {
+      setWhenKey(named);
+      setWhenAuto(named);
+    } else if (!named && whenAuto !== null && whenKey === whenAuto) {
+      setWhenKey('open');
+      setWhenAuto(null);
+    }
     if (askedFor !== req) {
       const qs = askQuestions(req);
       setQuestions(qs);
@@ -585,25 +751,34 @@ export function AiPostScreen() {
     writeBrief(liveAnswers(), s);
   };
 
+  // An open task (plan 1.19 K) posts with no date; `due` stays a date so the date sheet has a start.
+  const openEnded = whenKey === 'open';
   const due = useMemo(
-    () => (whenKey === 'custom' ? (customDue ?? dueFor('week')) : dueFor(whenKey)),
+    () => (whenKey === 'custom' ? (customDue ?? dueFor('week')) : whenKey === 'open' ? dueFor('week') : dueFor(whenKey)),
     [whenKey, customDue],
   );
 
   const promptIssue = findContactIssue(prompt);
   const titleIssue = findContactIssue(title);
   const descIssue = findContactIssue(description);
-  const canLeaveBrief =
-    title.trim().length >= 4 && description.trim().length >= 10 && !titleIssue && !descIssue;
+  const canLeaveBrief = title.trim().length >= 4 && description.trim().length >= 10 && !titleIssue && !descIssue;
   const topUpPct = TOP_UP_STOPS[topUpStop] ?? 0;
-  // What is posted: the poster's own amount plus the top-up.
-  const price = Math.round((budget ?? 0) * (1 + topUpPct / 100));
-  // The own amount must reach the smallest price, and what is posted (top-up included) must stay under the most (B90).
+  // Priced per hour, day or month (owner, 2 Dec 2026): `budget` is then the rate and the price is the rate
+  // times the count. What is posted is the poster's own amount plus the top-up; offers, the held money and
+  // auto-hire all use that total.
+  const counted = isCounted(priceUnit);
+  const qtyNeeded = counted && priceQty === null;
+  const { rate: postedRate, total: price } = postedPrice({ unit: priceUnit, rate: budget, qty: priceQty, topUpPct });
+  // The poster's own total, before the top-up.
+  const baseTotal = (budget ?? 0) * (counted ? (priceQty ?? 0) : 1);
+  // The own total must reach the smallest price, and what is posted (top-up included) must stay under the most (B90).
   // At a place, with no place set: Continue and Post stay off (B91).
   const noPlace = placeMissing(remote, place);
-  const budgetLow = priceState(budget) === 'low';
+  const budgetLow = !qtyNeeded && priceState(baseTotal) === 'low';
   const budgetHigh = priceState(price) === 'high';
-  const budgetOk = (budget ?? 0) >= MIN_PRICE_INR && !budgetHigh;
+  const budgetOk = (budget ?? 0) > 0 && !qtyNeeded && baseTotal >= MIN_PRICE_INR && !budgetHigh;
+  /** "₹600 · ₹200/hr × 3 hrs" for a counted price; the total alone for a whole task. */
+  const priceWords = isCounted(priceUnit) && priceQty ?`${rupees(price)} · ${rupees(postedRate)}${perShort(priceUnit)} × ${countShort(priceUnit, priceQty)}` : rupees(price);
   const fees = useFees();
   // Fee and held total are worked out in paise, the way the server does it.
   const feeMinor = posterServiceFee(price * 100, fees.posterFee);
@@ -710,8 +885,13 @@ export function AiPostScreen() {
       return needAccount('post', requestResumeSubmit);
     }
     if (!userId) return flash('Sign in to post a task');
-    if (posting) return;
-    if (!remote && !safetySeen && (await needsSafetyCard(userId))) {
+    if (posting || postingRef.current) return;
+    // Taken on the tap itself: a second tap before the screen redraws posts nothing (one task, not two).
+    postingRef.current = true;
+    // Posting while the AI is still writing posts the text as it stands; a late answer is dropped.
+    cancelEnhance();
+    if (!remote && !safetySeen && (await needsSafetyCard(userId).catch(() => false))) {
+      postingRef.current = false;
       setSafetyOpen(true);
       return;
     }
@@ -728,14 +908,18 @@ export function AiPostScreen() {
           return;
         }
       }
-      const minutes = Math.max(60, Math.round((due.getTime() - Date.now()) / 60000));
+      // An open task has no date; a week stands in as the rough time a job takes (the column needs one).
+      const minutes = openEnded ? 7 * 24 * 60 : Math.max(60, Math.round((due.getTime() - Date.now()) / 60000));
       const task = await createTask({
         posterId: userId,
-        pillar: brief?.pillar ?? pillarFor(category),
+        // The group (services, products, local help) follows the category the poster left selected.
+        pillar: pillarFor(category),
         title: title.trim(),
         description: description.trim(),
         benchmarkMinor: price * 100,
         topUpPct,
+        // Per hour, day or month: the total above is exactly the rate times the count (the server checks).
+        ...(isCounted(priceUnit) && priceQty ? { priceUnit, priceQty, priceRateMinor: postedRate * 100 } : {}),
         timeLimitMinutes: minutes,
         flag: whenKey === 'now' ? 'urgent' : 'none',
         media,
@@ -746,7 +930,7 @@ export function AiPostScreen() {
         skills: brief?.skills ?? similar?.skills ?? [],
         difficulty: brief?.difficulty ?? (similar?.difficulty as Brief['difficulty'] | null) ?? 'medium',
         assignmentMode: mode,
-        dueAt: due.toISOString(),
+        dueAt: openEnded ? null : due.toISOString(),
         milestones,
         flash: opts.flash || undefined,
         liveAnswer: opts.liveAnswer || undefined,
@@ -766,11 +950,12 @@ export function AiPostScreen() {
       setMode('poster');
       celebrate('Task posted');
       reset('myTasks');
-      go('taskManage', { taskId: task.id });
+      go('taskManage', { taskId: task.id, posted: true });
     } catch (e) {
       if (isNeedsAccount(e)) return;
       flash(e instanceof Error ? e.message : 'Could not post your task');
     } finally {
+      postingRef.current = false;
       setPosting(false);
     }
   };
@@ -787,7 +972,7 @@ export function AiPostScreen() {
   const leave = () => {
     forget();
     if (draftOwner && prompt.trim().length >= 3) {
-      void saveDraft(draftOwner, prompt, draftId);
+      void saveDraft(draftOwner, prompt, draftId, aiUsed);
       flash('Draft saved. Find it under Drafts in My Tasks.');
     }
     back();
@@ -898,13 +1083,14 @@ export function AiPostScreen() {
     sub: string,
     urgent = false,
     neutral = false,
+    badge?: string,
   ) => (
     <FadeIn key={key} translateY={10} delay={Math.min(index, t.motion.staggerMax) * t.motion.stagger}>
       <Pressable
         onPress={onPress}
         accessibilityRole="radio"
         accessibilityState={{ selected: on }}
-        accessibilityLabel={`${head}. ${sub}`}
+        accessibilityLabel={`${head}.${badge ? ` ${badge}.` : ''} ${sub}`}
         style={({ pressed }) => ({
           flexDirection: 'row',
           alignItems: 'center',
@@ -935,7 +1121,14 @@ export function AiPostScreen() {
           <Icon name={icon} size={21} color={urgent ? t.colors.signalDeep : neutral ? t.colors.ink : t.colors.accentDeep} strokeWidth={2} />
         </View>
         <View style={{ flex: 1 }}>
-          <RNText style={tx('700', 16, t.colors.ink)}>{head}</RNText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <RNText style={tx('700', 16, t.colors.ink)}>{head}</RNText>
+            {badge ? (
+              <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: t.colors.btn }}>
+                <RNText style={tx('700', 11, t.colors.onAccent)}>{badge}</RNText>
+              </View>
+            ) : null}
+          </View>
           <RNText style={tx('400', 13, t.colors.muted, { marginTop: 2 })}>{sub}</RNText>
         </View>
         <View
@@ -972,7 +1165,7 @@ export function AiPostScreen() {
         <TextInput
           value={prompt}
           onChangeText={setPrompt}
-          placeholder="What do you need done? E.g. fix the side stand of my scooter at home"
+          placeholder={askPlaceholder}
           placeholderTextColor={t.colors.muted}
           multiline
           autoFocus
@@ -1060,6 +1253,43 @@ export function AiPostScreen() {
               </View>
             </View>
           </FadeIn>
+        ) : null}
+
+        {!prompt.trim() && templates.length > 0 ? (
+          <>
+            {label('YOUR TEMPLATES')}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {templates.map((tpl) => (
+                <Pressable
+                  key={tpl.id}
+                  onPress={() => applyTemplate(tpl)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Start from your template ${tpl.title}`}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                    maxWidth: '100%',
+                    paddingVertical: 9,
+                    paddingHorizontal: 12,
+                    borderRadius: 999,
+                    borderWidth: 1,
+                    borderColor: t.colors.accentBorder,
+                    backgroundColor: t.colors.accentSoft,
+                    opacity: pressed ? 0.8 : 1,
+                  })}
+                >
+                  <Icon name="bookmark" size={13} color={t.colors.accentDeep} strokeWidth={2.2} />
+                  <RNText style={tx('700', 13, t.colors.accentDeep, { flexShrink: 1 })} numberOfLines={1}>
+                    {tpl.title}
+                  </RNText>
+                  {tpl.budget > 0 ? (
+                    <RNText style={tx('600', 12, t.colors.accentDeep, { fontVariant: ['tabular-nums'] })}>{rupees(tpl.budget)}</RNText>
+                  ) : null}
+                </Pressable>
+              ))}
+            </View>
+          </>
         ) : null}
 
         {!prompt.trim() ? (
@@ -1221,6 +1451,7 @@ export function AiPostScreen() {
         ) : null}
         {label('PHOTO OR VIDEO · OPTIONAL')}
         <MediaAttach value={media} onChange={setMedia} />
+        {/* "Enhance my post with AI" is on Review, the last step (owner, 2 Dec 2026). */}
       </>
     );
   }
@@ -1228,17 +1459,34 @@ export function AiPostScreen() {
   if (phase === 'when') {
     body = (
       <>
-        {heading('When should it be done by?', 'Workers plan their offers around this.')}
-        <View style={{ marginTop: 20, rowGap: 10 }}>
-          {/* Soonest first, with a line joining the rows from urgent to relaxed. */}
+        {heading('Close this task by', 'Workers see this date. If it passes with nobody picked, the task stays open and we remind you to pick a new one. No fixed date keeps it open until you pick someone.')}
+        {whenAuto !== null && whenKey === whenAuto ? (
+          <RNText style={tx('600', 12, t.colors.accentDeep, { marginTop: 12 })} accessibilityLiveRegion="polite">
+            From what you wrote
+          </RNText>
+        ) : null}
+        <View style={{ marginTop: whenAuto !== null && whenKey === whenAuto ? 8 : 20, rowGap: 10 }}>
+          {/* No fixed date first (the default, owner 25 Nov), then the dates soonest first, with a line joining them. */}
           <View
             pointerEvents="none"
             style={{ position: 'absolute', left: 34, top: 34, bottom: 34, width: 3, borderRadius: 2, backgroundColor: t.colors.line }}
           />
+          {whenRow(
+            'open',
+            0,
+            whenKey === 'open',
+            () => setWhenKey('open'),
+            'calendar',
+            'No fixed date',
+            'An open task: it stays open until you pick someone',
+            false,
+            true,
+            'Recommended',
+          )}
           {WHEN_OPTIONS.map((o, i) =>
             whenRow(
               o.key,
-              i,
+              i + 1,
               whenKey === o.key,
               () => setWhenKey(o.key),
               WHEN_ICONS[o.key],
@@ -1249,7 +1497,7 @@ export function AiPostScreen() {
           )}
           {whenRow(
             'custom',
-            WHEN_OPTIONS.length,
+            WHEN_OPTIONS.length + 1,
             whenKey === 'custom',
             () => setShowDate(true),
             'calendarCheck',
@@ -1278,32 +1526,84 @@ export function AiPostScreen() {
     body = (
       <>
         {heading('What will you pay?', 'Your price, your call. You pay only when you pick an offer, and TaskDrop holds it until you approve the work.')}
-        <View style={{ marginTop: 20 }}>
+        {/* For the whole task, or a rate per hour, day or month times how many (owner, 2 Dec 2026). */}
+        {label('PRICE IS FOR')}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }} accessibilityRole="radiogroup">
+          {PRICE_UNIT_CHOICES.map((u) =>
+            chip(u.label, priceUnit === u.key, () => {
+              if (u.key === priceUnit) return;
+              setPriceUnit(u.key);
+              // A count typed for days may be too many months: kept only while it still fits.
+              setPriceQty((q) => (isCounted(u.key) && q !== null ? Math.min(q, qtyMax(u.key)) : null));
+            }),
+          )}
+        </View>
+        <View style={{ marginTop: 14 }}>
           {card(
+            // The whole card opens the keypad: on Android a tap just off the digits did nothing (owner video, 2 Dec).
             <View style={{ alignItems: 'center', paddingVertical: 6 }}>
-              <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 0.9 })}>TASK PRICE</RNText>
-              {/* Fixed width: a web <input> otherwise sizes itself to ~20ch
-                  and pushes the box off the screen. AmountField draws its own ₹. */}
+              <Pressable onPress={() => amountRef.current?.focus()} accessible={false} style={{ alignItems: 'center', alignSelf: 'stretch' }}>
+              <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 0.9 })}>
+                {isCounted(priceUnit) ? `PRICE PER ${priceUnit.toUpperCase()}` : 'PRICE FOR THE WHOLE TASK'}
+              </RNText>
+              {/* Fixed width: a web <input> otherwise sizes itself to ~20ch and pushes the box off the screen. */}
               <View style={{ width: 230, marginTop: 8, borderBottomWidth: 2, borderBottomColor: t.colors.accent, paddingBottom: 4 }}>
                 <AmountField
+                  inputRef={amountRef}
                   rupees={budget}
                   onChangeRupees={setBudget}
-                  min={10}
+                  prefix
                   align="center"
-                  placeholder="₹0"
-                  style={tx('800', 44, t.colors.ink, { width: '100%', padding: 0 })}
+                  placeholder="0"
+                  accessibilityLabel={isCounted(priceUnit) ? `Price per ${priceUnit}, in rupees` : 'Price for the whole task, in rupees'}
+                  style={tx('800', 44, t.colors.ink, { padding: 0 })}
                 />
               </View>
+              </Pressable>
+              {isCounted(priceUnit) ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16 }}>
+                  <RNText style={tx('600', 14, t.colors.text)}>How many {priceUnit}s?</RNText>
+                  <TextInput
+                    value={priceQty === null ? '' : String(priceQty)}
+                    onChangeText={(v) => setPriceQty(cleanQty(v, priceUnit))}
+                    keyboardType="number-pad"
+                    inputMode="numeric"
+                    maxLength={3}
+                    placeholder="0"
+                    placeholderTextColor={t.colors.muted}
+                    accessibilityLabel={`How many ${priceUnit}s`}
+                    style={tx('800', 20, t.colors.ink, {
+                      width: 72,
+                      height: 44,
+                      textAlign: 'center',
+                      borderRadius: 12,
+                      borderWidth: 1.5,
+                      borderColor: priceQty === null ? t.colors.line : t.colors.accent,
+                      backgroundColor: t.colors.surface,
+                      fontVariant: ['tabular-nums'],
+                      padding: 0,
+                      ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null),
+                    })}
+                  />
+                </View>
+              ) : null}
               <RNText
-                style={tx('600', 12, budget !== null && budget > 0 && !budgetOk ? t.colors.signalDeep : t.colors.muted, { marginTop: 12 })}
+                style={tx('600', 12, budget !== null && budget > 0 && !budgetOk ? t.colors.signalDeep : t.colors.muted, { marginTop: 12, textAlign: 'center' })}
+                accessibilityLiveRegion="polite"
               >
                 {budget === null || budget === 0
-                  ? 'Type any amount'
-                  : budgetHigh
-                    ? `The most is ${rupees(MAX_PRICE_INR)}${topUpPct > 0 && !(budget !== null && budget > MAX_PRICE_INR) ? ' with the top-up. Lower the top-up or the price' : ''}`
-                    : budgetLow
-                      ? `The lowest price is ${rupees(MIN_PRICE_INR)}`
-                      : `From ${rupees(MIN_PRICE_INR)} up to ${rupees(MAX_PRICE_INR)}`}
+                  ? isCounted(priceUnit)
+                    ? `Type the price for one ${priceUnit}`
+                    : 'Type any amount'
+                  : qtyNeeded
+                    ? `Say how many ${priceUnit}s, up to ${isCounted(priceUnit) ? qtyMax(priceUnit) : ''}`
+                    : budgetHigh
+                      ? `The most is ${rupees(MAX_PRICE_INR)}${counted ? ' in all' : ''}${topUpPct > 0 && baseTotal <= MAX_PRICE_INR ? ' with the top-up. Lower the top-up or the price' : ''}`
+                      : budgetLow
+                        ? `The lowest price is ${rupees(MIN_PRICE_INR)}${counted ? ' in all' : ''}`
+                        : isCounted(priceUnit)
+                          ? (unitSum(priceUnit, budget, priceQty) ?? '')
+                          : `From ${rupees(MIN_PRICE_INR)} up to ${rupees(MAX_PRICE_INR)}`}
               </RNText>
             </View>,
           )}
@@ -1349,7 +1649,7 @@ export function AiPostScreen() {
   if (phase === 'providers') {
     body = (
       <>
-        {heading('Where, and how to hire', 'Most jobs are near home — change it if this one isn’t.')}
+        {heading('Where, and how to hire', 'Most jobs are near home. Change it if this one isn’t.')}
         {label('WHERE IS THE JOB?')}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           {choice('place', !remote, () => setRemote(false), 'pin', 'At a place', 'Someone comes to you, or goes there')}
@@ -1489,8 +1789,29 @@ export function AiPostScreen() {
             </Pressable>
           </View>
           <View style={{ padding: 16 }}>
-            <RNText style={tx('800', 18, t.colors.ink, { letterSpacing: -0.3, marginBottom: 12 })}>{title.trim()}</RNText>
-            <TaskDescription text={description} title={title} size="sm" />
+            {byAi && !aiBusy ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  alignSelf: 'flex-start',
+                  gap: 6,
+                  marginBottom: 10,
+                  paddingVertical: 4,
+                  paddingHorizontal: 10,
+                  borderRadius: 999,
+                  backgroundColor: t.colors.aiSoft,
+                }}
+              >
+                <Icon name="sparkle" size={12} color={t.colors.aiInk} strokeWidth={2} />
+                <RNText style={tx('700', 11, t.colors.aiInk)}>Enhanced with AI</RNText>
+              </View>
+            ) : null}
+            {/* While the AI writes, the post stays where it is, only dimmed: nothing moves under a finger. */}
+            <View style={{ opacity: aiBusy ? 0.45 : 1 }}>
+              <RNText style={tx('800', 18, t.colors.ink, { letterSpacing: -0.3, marginBottom: 12 })}>{title.trim()}</RNText>
+              <TaskDescription text={description} title={title} size="sm" />
+            </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 14 }}>
               <View style={{ backgroundColor: t.colors.surface2, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 }}>
                 <RNText style={tx('600', 11, t.colors.text)}>{category}</RNText>
@@ -1504,10 +1825,67 @@ export function AiPostScreen() {
           </View>
         </View>
 
+        {/* "Enhance my post with AI" sits here, on Review (owner, 2 Dec 2026): one button, one rewrite per post.
+            The button and its waiting line take the same room, so nothing below moves. */}
+        {hydrated && (aiBusy || offerEnhance({ signedIn: !!userId, used: aiUsed, busy: aiBusy, unavailable: aiGone || aiUsedUp })) ? (
+          <View style={{ marginTop: 12 }}>
+            {aiBusy ? (
+              <View
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}
+                accessibilityLabel="Enhancing your post"
+                accessibilityLiveRegion="polite"
+              >
+                <ActivityIndicator size="small" color={t.colors.aiInk} />
+                <RNText style={tx('700', 13, t.colors.aiInk)}>Enhancing your post…</RNText>
+              </View>
+            ) : (
+              <Pressy
+                onPress={enhance}
+                label="Enhance my post with AI"
+                style={{
+                  alignSelf: 'flex-start',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  minHeight: 44,
+                  paddingHorizontal: 16,
+                  borderRadius: 999,
+                  backgroundColor: t.colors.aiSoft,
+                }}
+              >
+                <Icon name="sparkle" size={15} color={t.colors.aiInk} strokeWidth={2} />
+                <RNText style={tx('700', 13, t.colors.aiInk)}>Enhance my post with AI</RNText>
+              </Pressy>
+            )}
+            <RNText style={tx('400', 12, t.colors.muted, { marginTop: 6 })}>
+              {aiBusy
+                ? 'A few seconds at most. You can post now; your text stays as it is.'
+                : 'Optional, once per post. AI tidies the wording and keeps every detail and your category.'}
+            </RNText>
+          </View>
+        ) : null}
+        {aiUsed && !aiBusy ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 }}>
+            <RNText style={tx('400', 12, t.colors.muted)} accessibilityLiveRegion="polite">
+              AI was used on this post.
+            </RNText>
+            {byAi && beforeAi ? (
+              <Pressy onPress={backToMyText} label="Back to my text" style={{ minHeight: 44, justifyContent: 'center' }}>
+                <RNText style={tx('700', 13, t.colors.accentDeep)}>Back to my text</RNText>
+              </Pressy>
+            ) : null}
+          </View>
+        ) : null}
+        {aiUsedUp ? (
+          <RNText style={tx('400', 12, t.colors.muted, { marginTop: 12 })} accessibilityLiveRegion="polite">
+            You have used today's AI help.
+          </RNText>
+        ) : null}
+
         <View style={{ marginTop: 12, ...cardSurface(t, 20), paddingHorizontal: 16, paddingVertical: 4 }}>
-          {row('clock', 'Done by', `${whenKey === 'custom' ? 'A date you picked' : whenLabel} · ${formatDeadline(due)}`, 'when')}
+          {row('clock', 'Close this task by', openEnded ? 'No fixed date · open task' : `${whenKey === 'custom' ? 'A date you picked' : whenLabel} · ${formatDeadline(due)}`, 'when')}
           {divider}
-          {row('tag', 'Budget', `${rupees(price)}${topUpPct ? ` · incl. ${topUpPct}% top up` : ''}${split ? ` · in ${split} steps` : ''}`, 'budget')}
+          {row('tag', 'Budget', `${priceWords}${topUpPct ? ` · incl. ${topUpPct}% top up` : ''}${split ? ` · in ${split} steps` : ''}`, 'budget')}
           {divider}
           {row('pin', 'Where', whereLabel, 'providers')}
           {divider}
@@ -1515,6 +1893,11 @@ export function AiPostScreen() {
           {divider}
           {row('sparkle', 'Options', optionsSummary(opts).join(' · ') || 'None', 'options')}
         </View>
+        {noPlace ? (
+          <RNText style={tx('600', 12, t.colors.signalDeep, { marginTop: 8 })} accessibilityLiveRegion="polite">
+            {PLACE_MISSING_LINE}
+          </RNText>
+        ) : null}
         {crewSize > 1 ? (
           <RNText style={tx('600', 12, t.colors.accentDeep, { marginTop: 8, marginLeft: 4 })}>
             {crewSize} helpers, {rupees(crewShareMinor(price * 100, crewSize) / 100)} each. Each one is hired and held for separately.
@@ -1522,7 +1905,10 @@ export function AiPostScreen() {
         ) : null}
 
         <View style={{ marginTop: 12, ...cardSurface(t, 20), padding: 16, gap: 8 }}>
-          <Row label="Task budget" value={rupees(price)} />
+          <Row
+            label={isCounted(priceUnit) && priceQty ? `Task budget (${rupees(postedRate)}${perShort(priceUnit)} × ${countShort(priceUnit, priceQty)})` : 'Task budget'}
+            value={rupees(price)}
+          />
           <Row label={`TaskDrop fee (${Math.round(fees.posterFee * 100)}%)`} value={formatINR(feeMinor)} />
           <View style={{ height: 1, backgroundColor: t.colors.line }} />
           <Row label="Held safely when you accept an offer" value={formatINR(price * 100 + feeMinor)} strong />
@@ -1555,8 +1941,10 @@ export function AiPostScreen() {
   // --------------------------------------------------------------- chrome ---
 
   // Details is left off the path once it is known the request has no questions.
+  // Place and Extras are steps of their own (owner, 28 Nov: keep all eight steps, never fold them into Review).
   const steps = ORDER.filter((p) => p !== 'picks' || questions.length > 0 || askedFor === null);
-  const stepNo = steps.indexOf(phase) + 1;
+  const pathPhase: Phase = phase;
+  const stepNo = steps.indexOf(pathPhase) + 1;
   // The first screen is a quick-post composer: close, Next, a big field, the keyboard.
   const composing = phase === 'what';
 
@@ -1626,7 +2014,7 @@ export function AiPostScreen() {
   const stepPath = (style: ViewStyle) => (
         <View style={style}>
           {steps.map((p, i) => {
-            const here = p === phase;
+            const here = p === pathPhase;
             const done = !here && at(p) <= reached;
             const next = steps[i + 1];
             return (
@@ -1675,16 +2063,18 @@ export function AiPostScreen() {
                 style={({ pressed }) => ({
                   flexDirection: 'row',
                   alignItems: 'center',
-                  gap: 6,
-                  height: 40,
-                  paddingHorizontal: 14,
-                  borderRadius: 12,
+                  gap: 8,
+                  height: 46,
+                  paddingHorizontal: 18,
+                  borderRadius: 999,
+                  borderWidth: 1.5,
+                  borderColor: voice.listening ? t.colors.signalDeep : t.colors.accentDeep,
                   backgroundColor: voice.listening ? t.colors.signalSoft : t.colors.accentSoft,
                   transform: [{ scale: pressed ? t.motion.pressScale : 1 }],
                 })}
               >
-                <Icon name="mic" size={17} color={voice.listening ? t.colors.signalDeep : t.colors.accentDeep} />
-                <RNText style={tx('700', 13, voice.listening ? t.colors.signalDeep : t.colors.accentDeep)}>
+                <Icon name="mic" size={20} color={voice.listening ? t.colors.signalDeep : t.colors.accentDeep} />
+                <RNText style={tx('800', 15, voice.listening ? t.colors.signalDeep : t.colors.accentDeep)}>
                   {voice.listening ? 'Listening…' : 'Speak'}
                 </RNText>
               </Pressable>
@@ -1726,7 +2116,7 @@ export function AiPostScreen() {
   // The top-up bar sits at the bottom, right above Continue, so the price it makes stays in view as it moves.
   const topUpBar =
     phase === 'budget' && budgetOk ? (
-      <TopUpBar stop={topUpStop} onChange={setTopUpStop} base={budget ?? 0} price={price} feeRate={fees.posterFee} />
+      <TopUpBar stop={topUpStop} onChange={setTopUpStop} base={baseTotal} price={price} feeRate={fees.posterFee} />
     ) : null;
 
   // Desktop aside: the post as workers will see it, filled in as the steps are done. It only echoes this screen's state.
@@ -1736,9 +2126,9 @@ export function AiPostScreen() {
       title={title.trim() || prompt.trim()}
       titleFallback="What do you need done?"
       description={description}
-      price={budgetOk ? rupees(price) : null}
+      price={budgetOk ? priceWords : null}
       facts={[
-        ...(reached >= at('when') ? [{ icon: 'clock' as const, text: `Done by ${formatDeadline(due)}` }] : []),
+        ...(reached >= at('when') ? [{ icon: 'clock' as const, text: openEnded ? 'No fixed date · open task' : `Closes by ${formatDeadline(due)}` }] : []),
         ...(reached >= at('providers') ? [{ icon: remote ? ('compass' as const) : ('pin' as const), text: whereLabel }] : []),
       ]}
       tags={[...(reached >= at('brief') ? [category] : []), ...(media ? ['With attachment'] : [])]}
@@ -1885,6 +2275,9 @@ export function AiPostScreen() {
       <DateTimeSheet
         visible={showDate}
         quick={false}
+        title="Close this task by"
+        subtitle="Workers see this date. The task stays open after it."
+        confirmLabel="Set closing time"
         initial={whenKey === 'custom' && customDue ? customDue : due}
         onCancel={() => setShowDate(false)}
         onConfirm={(d) => {

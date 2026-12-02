@@ -11,8 +11,8 @@ import { HuntHelpLink } from './Hunt';
 
 /**
  * The Options step of posting (owner, 2026-11-01): the extras a poster can
- * switch on for this task. A few are suggested on top, each with its reason in
- * the poster's own words; the rest wait under "More options". Nothing is on
+ * switch on for this task. One is suggested on top, only when the task clearly
+ * fits it (owner, 2026-12-01); the rest wait under "More add-ons". Nothing is on
  * until the poster turns it on, and the server checks every one again.
  */
 
@@ -22,6 +22,7 @@ export type PosterOptions = {
   /** 0 = off; otherwise how many helpers, 2 to 10. */
   crewSize: number;
   repeat: 'week' | 'month' | null;
+  /** Someone hired before who also gets a notification with the task's link (the task is open to everyone). */
   preferWorker: { id: string; name: string } | null;
   wantPhotos: boolean;
   photosPublic: boolean;
@@ -86,25 +87,25 @@ export function optionsSummary(o: PosterOptions): string[] {
   if (o.liveAnswer) out.push('Live answer');
   if (o.crewSize >= 2) out.push(`Crew of ${o.crewSize}`);
   if (o.repeat) out.push(o.repeat === 'week' ? 'Repeats weekly' : 'Repeats monthly');
-  if (o.preferWorker) out.push(`${o.preferWorker.name} first`);
+  if (o.preferWorker) out.push(`Also notify ${o.preferWorker.name}`);
   if (o.wantPhotos) out.push(o.photosPublic ? 'Photos, may be shown' : 'Before and after photos');
   return out;
 }
 
-const META: Record<OptionKey, { title: string; icon: IconName; what: string; tone: 'signal' | 'accent' | 'purple' | 'gold' }> = {
-  hunt: { title: 'Make it a Hunt', icon: 'search', what: 'Many people look at once. Pay only the person who finds it', tone: 'gold' },
-  flash: { title: 'Flash Drop', icon: 'bolt', what: 'The first helper nearby to accept gets it, within 30 minutes', tone: 'signal' },
-  crew: { title: 'Get a crew', icon: 'users', what: 'Several helpers, the budget split evenly, one shared chat', tone: 'accent' },
-  regular: { title: 'Offer to someone you hired first', icon: 'heart', what: 'They get 10 minutes to say yes, then everyone sees it', tone: 'purple' },
-  repeat: { title: 'Repeat it', icon: 'repeat', what: 'When it is done, the next one is posted by itself', tone: 'accent' },
-  photos: { title: 'Before-and-after photos', icon: 'camera', what: 'The helper sends both with their proof of work', tone: 'accent' },
-  liveAnswer: { title: 'Live answer', icon: 'eye', what: 'Someone nearby sends a live photo and a short reply', tone: 'accent' },
+const META: Record<OptionKey, { title: string; icon: IconName; what: string; tone: 'signal' | 'accent' | 'purple' | 'gold'; goodIf: string }> = {
+  hunt: { title: 'Make it a Hunt', icon: 'search', what: 'Many people look at once. Pay only the person who finds it', tone: 'gold', goodIf: 'Good if you want to find a thing, like a lost item, a product in stock or a rare part, and you do not know where it is' },
+  flash: { title: 'Flash Drop', icon: 'bolt', what: 'The first helper nearby to accept gets it, within 30 minutes', tone: 'signal', goodIf: 'Good if you need help nearby in a hurry and are happy for the first fair offer to be accepted' },
+  crew: { title: 'Get a crew', icon: 'users', what: 'Several helpers, the budget split evenly, one shared chat', tone: 'accent', goodIf: 'Good if the job needs more than one person at the same time, like a house move or an event' },
+  regular: { title: 'Also notify someone you hired', icon: 'heart', what: 'Your task is open to everyone. They also get a message with the link', tone: 'purple', goodIf: 'Good if someone you hired before did well and you want them to see this task first' },
+  repeat: { title: 'Repeat it', icon: 'repeat', what: 'When it is done, the next one is posted by itself', tone: 'accent', goodIf: 'Good if you need the same job again and again' },
+  photos: { title: 'Before-and-after photos', icon: 'camera', what: 'The helper sends both with their proof of work', tone: 'accent', goodIf: 'Good if you want to see how it looked before and after' },
+  liveAnswer: { title: 'Live answer', icon: 'eye', what: 'Someone nearby sends a live photo and a short reply', tone: 'accent', goodIf: 'Good if you need an answer from someone who is there right now, like a photo, a price or a queue check' },
 };
 
 /**
- * What the step offers. Repeat, Offer-first and Before-and-after photos were
- * taken off (owner, 2026-11-02); Offer-first still shows when "Book again"
- * arrives with someone chosen, so the poster can see it and switch it off.
+ * What the step offers. Repeat and Before-and-after photos were taken off
+ * (owner, 2026-11-02). "Also notify" (owner, 2026-11-27: it replaced the
+ * 10-minute Offer-first) shows when the poster has someone to notify.
  */
 const ALL: OptionKey[] = ['hunt', 'flash', 'crew', 'liveAnswer'];
 
@@ -131,20 +132,24 @@ export function PosterOptionsStep({
 }) {
   const t = useTheme();
   const suggested = suggestions.map((s) => s.key);
-  // Kept for the whole visit, so switching Offer-first off does not hide it.
-  const [bookedAgain] = useState(value.preferWorker !== null);
-  // Who was chosen when this step opened ("Book again", or a service listing's owner who is not a
-  // regular), so Offer-first can be switched back on for them after being switched off.
+  // Kept for the whole visit, so switching "Also notify" off does not hide it.
+  const [arrivedWithPick] = useState(value.preferWorker !== null);
+  // Who was chosen when this step opened ("Notify about a task", or a service listing's owner who is
+  // not a regular), so "Also notify" can be switched back on for them after being switched off.
   const [firstPick] = useState(value.preferWorker);
-  const offered: OptionKey[] = bookedAgain ? ['regular', ...ALL] : ALL;
+  const offered: OptionKey[] = arrivedWithPick ? ['regular', ...ALL] : regulars.length > 0 ? [...ALL, 'regular'] : ALL;
   const rest = offered.filter((k) => !suggested.includes(k));
-  const [moreOpen, setMoreOpen] = useState(suggested.length === 0);
+  // Owner, 1 Dec: show only what fits. The other add-ons stay folded, also when none fits; they open by themselves
+  // only when one of them is already on (coming back to this step), so a choice is never hidden.
+  const [moreOpen, setMoreOpen] = useState<boolean>(
+    () => arrivedWithPick || !!value.hunt || !!value.flash || value.crewSize >= 2 || !!value.liveAnswer || !!value.repeat,
+  );
 
   /** Why an option cannot be used for this task, or null. */
   const blocked = (key: OptionKey): string | null => {
     if (key !== 'hunt' && value.hunt && NOT_WITH_HUNT.includes(key)) return 'Not with a Hunt';
     if (key === 'hunt' && (value.flash || value.crewSize >= 2 || value.liveAnswer || value.repeat || value.preferWorker)) {
-      return 'Not with Flash Drop, a crew, Live answer, Repeat or a regular';
+      return 'Not with Flash Drop, a crew, Live answer, Repeat or Also notify';
     }
     if (remote && (key === 'flash' || key === 'crew' || key === 'liveAnswer')) return 'For jobs at a place';
     if (key === 'crew' && value.liveAnswer) return 'A Live answer is for one person';
@@ -164,7 +169,7 @@ export function PosterOptionsStep({
       case 'crew':
         return onChange({ ...value, crewSize: on ? 0 : crewSizeFrom(prompt) });
       case 'regular': {
-        // Shown only once "Book again" chose someone; it can switch back on after being switched off.
+        // The person chosen on the way in, else the most recent regular.
         const first = regulars[0]?.profile;
         const pick = firstPick ?? (first ? { id: first.id, name: first.display_name } : null);
         return onChange({ ...value, preferWorker: on || !pick ? null : pick });
@@ -282,11 +287,11 @@ export function PosterOptionsStep({
     return null;
   };
 
-  const optionCard = (key: OptionKey, index: number, reason?: string) => {
+  const optionCard = (key: OptionKey, index: number) => {
     const meta = META[key];
     const on = isOn(value, key);
     const why = blocked(key);
-    const title = key === 'regular' && value.preferWorker ? `Offer to ${value.preferWorker.name} first` : meta.title;
+    const title = key === 'regular' && value.preferWorker ? `Also notify ${value.preferWorker.name}` : meta.title;
     const tint =
       meta.tone === 'signal'
         ? { bg: t.colors.signalSoft, fg: t.colors.signalDeep }
@@ -315,10 +320,10 @@ export function PosterOptionsStep({
             <View style={{ flex: 1 }}>
               <RNText style={tx('800', 15, t.colors.ink)}>{title}</RNText>
               <RNText style={tx('400', 12, t.colors.muted, { marginTop: 3, lineHeight: 17 })}>
-                {why && !on ? why : reason || meta.what}
+                {why && !on ? why : meta.what}
               </RNText>
-              {reason && !why ? (
-                <RNText style={tx('600', 12, t.colors.text, { marginTop: 3, lineHeight: 17 })}>{meta.what}</RNText>
+              {!why || on ? (
+                <RNText style={tx('600', 12, t.colors.text, { marginTop: 4, lineHeight: 17 })}>{meta.goodIf}</RNText>
               ) : null}
             </View>
             <Switch on={on} gold={gold} disabled={!!why && !on} label={title} onPress={() => toggle(key)} />
@@ -332,13 +337,13 @@ export function PosterOptionsStep({
   return (
     <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 6 }}>
-        <RNText style={tx('800', 27, t.colors.ink, { letterSpacing: -0.8, lineHeight: 32 })}>Make it go smoothly</RNText>
+        <RNText style={tx('800', 27, t.colors.ink, { letterSpacing: -0.8, lineHeight: 32 })}>Add-ons (optional)</RNText>
         <View style={{ paddingVertical: 3, paddingHorizontal: 10, borderRadius: 999, backgroundColor: t.colors.surface2, borderWidth: 1, borderColor: t.colors.line }}>
-          <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 0.4 })}>Optional</RNText>
+          <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 0.4 })}>You can skip</RNText>
         </View>
       </View>
       <RNText style={tx('400', 14, t.colors.muted, { marginTop: 8, lineHeight: 21 })}>
-        Optional. Most requests skip this — switch something on only if it helps.
+        Most people skip this. Turn one on only if it fits your task.
       </RNText>
       {prompt.trim() ? (
         <View style={{ marginTop: 14, padding: 12, borderRadius: 14, backgroundColor: t.colors.surface2 }}>
@@ -351,9 +356,9 @@ export function PosterOptionsStep({
       {suggestions.length ? (
         <>
           <RNText style={tx('700', 11, t.colors.accentDeep, { letterSpacing: 1.2, marginTop: 22, marginBottom: 10 })}>
-            IF YOU LIKE
+            FITS YOUR TASK
           </RNText>
-          <View style={{ gap: 10 }}>{suggestions.map((s, i) => optionCard(s.key, i, s.reason))}</View>
+          <View style={{ gap: 10 }}>{suggestions.map((s, i) => optionCard(s.key, i))}</View>
         </>
       ) : null}
 
@@ -375,7 +380,7 @@ export function PosterOptionsStep({
         })}
       >
         <View style={{ flex: 1 }}>
-          <RNText style={tx('700', 14, t.colors.ink)}>More options</RNText>
+          <RNText style={tx('700', 14, t.colors.ink)}>{suggestions.length ? 'More add-ons' : 'All add-ons'}</RNText>
           <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })} numberOfLines={1}>
             {rest.map((k) => META[k].title).join(' · ')}
           </RNText>

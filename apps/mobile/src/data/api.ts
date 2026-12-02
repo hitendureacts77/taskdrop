@@ -1,12 +1,19 @@
+import type { ChatState } from '../lib/chatWindow';
 import { ApiError, friendlyMessage, reportError } from '../lib/errors';
 import { callApi } from '../lib/gateway';
 import { ACCOUNT_WRITES, NeedsAccountError, isGuestOp, needAccount } from '../lib/guest';
 import { clientHeaders } from '../lib/appInfo';
 import { FUNCTIONS_REGION, currentUserId, supabase } from '../lib/supabase';
 import { subscribeLive } from '../lib/live';
+import { messageFromPing } from '../lib/chatThread';
 import { count, log } from '../lib/monitoring';
+import { reviewsForRole } from '../lib/reviewsByRole';
 import { noteChange, reusePublic, reuseWhileFresh } from '../lib/freshness';
 import { isPlanB } from '../lib/moneyFlow';
+import { noteOfferSent } from '../lib/appPrompt';
+import type { AutoHire } from '../lib/offerWords';
+import { getAppConfig } from '../lib/appConfig';
+import { outsideAreaMessage } from '../lib/launchAreas';
 import { signInRouteFor, type SignInRoute } from '../lib/username';
 import type { Database, Tables, Enums } from '@taskdrop/db-types';
 
@@ -64,6 +71,19 @@ async function act<T>(op: string, args: Record<string, unknown> = {}): Promise<T
   }
 }
 
+/**
+ * Smart search hints (chips, suggestions, next steps): never the account pop-up and never an error. A server that
+ * does not know the op yet, or refuses it, just means no hints; the search itself still runs.
+ */
+async function hint<T>(op: string, args: Record<string, unknown>, fallback: T): Promise<T> {
+  if (!(await myId()) && !isGuestOp(op)) return fallback;
+  try {
+    return await callApi<T>(op, args);
+  } catch {
+    return fallback;
+  }
+}
+
 /** Same, but signed out simply means "nothing" rather than an error. */
 async function ask<T>(op: string, args: Record<string, unknown>, signedOut: T): Promise<T> {
   if (!(await myId()) && !isGuestOp(op)) return signedOut;
@@ -115,11 +135,49 @@ export type TaskSearch = {
   limit?: number;
   kind?: TaskKind;
   near?: { lat: number; lng: number; radiusKm: number } | null;
+  /** Smart search: chip ids the person removed ("Searching for" pills). */
+  drop?: string[];
+  /** Smart search: keep the spelling as typed (no correction). */
+  exact?: boolean;
 };
 
 export const searchTasks = (input: TaskSearch = {}) => act<Task[]>('searchTasks', { ...input });
 
-export type TaskWithPoster = Task & { poster: Profile | null };
+/** A search result row: the post plus why it matched ("Same need: plumber, leak"), when the server says. */
+export type TaskWithPoster = Task & { poster: Profile | null; match_why?: string | null };
+
+export type SearchChip = { id: string; label: string };
+export type SearchSuggestion = { id: string; label: string; count: number | null };
+export type SearchSuggestResult = { corrected: string | null; chips: SearchChip[]; suggestions: SearchSuggestion[] };
+export type SearchSuggestInput = {
+  q: string;
+  kind: 'request' | 'service';
+  near?: { lat: number; lng: number; radiusKm: number } | null;
+  drop?: string[];
+  exact?: boolean;
+  /** false skips the counts (fast; use while typing). */
+  counts?: boolean;
+};
+
+/** What the search understood (chips), a spelling fix, and what the person may mean. */
+export const searchSuggest = (input: SearchSuggestInput) =>
+  hint<SearchSuggestResult>('searchSuggest', { ...input }, { corrected: null, chips: [], suggestions: [] });
+
+export type SearchFallbacks = {
+  wider: { km: number; count: number } | null;
+  remote: number;
+  related: { labels: string[]; q: string; count: number } | null;
+};
+export type SearchFallbacksInput = {
+  q: string;
+  kind: 'request' | 'service';
+  near?: { lat: number; lng: number; radiusKm: number } | null;
+  drop?: string[];
+};
+
+/** For an empty result: a wider area, remote jobs, close matches. */
+export const searchFallbacks = (input: SearchFallbacksInput) =>
+  hint<SearchFallbacks>('searchFallbacks', { ...input }, { wider: null, remote: 0, related: null });
 
 export async function attachPosters(tasks: Task[]): Promise<TaskWithPoster[]> {
   if (tasks.length === 0) return [];
@@ -139,6 +197,56 @@ export async function searchTasksWithPosters(input: TaskSearch = {}): Promise<Ta
   }
 }
 
+/** Home's feed ready to draw, in one request (speed review J2, C8): see `homeFeed` in supabase/functions/api/home.ts. */
+export type HomeFeed = {
+  /** The caller's home place the feed was read around, or null when none is set. */
+  at: { lat: number; lng: number } | null;
+  rows: TaskWithPoster[];
+  /** Card-size signed links of the rows' pictures, by path. */
+  media: Record<string, string>;
+  /** The auction for these rows (surface 'home'), or null when not asked or refused. */
+  promoted: PromotedLive[] | null;
+};
+
+/**
+ * Home's feed in one request: the home place, the rows (near then remote with `around`), their posters, their
+ * picture links and, with `promo`, the promoted places. Null when the server does not know the op yet: the caller
+ * then reads Home the old way.
+ */
+export async function homeFeed(input: { kind: TaskKind; around?: boolean; promo?: boolean; limit?: number }): Promise<HomeFeed | null> {
+  try {
+    const got = await act<HomeFeed | null>('homeFeed', { ...input });
+    return got && Array.isArray(got.rows) ? got : null;
+  } catch (e) {
+    if (!(e instanceof ApiError) || e.code !== 'UNKNOWN_OP') throw e;
+    return null;
+  }
+}
+
+/** The Earn Home lists the server can answer with their posters attached (POSTER_LISTS in supabase/functions/api/home.ts). */
+export type PosterList = 'remoteTasks' | 'tasksNear' | 'recommendedTasks' | 'urgentTasks';
+
+/**
+ * `read()` then attachPosters, in one request when signed in (speed review J2): the server runs the list `op` with
+ * `args` (the same arguments `read` sends) and attaches the posters. Rows keep the list's order and its own fields
+ * (tasksNear's km). A guest, or an older server, gets the two old reads.
+ */
+export async function listWithPosters<T extends Task>(op: PosterList, args: Record<string, unknown>, read: () => Promise<T[]>): Promise<(T & TaskWithPoster)[]> {
+  if (await myId()) {
+    try {
+      return await act<(T & TaskWithPoster)[]>('listWithPosters', { op, args });
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.code !== 'UNKNOWN_OP') throw e;
+    }
+  }
+  const rows = await read();
+  const attached = new Map((await attachPosters(rows)).map((x) => [x.id, x]));
+  return rows.flatMap((x) => {
+    const full = attached.get(x.id);
+    return full ? [{ ...x, ...full }] : [];
+  });
+}
+
 export const getTask = (taskId: string) => act<Task | null>('getTask', { taskId });
 
 export type TaskDetail = {
@@ -151,6 +259,21 @@ export type TaskDetail = {
 };
 
 export const getTaskDetail = (taskId: string) => act<TaskDetail | null>('getTaskDetail', { taskId });
+
+/** My own review of a task (one per task, migration 284). */
+export type MyReview = { rating: number; comment: string | null; createdAt: string };
+/** Who was hired on one of my tasks, what was held for it, and my own review of it. */
+export type MyTaskPerson = {
+  taskId: string;
+  /** null when nobody was hired, or the hired account is gone (then `hired` is still true). */
+  worker: Profile | null;
+  hired: boolean;
+  escrowMinor: number | null;
+  myReview: MyReview | null;
+};
+/** One read for up to 100 of my tasks (replaces looking each person up with getTaskDetail). */
+export const myTaskPeople = (taskIds: string[]) =>
+  taskIds.length === 0 ? Promise.resolve([] as MyTaskPerson[]) : act<MyTaskPerson[]>('myTaskPeople', { taskIds: taskIds.slice(0, 100) });
 
 export const getWallet = () => ask<Wallet | null>('getWallet', {}, null);
 
@@ -183,6 +306,8 @@ export type TaskHold = {
   settled_at: string | null;
   provider: string;
   mine: 'poster' | 'worker';
+  /** False only while awaiting_payment and the worker has no active payout account yet (migration 281). */
+  payee_ready?: boolean;
 };
 export type MoneyLedgerRow = {
   kind: 'paid' | 'on_hold' | 'hold_cancelled' | 'released' | 'fine_paid' | 'refunded';
@@ -196,18 +321,82 @@ export type MoneyLedger = {
   on_hold_for_me_minor: number;
   my_money_held_minor: number;
   rows: MoneyLedgerRow[];
+  // Migration 295 (the Wallet shows what is held now). Missing on a server without 295: see lib/walletNow.ts.
+  /** Poster: holds Razorpay keeps now, and those tasks (newest paid first, at most 50). */
+  held_count?: number;
+  held_tasks?: MoneyHeldTask[];
+  /** Worker: share still held (nothing asked of Razorpay yet). */
+  held_for_me_now_minor?: number;
+  held_for_me_count?: number;
+  /** Worker: approved and asked of Razorpay, or released by it in the last 3 days (still travelling to the bank). */
+  on_way_minor?: number;
+  on_way_count?: number;
 };
+export type MoneyHeldTask = { task_id: string; task_title: string | null; amount_minor: number; paid_at: string | null };
 
 /** Which money flow is on and the caller's payee state. Null when signed out. */
 export const getMoneyMode = () => ask<MoneyMode | null>('getMoneyMode', {}, null);
 /** The hold on one task, or null when it has none. */
 export const getTaskHold = (taskId: string) => ask<TaskHold | null>('getTaskHold', { taskId }, null);
+/** 292: pay once, invite several offers, the first invited helper to accept gets the task. */
+export type InviteStatus = 'waiting_payment' | 'invited' | 'accepted' | 'lost' | 'cancelled' | 'declined' | 'expired';
+export type InviteRoundStatus = 'awaiting_payment' | 'authorized' | 'capture_asked' | 'captured' | 'cancelled' | 'lapsed' | 'failed';
+export type TaskInvites =
+  | {
+      mine: 'poster';
+      status: InviteRoundStatus;
+      /** What the poster pays: the dearest invited offer plus the service fee. */
+      amount_minor: number;
+      /** Before payment: when the unpaid pick ends. After: when invites stop being acceptable. */
+      expires_at: string;
+      paid_at: string | null;
+      provider: string;
+      winner_id: string | null;
+      invites: {
+        worker_id: string;
+        bid_id: string;
+        status: InviteStatus;
+        offer_minor: number;
+        charged_minor: number;
+        name: string;
+        payee_ready: boolean;
+      }[];
+    }
+  | {
+      mine: 'worker';
+      status: InviteStatus;
+      round: InviteRoundStatus;
+      offer_minor: number;
+      worker_share_minor: number;
+      expires_at: string;
+      /** The worker must have UPI or bank set up before Accept works. */
+      payee_ready: boolean;
+      paid: boolean;
+    };
+/** The task's invite round as the caller may see it, or null when there is none (or nothing for them). */
+export const getTaskInvites = (taskId: string) => ask<TaskInvites | null>('getTaskInvites', { taskId }, null);
+/** Invite up to 5 offers. Each carries the price the poster saw, so an offer edited since is refused. */
+export const inviteHelpers = (taskId: string, picks: { bidId: string; priceMinor: number }[]) =>
+  act<TaskInvites>('inviteHelpers', { taskId, invites: picks });
+/** Take back one invite (workerId) or all of them (no workerId), before anyone accepts. */
+export const cancelInvite = (taskId: string, workerId?: string) =>
+  act<TaskInvites>('cancelInvite', workerId ? { taskId, workerId } : { taskId });
+/** The invited helper takes the task. The payment is then collected and held at once (moneyCapture). */
+export const acceptInvite = async (taskId: string) => {
+  const out = await act<{ ok: boolean; status: string }>('acceptInvite', { taskId });
+  void callMoney({ action: 'capture', taskId }, 'capture failed').catch(() => {
+    // The server retries every hour; nothing for the helper to do.
+  });
+  return out;
+};
+export const declineInvite = (taskId: string) => act<TaskInvites | null>('declineInvite', { taskId });
+
 export const getMoneyLedger = (limit = 100) => ask<MoneyLedger | null>('getMoneyLedger', { limit }, null);
 
 export type Review = Tables<'reviews'> & { author: Profile | null };
 
 export const listReviewsAbout = (userId: string, role: Enums<'app_role'>, limit = 10) =>
-  act<Review[]>('listReviewsAbout', { userId, role, limit });
+  act<Review[]>('listReviewsAbout', { userId, role, limit }).then((rows) => reviewsForRole(rows, role));
 
 export type PosterStats = { profile: Profile | null; requestsPosted: number };
 
@@ -306,14 +495,22 @@ export type Message = {
   sender_id: string;
   body: string;
   created_at: string;
+  /** The sender's phone's own id for it (migration 278); null for older messages. */
+  client_id?: string | null;
 };
+
+export const chatState = (taskId: string) => act<ChatState>('chatState', { taskId });
 
 export const listMessages = (taskId: string) => act<Message[]>('listMessages', { taskId });
 
-export async function sendMessage(taskId: string, _senderId: string, body: string): Promise<Message> {
+/**
+ * `clientId` (lib/chatThread.ts newClientId) is the phone's own id for this message: send it again with the same
+ * id after a failure and the server saves it once (migration 278).
+ */
+export async function sendMessage(taskId: string, _senderId: string, body: string, clientId?: string): Promise<Message> {
   const text = body.trim();
   if (!text) throw new Error('Nothing to send');
-  return act<Message>('sendMessage', { taskId, body: text });
+  return act<Message>('sendMessage', clientId ? { taskId, body: text, clientId } : { taskId, body: text });
 }
 
 export async function taskContactPhone(taskId: string): Promise<string | null> {
@@ -324,26 +521,35 @@ export async function taskContactPhone(taskId: string): Promise<string | null> {
 export const CHAT_MEDIA_PREFIX = '::media::';
 
 /**
- * Live updates for a task's thread. On each ping the new messages are fetched
- * from the server. Returns an unsubscribe function; call it on unmount.
+ * Live updates for a task's thread. The ping carries the new message (migration 279), so it is handed over at
+ * once; the server is asked (listMessages after the newest seen) only when a ping has no usable message (an
+ * older server) and whenever the live channel (re)joins, to catch up on a gap. Returns an unsubscribe function;
+ * call it on unmount.
  */
 export function subscribeToMessages(taskId: string, onInsert: (m: Message) => void): () => void {
-  let after = new Date().toISOString();
+  // A minute back, so a catch-up on the first join also covers the moment the screen's own load was in flight.
+  let after = new Date(Date.now() - 60_000).toISOString();
   let busy: Promise<void> = Promise.resolve();
-  return subscribeLive((ping) => {
-    if (ping.kind !== 'message' || ping.taskId !== taskId) return;
+  const seen = (m: Message) => {
+    if (m.created_at > after) after = m.created_at;
+    onInsert(m);
+  };
+  const catchUp = () => {
     // One fetch at a time, so a burst of pings cannot deliver a message twice.
     busy = busy.then(async () => {
       try {
-        const fresh = await act<Message[]>('listMessages', { taskId, after });
-        for (const m of fresh) {
-          if (m.created_at > after) after = m.created_at;
-          onInsert(m);
-        }
+        for (const m of await act<Message[]>('listMessages', { taskId, after })) seen(m);
       } catch {
         /* the next ping, or the screen's own refresh, catches up */
       }
     });
+  };
+  return subscribeLive((ping) => {
+    if (ping.kind === 'resync') return catchUp();
+    if (ping.kind !== 'message' || ping.taskId !== taskId) return;
+    const row = messageFromPing(ping.message, taskId);
+    if (row) seen(row);
+    else catchUp();
   });
 }
 
@@ -357,6 +563,13 @@ export type NewTask = {
   benchmarkMinor: number;
   /** The share added with the top-up bar; benchmarkMinor already includes it. */
   topUpPct?: number;
+  /**
+   * Priced per hour, day or month (owner, 2 Dec 2026): benchmarkMinor stays the total and must equal
+   * priceRateMinor x priceQty (the server checks). Left out for a whole-task price.
+   */
+  priceUnit?: 'task' | 'hour' | 'day' | 'month';
+  priceQty?: number;
+  priceRateMinor?: number;
   timeLimitMinutes: number;
   flag?: Enums<'task_flag'>;
   media?: { kind: 'image' | 'video'; path: string; seconds?: number } | null;
@@ -385,7 +598,7 @@ export type PosterOptionsInput = {
   /** Crew: how many helpers (2 to 10); benchmarkMinor is the whole budget, split evenly. */
   crewSize?: number;
   repeatEvery?: 'week' | 'month' | null;
-  /** Someone hired before, offered the task for the first 10 minutes. */
+  /** Someone hired before who also gets a notification with the link; the task is open to everyone. */
   preferWorkerId?: string | null;
   wantPhotos?: boolean;
   /** Let the helper show the photos on their profile. */
@@ -397,6 +610,9 @@ export type PosterOptionsInput = {
 
 export async function createTask(input: NewTask): Promise<Task> {
   const { posterId: _poster, ...rest } = input;
+  // Launch areas (admin, migration 260): a job with a place outside every area is not sent. The api refuses it too.
+  const outside = outsideAreaMessage(getAppConfig().launchAreas, input.locLat, input.locLng);
+  if (outside) throw new ApiError(outside, 'FEATURE_OFF', outside, 'launch_areas');
   const task = await act<Task>('createTask', { ...rest });
   count('task.posted');
   return task;
@@ -408,16 +624,33 @@ export async function placeBid(input: {
   priceMinor: number;
   timeLimitMinutes: number;
   message?: string;
-}): Promise<Bid> {
-  const { workerId: _worker, ...rest } = input;
-  return act<Bid>('placeBid', { ...rest });
+  /** The worker's own finish date (plan 1.19 J); asked for when the task's date has passed. */
+  proposedDueAt?: string | null;
+  /** An auto-hire task, offered at or under its price: the server may hire at once. */
+  mayHire?: boolean;
+}): Promise<Bid & { autoHire?: AutoHire }> {
+  const { workerId, mayHire, ...rest } = input;
+  const bid = await act<Bid>('placeBid', { ...rest });
+  const autoHire = mayHire ? await readAutoHire(input.taskId) : undefined;
+  noteOfferSent(workerId, autoHire === 'missed');
+  return { ...bid, autoHire };
+}
+
+/** The hire happens after the insert has answered (an after-insert trigger), so the offer is read back. */
+async function readAutoHire(taskId: string): Promise<AutoHire> {
+  try {
+    const mine = await act<Bid | null>('getMyBid', { taskId });
+    return mine ? (mine.is_locked ? 'hired' : 'missed') : 'unknown';
+  } catch {
+    return 'unknown';
+  }
 }
 
 export const getMyBid = (taskId: string, _userId: string) => act<Bid | null>('getMyBid', { taskId });
 
 export const updateBid = (
   bidId: string,
-  edits: { priceMinor: number; timeLimitMinutes: number; message: string | null },
+  edits: { priceMinor: number; timeLimitMinutes: number; message: string | null; proposedDueAt?: string | null },
 ) => act<Bid>('updateBid', { bidId, ...edits });
 
 export type QuoteVerdict =
@@ -456,13 +689,30 @@ export async function updateProfile(_userId: string, edits: ProfileEdits): Promi
 /**
  * Choose an offer. `expectedPriceMinor` is the price the poster saw: the server refuses with
  * OFFER_CHANGED when the worker changed it since (isOfferChanged), so nobody is charged a price
- * they did not see.
+ * they did not see. `expectedDueAt` is the offer's finish date the poster saw (null when it showed
+ * none): the server refuses with OFFER_DUE_CHANGED when the worker changed it since (227).
  */
-export const lockBid = (bidId: string, payoutMode: Enums<'payout_mode'> = 'one_time', expectedPriceMinor?: number) =>
-  act<Task>('lockBid', expectedPriceMinor == null ? { bidId, payoutMode } : { bidId, payoutMode, expectedPriceMinor });
+export const lockBid = (
+  bidId: string,
+  payoutMode: Enums<'payout_mode'> = 'one_time',
+  expectedPriceMinor?: number,
+  expectedDueAt?: string | null,
+) =>
+  act<Task>('lockBid', {
+    bidId,
+    payoutMode,
+    ...(expectedPriceMinor == null ? null : { expectedPriceMinor }),
+    ...(expectedDueAt === undefined ? null : { expectedDueAt }),
+  });
 
-/** The worker changed the offer's price after the poster looked; reload and show the new one. */
-export const isOfferChanged = (e: unknown) => e instanceof ApiError && e.code === 'OFFER_CHANGED';
+/** The worker changed the offer's price or finish date after the poster looked; reload and show the new one. */
+export const isOfferChanged = (e: unknown) =>
+  e instanceof ApiError && (e.code === 'OFFER_CHANGED' || e.code === 'OFFER_DUE_CHANGED');
+/** The message to show for a changed offer: which part changed. */
+export const offerChangedMessage = (e: unknown) =>
+  e instanceof ApiError && e.code === 'OFFER_DUE_CHANGED'
+    ? 'The helper changed their finish time. Please look again.'
+    : 'The offer changed. Please review the new price.';
 export const payTaskFromWallet = (taskId: string) => act<Task>('payTaskFromWallet', { taskId });
 export const startTask = (taskId: string) => act<Task>('startTask', { taskId });
 export const markWorkDone = (taskId: string) => act<Task>('markWorkDone', { taskId });
@@ -492,6 +742,7 @@ export const cancelTask = async (taskId: string, reason?: string) => {
   settleIfPlanB(taskId); // refund (or split) at once (fire and forget)
   return task;
 };
+export const dropUnpaidHire = (taskId: string) => act<Task>('dropUnpaidHire', { taskId });
 export const openDispute = (taskId: string, reason?: string) =>
   act<Task>('openDispute', { taskId, reason: reason?.trim() || null });
 export const submitReview = (taskId: string, rating: number, comment?: string) =>
@@ -522,6 +773,8 @@ export type Payout = {
   reference: string | null;
   created_at: string;
   updated_at: string;
+  /** When it left (RazorpayX); manual payouts leave it empty, so the paid day falls back to updated_at. */
+  sent_at?: string | null;
 };
 
 export const listPayouts = (limit = 20) => ask<Payout[]>('listPayouts', { limit }, []);
@@ -571,6 +824,21 @@ export type PromotableTask = {
 };
 
 export const promotableTasks = () => ask<PromotableTask[]>('promotableTasks', {}, []);
+
+/** A promotable post on the picker: open, with fewer workers than wanted ("1 of 5 workers"). */
+export type PromotablePost = PromotableTask & {
+  category: string | null;
+  kind: 'request' | 'service';
+  crew_id: string | null;
+  filled: number;
+  wanted: number;
+};
+
+export const PROMOTABLE_PAGE = 10;
+
+/** The caller's promotable posts, newest first, one page at a time. `hasMore` says whether "Show more" has anything. */
+export const promotableTasksPage = (kind: TaskKind, offset = 0, limit = PROMOTABLE_PAGE) =>
+  ask<{ items: PromotablePost[]; hasMore: boolean }>('promotableTasksPage', { kind, offset, limit }, { items: [], hasMore: false });
 
 /** Daily budgets in whole rupees and campaign lengths in days that `start_promotion` accepts. */
 export type PromotionTiers = { budgets: number[]; days: number[] };
@@ -647,6 +915,11 @@ export type Promotion = {
   starts_at: string | null;
   ends_at: string | null;
   created_at: string;
+  /** listPromotions only (migration 203). */
+  day_budget_minor?: number | null;
+  spent_minor?: number;
+  alerted_count?: number;
+  task?: { title: string; kind: 'request' | 'service'; status: string } | null;
 };
 
 export const startPromotion = (taskId: string, days: number, amountMinor: number) =>
@@ -675,6 +948,99 @@ export async function recordAdImpression(taskId: string): Promise<void> {
 export async function recordAdClick(taskId: string): Promise<void> {
   await quietly('recordAdClick', { taskId }, null);
 }
+
+// ------------------------------------------------- promotions: bidding (migration 203) ---
+
+/** Everything the Promote screen needs for one post: budget limits, lengths, how busy the area is, its campaign. */
+export type PromotionQuote = {
+  kind: 'request' | 'service';
+  remote: boolean;
+  days: number[];
+  minDayMinor: number;
+  maxDayMinor: number;
+  floorMinor: number;
+  topSlots: number;
+  viewerTopPerDay: number;
+  areaKm: number;
+  /** Other live promotions of the same kind in the area. */
+  others: number;
+  /** Average price of a top show in the area over the last 7 days; null when there is none yet. */
+  areaPriceMinor: number | null;
+  areaTopShowsDay: number | null;
+  nearbyActive: number;
+  promotion: {
+    id: string; status: Promotion['status']; days: number; amountMinor: number; dayBudgetMinor: number | null;
+    startsAt: string | null; endsAt: string | null;
+  } | null;
+};
+
+export const promotionQuote = (taskId: string) => act<PromotionQuote>('promotionQuote', { taskId });
+export const setPromoAlerts = (on: boolean) => act<boolean>('setPromoAlerts', { on });
+
+/** A live promotion near the viewer; `top` when it won a top place in this auction (place 1 or 2). */
+export type PromotedLive = {
+  task_id: string;
+  promotion_id: string;
+  /** Who posted it: for a service, the helper to lift in Hire-side lists and the helpers map. */
+  poster_id: string;
+  top: boolean;
+  place: number | null;
+};
+
+/**
+ * Runs the auction for the top places when a list opens: live promoted tasks (kind 'request', for people
+ * earning) or services (for people hiring) near a point. `taskIds` is the list the viewer is looking at after
+ * their filters; only those can win. The server charges the winners, once per few minutes per viewer.
+ */
+export async function promotedLive(
+  kind: 'request' | 'service',
+  near: { lat: number; lng: number; radiusKm?: number } | null,
+  opts: { surface?: 'list' | 'home' | 'map' | 'search'; taskIds?: string[] } = {},
+): Promise<PromotedLive[]> {
+  if (!(await myId())) return [];
+  return quietly<PromotedLive[]>('promotedLive', {
+    kind, lat: near?.lat ?? null, lng: near?.lng ?? null, radiusKm: Math.round(near?.radiusKm ?? 10),
+    surface: opts.surface ?? 'list',
+    ...(opts.taskIds ? { taskIds: opts.taskIds.slice(0, 500) } : {}),
+  }, []);
+}
+
+export type PromoSurface = 'list' | 'home' | 'map' | 'search' | 'alert' | 'detail';
+
+/** One showing of a promoted post that is not a top place (labels, map pins, alerts). Free; never fails the screen. */
+export async function recordPromoView(taskId: string, surface: PromoSurface, top: boolean): Promise<void> {
+  await quietly('recordPromoView', { taskId, surface, top }, null);
+}
+
+/** What the payer of a promotion sees. */
+export type PromotionResults = {
+  promotionId: string;
+  taskId: string;
+  kind: 'request' | 'service';
+  status: Promotion['status'];
+  days: number;
+  amountMinor: number;
+  dayBudgetMinor: number;
+  spentMinor: number;
+  todaySpentMinor: number;
+  todayBudgetMinor: number;
+  startsAt: string | null;
+  endsAt: string | null;
+  /** When it stops spending: the end, or up to 2 days later while money is left. */
+  lastEndAt: string | null;
+  topShows: number;
+  avgPriceMinor: number | null;
+  areaPriceMinor: number | null;
+  saw: number;
+  onTop: number;
+  opened: number;
+  bySurface: Partial<Record<PromoSurface | 'other', number>>;
+  offersSince: number;
+  offersBefore: number;
+  alerted: number;
+};
+
+export const promotionResults = (promotionId: string) => act<PromotionResults>('promotionResults', { promotionId });
 
 // -------------------------------------------------------------- payments ---
 
@@ -789,6 +1155,21 @@ export type MoneyCheckout =
 export const moneyCheckout = (taskId: string, returnUrl: string) =>
   callMoney<MoneyCheckout>({ action: 'checkout', taskId, returnUrl }, 'Could not start the payment. Nothing was charged. Please try again in a few minutes.');
 
+export type InviteCheckout =
+  | { ok: true; status: InviteRoundStatus }
+  | { ok: true; status: 'awaiting_payment'; fundId: string; provider: string; chargedMinor: number; simulated: boolean; checkout: { url?: string; html?: string } };
+
+/** 292: pay for an invite round. The money is only authorised until a helper accepts. */
+export const moneyFundCheckout = (taskId: string, returnUrl: string) =>
+  callMoney<InviteCheckout>({ action: 'fund-checkout', taskId, returnUrl }, 'Could not start the payment. Nothing was charged. Please try again in a few minutes.');
+
+/** 292: did the invite payment go through? On staging, `simulate` is the test payment itself. */
+export const moneyFundSync = (taskId: string, simulate = false) =>
+  callMoney<{ ok?: boolean; status: string }>(
+    simulate ? { action: 'fund-sync', taskId, simulate: true } : { action: 'fund-sync', taskId },
+    'Could not check the payment',
+  );
+
 /** Ask whether the payment arrived. On staging, `simulate` is the test payment itself. */
 export const moneySync = (taskId: string, simulate = false) =>
   callMoney<{ ok?: boolean; status: string }>(
@@ -856,10 +1237,15 @@ export type ListingInput = {
   locLng: number | null;
 };
 
-export async function createListing(userId: string, input: ListingInput): Promise<Task> {
+/** `pillar` and `media` are set only when a service is first listed; `updateListing` cannot change them. */
+export async function createListing(
+  userId: string,
+  input: ListingInput & Partial<Pick<NewTask, 'pillar' | 'media'>>,
+): Promise<Task> {
   return createTask({
     posterId: userId,
-    pillar: 'services',
+    pillar: input.pillar ?? 'services',
+    media: input.media,
     title: input.title,
     description: input.description,
     benchmarkMinor: input.priceMinor,
@@ -922,9 +1308,18 @@ export const sendCrewMessage = (crewId: string, body: string) => act<CrewMessage
 /** Someone this poster hired for finished jobs: the Regulars list. */
 export type Regular = { profile: Profile; jobs: number; categories: string[]; lastAt: string | null };
 export const myRegulars = () => quietly<Regular[]>('myRegulars', {}, []);
+/**
+ * Tell a regular about one of your open tasks (migration 230): one notification with the link, once per
+ * helper per task. Nothing is reserved; the task stays open to everyone. `already` = they were told before.
+ */
+export const notifyHelperAboutTask = (taskId: string, workerId: string) =>
+  act<{ sent: boolean; already: boolean }>('notifyHelperAboutTask', { taskId, workerId });
 
 export const setRepeat = (taskId: string, every: 'week' | 'month' | null) =>
   act<{ id: string; repeat_every: string | null }>('setRepeat', { taskId, every });
+/** A new date on an open post, or null to make it open-ended (plan 1.19 J). A crew's posts move together. */
+export const setTaskDue = (taskId: string, dueAt: string | null) =>
+  act<{ id: string; due_at: string | null }>('setTaskDue', { taskId, dueAt });
 /** Raise the top-up on an open post to a bigger step (migration 194). The server works out the new price. */
 export const raiseTopUp = (taskId: string, topUpPct: number) =>
   act<{ id: string; topup_pct: number; benchmark_minor: number } | null>('raiseTopUp', { taskId, topUpPct });

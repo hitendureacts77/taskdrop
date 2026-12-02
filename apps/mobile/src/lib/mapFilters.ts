@@ -6,12 +6,25 @@
  */
 
 /** Straight-line km (haversine), as in mapReach; kept here so this file loads on its own in the node tests. */
-function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const rad = Math.PI / 180;
   const dLat = (b.lat - a.lat) * rad;
   const dLng = (b.lng - a.lng) * rad;
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
   return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/**
+ * How far a task is from the place the list is around, for the "2.4 km" on every Find work card (Ideas board).
+ * Undefined for a remote task, a task with no pin, or when there is no place yet.
+ */
+export function taskKm(
+  at: { lat: number; lng: number } | null,
+  task: { loc_lat: number | null; loc_lng: number | null },
+): number | undefined {
+  if (!at || task.loc_lat == null || task.loc_lng == null) return undefined;
+  const km = distanceKm(at, { lat: task.loc_lat, lng: task.loc_lng });
+  return Number.isFinite(km) ? km : undefined;
 }
 
 export type WorkType = 'all' | 'local' | 'remote';
@@ -34,7 +47,7 @@ export type MapFilters = {
   sort: JobSort;
 };
 
-export const DEFAULT_FILTERS: MapFilters = { km: 10, minPay: 0, maxPay: 0, work: 'all', auto: false, offers: false, dueSoon: false, sort: 'pay' };
+export const DEFAULT_FILTERS: MapFilters = { km: 10, minPay: 0, maxPay: 0, work: 'all', auto: false, offers: false, dueSoon: false, sort: 'new' };
 
 /** The one-tap distances in the Filters sheet; the slider reaches every whole km between. */
 export const KM_STEPS = [2, 5, 10, 25, 50, 100];
@@ -49,7 +62,8 @@ export const PRICE_PRESETS: { min: number; max: number }[] = [
   { min: 5000, max: 0 },
 ];
 /** Where one one-tap range ends and the next begins (₹300, ₹1,000, ₹5,000). */
-const RANGE_EDGES = new Set(PRICE_PRESETS.filter((p) => p.min > 0).map((p) => p.min));
+const isPresetRange = (f: { minPay: number; maxPay: number }) =>
+  PRICE_PRESETS.some((p) => p.max > 0 && p.min === f.minPay && p.max === f.maxPay);
 
 export const WORK_LABELS: Record<WorkType, string> = { all: 'All', local: 'Nearby', remote: 'Remote' };
 export const SORT_LABELS: Record<JobSort, string> = { pay: 'Best pay', near: 'Nearest', new: 'Newest' };
@@ -98,7 +112,7 @@ export const hasPrice = (f: MapFilters) => f.minPay > 0 || f.maxPay > 0;
 
 /** How many filters differ from the default (the badge on the Filters button). Distance always counts as chosen, so it is left out. */
 export function changedFilters(f: MapFilters): number {
-  return (hasPrice(f) ? 1 : 0) + (f.work !== 'all' ? 1 : 0) + (f.auto ? 1 : 0) + (f.offers ? 1 : 0) + (f.dueSoon ? 1 : 0) + (f.sort !== 'pay' ? 1 : 0);
+  return (hasPrice(f) ? 1 : 0) + (f.work !== 'all' ? 1 : 0) + (f.auto ? 1 : 0) + (f.offers ? 1 : 0) + (f.dueSoon ? 1 : 0) + (f.sort !== DEFAULT_FILTERS.sort ? 1 : 0);
 }
 
 /** Does anything hide jobs? (The order never does.) */
@@ -128,14 +142,16 @@ export function matchesJob(j: FilterableJob, f: MapFilters, now: number = Date.n
   if (f.maxPay > 0 && rupees > f.maxPay) return false;
   // A price on the edge of two one-tap ranges belongs to the upper one, so each job sits in exactly one
   // range and the ranges add up to "Any price" (B179: a ₹300 job was in "Under ₹300" and "₹300–₹1,000").
-  if (f.maxPay > 0 && rupees === f.maxPay && RANGE_EDGES.has(f.maxPay)) return false;
+  // Only for the one-tap ranges themselves: a typed custom max is inclusive.
+  if (f.maxPay > 0 && rupees === f.maxPay && isPresetRange(f)) return false;
   if (f.auto !== f.offers) {
     const auto = j.assignment_mode === 'auto';
     if (f.auto ? !auto : auto) return false;
   }
   if (f.dueSoon) {
     const due = j.due_at ? Date.parse(j.due_at) : NaN;
-    if (j.flag !== 'urgent' && !(Number.isFinite(due) && due <= now + DUE_SOON_MS)) return false;
+    // A date already gone by is not "due soon" (the task stays open after it, plan 1.19 J).
+    if (j.flag !== 'urgent' && j.flag !== 'emergency' && !(Number.isFinite(due) && due > now && due <= now + DUE_SOON_MS)) return false;
   }
   return true;
 }

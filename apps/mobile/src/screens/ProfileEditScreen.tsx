@@ -12,7 +12,7 @@ import { useActions } from '../providers/AppStateProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { useMode } from '../providers/ModeProvider';
 import { getProfile, listReviewsAbout, updateProfile, type Profile } from '../data/api';
-import { updateProfileExtras, verificationState } from '../data/extras';
+import { publicProfileStats, updateProfileExtras, verificationState } from '../data/extras';
 import { PresenceDot } from '../components/PresenceDot';
 import { imageSource, pickMedia, pickedFromFile, signedMediaUrl, uploadMedia, type PickedMedia } from '../lib/media';
 import { useFileDrop } from '../lib/useFileDrop';
@@ -20,12 +20,10 @@ import { levelFor, profileStrength } from '../lib/levels';
 import { findContactIssue, profileIssueMessage } from '../lib/mask';
 import { ActionBar, FormPage, FormSection } from '../components/FormPage';
 import { useLayout } from '../lib/layout';
+import { SKILL_OPTIONS } from '../lib/catalogPick';
+import { SkillPicker } from '../components/SkillPicker';
 
-export const SKILL_OPTIONS = [
-  'Repairs', 'Delivery', 'Errands', 'Sourcing', 'Local intel', 'Cleaning', 'Carpentry', 'Painting',
-  'Photography', 'Video editing', 'Graphic design', 'Content writing', 'Data entry', 'Tutoring',
-  'Web development', 'Career coaching', 'Event planning', 'Translation', 'Research',
-];
+export { SKILL_OPTIONS };
 
 export const LANGUAGES = [
   'English', 'Hindi', 'Telugu', 'Tamil', 'Kannada', 'Malayalam', 'Marathi', 'Bengali', 'Gujarati', 'Punjabi', 'Urdu', 'Odia',
@@ -51,7 +49,6 @@ export function ProfileEditScreen() {
   const [bio, setBio] = useState('');
   const [skills, setSkills] = useState<string[]>([]);
   const [langs, setLangs] = useState<string[]>([]);
-  const [customSkill, setCustomSkill] = useState('');
   const [place, setPlace] = useState<{ label: string; lat: number | null; lng: number | null } | null>(null);
   const [showLoc, setShowLoc] = useState(false);
   const [avatar, setAvatar] = useState<string | null>(null);
@@ -61,18 +58,21 @@ export function ProfileEditScreen() {
   const [reviews, setReviews] = useState(0);
   const [lastSeen, setLastSeen] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [jobsDone, setJobsDone] = useState(0);
 
   useEffect(() => {
     if (!userId) return;
     let alive = true;
     void (async () => {
-      const [profile, v, r] = await Promise.all([
+      const [profile, v, r, st] = await Promise.all([
         getProfile(userId),
         verificationState(),
         listReviewsAbout(userId, worker ? 'worker' : 'poster').catch(() => []),
+        publicProfileStats(userId).catch(() => null),
       ]);
       if (!alive || !profile) return;
       setP(profile);
+      setJobsDone(st?.jobsDone ?? 0);
       setBio((worker ? profile.worker_bio : profile.bio) ?? '');
       setSkills(profile.skills ?? []);
       setLangs(profile.languages ?? []);
@@ -101,7 +101,8 @@ export function ProfileEditScreen() {
       JSON.stringify(langs) !== JSON.stringify(p.languages ?? []) ||
       (place?.label ?? null) !== (p.loc_label ?? null));
   const strength = profileStrength(draft, verify, reviews, worker ? 'worker' : 'poster');
-  const level = levelFor(p?.worker_rating_count ?? 0, Number(p?.worker_rating_avg ?? 0));
+  // Levels go on jobs done, as on the public profile; not on how many reviews came in.
+  const level = levelFor(jobsDone, Number(p?.worker_rating_avg ?? 0));
   // Posters have no Skills tab: their second tab is Status.
   const view = worker ? tab : tab === 1 ? 2 : 0;
   const words = bio.trim().split(/\s+/).filter(Boolean).length;
@@ -111,9 +112,11 @@ export function ProfileEditScreen() {
   // The picker, or (on web) a photo dropped onto the profile card.
   const choosePhoto = async (pick: () => Promise<PickedMedia | null> = () => pickMedia('image')) => {
     if (!userId || photoBusy) return;
+    let before: string | null | undefined;
     try {
       const picked = await pick();
       if (!picked) return;
+      before = avatar;
       setAvatar(picked.uri);
       setPhotoBusy(true);
       const stored = await uploadMedia(picked, 'avatar');
@@ -121,6 +124,8 @@ export function ProfileEditScreen() {
       setP(next);
       celebrate('Photo updated');
     } catch (e) {
+      // Not saved: put the old photo back, so the card does not show one that is gone on the next visit.
+      if (before !== undefined) setAvatar(before);
       flash(e instanceof Error ? e.message : 'Could not add that photo');
     } finally {
       setPhotoBusy(false);
@@ -174,7 +179,7 @@ export function ProfileEditScreen() {
           {avatar ? (
             <Image source={imageSource(avatar)} style={{ width: 84, height: 84 }} contentFit="cover" />
           ) : (
-            <RNText style={tx('800', 32, '#FFFFFF')}>{(p?.display_name ?? '?').charAt(0).toUpperCase()}</RNText>
+            <RNText style={tx('800', 32, t.colors.onAccent)}>{(p?.display_name ?? '?').charAt(0).toUpperCase()}</RNText>
           )}
           {photoBusy ? (
             <View style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' }}>
@@ -276,41 +281,7 @@ export function ProfileEditScreen() {
     </View>
   );
 
-  const skillPills = (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: desktop ? 0 : 12 }}>
-      {[...new Set([...SKILL_OPTIONS, ...skills])].map((s) => (
-        <Pill key={s} label={s} active={skills.includes(s)} onPress={() => toggle(skills, setSkills, s, 8)} />
-      ))}
-    </View>
-  );
-
-  const customSkillField = (
-    <Field
-      style={{ marginTop: 14 }}
-      value={customSkill}
-      onChangeText={setCustomSkill}
-      placeholder="Add another skill"
-      maxLength={30}
-      returnKeyType="done"
-      onSubmitEditing={() => {
-        const s = customSkill.trim();
-        if (s) toggle(skills, setSkills, s.charAt(0).toUpperCase() + s.slice(1), 8);
-        setCustomSkill('');
-      }}
-      right={
-        <Pressable
-          onPress={() => {
-            const s = customSkill.trim();
-            if (s) toggle(skills, setSkills, s.charAt(0).toUpperCase() + s.slice(1), 8);
-            setCustomSkill('');
-          }}
-          hitSlop={8}
-        >
-          <RNText style={tx('700', 13, t.colors.accentDeep)}>Add</RNText>
-        </Pressable>
-      }
-    />
-  );
+  const skillPills = <SkillPicker kind="skill" variant="profile" value={skills} onChange={setSkills} max={8} />;
 
   const statusText = (
     <RNText style={tx('400', 12, t.colors.muted, { marginTop: desktop ? 0 : 6, lineHeight: 18 })}>
@@ -359,7 +330,7 @@ export function ProfileEditScreen() {
               hint="Pick up to 8. We use these to recommend tasks to you and to show you on the explore page."
             >
               {skillPills}
-              {customSkillField}
+
             </FormSection>
           ) : null}
           <FormSection title="Your status">
@@ -401,7 +372,7 @@ export function ProfileEditScreen() {
                   Pick up to 8. We use these to recommend tasks to you and to show you on the explore page.
                 </RNText>
                 {skillPills}
-                {customSkillField}
+
               </>
             ) : null}
 

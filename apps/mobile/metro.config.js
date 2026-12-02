@@ -29,4 +29,30 @@ config.resolver.nodeModulesPaths = [
 // It did not show up on web, because react-native-web imports neither.
 config.resolver.disableHierarchicalLookup = false;
 
+// Phone apps: a module is read and run when something first uses it, not all at start-up, so a screen
+// nobody opens costs nothing on the way in (speed review C1). The website keeps Expo's default. A module
+// that must run at start needs a bare `import './x'` or a call; navigation/registry.tsx uses getters.
+const getTransformOptions = config.transformer.getTransformOptions;
+config.transformer.getTransformOptions = async (...args) => {
+  const base = (await getTransformOptions?.(...args)) ?? {};
+  if (args[1]?.platform === 'web') return base;
+  return { ...base, transform: { ...base.transform, inlineRequires: true } };
+};
+
+// Website: Sentry's React Native SDK asks for expo-router inside a try/catch (route names for traces).
+// The website never runs expo-router (App.tsx has its own navigation), but that one `require` put all of
+// it, about 450 KB, into the first script (speed review J1). There it resolves to an empty module, so
+// Sentry finds no router and skips that part, as it would in an app without expo-router.
+const resolveRequest = config.resolver.resolveRequest;
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (
+    platform === 'web' &&
+    (moduleName === 'expo-router' || moduleName.startsWith('expo-router/')) &&
+    /[\\/]@sentry[\\/]react-native[\\/]/.test(context.originModulePath)
+  ) {
+    return { type: 'empty' };
+  }
+  return (resolveRequest ?? context.resolveRequest)(context, moduleName, platform);
+};
+
 module.exports = config;

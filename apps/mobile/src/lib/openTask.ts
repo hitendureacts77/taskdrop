@@ -31,7 +31,7 @@ export function taskToFeedRow(task: TaskWithPoster): FeedRow {
     // The same words as the list card (B179: a request said SERVICES here and Tutoring & Education there).
     category: categoryLabel(task),
     title: task.title,
-    meta: task.flag === 'urgent' ? 'Urgent' : (place ?? 'Location not shared'),
+    meta: task.flag === 'emergency' ? 'Emergency' : task.flag === 'urgent' ? 'Urgent' : (place ?? 'Location not shared'),
     amountMinor: task.benchmark_minor,
     hasMedia: Boolean(task.media_path),
     glyph: task.media_kind === 'video' ? '▶' : task.media_path ? '▤' : '',
@@ -43,5 +43,11 @@ export function taskToFeedRow(task: TaskWithPoster): FeedRow {
     by: task.due_at ? formatDeadline(new Date(task.due_at)) : null,
     options: optionLabels(task).map((b) => b.label),
     hunt: isHunt(task),
+    kind: task.kind === 'service' ? 'service' : 'request',
+    posterId: task.poster_id,
+    poster: task.poster,
+    minutes: task.time_limit_minutes,
+    lat: task.loc_lat ?? null,
+    lng: task.loc_lng ?? null,
   };
 }

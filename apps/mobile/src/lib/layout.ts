@@ -27,11 +27,12 @@ export const RAIL_WIDTH = 84;
  * Desktop columns (docs/design/desktop-fit/PLAN.md, Q1). FULL fills the area
  * beside the menu (maps); FEED, READ and FORM fill it less a gutter, up to a cap.
  * READ and FORM keep a small cap on purpose: line length, one form at a time.
- * FEED stops at 1280 (docs/design/desktop-web/PLAN.md, 4.1): a web page's content width, so the page header and
- * the cards below it line up on a big monitor instead of stretching edge to edge (1680 before).
+ * FEED stops at 1760 (was 1280, docs/design/desktop-web/PLAN.md, 4.1): with the 0.92 page zoom (task 1.19 S) a
+ * 1280 cap left ~280 px empty beside the menu on a 1920 px screen. 1760 fills a 1920 screen less the gutter and
+ * still stops the page stretching edge to edge on bigger monitors. ListPage (LIST_MAX) and Wallet use the same cap.
  */
 export type ColumnClass = 'full' | 'feed' | 'read' | 'form';
-export const FEED_MAX = 1280;
+export const FEED_MAX = 1760;
 export const READ_MAX = 960;
 export const FORM_MAX = 760;
 export const GUTTER_MIN = 24;
@@ -42,13 +43,20 @@ export const CARD_MIN = 290;
 export const TWO_PANE_MIN = 940;
 
 /**
- * Desktop scale (PLAN.md, Q2): the whole page grows with the window through
- * CSS zoom on <html> (lib/desktopScale.web.ts), so text, controls, spacing and
- * icons grow together. Never below 1, never above SCALE_MAX, and never so much
- * that the design height drops under SCALE_MIN_HEIGHT.
+ * Desktop scale: the whole page is sized through CSS zoom on <html>
+ * (lib/desktopScale.web.ts), so text, controls, spacing and icons move together.
+ *
+ * Owner, 26 Nov (task 1.19 S): text on desktop felt too big next to sites like
+ * Upwork (14 px body, 16 px paragraphs). The page now draws at SCALE_MIN (0.92,
+ * so the 14 px menu reads as about 13 px) up to a 1920 px wide window, then grows
+ * gently to SCALE_MAX on very wide monitors. Before, it grew from 1 to 1.35.
+ * A short window never zooms above height / SCALE_MIN_HEIGHT, and never below
+ * SCALE_MIN. Phones, tablets and the Android app are not touched (scale 1).
  */
-export const SCALE_MAX = 1.35;
-const SCALE_STEP_WIDTH = 3200;
+export const SCALE_MIN = 0.92;
+export const SCALE_MAX = 1.05;
+const SCALE_FLAT_UNTIL = 1920;
+const SCALE_STEP_WIDTH = 6400;
 const SCALE_MIN_HEIGHT = 650;
 
 const clamp = (lo: number, v: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -59,8 +67,8 @@ const zoomWorks =
 
 /** The desktop scale for a browser window of this real size (CSS px). */
 export function desktopScaleFor(width: number, height: number): number {
-  const byWidth = clamp(1, 1 + (width - DESKTOP_MIN_WIDTH) / SCALE_STEP_WIDTH, SCALE_MAX);
-  return Math.max(1, Math.round(Math.min(byWidth, height / SCALE_MIN_HEIGHT) * 100) / 100);
+  const byWidth = clamp(SCALE_MIN, SCALE_MIN + (width - SCALE_FLAT_UNTIL) / SCALE_STEP_WIDTH, SCALE_MAX);
+  return Math.max(SCALE_MIN, Math.round(Math.min(byWidth, height / SCALE_MIN_HEIGHT) * 100) / 100);
 }
 
 export type Layout = {

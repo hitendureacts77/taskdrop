@@ -36,6 +36,7 @@ export type IconName =
   | 'gift'
   | 'trending'
   | 'bolt'
+  | 'siren'
   | 'trophy'
   | 'filter'
   | 'close'
@@ -66,7 +67,23 @@ export type IconName =
   | 'calendarWeek'
   | 'calendarCheck'
   | 'download'
-  | 'smartphone';
+  | 'smartphone'
+  | 'paperclip'
+  | 'file'
+  // Service icons for the map (owner, 1 Dec 2026): what a helper offers, at a glance.
+  | 'school'
+  | 'palette'
+  | 'megaphone'
+  | 'code'
+  | 'broom'
+  | 'truck'
+  | 'plug'
+  | 'roller'
+  | 'car'
+  | 'utensils'
+  | 'scissors'
+  | 'leaf'
+  | 'dumbbell';
 
 const STROKE: Partial<Record<IconName, string>> = {
   home: 'M4 10.6 12 4l8 6.6V20h-5v-6H9v6H4v-9.4Z',
@@ -96,6 +113,7 @@ const STROKE: Partial<Record<IconName, string>> = {
   gift: 'M4 10h16v3.5H4zM5.5 13.5V20h13v-6.5M12 10v10M12 10c-1.5-3.5-5.5-4-5.5-1.5S12 10 12 10Zm0 0c1.5-3.5 5.5-4 5.5-1.5S12 10 12 10Z',
   trending: 'M3.5 17 9.5 11l3.5 3.5L20.5 7M15 7h5.5v5.5',
   bolt: 'M13 2.5 5 13.5h6l-1 8 8-11h-6l1-8Z',
+  siren: 'M4 20.5h16M6.5 20.5V15a5.5 5.5 0 0 1 11 0v5.5M12 3v2.5M4.6 6.6l1.7 1.7M19.4 6.6l-1.7 1.7M2.5 12.5h2M19.5 12.5h2M9.5 15a2.5 2.5 0 0 1 2.5-2.5',
   trophy: 'M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H4.5a3 3 0 0 0 3.8 4.3M16 6h3.5a3 3 0 0 1-3.8 4.3M12 13v4M8.5 20h7M9.5 17h5',
   filter: 'M4 6h16M7 12h10M10 18h4',
   close: 'M6 6l12 12M18 6 6 18',
@@ -129,7 +147,24 @@ const STROKE: Partial<Record<IconName, string>> = {
   calendarCheck: 'M3.5 6.5h17v13.5h-17zM3.5 10.5h17M8 4v3M16 4v3M9.5 15.5l2 2 3.5-3.5',
   download: 'M12 4v11M7 10.5l5 5 5-5M5 20h14',
   smartphone: 'M8.5 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM11 17.5h2',
+  paperclip: 'M19.5 11.5l-7.6 7.6a4.9 4.9 0 0 1-6.9-6.9l8.2-8.2a3.3 3.3 0 0 1 4.6 4.6l-8.2 8.2a1.6 1.6 0 0 1-2.3-2.3l7.5-7.5',
+  file: 'M6.5 3h7.5l4.5 4.5V21h-12V3ZM14 3v4.5h4.5M9 12.5h6M9 16h6',
   live: 'M9.5 12a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M6.5 6.5a8 8 0 0 0 0 11M17.5 6.5a8 8 0 0 1 0 11',
+  // A graduation cap: tutoring and classes.
+  school: 'M2.5 9.5 12 5l9.5 4.5L12 14 2.5 9.5ZM6.5 11.6v4.4c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5v-4.4M21.5 9.5v5',
+  palette:
+    'M12 3.5a8.5 8.5 0 0 0 0 17c1.1 0 1.8-.7 1.8-1.6 0-1.2-1-1.5-1-2.6 0-.9.8-1.6 1.8-1.6h2.1a3.8 3.8 0 0 0 3.8-3.8c0-4.2-3.8-7.4-8.5-7.4ZM7.5 11.5h.01M9.5 7.8h.01M14.2 7.3h.01M17 10.5h.01',
+  megaphone: 'M3.5 10v4h3l9 5V5l-9 5h-3ZM6.5 14l1.5 6h2.6l-1.2-5M18.5 9.5a3.5 3.5 0 0 1 0 5',
+  code: 'M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5M13.5 5l-3 14',
+  broom: 'M19 3.5l-6 7.5M8.5 11h7.5l1.8 3.3-1.1 6.2H7.8l-1.1-6.2L8.5 11ZM10.3 20.5v-3.3M13.7 20.5v-3.3',
+  truck: 'M2.5 6.5h11.5v9.5H2.5zM14 9.5h3.8l3.2 3.5V16h-7M4.6 18a1.9 1.9 0 1 0 3.8 0 1.9 1.9 0 1 0-3.8 0M15.1 18a1.9 1.9 0 1 0 3.8 0 1.9 1.9 0 1 0-3.8 0',
+  plug: 'M9 3.5v4M15 3.5v4M6.5 7.5h11v3a5.5 5.5 0 0 1-11 0v-3ZM12 16v4.5',
+  roller: 'M4.5 4.5h12.5v4.5H4.5zM17 6.75h2.5v5.25H11v3M9.5 15h3v5.5h-3z',
+  car: 'M4 16.5v-4.2L6.2 7h11.6l2.2 5.3v4.2H4ZM4 12.3h16M6.5 16.5v2.3M17.5 16.5v2.3M7.5 14.4h.01M16.5 14.4h.01',
+  utensils: 'M6.5 3.5v6a2.3 2.3 0 0 0 4.6 0v-6M8.8 3.5v17M17 20.5v-17c-2.2 1.1-3.3 3.6-3.3 6.8v4.2H17',
+  scissors: 'M3.8 6.5a2.6 2.6 0 1 0 5.2 0 2.6 2.6 0 1 0-5.2 0M3.8 17.5a2.6 2.6 0 1 0 5.2 0 2.6 2.6 0 1 0-5.2 0M8.4 8.2 20 18M8.4 15.8 20 6',
+  leaf: 'M5 19.5C5 11.5 10 6 19.5 4.5c.6 9.5-4.6 15-12.7 15ZM5 19.5l7.5-7.5',
+  dumbbell: 'M6.5 6.5v11M3.5 9.5v5M17.5 6.5v11M20.5 9.5v5M6.5 12h11',
 };
 
 const FILLED: Partial<Record<IconName, string>> = {

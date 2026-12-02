@@ -2,18 +2,19 @@ import { View, Text as RNText, Pressable } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import type { Task, TaskWithPoster } from '../data/api';
 import { Icon } from './Icon';
-import { categoryIcon } from './WorkCard';
+import { workIcon } from './WorkCard';
+import { ASK_FOR_PRICE, servicePriceMinor } from '../lib/serviceWords';
 import { AvatarPresence, PresenceLabel } from './PresenceDot';
 import { rupees } from './kit';
 import { roughPlace } from '../lib/place';
+import { deliveryIn } from '../lib/serviceFacts';
 import { Pressy, tx } from './primitives';
 import { useRailItemWidth } from './Rail';
 import { cardSurface } from './ui';
 
-/** "3-day delivery", "Delivered in 1 day". */
+/** "Delivers in ~1 day": one wording with the service page (lib/serviceFacts). */
 export function deliveryLabel(minutes: number): string {
-  const days = Math.max(1, Math.round(minutes / 1440));
-  return days === 1 ? 'Delivers in ~1 day' : `Delivers in ~${days} days`;
+  return `Delivers in ${deliveryIn(minutes) ?? '~1 day'}`;
 }
 
 /**
@@ -39,6 +40,7 @@ export function ListingCard({
   const name = poster?.username ? '@' + poster.username : (poster?.display_name ?? 'A worker');
   const rating =
     poster && poster.worker_rating_count > 0 ? `★ ${Number(poster.worker_rating_avg).toFixed(1)} (${poster.worker_rating_count})` : 'New';
+  const price = servicePriceMinor(task.benchmark_minor);
 
   return (
     <Pressy
@@ -50,10 +52,10 @@ export function ListingCard({
       {/* A band in the category's colour stands in for a cover image. */}
       <View style={{ height: 76, backgroundColor: t.colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
         <View style={{ position: 'absolute', right: -40, top: -50, width: 160, height: 160, borderRadius: 999, backgroundColor: t.colors.surface2, opacity: 0.6 }} />
-        <Icon name={categoryIcon(task.category)} size={26} color={t.colors.accentDeep} strokeWidth={1.6} />
+        <Icon name={workIcon(task.title, task.category)} size={26} color={t.colors.accentDeep} strokeWidth={1.6} />
         {!owner && task.loc_lat === null ? (
-          <View style={{ position: 'absolute', top: 9, left: 10, height: 20, justifyContent: 'center', paddingHorizontal: 7, borderRadius: 6, backgroundColor: t.colors.surface }}>
-            <RNText style={tx('800', 9, t.colors.aiInk, { letterSpacing: 0.9 })}>REMOTE</RNText>
+          <View style={{ position: 'absolute', top: 9, left: 10, height: 20, justifyContent: 'center', paddingHorizontal: 7, borderRadius: 6, backgroundColor: t.colors.surface2 }}>
+            <RNText style={tx('800', 9, t.colors.ink, { letterSpacing: 0.9 })}>REMOTE</RNText>
           </View>
         ) : null}
         {owner ? (
@@ -94,8 +96,15 @@ export function ListingCard({
           ) : null}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: t.colors.line }}>
-          <RNText style={tx('500', 11, t.colors.muted)}>From </RNText>
-          <RNText style={tx('800', 18, t.colors.ink, { flex: 1, fontVariant: ['tabular-nums'], letterSpacing: -0.3 })}>{rupees(task.benchmark_minor / 100)}</RNText>
+          {/* A price is optional (owner, 1 Dec 2026): none reads "Ask for a price", never ₹0. */}
+          {price === null ? (
+            <RNText style={tx('700', 13, t.colors.accentDeep, { flex: 1 })} numberOfLines={1}>{ASK_FOR_PRICE}</RNText>
+          ) : (
+            <>
+              <RNText style={tx('500', 11, t.colors.muted)}>From </RNText>
+              <RNText style={tx('800', 18, t.colors.ink, { flex: 1, fontVariant: ['tabular-nums'], letterSpacing: -0.3 })}>{rupees(price / 100)}</RNText>
+            </>
+          )}
           {owner ? (
             <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <Icon name="edit" size={13} color={t.colors.accentDeep} />

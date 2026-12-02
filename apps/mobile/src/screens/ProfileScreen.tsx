@@ -4,10 +4,11 @@ import { View, Text as RNText, Pressable, Animated, ScrollView } from 'react-nat
 import { Image } from 'expo-image';
 import { Avatar, Screen, cardSurface } from '../components/ui';
 import { useTheme, useThemeControls } from '../providers/ThemeProvider';
-import { useNav, type ScreenName, useFocusTick } from '../providers/NavProvider';
+import { useNav, type NavParams, type ScreenName, useFocusTick } from '../providers/NavProvider';
 import { useMode } from '../providers/ModeProvider';
 import { useSwitchMode } from '../lib/useSwitchMode';
 import { useAuth } from '../providers/AuthProvider';
+import { visibleForRole, type RoleList } from '../lib/reviewsByRole';
 import { getProfile, listReviewsAbout, myRegulars, type Profile, type Regular, type Review } from '../data/api';
 import { verificationState } from '../data/extras';
 import { imageSource, signedMediaUrl } from '../lib/media';
@@ -15,14 +16,19 @@ import { HitArea, tx } from '../components/primitives';
 import { Icon, type IconName } from '../components/Icon';
 import { ConfirmDialog } from '../components/kit';
 import { AppHeader } from '../components/AppHeader';
+import { TabTitle } from '../components/TabTitle';
+import { PayoutDestinationSheet } from '../components/PayoutDestinationSheet';
 import { HeroBackground } from '../components/Hero';
 import { Ripples } from '../components/Ripples';
 import { GuestNote } from '../components/GuestBits';
-import { startTour } from '../components/tour/tourStore';
-import { TOUR_COPY } from '../lib/tour';
+import { WALK_COPY } from '../lib/walkthrough';
 import { needAccount } from '../lib/guest';
 import { useLayout } from '../lib/layout';
 import { TwoPane } from '../components/TwoPane';
+import { CONTENT_INSET } from '../navigation/DesktopPage';
+import { onHero } from '../theme';
+import { useActions } from '../providers/AppStateProvider';
+import { NotifyHelperSheet, type NotifyHelper } from '../components/NotifyHelperSheet';
 
 function SlideIn({ delay, children }: { delay: number; children: React.ReactNode }) {
   const v = useRef(new Animated.Value(0)).current;
@@ -46,7 +52,7 @@ function SlideIn({ delay, children }: { delay: number; children: React.ReactNode
 // The account pages both sides share, grouped as one card. Anything already a
 // tab (wallet, my tasks) or a header icon (messages, notifications) is not
 // repeated here. Terms, Privacy and Sign out sit in a line of links below.
-type MenuRow = { icon: IconName; label: string; go: ScreenName; act?: () => void };
+type MenuRow = { icon: IconName; label: string; go: ScreenName; params?: NavParams; act?: () => void };
 
 const SHARED_ROWS: MenuRow[] = [
   { icon: 'edit' as IconName, label: 'Edit my profile', go: 'profileEdit' },
@@ -59,14 +65,15 @@ const SHARED_ROWS: MenuRow[] = [
 const WORKER_ROWS: MenuRow[] = [
   { icon: 'briefcase' as IconName, label: 'Work for you', go: 'myQuotes' },
   { icon: 'trophy' as IconName, label: 'Streaks and badges', go: 'streaks' },
-  { icon: 'bolt' as IconName, label: 'Promote my service', go: 'promote' },
+  { icon: 'trending' as IconName, label: 'Promotions', go: 'promotions' },
   { icon: 'bookmark' as IconName, label: 'Saved tasks', go: 'saved' },
   ...SHARED_ROWS,
 ];
 
 const POSTER_ROWS: MenuRow[] = [
   { icon: 'heart' as IconName, label: 'My regulars', go: 'regulars' },
-  { icon: 'bolt' as IconName, label: 'Promote a request', go: 'promote' },
+  { icon: 'bookmark' as IconName, label: 'Saved tasks', go: 'saved' },
+  { icon: 'trending' as IconName, label: 'Promotions', go: 'promotions' },
   ...SHARED_ROWS,
 ];
 
@@ -98,7 +105,8 @@ function formatReviewDate(iso: string): string {
 export function ProfileScreen() {
   const t = useTheme();
   // Wide desktop: you on the left, the menu and the rest on the right (components/TwoPane.tsx).
-  const { twoPane: split, contentWidth, desktop: desk } = useLayout();
+  const { twoPane: split, contentWidth, desktop: desk, scale } = useLayout();
+  const u = (n: number) => n / scale;
   const padX = split ? 0 : 20;
   // Desktop web (docs/design/desktop-web/PLAN.md, package 10): every block sits on a card (surface, 1px line, radius 18),
   // 16 apart. Under 1024, and in the apps, desk is false and nothing below changes.
@@ -117,14 +125,20 @@ export function ProfileScreen() {
   const { userId, guest, signOut } = useAuth();
   const focusTick = useFocusTick();
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [reviews, setReviews] = useState<Review[]>([]);
+  const [held, setHeld] = useState<RoleList<Review>>(null);
+  // Only the list fetched for the side on screen; null while it loads (a skeleton shows, never the other side's list).
+  const reviews = visibleForRole(held, worker ? 'worker' : 'poster');
   // The bucket is private, so the stored path has to be signed before an
   // <Image> can load it. Null just means we fall back to the initial.
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [accounts, setAccounts] = useState(false);
   // W2-16: names every way this person can sign back in.
   const signOutWords = useSignOutMessage(confirmSignOut, profile?.username);
   const [regulars, setRegulars] = useState<Regular[]>([]);
+  // Tapping a regular: notify them about a task (task 1.21 C: it replaced "Book again").
+  const [notify, setNotify] = useState<NotifyHelper | null>(null);
+  const { flash: flashMsg } = useActions();
   const [verified, setVerified] = useState<{ phone: boolean; email: boolean } | null>(null);
 
   // A worker sees their earnings here. A customer's spending is deliberately
@@ -133,32 +147,38 @@ export function ProfileScreen() {
   const memberRows: MenuRow[] = worker
     ? [{ icon: 'trending' as IconName, label: 'My earnings and jobs', go: 'analytics' as ScreenName }, ...WORKER_ROWS]
     : POSTER_ROWS;
+  // Rows the account drawer had that no other tab carries: the bank or UPI accounts and How TaskDrop works (decision 2, task 1.19).
+  const accountRows: MenuRow[] = [
+    { icon: 'card' as IconName, label: 'Bank & UPI accounts', go: 'profile', act: () => setAccounts(true) },
+    { icon: 'sparkle' as IconName, label: WALK_COPY.menuLabel, go: 'intro', params: { replay: true } },
+  ];
   // A guest keeps Help, the tour and feedback; the rest is about an account they do not have yet.
   const guestRows: MenuRow[] = [
     { icon: 'edit', label: 'Edit my profile', go: 'profileEdit', act: () => needAccount('profile') },
-    { icon: 'sparkle', label: TOUR_COPY.menuLabel, go: 'profile', act: () => startTour(worker ? 'earn' : 'hire') },
+    { icon: 'sparkle', label: WALK_COPY.menuLabel, go: 'intro', params: { replay: true } },
     { icon: 'trending', label: 'Ideas & feedback', go: 'ideas' },
     { icon: 'help', label: 'Help & support', go: 'help' },
   ];
-  const rows: MenuRow[] = guest ? guestRows : memberRows;
+  const rows: MenuRow[] = guest ? guestRows : [...memberRows, ...accountRows];
 
   // Poster and worker reputations are separate, so re-fetch when the mode flips.
   useEffect(() => {
     if (!userId) {
       setProfile(null);
-      setReviews([]);
+      setHeld(null);
       return;
     }
     let alive = true;
     void (async () => {
       try {
+        const side = worker ? 'worker' : 'poster';
         const [p, r] = await Promise.all([
           getProfile(userId),
-          listReviewsAbout(userId, worker ? 'worker' : 'poster'),
+          listReviewsAbout(userId, side).catch(() => [] as Review[]),
         ]);
         if (!alive) return;
         setProfile(p);
-        setReviews(r);
+        setHeld({ role: side, rows: r });
         if (p?.avatar_url) {
           const url = await signedMediaUrl(p.avatar_url, 'card');
           if (alive) setAvatarUrl(url);
@@ -263,7 +283,7 @@ export function ProfileScreen() {
             {/* You have the app open, so you're active -- shown the way others see it. */}
             {/* A guest has no presence to show (no heartbeat runs without an account, B175). */}
             {guest ? null : (
-              <View style={{ position: 'absolute', left: 50, top: 48, width: 15, height: 15, borderRadius: 999, backgroundColor: '#4ADE9A', borderWidth: 2.5, borderColor: band }} />
+              <View style={{ position: 'absolute', left: 50, top: 48, width: 15, height: 15, borderRadius: 999, backgroundColor: onHero.online, borderWidth: 2.5, borderColor: band }} />
             )}
             <View style={{ flex: 1 }}>
               <RNText style={tx('800', 22, '#FFFFFF', { letterSpacing: -0.5 })} numberOfLines={1}>
@@ -273,7 +293,7 @@ export function ProfileScreen() {
                 {ratingLine}
                 {doneLine ? ' · ' + doneLine : ''}
               </RNText>
-              {guest ? null : <RNText style={tx('600', 12, '#86EFAC', { marginTop: 4 })}>● Active now</RNText>}
+              {guest ? null : <RNText style={tx('600', 12, onHero.online, { marginTop: 4 })}>● Active now</RNText>}
             </View>
           </View>
           {chips.length > 0 ? (
@@ -378,9 +398,9 @@ export function ProfileScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={progress.next.label}
                   style={({ pressed }) => ({
-                    paddingHorizontal: 18,
-                    height: 38,
-                    borderRadius: 999,
+                    paddingHorizontal: desk ? u(14) : 18,
+                    height: desk ? u(32) : 38,
+                    borderRadius: desk ? 10 : 999,
                     backgroundColor: t.colors.btn,
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -406,9 +426,9 @@ export function ProfileScreen() {
                 {regulars.map((r) => (
                   <Pressable
                     key={r.profile.id}
-                    onPress={() => go('aiPost', { preferWorker: { id: r.profile.id, name: r.profile.display_name } })}
+                    onPress={() => setNotify({ id: r.profile.id, name: r.profile.display_name })}
                     accessibilityRole="button"
-                    accessibilityLabel={`Book ${r.profile.display_name} again`}
+                    accessibilityLabel={`Notify ${r.profile.display_name} about a task`}
                     style={({ pressed }) => ({ width: 64, alignItems: 'center', opacity: pressed ? 0.8 : 1 })}
                   >
                     <Avatar name={r.profile.display_name} size={52} />
@@ -421,39 +441,53 @@ export function ProfileScreen() {
             </View>
           ) : null;
 
+  // The Ideas board is listed once here: the Ideas & feedback row (the vote card and its button were removed, board fix).
+  // Desktop: the rows run in two columns (first half left, the rest right), 48 px each with a 32 px icon tile.
+  const menuRow = (r: (typeof rows)[number], last: boolean) => (
+    <Pressable
+      key={r.label}
+      onPress={() => (r.act ? r.act() : go(r.go, r.params))}
+      accessibilityRole="button"
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: desk ? u(14) : 15,
+        ...(desk ? { height: u(48) } : { paddingVertical: 14 }),
+        borderBottomWidth: last ? 0 : 1,
+        borderBottomColor: t.colors.line,
+        transform: [{ scale: pressed ? 0.985 : 1 }],
+      })}
+    >
+      <View
+        style={{
+          width: desk ? u(32) : 36,
+          height: desk ? u(32) : 36,
+          borderRadius: desk ? 10 : 11,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: t.colors.surface2,
+        }}
+      >
+        <Icon name={r.icon} size={desk ? 16 : 18} color={t.colors.ink} strokeWidth={1.8} />
+      </View>
+      <RNText style={tx('600', 15.5, t.colors.ink, { flex: 1 })}>{r.label}</RNText>
+      <Icon name="chevronRight" size={16} color={t.colors.muted} />
+    </Pressable>
+  );
+  const half = Math.ceil(rows.length / 2);
   const menuCard = (
-          <View style={{ ...cardSurface(t, 18), marginTop: split || desk ? 0 : 28, paddingHorizontal: 14 }}>
-            {rows.map((r, i) => (
-              <Pressable
-                key={r.label}
-                onPress={() => (r.act ? r.act() : go(r.go))}
-                style={({ pressed }) => ({
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 15,
-                  paddingVertical: 14,
-                  borderBottomWidth: i === rows.length - 1 ? 0 : 1,
-                  borderBottomColor: t.colors.line,
-                  transform: [{ scale: pressed ? 0.985 : 1 }],
-                })}
-              >
-                <View
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 11,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: t.colors.surface2,
-                  }}
-                >
-                  <Icon name={r.icon} size={18} color={t.colors.ink} strokeWidth={1.8} />
-                </View>
-                <RNText style={tx('600', 15.5, t.colors.ink, { flex: 1 })}>{r.label}</RNText>
-                <Icon name="chevronRight" size={16} color={t.colors.muted} />
-              </Pressable>
-            ))}
+        <>
+          <View style={{ ...cardSurface(t, 18), marginTop: split || desk ? 0 : 28, paddingHorizontal: 14, ...(desk ? { flexDirection: 'row' as const, gap: u(40), paddingVertical: u(6) } : null) }}>
+            {desk ? (
+              <>
+                <View style={{ flex: 1, minWidth: 0 }}>{rows.slice(0, half).map((r, i) => menuRow(r, i === half - 1))}</View>
+                <View style={{ flex: 1, minWidth: 0 }}>{rows.slice(half).map((r, i, a) => menuRow(r, i === a.length - 1))}</View>
+              </>
+            ) : (
+              rows.map((r, i) => menuRow(r, i === rows.length - 1))
+            )}
           </View>
+        </>
   );
 
   // Theme, reviews and the line of links: below the menu, in both layouts. On a desktop the theme and the reviews are
@@ -503,21 +537,28 @@ export function ProfileScreen() {
   const reviewsBlock = (
         <>
           {guest ? null : sectionLabel(worker ? 'WORKER REVIEWS' : 'CUSTOMER REVIEWS', { marginTop: desk ? 0 : 32 })}
-          {!guest && reviews.length === 0 && (
+          {!guest && reviews === null && (
+            <View accessibilityLabel="Loading reviews" style={{ marginTop: 12, gap: 10 }}>
+              {[0, 1].map((k) => (
+                <View key={k} style={{ height: 52, borderRadius: 10, backgroundColor: t.colors.line, opacity: 0.5 }} />
+              ))}
+            </View>
+          )}
+          {!guest && reviews !== null && reviews.length === 0 && (
             <RNText style={tx('400', 13, t.colors.muted, { marginTop: 12, lineHeight: 19.5 })}>
               {worker
-                ? 'Finish a job and the customer’s review shows up here.'
-                : 'Post a request and the worker’s review shows up here.'}
+                ? 'No reviews as a worker yet. Finish a job and the customer’s review shows up here.'
+                : 'No reviews as a poster yet. Post a request and the worker’s review shows up here.'}
             </RNText>
           )}
-          {reviews.map((r, i) => (
+          {(reviews ?? []).map((r, i) => (
             <SlideIn key={r.id} delay={i * 80}>
               <View
                 style={{
                   paddingVertical: 14,
-                  borderBottomWidth: desk && i === reviews.length - 1 ? 0 : 1,
+                  borderBottomWidth: desk && i === (reviews ?? []).length - 1 ? 0 : 1,
                   borderBottomColor: t.colors.line,
-                  ...(desk && i === reviews.length - 1 ? { paddingBottom: 0 } : null),
+                  ...(desk && i === (reviews ?? []).length - 1 ? { paddingBottom: 0 } : null),
                 }}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
@@ -538,12 +579,11 @@ export function ProfileScreen() {
         </>
   );
 
-  const rest = (
-        <>
-          {desk ? <View style={deskCard}>{themeBlock}</View> : themeBlock}
-          {guest ? null : desk ? <View style={deskCard}>{reviewsBlock}</View> : reviewsBlock}
+  const themeCard = desk ? <View style={deskCard}>{themeBlock}</View> : themeBlock;
+  const reviewsCard = guest ? null : desk ? <View style={deskCard}>{reviewsBlock}</View> : reviewsBlock;
 
-          {/* Terms, Privacy and Sign out: one small line of links. */}
+  // Terms, Privacy and Sign out: one small line of links.
+  const links = (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 18, marginTop: desk ? 0 : 32, paddingVertical: 8 }}>
             <Pressable onPress={() => go('terms')} hitSlop={8} accessibilityRole="link">
               <RNText style={tx('600', 12.5, t.colors.muted)}>Terms</RNText>
@@ -557,6 +597,13 @@ export function ProfileScreen() {
               </Pressable>
             )}
           </View>
+  );
+
+  const rest = (
+        <>
+          {themeCard}
+          {reviewsCard}
+          {links}
         </>
   );
 
@@ -566,6 +613,24 @@ export function ProfileScreen() {
   return (
     <Screen padded={false}>
       <AppHeader />
+      {desk ? null : (
+        <TabTitle
+          title="Profile"
+          live={guest ? 'Looking around' : [profile?.username ? `@${profile.username}` : null, profile?.loc_label?.split(',')[0] ?? null, hasRating ? `★ ${Number(ratingAvg ?? 0).toFixed(1)}` : null].filter(Boolean).join(' · ') || null}
+          action={
+            guest ? undefined : (
+              <Pressable
+                onPress={() => go('publicProfile', { userId, role: worker ? 'worker' : 'poster' })}
+                accessibilityRole="button"
+                accessibilityLabel="See as others"
+                style={({ pressed }) => ({ borderWidth: 1.5, borderColor: t.colors.accentBorder, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 14, opacity: pressed ? 0.7 : 1 })}
+              >
+                <RNText style={tx('800', 13.5, t.colors.accentDeep)}>See as others</RNText>
+              </Pressable>
+            )
+          }
+        />
+      )}
       <TwoPane
         width={Math.round(Math.min(480, Math.max(380, contentWidth('feed') * 0.34)))}
         left={
@@ -576,13 +641,16 @@ export function ProfileScreen() {
               {modeBlock}
               {progressCard}
               {regularsBlock}
+              {/* Side by side, theme and reviews sit under you so the two columns end close together. */}
+              {themeCard}
+              {reviewsCard}
             </View>
           </>
         }
         right={
-          <View style={{ maxWidth: 720, ...stack }}>
+          <View style={{ maxWidth: desk ? undefined : 720, marginRight: desk ? CONTENT_INSET : 0, ...stack }}>
             {menuCard}
-            {rest}
+            {links}
           </View>
         }
         single={
@@ -599,6 +667,7 @@ export function ProfileScreen() {
           </ScrollView>
         }
       />
+      <PayoutDestinationSheet visible={accounts} onClose={() => setAccounts(false)} onChanged={() => {}} />
       <ConfirmDialog
         visible={confirmSignOut}
         danger
@@ -616,6 +685,7 @@ export function ProfileScreen() {
             .finally(() => reset('splash'));
         }}
       />
+      <NotifyHelperSheet helper={notify} onClose={() => setNotify(null)} flash={flashMsg} />
     </Screen>
   );
 }

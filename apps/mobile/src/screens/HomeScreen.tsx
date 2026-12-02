@@ -6,20 +6,20 @@ import {
   Pressable,
   Animated,
 } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
 import { Screen, ScreenList, formatINR, cardSurface } from '../components/ui';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav, useFocusTick } from '../providers/NavProvider';
 import { useMode } from '../providers/ModeProvider';
 import { useActions } from '../providers/AppStateProvider';
-import { searchTasks, attachPosters, placeBid, kindFor, getProfile } from '../data/api';
+import { searchTasks, searchTasksWithPosters, searchFallbacks, attachPosters, kindFor, getProfile, homeFeed, type SearchFallbacks } from '../data/api';
+import { SearchEmpty, SearchLoading, SearchUnderstood, TypoNote, WhyLine } from '../components/SmartSearch';
+import { useSearchUnderstood } from '../lib/useSmartSearch';
 import { HOME_FEED_RADIUS_KM, nearThenRemote } from '../lib/homePlace';
 import { useAuth } from '../providers/AuthProvider';
-import { isNeedsAccount, needAccount } from '../lib/guest';
 import { isHunt } from '../lib/hunt';
-import { isDuplicateOfferError } from '../lib/offerState';
-import { noteMyOffer, useMyOffers } from '../lib/useMyOffers';
+import { useMyOffers } from '../lib/useMyOffers';
 import { moveGuestSaves } from '../lib/guestSaves';
+import { useItemHandlers } from '../lib/itemHandlers';
 import { setSaved } from '../data/extras';
 import { type Theme } from '../theme';
 import type { Enums } from '@taskdrop/db-types';
@@ -32,14 +32,22 @@ import { roughPlace } from '../lib/place';
 import { ListingCard } from '../components/ListingCard';
 import { Rail } from '../components/Rail';
 import { taskToFeedRow } from '../lib/openTask';
-import type { TaskWithPoster } from '../data/api';
-import { signedMediaUrls } from '../lib/media';
-import { adAuctionRanks, recordAdImpression, recordAdClick } from '../data/api';
+import type { Profile, TaskWithPoster } from '../data/api';
+import { primeSignedMedia, signedMediaUrls } from '../lib/media';
+import { recordPromoView, recordAdClick } from '../data/api';
+import { PromotedPill, promotedBorder } from '../components/PromotedPill';
+import { pickPromotedItems, liftPromoted, auctionIds } from '../lib/promoted';
+import { primePromotedLive, usePromotedLive } from '../lib/usePromotedLive';
 import { Grid, LoadFailed, Shimmer } from '../components/kit';
+import { useQuickOffer } from '../components/useQuickOffer';
+import { useFees } from '../lib/useFees';
+import { takeHomeLine } from '../lib/heldWords';
 import { reportError } from '../lib/errors';
 import { useLayout } from '../lib/layout';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
 import { HeaderSearch } from '../components/HomeDesktop';
+import { NowBadge } from '../components/NowParts';
+import { ASK_FOR_PRICE } from '../lib/serviceWords';
 
 /**
  * Home feed — pixel parity with docs/design/_design_markup.html lines 35-139
@@ -79,6 +87,24 @@ export type FeedRow = {
   options?: string[];
   /** A City Hunt: finders send finds, not offers. */
   hunt?: boolean;
+  /** An auto-hire task, and one with a place (the safety card): what a one-tap Accept needs to know. */
+  auto?: boolean;
+  inPerson?: boolean;
+  /** Smart search: why this result matched ("Same need: plumber, leak"); only on search results. */
+  why?: string | null;
+  /**
+   * What the task is and who stands behind it, from the list that opened it, so the task page draws a worker's
+   * service right on its first frame (the poster's name, the rate, delivery, place) and never shows another
+   * listing's facts. The page still reads the task for the rest.
+   */
+  kind?: 'request' | 'service';
+  posterId?: string;
+  poster?: Profile | null;
+  /** A service's delivery time, in minutes. */
+  minutes?: number;
+  /** Where the task is (rounded for strangers by the database); null both when it is remote. */
+  lat?: number | null;
+  lng?: number | null;
 };
 
 // Must match the pillar names in CreateScreen.tsx exactly — this list and
@@ -86,6 +112,9 @@ export type FeedRow = {
 // 'procurement' / 'local_intel' pillar enum CreateScreen names "Services",
 // "Products", "Local Intel". Keep the three in sync.
 const FILTER_LABELS = ['Services', 'Products', 'Local Intel'];
+
+/** A card's price; a helper's service may have none (owner, 1 Dec 2026), and then never reads ₹0. */
+const priceWords = (minor: number) => (minor > 0 ? formatINR(minor) : ASK_FOR_PRICE);
 
 
 // Live Supabase rows (id,title,pillar,benchmark_minor,flag,loc_label) don't carry
@@ -101,6 +130,9 @@ type LiveTask = {
   media_path: string | null;
   media_seconds: number | null;
   hunt_until?: string | null;
+  assignment_mode?: string | null;
+  loc_lat?: number | null;
+  match_why?: string | null;
   poster: {
     display_name: string;
     poster_rating_avg: number | string;
@@ -133,12 +165,15 @@ function liveToFeedRow(task: LiveTask, worker: boolean): FeedRow {
     category: categoryLabel(task),
     title: task.title,
     meta:
-      task.flag === 'urgent'
-        ? 'Urgent'
-        : task.flag === 'unique'
+      task.flag === 'emergency'
+        ? 'Emergency'
+        : task.flag === 'urgent'
+          ? 'Urgent'
+          : task.flag === 'unique'
           ? 'Unique'
           : (roughPlace(task.loc_label) ?? 'Area not shared'),
     amountMinor: task.benchmark_minor,
+    why: task.match_why ?? null,
     // Media comes from the row now. hasMedia used to be hard-coded false, so an
     // attached photo was uploaded and then shown to nobody.
     hasMedia: Boolean(task.media_path),
@@ -151,6 +186,8 @@ function liveToFeedRow(task: LiveTask, worker: boolean): FeedRow {
     body: '',
     by: null,
     hunt: isHunt(task),
+    auto: task.assignment_mode === 'auto',
+    inPerson: task.loc_lat != null,
   };
 }
 
@@ -228,27 +265,6 @@ function ShimmerBar({
   );
 }
 
-function SponsoredMark({ t }: { t: Theme }) {
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        marginBottom: 11,
-        paddingBottom: 10,
-        borderBottomWidth: 1,
-        borderBottomColor: t.colors.line,
-      }}
-    >
-      <Svg width={11} height={11} viewBox="0 0 24 24" fill="none">
-        <Path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" fill={t.colors.accentDeep} />
-      </Svg>
-      <RNText style={tx('800', 9, t.colors.accentDeep, { letterSpacing: 1.62 })}>PROMOTED</RNText>
-    </View>
-  );
-}
-
 const FeedCard = memo(function FeedCard({
   row,
   index,
@@ -258,6 +274,7 @@ const FeedCard = memo(function FeedCard({
   onAccept,
   quoted,
   mediaUrl,
+  takeHome,
   t,
 }: {
   row: FeedRow;
@@ -270,6 +287,8 @@ const FeedCard = memo(function FeedCard({
   quoted?: boolean;
   /** Signed once for the whole page, not once per card. */
   mediaUrl?: string | null;
+  /** Earn only: "You get ₹X after the N% fee" (review B10). */
+  takeHome?: string | null;
   t: Theme;
 }) {
   const priceLabel = worker ? 'THEIR OFFER' : 'THEIR RATE';
@@ -284,12 +303,14 @@ const FeedCard = memo(function FeedCard({
         style={{
           backgroundColor: t.colors.surface,
           borderWidth: 1,
-          borderColor: row.sponsored ? t.colors.accent : t.colors.line,
+          borderColor: t.colors.line,
+          // Only a promoted card in a top spot gets the 1.5px side-colour border (adRank > 0).
+          ...promotedBorder(t, worker ? 'earn' : 'hire', row.adRank > 0),
           borderRadius: 14,
           padding: 15,
         }}
       >
-        {row.sponsored && <SponsoredMark t={t} />}
+        {row.sponsored && <PromotedPill side={worker ? 'earn' : 'hire'} style={{ marginBottom: 11 }} />}
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View
@@ -339,12 +360,14 @@ const FeedCard = memo(function FeedCard({
             >
               {row.meta}
             </RNText>
+            <WhyLine role={worker ? 'earn' : 'hire'} why={row.why} />
           </View>
         </View>
 
         <View
           style={{
             flexDirection: 'row',
+            flexWrap: 'wrap',
             alignItems: 'center',
             gap: 10,
             marginTop: 14,
@@ -353,10 +376,14 @@ const FeedCard = memo(function FeedCard({
             borderTopColor: t.colors.line,
           }}
         >
-          <View style={{ flex: 1 }}>
+          {/* The price never breaks inside the number (₹1,55 / 0 on narrow desktop cards, task 1.19 D check); when the
+              card is too narrow the buttons move to their own line instead (the row wraps). */}
+          {/* ~11.5 px a character at 19 px bold: the column never gets narrower than its price. */}
+          <View style={{ flex: 1, minWidth: Math.ceil(priceWords(row.amountMinor).length * 11.5) }}>
             <RNText style={tx('400', 10, t.colors.muted, { letterSpacing: 1.4 })}>{priceLabel}</RNText>
-            <RNText style={tx('800', 19, t.colors.accentDeep, { marginTop: 3 })}>{formatINR(row.amountMinor)}</RNText>
+            <RNText style={tx('800', 19, t.colors.accentDeep, { marginTop: 3 })} numberOfLines={1}>{priceWords(row.amountMinor)}</RNText>
           </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginLeft: 'auto' }}>
           {single ? null : (
           <Pressy
             onPress={onCounter}
@@ -388,7 +415,9 @@ const FeedCard = memo(function FeedCard({
           >
             <RNText style={tx('700', 13, t.colors.onAccent)}>{hunt ? 'I’m looking' : quoted ? 'Edit your offer' : 'Accept'}</RNText>
           </Pressy>
+          </View>
         </View>
+        {takeHome ? <RNText style={tx('600', 12, t.colors.accentDeep, { marginTop: 8, fontVariant: ['tabular-nums'] })}>{takeHome}</RNText> : null}
       </Pressy>
     </FadeIn>
   );
@@ -398,8 +427,8 @@ export function HomeScreen() {
   const t = useTheme();
   const { go, params } = useNav();
   const { mode } = useMode();
-  const { setOpenTask, celebrate, flash } = useActions();
-  const { userId, guest } = useAuth();
+  const { setOpenTask, flash } = useActions();
+  const { userId } = useAuth();
   const focusTick = useFocusTick();
   const worker = mode === 'worker';
   const { desktop } = useLayout();
@@ -419,6 +448,8 @@ export function HomeScreen() {
   // tapping the active chip clears it again.
   const [filter, setFilter] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  // Smart search: chips the person dropped, and "keep my spelling", for the words in the address bar only.
+  const [smart, setSmart] = useState<{ q: string; drop: string[]; exact: boolean }>({ q: '', drop: [], exact: false });
 
   // Filters arriving from the search screen. Their presence also switches the
   // feed from "fall back to samples" to "show exactly what matched".
@@ -434,7 +465,30 @@ export function HomeScreen() {
   const searching =
     searchQ !== null || searchPillar !== null || searchMin !== null || nearLat !== null;
 
+  // The home place the feed was read around (the area on the profile): where the promoted places are looked for.
+  const [homeAt, setHomeAt] = useState<{ lat: number; lng: number } | null>(null);
+  // Set just before a first (not quiet) load: only that one also runs the auction for the top places.
+  const wantPromo = useRef(false);
+
   const load = useCallback(async () => {
+    // Plain Home, signed in: one request answers the home place, the rows with their posters, their picture links
+    // and, on a first load, the promoted places (speed review J2, C8). Null from an older server: the reads below.
+    if (!searching && userId) {
+      const promo = wantPromo.current;
+      wantPromo.current = false;
+      const feed = await homeFeed({ kind: kindFor(worker ? 'worker' : 'poster'), around: !worker, promo });
+      if (feed) {
+        primeSignedMedia(feed.media, 'card');
+        if (feed.promoted) {
+          primePromotedLive(worker ? 'request' : 'service', feed.at, 'home', auctionIds(feed.rows.map((r) => r.id)), feed.promoted);
+        }
+        setHomeAt(feed.at);
+        return feed.rows as unknown as LiveTask[];
+      }
+      // An older server: the home place for the promoted places comes from the profile, as before.
+      const me = await getProfile(userId).catch(() => null);
+      setHomeAt(me?.loc_lat != null && me?.loc_lng != null ? { lat: me.loc_lat, lng: me.loc_lng } : null);
+    }
     // Hire's plain Home ("Services near you", B35): around the home place (the area at the top, saved on the
     // profile), nearest first, then remote listings. Two reads because a radius search leaves out posts with no
     // pin; the api keeps its inputs. With no area known (or a guest), the newest listings as before.
@@ -450,6 +504,26 @@ export function HomeScreen() {
         return (await attachPosters(nearThenRemote(near, wide, at))) as unknown as LiveTask[];
       }
     }
+    const kindNow = kindFor(worker ? 'worker' : 'poster');
+    const smartNow = searchQ && smart.q === searchQ ? smart : null;
+    // Words searched: the meaning search, posters attached in the same request, rows in best-match order.
+    if (searchQ && searchQ.trim()) {
+      const hits = await searchTasksWithPosters({
+        q: searchQ,
+        pillar: searchPillar,
+        minMinor: searchMin,
+        maxMinor: searchMax,
+        near:
+          nearLat !== null && nearLng !== null && radiusKm !== null
+            ? { lat: nearLat, lng: nearLng, radiusKm }
+            : null,
+        limit: 20,
+        kind: kindNow,
+        drop: smartNow && smartNow.drop.length > 0 ? smartNow.drop : undefined,
+        exact: smartNow?.exact ? true : undefined,
+      });
+      return hits as unknown as LiveTask[];
+    }
     const rows = await searchTasks({
       q: searchQ ?? undefined,
       pillar: searchPillar,
@@ -464,14 +538,24 @@ export function HomeScreen() {
       kind: kindFor(worker ? 'worker' : 'poster'),
     });
     return (await attachPosters(rows)) as unknown as LiveTask[];
-  }, [searchQ, searchPillar, searchMin, searchMax, nearLat, nearLng, radiusKm, worker, focusTick, searching, userId]);
+  }, [searchQ, smart, searchPillar, searchMin, searchMax, nearLat, nearLng, radiusKm, worker, focusTick, searching, userId]);
 
+  // What the rows on screen answer. A re-read of the same question (a server ping, coming back to the tab)
+  // keeps them there and swaps them quietly: no skeleton, and no card fading in again (speed review C19).
+  const question = JSON.stringify([searchQ, smart, searchPillar, searchMin, searchMax, nearLat, nearLng, radiusKm, worker, searching, userId]);
+  const onScreen = useRef<string | null>(null);
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    const quiet = onScreen.current === question;
+    if (!quiet) {
+      onScreen.current = null;
+      setLoading(true);
+    }
+    wantPromo.current = !quiet;
     load()
       .then((rows) => {
         if (!active) return;
+        onScreen.current = question;
         // Outside a search an empty table falls back to the design's sample
         // feed; inside one, "no results" has to stay visible.
         setLiveTasks(rows);
@@ -480,6 +564,8 @@ export function HomeScreen() {
       .catch((e) => {
         if (!active) return;
         reportError(e, 'home.load');
+        // A quiet re-read that fails leaves what is on screen.
+        if (quiet) return;
         setLiveTasks([]);
         setFailed(true);
       })
@@ -488,6 +574,26 @@ export function HomeScreen() {
       active = false;
     };
   }, [load, searching]);
+
+  const role = worker ? 'earn' : 'hire';
+  const smartDrop = smart.q === searchQ ? smart.drop : [];
+  const smartExact = smart.q === searchQ ? smart.exact : false;
+  const smartNear = nearLat !== null && nearLng !== null && radiusKm !== null ? { lat: nearLat, lng: nearLng, radiusKm } : null;
+  const understood = useSearchUnderstood({ q: searchQ ?? '', role, near: smartNear, drop: smartDrop, exact: smartExact });
+  // Nothing found for words: ask what to try instead.
+  const [fallbacks, setFallbacks] = useState<SearchFallbacks | null>(null);
+  const nothingFound = Boolean(searchQ && searchQ.trim()) && !loading && !failed && liveTasks !== null && liveTasks.length === 0;
+  useEffect(() => {
+    setFallbacks(null);
+    if (!nothingFound || !searchQ) return;
+    let alive = true;
+    searchFallbacks({ q: searchQ, kind: kindFor(worker ? 'worker' : 'poster'), near: smartNear, drop: smartDrop })
+      .then((r) => alive && setFallbacks(r))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [nothingFound, searchQ, smart, nearLat, nearLng, radiusKm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -509,51 +615,72 @@ export function HomeScreen() {
     setFailed(false);
   }, [worker]);
 
-  // Which listings are being paid for right now. Without this, promotion was
-  // money for nothing: the card had a sponsored style and the flag was
-  // hard-coded false, so a live campaign changed nothing anyone could see.
-  // Who is winning the ad auction right now. The order is decided server-side
-  // (bid x action rate, paced, out-of-budget campaigns dropped); the client is
-  // told the running order and nothing else, so placement cannot be argued
-  // with from a phone.
-  const [adRanks, setAdRanks] = useState<Map<string, number>>(new Map());
+  // Promoted posts (task 1.19 row C): the server says which are live near the viewer; the app puts at most 2 on
+  // top (the server's auction, only for posts that match the chip). The rest keep their normal place
+  // and carry the PROMOTED pill. Workers see promoted requests, posters see promoted services.
+  // The plain Home's feed brings the home place with it; a search (or an older server) reads it from the profile.
   useEffect(() => {
+    if (!userId || !searching || homeAt) return;
     let alive = true;
-    void adAuctionRanks().then((m) => alive && setAdRanks(m));
+    void getProfile(userId)
+      .then((me) => {
+        if (alive && me?.loc_lat != null && me?.loc_lng != null) setHomeAt({ lat: me.loc_lat, lng: me.loc_lng });
+      })
+      .catch(() => {});
     return () => {
       alive = false;
     };
-  }, []);
-
-  const allRows: FeedRow[] = (liveTasks ?? [])
-    .map((task) => {
-      const adRank = adRanks.get(task.id) ?? 0;
-      return { ...liveToFeedRow(task, worker), sponsored: adRank > 0, adRank };
-    })
-    // Sponsored above organic, then in the auction's own order (rank 1 first).
-    // Ties and organic rows keep the server's order, which is newest-first.
-    .sort((a, b) => Number(b.sponsored) - Number(a.sponsored) || a.adRank - b.adRank);
+  }, [userId, searching]); // eslint-disable-line react-hooks/exhaustive-deps
+  const promoNear =
+    nearLat !== null && nearLng !== null ? { lat: nearLat, lng: nearLng, radiusKm: radiusKm ?? undefined } : homeAt;
   // Chip index -> card tag. No selection shows every pillar.
   const FILTER_TAGS: FeedRow['tag'][] = ['SERVICES', 'PRODUCTS', 'LOCAL HELP'];
+  const baseRows = useMemo(() => (liveTasks ?? []).map((task) => liveToFeedRow(task, worker)), [liveTasks, worker]);
+  // Only the posts the chip leaves in the feed can win a top place (and be charged).
+  const promoIds = useMemo(
+    () => auctionIds(baseRows.filter((r) => filter === null || r.tag === FILTER_TAGS[filter]).map((r) => r.id)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [baseRows, filter],
+  );
+  const promoLive = usePromotedLive(worker ? 'request' : 'service', promoNear, {
+    surface: 'home',
+    taskIds: promoIds,
+    enabled: liveTasks !== null,
+  });
+  const promo = useMemo(
+    () => pickPromotedItems({ items: baseRows, live: promoLive, keyOf: (r) => r.id }),
+    [baseRows, promoLive],
+  );
+  const allRows: FeedRow[] = useMemo(
+    () =>
+      liftPromoted(baseRows, promo.top).map((r) => ({
+        ...r,
+        sponsored: promo.badged.has(r.id),
+        adRank: promo.top.indexOf(r) + 1,
+      })),
+    [baseRows, promo],
+  );
   const feed: FeedRow[] =
     filter === null ? allRows : allRows.filter((row) => row.tag === FILTER_TAGS[filter]);
   // Urgent means flagged urgent, by whoever posted it. This used to render one
   // hard-coded card -- a person, a rating and a price that existed nowhere --
   // on the front page of the marketplace, for every user, always.
-  const urgentRows = feed.filter((row) => row.meta === 'Urgent').slice(0, 3);
+  // The section is drawn as red cards, so it lists emergency rows only (an ordinary urgent task is not red).
+  const urgentRows = feed.filter((row) => row.meta === 'Emergency').slice(0, 3);
 
-  // Delivery. A sponsored card that reaches the screen is an impression, and
-  // an impression is what the advertiser's daily budget actually buys — until
-  // this fired, "daily budget" could never be spent. Billed once per task per
-  // mount: re-sorting or filtering the feed is not a new view of the ad.
+  // Delivery. A promoted card that reaches the screen is a view (free; the server de-duplicates within 10
+  // minutes). Sent once per task and top/not-top per mount: re-sorting or filtering is not a new view.
   const billed = useRef<Set<string>>(new Set());
   useEffect(() => {
     for (const row of feed) {
-      if (!row.sponsored || billed.current.has(row.id)) continue;
-      billed.current.add(row.id);
-      void recordAdImpression(row.id).catch(() => {});
+      // The auction counts the top places itself; only showings below the top are recorded here.
+      if (!row.sponsored || row.adRank > 0) continue;
+      const k = row.id;
+      if (billed.current.has(k)) continue;
+      billed.current.add(k);
+      void recordPromoView(row.id, searching ? 'search' : 'home', false).catch(() => {});
     }
-  }, [feed]);
+  }, [feed, searching]);
 
   /**
    * One signing call for the whole page.
@@ -586,17 +713,25 @@ export function HomeScreen() {
     if (row.sponsored) void recordAdClick(row.id).catch(() => {});
     setOpenTask({
       title: row.title,
-      price: formatINR(row.amountMinor),
+      price: priceWords(row.amountMinor),
       who: row.who,
     });
     go('taskDetail', { row });
   };
 
-  const [quoting, setQuoting] = useState<string | null>(null);
+  const { commission } = useFees();
+  const takeHomeOf = (row: FeedRow) => takeHomeLine(row.amountMinor, commission, formatINR);
   // Tasks this worker already sent an offer on: their card says Edit your offer.
   const offers = useMyOffers(userId, feed.map((row) => row.id), worker);
+  // A one-tap Accept asks before the offer goes out, and the feed stays where it is (review B3).
+  const quick = useQuickOffer({
+    onDuplicate: (id) => {
+      const row = feed.find((r) => r.id === id);
+      if (row) openRow(row);
+    },
+  });
 
-  const onAccept = async (row: FeedRow) => {
+  const onAccept = (row: FeedRow) => {
     if (!worker) return openRow(row);
     // A Hunt takes finds, not offers; the task page has the finder panel.
     if (row.hunt) return openRow(row);
@@ -605,35 +740,14 @@ export function HomeScreen() {
     if (!/^[0-9a-f-]{36}$/i.test(row.id)) {
       return flash('This is a sample card — open a real task to send an offer');
     }
-    if (guest) return needAccount('offer', () => void onAccept(row));
-    if (!userId) return flash('Sign in to send an offer');
-    if (quoting) return;
-
-    setQuoting(row.id);
-    try {
-      await placeBid({
-        taskId: row.id,
-        workerId: userId,
-        priceMinor: row.amountMinor,
-        timeLimitMinutes: 240,
-      });
-      noteMyOffer(userId, row.id);
-      celebrate('Offer sent at ' + formatINR(row.amountMinor));
-      go('orders');
-    } catch (e) {
-      if (isNeedsAccount(e)) return;
-      if (isDuplicateOfferError(e)) {
-        // One offer per task: the task page shows the sent offer with an edit button.
-        noteMyOffer(userId, row.id);
-        flash('You already sent an offer for this task. Opening it so you can edit it.');
-        openRow(row);
-        return;
-      }
-      flash(e instanceof Error ? e.message : 'Could not send that offer');
-    } finally {
-      setQuoting(null);
-    }
+    quick.accept({ id: row.id, title: row.title, priceMinor: row.amountMinor, auto: row.auto === true, inPerson: row.inPerson === true });
   };
+
+  // Steady handlers per card, so FeedCard's memo can skip the cards nothing changed on.
+  const cardActions = useItemHandlers((row: FeedRow) => row.id, {
+    open: openRow,
+    accept: (row: FeedRow) => void onAccept(row),
+  });
 
   // Desktop: the search results keep the header's search bar, holding the words searched (the sections draw
   // their own header on the plain Home).
@@ -706,7 +820,7 @@ export function HomeScreen() {
         </View>
 
         <RNText style={tx('800', 17, t.colors.ink, { letterSpacing: -0.34, paddingTop: 26, paddingHorizontal: 20 })}>
-          {searching ? 'Search results' : worker ? 'Work near you' : 'Services near you'}
+          {searching ? 'Search results' : worker ? 'Work near you' : 'Workers offering services near you'}
         </RNText>
         {searchQ ? (
           <View
@@ -732,7 +846,27 @@ export function HomeScreen() {
           </View>
         ) : null}
 
-          {loading ? (
+        {searchQ && searchQ.trim() ? (
+          <View style={{ paddingHorizontal: 20 }}>
+            <TypoNote
+              role={role}
+              typed={searchQ}
+              corrected={understood.corrected}
+              onExact={() => setSmart({ q: searchQ, drop: smartDrop, exact: true })}
+            />
+            <SearchUnderstood
+              role={role}
+              chips={understood.chips}
+              onDrop={(id) => setSmart({ q: searchQ, drop: [...smartDrop, id], exact: smartExact })}
+            />
+          </View>
+        ) : null}
+
+          {loading && searchQ && searchQ.trim() ? (
+            <View style={{ paddingHorizontal: 20 }}>
+              <SearchLoading role={role} cardHeight={96} />
+            </View>
+          ) : loading ? (
             <View style={{ paddingHorizontal: 20 }}>
               {[0, 1, 2].map((i) => (
                 <View
@@ -754,26 +888,54 @@ export function HomeScreen() {
       </FadeIn>
     );
     return (
+      <>
       <ScreenList
         data={loading ? [] : feed}
         keyExtractor={(row) => row.id}
-        renderItem={({ item, index }) => (
-          <FeedCard
-            row={item}
-            index={index}
-            worker={worker}
-            onOpen={() => openRow(item)}
-            onCounter={() => openRow(item)}
-            onAccept={() => void onAccept(item)}
-            quoted={offers.has(item.id)}
-            mediaUrl={item.mediaPath ? (mediaUrls[item.mediaPath] ?? null) : undefined}
-            t={t}
-          />
-        )}
+        renderItem={({ item, index }) => {
+          const act = cardActions(item);
+          return (
+            <FeedCard
+              row={item}
+              index={index}
+              worker={worker}
+              onOpen={act.open}
+              onCounter={act.open}
+              onAccept={act.accept}
+              quoted={offers.has(item.id)}
+              takeHome={worker ? takeHomeOf(item) : null}
+              mediaUrl={item.mediaPath ? (mediaUrls[item.mediaPath] ?? null) : undefined}
+              t={t}
+            />
+          );
+        }}
         header={header}
         empty={
           loading ? null : failed ? (
             <LoadFailed onRetry={() => void refresh()} />
+          ) : nothingFound && filter === null && searchQ ? (
+            <View style={{ paddingHorizontal: 20, paddingBottom: 16 }}>
+              <SearchEmpty
+                role={role}
+                query={searchQ}
+                chipLabel={understood.chips[0]?.label}
+                km={smartNear ? smartNear.radiusKm : null}
+                fallbacks={fallbacks}
+                onWider={(km) =>
+                  go('home', {
+                    q: searchQ,
+                    pillar: searchPillar ?? undefined,
+                    minMinor: searchMin ?? undefined,
+                    maxMinor: searchMax ?? undefined,
+                    nearLat: nearLat ?? undefined,
+                    nearLng: nearLng ?? undefined,
+                    radiusKm: km,
+                  })
+                }
+                onRemote={worker && smartNear ? () => go('home', { q: searchQ }) : undefined}
+                onRelated={(rq) => go('home', { q: rq })}
+              />
+            </View>
           ) : (
             <View style={{ paddingHorizontal: 20, paddingBottom: 16 }}>
                 <View
@@ -837,7 +999,7 @@ export function HomeScreen() {
                someone else's requests. */
               <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16 }}>
                 <RNText style={tx('800', 19, t.colors.ink, { letterSpacing: -0.38, marginTop: 10 })}>
-                  Urgent requests
+                  Emergency requests
                 </RNText>
                 <Grid>
                 {urgentRows.map((row) => (
@@ -845,9 +1007,12 @@ export function HomeScreen() {
                     <Pressy
                       onPress={() => openRow(row)}
                       scaleTo={0.985}
-                      label={`${row.title}, ${formatINR(row.amountMinor)}`}
+                      label={`${row.title}, ${priceWords(row.amountMinor)}`}
                       style={{
                         ...cardSurface(t, 18),
+                        // An emergency task: the red card, white text.
+                        backgroundColor: t.colors.nowFill,
+                        borderColor: t.colors.nowFill,
                         padding: 15,
                       }}
                     >
@@ -857,37 +1022,33 @@ export function HomeScreen() {
                             width: 32,
                             height: 32,
                             borderRadius: 999,
-                            backgroundColor: t.colors.surface2,
+                            backgroundColor: t.colors.onNow,
                             alignItems: 'center',
                             justifyContent: 'center',
                             flexShrink: 0,
                           }}
                         >
-                          <Icon name="user" size={14} color={t.colors.muted} />
+                          <Icon name="user" size={14} color={t.colors.nowDeep} />
                         </View>
-                        <RNText style={tx('700', 13, t.colors.ink)}>{row.who}</RNText>
-                        <RNText style={tx('400', 12, t.colors.muted)}>
+                        <RNText style={tx('700', 13, t.colors.onNow, { flexShrink: 1 })} numberOfLines={1}>{row.who}</RNText>
+                        <RNText style={tx('400', 12, t.colors.onNowSoft)}>
                           {row.rating === 'new' ? 'new here' : '★ ' + row.rating}
                         </RNText>
-                        <RNText
-                          style={tx('700', 9, t.colors.signalDeep, {
-                            letterSpacing: 1.26,
-                            marginLeft: 'auto',
-                          })}
-                        >
-                          URGENT
-                        </RNText>
+                        <View style={{ marginLeft: 'auto' }}>
+                          <NowBadge />
+                        </View>
                       </View>
                       <View
                         style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12, marginTop: 11 }}
                       >
-                        <RNText style={tx('700', 16, t.colors.ink, { flex: 1 })} numberOfLines={2}>
+                        <RNText style={tx('700', 16, t.colors.onNow, { flex: 1 })} numberOfLines={2}>
                           {row.title}
                         </RNText>
-                        <RNText style={tx('800', 16, t.colors.accentDeep)}>
-                          {formatINR(row.amountMinor)}
+                        <RNText style={tx('800', 16, t.colors.onNow)}>
+                          {priceWords(row.amountMinor)}
                         </RNText>
                       </View>
+                      <RNText style={tx('600', 12, t.colors.onNowSoft, { marginTop: 6 })}>{takeHomeOf(row)}</RNText>
                     </Pressy>
                   </FadeIn>
                 ))}
@@ -898,6 +1059,8 @@ export function HomeScreen() {
         onRefresh={refresh}
         refreshing={refreshing}
       />
+      {quick.dialogs}
+      </>
     );
   }
 
@@ -905,20 +1068,20 @@ export function HomeScreen() {
     <Screen scroll padded={false} onRefresh={refresh} refreshing={refreshing}>
       <FadeIn duration={260}>
         <AppHeader />
-        {/* A worker's home is sectioned (skills, near you, remote, needed
-            today) in HomeSections. The Rail below is the poster's. Search
+        {/* A worker's home is one Jobs for you list with chips (For you, near
+            you, remote, today) in HomeSections. The Rail below is the poster's. Search
             results are the virtualised list above. */}
         <HomeSections
           footer={
             worker ? null : (
           // What workers offer, as gig cards in a row that pages sideways (a grid of four on a desktop, at the
-          // bottom of the main column beside the rail, WebHire).
-          <View style={desktop ? { paddingTop: 32, paddingBottom: 48 } : { paddingHorizontal: 20, paddingTop: 30, paddingBottom: 110 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-              <RNText style={tx('800', 18, t.colors.ink, { letterSpacing: -0.35, flex: 1 })}>Services near you</RNText>
+          // bottom of the main column beside the rail, WebHire). "Help improve TaskDrop" follows it and holds the room
+          // at the end of the page (owner, 28 Nov).
+          <View style={desktop ? { paddingTop: 32 } : { paddingHorizontal: 20, paddingTop: 30 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+              <RNText style={tx('800', 18, t.colors.ink, { letterSpacing: -0.35, flex: 1 })}>Workers offering services near you</RNText>
               <RNText style={tx('600', 12, t.colors.accentDeep)}>{loading ? '' : `${feed.length} offered`}</RNText>
             </View>
-            <RNText style={tx('400', 12.5, t.colors.muted, { marginTop: 4 })}>Services workers offer — tap one to see it and hire</RNText>
             {loading ? (
               <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
                 {[0, 1].map((i) => (
@@ -931,7 +1094,7 @@ export function HomeScreen() {
               <RNText style={tx('400', 13, t.colors.muted, { marginTop: 12 })}>No services listed nearby yet.</RNText>
             ) : (
               <View style={{ marginTop: 12 }}>
-                <Rail step={250} min={desktop ? 180 : 260}>
+                <Rail step={250} min={desktop ? 180 : 260} rows={1}>
                   {(liveTasks ?? [])
                     .filter((task) => feed.some((row) => row.id === task.id))
                     .map((task) => (

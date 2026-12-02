@@ -21,20 +21,21 @@
 
 export const API_GROUPS = {
   tasks: [
-    "listOpenTasks", "listMyTasks", "searchTasks", "searchTasksWithPosters", "attachPosters", "getTask", "getTaskDetail",
+    "listOpenTasks", "listMyTasks", "searchTasks", "searchTasksWithPosters", "searchSuggest", "searchFallbacks", "attachPosters", "getTask", "getTaskDetail",
     "getPosterStats", "recommendedTasks", "remoteTasks", "tasksNear", "urgentTasks", "nearbyPulse", "countNeedsAttention",
-    "taskContactPhone", "createTask", "updateListing", "removeListing", "cancelTask", "setRepeat", "raiseTopUp",
-    "listSavedTaskIds", "listSavedTasks", "setSaved",
+    "taskContactPhone", "createTask", "updateListing", "removeListing", "cancelTask", "setRepeat", "setTaskDue", "raiseTopUp",
+    "listSavedTaskIds", "listSavedTasks", "setSaved", "homeFeed", "listWithPosters",
   ],
   questions: ["listTaskQuestions", "askTaskQuestion", "answerTaskQuestion"],
-  bids: ["listMyBids", "listBidsForTask", "countBidsByTask", "myBidTaskIds", "getMyBid", "canQuoteOn", "placeBid", "updateBid", "lockBid"],
+  bids: ["listMyBids", "listBidsForTask", "countBidsByTask", "myBidTaskIds", "getMyBid", "canQuoteOn", "placeBid", "updateBid", "lockBid", "dropUnpaidHire",
+    "inviteHelpers", "cancelInvite", "acceptInvite", "declineInvite", "getTaskInvites"],
   jobs: ["listMyAssignments", "startTask", "markWorkDone", "submitProof", "getProof", "requestRevision", "confirmRelease"],
   disputes: ["listMyDisputes", "listDisputeReasons", "openDispute"],
   profile: [
     "getProfile", "isAdmin", "usernameAvailable", "updateProfile", "updateProfileExtras", "ageStatus", "recordBirthDate",
-    "myStats", "myStreaks", "myRegulars", "setWeeklyGoal",
+    "myStats", "myStreaks", "myRegulars", "notifyHelperAboutTask", "setWeeklyGoal",
   ],
-  reviews: ["listReviewsAbout", "publicProfileStats", "workerProofPhotos", "submitReview"],
+  reviews: ["listReviewsAbout", "publicProfileStats", "workerProofPhotos", "submitReview", "myTaskPeople"],
   workers: ["listActiveWorkers", "workersNear", "workerServices", "topEarners"],
   map: ["mapPeople", "mapSharing", "setMapSharing", "setMapAudience", "clearMapSpot"],
   crew: ["crewOverview", "listCrewMessages", "sendCrewMessage"],
@@ -45,11 +46,13 @@ export const API_GROUPS = {
     "listPayoutDestinations", "addPayoutDestination", "removePayoutDestination", "setDefaultPayoutDestination",
   ],
   promotions: [
-    "promotableTasks", "promotionTiers", "listPromotions", "adAuctionRanks", "startPromotion", "activatePromotion",
+    "promotableTasks", "promotableTasksPage", "promotionTiers", "listPromotions", "adAuctionRanks", "startPromotion", "activatePromotion",
     "cancelPromotion", "recordAdImpression", "recordAdClick",
+    "promotionQuote", "promotedLive", "promotionResults", "recordPromoView",
+    "setPromoAlerts",
   ],
   platform: ["platformFees", "platformStats", "platformHighlights", "trendingCategories"],
-  messages: ["listThreads", "listMessages", "sendMessage"],
+  messages: ["listThreads", "listMessages", "chatState", "sendMessage"],
   notifications: [
     "listNotifications", "getNotification", "countUnreadNotifications", "countUnreadFor", "notificationSides",
     "markNotificationsRead", "registerPushToken", "forgetPushToken",
@@ -57,8 +60,9 @@ export const API_GROUPS = {
   account: ["touchPresence", "recordDevice", "accountDeletionCheck", "deleteMyAccount", "endMySessions"],
   safety: ["listBlockedUsers", "blockUser", "unblockUser", "reportContent"],
   feedback: ["listFeedbackBoard", "getFeedbackPost", "sendFeedback", "postFeedbackIdea", "voteFeedbackIdea", "commentFeedbackIdea"],
-  support: ["listTickets", "getTicket", "openTicket", "replyTicket", "resolveTicket"],
+  support: ["listTickets", "getTicket", "openTicket", "replyTicket", "resolveTicket", "reopenTicket", "rateTicket"],
   referrals: ["countMyReferrals", "applyReferralCode"],
+  catalog: ["listCatalog", "checkCatalogTerm", "addCatalogTerm"],
   media: ["createUpload", "attachMedia", "signMedia", "removeMedia"],
 } as const satisfies Record<string, readonly string[]>;
 

@@ -4,15 +4,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav, useFocusTick } from '../providers/NavProvider';
-import { useAuth } from '../providers/AuthProvider';
 import { useMode } from '../providers/ModeProvider';
-import { attachPosters, getProfile, type Profile } from '../data/api';
-import { mapPeople, remoteTasks, tasksNear, workersNear, type MapPerson, type NearbyWorker } from '../data/extras';
+import { attachPosters } from '../data/api';
+import { remoteTasks, tasksNear, workersNear, type NearbyWorker } from '../data/extras';
 import { JobsMap, mapWords, type JobPin } from './JobsMap';
 import { HelperSheet } from './HelperSheet';
+import { hireColours } from './MapMarkers';
 import { ModeLockSheet } from './ModeLockSheet';
-import { PersonSheet } from './PersonSheet';
-import { PeopleMapSheet } from './PeopleMapSheet';
 import { MapSheet } from './MapSheet';
 import {
   AreaRow,
@@ -21,8 +19,6 @@ import {
   HelperRow,
   JobCard,
   JobRow,
-  MINE_WORDS,
-  PersonRow,
   PrivacyLine,
   ROW_GAP,
   ROW_H,
@@ -33,24 +29,31 @@ import {
   type MapJob,
 } from './NearMapParts';
 import { DropFilters, FiltersButton, FiltersPanel, JobChips, PlaceRow, QuickChip, WorkSwitch } from './MapFilterParts';
-import { distanceKm, peopleReach, postedToday, withinReach } from '../lib/mapReach';
-import { REMOTE_LIMIT, capped, matchesQuery } from '../lib/findWorkRead';
+import { distanceKm, postedToday, withinReach } from '../lib/mapReach';
+import { FAIR_RULES_HELPERS, auctionIds, liftPromoted, pickPromotedItems } from '../lib/promoted';
+import { usePromotedLive } from '../lib/usePromotedLive';
+import { FairRulesNote } from './PromotedPill';
+import { REMOTE_LIMIT, capped, matchesSearch } from '../lib/findWorkRead';
 import { DEFAULT_FILTERS, KM_STEPS, changedFilters, clearJobFilters, filterJobs, jobsSummary, mapPillText, matchesJob, narrowsJobs, type MapFilters } from '../lib/mapFilters';
 import { setJobFilters, useJobFilters } from '../lib/jobFiltersStore';
 import { REFRESH_DEBOUNCE_MS, createRefreshCache, refreshKey, shouldRefresh } from '../lib/mapRefresh';
-import { activeFirst, areaName, farText, firstName, isNearby, jobPin, kmBetween, minePin, offerOf, personMeta, personPin } from './mapPins';
-import { Icon } from './Icon';
-import { BottomSheet, PrimaryButton, rupees } from './kit';
+import { activeFirst, areaName, farText, jobPin, kmBetween, offerOf, personPin, taskIcon } from './mapPins';
+import { categoryLabel } from './WorkCard';
+import { countNow, nowFirst, withNowTail } from '../lib/nowTask';
+import { Icon, type IconName } from './Icon';
+import { BottomSheet, rupees } from './kit';
 import { FadeIn, Pressy, tx } from './primitives';
 import { useReducedMotion } from '../lib/motion';
 import { taskToFeedRow } from '../lib/openTask';
 import { isFresh } from '../lib/mapMotion';
 import { presenceOf } from '../lib/presence';
 import { useLayout } from '../lib/layout';
+import { mapLine } from '../lib/tabLines';
 import { browserInfo } from '../lib/appDownload';
-import { inFront, onBackInFront } from '../lib/inFront';
-import { PEOPLE_POLL_MS, isSpotFresh } from '../lib/mapSpot';
-import { useMapSharing } from '../lib/useMapSpot';
+import { fakePinCount, makeFakePins } from '../lib/fakePins';
+
+// Read once, from the address the page was opened with (the router drops the query on its first move).
+const BOOT_FAKE_PINS = fakePinCount(Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.search : undefined);
 
 /** The desktop side panel. */
 const PANEL_W = 400;
@@ -99,29 +102,17 @@ function once<T>(key: string, make: () => Promise<T>): Promise<T> {
 }
 
 /**
- * What the map shows. 'jobs' = open tasks, 'people' = helpers, 'mine' = the "People" layer: the people
- * you finished a task with, and other signed-in adults nearby, who chose to share a rounded spot
- * (plan D20, owner decision 35b). Signed-in people only; for anyone else 'mine' falls back to 'people'.
+ * What the map shows. 'jobs' = open tasks (Earn), 'people' = helpers (Hire). The opt-in "People" layer (plan D20)
+ * was removed in task 1.21 row A (owner, 27 Nov): the map is for finding work, not people.
  */
-export type NearMapLayer = 'jobs' | 'people' | 'mine';
+export type NearMapLayer = 'jobs' | 'people';
 
 /** The Explore list's search, applied to the jobs on the map too (Jobs layer only). The filters are shared (lib/jobFiltersStore). */
-export type NearMapListFilter = { query: string };
-
-/**
- * Is this screen the one being looked at? Phones: the tab or pushed screen is focused (expo-router, the
- * same check navigation/TabRoute.tsx uses). It is read lazily so the web build, which never loads
- * expo-router, never runs it. On the web a hidden tab stays mounted, so see `onScreenNow` instead.
- */
-const useScreenFocused: () => boolean =
-  Platform.OS === 'web' ? () => true : (require('expo-router') as typeof import('expo-router')).useIsFocused;
-
-/** Web only: a kept-alive tab that is not showing has display:none, so it has no boxes. Elsewhere: true. */
-function onScreenNow(node: ViewInstance | null): boolean {
-  if (Platform.OS !== 'web' || !node) return true;
-  const el = node as unknown as { getClientRects?: () => { length: number } };
-  return typeof el.getClientRects === 'function' ? el.getClientRects().length > 0 : true;
-}
+export type NearMapListFilter = {
+  query: string;
+  /** The ids the list's smart search found (by meaning); the map keeps exactly these, not a words match. Null while unknown. */
+  ids?: ReadonlySet<string> | null;
+};
 
 /** Open tasks by area for "Best-paying areas": each area's biggest offer, highest first. */
 function bestAreas(jobs: MapJob[]): MapArea[] {
@@ -170,7 +161,8 @@ function topLabel(labels: string[]): { name: string; n: number } | null {
 
 /**
  * The full-screen map (plans D11-D14, D21). A worker sees each area's biggest offer,
- * and zoomed in every task with its price, poster and title; a poster sees
+ * and zoomed in every task as its service icon and price, at the place the work is
+ * (task 1.21 row A: who posted it and the details show once a pin is tapped); a poster sees
  * helpers as what they offer (plan D13: service and price, no names). On a wide screen
  * a side panel holds the hero card (best offer), the controls and the list, and a
  * picked job opens a card right above its pin; on a phone they live in one bottom
@@ -197,6 +189,7 @@ export function NearMap({
   placeIsMine = true,
   onChangePlace,
   onUseMyPlace,
+  tabHeader,
 }: {
   layer: NearMapLayer;
   /** Given: show the layer switch (Jobs, Helpers). Undefined: no switch (route use). */
@@ -226,6 +219,9 @@ export function NearMap({
   onChangePlace?: () => void;
   /** "My area" on the place row, shown while looking around another place. */
   onUseMyPlace?: () => void;
+  /** Phone tab only: the header drawn over the map (AppHeader + TabTitle), given the live counts line. It replaces the
+   *  floating title pill and the List pill; the distance button stays. */
+  tabHeader?: (live: string) => React.ReactNode;
 }) {
   const t = useTheme();
   const { go, screen } = useNav();
@@ -234,23 +230,16 @@ export function NearMap({
   const insets = useSafeAreaInsets();
   const { desktop, tablet, height: screenH } = useLayout();
   const wide = desktop || tablet;
-  const { userId, guest } = useAuth();
-  // "My people" is for signed-in people only; a guest (or a signed-out screen) gets the helpers map.
-  const canMine = Boolean(userId) && !guest;
-  // One side per mode (plan D26): Hire sees helpers, Earn sees jobs; "People" (signed in) is on both. Any other layer falls back.
+  // One side per mode (plan D26): Hire sees helpers, Earn sees jobs. Any other layer (an old saved "People") falls back.
   const { mode: appMode } = useMode();
   const poster = appMode === 'poster';
   const ownLayer: NearMapLayer = poster ? 'people' : 'jobs';
-  const kind: NearMapLayer = layer === ownLayer || (layer === 'mine' && canMine) ? layer : ownLayer;
+  const kind: NearMapLayer = layer === ownLayer ? layer : ownLayer;
   // The other side's locked option was tapped: the switch sheet.
   const [lockWant, setLockWant] = useState<'jobs' | 'helpers' | null>(null);
-  const mine = kind === 'mine';
-  // The look: 'mine' wears the helpers' blue faces.
-  const mode: 'jobs' | 'people' = kind === 'jobs' ? 'jobs' : 'people';
+  const mode: 'jobs' | 'people' = kind;
   const home = centre;
-  const words = mine ? { ...mapWords('people'), ...MINE_WORDS } : mapWords(mode);
-  const { sharing, cell: myCell } = useMapSharing();
-  const focused = useScreenFocused();
+  const words = mapWords(mode);
   const tick = useFocusTick();
   const root = useRef<ViewInstance>(null);
 
@@ -272,16 +261,10 @@ export function NearMap({
   const [busy, setBusy] = useState(false);
   const [jobs, setJobs] = useState<MapJob[] | null>(null);
   const [people, setPeople] = useState<NearbyWorker[] | null>(null);
-  // My people (layer 'mine'): rounded spots only, kept in memory just while that layer is showing.
-  const [peopleMine, setPeopleMine] = useState<MapPerson[] | null>(null);
-  // Goes up when the poll (or a finished "Share my spot") says look again.
-  const [beat, setBeat] = useState(0);
-  const [shareOpen, setShareOpen] = useState(false);
-  const [profile, setProfile] = useState<Profile | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [picked, setPicked] = useState<string | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
-  // "Active now" (helpers and my people).
+  // "Active now" (helpers).
   const [narrow, setNarrow] = useState(false);
   // Helpers only: just those who list a service.
   const [served, setServed] = useState(false);
@@ -335,8 +318,6 @@ export function NearMap({
     setTab('jobs');
     setSheetUp(false);
     setFiltersOpen(false);
-    // Leaving My people drops their spots from memory.
-    if (kind !== 'mine') setPeopleMine(null);
   }, [kind]);
   useEffect(() => {
     setSearchAt(centre);
@@ -371,14 +352,7 @@ export function NearMap({
     // Distances are always from you, even when the map searched somewhere else.
     const from = (lat: number | null, lng: number | null, km: number) => (home && lat != null && lng != null ? kmBetween(home, { lat, lng }) : km);
     const done = () => alive && setBusy(false);
-    if (kind === 'mine') {
-      setBusy(true);
-      // Never logs the result: it holds names and rounded spots. The server caps this call at 50 km.
-      void mapPeople(searchAt, peopleReach(radius))
-        .then((r) => alive && (setNow(at), setPeopleMine(r.map((p) => ({ ...p, km: from(p.lat, p.lng, p.km) })))))
-        .finally(done)
-        .catch(() => {});
-    } else if (mode === 'jobs') {
+    if (mode === 'jobs') {
       const key = refreshKey(`jobs:${homeKey}`, searchAt, WIDE_KM);
       const hit = jobsCache.get(key, at);
       if (hit) {
@@ -390,7 +364,7 @@ export function NearMap({
         };
       }
       setBusy(true);
-      // Posters ride along so the zoomed-in map shows who posted each task.
+      // Posters ride along for the job card a tap opens (the pins themselves never show who posted: task 1.21 row A).
       void once(key, async () => {
         const r = await tasksNear(searchAt, WIDE_KM, ITEMS);
         const withPeople = await attachPosters(r);
@@ -436,8 +410,7 @@ export function NearMap({
     };
     // The point arrives as a fresh object each time; its numbers are what matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    // `tick` and `beat` only matter for My people: they re-ask on return, on a live change, and every minute.
-  }, [kind, searchAt?.lat, searchAt?.lng, mine ? radius : 0, mine ? tick : 0, mine ? beat : 0]);
+  }, [kind, searchAt?.lat, searchAt?.lng]);
 
   // From-home jobs (Jobs layer): they have no pin, so they join the list and the best offer, never the map.
   useEffect(() => {
@@ -455,26 +428,12 @@ export function NearMap({
     };
   }, [mode, tick]);
 
-  // My people refresh every PEOPLE_POLL_MS, but only while this screen is the one being looked at and the
-  // app is in front: leave the tab, switch layer or background the app and nothing is asked.
-  useEffect(() => {
-    if (!mine || !focused) return;
-    const again = () => {
-      if (inFront() && onScreenNow(root.current)) setBeat((b) => b + 1);
-    };
-    const id = setInterval(again, PEOPLE_POLL_MS);
-    const off = onBackInFront(again);
-    return () => {
-      clearInterval(id);
-      off();
-    };
-  }, [mine, focused]);
-
   // The Explore list's search narrows the jobs too.
   const filterQuery = (listFilter?.query ?? '').trim().toLowerCase();
+  const filterIds = listFilter?.ids ?? null;
   const matchesList = useMemo(
-    () => (j: MapJob) => matchesQuery(j, filterQuery),
-    [filterQuery],
+    () => (j: MapJob) => matchesSearch(j, filterQuery, filterIds),
+    [filterQuery, filterIds],
   );
   const pinnedPool = useMemo(() => (jobs ?? []).filter(matchesList), [jobs, matchesList]);
   const homePool = useMemo(() => (remoteJobs ?? []).filter(matchesList), [remoteJobs, matchesList]);
@@ -487,9 +446,6 @@ export function NearMap({
     () => (kind === 'people' ? (people ?? []) : []).filter((w) => (!narrow || presenceOf(w.last_seen_at, now).online) && (!served || Boolean(w.top_service))),
     [kind, people, narrow, served, now],
   );
-  // Spots older than 15 minutes are never drawn, even if the last answer is still on screen.
-  const allMine = useMemo(() => activeFirst((peopleMine ?? []).filter((p) => isSpotFresh(p.spot_at, now)), now), [peopleMine, now]);
-  const shownMine = useMemo(() => allMine.filter((p) => !narrow || presenceOf(p.last_seen_at, now).online), [allMine, narrow, now]);
   // The map shows what the last search found, wherever it was dragged. The list, cards, counts and the ring are
   // always around the place (your area, or the one you picked), never around where the map was dragged to:
   // that sent "10 km" somewhere else (owner video, 9 Nov).
@@ -502,32 +458,57 @@ export function NearMap({
   // A read that came back full: its count is "at least", said as "200+" (B170).
   const mapCaps = { near: capped(jobs?.length ?? 0, ITEMS), home: capped(remoteJobs?.length ?? 0, REMOTE_ITEMS) };
   // Nearest first, so the list agrees with the "nearest person" card above it (the server's order is active-first).
-  const listPeople = useMemo(
+  const sortedPeople = useMemo(
     () => (reachAt ? [...withinReach(shownPeople, reachAt, radius)].sort((a, b) => a.km - b.km) : []),
     [shownPeople, reachAt, radius],
   );
-  const listMine = useMemo(
-    () => (reachAt ? [...withinReach(shownMine, reachAt, radius, (p) => p)].sort((a, b) => a.km - b.km) : []),
-    [shownMine, reachAt, radius],
+  // Promoted (task 1.19 row C). Hire side: a helper whose newest service is promoted is lifted by the server's
+  // auction (service ids of the helpers in this list after the search and reach filters). Earn side: promoted
+  // jobs get the bigger pin on the map; the auction is asked only for the jobs the map shows.
+  const promoNear = reachAt ? { lat: reachAt.lat, lng: reachAt.lng, radiusKm: radius } : null;
+  const peopleServiceIds = useMemo(() => auctionIds(sortedPeople.map((w) => w.top_service?.id)), [sortedPeople]);
+  const jobIds = useMemo(() => auctionIds(shownJobs.map((j) => j.id)), [shownJobs]);
+  const promoPeopleLive = usePromotedLive('service', promoNear, {
+    surface: 'list',
+    taskIds: peopleServiceIds,
+    enabled: mode === 'people',
+  });
+  const promoJobsLive = usePromotedLive('request', promoNear, { surface: 'map', taskIds: jobIds, enabled: mode === 'jobs' });
+  const peoplePromo = useMemo(
+    () => pickPromotedItems({ items: sortedPeople, live: promoPeopleLive, keyOf: (w) => w.top_service?.id ?? w.id }),
+    [sortedPeople, promoPeopleLive],
   );
+  const promotedJobIds = useMemo(() => new Set(promoJobsLive.map((r) => r.task_id)), [promoJobsLive]);
+  const listPeople = useMemo(() => liftPromoted(sortedPeople, peoplePromo.top), [sortedPeople, peoplePromo]);
+  const promotedPeople = peoplePromo.badged;
   const mapIds = useMemo(
-    () => (mode === 'jobs' ? shownJobs.map((j) => j.id) : mine ? shownMine.map((p) => p.id) : shownPeople.map((p) => p.id)),
-    [mode, mine, shownJobs, shownMine, shownPeople],
+    () => (mode === 'jobs' ? shownJobs.map((j) => j.id) : shownPeople.map((p) => p.id)),
+    [mode, shownJobs, shownPeople],
   );
   const ids = useMemo(
-    () => (mode === 'jobs' ? listJobs.map((j) => j.id) : mine ? listMine.map((p) => p.id) : listPeople.map((p) => p.id)),
-    [mode, mine, listJobs, listMine, listPeople],
+    () => (mode === 'jobs' ? listJobs.map((j) => j.id) : listPeople.map((p) => p.id)),
+    [mode, listJobs, listPeople],
   );
-  const pins = useMemo<JobPin[]>(
+  const realPins = useMemo<JobPin[]>(
     () =>
       mode === 'jobs'
-        ? shownJobs.map((j) => jobPin(j, now)).filter((p): p is JobPin => p !== null)
-        : mine
-          ? shownMine.map((p) => minePin(p, now))
-          : shownPeople.map((w) => personPin(w, now)).filter((p): p is JobPin => p !== null),
-    [mode, mine, shownJobs, shownMine, shownPeople, now],
+        ? shownJobs
+            .map((j) => jobPin(j, now))
+            .filter((p): p is JobPin => p !== null)
+            .map((p) => (promotedJobIds.has(p.id) ? { ...p, promoted: true } : p))
+        : shownPeople
+            .map((w) => {
+              const p = personPin(w, now);
+              return p && w.top_service && promotedPeople.has(w.top_service.id) ? { ...p, promoted: true } : p;
+            })
+            .filter((p): p is JobPin => p !== null),
+    [mode, shownJobs, shownPeople, now, promotedJobIds, promotedPeople],
   );
-  const loading = mode === 'jobs' ? jobs === null && remoteJobs === null : mine ? peopleMine === null : people === null;
+  // Dev/e2e only: ?fakepins=2000 on a build made with EXPO_PUBLIC_E2E_FAKE_PINS=1 swaps the pins for made-up ones (lib/fakePins.ts).
+  const fakeCount = BOOT_FAKE_PINS;
+  const fakePins = useMemo(() => (fakeCount ? makeFakePins(fakeCount) : null), [fakeCount]);
+  const pins = fakePins ?? realPins;
+  const loading = mode === 'jobs' ? jobs === null && remoteJobs === null : people === null;
   const count = ids.length;
   // On the map, inside the reach or not.
   const total = mapIds.length;
@@ -535,7 +516,7 @@ export function NearMap({
   // The map was dragged well away from the place: offer the way back.
   const placeName = (areaLabel ?? '').split(',')[0]?.trim() || 'your area';
   const away = Boolean(home && movedTo && distanceKm(home, movedTo) > Math.max(radius * 1.5, 3));
-  const live = (mine ? listMine : listPeople).filter((w) => presenceOf(w.last_seen_at, now).online).length;
+  const live = listPeople.filter((w) => presenceOf(w.last_seen_at, now).online).length;
 
   // A filter, a new search or fresh results can take the picked one away; then nothing stays picked (or dimmed).
   useEffect(() => {
@@ -547,22 +528,6 @@ export function NearMap({
 
   const pickedJob = mode === 'jobs' ? (shownJobs.find((j) => j.id === picked) ?? null) : null;
   const pickedHelper = kind === 'people' ? (shownPeople.find((w) => w.id === picked) ?? null) : null;
-  const pickedPerson = mine ? (shownMine.find((p) => p.id === picked) ?? null) : null;
-  // Someone I have not worked with ("Everyone nearby") gets a small card with what the server sent: no profile is read.
-  const pickedPersonId = pickedPerson && !isNearby(pickedPerson) ? pickedPerson.id : null;
-
-  // The person sheet shows their reviews, so it needs their ratings: read once per person tapped (my people only).
-  useEffect(() => {
-    setProfile(null);
-    if (!pickedPersonId) return;
-    let alive = true;
-    void getProfile(pickedPersonId)
-      .then((p) => alive && setProfile(p))
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [pickedPersonId]);
 
   // The panel's list follows a pin picked on the map.
   const scrollToRow = (id: string) => {
@@ -596,6 +561,14 @@ export function NearMap({
   const swipe = useSwipe(() => stepBy(1), () => stepBy(-1));
 
   const glass = { backgroundColor: t.colors.bg, borderWidth: 1, borderColor: t.colors.line };
+  // Height of the tab header above the map, so the pulled-up list stops below it.
+  const [tabHeaderH, setTabHeaderH] = useState(0);
+  const tabHeaderBox = (live: string) =>
+    tabHeader ? (
+      <View onLayout={(e) => setTabHeaderH(e.nativeEvent.layout.height)} style={{ paddingTop: insets.top, backgroundColor: t.colors.bg }}>
+        {tabHeader(live)}
+      </View>
+    ) : null;
 
   // The control where the close X sits: a close button on the route, a "List" pill in the tab.
   const leadingControl = (size: number) =>
@@ -618,6 +591,7 @@ export function NearMap({
   if (!home) {
     return (
       <View style={{ flex: 1, backgroundColor: t.colors.surface2 }}>
+        {tabHeaderBox('Choose your area')}
         <View style={{ flex: 1, marginBottom: bottomInset }}>
           <JobsMap
             me={null}
@@ -628,9 +602,9 @@ export function NearMap({
             startAt={INDIA_CENTRE}
             startZoom={INDIA_ZOOM}
             // Keeps the country in the part the "List" pill above and the card below leave uncovered.
-            fill={{ top: insets.top + 70, bottom: 190 + insets.bottom }}
+            fill={{ top: (tabHeader ? 0 : insets.top) + (tabHeader ? 16 : 70), bottom: 190 + insets.bottom }}
           />
-          <View style={{ position: 'absolute', left: 16, top: insets.top + 10 }}>{leadingControl(44)}</View>
+          {tabHeader ? null : <View style={{ position: 'absolute', left: 16, top: insets.top + 10 }}>{leadingControl(44)}</View>}
           <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 24, alignItems: 'center' }}>
             <FadeIn {...(reduced ? { duration: 120 } : { duration: 280, translateY: 24 })} style={{ width: '100%', maxWidth: 360 }}>
               <View
@@ -694,17 +668,19 @@ export function NearMap({
   };
 
   const fromHome = mode === 'jobs' && filters.work === 'remote';
-  const title = mode === 'jobs' ? (fromHome ? 'Remote work' : 'Work near you') : mine ? 'People nearby' : 'Helpers near you';
+  const title = mode === 'jobs' ? (fromHome ? 'Remote work' : 'Work near you') : 'Helpers near you';
   const within = fromHome ? 'from anywhere' : `within ${radius} km`;
   const sub = loading ? 'Looking around…' : `${placeName} · ${within}${mode === 'people' && live > 0 ? ` · ${live} active now` : ''}`;
   // Jobs: the one shared line ("62 jobs within 10 km · 20 remote"), the same as the Find work list and card (B170).
   const countWords =
-    mode === 'jobs' ? jobsSummary(nearJobs.length, homeCount, radius, filters.work, mapCaps) : `${count} ${count === 1 ? words.one : words.many}`;
+    mode === 'jobs'
+      ? withNowTail(jobsSummary(nearJobs.length, homeCount, radius, filters.work, mapCaps), countNow(nearJobs))
+      : `${count} ${count === 1 ? words.one : words.many}`;
   const withinTail = mode === 'jobs' ? '' : ` · ${within}`;
   const pillText = busy ? 'Looking around…' : fromHome ? 'Remote jobs are in the list, not on the map' : mapPillText(total, mode === 'jobs' ? nearJobs.length : count, radius, words);
   const nextReach = KM_STEPS.find((k) => k > radius) ?? null;
 
-  // What the map shows: Jobs, Helpers or (signed in) My people. Only drawn when the parent handles the change (the tab), not on the route.
+  // What the map shows: Jobs or Helpers. Only drawn when the parent handles the change (the tab), not on the route.
   const layerOptions: { value: NearMapLayer; label: string; locked?: boolean; lockedHint?: string }[] = [
     poster
       ? { value: 'jobs', label: 'Jobs', locked: true, lockedHint: 'Locked. Opens a switch to Earn mode' }
@@ -712,7 +688,6 @@ export function NearMap({
     poster
       ? { value: 'people', label: 'Helpers' }
       : { value: 'people', label: 'Helpers', locked: true, lockedHint: 'Locked. Opens a switch to Hire mode' },
-    ...(canMine ? [{ value: 'mine' as NearMapLayer, label: 'People' }] : []),
   ];
   // A locked option opens the switch sheet instead of changing the layer.
   const pickLayer = (l: NearMapLayer) => {
@@ -734,13 +709,13 @@ export function NearMap({
       : [
           <QuickChip key="km" label={`${radius} km`} open onPress={openFilters} />,
           <QuickChip key="live" label="Active now" on={narrow} dot={t.colors.online} onPress={() => setNarrow((v) => !v)} />,
-          ...(mine ? [] : [<QuickChip key="served" label="Has services" on={served} onPress={() => setServed((v) => !v)} />]),
+          <QuickChip key="served" label="Has services" on={served} onPress={() => setServed((v) => !v)} />,
         ];
   const placeRow = (
     <PlaceRow label={placeName} mine={placeIsMine} {...(onChangePlace ? { onChange: onChangePlace } : {})} {...(onUseMyPlace ? { onUseMine: onUseMyPlace } : {})} />
   );
 
-  // The hero card: the best offer (jobs), or the nearest person (helpers, my people), and one line that sums up the rest.
+  // The hero card: the best offer (jobs), or the nearest helper, and one line that sums up the rest.
   const bestJob = [...listJobs].sort((a, b) => b.benchmark_minor - a.benchmark_minor)[0];
   const hero = ((): {
     label: string;
@@ -751,35 +726,24 @@ export function NearMap({
     onOpen: () => void;
     openLabel?: string;
     summary: string;
+    /** The nearest helper's service icon (Hire). */
+    icon?: IconName;
+    /** The value is words (a service), not a number: drawn smaller, on up to two lines. */
+    wordy?: boolean;
   } | null => {
     if (mode === 'jobs') {
       if (!bestJob) return null;
-      const p = bestJob.poster;
-      const rating = p && p.poster_rating_count > 0 ? `${Number(p.poster_rating_avg).toFixed(1)} ★` : null;
       const today = postedToday([bestJob], now) > 0 ? 'posted today' : null;
       const where = bestJob.remote ? ['From home'] : [areaName(bestJob.loc_label), kmValue(bestJob.km)];
+      // What the work is and where, not who asked (task 1.21 row A): the poster shows on the job card and the task.
       return {
-        label: bestJob.remote ? 'BEST OFFER FROM HOME' : 'BEST OFFER NEAR YOU',
+        label: bestJob.remote ? 'TOP PAY FROM HOME' : 'TOP PAY NEAR YOU',
         value: rupees(bestJob.benchmark_minor / 100),
         title: bestJob.title,
-        meta: [...where, p ? `by ${firstName(p.display_name || p.username)}` : null, rating, today].filter(Boolean).join(' · '),
+        meta: [categoryLabel(bestJob), ...where, today].filter(Boolean).join(' · '),
         onFocus: () => (bestJob.remote ? openJob(bestJob) : pick(bestJob.id)),
         onOpen: () => openJob(bestJob),
         summary: jobsSummary(nearJobs.length, homeCount, radius, filters.work, mapCaps),
-      };
-    }
-    if (mine) {
-      const closest = [...listMine].sort((a, b) => a.km - b.km)[0];
-      if (!closest) return null;
-      return {
-        label: 'NEAREST PERSON',
-        value: kmValue(closest.km),
-        title: firstName(closest.display_name),
-        meta: `${personMeta(closest)} · ${presenceOf(closest.last_seen_at, now).label}`,
-        onFocus: () => pick(closest.id),
-        onOpen: () => pick(closest.id),
-        openLabel: 'View',
-        summary: `${countWords} within ${radius} km · ${live} active now`,
       };
     }
     const near = [...listPeople].sort((a, b) => a.km - b.km)[0];
@@ -788,8 +752,11 @@ export function NearMap({
     const top = topLabel(listPeople.map((w) => offerOf(w).what));
     return {
       label: 'NEAREST HELPER',
-      value: kmValue(near.km),
-      title: o.price ? `${o.what} · from ${o.price}` : o.what,
+      // The service leads, not the distance or a price (owner, 1 Dec 2026): the price shows on the helper's sheet.
+      value: o.what,
+      title: `${kmValue(near.km)} from you`,
+      wordy: true,
+      icon: o.icon,
       meta: `${areaName(near.loc_label)}${presenceOf(near.last_seen_at, now).online ? ' · Active now' : ''}`,
       onFocus: () => pick(near.id),
       onOpen: () => pick(near.id),
@@ -809,11 +776,11 @@ export function NearMap({
         onFocus={hero.onFocus}
         onOpen={hero.onOpen}
         {...(hero.openLabel ? { openLabel: hero.openLabel } : {})}
+        {...(hero.wordy ? { wordy: true } : {})}
         summary={hero.summary}
       />
     ) : null;
 
-  const noneToShow = mine && allMine.length === 0;
   const jobFilters = mode === 'jobs' && narrowsJobs(filters);
   const filtered = narrow || served || Boolean(filterQuery) || jobFilters;
   const emptyText = fromHome
@@ -827,19 +794,6 @@ export function NearMap({
         : `No ${words.many} near ${placeName} yet.`;
   const empty =
     !loading && count === 0 ? (
-      noneToShow ? (
-        // Nobody shows yet: either you are not sharing (offer to), or nobody around is.
-        <View style={{ padding: 16, gap: 12, alignItems: 'flex-start' }}>
-          <RNText style={tx('600', 13, t.colors.muted)}>
-            {sharing ? 'Nobody is sharing their spot nearby right now.' : 'People show up here when they share their spot. Share yours?'}
-          </RNText>
-          {sharing ? null : (
-            <Pressy onPress={() => setShareOpen(true)} label="Share my spot" style={{ height: 40, paddingHorizontal: 18, borderRadius: 20, backgroundColor: t.colors.btn, alignItems: 'center', justifyContent: 'center' }}>
-              <RNText style={tx('800', 13, t.colors.onBtn)}>Share my spot</RNText>
-            </Pressy>
-          )}
-        </View>
-      ) : (
         // Say why it is empty and offer the one tap that fixes it.
         <View style={{ padding: 16, gap: 12, alignItems: 'flex-start' }}>
           <RNText style={tx('600', 13, t.colors.muted)}>{emptyText}</RNText>
@@ -868,19 +822,21 @@ export function NearMap({
             ) : null}
           </View>
         </View>
-      )
     ) : null;
 
   const rows =
     empty ??
-    (mine ? (
-      listMine.map((p) => <PersonRow key={p.id} person={p} now={now} on={picked === p.id} onPress={() => pick(p.id)} />)
-    ) : mode === 'people' ? (
-      listPeople.map((w) => <HelperRow key={w.id} worker={w} now={now} on={picked === w.id} onPress={() => pick(w.id)} />)
+    (mode === 'people' ? (
+      <>
+        {listPeople.map((w) => (
+          <HelperRow key={w.id} worker={w} now={now} on={picked === w.id} promoted={Boolean(w.top_service && promotedPeople.has(w.top_service.id))} onPress={() => pick(w.id)} />
+        ))}
+        {promotedPeople.size > 0 ? <FairRulesNote side="hire" text={FAIR_RULES_HELPERS} /> : null}
+      </>
     ) : tab === 'areas' ? (
       areas.map((a, i) => <AreaRow key={a.name} area={a} best={areas[0]!.top.benchmark_minor} first={i === 0} onPress={() => pick(a.top.id)} />)
     ) : (
-      listJobs.map((j) => <JobRow key={j.id} job={j} on={picked === j.id} onPress={() => (j.remote ? openJob(j) : pick(j.id))} />)
+      nowFirst(listJobs).map((j) => <JobRow key={j.id} job={j} on={picked === j.id} onPress={() => (j.remote ? openJob(j) : pick(j.id))} />)
     ));
 
   // The tab row (jobs only): "Jobs · 15" / "Best-paying areas". From-home jobs have no area, so that tab goes then.
@@ -929,9 +885,7 @@ export function NearMap({
       ? filterJobs(pinnedPool, homePool, reachAt, f).length
       : !reachAt
         ? 0
-        : mine
-          ? withinReach(shownMine, reachAt, f.km, (p) => p).length
-          : withinReach(shownPeople, reachAt, f.km).length;
+        : withinReach(shownPeople, reachAt, f.km).length;
   const filtersSheet = (
     <BottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="Filters">
       <FiltersPanel
@@ -950,13 +904,13 @@ export function NearMap({
     </BottomSheet>
   );
 
-  const privacyText = mine ? MINE_WORDS.privacy : mode === 'people' ? words.privacy : 'Pins show the area, never the exact spot. Each shows the biggest offer there.';
+  const privacyText =
+    mode === 'people' ? words.privacy : 'Each pin is where the work is, shown by area, never the exact spot. Remote jobs have no pin: they are in the list.';
 
   const map = (fill: { top: number; bottom: number; left?: number }) => (
     <JobsMap
-      // With sharing on, your own pin sits on your rounded cell (what your people see), never on your exact spot.
-      me={mine && sharing && myCell ? myCell : home}
-      meKind={mine && sharing && myCell ? 'area' : meKind}
+      me={home}
+      meKind={meKind}
       pins={pins}
       selectedId={picked}
       onSelect={pick}
@@ -972,36 +926,10 @@ export function NearMap({
     />
   );
 
-  // My people: the consent sheet (from the empty state) and the tapped person's sheet.
-  const personRole = profile && profile.poster_rating_count > profile.worker_rating_count ? 'poster' : 'worker';
   const modals = (
     <>
       {filtersSheet}
       <ModeLockSheet visible={lockWant !== null} want={lockWant ?? 'jobs'} onClose={() => setLockWant(null)} />
-      <PeopleMapSheet visible={shareOpen} onClose={() => setShareOpen(false)} onDone={(on) => on && setBeat((b) => b + 1)} />
-      {pickedPerson && isNearby(pickedPerson) ? (
-        // Someone I have not worked with: a small card with only what the server sent. No profile, no chat.
-        <BottomSheet visible onClose={close} title={pickedPerson.display_name?.trim() || 'Someone'}>
-          <RNText style={tx('600', 14, t.colors.muted, { lineHeight: 20 })}>
-            {[personMeta(pickedPerson), presenceOf(pickedPerson.last_seen_at, now).label, farText(pickedPerson.km)].join(' · ')}
-          </RNText>
-          <RNText style={tx('500', 13, t.colors.muted, { marginTop: 10, lineHeight: 19 })}>
-            Shown on a rounded spot about 2 km wide, only while TaskDrop is open. {poster ? 'To work with them, post a task.' : 'To work with them, send a quote on one of their tasks.'}
-          </RNText>
-          <PrimaryButton label="Close" tone="quiet" onPress={close} style={{ marginTop: 16 }} />
-        </BottomSheet>
-      ) : pickedPerson ? (
-        <PersonSheet
-          visible
-          onClose={close}
-          userId={pickedPerson.id}
-          name={pickedPerson.display_name?.trim() || 'Someone'}
-          meta={[presenceOf(pickedPerson.last_seen_at, now).label, personMeta(pickedPerson)].join(' · ')}
-          rating={Number((personRole === 'poster' ? profile?.poster_rating_avg : profile?.worker_rating_avg) ?? 0)}
-          ratingCount={(personRole === 'poster' ? profile?.poster_rating_count : profile?.worker_rating_count) ?? 0}
-          role={personRole}
-        />
-      ) : null}
     </>
   );
 
@@ -1114,15 +1042,20 @@ export function NearMap({
   }
 
   // Phones: the map fills the screen; one sheet holds the hero card and the list, a picked job becomes one card.
-  const topBar = insets.top + TOP_BAR_H;
+  // With the tab header above, the map starts under it and only the distance button floats over the map.
+  const topInset = tabHeader ? 0 : insets.top;
+  const topBar = topInset + (tabHeader ? 56 : TOP_BAR_H);
   // The low sheet is a slim bar; everything else (hero card, controls, list, footer) is one pull away.
   const sheetLow = PEEK_H;
   // Pulled up, the list takes nearly all the screen; a strip of map stays above it to show where it went.
-  const sheetHigh = Math.max(sheetLow + 120, screenH - bottomInset - topBar - 90);
+  const sheetHigh = Math.max(sheetLow + 120, screenH - bottomInset - topBar - 90 - tabHeaderH);
   const bottom = (pickedHelper ? HELPER_H : pickedJob ? CARD_H : sheetLow) + insets.bottom;
   // The low bar's line: the best offer or nearest person, else why there is nothing yet.
+  // Hire leads with the nearest helper's service ("Maths tutor"), Earn with the money (owner, 1 Dec 2026).
+  const heroLine = hero ? `${hero.label.charAt(0)}${hero.label.slice(1).toLowerCase()} · ${hero.value}` : '';
+  const serviceFirst = mode === 'people' && !!hero;
   const peekTitle = hero
-    ? `${hero.label.charAt(0)}${hero.label.slice(1).toLowerCase()} · ${hero.value}`
+    ? serviceFirst ? hero.value : heroLine
     : loading
       ? 'Looking around…'
       : count === 0
@@ -1130,19 +1063,34 @@ export function NearMap({
           ? 'No remote jobs right now'
           : `No ${words.many} within ${radius} km yet`
         : countWords;
-  const peekSub = hero ? hero.title : loading ? '' : 'Swipe up for the list';
+  const peekSub = hero ? (serviceFirst ? `Nearest helper · ${hero.title}` : hero.title) : loading ? '' : 'Swipe up for the list';
   const here = pickedJob && step ? { title: `${areaName(pickedJob.loc_label)} area`, sub: `${step.here} ${step.here === 1 ? words.one : words.many} here · ${farText(pickedJob.km)} from you` } : null;
 
   return (
     <View ref={root} collapsable={false} style={{ flex: 1, backgroundColor: t.colors.surface2 }}>
       {modals}
+      {tabHeaderBox(loading ? 'Looking around…' : mapLine(countWords, placeName, withinTail))}
       {/* Everything is laid out inside this box, so a bar under the map is never drawn over. */}
       <View style={{ flex: 1, marginBottom: bottomInset }}>
         {map({ top: topBar, bottom: bottom + 16 })}
 
         {/* Top bar: what this map shows, where, how many; the distance button opens the Filters sheet. */}
-        <View style={{ position: 'absolute', left: 12, right: 12, top: insets.top + 10, gap: 10 }}>
+        <View style={{ position: 'absolute', left: 12, right: 12, top: topInset + 10, gap: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {tabHeader && !here ? (
+              <>
+                {away && !busy ? <StatusPill text={`Back to ${placeName}`} busy={false} onPress={backToPlace} /> : busy && !loading ? <StatusPill text="Looking around…" busy /> : null}
+                <View style={{ flex: 1 }} />
+                <Pressy
+                  onPress={openFilters}
+                  label={fromHome ? 'Filters' : `How far: ${radius} km. Change`}
+                  style={{ height: 40, paddingHorizontal: 14, borderRadius: 20, ...glass, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+                >
+                  <Icon name="filter" size={13} color={t.colors.ink} />
+                  <RNText style={tx('700', 12.5, t.colors.ink)}>{fromHome ? 'Filters' : `${radius} km`}</RNText>
+                </Pressy>
+              </>
+            ) : (
             <View style={{ flex: 1, height: 46, borderRadius: 23, ...glass, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 6, gap: 8, shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 4 }}>
               <View style={{ flex: 1 }}>
                 <RNText style={tx('800', 14, t.colors.ink)} numberOfLines={1}>
@@ -1163,9 +1111,10 @@ export function NearMap({
                 </Pressy>
               )}
             </View>
-            {leadingControl(46)}
+            )}
+            {tabHeader ? null : leadingControl(46)}
           </View>
-          {away && !busy ? (
+          {tabHeader && !here ? null : away && !busy ? (
             <View style={{ alignItems: 'center' }}>
               <StatusPill text={`Back to ${placeName}`} busy={false} onPress={backToPlace} />
             </View>
@@ -1247,6 +1196,17 @@ export function NearMap({
               <View style={{ paddingHorizontal: 16, gap: 10 }}>
                 {/* One line on what is best here, and the clear way up to the list. */}
                 <Pressy onPress={() => setSheetUp(true)} label={`${peekTitle}${peekSub ? `, ${peekSub}` : ''}. See all`} scaleTo={0.99} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  {mode === 'jobs' && bestJob ? (
+                    // The best offer's service icon, as on its pin (task 1.21 row A).
+                    <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon name={bestJob.remote ? 'home' : taskIcon(bestJob)} size={18} color={t.colors.purple} />
+                    </View>
+                  ) : serviceFirst && hero?.icon ? (
+                    // The nearest helper's service icon, as on their pin (jade: the Hire side).
+                    <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: hireColours(t.isDark).soft, alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon name={hero.icon} size={18} color={hireColours(t.isDark).deep} />
+                    </View>
+                  ) : null}
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <RNText style={tx('800', 14.5, t.colors.ink, { fontVariant: ['tabular-nums'] })} numberOfLines={1}>
                       {peekTitle}

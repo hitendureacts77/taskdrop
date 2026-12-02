@@ -3,15 +3,13 @@ import { Text, View } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { ScreenScope, useNav, type NavParams, type ScreenName } from '../providers/NavProvider';
 import { useAuth } from '../providers/AuthProvider';
-import { incomingTaskId, clearIncomingTask } from '../lib/links';
-import { getTask } from '../data/api';
-import { roughPlace } from '../lib/place';
-import { taskLinkTarget } from '../lib/taskLink';
-import { usesAuthFrame } from './frame';
-import { PUBLIC_PAGES, pathForScreen, titleForScreen } from './webAddress';
+import { usesAuthFrame, usesFullPage } from './frame';
+import { titleForScreen } from './webAddress';
 import { useMode } from '../providers/ModeProvider';
 import { BottomTabBar } from '../components/BottomTabBar';
 import { SideNav } from '../components/SideNav';
+import { MAIN_ID, SkipToContent, useFocusMainOnChange } from '../components/SkipToContent';
+import { useReducedMotion } from '../lib/motion';
 import { DesktopAuthFrame } from '../components/DesktopAuthFrame';
 import { TABLET_CONTENT, useLayout, type ColumnClass } from '../lib/layout';
 import { DesktopPageFrame, DesktopPageScope } from './DesktopPage';
@@ -37,9 +35,9 @@ export const KEEP_ALIVE: ScreenName[] = ['home', 'explore', 'myTasks', 'wallet',
 // Feeds and lists: as wide as the window allows, up to FEED_MAX. workerSetup is here for its FormPage card (720) + aside (320).
 const WIDE: ScreenName[] = ['home', 'explore', 'myTasks', 'orders', 'saved', 'wallet', 'spending', 'inbox', 'taskManage', 'help', 'notifications', 'workerSetup'];
 // Forms on FormPage (card 720 + aside 320): the same wide column. Kept apart from WIDE so each form package lists its own.
-const WIDE_FORMS: ScreenName[] = ['listing', 'confirm', 'escrow', 'aiPost', 'postDetails', 'create'];
+const WIDE_FORMS: ScreenName[] = ['listing', 'confirm', 'escrow', 'invites', 'aiPost', 'postDetails', 'create'];
 // One list or one page of text: up to READ_MAX.
-const READ: ScreenName[] = ['search', 'chat', 'copyright', 'terms', 'privacy', 'support', 'ideas', 'ideaDetail'];
+const READ: ScreenName[] = ['search', 'chat', 'copyright', 'terms', 'privacy', 'support', 'ideas', 'ideaDetail', 'helpArticle'];
 // Screens that fill everything beside the menu: a full map has no reading column.
 const FULL: ScreenName[] = ['nearMap', 'explore'];
 // Two-pane pages (components/TwoPane.tsx): the feed width when both panes fit,
@@ -57,7 +55,7 @@ function columnFor(screen: ScreenName, twoPane: boolean): ColumnClass {
 
 export function ScreenHost() {
   const t = useTheme();
-  const { screen, params, go } = useNav();
+  const { screen, params } = useNav();
   const { userId, guest } = useAuth();
   const { desktop, tablet, gutter, contentWidth, twoPane } = useLayout();
   const keyboardOpen = useKeyboardOpen();
@@ -97,43 +95,10 @@ export function ScreenHost() {
   useEffect(() => {
     if (typeof document !== 'undefined') document.title = titleForScreen(screen, mode);
   }, [screen, mode]);
-  // Web: Terms, Privacy, Support and Copyright keep their own address while open (B171). Replaced, never
-  // pushed, so Back behaves as before; every other screen keeps the plain address.
-  // The address is only put back to "/" after a public page was shown, so an arriving /privacy is never
-  // cleared before PublicPageLink has opened it.
-  const shownPublic = useRef(false);
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.history?.replaceState) return;
-    if ((PUBLIC_PAGES as readonly string[]).includes(screen)) shownPublic.current = true;
-    const path = pathForScreen(screen, window.location.pathname);
-    if (path === null || (path === '/' && !shownPublic.current)) return;
-    window.history.replaceState(window.history.state, '', path + window.location.search + window.location.hash);
-  }, [screen]);
-
-  // A shared link (?task=<id>) has to land on that task, otherwise every link
-  // anyone sends just opens the feed. Runs once, then clears the query so a
-  // reload or a back-navigation doesn't reopen it.
-  const handledLink = useRef(false);
-  useEffect(() => {
-    if (handledLink.current) return;
-    // (?page= links are handled by PublicPageLink, outside the age gate.)
-    const id = incomingTaskId();
-    if (!id) return;
-    handledLink.current = true;
-    void (async () => {
-      try {
-        const task = await getTask(id);
-        clearIncomingTask();
-        // A task that does not exist (or is closed) says so, with a way back (B148), instead of silently Home.
-        const to = taskLinkTarget(task, roughPlace);
-        go(to.screen, to.params);
-      } catch {
-        clearIncomingTask();
-        const to = taskLinkTarget(null, roughPlace);
-        go(to.screen, to.params);
-      }
-    })();
-  }, [go]);
+  useFocusMainOnChange(screen);
+  const still = useReducedMotion();
+  // The address bar, browser history and links that open a screen (/task/<id>, ?task=, /terms) are
+  // NavProvider's (providers/NavProvider.tsx, navigation/webHistory.ts).
 
   const content = (
       <View style={{ flex: 1 }}>
@@ -144,7 +109,7 @@ export function ScreenHost() {
             <View key={name} style={{ flex: 1, display: name === screen ? 'flex' : 'none' }}>
               {/* Desktop: only the tab in front may put its title in the page header. */}
               <DesktopPageScope active={name === screen}>
-                <ScreenScope params={k.params} focus={k.focus}>
+                <ScreenScope params={k.params} focus={k.focus} active={name === screen}>
                   <Tab />
                 </ScreenScope>
               </DesktopPageScope>
@@ -154,7 +119,7 @@ export function ScreenHost() {
         {KEEP_ALIVE.includes(screen) ? null : (
           // A screen opened on top eases in rather than snapping into place
           // (SYS-Motion "screen push": a short rise plus a fade).
-          <FadeIn key={screen} duration={320} translateY={14} style={{ flex: 1 }}>
+          <FadeIn key={screen} duration={still ? 0 : 320} translateY={still ? 0 : 14} style={{ flex: 1 }}>
             <DesktopPageScope active>{Comp ? <Comp /> : <Placeholder name={screen} />}</DesktopPageScope>
           </FadeIn>
         )}
@@ -179,6 +144,10 @@ export function ScreenHost() {
       </View>
     );
   }
+  // How TaskDrop works (task 1.21 row X): its own full page with its own top bar, never the sign-in frame.
+  if (desktop && usesFullPage(screen)) {
+    return <View style={{ flex: 1, backgroundColor: t.colors.bg }}>{content}</View>;
+  }
   if (desktop && usesAuthFrame(screen, inApp)) {
     return <DesktopAuthFrame>{content}</DesktopAuthFrame>;
   }
@@ -190,8 +159,9 @@ export function ScreenHost() {
     const full = cls === 'full';
     return (
       <View style={{ flex: 1, flexDirection: 'row', backgroundColor: t.colors.bg }}>
+        <SkipToContent />
         <SideNav />
-        <View style={{ flex: 1, alignItems: 'center', paddingHorizontal: full ? 0 : gutter }}>
+        <View nativeID={MAIN_ID} role="main" tabIndex={-1} style={{ flex: 1, alignItems: 'center', paddingHorizontal: full ? 0 : gutter }}>
           <View style={{ flex: 1, width: '100%', maxWidth: full ? undefined : contentWidth(cls) }}>
             <DesktopPageFrame screen={screen} header={!full}>
               {content}
@@ -206,12 +176,13 @@ export function ScreenHost() {
   // must not rebuild the screen and lose a half-written task). Position decides what React keeps, so `content`
   // stays at the same place in both: [rail or nothing] then [one column holding content, then the phone's button
   // and tab bar or nothing]. On a phone the column is the whole screen, exactly as before.
-  const rail = tablet && !usesAuthFrame(screen, inApp);
+  const rail = tablet && !usesAuthFrame(screen, inApp) && !usesFullPage(screen);
   const phoneBars = !rail;
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: t.colors.bg }}>
+      {rail ? <SkipToContent /> : null}
       {rail ? <SideNav rail /> : null}
-      <View style={{ flex: 1, alignItems: 'center' }}>
+      <View nativeID={MAIN_ID} role="main" tabIndex={-1} style={{ flex: 1, alignItems: 'center' }}>
         <View style={{ flex: 1, width: '100%', maxWidth: rail && !FULL.includes(screen) ? TABLET_CONTENT : undefined }}>
           {content}
           {phoneBars && screen === 'home' && !keyboardOpen && <CreateFab />}

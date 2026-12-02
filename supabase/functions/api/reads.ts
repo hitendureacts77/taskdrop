@@ -3,14 +3,20 @@ import { FEES, TIMING, distanceKm } from "../_shared/rules.ts";
 /** Most rows one "my" list returns. Said here so a long list is cut on purpose, not by the database's own row cap (S1-21). */
 const MY_LIST_MAX = 500;
 import {
-  type Args, type Ctx, type DbResult, type Op, MONEY_MAX, RESERVED_USERNAMES, bad, countBy, int, isoOrNull, limit, notExpired, nowIso, num, oneOf, rows,
+  type Args, type CatalogFn, type Ctx, type DbResult, type Op, GENERIC, MONEY_MAX, OpError, RESERVED_USERNAMES, bad, countBy, int, isoOrNull, limit, nowIso, num, coordOrNull, oneOf, rows,
   rpcOp, str, strOrNull, strings, take, uuid, uuids,
 } from "./core.ts";
 import { noKeep } from "./publicMemo.ts";
+import { type PromotableRow, crewFilled, isPromotable, pageOf, toPromotable } from "./promotable.ts";
+import { chatStateFrom, readChatStates } from "./chat.ts";
+import { type Understanding, fitOf, nearConcepts, nearLine, rankedSearch, refreshCatalogSynonyms, relevantOnly, suggestConcepts, understand, whyLine } from "./search.ts";
+import { findContactIssue } from "../_shared/contacts.ts";
+import { embedText, toVectorLiteral } from "../_shared/meaning.ts";
+import { posterNeedCount, workerNeedCount, type NeedBid, type NeedJob, type NeedTask } from "./needs.ts";
 import {
   ASSIGNMENT_SELECT, BID_SELECT, CREW_MESSAGE_SELECT, MESSAGE_SELECT, PROFILE_OWNER_SELECT, PROFILE_PUBLIC_SELECT, PROOF_SELECT,
   NOTIFICATION_SELECT, PAYMENT_SELECT, PAYOUT_DESTINATION_SELECT, PAYOUT_SELECT, PROMOTION_SELECT, REVIEW_SELECT,
-  SUPPORT_MESSAGE_SELECT, SUPPORT_TICKET_SELECT, WALLET_SELECT, TASKS_PARTY_EMBED, TASKS_PUBLIC_EMBED, TASK_PARTY_SELECT, TASK_PUBLIC_SELECT, redactTask,
+  SUPPORT_MESSAGE_SELECT, SUPPORT_TICKET_SELECT, SUPPORT_TICKET_TASK_EMBED, WALLET_SELECT, TASKS_PARTY_EMBED, TASKS_PUBLIC_EMBED, TASK_PARTY_SELECT, TASK_PUBLIC_SELECT, redactTask,
 } from "./columns.ts";
 
 /**
@@ -51,16 +57,68 @@ async function profilesById(ctx: Ctx, ids: (string | null | undefined)[]): Promi
 /**
  * Open posts of one kind that the caller could take on (never their own). A City Hunt that has stopped taking finds
  * (hunt_until passed) stays OPEN while its poster reviews, but nobody can act on it any more, so it is left out (B86).
+ * A task whose date has passed stays: it is open until someone is picked, and the server switches it to no fixed
+ * date within 15 minutes (plan 1.19 J, migration 216).
  */
 function openTasksQuery(ctx: Ctx, kind: "request" | "service") {
   return ctx.db
     .from("tasks")
     .select(TASK_PUBLIC_SELECT)
     .eq("status", "OPEN")
-    .or(notExpired(ctx))
     .or(`hunt_until.is.null,hunt_until.gt.${nowIso(ctx)}`)
     .eq("kind", kind)
     .neq("poster_id", ctx.userId);
+}
+
+/** Open posts of one kind with no pin (can be done from anywhere), newest first: Home's remote rows (./home.ts). */
+export async function remoteOpenTasks(ctx: Ctx, kind: "request" | "service", n: number): Promise<Task[]> {
+  return rows<Task>(await openTasksQuery(ctx, kind).is("loc_lat", null).order("created_at", { ascending: false }).limit(n));
+}
+
+/** The two kinds of catalog term. */
+export const catalogKind = (a: Args) => oneOf(a, "kind", ["skill", "category"]);
+
+/** What a refused word is told, in words a person can act on. */
+export function catalogRefusalMessage(kind: string, reason: unknown): string {
+  const thing = kind === "category" ? "category" : "skill";
+  switch (reason) {
+    case "length": return "Keep it between 2 and 30 letters.";
+    case "letters": return `Type the ${thing} in English letters.`;
+    case "contact":
+    case "rude": return `A ${thing} can't have a phone number, email, link or rude words. Type just the ${thing}.`;
+    case "hidden": return "That one can't be used. Pick another.";
+    default: return "That one can't be used. Pick another.";
+  }
+}
+
+/** Adds the `message` to a refused answer; any other answer passes through. */
+export function catalogRefusal(kind: string, res: unknown): unknown {
+  if (res && typeof res === "object" && (res as { result?: unknown }).result === "refused") {
+    return { ...(res as object), message: catalogRefusalMessage(kind, (res as { reason?: unknown }).reason) };
+  }
+  return res;
+}
+
+/** A phone number, email or link is refused here, before the database or the model is asked. */
+export function catalogContactRefusal(kind: string, text: string): { result: "refused"; reason: "contact"; message: string } | null {
+  if (!findContactIssue(text)) return null;
+  return { result: "refused", reason: "contact", message: catalogRefusalMessage(kind, "contact") };
+}
+
+/**
+ * The arguments for catalog_check_for / catalog_add_for. The meaning vector is always worked out here, never taken
+ * from the app (migration 228); null when the model is not available. The threshold lives in the database
+ * (private.catalog_settings.min_meaning) and the caller's id is added by `ctx.catalogRpc`.
+ */
+export async function catalogArgs(kind: string, text: string): Promise<Record<string, unknown>> {
+  const v = await embedText(text);
+  return { p_kind: kind, p_text: text, p_embedding: v ? toVectorLiteral(v) : null };
+}
+
+/** Calls a service-role catalog function for the caller, or refuses when the server has no service key. */
+export function catalogCall(ctx: Ctx, fn: CatalogFn, args: Record<string, unknown>): PromiseLike<DbResult> {
+  if (!ctx.catalogRpc) throw new OpError(GENERIC, "INTERNAL");
+  return ctx.catalogRpc(fn, args);
 }
 
 const kindArg = (a: Args) => oneOf(a, "kind", ["request", "service"], "request");
@@ -191,6 +249,106 @@ const rupeesText = (minor: number) => (minor % 100 === 0 ? String(minor / 100) :
 const workerShareOfEscrow = (escrowMinor: number, fees: LiveFees) =>
   Math.round(Math.round(escrowMinor / (1 + fees.posterFee)) * (1 - fees.commission));
 
+/** `drop`: the chip ids the searcher took off (smart search). */
+const dropArg = (a: Args): string[] =>
+  Array.isArray(a.drop) ? a.drop.filter((x): x is string => typeof x === "string" && /^[a-z]{2,20}$/.test(x)).slice(0, 10) : [];
+
+/**
+ * Ranked rows, best first. With a point: only those within the exact radius, and a small nudge for being closer
+ * (up to half the weight of the freshness part), so two equally good matches show the nearer one first.
+ * When the search names a kind of work, posts plainly about another kind are left out and close kinds come after
+ * the real matches with a line saying so (fitOf in ./search.ts).
+ */
+export function orderRanked<T extends { id: string; loc_lat: unknown; loc_lng: unknown; title?: unknown; description?: unknown; category?: unknown }>(
+  found: T[],
+  ranked: { ids: { id: string; score: number }[]; u: Understanding },
+  near: Near | null,
+): (T & { match_why: string | null })[] {
+  const score = new Map(ranked.ids.map((r) => [r.id, r.score]));
+  return found
+    .map((t) => {
+      const fit = fitOf(t, ranked.u);
+      if (fit === "off") return null;
+      let s = score.get(t.id) ?? 0;
+      // A close kind of work never outranks a real match.
+      if (fit === "near") s -= 10;
+      if (near) {
+        const km = distanceKm(near, { lat: t.loc_lat as number | null, lng: t.loc_lng as number | null });
+        if (km === null || km > near.radius) return null;
+        s += 0.05 * (1 - km / Math.max(near.radius, 0.1));
+      }
+      return { t: { ...t, match_why: fit === "near" ? nearLine(t, ranked.u) : whyLine(t, ranked.u) }, s };
+    })
+    .filter((x): x is { t: T & { match_why: string | null }; s: number } => x !== null)
+    .sort((x, y) => y.s - x.s)
+    .map((x) => x.t);
+}
+
+/** The rows for ranked ids, read the way the caller may see them (members: row level security; guests: guest_open_posts). */
+export type RowsFor = (ctx: Ctx, kind: "request" | "service", ids: string[]) => Promise<Task[]>;
+const memberRows: RowsFor = async (ctx, kind, ids) => rows<Task>(await openTasksQuery(ctx, kind).in("id", ids));
+
+/**
+ * The two smart search hint reads, for members and guests alike: `rowsFor` decides what the caller may see, `viewer`
+ * leaves the caller's own posts out. Every count uses the same ranked search as the list.
+ */
+export function searchHintOps(rowsFor: RowsFor, viewer: (ctx: Ctx) => string | null): Record<"searchSuggest" | "searchFallbacks", Op> {
+  /** How many open posts a search finds (within the radius when `near` is given). */
+  const countFor = async (ctx: Ctx, kind: "request" | "service", text: string, near: Near | null): Promise<number> => {
+    const ranked = await rankedSearch(ctx.db as never, { kind, text, viewer: viewer(ctx), box: near ? nearBox(near, near.radius) : null, limit: 200 });
+    if (!ranked || ranked.ids.length === 0) return 0;
+    const list = await rowsFor(ctx, kind, ranked.ids.map((r) => r.id));
+    return near ? orderRanked(list, ranked, near).length : relevantOnly(list, ranked.u).length;
+  };
+  /** How many remote posts (no pin) a search finds anywhere. */
+  const remoteCount = async (ctx: Ctx, kind: "request" | "service", text: string): Promise<number> => {
+    const ranked = await rankedSearch(ctx.db as never, { kind, text, viewer: viewer(ctx), limit: 200 });
+    if (!ranked || ranked.ids.length === 0) return 0;
+    return relevantOnly(await rowsFor(ctx, kind, ranked.ids.map((r) => r.id)), ranked.u).filter((t) => t.loc_lat == null).length;
+  };
+  return {
+    /**
+     * "Looks like you mean" while typing, and the chips once searched: the kinds of work a search points to, each
+     * with how many open posts match it (within the area when `near` is given), plus the spelling fix if one was made.
+     * `counts: false` skips the counts, for every keystroke.
+     */
+    searchSuggest: async (ctx, a) => {
+      await refreshCatalogSynonyms();
+      const near = nearArgOf(a);
+      const text = typeof a.q === "string" ? a.q.trim().slice(0, 200) : "";
+      const kind = kindArg(a);
+      const u = understand(text, { drop: dropArg(a), exact: a.exact === true });
+      const found = suggestConcepts(text);
+      const suggestions = a.counts === false
+        ? found.map((c) => ({ id: c.id, label: c.label, count: null }))
+        : await Promise.all(found.map(async (c) => ({ id: c.id, label: c.label, count: await countFor(ctx, kind, c.says[0], near) })));
+      return { corrected: u.corrected, chips: u.chips, suggestions };
+    },
+    /** Next steps when a search finds nothing: how many within 25 km, how many remote, close kinds of work. */
+    searchFallbacks: async (ctx, a) => {
+      await refreshCatalogSynonyms();
+      const near = nearArgOf(a);
+      const text = typeof a.q === "string" ? a.q.trim().slice(0, 200) : "";
+      if (!text) return { wider: null, remote: 0, related: null };
+      const kind = kindArg(a);
+      const u = understand(text, { drop: dropArg(a) });
+      const wideKm = 25;
+      const close = nearConcepts(u.chips);
+      const [wider, remote, relatedCounts] = await Promise.all([
+        near && near.radius < wideKm
+          ? countFor(ctx, kind, text, { ...near, radius: wideKm }).then((count) => ({ km: wideKm, count }))
+          : Promise.resolve(null),
+        remoteCount(ctx, kind, text),
+        Promise.all(close.map((c) => countFor(ctx, kind, c.says[0], near))),
+      ]);
+      const related = close.length
+        ? { labels: close.map((c) => c.label), q: close.map((c) => c.says[0]).join(" "), count: relatedCounts.reduce((x, y) => x + y, 0) }
+        : null;
+      return { wider, remote, related };
+    },
+  };
+}
+
 export const READ_OPS: Record<string, Op> = {
   // ------------------------------------------------------------- tasks ----
   listOpenTasks: async (ctx, a) =>
@@ -245,22 +403,44 @@ export const READ_OPS: Record<string, Op> = {
       .map((r) => r.task_id);
   },
 
-  /** Open tasks matching the search screen's filters. Every filter is optional. */
+  /**
+   * Open tasks matching the search screen's filters. Every filter is optional. With words (`q`), the posts are the
+   * ones that match what was meant, best first (smart search, migration 223, ./search.ts); each carries `match_why`,
+   * the short line saying why it came up. `drop` takes chips off, `exact: true` keeps the spelling as typed.
+   */
   searchTasks: async (ctx, a) => {
     // Checked before anything is asked of the database.
     const near = nearArgOf(a);
+    const text = typeof a.q === "string" ? a.q.trim().slice(0, 200) : "";
+    const n = limit(a);
+    const pillar = a.pillar != null ? str(a, "pillar", 40) : null;
+    const minMinor = typeof a.minMinor === "number" ? int(a, "minMinor", 0, MONEY_MAX) : null;
+    const maxMinor = typeof a.maxMinor === "number" ? int(a, "maxMinor", 0, MONEY_MAX) : null;
+
+    if (text) {
+      const ranked = await rankedSearch(ctx.db as never, {
+        kind: kindArg(a), text, drop: dropArg(a), exact: a.exact === true, viewer: ctx.userId, pillar, minMinor, maxMinor,
+        box: near ? nearBox(near, near.radius) : null, limit: near ? nearFetch(n) : Math.max(n, 60),
+      });
+      if (ranked) {
+        ctx.searchFill?.();
+        if (ranked.ids.length === 0) return [];
+        // Read through row level security, so hidden and blocked posts stay out exactly as before.
+        const found = rows<Task>(await openTasksQuery(ctx, kindArg(a)).in("id", ranked.ids.map((r) => r.id)));
+        return orderRanked(found, ranked, near).slice(0, n);
+      }
+      // search_posts is not in the database yet: the old word match below.
+    }
 
     let q = openTasksQuery(ctx, kindArg(a));
-    const text = typeof a.q === "string" ? a.q.trim().slice(0, 200) : "";
     if (text) {
       // Commas and parens would break out of PostgREST's or() filter grammar.
       const safe = text.replace(/[,()*%\\]/g, " ").trim();
       if (safe) q = q.or(`title.ilike.%${safe}%,description.ilike.%${safe}%`);
     }
-    if (a.pillar != null) q = q.eq("pillar", str(a, "pillar", 40));
-    if (typeof a.minMinor === "number") q = q.gte("benchmark_minor", int(a, "minMinor", 0, MONEY_MAX));
-    if (typeof a.maxMinor === "number") q = q.lte("benchmark_minor", int(a, "maxMinor", 0, MONEY_MAX));
-    const n = limit(a);
+    if (pillar != null) q = q.eq("pillar", pillar);
+    if (minMinor != null) q = q.gte("benchmark_minor", minMinor);
+    if (maxMinor != null) q = q.lte("benchmark_minor", maxMinor);
     if (!near) return rows<Task>(await q.order("created_at", { ascending: false }).limit(n));
 
     // With a point, SQL first narrows to a box around it and reads more than a page (B34: capping first and
@@ -273,6 +453,8 @@ export const READ_OPS: Record<string, Op> = {
       return km !== null && km <= near.radius;
     }).slice(0, n);
   },
+
+  ...searchHintOps(memberRows, (ctx) => ctx.userId),
 
   /** Attach each task's poster profile, for feed rows that show identity. */
   attachPosters: async (ctx, a) => {
@@ -342,6 +524,45 @@ export const READ_OPS: Record<string, Op> = {
     };
   },
 
+  /**
+   * For a list of my tasks, in one read: who was hired, what was held for it, and my own review of it (2 Dec 2026).
+   * My tasks used to look the person up one task at a time and only for the first 12, so later finished cards had
+   * no name ("?", "Done"), and nothing told the card a review was already given. Only tasks the caller posted or
+   * was hired on come back; the review is the caller's own (one per task, migration 284).
+   */
+  myTaskPeople: async (ctx, a) => {
+    const ids = uuids(a, "taskIds", 100);
+    if (ids.length === 0) return [];
+    const [tasksRes, assignmentsRes, reviewsRes] = await Promise.all([
+      ctx.db.from("tasks").select("id, poster_id").in("id", ids),
+      ctx.db.from("assignments").select(ASSIGNMENT_SELECT).in("task_id", ids).order("created_at", { ascending: false }),
+      ctx.db.from("reviews").select("task_id, rating, comment, created_at").eq("author_id", ctx.userId).in("task_id", ids),
+    ]);
+    const tasks = rows<{ id: string; poster_id: string }>(tasksRes);
+    const holds = rows<Row & { task_id: string; status: string; worker_id: string; escrow_minor: number | null }>(assignmentsRes);
+    const reviews = rows<{ task_id: string; rating: number; comment: string | null; created_at: string }>(reviewsRes);
+    // The same pick as getTaskDetail: the hold that started (or was paid out), else the newest.
+    const holdOf = (taskId: string) => {
+      const mine = holds.filter((h) => h.task_id === taskId);
+      return mine.find((h) => h.status === "started" || h.status === "released") ?? mine[0] ?? null;
+    };
+    const parts = tasks
+      .map((t) => ({ t, hold: holdOf(t.id) }))
+      .filter(({ t, hold }) => t.poster_id === ctx.userId || hold?.worker_id === ctx.userId);
+    const people = await profilesById(ctx, parts.map((x) => x.hold?.worker_id));
+    return parts.map(({ t, hold }) => {
+      const review = reviews.find((r) => r.task_id === t.id) ?? null;
+      return {
+        taskId: t.id,
+        worker: hold ? (people.get(hold.worker_id) ?? null) : null,
+        // A hire whose profile is gone (account deleted) still has a hold: the card says so instead of guessing.
+        hired: Boolean(hold),
+        escrowMinor: hold?.escrow_minor ?? null,
+        myReview: review ? { rating: review.rating, comment: review.comment, createdAt: review.created_at } : null,
+      };
+    });
+  },
+
   getPosterStats: async (ctx, a) => {
     const posterId = uuid(a, "posterId");
     const [profile, tasks] = await Promise.all([
@@ -399,6 +620,35 @@ export const READ_OPS: Record<string, Op> = {
   },
 
   /**
+   * One page of the caller's own posts that can be promoted: open, and with fewer workers than wanted
+   * (task 1.21 row D). Newest first, `limit` (default 10) at a time from `offset`; `hasMore` says whether another
+   * page follows. `kind` keeps tasks (request) and services apart so the two colours never mix.
+   */
+  promotableTasksPage: async (ctx, a) => {
+    const n = limit(a, "limit", 10, 30);
+    const offset = int(a, "offset", 0, 5000, 0);
+    const kind = oneOf(a, "kind", ["request", "service"], "request");
+    const fetched = rows<PromotableRow>(
+      await ctx.db.from("tasks")
+        .select("id,title,category,kind,benchmark_minor,status,crew_id,crew_size,crew_slot")
+        .eq("poster_id", ctx.userId).eq("kind", kind).eq("status", "OPEN")
+        .order("created_at", { ascending: false }).order("id", { ascending: false })
+        .range(offset, offset + n),
+    );
+    const { items, hasMore } = pageOf(fetched, n);
+    if (items.length === 0) return { items: [], hasMore: false };
+    const crewIds = [...new Set(items.map((r) => r.crew_id).filter((x): x is string => Boolean(x)))];
+    const filled = crewIds.length
+      ? crewFilled(rows<{ crew_id: string | null; status: string }>(await ctx.db.from("tasks").select("crew_id,status").in("crew_id", crewIds)))
+      : {};
+    const counts = countBy(
+      rows<{ task_id: string }>(await ctx.db.from("bids").select("task_id").in("task_id", items.map((r) => r.id))),
+      (b) => b.task_id,
+    );
+    return { items: items.filter((r) => isPromotable(r, filled)).map((r) => toPromotable(r, counts, filled)), hasMore };
+  },
+
+  /**
    * Open requests that match the caller's skills, best match first. With `near` (`{ lat, lng, radiusKm }`, the
    * worker's area), in-person requests are only those within the radius; remote ones come from anywhere (B156).
    */
@@ -451,7 +701,8 @@ export const READ_OPS: Record<string, Op> = {
     const n = limit(a, "limit", 3);
     const near = nearArgOf(a);
     const soonest = (q: ReturnType<typeof openTasksQuery>) =>
-      q.eq("flag", "urgent").order("due_at", { ascending: true, nullsFirst: false });
+      // Emergencies (migration 267) are urgent too, so they stay in this list.
+      q.in("flag", ["urgent", "emergency"]).order("due_at", { ascending: true, nullsFirst: false });
     if (!near) return rows(await soonest(openTasksQuery(ctx, "request")).limit(n));
     // The pinned read is cut to the circle after SQL, so each read takes more than a page.
     return (await requestsInReach(ctx, near, (q) => soonest(q).limit(nearFetch(n)))).sort(soonestDue).slice(0, n);
@@ -570,7 +821,7 @@ export const READ_OPS: Record<string, Op> = {
     // how far away they are, still comes from the helper's public area below.
     const listingQuery = () =>
       ctx.db.from("tasks").select("id, poster_id, title, benchmark_minor, category, created_at")
-        .eq("status", "OPEN").or(notExpired(ctx)).eq("kind", "service").neq("poster_id", ctx.userId);
+        .eq("status", "OPEN").eq("kind", "service").neq("poster_id", ctx.userId);
     const [res, pinned, unpinned] = await Promise.all([
       // PostgREST wants the empty array literally: skills=neq.{}
       people().filter("skills", "neq", "{}").order("last_seen_at", { ascending: false, nullsFirst: false }).limit(300),
@@ -687,9 +938,17 @@ export const READ_OPS: Record<string, Op> = {
         byWorker.set(as.worker_id, seen);
       }
     }
+    if (byWorker.size === 0) return [];
     const people = await profilesById(ctx, [...byWorker.keys()]);
+    // Not someone this poster blocked, nor a closed account: they cannot be notified (can_notify_helper refuses
+    // both), so the list showed a Notify button that always failed (account sweep, 2 Dec).
+    const blocked = new Set(
+      rows<{ blocked_id: string }>(
+        await ctx.db.from("blocks").select("blocked_id").eq("blocker_id", ctx.userId).in("blocked_id", [...byWorker.keys()]),
+      ).map((b) => b.blocked_id),
+    );
     return [...byWorker.entries()]
-      .filter(([id]) => people.has(id))
+      .filter(([id]) => people.has(id) && !people.get(id)?.deleted_at && !blocked.has(id))
       .map(([id, s]) => ({ profile: people.get(id), jobs: s.jobs, categories: [...s.categories], lastAt: s.lastAt }))
       .sort((x, y) => y.jobs - x.jobs)
       .slice(0, 20);
@@ -832,7 +1091,22 @@ export const READ_OPS: Record<string, Op> = {
       });
     }
 
-    for (const p of rows<{ id: string; purpose: string; amount_minor: number; paid_at: string | null; created_at: string }>(payments)) {
+    const posterTitles = new Map<string, string>();
+    for (const t of rows<{ id: string; title: string }>(asPoster)) posterTitles.set(t.id, t.title);
+    for (const p of rows<{
+      id: string; purpose: string; amount_minor: number; paid_at: string | null; created_at: string;
+      task_id: string | null; refunded_minor: number | null; refunded_at: string | null;
+    }>(payments)) {
+      // A Razorpay refund (staff or the poster's own button, or a stopped promotion's unused part, migration
+      // 257) goes back to the card or UPI it came from, not to the wallet; listed so it is not invisible (B10).
+      const refunded = Number(p.refunded_minor ?? 0);
+      if (refunded > 0 && (p.purpose === "escrow" || p.purpose === "promotion")) {
+        const what = p.purpose === "promotion" ? "Promotion, unused part" : (p.task_id && posterTitles.get(p.task_id)) || "Task";
+        events.push({
+          id: "rf-" + p.id, kind: "topup", title: "Refunded", meta: what + " · back to the account you paid from",
+          amountMinor: refunded, incoming: true, at: p.refunded_at ?? p.paid_at ?? p.created_at,
+        });
+      }
       // An escrow payment is already listed as its task's event; only top-ups stand alone.
       if (p.purpose !== "topup") continue;
       events.push({ id: "c-" + p.id, kind: "topup", title: "Deposit via Razorpay", meta: "Added to your wallet", amountMinor: p.amount_minor, incoming: true, at: p.paid_at ?? p.created_at });
@@ -847,6 +1121,7 @@ export const READ_OPS: Record<string, Op> = {
 
   /** Plan B: the hold on one task (null when none), for either side of the task. */
   getTaskHold: rpcOp("my_task_hold", (a) => ({ p_task_id: uuid(a, "taskId") })),
+  getTaskInvites: rpcOp("my_task_invites", (a) => ({ p_task_id: uuid(a, "taskId") })),
 
   /** Plan B: the caller's own money record and totals. */
   getMoneyLedger: rpcOp("my_money_ledger", (a) => ({ p_limit: limit(a, "limit", 100, 500) })),
@@ -861,7 +1136,26 @@ export const READ_OPS: Record<string, Op> = {
     ),
 
   listPromotions: async (ctx) =>
-    rows(await ctx.db.from("task_promotions").select(PROMOTION_SELECT).eq("user_id", ctx.userId).order("created_at", { ascending: false }).limit(20)),
+    rows(await ctx.db.from("task_promotions").select(`${PROMOTION_SELECT}, day_budget_minor, spent_minor, alerted_count, task:tasks(title, kind, status)`).eq("user_id", ctx.userId).order("created_at", { ascending: false }).limit(20)),
+
+  /** The Promote screen's facts for one of my posts (migration 203): budget limits, lengths, how busy the area is, campaign. */
+  promotionQuote: rpcOp("promotion_quote", (a) => ({ p_task_id: uuid(a, "taskId") })),
+  /**
+   * The auction for the top places (migration 203): live promotions of one kind near the caller, the top places
+   * marked. A new top place is charged its second price in the database, once; the same place again within a few
+   * minutes is free, so a retry never charges twice. Never reused (freshness NEVER_REUSE). taskIds: the posts in the
+   * list the caller is looking at (after filters); only those can win.
+   */
+  promotedLive: rpcOp("promoted_live", (a) => ({
+    p_kind: oneOf(a, "kind", ["request", "service"]),
+    p_lat: coordOrNull(a, "lat", 90),
+    p_lng: coordOrNull(a, "lng", 180),
+    p_radius_km: int(a, "radiusKm", 1, 100, 10),
+    p_surface: oneOf(a, "surface", ["list", "home", "map", "search"], "list"),
+    p_task_ids: a.taskIds == null ? null : uuids(a, "taskIds", 500),
+  })),
+  /** What the payer of one promotion sees: spend, top shows, price, saw it, opened, by place, offers, alerted (owner only). */
+  promotionResults: rpcOp("promotion_results", (a) => ({ p_promotion_id: uuid(a, "promotionId") })),
 
   /** The live ad auction's running order: { [taskId]: rank }. Rank 1 wins. */
   adAuctionRanks: async (ctx) => {
@@ -920,6 +1214,16 @@ export const READ_OPS: Record<string, Op> = {
   accountDeletionCheck: rpcOp("account_deletion_check"),
   platformStats: rpcOp("platform_stats", (a) => ({ p_days: int(a, "days", 1, 3650, 30) })),
   platformHighlights: rpcOp("platform_highlights"),
+  listCatalog: rpcOp("catalog_list", (a) => ({ p_kind: catalogKind(a) })),
+  checkCatalogTerm: async (ctx, a) => {
+    const kind = catalogKind(a);
+    const text = str(a, "text", 60);
+    const refused = catalogContactRefusal(kind, text);
+    if (refused) return refused;
+    const res = catalogRefusal(kind, take<Record<string, unknown>>(await catalogCall(ctx, "catalog_check_for", await catalogArgs(kind, text))));
+    void ctx.catalogEmbeddings?.().catch(() => {});
+    return res;
+  },
   trendingCategories: rpcOp("trending_categories", (a) => ({ p_limit: limit(a, "limit", 8, 50) })),
   topEarners: rpcOp("top_earners", (a) => ({
     p_kind: oneOf(a, "kind", ["top_rated", "most_active", "new_talent"]),
@@ -927,22 +1231,24 @@ export const READ_OPS: Record<string, Op> = {
   })),
 
   // ----------------------------------------------------- attention & inbox ----
-  /** How many things are waiting on the caller right now, for one side. */
+  /** How many things are waiting on the caller right now, for one side: the tab badge (./needs.ts says what counts). */
   countNeedsAttention: async (ctx, a) => {
     if (oneOf(a, "mode", ["poster", "worker"]) === "poster") {
-      const mine = rows<{ id: string; status: string }>(await ctx.db.from("tasks").select("id,status").eq("poster_id", ctx.userId).limit(MY_LIST_MAX));
-      let count = mine.filter((t) => t.status === "WORK_DONE").length; // waiting on them to release
+      const mine = rows<NeedTask>(
+        await ctx.db.from("tasks").select("id,status,funded_at,due_at,due_lapsed_at").eq("poster_id", ctx.userId).limit(MY_LIST_MAX),
+      );
       const open = mine.filter((t) => t.status === "OPEN").map((t) => t.id);
-      if (open.length) {
-        const quoted = new Set(rows<{ task_id: string }>(await ctx.db.from("bids").select("task_id").in("task_id", open)).map((b) => b.task_id));
-        count += open.filter((id) => quoted.has(id)).length; // quotes arrived on something open
-      }
-      return count;
+      const quoted = new Set(
+        open.length ? rows<{ task_id: string }>(await ctx.db.from("bids").select("task_id").in("task_id", open)).map((b) => b.task_id) : [],
+      );
+      return posterNeedCount(mine, (id) => quoted.has(id), Date.now());
     }
-    const list = rows<{ tasks: { status?: string } | null }>(
-      await ctx.db.from("assignments").select("status, tasks(status)").eq("worker_id", ctx.userId).in("status", ["assigned", "started"]).limit(MY_LIST_MAX),
-    );
-    return list.filter((x) => x.tasks?.status === "LOCKED").length; // picked but not started
+    const [jobs, bids] = await Promise.all([
+      ctx.db.from("assignments").select("task_id, status, tasks(status, funded_at)").eq("worker_id", ctx.userId)
+        .in("status", ["assigned", "started"]).limit(MY_LIST_MAX),
+      ctx.db.from("bids").select("task_id, tasks(status)").eq("worker_id", ctx.userId).eq("is_locked", false).limit(MY_LIST_MAX),
+    ]);
+    return workerNeedCount(rows<NeedJob>(jobs), rows<NeedBid>(bids));
   },
 
   /** Every conversation the caller is part of, newest first. A thread exists from the hire, not the first message. */
@@ -967,11 +1273,15 @@ export const READ_OPS: Record<string, Op> = {
       await ctx.db.from("tasks").select("id,title,status,updated_at").in("id", [...ids]),
     );
     const byId = new Map(tasks.map((t) => [t.id, t]));
+    // 1.19 row B: whether each chat is open, closing (48 hours after completion) or closed, and why.
+    // A failed read leaves `chat` null rather than failing the list.
+    const chats = await readChatStates(ctx, [...ids], true);
     return [...ids]
       .map((id) => {
         const m = latest.get(id);
         const t = byId.get(id);
         return {
+          chat: chats.get(id) ?? null,
           taskId: id,
           title: t?.title ?? "Task",
           status: t?.status ?? "",
@@ -981,6 +1291,17 @@ export const READ_OPS: Record<string, Op> = {
         };
       })
       .sort((x, y) => new Date(y.lastAt).getTime() - new Date(x.lastAt).getTime());
+  },
+
+  /**
+   * 1.19 row B (migration 215): the caller's chat state for one task, for the notice above the message box:
+   * { taskId, open, state: 'open' | 'closing' | 'closed', reason, message, closesAt, deleteAfter }.
+   */
+  chatState: async (ctx, a) => {
+    const taskId = uuid(a, "taskId");
+    return (await readChatStates(ctx, [taskId])).get(taskId) ?? chatStateFrom({
+      task_id: taskId, state: "closed", can_send: false, reason: "not_participant", closes_at: null, delete_after: null,
+    });
   },
 
   /** A task's thread, oldest first; with `after`, only messages newer than it. */
@@ -1058,14 +1379,28 @@ export const READ_OPS: Record<string, Op> = {
   })),
 
   // ------------------------------------------------------- support & more ----
+  // Help requests are the caller's own, even for a staff login (row rules let staff read everyone's), and internal
+  // notes (280) never leave here: the row rule hides them from the owner, and the filter below also hides them from a
+  // staff member reading their own request.
   listTickets: async (ctx) =>
-    rows(await ctx.db.from("support_tickets").select(SUPPORT_TICKET_SELECT).eq("user_id", ctx.userId).order("updated_at", { ascending: false }).limit(MY_LIST_MAX)),
+    rows(
+      await ctx.db.from("support_tickets").select(`${SUPPORT_TICKET_SELECT}, ${SUPPORT_TICKET_TASK_EMBED}`).eq("user_id", ctx.userId)
+        .order("updated_at", { ascending: false }).limit(MY_LIST_MAX),
+    ),
 
   getTicket: async (ctx, a) => {
     const id = uuid(a, "ticketId");
-    const ticket = take(await ctx.db.from("support_tickets").select(SUPPORT_TICKET_SELECT).eq("id", id).maybeSingle());
+    const ticket = take(
+      await ctx.db.from("support_tickets").select(`${SUPPORT_TICKET_SELECT}, ${SUPPORT_TICKET_TASK_EMBED}`).eq("id", id).eq("user_id", ctx.userId).maybeSingle(),
+    );
     if (!ticket) return null;
-    return { ticket, messages: rows(await ctx.db.from("support_messages").select(SUPPORT_MESSAGE_SELECT).eq("ticket_id", id).order("created_at").limit(MY_LIST_MAX)) };
+    return {
+      ticket,
+      messages: rows(
+        await ctx.db.from("support_messages").select(SUPPORT_MESSAGE_SELECT).eq("ticket_id", id).eq("internal", false)
+          .order("created_at").limit(MY_LIST_MAX),
+      ),
+    };
   },
 
   countMyReferrals: async (ctx) => {

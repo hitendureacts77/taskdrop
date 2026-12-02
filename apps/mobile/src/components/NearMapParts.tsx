@@ -2,16 +2,20 @@ import { useState } from 'react';
 import { View, Text as RNText, Pressable, ScrollView, TextInput, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import type { TaskWithPoster } from '../data/api';
-import type { MapPerson, NearbyWorker } from '../data/extras';
+import type { NearbyWorker } from '../data/extras';
 import { presenceOf } from '../lib/presence';
-import { areaName, farText, firstName, initialsOf, offerOf, personMeta } from './mapPins';
+import { areaName, farText, firstName, initialsOf, offerOf, taskIcon } from './mapPins';
 import { mapWords, type MapTone } from './JobsMap';
 import { TopUpBadge } from './TopUpBadge';
-import { categoryIcon } from './WorkCard';
+import { NowBadge } from './NowParts';
+import { isNowTask } from '../lib/nowTask';
+import { hireColours } from './MapMarkers';
 import { Icon } from './Icon';
 import { rupees } from './kit';
 import { Pressy, tx } from './primitives';
 import { wholeText } from '../lib/rupeeInput';
+import { unitLine } from '../lib/priceUnit';
+import { PromotedPill } from './PromotedPill';
 
 /**
  * The pieces of the full map's side panel (desktop) and bottom sheet (phone),
@@ -25,12 +29,14 @@ export type MapJob = TaskWithPoster & { km: number; fresh: boolean; remote?: boo
 export const ROW_H = 64;
 export const ROW_GAP = 4;
 
-/** The colours of one side: jobs in the mode's accent, helpers in the Earn blue (as on the map). */
+/** The colours of one side: jobs in the mode's accent, helpers always in the Hire jade (as on the map; owner rule). */
 export function useTone(tone: MapTone) {
   const t = useTheme();
-  return tone === 'people'
-    ? { hue: t.colors.purple, soft: t.colors.purpleSoft, ink: t.colors.purpleDeep, border: t.colors.purple }
-    : { hue: t.colors.accent, soft: t.colors.accentSoft, ink: t.colors.accentDeep, border: t.colors.accentBorder };
+  if (tone === 'people') {
+    const hire = hireColours(t.isDark);
+    return { hue: hire.side, soft: hire.soft, ink: hire.deep, border: hire.side };
+  }
+  return { hue: t.colors.accent, soft: t.colors.accentSoft, ink: t.colors.accentDeep, border: t.colors.accentBorder };
 }
 
 /** Best offer and nearest (jobs), active now and nearest (helpers): two tiles that pick or filter. */
@@ -111,22 +117,11 @@ export function Segmented<T extends string | number>({
   );
 }
 
-/** What the People layer says about a pin (plan D20 + 35b): a spot is a rounded cell, and it expires. */
-export const MINE_WORDS = {
-  privacy: 'Spots are rounded (about 2 km for people you haven’t worked with) and vanish after 15 minutes.',
-  legend: 'Tap a face to see who',
-  one: 'person',
-  many: 'people',
-} as const;
-
-/**
- * The two notes that used to sit over the map: privacy, and what a pin means.
- * `mine` swaps in the "My people" words (still the blue people look).
- */
-export function MapNotes({ tone, legend = true, mine = false }: { tone: MapTone; legend?: boolean; mine?: boolean }) {
+/** The two notes that used to sit over the map: privacy, and what a pin means. */
+export function MapNotes({ tone, legend = true }: { tone: MapTone; legend?: boolean }) {
   const t = useTheme();
   const c = useTone(tone);
-  const words = mine ? { ...mapWords(tone), ...MINE_WORDS } : mapWords(tone);
+  const words = mapWords(tone);
   return (
     <View style={{ gap: 6 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -176,12 +171,14 @@ export function JobRow({ job: j, on, onPress }: { job: MapJob; on: boolean; onPr
   const t = useTheme();
   const c = useTone('jobs');
   const price = rupees(j.benchmark_minor / 100);
+  // An emergency task: a red card, white text, the EMERGENCY badge (docs/design/now-button).
+  const now = isNowTask(j);
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
-      accessibilityLabel={`${j.title}, ${price}, ${jobMeta(j)}${j.fresh ? ', just posted' : ''}`}
+      accessibilityLabel={`${now ? 'Needs help now. ' : ''}${j.title}, ${price}, ${jobMeta(j)}${j.fresh ? ', just posted' : ''}`}
       style={({ pressed }) => ({
         height: ROW_H,
         flexDirection: 'row',
@@ -190,22 +187,30 @@ export function JobRow({ job: j, on, onPress }: { job: MapJob; on: boolean; onPr
         paddingHorizontal: 10,
         borderRadius: 16,
         borderWidth: 1.5,
-        borderColor: on ? c.hue : 'transparent',
-        backgroundColor: on ? c.soft : pressed ? t.colors.surface2 : 'transparent',
+        borderColor: now ? (on ? t.colors.onNow : t.colors.nowFill) : on ? c.hue : 'transparent',
+        backgroundColor: now ? t.colors.nowFill : on ? c.soft : pressed ? t.colors.surface2 : 'transparent',
       })}
     >
-      <IconTile name={j.remote ? 'home' : categoryIcon(j.category ?? '')} tone={j.remote ? 'people' : 'jobs'} />
+      {/* The Earn list keeps the Earn blue for every job, remote ones too (owner rule: never the Hire jade here). */}
+      {now ? (
+        <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: t.colors.onNow, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="siren" size={22} color={t.colors.nowDeep} />
+        </View>
+      ) : (
+        <IconTile name={j.remote ? 'home' : taskIcon(j)} tone="jobs" />
+      )}
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-        <RNText style={tx('700', 13.5, t.colors.ink)} numberOfLines={1}>
+        <RNText style={tx('700', 13.5, now ? t.colors.onNow : t.colors.ink)} numberOfLines={1}>
           {j.title}
         </RNText>
-        <RNText style={tx('600', 11.5, t.colors.muted)} numberOfLines={1}>
+        <RNText style={tx('600', 11.5, now ? t.colors.onNowSoft : t.colors.muted)} numberOfLines={1}>
           {jobMeta(j)}
         </RNText>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 3 }}>
-        <RNText style={tx('800', 15, t.colors.ink, { fontVariant: ['tabular-nums'] })}>{price}</RNText>
-        {j.fresh ? <JustPosted tone="jobs" /> : <TopUpBadge pct={j.topup_pct} compact />}
+        <RNText style={tx('800', 15, now ? t.colors.onNow : t.colors.ink, { fontVariant: ['tabular-nums'] })}>{price}</RNText>
+        {unitLine(j) ? <RNText style={tx('600', 11, now ? t.colors.onNowSoft : t.colors.muted, { fontVariant: ['tabular-nums'] })} numberOfLines={1}>{unitLine(j)}</RNText> : null}
+        {now ? <NowBadge /> : j.fresh ? <JustPosted tone="jobs" /> : <TopUpBadge pct={j.topup_pct} compact />}
       </View>
     </Pressable>
   );
@@ -246,7 +251,7 @@ export function AreaRow({ area: a, best, first, onPress }: { area: MapArea; best
 }
 
 /** One helper in the list: what they offer and their area, never a name (plan D13). */
-export function HelperRow({ worker: w, now, on, onPress }: { worker: NearbyWorker; now: number; on: boolean; onPress: () => void }) {
+export function HelperRow({ worker: w, now, on, onPress, promoted = false }: { worker: NearbyWorker; now: number; on: boolean; onPress: () => void; promoted?: boolean }) {
   const t = useTheme();
   const c = useTone('people');
   const o = offerOf(w);
@@ -256,7 +261,7 @@ export function HelperRow({ worker: w, now, on, onPress }: { worker: NearbyWorke
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
-      accessibilityLabel={`${o.what}${o.price ? `, from ${o.price}` : ''}${live ? ', active now' : ''}, ${areaName(w.loc_label)} area`}
+      accessibilityLabel={`${promoted ? 'Promoted. ' : ''}${o.what}${o.price ? `, from ${o.price}` : o.listed ? ', ask for a price' : ''}${live ? ', active now' : ''}, ${areaName(w.loc_label)} area`}
       style={({ pressed }) => ({
         height: ROW_H,
         flexDirection: 'row',
@@ -265,71 +270,26 @@ export function HelperRow({ worker: w, now, on, onPress }: { worker: NearbyWorke
         paddingHorizontal: 10,
         borderRadius: 16,
         borderWidth: 1.5,
-        borderColor: on ? c.hue : 'transparent',
+        borderColor: on || promoted ? c.hue : 'transparent',
         backgroundColor: on ? c.soft : pressed ? t.colors.surface2 : 'transparent',
       })}
     >
       <IconTile name={o.icon} tone="people" />
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-        <RNText style={tx('700', 13.5, t.colors.ink)} numberOfLines={1}>
+        {/* The service leads; its price, when set, is a quiet second line (owner, 1 Dec 2026). */}
+        <RNText style={tx('800', 14.5, t.colors.ink)} numberOfLines={1}>
           {o.what}
           {o.more > 0 ? <RNText style={tx('600', 11.5, t.colors.muted)}>{`  +${o.more} more`}</RNText> : null}
         </RNText>
         <RNText style={tx('600', 11.5, t.colors.muted)} numberOfLines={1}>
+          {o.price ? `from ${o.price} · ` : o.listed ? 'Ask for a price · ' : 'Skills only · '}
           {areaName(w.loc_label)} · {farText(w.km)}
         </RNText>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 3 }}>
-        <RNText style={tx('800', 14, o.price ? t.colors.ink : t.colors.muted, { fontVariant: ['tabular-nums'] })}>{o.price ? `from ${o.price}` : 'Skill only'}</RNText>
+        {promoted ? <PromotedPill side="hire" /> : null}
         {live ? <RNText style={tx('800', 10, t.colors.online)}>● Active</RNText> : null}
       </View>
-    </Pressable>
-  );
-}
-
-/**
- * One of "My people" in the list (plan D20): "Asha", then "2 jobs together · Active now · 1.2 km".
- * First name only, and the distance is to a rounded spot, never a place.
- */
-export function PersonRow({ person: p, now, on, onPress }: { person: MapPerson; now: number; on: boolean; onPress: () => void }) {
-  const t = useTheme();
-  const c = useTone('people');
-  const presence = presenceOf(p.last_seen_at, now);
-  const name = firstName(p.display_name);
-  const meta = [personMeta(p), presence.label, farText(p.km)].join(' · ');
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected: on }}
-      accessibilityLabel={`${name}, ${meta}`}
-      style={({ pressed }) => ({
-        height: ROW_H,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        paddingHorizontal: 10,
-        borderRadius: 16,
-        borderWidth: 1.5,
-        borderColor: on ? c.hue : 'transparent',
-        backgroundColor: on ? c.soft : pressed ? t.colors.surface2 : 'transparent',
-      })}
-    >
-      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.soft, alignItems: 'center', justifyContent: 'center' }}>
-        <RNText style={tx('800', 13, c.ink)}>{initialsOf(p.display_name)}</RNText>
-        {presence.online ? (
-          <View style={{ position: 'absolute', right: -1, bottom: -1, width: 12, height: 12, borderRadius: 6, backgroundColor: t.colors.online, borderWidth: 2, borderColor: t.colors.surface }} />
-        ) : null}
-      </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-        <RNText style={tx('700', 13.5, t.colors.ink)} numberOfLines={1}>
-          {name}
-        </RNText>
-        <RNText style={tx('600', 11.5, t.colors.muted)} numberOfLines={1}>
-          {meta}
-        </RNText>
-      </View>
-      <Icon name="chevronRight" size={14} color={t.colors.muted} />
     </Pressable>
   );
 }
@@ -418,6 +378,7 @@ export function JobCard({
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <RNText style={tx('800', big ? 26 : 24, t.colors.ink, { fontVariant: ['tabular-nums'], letterSpacing: -0.5 })}>{price}</RNText>
+        {unitLine(j) ? <RNText style={tx('600', 12, t.colors.muted, { fontVariant: ['tabular-nums'] })} numberOfLines={1}>{unitLine(j)}</RNText> : null}
         <TopUpBadge pct={j.topup_pct} compact />
         {j.fresh ? <JustPosted tone="jobs" /> : null}
       </View>
@@ -470,7 +431,10 @@ export function HeroCard({
   openLabel = 'View job',
   summary,
   compact = false,
+  wordy = false,
 }: {
+  /** The value is words (Hire: the nearest helper's service), not a number: smaller, up to two lines. */
+  wordy?: boolean;
   tone: MapTone;
   label: string;
   value: string;
@@ -494,9 +458,15 @@ export function HeroCard({
           <RNText style={tx('800', compact ? 10.5 : 11.5, c.ink, { letterSpacing: 0.6 })} numberOfLines={1}>
             {label}
           </RNText>
-          <RNText style={tx('800', compact ? 28 : 34, t.colors.ink, { letterSpacing: compact ? -0.8 : -1, lineHeight: compact ? 34 : 40, fontVariant: ['tabular-nums'] })} numberOfLines={1}>
-            {value}
-          </RNText>
+          {wordy ? (
+            <RNText style={tx('800', compact ? 21 : 24, t.colors.ink, { letterSpacing: -0.5, lineHeight: compact ? 26 : 30 })} numberOfLines={2}>
+              {value}
+            </RNText>
+          ) : (
+            <RNText style={tx('800', compact ? 28 : 34, t.colors.ink, { letterSpacing: compact ? -0.8 : -1, lineHeight: compact ? 34 : 40, fontVariant: ['tabular-nums'] })} numberOfLines={1}>
+              {value}
+            </RNText>
+          )}
           <RNText style={tx('700', compact ? 12.5 : 13.5, t.colors.ink)} numberOfLines={1}>
             {title}
           </RNText>
@@ -639,9 +609,9 @@ export function StatusPill({ text, busy, onPress }: { text: string; busy: boolea
   const t = useTheme();
   if (onPress) {
     return (
-      <Pressy onPress={onPress} label={text} style={{ height: 34, paddingHorizontal: 14, borderRadius: 17, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: t.colors.ink }}>
+      <Pressy onPress={onPress} label={text} style={{ maxWidth: '100%', minWidth: 0, height: 34, paddingHorizontal: 14, borderRadius: 17, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: t.colors.ink }}>
         <Icon name="compass" size={13} color={t.colors.bg} />
-        <RNText style={tx('800', 12.5, t.colors.bg)} numberOfLines={1}>
+        <RNText style={tx('800', 12.5, t.colors.bg, { flexShrink: 1, minWidth: 0 })} numberOfLines={1}>
           {text}
         </RNText>
       </Pressy>
@@ -651,10 +621,10 @@ export function StatusPill({ text, busy, onPress }: { text: string; busy: boolea
     <View
       accessibilityRole="text"
       accessibilityLiveRegion="polite"
-      style={{ height: 34, paddingHorizontal: 14, borderRadius: 17, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: t.colors.bg, borderWidth: 1, borderColor: t.colors.line, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 3 }}
+      style={{ maxWidth: '100%', minWidth: 0, height: 34, paddingHorizontal: 14, borderRadius: 17, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: t.colors.bg, borderWidth: 1, borderColor: t.colors.line, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 3 }}
     >
       <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: busy ? t.colors.muted : t.colors.online }} />
-      <RNText style={tx('700', 12.5, t.colors.text)} numberOfLines={1}>
+      <RNText style={tx('700', 12.5, t.colors.text, { flexShrink: 1, minWidth: 0 })} numberOfLines={1}>
         {text}
       </RNText>
     </View>

@@ -5,27 +5,28 @@ import { Icon } from '../Icon';
 import { rupees, timeAgo } from '../kit';
 import { categoryIcon, categoryLabel } from '../WorkCard';
 import { tx } from '../primitives';
+import { useLayout } from '../../lib/layout';
 import type { ViewRow } from '../../lib/taskRows';
-import { toneInk } from '../../lib/taskRows';
 import type { HeldRates } from '../../lib/heldWords';
 import {
-  POSTER_STAGES,
-  WORKER_STAGES,
   customerShown,
-  dayMonth,
-  dueShort,
-  firstName,
-  openDatePassed,
+  hiredPersonLine,
+  posterActions,
+  posterDateBits,
+  posterPill,
   posterStage,
+  whereLine,
   workerButton,
-  workerStage,
-  workerStateLabel,
+  workerPill,
+  type Bit,
+  type PosterActKey,
 } from '../../lib/myTasksBoard';
+import { canTopUp } from '../../lib/topUp';
+import { presenceOf } from '../../lib/presence';
 import { newOffersLabel } from '../../lib/seenOffers';
 import type { Profile, Task } from '../../data/api';
-import { ActionButton, DotsButton, IconTile, Initial, SegmentTrack } from './bits';
-import { posterNextLabel } from './PosterCard';
-import { areaOf, earnOf, earnedLine } from './WorkerCard';
+import { ActionButton, DotsButton, Face, IconTile, StatusPill } from './bits';
+import { areaOf, earnOf, earnedLine, workerDateBits } from './WorkerCard';
 
 /**
  * The desktop My tasks / My work table (D31 v11, board WebMyTasks, >= 1024 wide only): one card holding the tabs
@@ -33,27 +34,54 @@ import { areaOf, earnOf, earnedLine } from './WorkerCard';
  * money, due, the live button and the ⋯ menu), and a "Showing X of Y" footer with Show more.
  */
 
-export type Column = { label: string; flex?: number; width?: number };
+/**
+ * `dropBelow`: the least important columns leave when the table's room is narrower than this (layout px, the same
+ * unit as `useTableWidth`, already divided by the page zoom), so nothing overlaps. `narrow`: the width the column
+ * takes when the room is under NARROW.
+ */
+export type Column = { label: string; flex?: number; width?: number; narrow?: number; mid?: number; minWidth?: number; dropBelow?: number };
+
+/** Under this much room (about a 1024 px window) the fixed columns tighten and the action buttons may wrap. */
+const NARROW = 900;
+/** Under this much room (a 1366 px laptop window) Status, Offers and Budget give some room to the Task name. */
+const MID = 1300;
+
+/** The room the table's rows have, in layout px: the feed column less the page's side padding and the card's. */
+function useTableWidth(): number {
+  const { contentWidth } = useLayout();
+  return contentWidth('feed') - 80;
+}
+const shownCols = (columns: Column[], w: number): Column[] =>
+  columns.filter((c) => !c.dropBelow || w >= c.dropBelow).map((c) => (w < NARROW && c.narrow ? { ...c, width: c.narrow } : w < MID && c.mid ? { ...c, width: c.mid } : c));
 
 export const POSTER_COLUMNS: Column[] = [
-  { label: 'TASK', flex: 3 },
-  { label: 'STAGE', flex: 1.5 },
-  { label: 'OFFERS', flex: 1.4 },
-  { label: 'BUDGET', flex: 1.2 },
-  { label: 'DUE', flex: 1.4 },
-  { label: '', width: 290 },
+  // Task takes the room that is left; the others hold a width of their own (design D3: Status, Offers, Budget
+  // narrow, Date wide enough for "Posted 3 Nov · No fixed date" on one line). Date goes first, then Offers.
+  { label: 'TASK', flex: 1.05, minWidth: 150 },
+  { label: 'STATUS', width: 156, mid: 146, narrow: 130 },
+  { label: 'OFFERS', width: 156, mid: 112, narrow: 110, dropBelow: 700 },
+  { label: 'BUDGET', width: 130, mid: 104, narrow: 100 },
+  { label: 'DATE', flex: 1, minWidth: 180, dropBelow: 1090 },
+  // Wide enough for the longest set (Leave a review + Book again + the menu); on a laptop (mid) and narrower a second button wraps under the first.
+  { label: '', width: 290, mid: 210, narrow: 170 },
 ];
 
 export const WORKER_COLUMNS: Column[] = [
-  { label: 'TASK', flex: 3 },
-  { label: 'STAGE', flex: 1.5 },
-  { label: 'CUSTOMER', flex: 1.7 },
-  { label: 'PRICE', flex: 1.3 },
-  { label: 'DUE', flex: 1.3 },
-  { label: '', width: 230 },
+  { label: 'TASK', flex: 1.05, minWidth: 150 },
+  { label: 'STATUS', width: 156, mid: 146, narrow: 130 },
+  { label: 'CUSTOMER', width: 170, mid: 140, narrow: 130, dropBelow: 700 },
+  { label: 'PRICE', width: 130, mid: 104, narrow: 100 },
+  { label: 'DATE', flex: 1, minWidth: 180, dropBelow: 1090 },
+  { label: '', width: 290, mid: 210, narrow: 170 },
 ];
 
-const cellStyle = (c: Column) => (c.width ? { width: c.width, flexShrink: 0 } : { flex: c.flex ?? 1, minWidth: 0 });
+// The actions column (no label) never shrinks, so its buttons and the menu are always whole. The other fixed columns
+// may give a little room back (they share it by size, in the head row and every row alike), so a row can never be
+// wider than the table; Task and Date take what is left.
+const cellStyle = (c: Column) =>
+  c.width
+    ? { width: c.width, flexShrink: c.label ? 1 : 0, minWidth: 0 }
+    : { flex: c.flex ?? 1, minWidth: c.minWidth ?? 0 };
 
 export function DeskTableCard({
   toolbarLeft,
@@ -72,15 +100,19 @@ export function DeskTableCard({
   table?: boolean;
 }) {
   const t = useTheme();
+  const { scale } = useLayout();
+  const w = useTableWidth();
   return (
     <View nativeID="myTasksTable" style={[cardSurface(t, 16), { overflow: 'hidden' }]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, paddingVertical: 14, flexWrap: 'wrap' }}>
-        <View style={{ flex: 1, minWidth: 0 }}>{toolbarLeft}</View>
+      {/* The tabs are underline tabs 52 px tall (ListPage SegmentedTabs): the toolbar is exactly that high, and the
+          column-head row under it draws the line they sit on. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, minHeight: 52 / scale, flexWrap: 'wrap' }}>
+        <View style={{ flexGrow: 1, flexShrink: 0 }}>{toolbarLeft}</View>
         {toolbarRight}
       </View>
       {table ? (
         <View style={{ flexDirection: 'row', gap: 16, paddingHorizontal: 20, paddingVertical: 10, backgroundColor: t.colors.surface2, borderTopWidth: 1, borderBottomWidth: 1, borderColor: t.colors.line }}>
-          {columns.map((c, i) => (
+          {shownCols(columns, w).map((c, i) => (
             <RNText key={i} style={[tx('700', 11, t.colors.muted, { letterSpacing: 1 }), cellStyle(c)]}>{c.label}</RNText>
           ))}
         </View>
@@ -110,6 +142,10 @@ export function TableFooter({ shown, total, noun, onMore }: { shown: number; tot
 
 function Row({ columns, cells, onPress, label }: { columns: Column[]; cells: React.ReactNode[]; onPress: () => void; label: string }) {
   const t = useTheme();
+  const { scale } = useLayout();
+  const w = useTableWidth();
+  const keep = columns.map((c) => !c.dropBelow || w >= c.dropBelow);
+  const shown = shownCols(columns, w);
   return (
     // Not a button: the row holds its own buttons (a button inside a button is invalid on the web).
     <Pressable onPress={onPress} accessibilityLabel={label}>
@@ -120,14 +156,15 @@ function Row({ columns, cells, onPress, label }: { columns: Column[]; cells: Rea
             alignItems: 'center',
             gap: 16,
             paddingHorizontal: 20,
-            paddingVertical: 14,
+            paddingVertical: 8,
+            minHeight: 56 / scale,
             borderTopWidth: 1,
             borderTopColor: t.colors.line,
             backgroundColor: hovered ? t.colors.bg : 'transparent',
           }}
         >
-          {cells.map((cell, i) => (
-            <View key={i} style={[cellStyle(columns[i]!), i === cells.length - 1 ? { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 8 } : null]}>
+          {cells.filter((_, i) => keep[i]).map((cell, i) => (
+            <View key={i} style={[cellStyle(shown[i]!), i === shown.length - 1 ? { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 8 } : null]}>
               {cell}
             </View>
           ))}
@@ -137,10 +174,19 @@ function Row({ columns, cells, onPress, label }: { columns: Column[]; cells: Rea
   );
 }
 
+/** The status pill hugs its words: never stretched across its column. */
+function HugPill({ label, tone }: { label: string; tone: Parameters<typeof StatusPill>[0]['tone'] }) {
+  return (
+    <View style={{ alignItems: 'flex-start' }}>
+      <StatusPill label={label} tone={tone} />
+    </View>
+  );
+}
+
 function TaskCell({ task, title }: { task: Pick<Task, 'category' | 'pillar' | 'loc_lat' | 'loc_label'> | null; title: string }) {
   const t = useTheme();
   const area = areaOf(task as Task | null);
-  const sub = task ? [categoryLabel(task), area].filter(Boolean).join(' · ') : '';
+  const sub = task ? whereLine(categoryLabel(task), area) : '';
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <IconTile icon={categoryIcon(task?.category)} tone="accent" size={36} />
@@ -167,7 +213,16 @@ function Two({ top, sub, topInk, subInk, icon }: { top: string; sub?: string | n
   );
 }
 
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** The date column: plain and bold parts, like the card's date line. */
+function DateText({ bits, prefix }: { bits: Bit[]; prefix?: string }) {
+  const t = useTheme();
+  return (
+    <RNText numberOfLines={1} style={tx('600', 12.5, t.colors.muted, { lineHeight: 18 })}>
+      {prefix}
+      {bits.map((b, i) => (b.b ? <RNText key={i} style={tx('800', 12.5, t.colors.ink)}>{b.t}</RNText> : b.t))}
+    </RNText>
+  );
+}
 
 /** One of my posted tasks as a table row. */
 export function PosterDeskRow({
@@ -179,8 +234,16 @@ export function PosterDeskRow({
   onOpen,
   onMenu,
   onAgain,
+  onNotify,
   onReview,
+  onNewDate,
+  onTopUp,
+  hired,
+  myRating,
+  first = false,
 }: {
+  /** The table's first row: the only one whose button may be filled. */
+  first?: boolean;
   task: Task;
   offers: number;
   /** Offers that came in since this device last opened them (lib/seenOffers). */
@@ -190,17 +253,25 @@ export function PosterDeskRow({
   onOpen: () => void;
   onMenu: () => void;
   onAgain: () => void;
+  /** A finished task: tell the person hired about one of your tasks (NotifyHelperSheet); absent until they load. */
+  onNotify?: () => void;
+  /** The review screen: to rate the worker, or (once rated) to read the review back. */
   onReview: () => void;
+  /** An open post whose date passed: pick a new date, or keep no fixed date. */
+  onNewDate?: () => void;
+  onTopUp?: () => void;
+  /** From the hired-person look-up: false when no hire was found at all. */
+  hired?: boolean;
+  /** My own rating of this finished task; undefined = not known yet, null = not reviewed. */
+  myRating?: number | null;
 }) {
   const t = useTheme();
   const now = Date.now();
   const open = task.status === 'OPEN';
   const done = task.status === 'COMPLETED' || task.status === 'AUTO_COMPLETED';
   const closed = posterStage(task.status, offers) === 0;
-  const passed = openDatePassed(task, now) || task.status === 'OVERDUE';
   const unpaid = task.status === 'LOCKED' && !task.funded_at;
-  const who = firstName(worker?.display_name);
-  const rating = worker && worker.worker_rating_count > 0 ? worker.worker_rating_avg.toFixed(1) : null;
+  const who = hiredPersonLine({ done, worker, hired, presence: worker ? presenceOf(worker.last_seen_at).label : null });
 
   const people = open ? (
     <RNText style={tx(offers > 0 ? '700' : '400', 13.5, offers > 0 ? t.colors.accentDeep : t.colors.muted)}>
@@ -211,14 +282,14 @@ export function PosterDeskRow({
     <RNText style={tx('400', 13.5, t.colors.muted)}>—</RNText>
   ) : worker ? (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-      <Initial name={worker.display_name} size={28} />
+      <Face name={worker.display_name} lastSeen={worker.last_seen_at} size={28} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <RNText numberOfLines={1} style={tx('700', 13, t.colors.ink)}>{worker.display_name}</RNText>
-        <RNText numberOfLines={1} style={tx('500', 11.5, t.colors.muted)}>{[rating ? '★ ' + rating : '', done ? 'done' : 'hired'].filter(Boolean).join(' · ')}</RNText>
+        <RNText numberOfLines={1} style={tx('700', 13, t.colors.ink)}>{who.name}</RNText>
+        {who.sub ? <RNText numberOfLines={1} style={tx('500', 11.5, t.colors.muted)}>{who.sub}</RNText> : null}
       </View>
     </View>
   ) : (
-    <RNText style={tx('500', 13.5, t.colors.muted)}>{done ? 'Done' : 'Hired'}</RNText>
+    <RNText style={tx('500', 13.5, t.colors.muted)}>{who.name}</RNText>
   );
 
   const budget = (
@@ -230,43 +301,44 @@ export function PosterDeskRow({
     />
   );
 
-  const status: { text: string; ink: string } | null = done
-    ? null
-    : unpaid
-      ? { text: 'Waiting for your payment', ink: t.colors.signalDeep }
-      : task.status === 'LOCKED'
-        ? { text: `Paid · ${who ?? 'worker'} starts next`, ink: t.colors.accentDeep }
-        : task.status === 'TASK_STARTED'
-          ? { text: `${who ?? 'The worker'} is working`, ink: t.colors.accentDeep }
-          : task.status === 'WORK_DONE'
-            ? { text: task.auto_complete_at ? `Review by ${dayMonth(task.auto_complete_at)}` : 'Review the work', ink: t.colors.goldInk }
-            : task.status === 'REVISION_REQUESTED'
-              ? { text: 'You asked for changes', ink: t.colors.accentDeep }
-              : task.status === 'DISPUTED'
-                ? { text: 'Problem reported', ink: t.colors.signalDeep }
-                : null;
-  const due = done ? (
-    <Two top={task.completed_at ? `Done ${dayMonth(task.completed_at)}` : 'Done'} />
-  ) : closed ? (
-    <Two top="Closed" topInk={t.colors.muted} />
-  ) : passed ? (
-    <Two top="Date passed" topInk={t.colors.goldInk} sub={status?.text} subInk={status?.ink} />
-  ) : (
-    <Two top={task.due_at ? cap(dueShort(task.due_at, now)) : 'No date'} topInk={task.due_at ? t.colors.ink : t.colors.muted} sub={status?.text} subInk={status?.ink} />
-  );
+  const pill = posterPill(task, offers, now);
+  const dateBits = posterDateBits(task, now, timeAgo(task.created_at));
 
-  const label = posterNextLabel(task, offers);
-  const primary = label === 'Choose an offer' || label === 'Pay to start' || label === 'Review the work';
+  // The same buttons as the phone card (lib/myTasksBoard posterActions). Rows repeat, so they are 32 px and
+  // outlined; only the first row's main button may be filled.
+  const acts = posterActions(task, {
+    offers,
+    now,
+    myRating,
+    canNotify: Boolean(onNotify),
+    canNewDate: Boolean(onNewDate),
+    canTopUp: Boolean(onTopUp) && open && canTopUp(task),
+  });
+  const press: Record<PosterActKey, (() => void) | undefined> = {
+    choose: onOpen,
+    open: onOpen,
+    pay: onOpen,
+    reviewWork: onOpen,
+    track: onOpen,
+    newDate: onNewDate,
+    topUp: onTopUp,
+    again: onAgain,
+    notify: onNotify,
+    review: onReview,
+    rated: onReview,
+  };
   const actions = (
     <>
-      {done ? <ActionButton kind="outline" label="Leave a review" onPress={onReview} a11y={`Leave a review: ${task.title}`} /> : null}
-      {open && passed && offers === 0 ? (
-        <ActionButton kind="outline" label="Post again" onPress={onAgain} a11y={`Post again: ${task.title}`} />
-      ) : done ? (
-        <ActionButton label="Book again" onPress={onAgain} a11y={`Book again: ${task.title}`} />
-      ) : (
-        <ActionButton kind={primary ? 'primary' : 'outline'} label={label} onPress={onOpen} a11y={`${label}: ${task.title}`} />
-      )}
+      {acts.map((a) => (
+        <ActionButton
+          key={a.key}
+          row
+          kind={a.kind === 'primary' && first ? 'primary' : 'outline'}
+          label={a.label}
+          onPress={press[a.key] ?? onOpen}
+          a11y={a.key === 'rated' ? `${a.label}. Read your review: ${task.title}` : `${a.label}: ${task.title}`}
+        />
+      ))}
       <DotsButton boxed onPress={onMenu} />
     </>
   );
@@ -276,7 +348,7 @@ export function PosterDeskRow({
       columns={POSTER_COLUMNS}
       label={task.title}
       onPress={onOpen}
-      cells={[<TaskCell key="t" task={task} title={task.title} />, <SegmentTrack key="s" stages={POSTER_STAGES} stage={posterStage(task.status, offers)} compact />, people, budget, due, actions]}
+      cells={[<TaskCell key="t" task={task} title={task.title} />, <HugPill key="s" label={pill.label} tone={pill.tone} />, people, budget, <DateText key="d" bits={dateBits} />, actions]}
     />
   );
 }
@@ -289,7 +361,10 @@ export function WorkerDeskRow({
   sentAt,
   rates,
   onOpen,
+  first = false,
 }: {
+  /** The table's first row: the only one whose button may be filled. */
+  first?: boolean;
   row: ViewRow;
   task: Task | null;
   customer?: Profile | null;
@@ -308,7 +383,7 @@ export function WorkerDeskRow({
   const person = active ? (
     shown && customer?.display_name ? (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Initial name={customer.display_name} size={28} />
+        <Face name={customer.display_name} lastSeen={customer.last_seen_at} size={28} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <RNText numberOfLines={1} style={tx('700', 13, t.colors.ink)}>{customer.display_name}</RNText>
           {areaOf(task) ? <RNText numberOfLines={1} style={tx('500', 11.5, t.colors.muted)}>{areaOf(task)}</RNText> : null}
@@ -332,18 +407,13 @@ export function WorkerDeskRow({
     />
   );
 
-  const due = (
-    <Two
-      top={task?.due_at ? cap(dueShort(task.due_at, now)) : 'No date'}
-      topInk={task?.due_at ? t.colors.ink : t.colors.muted}
-      sub={pending && sentAt ? `Offer sent ${timeAgo(sentAt)}` : workerStateLabel(row.state).toLowerCase().replace(/^./, (c) => c.toUpperCase())}
-      subInk={pending ? t.colors.muted : toneInk(row.tone, t.colors)}
-    />
-  );
+  const pill = workerPill(row.state, task?.status);
 
   const action = button ? (
-    <ActionButton kind={button.kind === 'quiet' ? 'outline' : 'primary'} label={button.label} onPress={onOpen} a11y={`${button.label}: ${row.title}`} />
-  ) : null;
+    <ActionButton row kind={button.kind === 'quiet' || !first ? 'outline' : 'primary'} label={button.label} onPress={onOpen} a11y={`${button.label}: ${row.title}`} />
+  ) : (
+    <ActionButton row kind="outline" label="Open job" onPress={onOpen} a11y={`Open job: ${row.title}`} />
+  );
 
   return (
     <Row
@@ -352,10 +422,10 @@ export function WorkerDeskRow({
       onPress={onOpen}
       cells={[
         <TaskCell key="t" task={task} title={row.title} />,
-        <SegmentTrack key="s" stages={WORKER_STAGES} stage={workerStage(row.state)} compact />,
+        <HugPill key="s" label={pill.label} tone={pill.tone} />,
         person,
         price,
-        due,
+        <DateText key="d" bits={workerDateBits(row, task, now, sentAt)} prefix={row.state === 'ACTIVE · TIMER RUNNING' && task?.status !== 'OVERDUE' ? 'Timer running' : undefined} />,
         action,
       ]}
     />

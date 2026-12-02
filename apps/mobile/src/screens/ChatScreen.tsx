@@ -1,17 +1,16 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { mergeById } from '../lib/mergeById';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { localId, nearEnd, newClientId, settle, type SendState } from '../lib/chatThread';
 import {
   View,
   Text as RNText,
   TextInput,
-  ScrollView,
+  FlatList,
   Pressable,
   KeyboardAvoidingView,
   ActivityIndicator,
   Linking,
   Platform,
   type ViewStyle,
-  type ScrollViewInstance,
 } from 'react-native';
 import { Screen, formatINR } from '../components/ui';
 import { Icon } from '../components/Icon';
@@ -27,6 +26,7 @@ import {
   CHAT_MEDIA_PREFIX,
   listMessages,
   sendMessage,
+  chatState,
   subscribeToMessages,
   getTaskDetail,
   taskContactPhone,
@@ -42,6 +42,8 @@ import { PhotoViewer } from '../components/PhotoViewer';
 import { fontFamilyFor, type Theme } from '../theme';
 import { tx } from '../components/primitives';
 import { KeyboardSafe } from '../components/KeyboardSafe';
+import { closingLine, type ChatState } from '../lib/chatWindow';
+import { ApiError } from '../lib/errors';
 import { workerEarnsMinor } from '../lib/heldWords';
 import { useFees } from '../lib/useFees';
 import { useLayout } from '../lib/layout';
@@ -56,9 +58,14 @@ import { useLayout } from '../lib/layout';
  * then a message that carries one is stopped with the reason rather than sent.
  */
 
-type Message =
-  | { id: string; at: string; who: 'me' | 'them'; kind: 'text'; text: string }
-  | { id: string; at: string; who: 'me' | 'them'; kind: 'image'; path: string };
+/**
+ * One bubble. My own messages also carry the phone's id for them (`clientId`) and where they stand (`state`):
+ * a message shows at once as "sending" and turns into "not sent, tap to retry" if it fails (B4).
+ */
+type Message = { id: string; at: string; who: 'me' | 'them'; clientId?: string | null; state?: SendState } & (
+  | { kind: 'text'; text: string }
+  | { kind: 'image'; path: string }
+);
 
 /** Statuses from which contacts are unmasked for both sides. */
 const OPEN_STATUSES = ['TASK_STARTED', 'OVERDUE', 'WORK_DONE', 'REVISION_REQUESTED', 'COMPLETED', 'AUTO_COMPLETED', 'DISPUTED'];
@@ -88,6 +95,9 @@ function bubbleShape(t: Theme, m: Message): { style: ViewStyle; textColor: strin
     textColor: mine ? t.colors.onAccent : t.colors.ink,
   };
 }
+
+/** The space between two bubbles. */
+const BubbleGap = () => <View style={{ height: 8 }} />;
 
 /** A photo in the thread, signed on demand like every other private file. */
 function ChatPhoto({ path }: { path: string }) {
@@ -146,7 +156,8 @@ export function ChatScreen() {
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
-  const [sending, setSending] = useState(false);
+  // Whether the chat may still be written to (task 1.19 row B); null until known, then the server decides.
+  const [chat, setChat] = useState<ChatState | null>(null);
   const [other, setOther] = useState<Profile | null>(null);
   // The message being reported (long-press on one from the other person).
   const [reporting, setReporting] = useState<string | null>(null);
@@ -162,7 +173,12 @@ export function ChatScreen() {
   const [uploading, setUploading] = useState(false);
   const [calling, setCalling] = useState(false);
   const [warning, setWarning] = useState<string | null>(null);
-  const scrollRef = useRef<ScrollViewInstance>(null);
+  // The thread is drawn bottom-up (inverted), so offset 0 is the newest message.
+  const listRef = useRef<FlatList<Message>>(null);
+  // Whether the reader is at the newest message; only then does a new one scroll the thread (B4).
+  const atEnd = useRef(true);
+  // Set when I send, so my own message always comes into view.
+  const followNext = useRef(false);
 
   useLayoutEffect(() => {
     if (toMessages && !guest) replace('inbox', { openChat: params });
@@ -179,10 +195,15 @@ export function ChatScreen() {
       ? Number(meIsPoster ? other.worker_rating_avg : other.poster_rating_avg).toFixed(1)
       : null;
 
+  /** A bubble for a body; `id`, time and sender say whether it is saved (a server row) or still on its way. */
+  const bubbleFor = (base: Omit<Message, 'kind' | 'text' | 'path'>, body: string): Message =>
+    body.startsWith(CHAT_MEDIA_PREFIX)
+      ? { ...base, kind: 'image', path: body.slice(CHAT_MEDIA_PREFIX.length) }
+      : { ...base, kind: 'text', text: body };
   const toBubble = (m: DbMessage): Message =>
-    m.body.startsWith(CHAT_MEDIA_PREFIX)
-      ? { id: m.id, at: m.created_at, who: m.sender_id === userId ? 'me' : 'them', kind: 'image', path: m.body.slice(CHAT_MEDIA_PREFIX.length) }
-      : { id: m.id, at: m.created_at, who: m.sender_id === userId ? 'me' : 'them', kind: 'text', text: m.body };
+    bubbleFor({ id: m.id, at: m.created_at, who: m.sender_id === userId ? 'me' : 'them', clientId: m.client_id ?? null, state: 'sent' }, m.body);
+  // What each of my unsent messages says, by clientId, so "tap to retry" sends exactly the same thing again.
+  const pendingBodies = useRef(new Map<string, string>());
 
   useEffect(() => {
     if (!taskId || !userId) return;
@@ -199,16 +220,23 @@ export function ChatScreen() {
 
     // The task alone, to pick up a status change (work started) while the chat stays open.
     refreshDetail.current = async () => {
-      const detail = await getTaskDetail(taskId);
-      if (alive) applyDetail(detail);
+      const [detail, cs] = await Promise.all([getTaskDetail(taskId), chatState(taskId).catch(() => null)]);
+      if (!alive) return;
+      applyDetail(detail);
+      if (cs) setChat(cs);
     };
 
     void (async () => {
       try {
-        const [rows, detail] = await Promise.all([listMessages(taskId), getTaskDetail(taskId)]);
+        const [rows, detail, cs] = await Promise.all([
+          listMessages(taskId),
+          getTaskDetail(taskId),
+          chatState(taskId).catch(() => null), // a nicety here; the server still refuses a late send
+        ]);
         if (!alive) return;
-        // Merge, not replace: a message that arrived live while this was loading stays.
-        setMessages((prev) => mergeById(prev, rows.map(toBubble), (m) => m.at));
+        if (cs) setChat(cs);
+        // Merge, not replace: a message that arrived live, or one I am sending, while this was loading stays.
+        setMessages((prev) => settle(prev, rows.map(toBubble)));
         applyDetail(detail);
       } catch (e) {
         if (alive) flash(e instanceof Error ? e.message : 'Could not open this chat');
@@ -220,16 +248,23 @@ export function ChatScreen() {
     const shown = !toMessages;
     if (shown) void markChatRead(taskId).catch(() => {});
 
-    // Both sides see new messages without polling.
+    // A burst of incoming messages is marked read once, shortly after the last one lands (C7). The alert is
+    // written with the message, so it is there by then.
+    let readTimer: ReturnType<typeof setTimeout> | null = null;
+    const readSoon = () => {
+      if (readTimer) clearTimeout(readTimer);
+      readTimer = setTimeout(() => {
+        readTimer = null;
+        if (alive) void markChatRead(taskId).catch(() => {});
+      }, 600);
+    };
+
+    // Both sides see new messages without polling; the ping carries the message itself (migration 279).
     const unsubscribe = subscribeToMessages(taskId, (m) => {
       if (!alive) return;
       // A message that arrives while the chat is open is read as it lands.
-      if (shown && m.sender_id !== userId) {
-        void markChatRead(taskId).catch(() => {});
-        // The server writes the alert a moment after the message; read it too.
-        setTimeout(() => alive && void markChatRead(taskId).catch(() => {}), 1500);
-      }
-      setMessages((prev) => (prev.some((p) => p.id === m.id) ? prev : mergeById(prev, [toBubble(m)], (b) => b.at)));
+      if (shown && m.sender_id !== userId) readSoon();
+      setMessages((prev) => settle(prev, [toBubble(m)]));
       // Work may have started since the chat opened; once contacts are open there is nothing to wait for.
       if (statusNow.current === null || !OPEN_STATUSES.includes(statusNow.current)) {
         void refreshDetail.current?.().catch(() => {});
@@ -238,6 +273,7 @@ export function ChatScreen() {
 
     return () => {
       alive = false;
+      if (readTimer) clearTimeout(readTimer);
       refreshDetail.current = null;
       unsubscribe();
     };
@@ -252,19 +288,75 @@ export function ChatScreen() {
     void refreshDetail.current?.().catch(() => {});
   }, [focusTick]);
 
-  const post = async (body: string) => {
-    if (!taskId || !userId) {
-      flash('Open this chat from the task to send a message');
-      return false;
-    }
-    const saved = await sendMessage(taskId, userId, body);
-    setMessages((prev) => (prev.some((p) => p.id === saved.id) ? prev : mergeById(prev, [toBubble(saved)], (b) => b.at)));
+  /** A send the server refused because the window shut: show its words and swap the box for the closed bar. */
+  const closeFromError = (e: unknown) => {
+    if (!(e instanceof ApiError) || e.code !== 'CHAT_CLOSED') return false;
+    setChat({
+      taskId: taskId ?? '',
+      open: false,
+      state: 'closed',
+      reason: (e.details as ChatState['reason']) ?? null,
+      message: e.message,
+      closesAt: null,
+      deleteAfter: null,
+    });
+    setDraft('');
     return true;
   };
 
-  const send = async () => {
+  /**
+   * Sends one message under its clientId. The bubble is already on screen as "sending"; it turns into the saved
+   * message, or into "not sent, tap to retry". A retry sends the same clientId, so the server saves it once.
+   */
+  const deliver = async (clientId: string, body: string) => {
+    if (!taskId || !userId) return;
+    const id = localId(clientId);
+    setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, state: 'sending' } : m)));
+    try {
+      const saved = await sendMessage(taskId, userId, body, clientId);
+      pendingBodies.current.delete(clientId);
+      // The server echoes the clientId; an older server may not, so it is set here too.
+      setMessages((prev) => settle(prev, [toBubble({ ...saved, client_id: clientId })]));
+    } catch (e) {
+      // Refusals that a retry cannot change take the bubble away; anything else leaves it to retry.
+      const refused = e instanceof ApiError && (e.code === 'CHAT_CLOSED' || e.code === 'CONTACT_DETAILS');
+      if (refused) {
+        pendingBodies.current.delete(clientId);
+        setMessages((prev) => prev.filter((m) => m.id !== id));
+        if (closeFromError(e)) return;
+        if (!body.startsWith(CHAT_MEDIA_PREFIX)) setDraft(body); // hand the text back rather than losing it
+      } else {
+        setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, state: 'failed' } : m)));
+      }
+      flash(e instanceof Error ? e.message : 'Could not send that');
+    }
+  };
+
+  /** Puts a message on screen at once and sends it. */
+  const post = (body: string) => {
+    if (!taskId || !userId) {
+      flash('Open this chat from the task to send a message');
+      return;
+    }
+    const clientId = newClientId();
+    pendingBodies.current.set(clientId, body);
+    followNext.current = true;
+    setMessages((prev) => [
+      ...prev,
+      bubbleFor({ id: localId(clientId), at: new Date().toISOString(), who: 'me', clientId, state: 'sending' }, body),
+    ]);
+    void deliver(clientId, body);
+  };
+
+  const retry = (m: Message) => {
+    const body = m.clientId ? pendingBodies.current.get(m.clientId) : undefined;
+    if (!m.clientId || body === undefined || m.state !== 'failed') return;
+    void deliver(m.clientId, body);
+  };
+
+  const send = () => {
     const text = draft.trim();
-    if (!text || sending) return;
+    if (!text) return;
     // Until the work starts, contact details stay inside TaskDrop.
     if (!contactsOpen) {
       const issue = findContactIssue(text);
@@ -278,16 +370,8 @@ export function ChatScreen() {
       }
     }
     setWarning(null);
-    setSending(true);
     setDraft('');
-    try {
-      await post(text);
-    } catch (e) {
-      setDraft(text); // hand the text back rather than losing it
-      flash(e instanceof Error ? e.message : 'Could not send that');
-    } finally {
-      setSending(false);
-    }
+    post(text);
   };
 
   const sendPhoto = async (source: 'camera' | 'library') => {
@@ -297,9 +381,9 @@ export function ChatScreen() {
       if (!picked) return;
       setUploading(true);
       const uploaded = await uploadMedia(picked, 'chat');
-      await post(CHAT_MEDIA_PREFIX + uploaded.path);
+      post(CHAT_MEDIA_PREFIX + uploaded.path);
     } catch (e) {
-      flash(e instanceof MediaError || e instanceof Error ? e.message : 'Could not send that photo');
+      if (!closeFromError(e)) flash(e instanceof MediaError || e instanceof Error ? e.message : 'Could not send that photo');
     } finally {
       setUploading(false);
     }
@@ -324,6 +408,59 @@ export function ChatScreen() {
     } finally {
       setCalling(false);
     }
+  };
+
+  // The inverted list wants the newest first.
+  const newestFirst = useMemo(() => [...messages].reverse(), [messages]);
+
+  // A new message scrolls the thread only when the reader is at the newest one, or when I just sent it (B4).
+  useEffect(() => {
+    if (!followNext.current && !atEnd.current) return;
+    followNext.current = false;
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+  }, [messages.length]);
+
+  const renderBubble = ({ item: m }: { item: Message }) => {
+    const { style, textColor } = bubbleShape(t, m);
+    // Anything the other person sent can be reported: press and hold.
+    const report = m.who === 'them' ? () => setReporting(m.id) : undefined;
+    const failed = m.who === 'me' && m.state === 'failed';
+    const sendingNow = m.who === 'me' && m.state === 'sending';
+    const tapRetry = failed ? () => retry(m) : undefined;
+    return (
+      <View style={{ opacity: sendingNow ? 0.75 : 1 }}>
+        <Pressable
+          style={style}
+          onPress={tapRetry}
+          onLongPress={report}
+          delayLongPress={400}
+          accessibilityRole={failed ? 'button' : undefined}
+          accessibilityLabel={failed ? 'Message not sent. Tap to retry' : undefined}
+          accessibilityHint={report ? `Press and hold to report this ${m.kind === 'image' ? 'photo' : 'message'}` : undefined}
+        >
+          {m.kind === 'image' ? (
+            <ChatPhoto path={m.path} />
+          ) : (
+            <RNText style={tx(m.who === 'me' ? '500' : '400', 14, textColor, { lineHeight: 20 })}>{m.text}</RNText>
+          )}
+        </Pressable>
+        {failed || sendingNow ? (
+          <Pressable
+            onPress={tapRetry}
+            disabled={!failed}
+            hitSlop={8}
+            accessibilityRole={failed ? 'button' : 'text'}
+            accessibilityLabel={failed ? 'Not sent. Tap to retry' : 'Sending'}
+            style={{ alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 }}
+          >
+            <Icon name={failed ? 'refresh' : 'check'} size={11} color={failed ? t.colors.signalDeep : t.colors.muted} />
+            <RNText style={tx('600', 11, failed ? t.colors.signalDeep : t.colors.muted)}>
+              {failed ? 'Not sent · Tap to retry' : 'Sending'}
+            </RNText>
+          </Pressable>
+        ) : null}
+      </View>
+    );
   };
 
   const round = {
@@ -460,62 +597,73 @@ export function ChatScreen() {
           </View>
         </Pressable>
 
-        {/* ---- thread ---- */}
-        <ScrollView
-          ref={scrollRef}
+        {/* ---- thread: a virtualised list drawn bottom-up, so a long chat opens at the newest message (B4, C9) ---- */}
+        <FlatList
+          ref={listRef}
+          inverted
+          data={newestFirst}
+          keyExtractor={(m) => m.id}
+          renderItem={renderBubble}
           style={{ flex: 1, backgroundColor: t.colors.bg }}
-          contentContainerStyle={{ paddingVertical: 16, paddingHorizontal: 16, gap: 8 }}
+          contentContainerStyle={{ paddingVertical: 16, paddingHorizontal: 16 }}
+          ItemSeparatorComponent={BubbleGap}
           showsVerticalScrollIndicator={false}
-          onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
-        >
-          <View
-            style={{
-              alignSelf: 'center',
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-              backgroundColor: contactsOpen ? t.colors.accentSoft : t.colors.surface,
-              borderWidth: 1,
-              borderColor: contactsOpen ? t.colors.accentBorder : t.colors.line,
-              borderRadius: 12,
-              paddingVertical: 9,
-              paddingHorizontal: 13,
-              maxWidth: '92%',
-              marginBottom: 6,
-            }}
-          >
-            <Icon name="shield" size={14} color={contactsOpen ? t.colors.accentDeep : t.colors.muted} />
-            <RNText style={tx('500', 11.5, contactsOpen ? t.colors.accentDeep : t.colors.text, { lineHeight: 16, flexShrink: 1 })}>
-              {contactsOpen
-                ? 'The work has started. Contacts are unlocked for both of you — you can call from the top.'
-                : 'Your offer was accepted. Phone numbers, emails and addresses unlock when the work starts, so your payment stays protected.'}
-            </RNText>
-          </View>
+          // Reading older messages: a new one arriving does not move what is on screen.
+          maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
+          onScroll={(e) => {
+            atEnd.current = nearEnd(e.nativeEvent.contentOffset.y);
+          }}
+          scrollEventThrottle={64}
+          initialNumToRender={20}
+          // Inverted: the header sits at the bottom, under the newest message.
+          ListHeaderComponent={
+            uploading ? (
+              <View style={{ alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10 }}>
+                <ActivityIndicator size="small" color={t.colors.accent} />
+                <RNText style={tx('600', 12, t.colors.muted)}>Sending photo…</RNText>
+              </View>
+            ) : undefined
+          }
+          // ...and the footer at the top, above the oldest.
+          ListFooterComponent={
+            <View style={{ marginBottom: 14 }}>
+              {/* The contacts note only matters while the chat is open. */}
+              {chat?.state === 'closed' ? null : (
+              <View
+                style={{
+                  alignSelf: 'center',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
+                  backgroundColor: contactsOpen ? t.colors.accentSoft : t.colors.surface,
+                  borderWidth: 1,
+                  borderColor: contactsOpen ? t.colors.accentBorder : t.colors.line,
+                  borderRadius: 12,
+                  paddingVertical: 9,
+                  paddingHorizontal: 13,
+                  maxWidth: '92%',
+                }}
+              >
+                <Icon name="shield" size={14} color={contactsOpen ? t.colors.accentDeep : t.colors.muted} />
+                <RNText style={tx('500', 11.5, contactsOpen ? t.colors.accentDeep : t.colors.text, { lineHeight: 16, flexShrink: 1 })}>
+                  {contactsOpen
+                    ? 'The work has started. Contacts are unlocked for both of you — you can call from the top.'
+                    : 'Your offer was accepted. Phone numbers, emails and addresses unlock when the work starts, so your payment stays protected.'}
+                </RNText>
+              </View>
+              )}
 
-          {messages.map((m) => {
-            const { style, textColor } = bubbleShape(t, m);
-            // Anything the other person sent can be reported: press and hold.
-            const report = m.who === 'them' ? () => setReporting(m.id) : undefined;
-            if (m.kind === 'image') {
-              return (
-                <Pressable key={m.id} style={style} onLongPress={report} delayLongPress={400} accessibilityHint={report ? 'Press and hold to report this photo' : undefined}>
-                  <ChatPhoto path={m.path} />
-                </Pressable>
-              );
-            }
-            return (
-              <Pressable key={m.id} style={style} onLongPress={report} delayLongPress={400} accessibilityHint={report ? 'Press and hold to report this message' : undefined}>
-                <RNText style={tx(m.who === 'me' ? '500' : '400', 14, textColor, { lineHeight: 20 })}>{m.text}</RNText>
-              </Pressable>
-            );
-          })}
-          {uploading ? (
-            <View style={{ alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10 }}>
-              <ActivityIndicator size="small" color={t.colors.accent} />
-              <RNText style={tx('600', 12, t.colors.muted)}>Sending photo…</RNText>
+              {/* A closed chat with nothing in it: not locked yet, or its messages were already deleted. */}
+              {chat?.state === 'closed' && messages.length === 0 ? (
+                <RNText style={tx('500', 13, t.colors.muted, { textAlign: 'center', lineHeight: 19, marginTop: 32, paddingHorizontal: 24 })}>
+                  {chat.reason === 'not_locked' || chat.reason === 'not_participant'
+                    ? (chat.message ?? 'Chat opens once this task is locked with a helper.')
+                    : 'No messages.\nChats are deleted 2 days after a task ends.'}
+                </RNText>
+              ) : null}
             </View>
-          ) : null}
-        </ScrollView>
+          }
+        />
 
         <ReportSheet
           visible={reporting !== null}
@@ -536,7 +684,34 @@ export function ChatScreen() {
           </View>
         ) : null}
 
-        {/* ---- composer ---- */}
+        {chat?.state === 'closing' ? (
+          <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 8, backgroundColor: t.colors.surface2 }}>
+            <Icon name="clock" size={14} color={t.colors.muted} />
+            <RNText style={tx('600', 12, t.colors.muted, { flex: 1, lineHeight: 17 })}>{closingLine(chat.closesAt)}</RNText>
+          </View>
+        ) : null}
+
+        {/* ---- composer (or, once the window has shut, the closed bar) ---- */}
+        {chat?.state === 'closed' ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              gap: 10,
+              alignItems: 'center',
+              backgroundColor: t.colors.surface,
+              paddingHorizontal: 16,
+              paddingTop: 14,
+              paddingBottom: 22,
+              borderTopWidth: 1,
+              borderTopColor: t.colors.line,
+            }}
+          >
+            <Icon name="lock" size={16} color={t.colors.muted} />
+            <RNText style={tx('600', 13, t.colors.muted, { flex: 1, lineHeight: 19 })}>
+              {chat.message ?? 'This chat is closed.'}
+            </RNText>
+          </View>
+        ) : (
         <KeyboardSafe
           style={{
             backgroundColor: t.colors.surface,
@@ -572,9 +747,9 @@ export function ChatScreen() {
               Platform.OS === 'web'
                 ? (e) => {
                     const k = e.nativeEvent as unknown as { key?: string; shiftKey?: boolean };
-                    if (k.key === 'Enter' && !k.shiftKey && draft.trim() && !sending) {
+                    if (k.key === 'Enter' && !k.shiftKey && draft.trim()) {
                       e.preventDefault();
-                      void send();
+                      send();
                     }
                   }
                 : undefined
@@ -593,8 +768,8 @@ export function ChatScreen() {
             }}
           />
           <Pressable
-            onPress={() => void send()}
-            disabled={!draft.trim() || sending}
+            onPress={send}
+            disabled={!draft.trim()}
             accessibilityRole="button"
             accessibilityLabel="Send"
             style={({ pressed }) => ({
@@ -603,13 +778,10 @@ export function ChatScreen() {
               transform: [{ scale: pressed ? 0.94 : 1 }],
             })}
           >
-            {sending ? (
-              <ActivityIndicator size="small" color={t.colors.onAccent} />
-            ) : (
-              <Icon name="send" size={18} color={draft.trim() ? t.colors.onAccent : t.colors.muted} />
-            )}
+            <Icon name="send" size={18} color={draft.trim() ? t.colors.onAccent : t.colors.muted} />
           </Pressable>
         </KeyboardSafe>
+        )}
       </KeyboardAvoidingView>
 
       <BottomSheet visible={attachOpen} onClose={() => setAttachOpen(false)} title="Send a photo" subtitle="Show the job, a part, or the finished work.">

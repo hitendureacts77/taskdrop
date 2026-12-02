@@ -49,6 +49,7 @@ export const PROFILE_OWNER_SELECT = join([...PROFILE_PUBLIC, ...PROFILE_OWNER_EX
 export const TASK_PARTIES_ONLY = [
   "funded_minor", "funded_credits_minor", "funded_via", "funding_payment_id",
   "locked_minor", "locked_bid_id", "payout_mode", "wallet_refunded_at", "preferred_worker_id",
+  "due_lapsed_at",
 ] as const;
 
 /** Every other column of tasks: what anyone who can see the task may see. */
@@ -58,7 +59,7 @@ export const TASK_PUBLIC = [
   "started_at", "work_done_at", "auto_complete_at", "completed_at", "clear_at", "created_at", "updated_at",
   "cleared_at", "funded_at", "category", "skills", "difficulty", "assignment_mode", "due_at", "milestones", "kind",
   "topup_pct", "flash_until", "live_answer", "crew_id", "crew_size", "crew_slot", "repeat_every", "repeated_from",
-  "preferred_until", "want_photos", "photos_public", "hunt_until", "hunt_window", "hunt_needs",
+  "preferred_until", "want_photos", "photos_public", "hunt_until", "hunt_window", "hunt_needs", "price_unit", "price_qty",
 ] as const;
 
 export const TASK_COLUMNS = [...TASK_PUBLIC, ...TASK_PARTIES_ONLY] as const;
@@ -79,19 +80,22 @@ export function redactTask<T extends Row>(task: T): T {
 // thread (row rules), so each column is "parties only", except where noted.
 
 /** bids: price and message are seen by the poster and the bidder only. */
-export const BID_SELECT = "id, task_id, worker_id, price_minor, time_limit_minutes, message, is_locked, created_at";
+export const BID_SELECT = "id, task_id, worker_id, price_minor, time_limit_minutes, message, is_locked, created_at, proposed_due_at";
 /** assignments: the hold on one worker; poster and worker only. */
 export const ASSIGNMENT_SELECT = "id, task_id, bid_id, worker_id, status, escrow_minor, payout_mode, created_at, updated_at";
 /** task_proofs: what the worker handed in; poster and worker only. */
 export const PROOF_SELECT = "id, task_id, worker_id, summary, files, created_at";
 /** reviews: public by design (a person's reputation). */
 export const REVIEW_SELECT = "id, task_id, author_id, subject_id, about_role, rating, comment, created_at";
-/** messages: a task thread, the two people only. */
-export const MESSAGE_SELECT = "id, task_id, sender_id, body, created_at";
+/** messages: a task thread, the two people only. client_id (278): the sender's own id for the message, same readers. */
+export const MESSAGE_SELECT = "id, task_id, sender_id, body, created_at, client_id";
 /** crew_messages: the crew's shared chat, members only. */
 export const CREW_MESSAGE_SELECT = "id, crew_id, sender_id, body, created_at";
-/** support_messages: one ticket's thread, the ticket's owner and staff. */
-export const SUPPORT_MESSAGE_SELECT = "id, ticket_id, sender_id, from_staff, body, created_at";
+/**
+ * support_messages: one ticket's thread, the ticket's owner and staff. attachments (280): up to 3 photo refs.
+ * The `internal` column is never sent: every read of this table also filters internal notes out (row rule + api).
+ */
+export const SUPPORT_MESSAGE_SELECT = "id, ticket_id, sender_id, from_staff, body, created_at, attachments";
 
 /** Embedded `tasks(...)` lists, for joins. */
 export const TASKS_PARTY_EMBED = `tasks(${TASK_PARTY_SELECT})`;
@@ -113,4 +117,8 @@ export const PAYOUT_DESTINATION_SELECT =
 export const PROMOTION_SELECT =
   "id, task_id, user_id, amount_minor, days, status, payment_id, starts_at, ends_at, created_at, updated_at, audience, settled_at";
 export const NOTIFICATION_SELECT = "id, user_id, kind, title, body, task_id, ticket_id, read_at, created_at";
-export const SUPPORT_TICKET_SELECT = "id, user_id, category, subject, page, status, created_at, updated_at";
+/** support_tickets (280 adds number..rated_at). assignee_id and priority are staff business and are not sent. */
+export const SUPPORT_TICKET_SELECT =
+  "id, user_id, category, subject, page, status, created_at, updated_at, number, task_id, first_response_at, resolved_at, reopened_count, rating, rating_note, rated_at";
+/** The task a ticket is about, for its title on the ticket. Row rules decide: the poster or the hired worker see it. */
+export const SUPPORT_TICKET_TASK_EMBED = "task:tasks(id, title)";

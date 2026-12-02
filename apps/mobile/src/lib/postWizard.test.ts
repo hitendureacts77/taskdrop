@@ -47,6 +47,8 @@ function snap(over: Partial<WizardSnapshot> = {}): WizardSnapshot {
     whenKey: 'custom',
     customDue: '2026-11-06T12:00:00.000Z',
     budget: 450,
+    priceUnit: 'task',
+    priceQty: null,
     topUpStop: 1,
     split: 2,
     mode: 'bids',
@@ -55,6 +57,7 @@ function snap(over: Partial<WizardSnapshot> = {}): WizardSnapshot {
     remote: false,
     opts: { flash: false, liveAnswer: false, crewSize: 0, repeat: 'week', preferWorker: null, wantPhotos: true, photosPublic: false, hunt: null },
     draftId: null,
+    aiUsed: false,
     submitAfterAuth: true,
     ...over,
   };
@@ -71,6 +74,27 @@ test('a Hunt choice survives the round trip, and an older snapshot without one r
   assert.deepEqual(validateSnapshot(JSON.stringify(hunted)), hunted);
   const { hunt: _hunt, ...older } = snap().opts;
   assert.equal(validateSnapshot({ ...snap(), opts: older })?.opts.hunt, null);
+});
+
+test('the price unit survives the round trip; an older snapshot reads as a whole-task price', () => {
+  const hourly = snap({ budget: 200, priceUnit: 'hour', priceQty: 3 });
+  assert.deepEqual(validateSnapshot(JSON.stringify(hourly)), hourly);
+  const { priceUnit: _u, priceQty: _q, ...older } = snap();
+  const read = validateSnapshot(JSON.stringify(older));
+  assert.equal(read?.priceUnit, 'task');
+  assert.equal(read?.priceQty, null);
+  assert.equal(validateSnapshot(JSON.stringify({ ...snap(), priceUnit: 'week' })), null);
+  assert.equal(validateSnapshot(JSON.stringify({ ...snap(), priceUnit: 'hour', priceQty: 0 })), null);
+  assert.equal(validateSnapshot(JSON.stringify({ ...snap(), priceUnit: 'hour', priceQty: 2.5 })), null);
+  // A count left behind on a whole-task price is dropped.
+  assert.equal(validateSnapshot(JSON.stringify({ ...snap(), priceQty: 4 }))?.priceQty, null);
+});
+
+test('the one AI rewrite stays used through the round trip, and an older snapshot reads as not used', () => {
+  assert.equal(validateSnapshot(JSON.stringify(snap({ aiUsed: true })))?.aiUsed, true);
+  const { aiUsed: _, ...older } = snap();
+  assert.equal(validateSnapshot(JSON.stringify(older))?.aiUsed, false);
+  assert.equal(validateSnapshot({ ...snap(), aiUsed: 'yes' }), null);
 });
 
 test('a wrong version or a bad shape is refused', () => {
@@ -104,14 +128,15 @@ test('post-when-back only within two hours of the press', () => {
   assert.equal(resumable(null, NOW), false);
 });
 
-test('a picked date already gone becomes today', () => {
+test('a picked date already gone becomes No fixed date (the default)', () => {
   const past = normalize(snap({ customDue: '2026-11-03T12:00:00.000Z' }), NOW);
-  assert.equal(past.whenKey, 'today');
+  assert.equal(past.whenKey, 'open');
   assert.equal(past.customDue, null);
   const future = normalize(snap(), NOW);
   assert.equal(future.whenKey, 'custom');
   assert.equal(future.customDue, '2026-11-06T12:00:00.000Z');
-  assert.equal(normalize(snap({ customDue: null }), NOW).whenKey, 'today');
+  assert.equal(normalize(snap({ customDue: null }), NOW).whenKey, 'open');
+  assert.equal(normalize(snap({ whenKey: 'open', customDue: null }), NOW).whenKey, 'open');
   // A preset choice keeps no picked date.
   assert.equal(normalize(snap({ whenKey: 'week' }), NOW).customDue, null);
   // Reached is never behind the step shown.

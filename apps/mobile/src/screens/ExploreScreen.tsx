@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { noteFirstAction } from '../lib/appPrompt';
 import { View, Text as RNText, ScrollView, TextInput, Pressable, Animated, Platform, type TextInputInstance, type StyleProp, type ViewStyle } from 'react-native';
 import { Screen, ScreenList, cardSurface } from '../components/ui';
 import { AppHeader } from '../components/AppHeader';
+import { TabTitle } from '../components/TabTitle';
 import { Icon } from '../components/Icon';
 import { BottomSheet, EmptyState, LoadFailed, Pill, SectionTitle, Shimmer, UnderlineTabs } from '../components/kit';
 import { reportError } from '../lib/errors';
 import { TrendingSection } from '../components/Trending';
 import { WorkCard, categoryLabel } from '../components/WorkCard';
 import { BidSheet } from '../components/BidSheet';
+import { useUnsaveConfirm } from '../components/UnsaveConfirm';
+import { FairRulesNote } from '../components/PromotedPill';
+import { NOW_LIST_NOTE, countNow, nowFirst } from '../lib/nowTask';
+import { SORT_PHRASES, fairRulesTasks, auctionIds, liftPromoted, pickPromotedItems } from '../lib/promoted';
+import { usePromotedLive } from '../lib/usePromotedLive';
 import { HowItWorks } from '../components/HowItWorks';
 import { FadeIn, Pressy, tx } from '../components/primitives';
 import { useTheme, ring } from '../providers/ThemeProvider';
@@ -20,7 +25,11 @@ import { useAuth } from '../providers/AuthProvider';
 import {
   attachPosters,
   searchTasksWithPosters,
+  searchFallbacks,
+  type SearchFallbacks,
   listMyTasks,
+  recordAdClick,
+  recordPromoView,
   type Task,
   type TaskWithPoster,
 } from '../data/api';
@@ -34,16 +43,27 @@ import { NearYou } from '../components/NearYou';
 import { JobsNearHero } from '../components/JobsNearHero';
 import { NearMap, type NearMapLayer } from '../components/NearMap';
 import { DropFilters, FiltersButton, FiltersPanel, JobChips, QuickChip, WorkSwitch } from '../components/MapFilterParts';
-import { FIND_WORK_LIMIT, REMOTE_LIMIT, capped, findWorkSearches, joinFindWork, matchesQuery } from '../lib/findWorkRead';
-import { changedFilters, clearJobFilters, filterList, jobsSummary, narrowsJobs, type MapFilters } from '../lib/mapFilters';
+import { FIND_WORK_LIMIT, REMOTE_LIMIT, capped, findWorkSearches, joinFindWork } from '../lib/findWorkRead';
+import { SORT_LABELS, changedFilters, clearJobFilters, filterList, jobsSummary, narrowsJobs, taskKm, type MapFilters } from '../lib/mapFilters';
 import { setJobFilters, useJobFilters } from '../lib/jobFiltersStore';
+import { aiJobTerms, looksLikeSentence } from '../lib/aiHelper';
+import { LooksLikeYouMean, SearchEmpty, SearchLoading, SearchUnderstood, TypoNote } from '../components/SmartSearch';
+import { useRecentSearches, useSearchUnderstood, useTypingSuggestions } from '../lib/useSmartSearch';
+import { WIDER_KM } from '../lib/smartSearch';
+import { emptyFeedNext } from '../lib/emptyFeed';
 import { LocationSheet } from '../components/LocationSheet';
+import { useFees } from '../lib/useFees';
+import { useQuickOffer } from '../components/useQuickOffer';
+import { PRICE_LIMITS } from '@taskdrop/rules';
+import { isHunt } from '../lib/hunt';
 import { LocationPrompt } from '../components/LocationPrompt';
 import { useMyArea } from '../lib/useMyArea';
+import { LaunchAreaNote } from '../components/LaunchAreaNote';
 import { useLivePlace } from '../lib/useLivePlace';
 import { LOCATION_DISMISSED_KEY, dismissedRecently, locationAskedThisLaunch, markLocationAsked, shouldAskForLocation } from '../lib/locationAsk';
 import { pickedPlaceName, roughPlace } from '../lib/place';
 import { useReducedMotion } from '../lib/motion';
+import { useItemHandlers } from '../lib/itemHandlers';
 import { TABLET_CONTENT, useLayout } from '../lib/layout';
 import { ListPage } from '../components/ListPage';
 import { DesktopPageFrame, DesktopPageHeader, DesktopPageScope } from '../navigation/DesktopPage';
@@ -100,7 +120,7 @@ export function ExploreScreen() {
   const [pickFor, setPickFor] = useState<'mine' | 'look' | null>(null);
   const [lookAt, setLookAt] = useState<{ lat: number; lng: number; label: string } | null>(null);
   // What the list is filtered by, so the map opens with the same jobs.
-  const [listFilter, setListFilter] = useState<{ query: string }>({ query: '' });
+  const [listFilter, setListFilter] = useState<{ query: string; ids?: ReadonlySet<string> | null }>({ query: '' });
 
   // The tab stays mounted while another tab or a job is in front (R4), so the view is steered by where
   // the person came from. The focus tick is no help: it does not move when the tab was seen under 30 s ago.
@@ -127,6 +147,14 @@ export function ExploreScreen() {
       intentSinceExit.current = false;
     }
   }, [screen, params]);
+
+  // Search hands over the place it looked around; without one, Find work is back on your own place.
+  const handoff = params.keepFilters;
+  useEffect(() => {
+    if (handoff === undefined) return;
+    const { lookLat, lookLng, lookLabel } = params;
+    setLookAt(typeof lookLat === 'number' && typeof lookLng === 'number' ? { lat: lookLat, lng: lookLng, label: String(lookLabel ?? 'Picked place') } : null);
+  }, [handoff]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Each side starts on its own layer, and starts over when the mode flips.
   useEffect(() => setLayer(defaultLayer(mode)), [mode]);
@@ -181,8 +209,11 @@ export function ExploreScreen() {
   const centre = lookAt ? { lat: lookAt.lat, lng: lookAt.lng } : live ? { lat: live.lat, lng: live.lng } : area ? { lat: area.lat, lng: area.lng } : null;
   // A picked place keeps the name it was picked by ("Koramangala, Bengaluru"), not its ward.
   const placeLabel = lookAt ? lookAt.label : live ? (roughPlace(live.label) ?? 'Your location') : area ? (pickedPlaceName(area.label) ?? undefined) : undefined; // B176: the place they picked, by its name
+  // Launch areas: on a phone's map the note sits under the tab title; everywhere else above the page.
+  const phoneMap = view === 'map' && !(desktop || tablet);
   return (
     <View style={{ flex: 1 }}>
+      {phoneMap ? null : <LaunchAreaNote at={centre} />}
       {view === 'map' ? (
         <FadeIn key="map" duration={reduced ? VIEW_FADE_REDUCED_MS : VIEW_FADE_MS} translateY={reduced ? 0 : 8} style={{ flex: 1 }}>
           {userId && !loaded && !live ? (
@@ -198,6 +229,13 @@ export function ExploreScreen() {
               placeIsMine={!lookAt}
               onChangePlace={() => setPickFor(area ? 'look' : 'mine')}
               onUseMyPlace={() => setLookAt(null)}
+              tabHeader={desktop || tablet ? undefined : (live) => (
+                <>
+                  <AppHeader />
+                  <TabTitle title={mode === 'worker' ? 'Find work' : 'Explore'} live={live} dot action={<ViewSwitch view="map" onList={() => setView('list')} />} />
+                  <LaunchAreaNote at={centre} />
+                </>
+              )}
               onChooseArea={() => setPrompt('type')}
               onUseLocation={() => {
                 void locate().then((p) => {
@@ -277,9 +315,10 @@ export function ExploreScreen() {
  * The header of the list pages. The map fills the whole area beside the menu,
  * so the screen host draws no page header here; the lists bring their own.
  */
-function ExploreHeader() {
+function ExploreHeader({ title = true }: { title?: boolean }) {
   const { desktop } = useLayout();
-  return desktop ? <DesktopPageHeader screen="explore" /> : <AppHeader />;
+  // `title={false}` when the page draws its own TabTitle, so desktop does not say "Explore" twice.
+  return desktop ? <DesktopPageHeader screen="explore" showDefaultTitle={title} /> : <AppHeader />;
 }
 
 /** Desktop Find work: draws its title, search bar and List / Map switch into the page header (D31 board). */
@@ -317,7 +356,7 @@ function ViewSwap({ on, reduced, style, children }: { on: boolean; reduced: bool
 }
 
 /** The one List / Map switch (design D21): List is where you are, Map opens the full map. */
-function ViewSwitch({ onMap }: { onMap: () => void }) {
+function ViewSwitch({ onMap, view = 'list', onList }: { onMap?: () => void; view?: 'list' | 'map'; onList?: () => void }) {
   const t = useTheme();
   const seg = (label: string, on: boolean, onPress?: () => void) => (
     <Pressy
@@ -341,8 +380,8 @@ function ViewSwitch({ onMap }: { onMap: () => void }) {
       accessibilityRole="tablist"
       style={{ flexDirection: 'row', padding: 3, borderRadius: 14, backgroundColor: t.colors.surface2, borderWidth: 1, borderColor: t.colors.line }}
     >
-      {seg('List', true)}
-      {seg('Map', false, onMap)}
+      {seg('List', view === 'list', view === 'list' ? undefined : onList)}
+      {seg('Map', view === 'map', view === 'map' ? undefined : onMap)}
     </View>
   );
 }
@@ -354,6 +393,7 @@ function ExploreIdeas({ onMap }: { onMap: () => void }) {
   const { go } = useNav();
   const { flash } = useActions();
   const { userId } = useAuth();
+  const { desktop } = useLayout();
   const [tab, setTab] = useState(0);
   const [q, setQ] = useState('');
   const [tag, setTag] = useState<TemplateTag | null>(null);
@@ -388,10 +428,8 @@ function ExploreIdeas({ onMap }: { onMap: () => void }) {
 
   return (
     <Screen padded={false}>
-      <ExploreHeader />
-      <View style={{ alignItems: 'flex-end', paddingHorizontal: 20, paddingBottom: 2 }}>
-        <ViewSwitch onMap={onMap} />
-      </View>
+      <ExploreHeader title={false} />
+      <TabTitle title="Explore" live="Ideas, helpers and tasks near you" action={<ViewSwitch onMap={onMap} />} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
         {/* The hero: who can help near you, and what tasks round here pay. */}
         <View style={{ paddingHorizontal: 20, paddingTop: 10 }}>
@@ -467,7 +505,7 @@ function ExploreIdeas({ onMap }: { onMap: () => void }) {
               <SectionTitle title="People often ask for" icon="users" action="Shuffle" onAction={() => setSeed((s) => s + 1)} />
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
                 {ideas.map((idea, i) => (
-                  <FadeIn key={idea.title + seed} duration={300} delay={i * 40} style={{ width: '47.5%' }}>
+                  <FadeIn key={idea.title + seed} duration={300} delay={i * 40} style={{ width: desktop ? '32.5%' : '47.5%' }}>
                     <Pressy
                       onPress={() => go('aiPost', { prompt: idea.prompt })}
                       scaleTo={0.98}
@@ -513,45 +551,72 @@ export function TemplateGrid({
   limit?: number;
 }) {
   const t = useTheme();
+  const { desktop } = useLayout();
+  const [open, setOpen] = useState(false);
+  // Desktop: three columns and only the first six until asked, so the page stays calm.
+  const fold = desktop && !limit;
+  const shown = limit ? items.slice(0, limit) : fold && !open ? items.slice(0, 6) : items;
+  const extra = fold ? items.length - 6 : 0;
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
-      {(limit ? items.slice(0, limit) : items).map((x, i) => (
-        <FadeIn key={x.key} duration={300} delay={Math.min(i, 8) * 35} style={{ width: '47.5%' }}>
-          <Pressy
-            onPress={() => onPick(x.prompt)}
-            scaleTo={0.98}
-            label={x.title}
-            style={{
-              ...cardSurface(t, 18),
-              padding: 12,
-              minHeight: 112,
-            }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <View style={{ width: 30, height: 30, borderRadius: 9, backgroundColor: t.colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name={x.icon} size={16} color={t.colors.accentDeep} strokeWidth={1.9} />
-              </View>
-              {x.hot ? <Icon name="bolt" size={13} color={t.colors.signal} strokeWidth={2} /> : null}
-            </View>
-            <RNText style={tx('700', 13, t.colors.ink, { marginTop: 8 })} numberOfLines={2}>{x.title}</RNText>
-            <RNText style={tx('400', 11, t.colors.muted, { marginTop: 3, lineHeight: 15 })} numberOfLines={2}>{x.sub}</RNText>
-            <RNText
-              style={tx('600', 10, t.colors.text, {
-                marginTop: 7,
-                alignSelf: 'flex-start',
-                backgroundColor: t.colors.surface2,
-                paddingHorizontal: 6,
-                paddingVertical: 2,
-                borderRadius: 5,
-                overflow: 'hidden',
-              })}
+    <>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
+        {shown.map((x, i) => (
+          <FadeIn key={x.key} duration={300} delay={Math.min(i, 8) * 35} style={{ width: desktop ? '32.5%' : '47.5%' }}>
+            <Pressy
+              onPress={() => onPick(x.prompt)}
+              scaleTo={0.98}
+              label={x.title}
+              style={{
+                ...cardSurface(t, 18),
+                padding: 12,
+                minHeight: 112,
+              }}
             >
-              {x.tag}
-            </RNText>
-          </Pressy>
-        </FadeIn>
-      ))}
-    </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={{ width: 30, height: 30, borderRadius: 9, backgroundColor: t.colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name={x.icon} size={16} color={t.colors.accentDeep} strokeWidth={1.9} />
+                </View>
+                {x.hot ? <Icon name="bolt" size={13} color={t.colors.signal} strokeWidth={2} /> : null}
+              </View>
+              <RNText style={tx('700', 13, t.colors.ink, { marginTop: 8 })} numberOfLines={2}>{x.title}</RNText>
+              <RNText style={tx('400', 11, t.colors.muted, { marginTop: 3, lineHeight: 15 })} numberOfLines={2}>{x.sub}</RNText>
+              <RNText
+                style={tx('600', 10, t.colors.text, {
+                  marginTop: 7,
+                  alignSelf: 'flex-start',
+                  backgroundColor: t.colors.surface2,
+                  paddingHorizontal: 6,
+                  paddingVertical: 2,
+                  borderRadius: 5,
+                  overflow: 'hidden',
+                })}
+              >
+                {x.tag}
+              </RNText>
+            </Pressy>
+          </FadeIn>
+        ))}
+      </View>
+      {extra > 0 ? (
+        <Pressable
+          onPress={() => setOpen((v) => !v)}
+          accessibilityRole="button"
+          style={({ pressed }) => ({
+            marginTop: 10,
+            alignSelf: 'center',
+            paddingVertical: 8,
+            paddingHorizontal: 16,
+            borderRadius: 999,
+            borderWidth: 1,
+            borderColor: t.colors.line,
+            backgroundColor: t.colors.surface,
+            opacity: pressed ? 0.7 : 1,
+          })}
+        >
+          <RNText style={tx('700', 12.5, t.colors.accentDeep)}>{open ? 'Show less' : `Show ${extra} more`}</RNText>
+        </Pressable>
+      ) : null}
+    </>
   );
 }
 
@@ -565,6 +630,7 @@ export function SearchBox({
   tone = 'accent',
   right,
   inputRef,
+  onFocusChange,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -575,6 +641,8 @@ export function SearchBox({
   tone?: 'accent' | 'purple';
   right?: React.ReactNode;
   inputRef?: React.RefObject<TextInputInstance | null>;
+  /** True while the box has the cursor (smart search shows "looks like you mean" then). */
+  onFocusChange?: (focused: boolean) => void;
 }) {
   const t = useTheme();
   const color = tone === 'purple' ? t.colors.purpleDeep : t.colors.accent;
@@ -598,6 +666,8 @@ export function SearchBox({
           value={value}
           onChangeText={onChange}
           onSubmitEditing={onSubmit}
+          onFocus={onFocusChange ? () => onFocusChange(true) : undefined}
+          onBlur={onFocusChange ? () => onFocusChange(false) : undefined}
           returnKeyType="search"
           placeholder={placeholder}
           placeholderTextColor={t.colors.muted}
@@ -614,7 +684,7 @@ export function SearchBox({
           accessibilityLabel="Go"
           style={{ width: 34, height: 34, borderRadius: 999, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Icon name={submitIcon} size={16} color="#FFFFFF" strokeWidth={2} />
+          <Icon name={submitIcon} size={16} color={t.colors.onBtn} strokeWidth={2} />
         </Pressable>
       </View>
       {right}
@@ -635,7 +705,7 @@ function FindWork({
   place,
 }: {
   onMap: () => void;
-  onFilter: (f: { query: string }) => void;
+  onFilter: (f: { query: string; ids?: ReadonlySet<string> | null }) => void;
   /** The place the map is around (your area, or one you picked); null = none yet. */
   at: { lat: number; lng: number } | null;
   place: { label: string; mine: boolean; onChange: () => void; onUseMine: () => void };
@@ -647,7 +717,26 @@ function FindWork({
   const { desktop } = useLayout();
   const [tab, setTab] = useState(0);
   const [q, setQ] = useState(typeof params.q === 'string' ? params.q : '');
-  const [query, setQuery] = useState(typeof params.q === 'string' ? params.q : '');
+  const [query, setQueryRaw] = useState(typeof params.q === 'string' ? params.q : '');
+  // Smart search: what was dropped from "Searching for", and "keep my spelling". New words start both over.
+  const [drop, setDrop] = useState<string[]>([]);
+  const [exact, setExact] = useState(false);
+  const setQuery = (v: string) => {
+    setQueryRaw(v);
+    setDrop([]);
+    setExact(false);
+  };
+  const [focused, setFocused] = useState(false);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // A tap on a suggestion blurs the box first: hide the list a moment later so the tap still lands.
+  const onFocusChange = (f: boolean) => {
+    if (blurTimer.current) clearTimeout(blurTimer.current);
+    if (f) setFocused(true);
+    else blurTimer.current = setTimeout(() => setFocused(false), 200);
+  };
+  const [fallbacks, setFallbacks] = useState<SearchFallbacks | null>(null);
+  const { recent, remember } = useRecentSearches('earn');
+  const { commission } = useFees();
   const filters = useJobFilters();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [rows, setRows] = useState<TaskWithPoster[] | null>(null);
@@ -657,9 +746,28 @@ function FindWork({
   // "could not load", not "no tasks match".
   const [failed, setFailed] = useState(false);
   const focusTick = useFocusTick();
-  // Tell the screen what is searched, so the map view shows the same jobs.
-  useEffect(() => onFilter({ query }), [query]); // eslint-disable-line react-hooks/exhaustive-deps
   const searchRef = useRef<TextInputInstance>(null);
+  // The free AI helper (plan F.18): search words for a sentence, and the one term searched for an empty answer.
+  const [aiTerms, setAiTerms] = useState<{ origin: string; terms: string[] } | null>(null);
+  const [autoTerm, setAutoTerm] = useState<string | null>(null);
+  const aiSkip = useRef<string | null>(null);
+  const runSearch = (word: string) => {
+    const w = word.trim();
+    setAutoTerm(null);
+    setQ(word);
+    setQuery(w);
+    setFocused(false);
+    searchRef.current?.blur();
+    if (w) {
+      remember(w);
+    }
+  };
+  // A tap on a related term searches it; the row stays, the terms belong to the sentence searched.
+  const searchTerm = (term: string, auto: boolean) => {
+    aiSkip.current = term.trim() !== query.trim() ? term.trim() : null;
+    runSearch(term);
+    if (auto) setAutoTerm(term);
+  };
   const applyFilters = (f: MapFilters) => {
     setJobFilters(f);
     setFiltersOpen(false);
@@ -679,16 +787,19 @@ function FindWork({
     setTab(0);
     setTimeout(() => searchRef.current?.focus(), 250);
   }, [focusSearch]);
-  // A search handed over with a query replaces the old one, filters cleared.
+  // A search handed over with a query replaces the old one, filters cleared. The Search screen is the exception
+  // (`keepFilters`, review B8): the filters were chosen there, in this same shared set, so they stay.
   const handedQ = typeof params.q === 'string' ? params.q : null;
+  const handoff = params.keepFilters;
   useEffect(() => {
     if (handedQ === null) return;
     setQ(handedQ);
     setQuery(handedQ);
-    setJobFilters(clearJobFilters(filters));
+    if (handoff === undefined) setJobFilters(clearJobFilters(filters));
     setTab(0);
-  }, [handedQ]);
+  }, [handedQ, handoff]);
   const [saved, setSavedIds] = useState<Set<string>>(new Set());
+  const unsaveConfirm = useUnsaveConfirm();
   const [bidTask, setBidTask] = useState<Task | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -711,30 +822,43 @@ function FindWork({
     // "Nearest" / "Best pay" only sorted that slice), and remote jobs, which a radius search leaves out, come
     // from a second read.
     // B170: the remote ones come from the map's own read (remoteTasks), so both say the same number.
-    const { near, wide } = findWorkSearches(atLat != null && atLng != null ? { lat: atLat, lng: atLng } : null, filters.km, query);
+    // Smart search: with words typed, the remote jobs come from the same meaning search (no pin filter), so they
+    // are found by meaning too; the rows are never filtered by exact words here (they would lose their matches).
+    const { near, wide } = findWorkSearches(atLat != null && atLng != null ? { lat: atLat, lng: atLng } : null, filters.km, query, { drop, exact });
     const [nearRows, wideRows] = await Promise.all([
       near ? searchTasksWithPosters(near) : null,
-      near ? remoteTasks(REMOTE_LIMIT).then(attachPosters) : searchTasksWithPosters(wide),
+      near && !query ? remoteTasks(REMOTE_LIMIT).then(attachPosters) : searchTasksWithPosters(wide),
     ]);
     // A read that came back full means "at least" that many; the count then says "200+".
     const wideFull = capped(wideRows.length, near ? REMOTE_LIMIT : FIND_WORK_LIMIT);
     setCaps({ near: nearRows ? capped(nearRows.length, FIND_WORK_LIMIT) : wideFull, home: wideFull });
-    return joinFindWork(nearRows, near ? wideRows.filter((r) => matchesQuery(r, query)) : wideRows);
-  }, [query, focusTick, atLat, atLng, filters.km]);
+    return joinFindWork(nearRows, wideRows);
+  }, [query, drop, exact, focusTick, atLat, atLng, filters.km]);
 
+  // What the jobs on screen answer: a re-read of the same question (a server ping, coming back to the tab)
+  // keeps them there and swaps them quietly (speed review C19).
+  const question = JSON.stringify([query, drop, exact, atLat, atLng, filters.km]);
+  const onScreen = useRef<string | null>(null);
   useEffect(() => {
     let alive = true;
-    setRows(null);
-    setFailed(false);
+    const quiet = onScreen.current === question;
+    if (!quiet) {
+      onScreen.current = null;
+      setRows(null);
+      setFailed(false);
+    }
     load()
       .then((r) => {
         if (!alive) return;
+        onScreen.current = question;
         setRows(r);
         setFailed(false);
       })
       .catch((e) => {
         if (!alive) return;
         reportError(e, 'explore.load');
+        // A quiet re-read that fails leaves what is on screen.
+        if (quiet) return;
         setRows([]);
         setFailed(true);
       });
@@ -755,16 +879,99 @@ function FindWork({
     }
   };
 
+  // Tell the screen what is searched (and which jobs the search found), so the map view shows the same jobs.
+  useEffect(() => {
+    onFilter({ query, ids: query && rows ? new Set(rows.map((r) => r.id)) : null });
+  }, [query, rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nearArg = atLat != null && atLng != null ? { lat: atLat, lng: atLng, radiusKm: filters.km } : null;
+  const understood = useSearchUnderstood({ q: query, role: 'earn', near: nearArg, drop, exact });
+  const typing = useTypingSuggestions(q, focused && q.trim().length >= 2, 'earn', nearArg);
+  // Nothing found: ask what to try instead (wider area, remote jobs, close matches).
+  const nothing = query !== '' && rows !== null && rows.length === 0 && !failed;
+  // The sentence is searched as today; in the background the AI helper offers search words (never for guests).
+  useEffect(() => {
+    if (aiSkip.current !== null && aiSkip.current === query.trim()) {
+      aiSkip.current = null;
+      return;
+    }
+    aiSkip.current = null;
+    setAiTerms(null);
+    if (!userId || guest || !query.trim() || !looksLikeSentence(query)) return;
+    let alive = true;
+    void aiJobTerms(query).then((r) => {
+      if (alive && 'terms' in r) setAiTerms({ origin: query, terms: r.terms });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [query, userId, guest]);
+  // An empty box takes the row away.
+  useEffect(() => {
+    if (!q.trim()) {
+      setAiTerms(null);
+      setAutoTerm(null);
+    }
+  }, [q]);
+  // Nothing found for the worker's own words: search the best AI term once.
+  useEffect(() => {
+    if (nothing && aiTerms && aiTerms.origin === query && autoTerm === null && aiTerms.terms[0]) searchTerm(aiTerms.terms[0], true);
+  }, [nothing, aiTerms, query]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    setFallbacks(null);
+    if (!nothing) return;
+    let alive = true;
+    searchFallbacks({ q: query, kind: 'request', near: nearArg, drop })
+      .then((r) => alive && setFallbacks(r))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [nothing, query, drop, filters.km, atLat, atLng]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = useMemo(
     () => (rows ? filterList(rows, atLat != null && atLng != null ? { lat: atLat, lng: atLng } : null, filters) : null),
     [rows, atLat, atLng, filters],
   );
+  // Promoted tasks (task 1.19 row C): the server runs the auction for the posts in this filtered list and says
+  // which 2 won the top places; the app lifts exactly those and badges every live promoted post.
+  const promoIds = useMemo(() => auctionIds((shown ?? []).map((r) => r.id)), [shown]);
+  const promoLive = usePromotedLive(
+    'request',
+    atLat != null && atLng != null ? { lat: atLat, lng: atLng, radiusKm: filters.km } : null,
+    { surface: 'list', taskIds: promoIds, enabled: shown !== null },
+  );
+  const promo = useMemo(
+    () => (shown ? pickPromotedItems({ items: shown, live: promoLive, keyOf: (r) => r.id }) : null),
+    [shown, promoLive],
+  );
+  // Emergency tasks are red and stay on top, above promoted ones; the order inside each group is kept.
+  const ordered = useMemo(() => (shown ? nowFirst(promo ? liftPromoted(shown, promo.top) : shown) : shown), [shown, promo]);
+  const hasNow = countNow(ordered ?? []) > 0;
+  const nowNote = hasNow ? <RNText style={tx('600', 12, t.colors.muted, { marginTop: 2 })}>{NOW_LIST_NOTE}</RNText> : null;
+  const topIds = useMemo(() => new Set((promo?.top ?? []).map((r) => r.id)), [promo]);
+  const promoState = (id: string): 'top' | 'badge' | undefined =>
+    topIds.has(id) ? 'top' : promo?.badged.has(id) ? 'badge' : undefined;
+  // Showings below the top: one view per promoted task per screen open (the auction already counts the top ones).
+  const viewed = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!promo) return;
+    for (const id of promo.badged) {
+      if (topIds.has(id) || viewed.current.has(id)) continue;
+      viewed.current.add(id);
+      void recordPromoView(id, 'list', false).catch(() => {});
+    }
+  }, [promo, topIds]);
+  const fairRules = promo && promo.badged.size > 0 ? <FairRulesNote side="earn" text={fairRulesTasks(SORT_PHRASES[filters.sort])} /> : null;
+
   // How many a draft of the filters would show, for the sheet's button and the one-tap ways out.
   const countFor = (f: MapFilters) => (rows ? filterList(rows, at, f).length : 0);
   const narrowed = narrowsJobs(filters);
 
-  const toggleSave = async (id: string) => {
-    const on = !saved.has(id);
+  // Saving is one tap; unsaving asks first (owner, 28 Nov), for guests too.
+  const toggleSave = (id: string) => {
+    if (saved.has(id)) unsaveConfirm.ask(() => void writeSave(id, false));
+    else void writeSave(id, true);
+  };
+  const writeSave = async (id: string, on: boolean) => {
     setSavedIds((s) => {
       const n = new Set(s);
       if (on) n.add(id);
@@ -781,12 +988,35 @@ function FindWork({
   };
 
   const open = (task: TaskWithPoster) => {
-    setOpenTask({ title: task.title, price: '₹' + Math.round(task.benchmark_minor / 100) });
+    // Opening a promoted post counts as "opened it" for whoever promoted it.
+    if (promo?.badged.has(task.id)) void recordAdClick(task.id).catch(() => {});
+    setOpenTask({ title: task.title, price: task.benchmark_minor > 0 ? '₹' + Math.round(task.benchmark_minor / 100) : 'Ask for a price' });
     go('taskDetail', { row: taskToFeedRow(task) });
   };
 
   // Tasks this worker already sent an offer on: their button says Edit offer.
   const offers = useMyOffers(userId, (shown ?? []).map((r) => r.id), !guest);
+
+  // One-tap Accept at the posted price, asking first (review B3): any open job but a Hunt (it takes finds), your
+  // own, or one you already sent an offer on.
+  const quick = useQuickOffer({
+    onSent: () => void refresh(),
+    onDuplicate: (id) => {
+      const task = shown?.find((x) => x.id === id);
+      if (task) open(task);
+    },
+  });
+  const canAccept = (task: TaskWithPoster) =>
+    !(isHunt(task) || offers.has(task.id) || task.poster_id === userId || task.benchmark_minor < PRICE_LIMITS.MIN_MINOR);
+
+  // Steady handlers per card, so WorkCard's memo can skip the cards nothing changed on.
+  const cardActions = useItemHandlers((task: TaskWithPoster) => task.id, {
+    open,
+    apply: (task: TaskWithPoster) => setBidTask(task),
+    accept: (task: TaskWithPoster) =>
+      quick.accept({ id: task.id, title: task.title, priceMinor: task.benchmark_minor, auto: task.assignment_mode === 'auto', inPerson: task.loc_lat !== null }),
+    save: (task: TaskWithPoster) => toggleSave(task.id),
+  });
 
   // The pieces both layouts draw: the phone and tablet in one scrolling list (as ever), the desktop on a ListPage
   // (D31 board WebFindWork: filter column on the left, the jobs as rows of one list card).
@@ -797,29 +1027,23 @@ function FindWork({
       index={i}
       saved={saved.has(task.id)}
       quoted={offers.has(task.id)}
-      onOpen={() => open(task)}
-      onApply={() => setBidTask(task)}
-      onToggleSave={() => void toggleSave(task.id)}
+      commission={commission}
+      km={taskKm(at, task)}
+      onOpen={cardActions(task).open}
+      onApply={cardActions(task).apply}
+      onAccept={canAccept(task) ? cardActions(task).accept : undefined}
+      onToggleSave={cardActions(task).save}
+      promoted={promoState(task.id)}
     />
   );
-  const titleRow = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: desktop ? 4 : 10 }}>
-      <View style={{ flex: 1 }}>
-        {/* On a desktop the page header already says "Find work". */}
-        {desktop ? null : <RNText style={tx('800', 22, t.colors.ink, { letterSpacing: -0.5 })}>Find work</RNText>}
-        <RNText style={tx('500', 13, t.colors.muted, { marginTop: desktop ? 0 : 2 })} numberOfLines={1}>Every open job, near you and online</RNText>
-      </View>
-      <ViewSwitch onMap={onMap} />
-    </View>
-  );
+  // On a desktop the page header already says "Find work" (and the title row is not drawn there).
+  const titleRow = <TabTitle title="Find work" live="Every open job, near you and online" action={<ViewSwitch onMap={onMap} />} />;
   const searchBox = (
     <SearchBox
       value={q}
       onChange={setQ}
-      onSubmit={() => {
-        setQuery(q.trim());
-        if (q.trim()) noteFirstAction();
-      }}
+      onSubmit={() => runSearch(q)}
+      onFocusChange={onFocusChange}
       inputRef={searchRef}
       placeholder="E.g. data entry, logo design, home tutoring…"
       voice={voice}
@@ -845,10 +1069,70 @@ function FindWork({
         Set your area on the map to see jobs within {filters.km} km.
       </RNText>
     ) : null;
-  const loadingCards = [0, 1, 2].map((i) => <Shimmer key={i} height={120} style={{ marginTop: 12 }} />);
+  const plainLoading = [0, 1, 2].map((i) => <Shimmer key={i} height={120} style={{ marginTop: 12 }} />);
+  const loadingCards = query ? <SearchLoading role="earn" /> : plainLoading;
+  // Under the search box: the spelling note and "Searching for" pills once a search ran; "looks like you mean" while typing.
+  // Only while still typing something new, and only with something to show: once the words are searched (the box
+  // keeps focus after Enter) the spelling note and pills take this place.
+  const stillTyping = focused && q.trim().length >= 2 && q.trim() !== query.trim();
+  const looksLike =
+    stillTyping && (typing.length > 0 || recent.length > 0) ? (
+      <LooksLikeYouMean role="earn" suggestions={typing} hasArea={at != null} recent={recent} onPick={runSearch} />
+    ) : null;
+  const understoodRows =
+    query && !looksLike ? (
+      <View>
+        <TypoNote role="earn" typed={query} corrected={understood.corrected} onExact={() => setExact(true)} />
+        <SearchUnderstood role="earn" chips={understood.chips} onDrop={(id) => setDrop((d) => [...d, id])} />
+      </View>
+    ) : null;
+  const aiRow =
+    aiTerms && q.trim() ? (
+      <View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          <View style={{ paddingVertical: 3, paddingHorizontal: 8, borderRadius: 999, backgroundColor: t.colors.aiSoft }}>
+            <RNText style={tx('800', 11, t.colors.aiInk, { letterSpacing: 0.6 })}>AI</RNText>
+          </View>
+          <RNText style={tx('600', 12, t.colors.muted)}>Related work</RNText>
+          {aiTerms.terms.map((term) => (
+            <QuickChip key={term} label={term} on={term === query.trim()} onPress={() => searchTerm(term, false)} />
+          ))}
+        </View>
+        {autoTerm ? (
+          <RNText style={tx('400', 12, t.colors.muted, { marginTop: 8 })} accessibilityLiveRegion="polite">
+            {`Showing work for "${autoTerm}"`}
+          </RNText>
+        ) : null}
+      </View>
+    ) : null;
   const noResults =
     shown === null || shown.length > 0 ? null : failed ? (
       <LoadFailed onRetry={() => void refresh()} />
+    ) : nothing ? (
+      <SearchEmpty
+        role="earn"
+        query={query}
+        chipLabel={understood.chips[0]?.label}
+        km={at && filters.work !== 'remote' ? filters.km : null}
+        fallbacks={fallbacks}
+        onWider={(km) => setJobFilters({ ...filters, km: km || WIDER_KM })}
+        onRemote={filters.work === 'local' ? () => setJobFilters({ ...filters, work: 'all' }) : undefined}
+        onRelated={runSearch}
+      />
+    ) : !query && !narrowed ? (
+      // No filter on and still nothing: the area is quiet, not "filtered out" (review I14).
+      (() => {
+        const next = emptyFeedNext({ km: filters.km, widerKm: WIDER_KM, located: at !== null && filters.work !== 'remote' });
+        return (
+          <EmptyState
+            icon="compass"
+            title={next.title}
+            body={next.body}
+            actionLabel={next.action?.label}
+            onAction={next.action ? () => setJobFilters({ ...filters, km: next.action!.km }) : undefined}
+          />
+        );
+      })()
     ) : (
       <View style={{ gap: 12 }}>
         <EmptyState
@@ -874,6 +1158,8 @@ function FindWork({
   const sheets = (
     <>
       <BidSheet task={bidTask} visible={bidTask !== null} onClose={() => setBidTask(null)} onPlaced={() => void refresh()} />
+      {unsaveConfirm.dialog}
+      {quick.dialogs}
       <BottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="Filters">
         <FiltersPanel
           initial={filters}
@@ -887,10 +1173,7 @@ function FindWork({
     </>
   );
 
-  const submitSearch = () => {
-    setQuery(q.trim());
-    if (q.trim()) noteFirstAction();
-  };
+  const submitSearch = () => runSearch(q);
 
   // Desktop (D31 board WebFindWork): the title, search and List / Map switch live in the page header, the filters
   // are a column on the left, the jobs are rows of one list card. Same data, filters and actions as the phone list.
@@ -900,7 +1183,7 @@ function FindWork({
         <DesktopPageScope active>
           <FindWorkHeader
             search={
-              <FindWorkSearch value={q} onChange={setQ} onSubmit={submitSearch} inputRef={searchRef} placeholder="E.g. data entry, logo design, home tutoring…" voice={voice} />
+              <FindWorkSearch value={q} onChange={setQ} onSubmit={submitSearch} onFocusChange={onFocusChange} inputRef={searchRef} placeholder="E.g. data entry, logo design, home tutoring…" voice={voice} />
             }
             onMap={onMap}
           />
@@ -920,6 +1203,8 @@ function FindWork({
             <View style={{ marginBottom: 20 }}>
               <JobsNearHero onOpenMap={onMap} />
             </View>
+            {tab === 0 && (looksLike || understoodRows) ? <View style={{ marginBottom: 16 }}>{looksLike ?? understoodRows}</View> : null}
+            {tab === 0 && aiRow ? <View style={{ marginBottom: 16 }}>{aiRow}</View> : null}
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap', marginBottom: 16 }}>
               <View style={{ flex: 1, minWidth: 280 }}>
                 <UnderTabs tabs={['Jobs', 'Busy now', 'How it works']} active={tab} onPick={setTab} />
@@ -931,6 +1216,7 @@ function FindWork({
                 </View>
               ) : null}
             </View>
+            {tab === 0 && hasNow ? <View style={{ marginTop: -8, marginBottom: 12 }}>{nowNote}</View> : null}
             {tab === 2 ? (
               <HowItWorks side="earn" />
             ) : tab === 1 ? (
@@ -944,7 +1230,7 @@ function FindWork({
               </>
             ) : (
               <View style={{ borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.line, backgroundColor: t.colors.surface, overflow: 'hidden' }}>
-                {shown.map((task, i) => (
+                {(ordered ?? shown).map((task, i) => (
                   <WorkCard
                     key={task.id}
                     row
@@ -952,9 +1238,13 @@ function FindWork({
                     index={i}
                     saved={saved.has(task.id)}
                     quoted={offers.has(task.id)}
-                    onOpen={() => open(task)}
-                    onApply={() => setBidTask(task)}
-                    onToggleSave={() => void toggleSave(task.id)}
+                    commission={commission}
+                    km={taskKm(at, task)}
+                    onOpen={cardActions(task).open}
+                    onApply={cardActions(task).apply}
+                    onAccept={canAccept(task) ? cardActions(task).accept : undefined}
+                    onToggleSave={cardActions(task).save}
+                    promoted={promoState(task.id)}
                   />
                 ))}
                 <View style={{ borderTopWidth: 1, borderTopColor: t.colors.line, paddingVertical: 14, paddingHorizontal: 20 }}>
@@ -965,6 +1255,7 @@ function FindWork({
                 </View>
               </View>
             )}
+            {tab === 0 && shown !== null && !noResults ? fairRules : null}
           </ListPage>
           {sheets}
         </DesktopPageScope>
@@ -976,7 +1267,8 @@ function FindWork({
     <ScreenList
       above={<ExploreHeader />}
       tint={t.colors.purple}
-      data={tab === 0 && shown ? shown : []}
+      data={tab === 0 && ordered ? ordered : []}
+      footer={tab === 0 && fairRules ? <View style={{ paddingHorizontal: 20, paddingBottom: 8 }}>{fairRules}</View> : null}
       keyExtractor={(task) => task.id}
       renderItem={({ item: task, index: i }) => card(task, i)}
       onRefresh={() => void refresh()}
@@ -989,6 +1281,8 @@ function FindWork({
           <JobsNearHero onOpenMap={onMap} />
         </View>
         {searchBox}
+        {looksLike || understoodRows ? <View style={{ paddingHorizontal: 20 }}>{looksLike ?? understoodRows}</View> : null}
+        {aiRow ? <View style={{ paddingHorizontal: 20, marginTop: 10 }}>{aiRow}</View> : null}
         <View style={{ marginTop: 16 }}>
           <UnderlineTabs tabs={['Jobs', 'Busy now', 'How it works']} active={tab} onPick={setTab} />
         </View>
@@ -1013,6 +1307,8 @@ function FindWork({
                 </RNText>
                 {clearAllButton}
               </View>
+              <RNText style={tx('500', 12, t.colors.muted, { marginTop: 2 })}>Sorted by {SORT_LABELS[filters.sort].toLowerCase()}</RNText>
+              {nowNote}
               {areaNote}
 
               {shown === null ? loadingCards : noResults}

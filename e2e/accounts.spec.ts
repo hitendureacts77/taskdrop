@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { ANON_KEY, RAVI, SUPABASE_URL, accessToken, apiAs, expectSignedIn, must, openPhoneBox, typeTestCode } from "./helpers";
 
 /**
@@ -13,6 +13,30 @@ import { ANON_KEY, RAVI, SUPABASE_URL, accessToken, apiAs, expectSignedIn, must,
  */
 
 const randomPhone = () => `9991${String(Math.floor(Math.random() * 1_000_000)).padStart(6, "0")}`;
+
+/** Another device of the same account: a username sign-in made outside the page. */
+async function passwordSession(request: APIRequestContext, username: string, password: string) {
+  const res = await request.post(`${SUPABASE_URL}/functions/v1/password-auth`, { headers: { apikey: ANON_KEY }, data: { username, password } });
+  const body = (await res.json()) as { access_token?: string; refresh_token?: string };
+  expect(res.status(), "username sign-in").toBe(200);
+  return { access_token: body.access_token!, refresh_token: body.refresh_token! };
+}
+
+/** Whether a device can still renew its sign-in, which an ended session cannot. A renewal replaces the refresh token. */
+async function refresh(request: APIRequestContext, refreshToken: string) {
+  const res = await request.post(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, { headers: { apikey: ANON_KEY }, data: { refresh_token: refreshToken } });
+  const body = (await res.json().catch(() => ({}))) as { refresh_token?: string };
+  return { ok: res.status() === 200, refresh_token: body.refresh_token ?? "" };
+}
+
+async function storedRefreshToken(page: Page): Promise<string> {
+  const token = await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.startsWith("sb-") && k.endsWith("-auth-token"));
+    return key ? (JSON.parse(localStorage.getItem(key) ?? "{}") as { refresh_token?: string }).refresh_token : undefined;
+  });
+  if (!token) throw new Error("No stored session: sign in first");
+  return token;
+}
 
 async function askForCode(page: Page, phone: string) {
   await openPhoneBox(page);
@@ -39,15 +63,12 @@ test("a new phone number is asked its birth date, signs up, sets a username and 
   await fillBirthDate(page, "15", "6", "1995");
   await typeTestCode(page);
 
-  // First-run setup: welcome, username, intent, why you earn, skills, about you, done.
+  // First-run setup: welcome, username, intent, skills, about you, done ("why you earn" moved to Start earning, 28 Nov).
   await page.getByText("Let’s go →").click();
   await page.getByPlaceholder("yourname").fill(username);
   await expect(page.getByText("✓ Available")).toBeVisible();
   await page.getByText("Continue", { exact: true }).click();
   await page.getByText("Continue", { exact: true }).click(); // intent
-  // Why you earn (worker earn goal, 16 Nov): Continue waits for an answer.
-  await page.getByText("Earn money doing tasks", { exact: true }).click();
-  await page.getByText("Continue", { exact: true }).click();
   await page.getByText("Continue", { exact: true }).click(); // skills
   // About you: a new sign-up with no area gets the map picker first; keep the pin where it opens.
   await page.getByRole("button", { name: "Confirm this location" }).click();
@@ -60,34 +81,60 @@ test("a new phone number is asked its birth date, signs up, sets a username and 
   await page.getByText("Settings", { exact: true }).first().click();
   await page.getByText("Sign-in", { exact: true }).first().click();
   await expect(page.getByText("Password sign-in")).toBeVisible();
+  // A username alone is not a way to sign in: not ticked until there is a password.
+  await expect(page.getByText("– Username and password")).toBeVisible();
   const boxes = page.locator('input[type="password"]');
   await boxes.nth(0).fill(password);
   await boxes.nth(1).fill(password);
   await page.getByText("Set password", { exact: true }).click();
+  // The server's yes, and only then the tick.
+  await expect(page.getByText(/^Password set(\. Other devices were signed out)?$/).first()).toBeVisible();
   await expect(page.getByText("✓ Username and password")).toBeVisible();
 
-  const token = await accessToken(page);
+  // A second device, signed in to the same account.
+  const other = await passwordSession(request, username, password);
+  const here = await storedRefreshToken(page);
 
-  // Sign out, then sign in with the username and password.
+  // "Sign out on this device" ends this device's session and leaves the other one signed in.
   await page.getByText("Sign out on this device").click();
   await page.getByText("Sign out", { exact: true }).last().click();
   await expect(page.getByPlaceholder("98765 43210")).toBeVisible();
+  await expect.poll(async () => (await refresh(request, here)).ok, { message: "this device's session has ended" }).toBe(false);
+  const kept = await refresh(request, other.refresh_token);
+  expect(kept.ok, "the other device is still signed in").toBe(true);
+
+  // Sign back in with the username and password.
   await page.getByLabel("Sign in with username and password").click();
   await page.getByPlaceholder("yourname").fill(username);
   await page.locator('input[type="password"]').fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).last().click(); // the dialog's button, not the words "Sign in" on the page
   await expect(page.getByText("Wallet").first()).toBeVisible();
 
+  // "Sign out of all devices" still ends the other device's session too.
+  await page.getByText("Settings", { exact: true }).first().click();
+  await page.getByText("Sign-in", { exact: true }).first().click();
+  await page.getByText("Sign out of all devices", { exact: true }).click();
+  await page.getByText("Sign out everywhere", { exact: true }).click();
+  await expect(page.getByPlaceholder("98765 43210")).toBeVisible();
+  expect((await refresh(request, kept.refresh_token)).ok, "the other device is signed out").toBe(false);
+
   // Clean up: the same call the Delete account button makes.
-  const fresh = await accessToken(page);
-  const call = apiAs(request, fresh || token);
+  const call = apiAs(request, (await passwordSession(request, username, password)).access_token);
   must(await call("deleteMyAccount", { confirm: "DELETE MY ACCOUNT" }), "delete the e2e account");
 });
 
-test("a number whose birth date makes the person 16 is turned away, with no code and no account (Phase 4)", async ({ page }) => {
+test("a number whose birth date makes the person 17 is turned away, with no code and no account (Phase 4)", async ({ page }) => {
+  // The web's year list starts at the latest year that can still be 18 (28 Nov 2026), so the youngest person it
+  // can describe was born on 31 December of that year. The page's clock is held at 15 June, when that person is
+  // 17 (on a real 31 December they would be 18, and the form could describe nobody younger).
+  const year = new Date().getUTCFullYear();
+  await page.clock.setFixedTime(new Date(Date.UTC(year, 5, 15, 12)));
+  const youngestYear = String(year - 18);
   await askForCode(page, randomPhone());
   await expect(page.getByText("New account").first()).toBeVisible();
-  await fillBirthDate(page, "1", "1", String(new Date().getFullYear() - 16));
+  // The first option is the word "Year"; the next is the newest year offered.
+  await expect(page.getByLabel("Birth year").locator("option").nth(1)).toHaveText(youngestYear);
+  await fillBirthDate(page, "31", "12", youngestYear);
   await expect(page.getByText("Wallet")).toHaveCount(0);
   await expect(page.getByText(/we can’t make/)).toBeVisible();
   await expect(page.getByText(/adults only/)).toBeVisible();

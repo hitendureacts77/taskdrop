@@ -30,6 +30,15 @@ export function simulatedProvider(): MoneyProvider {
     checkoutPage() {
       return {};
     },
+    async startFunding(input) {
+      return { orderId: `sim_fund_${input.fundId}`, ref: "simulated" };
+    },
+    async readAuthorization() {
+      return { authorized: false };
+    },
+    async captureToHold(c) {
+      return { ok: true, ref: `simtr_${c.key}` };
+    },
     async readPayment() {
       return { paid: false };
     },

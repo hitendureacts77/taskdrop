@@ -292,7 +292,7 @@ export function WithdrawScreen() {
           rupees={rupees}
           onChangeRupees={(r) => setRupees(r ?? 0)}
           align="left"
-          style={tx('800', 44, overdrawn ? t.colors.signal : t.colors.ink, {
+          style={tx('800', 44, overdrawn ? t.colors.signalDeep : t.colors.ink, {
             letterSpacing: -1.76,
             lineHeight: 46.2,
             marginTop: gap(4),

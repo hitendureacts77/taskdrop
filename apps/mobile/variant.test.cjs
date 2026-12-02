@@ -13,7 +13,7 @@ const PROD_OK = {
   APP_VARIANT: 'production',
   EXPO_PUBLIC_SUPABASE_URL: PROD_URL,
   EXPO_PUBLIC_SENTRY_ENVIRONMENT: 'production',
-  EXPO_PUBLIC_APP_URL: 'https://taskdrop-production.vercel.app',
+  EXPO_PUBLIC_APP_URL: 'https://taskdrop-production.hitendureacts.workers.dev',
   TASKDROP_PRODUCTION_EAS_PROJECT_ID: '11111111-2222-3333-4444-555555555555',
 };
 
@@ -100,6 +100,7 @@ test('the guard refuses staging settings in production and production settings i
   assert.equal(v.checkVariant({ ...PROD_OK, EXPO_PUBLIC_SENTRY_ENVIRONMENT: 'beta' }, { androidBuild: true }).length, 1);
   assert.equal(v.checkVariant({ ...PROD_OK, EXPO_PUBLIC_APP_ENV: 'staging' }, { androidBuild: true }).length, 1);
   assert.equal(v.checkVariant({ ...PROD_OK, EXPO_PUBLIC_APP_URL: 'https://taskdrop.in' }, { androidBuild: true }).length, 1);
+  assert.equal(v.checkVariant({ ...PROD_OK, EXPO_PUBLIC_APP_URL: 'https://taskdrop-staging.hitendureacts.workers.dev' }, { androidBuild: true }).length, 1);
   assert.equal(v.checkVariant({ ...PROD_OK, EXPO_PUBLIC_APP_URL: 'https://www.taskdrop.in/' }, { androidBuild: true }).length, 1);
   assert.equal(v.checkVariant({ APP_VARIANT: 'staging', EXPO_PUBLIC_SUPABASE_URL: PROD_URL }).length, 1);
   // the staging website's Vercel project labels its error reports "production" (a label only): not a mix-up
@@ -114,6 +115,29 @@ test('an unknown variant is refused', () => {
   const p = v.checkVariant({ APP_VARIANT: 'prod' });
   assert.equal(p.length, 1);
   assert.match(p[0], /APP_VARIANT/);
+});
+
+// The EAS fingerprint and update jobs set no EAS_BUILD_PLATFORM; the build job sets "android". If the config
+// differs between them, no update ever matches an APK and every push builds a new one.
+test('the Android app config is the same in the fingerprint, build and update jobs', () => {
+  const saved = { ...process.env };
+  try {
+    for (const k of Object.keys(process.env)) if (/^(APP_VARIANT|EXPO_PUBLIC_|TASKDROP_|ALLOW_ANY_OTP|TEST_PHONES|EAS_BUILD_PLATFORM|GOOGLE_SERVICES_JSON)/.test(k)) delete process.env[k];
+    process.env.GOOGLE_SERVICES_JSON = '/somewhere/google-services.json';
+    const fingerprintJob = appConfig({ config: { ...appJson } });
+    process.env.EAS_BUILD_PLATFORM = 'android';
+    const buildJob = appConfig({ config: { ...appJson } });
+    assert.deepEqual(fingerprintJob, buildJob);
+    assert.ok(buildJob.plugins.includes('@react-native-firebase/app'));
+    process.env.EAS_BUILD_PLATFORM = 'ios';
+    assert.ok(!appConfig({ config: { ...appJson } }).plugins.includes('@react-native-firebase/app'));
+    delete process.env.EAS_BUILD_PLATFORM;
+    delete process.env.GOOGLE_SERVICES_JSON;
+    assert.ok(!appConfig({ config: { ...appJson } }).plugins.includes('@react-native-firebase/app'));
+  } finally {
+    for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
+    Object.assign(process.env, saved);
+  }
 });
 
 test('app.config.js throws on a mixed build and returns the variant otherwise', () => {

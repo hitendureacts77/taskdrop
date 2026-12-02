@@ -22,11 +22,13 @@ export function apkDownloadUrl(base: string | null | undefined): string {
 export const GET_PATH = '/get';
 
 /** How long the top bar stays hidden after the visitor closes it. */
-export const BANNER_HIDE_DAYS = 14;
+export const BANNER_HIDE_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const KEY_BANNER_DISMISSED = 'taskdrop.getApp.bannerDismissedAt';
 const KEY_SHEET_SHOWN = 'taskdrop.getApp.sheetShown';
+const KEY_VISITS = 'taskdrop.getApp.visits';
+const KEY_VISIT_COUNTED = 'taskdrop.getApp.visitCounted';
 
 /** An Android phone (or tablet) browser. */
 export function isAndroidWeb(ua: string | null | undefined): boolean {
@@ -48,6 +50,24 @@ export function isGetPath(pathname: string | null | undefined): boolean {
   return pathname === GET_PATH || pathname === `${GET_PATH}/`;
 }
 
+/** Which top bar a browser gets: the Android phone bar, the desktop bar (with a QR code), or none. */
+export type BannerKind = 'android' | 'desktop';
+
+/**
+ * The "Get the Android app" top bar shows on every browser (Android phones and
+ * desktops alike) except iPhones and iPads (the app is Android-only for now)
+ * and the download page itself.
+ */
+export function bannerKind(
+  ua: string | null | undefined,
+  maxTouchPoints: number,
+  pathname: string | null | undefined,
+): BannerKind | null {
+  if (isGetPath(pathname)) return null;
+  if (isAppleMobile(ua, maxTouchPoints)) return null;
+  return isAndroidWeb(ua) ? 'android' : 'desktop';
+}
+
 /**
  * The top bar shows unless it was closed in the last 14 days. A time in the
  * future (a clock that moved, or a damaged value) never hides it.
@@ -56,6 +76,35 @@ export function shouldShowBanner(now: number, dismissedAt: number | null | undef
   if (dismissedAt == null || !Number.isFinite(dismissedAt)) return true;
   if (dismissedAt > now) return true;
   return now - dismissedAt >= BANNER_HIDE_DAYS * DAY_MS;
+}
+
+/** How far someone has to scroll on their first visit before the bar comes in. */
+export const BANNER_SCROLL_PX = 24;
+/** Under this width it is a phone (the same line as TABLET_MIN_WIDTH in widthClass.ts). */
+export const BANNER_PHONE_WIDTH = 600;
+
+/**
+ * On a phone-width screen the bar waits for the first scroll or the second visit (full app review J4): five strips
+ * stood above the post box. Wider screens show it at once.
+ */
+export function bannerWaits(width: number, visit: number): boolean {
+  return width < BANNER_PHONE_WIDTH && visit < 2;
+}
+
+/**
+ * Which visit this is, counted once per browser tab session. Blocked storage counts as a later visit, so the bar
+ * is never lost for good.
+ */
+export function countVisit(): number {
+  try {
+    const seen = Number(localStorage.getItem(KEY_VISITS)) || 0;
+    if (sessionStorage.getItem(KEY_VISIT_COUNTED) === '1') return Math.max(1, seen);
+    localStorage.setItem(KEY_VISITS, String(seen + 1));
+    sessionStorage.setItem(KEY_VISIT_COUNTED, '1');
+    return seen + 1;
+  } catch {
+    return 2;
+  }
 }
 
 /**

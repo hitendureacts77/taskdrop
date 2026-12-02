@@ -1,6 +1,6 @@
 // ListPage (docs/design/desktop-web/PLAN.md, package 5): off desktop it must hand
 // back what a list screen rendered before (toolbar inline, then the children; no
-// filter column, no frame); on desktop it draws the 1280 page, the 240 filter card
+// filter column, no frame); on desktop it draws the 1760 page, the 240 filter card
 // and the toolbar row. Same harness as FormPage.test.mjs: the file is compiled with
 // TypeScript, its app imports are swapped for stand-ins, and each piece is called
 // as a function so its element tree can be inspected without a renderer.
@@ -131,7 +131,7 @@ test('phone: ListPage with only children hands them back untouched', () => {
   assert.deepEqual(el.props.children, [null, null, grid]);
 });
 
-test('desktop: ListPage centres 1280, puts the 240 filter card left and the toolbar above the grid', () => {
+test('desktop: ListPage centres 1760, puts the 240 filter card left and the toolbar above the grid', () => {
   lp.layout = { desktop: true };
   const el = ListPage({
     children: grid,
@@ -144,7 +144,7 @@ test('desktop: ListPage centres 1280, puts the 240 filter card left and the tool
   const nodes = walk(el);
   const page = nodes.find((n) => n.props.nativeID === 'listPage');
   assert.equal(flat(page.props.style).maxWidth, LIST_MAX);
-  assert.equal(LIST_MAX, 1280);
+  assert.equal(LIST_MAX, 1760);
   assert.equal(flat(page.props.style).alignSelf, 'center');
   assert.equal(flat(page.props.style).flexDirection, 'row');
   const [filterCol, main] = page.props.children;
@@ -206,13 +206,13 @@ test('phone: SegmentedTabs is a scrolling row of Pills, the chosen one active', 
   assert.deepEqual(picked, ['open']);
 });
 
-test('desktop: SegmentedTabs is one segmented track with tab roles and count badges', () => {
+test('desktop: SegmentedTabs is a row of underline tabs with tab roles and count badges', () => {
   lp.layout = { desktop: true };
   const picked = [];
   const el = SegmentedTabs({ tabs: tabList, value: 'open', onChange: (k) => picked.push(k) });
   assert.equal(el.props.nativeID, 'segmentedTabs');
   assert.equal(el.props.accessibilityRole, 'tablist');
-  assert.equal(flat(el.props.style).backgroundColor, 'SURFACE2');
+  assert.equal(flat(el.props.style).backgroundColor, undefined);
   const nodes = walk(el);
   assert.equal(nodes.some((n) => n.type === PillStub), false);
   const buttons = nodes.filter((n) => n.type === 'Pressable');
@@ -224,8 +224,8 @@ test('desktop: SegmentedTabs is one segmented track with tab roles and count bad
       ['tab', 'Done', false],
     ],
   );
-  assert.equal(flat(buttons[0].props.style).backgroundColor, 'SURFACE');
-  assert.equal(flat(buttons[1].props.style).backgroundColor, 'transparent');
+  assert.equal(flat(buttons[0].props.style).borderBottomColor, 'ACCENTDEEP');
+  assert.equal(flat(buttons[1].props.style).borderBottomColor, 'transparent');
   const texts = nodes.filter((n) => n.type === 'Text').map((n) => n.props.children);
   assert.deepEqual(texts, ['Open', 3, 'Done']);
   buttons[1].props.onPress();

@@ -54,6 +54,7 @@ const PREVIEW_PILLARS = ['Services', 'Products', 'Local help'];
 // Chip order -> database enums.
 const PILLARS = ['services', 'procurement', 'local_intel'] as const;
 const FLAG_VALUES = ['none', 'urgent', 'unique'] as const;
+// 'urgent' is an ordinary task wanted soon; only the red Emergency sheet posts an emergency.
 const FLAGS = ['None', 'Urgent', 'Unique'];
 const DURATIONS = [
   { label: '1 day', days: 1 },
@@ -468,7 +469,7 @@ export function PostDetailsScreen() {
             <View style={{ flexDirection: 'row', gap: 9, marginTop: gap(11) }}>
               {FLAGS.map((f, i) => {
                 const on = flag === i;
-                const hue = i === 1 ? t.colors.signal : i === 2 ? t.colors.purple : t.colors.line;
+                const hue = i === 1 ? t.colors.signal : i === 2 ? t.colors.accentDeep : t.colors.line;
                 return (
                   <Pressable
                     key={f}
@@ -484,7 +485,7 @@ export function PostDetailsScreen() {
                     })}
                   >
                     <RNText
-                      style={tx('600', 12, on ? (i === 0 ? t.colors.ink : hue) : t.colors.muted)}
+                      style={tx('600', 12, on ? (i === 0 ? t.colors.ink : i === 1 ? t.colors.signalDeep : hue) : t.colors.muted)}
                     >
                       {f}
                     </RNText>

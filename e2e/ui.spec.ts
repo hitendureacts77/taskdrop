@@ -1,15 +1,35 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { ASHA, expectSignedIn } from "./helpers";
 
 // The screens, at desktop and phone sizes (see the two projects in playwright.config.ts).
+
+type Call = { op?: string; args?: { calls?: Call[] } };
+
+/** Answers one read with made-up data, whether it travels alone or in a batch (whose other reads still go to the server). */
+async function answerOp(page: Page, op: string, data: unknown) {
+  await page.route("**/functions/v1/api**", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const body = JSON.parse(route.request().postData() || "{}") as Call;
+    if (body.op === op) {
+      return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ ok: true, data }) });
+    }
+    const calls = body.op === "batch" ? (body.args?.calls ?? []) : [];
+    if (!calls.some((c) => c.op === op)) return route.fallback();
+    const response = await route.fetch();
+    const json = (await response.json()) as { data: unknown[] };
+    calls.forEach((c, i) => {
+      if (c.op === op) json.data[i] = { ok: true, data };
+    });
+    return route.fulfill({ response, json });
+  });
+}
 
 test.describe("signed out", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test("the front door asks for a mobile number and offers Google and username", async ({ page }) => {
     await page.goto("/");
-    // The front door opens with the story; "Create my account" leads to the number box.
-    await page.getByRole("button", { name: "Create my account" }).click();
+    // The front door is the number box itself: sign-in comes first, "How TaskDrop works" after it (task 1.19 row N).
     await expect(page.getByText("Text me a code")).toBeVisible();
     await expect(page.getByText("Google", { exact: true })).toBeVisible();
     await expect(page.getByText("Username", { exact: true })).toBeVisible();
@@ -18,7 +38,6 @@ test.describe("signed out", () => {
 
   test("a number that is too short does not get a code", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Create my account" }).click();
     await page.getByPlaceholder("98765 43210").fill("12345");
     await page.getByText("Text me a code").click();
     await expect(page.getByText("Enter the code we just texted")).toHaveCount(0);
@@ -58,20 +77,59 @@ test.describe("signed in as the seed poster", () => {
     expect(errors).toEqual([]);
   });
 
-  test("the wallet shows money in rupees", async ({ page, isMobile }) => {
+  test("the wallet shows money in rupees", async ({ page }) => {
+    // The seed account can use both sides; this checks the Hire wallet.
+    await page.addInitScript(() => localStorage.setItem("taskdrop.mode", "poster"));
     await page.goto("/");
     await expectSignedIn(page);
     await page.getByText("Wallet", { exact: true }).first().click();
     await expect(page.locator("body")).toContainText("₹", { timeout: 20_000 });
-    if (!isMobile) await expect(page.getByText("Withdraw").first()).toBeVisible();
+    // Plan B money flow (task 2.21): each task is paid for on its own and held by Razorpay; there is no balance to
+    // withdraw any more. The old Wallet look (28 Nov 2026, screens/MoneyScreen.tsx): what is held, then Transactions.
+    // The computer says it under the page title; the phone says it under the two buttons.
+    const phone = page.viewportSize()!.width < 600;
+    const heldLine = phone ? /held by Razorpay until you approve/ : /held by Razorpay until the work is approved/;
+    await expect(page.getByText(heldLine).first()).toBeVisible();
+    await expect(page.getByText("Held safely", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Transactions", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Withdraw", { exact: true })).toHaveCount(0);
+  });
+
+  test("large amounts stay whole, on one line, in the Hire wallet", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("taskdrop.mode", "poster"));
+    // The seed account's amounts are small, so the money record is answered here with large ones.
+    await answerOp(page, "getMoneyLedger", {
+      rows: [],
+      totals: { paid_minor: 1234567850, released_minor: 0, refunded_minor: 0 },
+      on_hold_for_me_minor: 0,
+      my_money_held_minor: 98765400,
+    });
+    await page.goto("/");
+    await expectSignedIn(page);
+    await page.getByText("Wallet", { exact: true }).first().click();
+    for (const amount of ["₹1,23,45,678.50", "₹9,87,654"]) {
+      const figure = page.getByText(amount, { exact: true }).first();
+      await expect(figure).toBeVisible({ timeout: 20_000 });
+      const box = await figure.evaluate((el) => ({
+        height: el.getBoundingClientRect().height,
+        size: parseFloat(getComputedStyle(el).fontSize),
+        hidden: el.scrollWidth - el.clientWidth,
+        right: el.getBoundingClientRect().right,
+      }));
+      expect(box.height, `${amount} is on one line`).toBeLessThan(box.size * 2);
+      expect(box.hidden, `${amount} is not cut off`).toBeLessThanOrEqual(0);
+      expect(box.right, `${amount} stays on the screen`).toBeLessThanOrEqual(page.viewportSize()!.width - 20);
+    }
   });
 
   test("a task can be opened from the feed", async ({ page }) => {
     await page.goto("/");
     await expectSignedIn(page);
-    await page.getByText("Explore", { exact: true }).first().click();
-    // Explore opens on the full-screen map; the list is one tap away (the "List" pill).
-    await page.getByRole("button", { name: "Show the list" }).click();
+    // The feed tab: "Explore" in Hire and on the desktop side menu, "Find work" on the phone's Earn tabs (task 1.19).
+    const feedTab = /^(Explore|Find work)$/;
+    await page.getByRole("tab", { name: feedTab }).or(page.getByRole("link", { name: feedTab })).filter({ visible: true }).first().click();
+    // The feed opens on the full-screen map; the list is one tap away (the "List" switch).
+    await page.getByRole("button", { name: "Show the list" }).filter({ visible: true }).first().click();
     await expect(page.locator("body")).toContainText("₹", { timeout: 20_000 });
   });
 });

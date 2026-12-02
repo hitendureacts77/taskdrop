@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { ASHA, expectSignedIn } from "./helpers";
+import { ASHA, expectSignedIn, openFeedTab } from "./helpers";
 
 // Plan D24 (owner video, 10 Nov): on a phone the Explore map fills the screen and a slim bar at the
 // bottom pulls up the list, by a tap, a drag or the mouse wheel. Runs at the size of the owner's
@@ -14,7 +14,7 @@ const shot = (page: Page, name: string) => (process.env.PEEK_SHOTS ? page.screen
 async function openMap(page: Page): Promise<boolean> {
   await page.goto("/");
   await expectSignedIn(page);
-  await page.getByText("Explore", { exact: true }).first().click();
+  await openFeedTab(page);
   // With no area yet the map asks for one instead; there is no bar then.
   await expect(seeAll(page).or(page.getByRole("button", { name: "Choose your area" })).first()).toBeVisible({ timeout: 15_000 });
   return seeAll(page).isVisible();
@@ -42,9 +42,9 @@ test.describe("the phone map's pull-up bar", () => {
     await seeAll(page).click();
     await expect(showMap(page)).toBeVisible();
     await expect(page.getByRole("button", { name: "Show the map" })).toBeVisible();
-    // Pulled up, the sheet takes most of the screen, so the list has room even on a short phone.
-    const top = (await showMap(page).boundingBox())!;
-    expect(top.y).toBeLessThan(608 / 2);
+    // Pulled up, the sheet takes most of the screen, so the list has room even on a short phone. It slides up,
+    // so the measure is taken until it has arrived.
+    await expect.poll(async () => (await showMap(page).boundingBox())!.y).toBeLessThan(608 / 2);
     await expect(page.getByText("Looking around…")).toHaveCount(0, { timeout: 15_000 });
     await shot(page, "2-up");
     await page.getByRole("button", { name: "Show the map" }).click();

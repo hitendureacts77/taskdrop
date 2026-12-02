@@ -7,6 +7,7 @@
  *   unset or anything but "production"  -> staging: dist/robots.txt blocks every crawler and
  *                                          dist/index.html gets <meta name="robots" content="noindex, nofollow">
  *   "production"                        -> nothing is added, and any noindex left in the build is taken out
+ *                                          (web-route-pages.mjs then writes production's robots.txt and sitemap.xml)
  *
  * Staging is the default on purpose: a build that forgets the flag stays hidden from search engines,
  * and a production build has to say so. The Vercel project that serves production sets
@@ -41,8 +42,13 @@ export const SUPPORT_URL = `${DEFAULT_ORIGIN}/?page=support`;
  * (plan task 5.10) and not staging's. Unset means taskdrop.in, which is staging's.
  */
 export function originOf(raw = process.env.EXPO_PUBLIC_APP_URL) {
+  return namedOrigin(raw) ?? DEFAULT_ORIGIN;
+}
+
+/** The address the build was told it is served from, or null: the production sitemap and canonical links never guess. */
+export function namedOrigin(raw = process.env.EXPO_PUBLIC_APP_URL) {
   const v = String(raw ?? '').trim().replace(/\/+$/, '');
-  return /^https:\/\/[^\s/]+$/.test(v) ? v : DEFAULT_ORIGIN;
+  return /^https:\/\/[^\s/"'<>]+$/.test(v) ? v : null;
 }
 
 /**
@@ -115,8 +121,22 @@ export function applyToHtml(html, production) {
   return clean.replace(/<\/head>/i, `${NOINDEX_META}</head>`);
 }
 
+/**
+ * EXPO_PUBLIC_E2E_FAKE_PINS=1 swaps the map's pins for 2,000 made-up ones (src/lib/fakePins.ts). It exists only for the
+ * map speed test (e2e/mapSpeed.spec.ts), so no build that people can open may carry it: a production build never,
+ * and a staging build only when E2E_FAKE_PINS_BUILD=1 says this is the speed-test build.
+ */
+export function assertNoFakePins(production, fakePins = process.env.EXPO_PUBLIC_E2E_FAKE_PINS, speedTest = process.env.E2E_FAKE_PINS_BUILD) {
+  if (String(fakePins ?? '').trim() === '') return;
+  if (production) throw new Error('EXPO_PUBLIC_E2E_FAKE_PINS is set in a production build: unset it (it is for the map speed test only)');
+  if (String(speedTest ?? '').trim() !== '1') {
+    throw new Error('EXPO_PUBLIC_E2E_FAKE_PINS is set but E2E_FAKE_PINS_BUILD=1 is not: only the map speed-test build may carry fake pins');
+  }
+}
+
 export function run(dist, env, email = process.env.EXPO_PUBLIC_LEGAL_EMAIL, origin = originOf(), fingerprintList = process.env.ANDROID_SHA256_CERT_FINGERPRINTS) {
   const production = isProductionBuild(env);
+  assertNoFakePins(production);
   const indexFile = join(dist, 'index.html');
   const robotsFile = join(dist, 'robots.txt');
   if (!existsSync(indexFile)) throw new Error(`${indexFile} not found; run expo export first`);

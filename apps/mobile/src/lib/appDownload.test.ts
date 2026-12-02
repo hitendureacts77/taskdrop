@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   apkDownloadUrl,
+  bannerKind,
+  bannerWaits,
   BANNER_HIDE_DAYS,
   GET_PATH,
   isAndroidWeb,
@@ -53,14 +55,14 @@ test('isGetPath matches /get and /get/ only', () => {
   assert.equal(isGetPath(null), false);
 });
 
-test('shouldShowBanner: hidden for 14 days after the close button', () => {
+test('shouldShowBanner: hidden for 7 days after the close button', () => {
   const now = 1_800_000_000_000;
-  assert.equal(BANNER_HIDE_DAYS, 14);
+  assert.equal(BANNER_HIDE_DAYS, 7);
   assert.equal(shouldShowBanner(now, null), true);
   assert.equal(shouldShowBanner(now, undefined), true);
   assert.equal(shouldShowBanner(now, now), false);
-  assert.equal(shouldShowBanner(now, now - 13 * DAY), false);
-  assert.equal(shouldShowBanner(now, now - 14 * DAY), true);
+  assert.equal(shouldShowBanner(now, now - 6 * DAY), false);
+  assert.equal(shouldShowBanner(now, now - 7 * DAY), true);
   assert.equal(shouldShowBanner(now, now - 30 * DAY), true);
   assert.equal(shouldShowBanner(now, now + DAY), true, 'a time in the future never hides it');
   assert.equal(shouldShowBanner(now, Number.NaN), true);
@@ -115,4 +117,22 @@ test('storage helpers never throw without a browser, and round-trip with one', (
   } finally {
     delete g.localStorage;
   }
+});
+
+test('the Get-the-app top bar: Android phones and desktops, never iPhone/iPad or /get', () => {
+  const WIN_CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+  assert.equal(bannerKind(ANDROID, 5, '/'), 'android');
+  assert.equal(bannerKind(WIN_CHROME, 0, '/'), 'desktop');
+  assert.equal(bannerKind(IPAD_DESKTOP, 0, '/'), 'desktop');
+  assert.equal(bannerKind(IPAD_DESKTOP, 5, '/'), null);
+  assert.equal(bannerKind(IPHONE, 5, '/'), null);
+  assert.equal(bannerKind(ANDROID, 5, GET_PATH), null);
+  assert.equal(bannerKind(WIN_CHROME, 0, GET_PATH + '/'), null);
+});
+
+test('J4: the bar waits only on a phone-width first visit', () => {
+  assert.equal(bannerWaits(375, 1), true);
+  assert.equal(bannerWaits(375, 2), false);
+  assert.equal(bannerWaits(600, 1), false);
+  assert.equal(bannerWaits(1440, 1), false);
 });

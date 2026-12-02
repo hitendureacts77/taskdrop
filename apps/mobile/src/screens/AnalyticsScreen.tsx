@@ -12,6 +12,8 @@ import { FadeIn, Pressy, tx } from '../components/primitives';
 import type { Theme } from '../theme';
 import { useLayout } from '../lib/layout';
 import { SegmentedTabs } from '../components/ListPage';
+import { useMoneyMode } from '../lib/useMoneyMode';
+import { earningsStatusLine } from '../lib/moneyText';
 
 /**
  * What the business is doing, for whoever runs it.
@@ -39,7 +41,7 @@ function Stat({
   t: Theme;
 }) {
   const ink =
-    tone === 'accent' ? t.colors.accentDeep : tone === 'gold' ? t.colors.gold : t.colors.ink;
+    tone === 'accent' ? t.colors.accentDeep : tone === 'gold' ? t.colors.goldInk : t.colors.ink;
   return (
     <View
       style={{
@@ -142,6 +144,7 @@ export function AnalyticsScreen() {
 
   const { mode } = useMode();
   const worker = mode === 'worker';
+  const oldWallet = useMoneyMode().mode?.flow === 'wallet';
   const [days, setDays] = useState(30);
   const [stats, setStats] = useState<PlatformStats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -211,19 +214,18 @@ export function AnalyticsScreen() {
               }}
             >
               <RNText style={tx('400', 11, t.colors.accentDeep, { letterSpacing: 1.4 })}>
-                {mine.role === 'worker' ? 'EARNED SO FAR' : 'SPENT SO FAR'}
+                {mine.role === 'worker' ? 'EARNED SO FAR' : 'HELD SAFELY RIGHT NOW'}
               </RNText>
               <RNText
                 style={tx('800', 32, t.colors.ink, { letterSpacing: -1, marginTop: 5 })}
               >
-                {formatINR(mine.role === 'worker' ? mine.earnedMinor : mine.spentMinor)}
+                {/* Owner, 2 Dec 2026: a poster never sees a running total of what they have paid. */}
+                {formatINR(mine.role === 'worker' ? mine.earnedMinor : mine.escrowHeldMinor)}
               </RNText>
               <RNText style={tx('400', 12, t.colors.accentDeep, { marginTop: 4, lineHeight: 18 })}>
                 {mine.role === 'worker'
-                  ? `${formatINR(mine.availableMinor)} ready to withdraw · ${formatINR(
-                      mine.clearingMinor,
-                    )} still on the way`
-                  : `${formatINR(mine.escrowHeldMinor)} held safely right now`}
+                  ? earningsStatusLine(oldWallet, mine.availableMinor, mine.clearingMinor, formatINR)
+                  : 'Razorpay holds it until you approve the work.'}
               </RNText>
             </View>
 
@@ -234,7 +236,8 @@ export function AnalyticsScreen() {
                     { label: 'Offers won', value: String(mine.quotesWon) },
                     { label: 'Jobs in hand', value: String(mine.jobsLive) },
                     { label: 'Jobs finished', value: String(mine.jobsDone) },
-                    { label: 'Withdrawn', value: formatINR(mine.withdrawnMinor) },
+                    // Under pay per task only someone who really withdrew from the old wallet still sees it.
+                    ...(oldWallet || mine.withdrawnMinor > 0 ? [{ label: 'Withdrawn', value: formatINR(mine.withdrawnMinor) }] : []),
                     {
                       label: 'Your rating',
                       value: mine.ratingCount > 0 ? `★ ${Number(mine.rating).toFixed(1)}` : '—',

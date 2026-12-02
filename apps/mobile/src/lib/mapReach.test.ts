@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clampReach, parseReachKm, parseSavedReach, peopleReach, postedToday, reachChoices, reachWords, withinReach, zoomToFit } from './mapReach.ts';
+import { clampReach, parseReachKm, parseSavedReach, postedToday, reachChoices, reachWords, withinReach, zoomToFit } from './mapReach.ts';
 
 test('a wider reach never zooms in further', () => {
   const z5 = zoomToFit(5, 17.4, 700);
@@ -33,7 +33,7 @@ test('withinReach keeps only pinned items inside the radius', () => {
 
 test('reach words say the radius and under 1 km', () => {
   const w = reachWords({ radius: 5, best: { id: 'a', rupees: 1200, km: 3.2 }, nearest: { id: 'b', rupees: 800, km: 0.4 } });
-  assert.equal(w.bestLabel, 'Best offer within 5 km');
+  assert.equal(w.bestLabel, 'Top pay within 5 km');
   assert.match(w.pitch, /under 1 km/);
   assert.match(w.pitch, /within 5 km is ₹1,200/);
   const same = reachWords({ radius: 10, best: { id: 'a', rupees: 1200, km: 0.4 }, nearest: { id: 'a', rupees: 1200, km: 0.4 } });
@@ -74,11 +74,6 @@ test('reachChoices lists the presets, the saved and the used distance once, in o
   assert.deepEqual(reachChoices(10, 45).map((c) => `${c.km}${c.on ? '*' : ''}`), ['5', '10*', '25', '45']);
   assert.deepEqual(reachChoices(7, 45).map((c) => c.km), [5, 7, 10, 25, 45]);
   assert.equal(reachChoices(25, 10).filter((c) => c.km === 10).length, 1);
-});
-
-test('the people layer is capped at the server limit', () => {
-  assert.equal(peopleReach(25), 25);
-  assert.equal(peopleReach(80), 50);
 });
 
 test('postedToday counts the same calendar day', () => {

@@ -1,14 +1,7 @@
-// Layered on top of app.json. The only thing added here is the Google Maps key
-// for installed Android builds, read from the environment so it never has to
-// be committed. Expo Go is a separate app and ignores this (the map picker
-// shows tiles there instead).
+// Layered on top of app.json. The phone map is MapLibre (plan 1.20, D33), which
+// needs no map key, so nothing about maps is handled here.
 //
-// The key has to go through react-native-maps' own config plugin. That plugin
-// runs on every build, and when it is not handed a key it *removes* the
-// manifest entry -- so setting `android.config.googleMaps.apiKey` alone left
-// installed builds with a blank map.
-//
-// It also adds the Sentry plugin, which uploads source maps and debug symbols
+// This file adds the Sentry plugin, which uploads source maps and debug symbols
 // during native builds so crash stacks are readable. It needs SENTRY_AUTH_TOKEN
 // in the build environment (apps/mobile/.env.local on this machine, an EAS
 // secret for EAS builds); without one the upload is skipped and the build
@@ -25,28 +18,48 @@ const SENTRY = {
   project: 'taskdrop',
 };
 
+// Android home-screen widgets (react-native-android-widget; src/widgets/nativeWidgets.android.ts draws them).
+// Small is 2x2 cells, medium 4x2; there is no large size. updatePeriodMillis is the platform's 30-minute minimum.
+const FONT_DIR = '../../node_modules/@expo-google-fonts/plus-jakarta-sans';
+const widget = (name, label, description, cells, preview) => ({
+  name,
+  label,
+  description,
+  minWidth: cells === 2 ? '110dp' : '250dp',
+  minHeight: '110dp',
+  targetCellWidth: cells,
+  targetCellHeight: 2,
+  maxResizeWidth: cells === 2 ? '250dp' : '420dp',
+  maxResizeHeight: '200dp',
+  resizeMode: 'horizontal|vertical',
+  previewImage: `./assets/widgets/${preview}.png`,
+  updatePeriodMillis: 1800000,
+});
+const HOME_WIDGETS = {
+  fonts: [
+    `${FONT_DIR}/500Medium/PlusJakartaSans_500Medium.ttf`,
+    `${FONT_DIR}/600SemiBold/PlusJakartaSans_600SemiBold.ttf`,
+    `${FONT_DIR}/700Bold/PlusJakartaSans_700Bold.ttf`,
+  ],
+  widgets: [
+    widget('EarnSmall', 'TaskDrop · Earn near you', 'Money in open tasks near you', 2, 'earn-small'),
+    widget('EarnMedium', 'TaskDrop · Earn near you', 'Money near you and the top three tasks', 4, 'earn-medium'),
+    widget('HireSmall', 'TaskDrop · Offers', 'Offers on your task and the best price', 2, 'hire-small'),
+    widget('HireMedium', 'TaskDrop · Offers', 'Offers on your task, best first', 4, 'hire-medium'),
+  ],
+};
+
 module.exports = ({ config }) => {
   const androidBuild = process.env.EAS_BUILD_PLATFORM === 'android' || process.argv.some((a) => /android/i.test(a));
   const problems = checkVariant(process.env, { androidBuild });
   if (problems.length) {
     throw new Error(['Build stopped: this build mixes staging and production.', ...problems.map((p) => ` - ${p}`)].join('\n'));
   }
-  // Deliberately not EXPO_PUBLIC_: that prefix inlines the value into the JS
-  // bundle. This one is only read here, at build time, for the Android manifest
-  // (an EAS secret for EAS builds, apps/mobile/.env on this machine).
-  //
-  // Plugin options are copied into the public app config (Constants.expoConfig),
-  // which the web bundle includes, so the key is only handed over when this is a
-  // native Android build: an EAS Android build, or a local command naming android
-  // (`expo run:android`, `expo prebuild --platform android`). A web export never
-  // gets it, even if the variable happens to be set in that environment.
-  const mapsKey = androidBuild ? process.env.EXPO_GOOGLE_MAPS_API_KEY : undefined;
   const plugins = (config.plugins ?? []).filter((p) => {
     const name = Array.isArray(p) ? p[0] : p;
-    return name !== '@sentry/react-native/expo' && !(mapsKey && name === 'react-native-maps');
+    return name !== '@sentry/react-native/expo';
   });
   plugins.push(['@sentry/react-native/expo', { ...SENTRY, project: sentryProject(process.env) }]);
-  if (mapsKey) plugins.push(['react-native-maps', { androidGoogleMapsApiKey: mapsKey }]);
   // Push on Android needs the Firebase app's google-services.json. It is kept out
   // of git: on EAS it is a file environment variable (GOOGLE_SERVICES_JSON, whose
   // value is the path to the file); on this machine point it at a local file.
@@ -54,10 +67,17 @@ module.exports = ({ config }) => {
   const googleServicesFile = process.env.GOOGLE_SERVICES_JSON;
   const android = googleServicesFile ? { ...config.android, googleServicesFile } : config.android;
   // App Check on Android (Play Integrity) goes through React Native Firebase.
-  // Its app plugin throws when there is no google-services.json, so it is only
-  // added to an Android build that has the file; any other build (web export,
-  // Expo Go, no secret) skips it and sends no App Check header (docs/APP_CHECK.md).
+  // Its app plugin needs google-services.json, so it is only added when the file
+  // variable is set; without it (web export on Vercel, no secret) the build sends
+  // no App Check header (docs/APP_CHECK.md). The plugin's iOS steps need a plist
+  // we do not have, so an iOS build leaves it out.
+  // Decide this from variables every EAS job shares, never from `androidBuild`:
+  // the fingerprint job sets no EAS_BUILD_PLATFORM, so the plugin was missing
+  // there, its hash never matched an APK, and every push built a new APK instead
+  // of publishing an update.
   // Its app-check plugin only edits the iOS AppDelegate, so it is left out until iOS.
-  if (androidBuild && googleServicesFile) plugins.push('@react-native-firebase/app');
+  if (googleServicesFile && process.env.EAS_BUILD_PLATFORM !== 'ios') plugins.push('@react-native-firebase/app');
+  // Android home-screen widgets (src/widgets, docs/design/home-widgets). The plugin only edits the Android project.
+  plugins.push(['react-native-android-widget', HOME_WIDGETS]);
   return applyVariant({ ...config, android, plugins }, process.env);
 };

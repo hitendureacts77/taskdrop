@@ -14,10 +14,15 @@ import {
   parseSavedFilters,
   priceLabel,
   PRICE_PRESETS,
+  taskKm,
 } from './mapFilters.ts';
 
 const KONDAPUR = { lat: 17.4699, lng: 78.3578 };
 const NOW = Date.parse('2026-11-11T08:00:00Z');
+const BY_PAY = { ...DEFAULT_FILTERS, sort: 'pay' as const };
+test('the list starts newest first, so a job posted an hour ago is not buried', () => {
+  assert.equal(DEFAULT_FILTERS.sort, 'new');
+});
 type Extra = { assignment_mode?: string | null; due_at?: string | null; flag?: string | null };
 const job = (id: string, lat: number | null, lng: number | null, rupees: number, created = '2026-11-09T08:00:00Z', extra: Extra = {}) => ({
   id,
@@ -38,19 +43,19 @@ const remote = [home1, home2];
 const ids = (rows: { id: string }[]) => rows.map((j) => j.id);
 
 test('the distance is measured from the chosen place, and remote jobs ride along', () => {
-  assert.deepEqual(ids(filterJobs(pinned, remote, KONDAPUR, { ...DEFAULT_FILTERS, km: 10 }, NOW)), ['mid', 'home1', 'near', 'home2']);
+  assert.deepEqual(ids(filterJobs(pinned, remote, KONDAPUR, { ...BY_PAY, km: 10 }, NOW)), ['mid', 'home1', 'near', 'home2']);
   assert.ok(ids(filterJobs(pinned, remote, KONDAPUR, { ...DEFAULT_FILTERS, km: 50 }, NOW)).includes('far'));
 });
 
 test('Nearby drops the remote jobs; Remote drops every pinned one', () => {
-  assert.deepEqual(ids(filterJobs(pinned, remote, KONDAPUR, { ...DEFAULT_FILTERS, work: 'local' }, NOW)), ['mid', 'near']);
-  assert.deepEqual(ids(filterJobs(pinned, remote, KONDAPUR, { ...DEFAULT_FILTERS, work: 'remote' }, NOW)), ['home1', 'home2']);
+  assert.deepEqual(ids(filterJobs(pinned, remote, KONDAPUR, { ...BY_PAY, work: 'local' }, NOW)), ['mid', 'near']);
+  assert.deepEqual(ids(filterJobs(pinned, remote, KONDAPUR, { ...BY_PAY, work: 'remote' }, NOW)), ['home1', 'home2']);
 });
 
 test('the price range is inclusive at both ends, and 0 leaves an end open', () => {
-  assert.deepEqual(ids(filterJobs(pinned, remote, KONDAPUR, { ...DEFAULT_FILTERS, minPay: 1000 }, NOW)), ['mid']);
-  assert.deepEqual(ids(filterJobs(pinned, remote, KONDAPUR, { ...DEFAULT_FILTERS, maxPay: 500 }, NOW)), ['near', 'home2']);
-  assert.deepEqual(ids(filterJobs(pinned, remote, KONDAPUR, { ...DEFAULT_FILTERS, minPay: 300, maxPay: 800 }, NOW)), ['home1', 'near', 'home2']);
+  assert.deepEqual(ids(filterJobs(pinned, remote, KONDAPUR, { ...BY_PAY, minPay: 1000 }, NOW)), ['mid']);
+  assert.deepEqual(ids(filterJobs(pinned, remote, KONDAPUR, { ...BY_PAY, maxPay: 500 }, NOW)), ['near', 'home2']);
+  assert.deepEqual(ids(filterJobs(pinned, remote, KONDAPUR, { ...BY_PAY, minPay: 300, maxPay: 800 }, NOW)), ['home1', 'near', 'home2']);
 });
 
 test('the three orders', () => {
@@ -71,9 +76,9 @@ test('Due in 24 hours keeps urgent jobs and ones due by tomorrow', () => {
 });
 
 test('with no place the map shows only remote jobs, but the list still shows every job', () => {
-  assert.deepEqual(ids(filterJobs(pinned, remote, null, DEFAULT_FILTERS, NOW)), ['home1', 'home2']);
-  assert.equal(filterList([...pinned, ...remote], null, DEFAULT_FILTERS, NOW).length, 5);
-  assert.deepEqual(ids(filterList([...pinned, ...remote], null, { ...DEFAULT_FILTERS, work: 'local' }, NOW)), ['far', 'mid', 'near']);
+  assert.deepEqual(ids(filterJobs(pinned, remote, null, BY_PAY, NOW)), ['home1', 'home2']);
+  assert.equal(filterList([...pinned, ...remote], null, BY_PAY, NOW).length, 5);
+  assert.deepEqual(ids(filterList([...pinned, ...remote], null, { ...BY_PAY, work: 'local' }, NOW)), ['far', 'mid', 'near']);
 });
 
 test('with a place the list shows the same jobs as the map', () => {
@@ -141,4 +146,28 @@ test('map pill names both counts when the map shows more than the reach (W2-17)'
   assert.equal(mapPillText(1, 1, 10, w), '1 job on the map');
   assert.equal(mapPillText(62, 62, 10, w), '62 jobs on the map');
   assert.equal(mapPillText(110, 62, 10, w), '110 jobs on the map · 62 within 10 km');
+});
+
+test('a job whose date has passed stays listed in the usual order, and is not "due soon" (plan 1.19 J)', () => {
+  const late = job('late', 17.45, 78.36, 5000, '2026-11-10T08:00:00Z', { due_at: '2026-11-10T20:00:00Z' });
+  // Highest pay: first by pay, as any open job would be.
+  assert.equal(ids(filterJobs([late, ...pinned], remote, KONDAPUR, { ...DEFAULT_FILTERS, km: 10 }, NOW))[0], 'late');
+  assert.equal(ids(filterList([late], null, DEFAULT_FILTERS, NOW))[0], 'late');
+  assert.equal(matchesJob(late, { ...DEFAULT_FILTERS, dueSoon: true }, NOW), false);
+});
+
+test('taskKm gives the distance for a pinned task and nothing for a remote one or with no place', () => {
+  const km = taskKm(KONDAPUR, { loc_lat: 17.4486, loc_lng: 78.3908 });
+  assert.ok(km !== undefined && km > 3 && km < 5, String(km));
+  assert.equal(taskKm(KONDAPUR, { loc_lat: null, loc_lng: null }), undefined);
+  assert.equal(taskKm(null, { loc_lat: 17.4, loc_lng: 78.3 }), undefined);
+});
+
+test('a typed custom max is inclusive: a ₹1,000 job stays under a ₹1,000 ceiling', () => {
+  const rows = [job('a', KONDAPUR.lat, KONDAPUR.lng, 999), job('b', KONDAPUR.lat, KONDAPUR.lng, 1000), job('c', KONDAPUR.lat, KONDAPUR.lng, 1001)];
+  const ids = (f: Partial<typeof DEFAULT_FILTERS>) => filterList(rows, KONDAPUR, { ...DEFAULT_FILTERS, ...f }, NOW).map((j) => j.id).sort();
+  assert.deepEqual(ids({ maxPay: 1000 }), ['a', 'b']);
+  assert.deepEqual(ids({ minPay: 100, maxPay: 1000 }), ['a', 'b']);
+  // The real one-tap range still leaves the edge to the next range.
+  assert.deepEqual(ids({ minPay: 300, maxPay: 1000 }), ['a']);
 });

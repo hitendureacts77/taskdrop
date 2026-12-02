@@ -5,8 +5,7 @@ import { Icon, type IconName } from '../components/Icon';
 import { EmptyState, LoadFailed, Shimmer, TopBar, UnderlineTabs, timeAgo } from '../components/kit';
 import { FadeIn, tx } from '../components/primitives';
 import { useTheme } from '../providers/ThemeProvider';
-import { useLayout } from '../lib/layout';
-import { SegmentedTabs } from '../components/ListPage';
+import { FEED_MAX, useLayout } from '../lib/layout';
 import { CONTENT_INSET } from '../navigation/DesktopPage';
 import { useNav } from '../providers/NavProvider';
 import { useAuth } from '../providers/AuthProvider';
@@ -19,9 +18,7 @@ import {
   type Notification,
   type NotificationSide,
 } from '../data/extras';
-import { attachPosters, getTask, listMyAssignments } from '../data/api';
-import { openPostedTask, openRow, workerAssignmentRow } from '../lib/taskRows';
-import { taskToFeedRow } from '../lib/openTask';
+import { openNotification } from '../lib/openNotification';
 import { useApp } from '../providers/AppStateProvider';
 import { GuestScreen } from '../components/GuestBits';
 import { mergeById } from '../lib/mergeById';
@@ -59,9 +56,10 @@ const ICON: Record<string, IconName> = {
  */
 export function NotificationsScreen() {
   const t = useTheme();
-  // Desktop: one card (880 wide, centred) with a divider between rows, the tabs as a segmented control above it,
-  // and the title, subtitle and "Mark all read" in the page header. Everywhere else the screen is drawn as before.
-  const { desktop } = useLayout();
+  // Desktop: one card (the shared list width, FEED_MAX, like the other list pages) with a divider between rows, the
+  // tabs as a segmented control above it, and the title, subtitle and "Mark all read" in the page header.
+  // Everywhere else the screen is drawn as before.
+  const { desktop, scale } = useLayout();
   const { back, go } = useNav();
   const { userId, guest } = useAuth();
   const { mode, setMode } = useMode();
@@ -136,27 +134,11 @@ export function NotificationsScreen() {
       void markNotificationsRead([n.id]).catch(() => {});
       setRows((cur) => (cur ?? []).map((r) => (r.id === n.id ? { ...r, read_at: new Date().toISOString() } : r)));
     }
-    if (n.ticket_id) return go('ticket', { ticketId: n.ticket_id });
-    if (n.kind === 'referral') return go('wallet');
-    if (n.kind === 'feedback') return go('ideas');
-    if (!n.task_id || !userId) return;
-    if (n.kind === 'message') return go('chat', { taskId: n.task_id });
-    setOpening(n.id);
+    // Quick routes need no spinner; the rest read the task first.
+    const quick = n.ticket_id || n.kind === 'referral' || n.kind === 'feedback' || n.kind === 'message';
+    if (!quick) setOpening(n.id);
     try {
-      const task = await getTask(n.task_id).catch(() => null);
-      if (!task) return flash('That task is no longer available');
-      // Your own request: its page, with quotes, progress and the worker.
-      if (task.poster_id === userId) {
-        setMode('poster');
-        return openPostedTask(task, go);
-      }
-      // Work you're doing: straight to where it stands (start, in progress,
-      // waiting on approval...). Otherwise the post itself.
-      setMode('worker');
-      const mine = (await listMyAssignments(userId).catch(() => [])).find((a) => a.task_id === task.id);
-      if (mine) return openRow(workerAssignmentRow(mine), { go, flash, setOpenTask, startedOf });
-      const [withPoster] = await attachPosters([task]);
-      go('taskDetail', { row: taskToFeedRow(withPoster!) });
+      await openNotification(n, { userId, go, flash, setMode, setOpenTask, startedOf });
     } finally {
       setOpening(null);
     }
@@ -217,24 +199,73 @@ export function NotificationsScreen() {
     ) : null;
 
   if (desktop) {
+    // Desktop: "Mark all read" is a 32 px outlined rectangle; the tabs are underline tabs; the list is one card of
+    // single-line 52 px rows (icon, bold title, grey sentence cut with "...", time column, dot).
+    const u = (n: number) => n / scale;
+    const desktopMarkAll =
+      unread.length > 0 ? (
+        <Pressable
+          onPress={() => void markAll()}
+          accessibilityRole="button"
+          style={{
+            height: u(32),
+            paddingHorizontal: u(14),
+            borderRadius: 10,
+            borderWidth: 1,
+            borderColor: t.colors.accentBorder,
+            backgroundColor: t.colors.surface,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <RNText style={tx('700', 13, t.colors.accentDeep)}>Mark all read</RNText>
+        </Pressable>
+      ) : undefined;
+    const deskTabs: { key: number; label: string; count?: number }[] = [
+      { key: 0, label: 'Unread', count: unread.length },
+      { key: 1, label: 'All' },
+    ];
     return (
       <Screen padded={false}>
-        <TopBar title="Notifications" subtitle={sideNote} onBack={back} right={markAllButton} />
+        <TopBar title="Notifications" subtitle={sideNote} onBack={back} right={desktopMarkAll} />
         <ScrollView
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingTop: 8, paddingBottom: 28, paddingHorizontal: CONTENT_INSET }}
           refreshControl={refreshControl}
         >
-          <View style={{ width: '100%', maxWidth: 880, alignSelf: 'center' }}>
-            <View style={{ marginBottom: 16 }}>
-              <SegmentedTabs
-                tabs={[
-                  { key: 'unread', label: 'Unread', count: unread.length },
-                  { key: 'all', label: 'All' },
-                ]}
-                value={tab === 0 ? 'unread' : 'all'}
-                onChange={(k) => setTab(k === 'unread' ? 0 : 1)}
-              />
+          <View style={{ width: '100%', maxWidth: FEED_MAX, alignSelf: 'center' }}>
+            <View
+              accessibilityRole="tablist"
+              style={{ flexDirection: 'row', gap: u(28), borderBottomWidth: 1, borderBottomColor: t.colors.line, marginBottom: 16 }}
+            >
+              {deskTabs.map((d) => {
+                const on = tab === d.key;
+                return (
+                  <Pressable
+                    key={d.key}
+                    onPress={() => setTab(d.key)}
+                    accessibilityRole="tab"
+                    accessibilityLabel={d.count ? `${d.label} ${d.count}` : d.label}
+                    accessibilityState={{ selected: on }}
+                    style={{
+                      height: u(44),
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 8,
+                      borderBottomWidth: 2,
+                      borderBottomColor: on ? t.colors.accentDeep : 'transparent',
+                      marginBottom: -1,
+                    }}
+                  >
+                    <RNText style={tx(on ? '800' : '600', 14, on ? t.colors.ink : t.colors.muted)}>{d.label}</RNText>
+                    {d.count ? (
+                      <View style={{ paddingHorizontal: 7, height: 18, borderRadius: 9, backgroundColor: t.colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                        <RNText style={tx('700', 11, t.colors.muted)}>{d.count}</RNText>
+                      </View>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
             </View>
             {stateBlock ?? (
               <View
@@ -253,16 +284,36 @@ export function NotificationsScreen() {
                       accessibilityRole="button"
                       style={({ pressed }) => ({
                         flexDirection: 'row',
+                        alignItems: 'center',
                         gap: 12,
-                        paddingVertical: 14,
+                        height: u(52),
                         paddingHorizontal: 16,
                         borderTopWidth: i === 0 ? 0 : 1,
                         borderTopColor: t.colors.line,
-                        backgroundColor: n.read_at ? t.colors.surface : t.colors.accentSoft,
+                        // A very light tint: the soft accent at about 55% over the card (tokens are 6-digit hex).
+                        backgroundColor: n.read_at ? t.colors.surface : `${t.colors.accentSoft}8C`,
                         opacity: pressed || opening === n.id ? 0.6 : 1,
                       })}
                     >
-                      {rowInner(n)}
+                      <View style={{ width: 34, height: 34, borderRadius: 999, backgroundColor: t.colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                        <Icon name={ICON[n.kind] ?? 'bell'} size={16} color={t.colors.accentDeep} strokeWidth={2} />
+                      </View>
+                      <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                        <RNText style={tx(n.read_at ? '600' : '800', 14, t.colors.ink, { flexShrink: 0, maxWidth: '45%' })} numberOfLines={1}>
+                          {n.title}
+                        </RNText>
+                        {n.body ? (
+                          <RNText style={tx('400', 13, t.colors.muted, { flex: 1, minWidth: 0 })} numberOfLines={1}>
+                            {n.body}
+                          </RNText>
+                        ) : (
+                          <View style={{ flex: 1 }} />
+                        )}
+                      </View>
+                      <RNText style={tx('400', 12, t.colors.muted, { width: u(110), textAlign: 'right' })} numberOfLines={1}>
+                        {timeAgo(n.created_at)}
+                      </RNText>
+                      <View style={{ width: 8, height: 8, marginLeft: u(18) - 12, borderRadius: 999, backgroundColor: n.read_at ? 'transparent' : t.colors.accent }} />
                     </Pressable>
                   </FadeIn>
                 ))}

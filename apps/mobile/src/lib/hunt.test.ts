@@ -94,6 +94,6 @@ test('a pin opens in maps', () => {
 test('find wording suggests a Hunt, with the reason, and switches nothing on', () => {
   const s = suggestOptions({ text: 'Find Lantus insulin pens in stock near Kondapur', whenNow: true, remote: false });
   assert.deepEqual(s.map((x) => x.key), ['hunt']);
-  assert.match(s[0]!.reason, /Find/);
+  assert.ok(!/Find/.test(s[0]!.reason));
   assert.deepEqual(suggestOptions({ text: 'Fix a leaking tap', whenNow: false, remote: false }), []);
 });

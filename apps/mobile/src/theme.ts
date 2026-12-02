@@ -40,6 +40,12 @@ export type Palette = {
   aiSoft: string;
   aiInk: string;
   blue: string;
+  /** Blue text on purpleSoft in the blue Badge tone: deeper than blue in light, same as blue in dark. */
+  blueDeep: string;
+  /** Text and icons on coral (signalDeep) fills. */
+  onSignal: string;
+  /** Text and icons on gold fills. */
+  onGold: string;
   onAccent: string;
   /** Background for big cards with white text (balances, summaries): dark enough in both themes. */
   hero: string;
@@ -50,8 +56,20 @@ export type Palette = {
   /** Filled buttons: deep jade in light (6.1:1 with white), jade in dark (with ink text). */
   btn: string;
   onBtn: string;
+  /** The "Continue with WhatsApp" button (plan S.6): WhatsApp green with dark text, 4.5:1 or more in both themes. */
+  waBtn: string;
+  onWaBtn: string;
   /** Presence: "Active now". */
   online: string;
+  /**
+   * Emergency tasks (the Emergency button, flag 'emergency'): the one place red is used. Fill behind white text; the deep
+   * shade for red text and icons on surface and nowSoft; the soft tint; light text on the red fill.
+   */
+  nowFill: string;
+  nowDeep: string;
+  nowSoft: string;
+  onNowSoft: string;
+  onNow: string;
   /** Soft drop shadow colour for cards in light; dark uses borders only. */
   shadow: string;
 };
@@ -84,6 +102,9 @@ export const light: Palette = {
   aiSoft: '#F0EFFC',
   aiInk: '#5148C2',
   blue: '#4A90D9',
+  blueDeep: '#2A6CB8',
+  onSignal: '#FFFFFF',
+  onGold: '#FFFFFF',
   onAccent: '#FFFFFF',
   hero: '#0A6F58',
   heroFrom: '#0D8A6F',
@@ -91,7 +112,14 @@ export const light: Palette = {
   heroTo: '#064A3B',
   btn: '#0A6F58',
   onBtn: '#FFFFFF',
+  waBtn: '#25D366',
+  onWaBtn: '#0B3D22',
   online: '#12804A',
+  nowFill: '#C62828',
+  nowDeep: '#A61B1B',
+  nowSoft: '#FDECEC',
+  onNowSoft: '#FFE4E4',
+  onNow: '#FFFFFF',
   shadow: '#121417',
 };
 
@@ -122,6 +150,9 @@ export const dark: Palette = {
   aiSoft: '#1E1C33',
   aiInk: '#A9A3F2',
   blue: '#5AA0E6',
+  blueDeep: '#5AA0E6',
+  onSignal: '#1A0C06',
+  onGold: '#1A0C06',
   onAccent: '#04140D',
   hero: '#0B5E4B',
   heroFrom: '#0E8F72',
@@ -129,7 +160,14 @@ export const dark: Palette = {
   heroTo: '#06372C',
   btn: '#2FBF96',
   onBtn: '#04140D',
+  waBtn: '#2BD46E',
+  onWaBtn: '#052E16',
   online: '#4ADE9A',
+  nowFill: '#C62828',
+  nowDeep: '#FF9A9A',
+  nowSoft: '#2C1416',
+  onNowSoft: '#FFE4E4',
+  onNow: '#FFFFFF',
   shadow: '#000000',
 };
 
@@ -144,6 +182,8 @@ export const onHero = {
   chipHover: 'rgba(0,0,0,0.24)',
   /** Letters on the white circles of the hero art: the deep Earn blue, the same in both themes. */
   letter: light.purpleDeep,
+  /** Presence ("Active now") on a hero band: the band is deep in both themes, so the light green reads on both. */
+  online: dark.online,
 } as const;
 
 /** Plus Jakarta Sans families (from @expo-google-fonts/plus-jakarta-sans).
@@ -156,7 +196,16 @@ export const fonts = {
   extrabold: 'PlusJakartaSans_800ExtraBold',
 } as const;
 
+/**
+ * The family to put on a text style. On the website the system face is named behind it: the page draws before
+ * the font file arrives, and without a second name the browser would use its serif default meanwhile.
+ */
 export function fontFamilyFor(weight?: string): string {
+  const family = faceFor(weight);
+  return process.env.EXPO_OS === 'web' ? `${family}, system-ui, sans-serif` : family;
+}
+
+function faceFor(weight?: string): string {
   switch (weight) {
     case '900':
     case '800':
@@ -204,6 +253,12 @@ export const motion = {
   stagger: 60,
   staggerMax: 6,
   celebrate: 1200,
+  /** Task 1.19 I, "Alive, gently": a soft ring round a live dot, once every this many ms. */
+  liveRing: 2200,
+  /** The Just posted ticker's speed, in px a second (still under Reduce Motion). */
+  tickerPxPerSec: 40,
+  /** A "1 new" badge pops once (scale 0.7 to 1) in this many ms when it appears. */
+  pop: 500,
   /** Spring for chips, toggles and selected cards (≈ cubic-bezier(.34,1.56,.64,1)). */
   spring: { friction: 6, tension: 160 },
 } as const;

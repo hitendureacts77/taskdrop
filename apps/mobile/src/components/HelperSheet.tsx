@@ -7,9 +7,11 @@ import { workerServices, type NearbyWorker } from '../data/extras';
 import type { Task } from '../data/api';
 import { taskToFeedRow } from '../lib/openTask';
 import { useReducedMotion } from '../lib/motion';
-import { FaceDisc } from './MapMarkers';
+import { FaceDisc, hireColours } from './MapMarkers';
 import { areaName, farText, firstName, initialsOf, mainSkill, ratingOf } from './mapPins';
-import { categoryIcon } from './WorkCard';
+import { workIcon } from './WorkCard';
+import { ASK_FOR_PRICE, servicePriceMinor, shortService } from '../lib/serviceWords';
+import { sendTaskParams } from '../lib/serviceFacts';
 import { PresenceLabel } from './PresenceDot';
 import { Icon } from './Icon';
 import { Shimmer, rupees } from './kit';
@@ -32,6 +34,8 @@ function doneIn(minutes: number | null | undefined): string | null {
  */
 export function HelperSheet({ worker: w, onClose }: { worker: NearbyWorker; onClose?: () => void }) {
   const t = useTheme();
+  // A helper is the Hire side: always jade, even over an Earn-mode theme (owner rule).
+  const hire = hireColours(t.isDark);
   const { go } = useNav();
   const { mode } = useMode();
   const reduced = useReducedMotion();
@@ -97,8 +101,8 @@ export function HelperSheet({ worker: w, onClose }: { worker: NearbyWorker; onCl
       {(w.skills ?? []).length > 0 ? (
         <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
           {(w.skills ?? []).slice(0, 4).map((s) => (
-            <View key={s} style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: t.colors.purpleSoft }}>
-              <RNText style={tx('700', 11.5, t.colors.purpleDeep)}>{mainSkill([s])}</RNText>
+            <View key={s} style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: hire.soft }}>
+              <RNText style={tx('700', 11.5, hire.deep)}>{mainSkill([s])}</RNText>
             </View>
           ))}
         </View>
@@ -131,28 +135,35 @@ export function HelperSheet({ worker: w, onClose }: { worker: NearbyWorker; onCl
             {services.map((s, i) => {
               const main = s.id === w.top_service?.id;
               const time = doneIn(s.time_limit_minutes);
+              // A price is optional: none means the poster asks for one (their task, then the helper's offer).
+              const price = servicePriceMinor(s.benchmark_minor);
               return (
                 <FadeIn key={s.id} {...(reduced ? { duration: 120 } : { duration: 260, delay: 160 + i * 40 })}>
-                  <View style={{ width: CARD_W, padding: 12, gap: 6, borderRadius: 18, borderWidth: 1.5, borderColor: main ? t.colors.purple : t.colors.line, backgroundColor: t.colors.bg }}>
+                  <View style={{ width: CARD_W, padding: 12, gap: 6, borderRadius: 18, borderWidth: 1.5, borderColor: main ? hire.side : t.colors.line, backgroundColor: t.colors.bg }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: t.colors.purpleSoft, alignItems: 'center', justifyContent: 'center' }}>
-                        <Icon name={categoryIcon(s.category)} size={16} color={t.colors.purpleDeep} />
+                      <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: hire.soft, alignItems: 'center', justifyContent: 'center' }}>
+                        <Icon name={workIcon(s.title, s.category)} size={16} color={hire.deep} />
                       </View>
                       {main ? (
-                        <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: t.colors.purpleSoft }}>
-                          <RNText style={tx('800', 10, t.colors.purpleDeep)}>On the map</RNText>
+                        <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: hire.soft }}>
+                          <RNText style={tx('800', 10, hire.deep)}>On the map</RNText>
                         </View>
                       ) : null}
                     </View>
-                    <RNText style={tx('800', 13.5, t.colors.ink, { lineHeight: 18, minHeight: 36 })} numberOfLines={2}>
+                    {/* The service leads (owner, 1 Dec 2026): its name big, the price a quiet line under it. */}
+                    <RNText style={tx('800', 15, t.colors.ink, { lineHeight: 20, minHeight: 40, letterSpacing: -0.2 })} numberOfLines={2}>
                       {s.title}
                     </RNText>
-                    <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 6 }}>
-                      <RNText style={tx('800', 16, t.colors.ink, { fontVariant: ['tabular-nums'] })}>{rupees(s.benchmark_minor / 100)}</RNText>
-                      {time ? <RNText style={tx('600', 11, t.colors.muted)} numberOfLines={1}>{time}</RNText> : null}
-                    </View>
+                    <RNText style={tx('600', 12, t.colors.muted)} numberOfLines={1}>
+                      {price === null ? (
+                        <RNText style={tx('700', 12, hire.deep)}>{ASK_FOR_PRICE}</RNText>
+                      ) : (
+                        <RNText style={{ fontVariant: ['tabular-nums'] }}>{`From ${rupees(price / 100)}`}</RNText>
+                      )}
+                      {time ? ` · ${time}` : ''}
+                    </RNText>
                     <Pressy
-                      onPress={() => go('taskDetail', { row: taskToFeedRow({ ...s, poster: null }) })}
+                      onPress={() => go('taskDetail', { row: { ...taskToFeedRow({ ...s, poster: null }), who: name } })}
                       label={`See service: ${s.title}`}
                       style={{ marginTop: 2, height: 36, borderRadius: 11, borderWidth: 1.5, borderColor: t.colors.line, alignItems: 'center', justifyContent: 'center' }}
                     >
@@ -176,10 +187,12 @@ export function HelperSheet({ worker: w, onClose }: { worker: NearbyWorker; onCl
         {/* Only in Hire mode: an Earn-mode helper has no reason to post a task for another helper. */}
         {mode === 'poster' ? (
           <Pressy
-            onPress={() => go('aiPost')}
+            // The helper stays the one to notify ("Also notify ..." at Extras); the box opens empty.
+            onPress={() => go('aiPost', { ...sendTaskParams({ id: w.id, name }, { service: shortService(w.top_service?.title ?? services?.[0]?.title ?? '', ''), category: w.top_service?.category ?? services?.[0]?.category ?? null }) })}
+            label={`Send ${first} a task`}
             style={{ flex: 1, height: 44, borderRadius: 999, backgroundColor: t.colors.btn, alignItems: 'center', justifyContent: 'center' }}
           >
-            <RNText style={tx('800', 14, t.colors.onBtn)}>Post a task</RNText>
+            <RNText style={tx('800', 14, t.colors.onBtn)} numberOfLines={1}>{`Send ${first} a task`}</RNText>
           </Pressy>
         ) : null}
       </View>

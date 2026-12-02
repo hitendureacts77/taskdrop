@@ -33,19 +33,21 @@ declare
     'started_at', 'work_done_at', 'auto_complete_at', 'completed_at', 'clear_at', 'created_at', 'updated_at',
     'cleared_at', 'funded_at', 'category', 'skills', 'difficulty', 'assignment_mode', 'due_at', 'milestones', 'kind',
     'topup_pct', 'flash_until', 'live_answer', 'crew_id', 'crew_size', 'crew_slot', 'repeat_every', 'repeated_from',
-    'preferred_until', 'want_photos', 'photos_public', 'hunt_until', 'hunt_window', 'hunt_needs'];
+    'preferred_until', 'want_photos', 'photos_public', 'hunt_until', 'hunt_window', 'hunt_needs', 'price_unit', 'price_qty'];
   -- tasks: the poster and the hired worker only.
   v_tasks_parties text[] := array[
     'funded_minor', 'funded_credits_minor', 'funded_via', 'funding_payment_id',
-    'locked_minor', 'locked_bid_id', 'payout_mode', 'wallet_refunded_at', 'preferred_worker_id'];
+    'locked_minor', 'locked_bid_id', 'payout_mode', 'wallet_refunded_at', 'preferred_worker_id',
+    'due_lapsed_at'];
   -- Tables whose rows people other than the owner can read, as parties of a task, thread or crew (every column
   -- parties only), or public by design (reviews). One decided list each.
   v_other jsonb := jsonb_build_object(
-    'bids', array['id', 'task_id', 'worker_id', 'price_minor', 'time_limit_minutes', 'message', 'is_locked', 'created_at'],
+    'bids', array['id', 'task_id', 'worker_id', 'price_minor', 'time_limit_minutes', 'message', 'is_locked', 'created_at',
+      'proposed_due_at'],
     'assignments', array['id', 'task_id', 'bid_id', 'worker_id', 'status', 'escrow_minor', 'payout_mode', 'created_at', 'updated_at'],
     'task_proofs', array['id', 'task_id', 'worker_id', 'summary', 'files', 'created_at'],
     'reviews', array['id', 'task_id', 'author_id', 'subject_id', 'about_role', 'rating', 'comment', 'created_at'],
-    'messages', array['id', 'task_id', 'sender_id', 'body', 'created_at'],
+    'messages', array['id', 'task_id', 'sender_id', 'body', 'created_at', 'client_id'],
     'crew_messages', array['id', 'crew_id', 'sender_id', 'body', 'created_at'],
     'task_private', array['task_id', 'loc_lat', 'loc_lng', 'updated_at', 'address'],
     'task_disputes', array['id', 'task_id', 'opened_by', 'reason', 'created_at'],

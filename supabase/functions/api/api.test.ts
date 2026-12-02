@@ -20,6 +20,7 @@ import {
   ControlsCache, featureOffMessage, OPEN_CONFIG, parseControls, publicConfig, readClient, refusalFor, type Controls,
 } from "../_shared/controls.ts";
 import { StandingCache, callerFromClaims, cutoffOf, endedBefore, standingOf, tokenFacts } from "./core.ts";
+import { dedupesItself } from "./chat.ts";
 import { MAX_BODY_BYTES, REQUEST_ID_HEADER, readBody, requestIdFrom, withGatewayHeaders } from "./http.ts";
 import {
   IN_PROGRESS, KEY_REUSED, OUTCOME_UNKNOWN, REPEAT_KEY_HEADER, type RepeatStore, repeatKeyFrom, requestHash, runOnce, stableJson as repeatStableJson,
@@ -29,6 +30,7 @@ import type { ImageKitConfig } from "../_shared/imagekit.ts";
 import { createHmac } from "node:crypto";
 import * as packageRules from "../../../packages/rules/src/index.ts";
 import { BATCHABLE_OPS } from "../../../apps/mobile/src/lib/batcher.ts";
+import { GROUP_OF } from "./routes.ts";
 
 const UID = "11111111-1111-4111-8111-111111111111";
 const OTHER = "99999999-9999-4999-8999-999999999999";
@@ -156,7 +158,7 @@ await t("writes take the caller from the session, never from the request", async
 
   f = fake();
   await runOp("sendMessage", { taskId: TASK, senderId: OTHER, body: "yo" }, ctx(f));
-  assert.equal(inserted(f.calls[0]).sender_id, UID);
+  assert.equal(inserted(f.calls.find((c) => c.table === "messages")!).sender_id, UID);
 
   f = fake();
   await runOp("addPayoutDestination", { kind: "bank", accountName: "A B", accountNumber: "123", ifsc: " hdfc0001234 ", user_id: OTHER }, ctx(f));
@@ -237,17 +239,204 @@ await t("chat: contact details are refused until the work starts, and allowed af
   const ok = await runOp("sendMessage", { taskId: TASK, body: "my number is 98765 43210" }, ctx(started));
   assert.equal(ok.ok, true);
 
-  // Plain chat does not even look the task up.
+  // Plain chat is one round trip: the insert alone (F6). The chat window is the insert policy's job.
   const plain = fake(() => ({ data: { id: "m" }, error: null }));
   await runOp("sendMessage", { taskId: TASK, body: "On my way" }, ctx(plain));
-  assert.deepEqual(plain.calls.map((c) => c.table), ["messages"]);
+  assert.deepEqual(plain.calls.map((c) => c.table ?? c.rpc), ["messages"]);
 });
 
-await t("the feed never offers the caller their own posts, nor expired ones", async () => {
+// ------------------------------------------------- chat window (1.19 row B, migration 215) --
+
+/** The database's answer for TASK: one task_chat_states row. */
+const chatRow = (state: string, can_send: boolean, reason: string | null, closes_at: string | null = null, delete_after: string | null = null) =>
+  ({ task_id: TASK, state, can_send, reason, closes_at, delete_after });
+/** The insert policy (migration 215) refuses a send the state says cannot be sent, as Postgres would. */
+const RLS_REFUSAL = { code: "42501", message: "new row violates row-level security policy for table \"messages\"" };
+const chatDb = (row: ReturnType<typeof chatRow> | null) =>
+  fake((c) =>
+    c.rpc === "task_chat_states"
+      ? { data: row ? [row] : [], error: null }
+      : c.table === "messages" && !(row?.can_send ?? false)
+        ? { data: null, error: RLS_REFUSAL }
+        : { data: { id: "m1" }, error: null });
+
+await t("chat window: a send before the task is locked is refused with CHAT_CLOSED and never inserted", async () => {
+  const f = chatDb(chatRow("closed", false, "not_locked"));
+  const r = await runOp("sendMessage", { taskId: TASK, body: "Hi, are you free?" }, ctx(f));
+  assert.equal(r.ok, false);
+  if (!r.ok) {
+    assert.equal(r.error.code, "CHAT_CLOSED");
+    assert.equal(r.error.details, "not_locked");
+    assert.match(r.error.message, /once this task is locked/);
+  }
+  // The insert is tried first and refused by the policy; only then is the reason read (F6).
+  assert.deepEqual(f.calls.map((c) => c.table ?? c.rpc), ["messages", "task_chat_states"]);
+  const ask = f.calls.find((c) => c.rpc === "task_chat_states")!;
+  assert.deepEqual(ask.args, { p_task_ids: [TASK] });
+});
+
+await t("chat window: a send while the task is live goes through", async () => {
+  const f = chatDb(chatRow("open", true, null));
+  const r = await runOp("sendMessage", { taskId: TASK, body: "On my way" }, ctx(f));
+  assert.ok(r.ok);
+  assert.equal(inserted(f.calls.find((c) => c.table === "messages")!).task_id, TASK);
+});
+
+await t("chat window: a send inside the 48 hours after completion goes through", async () => {
+  const f = chatDb(chatRow("closing", true, null, "2026-10-06T09:00:00Z", "2026-10-06T09:00:00Z"));
+  const r = await runOp("sendMessage", { taskId: TASK, body: "Thanks, all good" }, ctx(f));
+  assert.ok(r.ok);
+  assert.ok(f.calls.some((c) => c.table === "messages"));
+});
+
+await t("chat window: a send after the 48 hours, or on a cancelled task, is refused with its reason", async () => {
+  for (const [reason, words] of [["window_ended", /closed 2 days after the task was completed/], ["cancelled", /cancelled/], ["not_participant", /Only the poster and the hired helper/]] as const) {
+    const f = chatDb(chatRow("closed", false, reason, "2026-10-04T09:00:00Z", "2026-10-04T09:00:00Z"));
+    const r = await runOp("sendMessage", { taskId: TASK, body: "one more thing" }, ctx(f));
+    assert.equal(r.ok, false, reason);
+    if (!r.ok) {
+      assert.equal(r.error.code, "CHAT_CLOSED", reason);
+      assert.equal(r.error.details, reason);
+      assert.match(r.error.message, words);
+    }
+    assert.deepEqual(f.calls.map((c) => c.table ?? c.rpc), ["messages", "task_chat_states"], reason);
+  }
+});
+
+await t("chat window: a policy refusal the state cannot explain keeps the plain permission error", async () => {
+  const f = chatDb(null);
+  const r = await runOp("sendMessage", { taskId: TASK, body: "hello" }, ctx(f));
+  assert.ok(!r.ok && r.error.code === "42501" && /permission/.test(r.error.message));
+});
+
+await t("chat window: a closed chat is named before a contact-details refusal, as before", async () => {
+  const f = fake((c) =>
+    c.rpc === "task_chat_states" ? { data: [chatRow("closed", false, "cancelled")], error: null } : { data: [{ status: "LOCKED" }], error: null });
+  const r = await runOp("sendMessage", { taskId: TASK, body: "call me on 98765 43210" }, ctx(f));
+  assert.ok(!r.ok && r.error.code === "CHAT_CLOSED");
+  assert.ok(!f.calls.some((c) => c.table === "messages"));
+});
+
+// ----------------------------------------------- chat send with the phone's own id (B4, migration 278) --
+
+const CLIENT = "55555555-5555-4555-8555-555555555555";
+
+await t("chat send: a clientId is saved as client_id; without one nothing changes", async () => {
+  const f = fake(() => ({ data: { id: "m1" }, error: null }));
+  assert.ok((await runOp("sendMessage", { taskId: TASK, body: "hi", clientId: CLIENT }, ctx(f))).ok);
+  assert.equal(inserted(f.calls[0]).client_id, CLIENT);
+  const g = fake(() => ({ data: { id: "m1" }, error: null }));
+  await runOp("sendMessage", { taskId: TASK, body: "hi" }, ctx(g));
+  assert.equal("client_id" in inserted(g.calls[0]), false);
+  const bad = fake();
+  const r = await runOp("sendMessage", { taskId: TASK, body: "hi", clientId: "not-an-id" }, ctx(bad));
+  assert.ok(!r.ok && r.error.code === "BAD_ARGS");
+  assert.equal(bad.calls.length, 0);
+});
+
+await t("chat send: the same clientId sent again gets the row already saved, never a second message", async () => {
+  const saved = { id: "m1", task_id: TASK, sender_id: UID, body: "hi", created_at: "2026-12-01T10:00:00Z", client_id: CLIENT };
+  const f = fake((c) =>
+    c.steps.some(([n]) => n === "insert") ? { data: null, error: { code: "23505", message: "duplicate key value" } } : { data: saved, error: null });
+  const r = await runOp("sendMessage", { taskId: TASK, body: "hi", clientId: CLIENT }, ctx(f));
+  assert.ok(r.ok);
+  assert.deepEqual(r.ok && r.data, saved);
+  const look = f.calls[1];
+  assert.deepEqual(look.steps.filter(([n]) => n === "eq"), [["eq", ["sender_id", UID]], ["eq", ["client_id", CLIENT]]]);
+  // The same id on another task is not a repeat: refused, not answered with the other task's row.
+  const other = fake((c) =>
+    c.steps.some(([n]) => n === "insert") ? { data: null, error: { code: "23505", message: "duplicate key value" } } : { data: { ...saved, task_id: TASK2 }, error: null });
+  const o = await runOp("sendMessage", { taskId: TASK, body: "hi", clientId: CLIENT }, ctx(other));
+  assert.ok(!o.ok && o.error.code === "BAD_ARGS");
+});
+
+await t("chat send: only a sendMessage with a clientId skips the repeat-key store", () => {
+  assert.equal(dedupesItself("sendMessage", { taskId: TASK, body: "x", clientId: CLIENT }), true);
+  assert.equal(dedupesItself("sendMessage", { taskId: TASK, body: "x" }), false);
+  assert.equal(dedupesItself("placeBid", { clientId: CLIENT }), false);
+  assert.equal(dedupesItself("sendMessage", null), false);
+});
+
+await t("chat window: chatState gives the app open/closing/closed, the reason, a sentence and the times", async () => {
+  const closing = await runOp("chatState", { taskId: TASK }, ctx(chatDb(chatRow("closing", true, null, "2026-10-06T09:00:00Z", "2026-10-06T09:00:00Z"))));
+  assert.ok(closing.ok);
+  assert.deepEqual(closing.ok && closing.data, {
+    taskId: TASK, open: true, state: "closing", reason: null,
+    message: "Task completed. You can keep chatting for 2 days after completion, then the chat closes and its messages are deleted.",
+    closesAt: "2026-10-06T09:00:00Z", deleteAfter: "2026-10-06T09:00:00Z",
+  });
+  const live = await runOp("chatState", { taskId: TASK }, ctx(chatDb(chatRow("open", true, null))));
+  assert.deepEqual(live.ok && live.data, { taskId: TASK, open: true, state: "open", reason: null, message: null, closesAt: null, deleteAfter: null });
+  const ended = await runOp("chatState", { taskId: TASK }, ctx(chatDb(chatRow("closed", false, "window_ended", "2026-10-04T09:00:00Z", "2026-10-04T09:00:00Z"))));
+  assert.ok(ended.ok);
+  const e = ended.ok ? (ended.data as Record<string, unknown>) : {};
+  assert.equal(e.open, false);
+  assert.equal(e.state, "closed");
+  assert.equal(e.reason, "window_ended");
+  assert.equal(e.closesAt, "2026-10-04T09:00:00Z");
+  // No answer from the database (someone else's task, or unknown) reads as closed, not a participant.
+  const none = await runOp("chatState", { taskId: TASK }, ctx(chatDb(null)));
+  assert.equal(none.ok && (none.data as { reason: string }).reason, "not_participant");
+  assert.equal(none.ok && (none.data as { open: boolean }).open, false);
+  // A bad id never reaches the database.
+  const badId = fake();
+  const b = await runOp("chatState", { taskId: "nope" }, ctx(badId));
+  assert.ok(!b.ok && b.error.code === "BAD_ARGS");
+  assert.equal(badId.calls.length, 0);
+});
+
+await t("chat window: every listThreads row carries its chat state, and a failed check leaves it null", async () => {
+  const answer = (failChat: boolean) => (c: Call): Reply =>
+    c.rpc === "my_thread_latest"
+      ? { data: [{ task_id: TASK, body: "see you", created_at: "2026-10-05T08:00:00Z", sender_id: OTHER }], error: null }
+      : c.rpc === "task_chat_states"
+        ? failChat ? { data: null, error: { message: "boom" } } : { data: [chatRow("closing", true, null, "2026-10-06T09:00:00Z", "2026-10-06T09:00:00Z")], error: null }
+        : c.table === "tasks" ? { data: [{ id: TASK, title: "Fix tap", status: "COMPLETED", updated_at: "2026-10-05T08:00:00Z" }], error: null } : { data: [], error: null };
+  const ok = await runOp("listThreads", {}, ctx(fake(answer(false))));
+  assert.ok(ok.ok);
+  const row = (ok.ok ? (ok.data as Record<string, unknown>[]) : [])[0];
+  assert.equal((row.chat as { state: string }).state, "closing");
+  assert.equal((row.chat as { closesAt: string }).closesAt, "2026-10-06T09:00:00Z");
+  const failed = await runOp("listThreads", {}, ctx(fake(answer(true))));
+  assert.ok(failed.ok, "listThreads still answers");
+  assert.equal((failed.ok ? (failed.data as Record<string, unknown>[]) : [])[0].chat, null);
+});
+
+await t("chat window: the migration closes writing outside the window and schedules the purge", () => {
+  const dir = join(import.meta.dirname, "../../migrations");
+  const file = readdirSync(dir).find((f) => /_215_chat_window\.sql$/.test(f));
+  assert.ok(file, "migration 215 exists");
+  const sql = readFileSync(join(dir, file!), "utf8");
+  assert.match(sql, /alter policy messages_insert_participant on public\.messages[\s\S]*private\.can_send_task_message\(task_id/);
+  assert.match(sql, /interval '48 hours'/);
+  assert.match(sql, /when 'chat-purge' then\s+return private\.purge_ended_chats/);
+  assert.match(sql, /cron\.schedule\('chat-purge', '37 \* \* \* \*'/);
+  assert.match(sql, /select private\.run_cron_job\('chat-purge'\)/);
+  // A dispute, an open report and money still moving all pause deletion.
+  assert.match(sql, /v_status = 'DISPUTED'/);
+  assert.match(sql, /r\.status = 'open'/);
+  assert.match(sql, /'held', 'release_asked', 'refund_asked', 'split_asked', 'failed'/);
+  // can_use_task_thread is not redefined: chat photos still read through it.
+  assert.doesNotMatch(sql, /function private\.can_use_task_thread/);
+});
+
+await t("the feed never offers the caller their own posts, and keeps posts whose date passed (plan 1.19 J)", async () => {
   const f = fake(() => ({ data: [], error: null }));
   await runOp("listOpenTasks", { kind: "request" }, ctx(f));
-  assert.deepEqual(steps(f.calls[0], "neq")[0], ["poster_id", UID]);
-  assert.deepEqual(steps(f.calls[0], "or")[0], ["due_at.is.null,due_at.gt.2026-10-05T10:00:00.000Z"]);
+  assert.deepEqual(steps(f.calls.find((c) => c.table === "tasks")!, "neq")[0], ["poster_id", UID]);
+  assert.ok(!steps(f.calls.find((c) => c.table === "tasks")!, "or").some((args) => String(args[0]).includes("due_at")));
+});
+
+await t("an offer can carry the worker's own finish date (plan 1.19 J); a past one is refused", async () => {
+  const at = new Date(Date.now() + 3 * 86_400_000).toISOString();
+  let f = fake();
+  await runOp("placeBid", { taskId: TASK, priceMinor: 5000, timeLimitMinutes: 60, message: "I can do this well", proposedDueAt: at }, ctx(f));
+  assert.equal(inserted(f.calls[0]).proposed_due_at, at);
+  f = fake();
+  await runOp("placeBid", { taskId: TASK, priceMinor: 5000, timeLimitMinutes: 60, message: "I can do this well" }, ctx(f));
+  assert.ok(!("proposed_due_at" in inserted(f.calls[0])));
+  const past = await runOp("placeBid", { taskId: TASK, priceMinor: 5000, timeLimitMinutes: 60, message: "I can do this well", proposedDueAt: new Date(Date.now() - 86_400_000).toISOString() }, ctx(fake()));
+  assert.ok(!past.ok);
 });
 
 // ------------------------------------------------------------- validation --
@@ -269,10 +458,41 @@ await t("bad ids and out-of-range values never reach the database", async () => 
   assert.equal(f.calls.length, 0);
 });
 
-await t("search text cannot break out of the filter grammar", async () => {
-  const f = fake(() => ({ data: [], error: null }));
+await t("smart search: the words go to search_posts as values, and the rows are read back best first with why", async () => {
+  const SINK = "55555555-5555-4555-8555-555555555555";
+  const f = fake((c) => {
+    if (c.rpc === "search_posts") return { data: [{ id: SINK, score: 0.9 }, { id: TASK, score: 0.4 }], error: null };
+    if (c.table === "tasks") {
+      return {
+        data: [
+          { id: TASK, poster_id: OTHER, status: "OPEN", loc_lat: null, loc_lng: null, title: "Fix a leaking bathroom tap" },
+          { id: SINK, poster_id: OTHER, status: "OPEN", loc_lat: null, loc_lng: null, title: "Kitchen sink is leaking, need a plumber today" },
+        ],
+        error: null,
+      };
+    }
+    return { data: null, error: null };
+  });
+  const reply = (await runOp("searchTasks", { q: "fix my tap),status.eq.CANCELLED,(title" }, ctx(f))) as { ok: boolean; data: { id: string; match_why: string | null }[] };
+  assert.ok(reply.ok, JSON.stringify(reply));
+  const out = reply.data;
+  const call = f.calls.find((c) => c.rpc === "search_posts")!;
+  const args = call.args as { p_words: string[]; p_expanded: string[]; p_viewer: string; p_kind: string };
+  assert.equal(args.p_kind, "request");
+  assert.equal(args.p_viewer, UID);
+  assert.ok(args.p_words.includes("tap") && !args.p_words.includes("fix"), String(args.p_words));
+  assert.ok(args.p_expanded.includes("plumber"));
+  // Nothing typed reaches PostgREST's filter grammar on the smart path.
+  const read = f.calls.find((c) => c.table === "tasks")!;
+  assert.equal(steps(read, "or").some(([x]) => String(x).includes("ilike")), false);
+  assert.deepEqual(out.map((r) => r.id), [SINK, TASK]);
+  assert.equal(out[0].match_why, "Same need: plumber, leak");
+});
+
+await t("search text cannot break out of the filter grammar (old word match, before migration 223)", async () => {
+  const f = fake((c) => (c.rpc === "search_posts" ? { data: null, error: { code: "PGRST202", message: "missing" } } : { data: [], error: null }));
   await runOp("searchTasks", { q: "tap),status.eq.CANCELLED,(title" }, ctx(f));
-  const ors = steps(f.calls[0], "or").map(([x]) => String(x));
+  const ors = steps(f.calls.find((c) => c.table === "tasks")!, "or").map(([x]) => String(x));
   const search = ors.find((x) => x.startsWith("title.ilike.%"))!;
   assert.ok(search && !/[(),]/.test(search.replace(/^title\.ilike\.%|,description\.ilike\.%|%$/g, "").replace(/%,description\.ilike\.%/, "")), search);
 });
@@ -288,7 +508,7 @@ await t("searchTasksWithPosters answers what searchTasks then attachPosters woul
   const out = r.data as Array<{ id: string; poster: { id: string } | null }>;
   assert.deepEqual(out.map((x) => [x.id, x.poster?.id]), [[TASK, OTHER], [TASK2, OTHER]]);
   // Same filters as searchTasks (never the caller's own posts), and one profiles read for both tasks.
-  assert.deepEqual(steps(f.calls[0], "neq")[0], ["poster_id", UID]);
+  assert.deepEqual(steps(f.calls.find((c) => c.table === "tasks")!, "neq")[0], ["poster_id", UID]);
   assert.equal(f.calls.filter((c) => c.table === "profiles").length, 1);
   assert.equal(rateBucket("searchTasksWithPosters"), "read");
   // Bad arguments are refused the same way, before the database is asked.
@@ -300,6 +520,42 @@ await t("searchTasksWithPosters answers what searchTasks then attachPosters woul
   const h = fake(() => ({ data: [], error: null }));
   assert.deepEqual((await runOp("searchTasksWithPosters", {}, ctx(h))).ok, true);
   assert.equal(h.calls.filter((c) => c.table === "profiles").length, 0);
+});
+
+await t("dropUnpaidHire needs a task id and calls the drop function with it", async () => {
+  const bad = await runOp("dropUnpaidHire", {}, ctx(fake()));
+  assert.equal(bad.ok, false);
+  const f = fake(() => ({ data: { id: TASK }, error: null }));
+  assert.ok((await runOp("dropUnpaidHire", { taskId: TASK }, ctx(f))).ok);
+});
+
+await t("inviteHelpers sends each offer with the price the poster saw, in order (292)", async () => {
+  const f = fake(() => ({ data: { status: "awaiting_payment" }, error: null }));
+  const r = await runOp("inviteHelpers", { taskId: TASK, invites: [{ bidId: BID, priceMinor: 50000 }, { bidId: TASK2, priceMinor: 40000 }] }, ctx(f));
+  assert.ok(r.ok);
+  assert.equal(f.calls[0].rpc, "plan_b_invite");
+  assert.deepEqual(f.calls[0].args, { p_task_id: TASK, p_bid_ids: [BID, TASK2], p_prices: [50000, 40000] });
+  for (const invites of [[], [{ bidId: BID }], [{ bidId: "nope", priceMinor: 1 }], Array.from({ length: 11 }, () => ({ bidId: BID, priceMinor: 1 })), "x"]) {
+    const g = fake();
+    const bad = await runOp("inviteHelpers", { taskId: TASK, invites }, ctx(g));
+    assert.ok(!bad.ok && bad.error.code === "BAD_ARGS", JSON.stringify(invites));
+    assert.equal(g.calls.length, 0);
+  }
+});
+
+await t("cancelInvite takes one helper or none (all); accept and decline need only the task (292)", async () => {
+  const one = fake(() => ({ data: {}, error: null }));
+  assert.ok((await runOp("cancelInvite", { taskId: TASK, workerId: BID }, ctx(one))).ok);
+  assert.deepEqual(one.calls[0].args, { p_task_id: TASK, p_worker: BID });
+  const all = fake(() => ({ data: {}, error: null }));
+  assert.ok((await runOp("cancelInvite", { taskId: TASK }, ctx(all))).ok);
+  assert.deepEqual(all.calls[0].args, { p_task_id: TASK, p_worker: null });
+  for (const op of ["acceptInvite", "declineInvite", "getTaskInvites"]) {
+    const g = fake(() => ({ data: {}, error: null }));
+    assert.ok((await runOp(op, { taskId: TASK }, ctx(g))).ok, op);
+    assert.deepEqual(g.calls[0].args, { p_task_id: TASK }, op);
+    assert.equal((await runOp(op, {}, ctx(fake()))).ok, false, op);
+  }
 });
 
 // ------------------------------------------------------- safe error text --
@@ -338,6 +594,34 @@ await t("B53: a changed offer comes back as OFFER_CHANGED in plain words", async
   }
 });
 
+await t("227: lockBid checks the finish date the poster saw only when the app sends one", async () => {
+  const due = "2026-12-01T10:30:00.000Z";
+  const f = fake(() => ({ data: { id: TASK }, error: null }));
+  assert.ok((await runOp("lockBid", { bidId: BID, expectedPriceMinor: 120000, expectedDueAt: due }, ctx(f))).ok);
+  assert.deepEqual(f.calls[0].args, {
+    p_bid_id: BID, p_payout_mode: "one_time", p_expected_price_minor: 120000, p_check_due: true, p_expected_due_at: due,
+  });
+  // null = the offer the poster saw had no date: still checked.
+  const g = fake(() => ({ data: { id: TASK }, error: null }));
+  assert.ok((await runOp("lockBid", { bidId: BID, expectedDueAt: null }, ctx(g))).ok);
+  assert.deepEqual(g.calls[0].args, {
+    p_bid_id: BID, p_payout_mode: "one_time", p_expected_price_minor: null, p_check_due: true, p_expected_due_at: null,
+  });
+  for (const bad of ["soon", 5, true]) {
+    const h = fake();
+    const r = await runOp("lockBid", { bidId: BID, expectedDueAt: bad }, ctx(h));
+    assert.ok(!r.ok && r.error.code === "BAD_ARGS", String(bad));
+    assert.equal(h.calls.length, 0);
+  }
+  const r = await runOp("lockBid", { bidId: BID, expectedPriceMinor: 100000, expectedDueAt: due },
+    ctx(fake(() => ({ data: null, error: { message: "The helper changed their finish time. Please look again.", code: "P0001" } }))));
+  assert.ok(!r.ok);
+  if (!r.ok) {
+    assert.equal(r.error.code, "OFFER_DUE_CHANGED");
+    assert.equal(r.error.message, "The helper changed their finish time. Please look again.");
+  }
+});
+
 await t("internal database wording never leaves the server", async () => {
   const leaky = [
     { message: 'new row violates row-level security policy for table "bids"', code: "42501", details: null },
@@ -354,6 +638,41 @@ await t("internal database wording never leaves the server", async () => {
       }
     }
   }
+});
+
+await t("myTaskPeople: my tasks only, the hired person, the hold and my own review (migration 284)", async () => {
+  const W = "55555555-5555-4555-8555-555555555555";
+  const f = fake((c) => {
+    if (c.table === "tasks") return { data: [{ id: TASK, poster_id: UID }, { id: TASK2, poster_id: OTHER }], error: null };
+    if (c.table === "assignments") {
+      return {
+        data: [
+          { task_id: TASK, worker_id: W, status: "released", escrow_minor: 82400 },
+          { task_id: TASK2, worker_id: OTHER, status: "released", escrow_minor: 5000 },
+        ],
+        error: null,
+      };
+    }
+    if (c.table === "reviews") return { data: [{ task_id: TASK, rating: 5, comment: null, created_at: "2026-11-27T11:48:22Z" }], error: null };
+    if (c.table === "profiles") return { data: [{ id: W, display_name: "Fatima Al Mansoori" }], error: null };
+    return { data: [], error: null };
+  });
+  const r = await runOp("myTaskPeople", { taskIds: [TASK, TASK2] }, ctx(f));
+  assert.equal(r.ok, true);
+  const list = (r as { data: { taskId: string; worker: { display_name: string } | null; hired: boolean; escrowMinor: number; myReview: { rating: number } | null }[] }).data;
+  // TASK2 is someone else's task with someone else hired: left out.
+  assert.deepEqual(list.map((x) => x.taskId), [TASK]);
+  assert.equal(list[0].worker?.display_name, "Fatima Al Mansoori");
+  assert.equal(list[0].hired, true);
+  assert.equal(list[0].escrowMinor, 82400);
+  assert.equal(list[0].myReview?.rating, 5);
+  // Only my own reviews are read.
+  const rev = f.calls.find((c) => c.table === "reviews")!;
+  assert.deepEqual(steps(rev, "eq")[0], ["author_id", UID]);
+  // No ids, no reads.
+  const g = fake();
+  assert.deepEqual(((await runOp("myTaskPeople", { taskIds: [] }, ctx(g))) as { data: unknown }).data, []);
+  assert.equal(g.calls.length, 0);
 });
 
 await t("refused quotes and username clashes are worded for people", async () => {
@@ -649,6 +968,25 @@ await t("B156: urgentTasks with near leaves out urgent jobs in other cities, soo
   assert.deepEqual((r.data as { id: string }[]).map((x) => x.id), ["kondapur", "remote"]);
   const all = await runOp("urgentTasks", { limit: 6 }, ctx(tableFake({ tasks: B156_TASKS })));
   assert.deepEqual((all.data as { id: string }[]).map((x) => x.id), ["pune", "kl", "gurugram", "kondapur", "remote"]);
+});
+
+await t("migration 267: only a request can be an emergency, and an emergency stays in the urgent list", async () => {
+  const task = { pillar: "x", title: "Puncture", benchmarkMinor: 25000, timeLimitMinutes: 120 };
+  const f = fake(() => ({ data: [{ id: "t1" }], error: null }));
+  assert.ok((await runOp("createTask", { ...task, flag: "emergency" }, ctx(f))).ok);
+  const saved = f.calls.find((c) => c.table === "tasks" && steps(c, "insert").length > 0)!;
+  assert.equal(inserted(saved).flag, "emergency");
+  const g = fake(() => ({ data: [{ id: "t1" }], error: null }));
+  const service = await runOp("createTask", { ...task, kind: "service", flag: "emergency" }, ctx(g));
+  assert.ok(!service.ok && service.error.code === "BAD_ARGS");
+  assert.ok(!g.calls.some((c) => c.table === "tasks" && steps(c, "insert").length > 0), "the listing is not saved");
+  const tasks = [
+    ...B156_TASKS,
+    { ...B156_TASKS[0]!, id: "emergency", flag: "emergency", due_at: "2026-10-05T10:30:00Z" },
+    { ...B156_TASKS[0]!, id: "plain", flag: "none", due_at: "2026-10-05T10:00:00Z" },
+  ];
+  const all = await runOp("urgentTasks", { limit: 8 }, ctx(tableFake({ tasks })));
+  assert.deepEqual((all.data as { id: string }[]).map((x) => x.id), ["emergency", "pune", "kl", "gurugram", "kondapur", "remote"]);
 });
 
 await t("B156: a near job behind 70 newer far-away ones still matches the worker's skills", async () => {
@@ -1141,6 +1479,17 @@ await t("a withdrawal is handed to the payout function after the debit", async (
   assert.deepEqual(handed, [["razorpayx-payouts", { action: "send", payoutId: "p1" }]]);
 });
 
+await t("while money is paused a withdrawal is refused before anything is asked or sent (B1)", async () => {
+  const handed: unknown[] = [];
+  const f = fake((c) => (c.rpc === "my_money_mode" ? { data: { flow: "wallet", paused: true }, error: null } : { data: { id: "p1" }, error: null }));
+  const r = await runOp("requestWithdrawal", { amountMinor: 500, destinationId: null }, ctx(f, { callFunction: async (n: string, b: unknown) => { handed.push([n, b]); } }));
+  assert.ok(!r.ok);
+  assert.equal(r.error.code, "MONEY_PAUSED");
+  assert.match(r.error.message, /paused/);
+  assert.ok(!f.calls.some((c) => c.rpc === "request_withdrawal"), "the withdrawal must not be asked for");
+  assert.deepEqual(handed, []);
+});
+
 await t("deleting an account passes the confirmation through and removes the files the database lists", async () => {
   const removed: string[][] = [];
   const f = fake((c) =>
@@ -1285,9 +1634,10 @@ await t("the public config has the shape the app and the admin preview read", ()
   assert.deepEqual(cfg.maintenance, { on: false, message: null });
   assert.equal(cfg.ttlSeconds, 60);
   assert.equal(OPEN_CONFIG.banner, null);
-  // Every switch is on, except "public cache: app" (3.5b): reusing answers is opt-in, off unless an admin turns it on.
-  const { publicCache, ...others } = OPEN_CONFIG.features;
+  // Every switch is on, except "public cache: app" (3.5b) and WhatsApp sign-in (S.6): both are opt-in, off unless an admin turns them on.
+  const { publicCache, signInWhatsApp, ...others } = OPEN_CONFIG.features;
   assert.equal(publicCache, false);
+  assert.equal(signInWhatsApp, false);
   assert.ok(Object.values(others).every(Boolean) && !OPEN_CONFIG.maintenance.on && !OPEN_CONFIG.update.required);
   assert.equal(parseControls("nope"), null);
 });
@@ -1301,9 +1651,9 @@ await t("the public config carries the environment, and staging whenever it is m
   }
   assert.equal(parseControls({})!.environment, "staging");
   assert.equal(OPEN_CONFIG.environment, "staging");
-  // the answer the app reads keeps every field it had before
+  // the answer the app reads keeps every field it had before (plus launchAreas and walkthroughUrl, migration 261)
   const cfg = publicConfig(controlsWith(), client);
-  assert.deepEqual(Object.keys(cfg).sort(), ["appVersion", "banner", "environment", "features", "maintenance", "platform", "requirePhoneVerified", "ttlSeconds", "update"]);
+  assert.deepEqual(Object.keys(cfg).sort(), ["appVersion", "banner", "environment", "features", "launchAreas", "maintenance", "platform", "requirePhoneVerified", "ttlSeconds", "update", "walkthroughUrl"]);
 });
 
 await t("controls are looked up once per half minute per kind of caller, and a failed refresh keeps the last answer", async () => {
@@ -1500,6 +1850,17 @@ await t("a device is recorded from the headers, and registering a push token nev
   assert.ok((await runOp("registerPushToken", { token, platform: "android", installId: "install-abcdef12" }, ctx(j, { client }))).ok);
 });
 
+await t("notifyHelperAboutTask passes the task and the helper to its SQL function and is a write (migration 230)", async () => {
+  const f = fake(() => ({ data: { sent: true, already: false }, error: null }));
+  const r = await runOp("notifyHelperAboutTask", { taskId: TASK, workerId: OTHER }, ctx(f));
+  assert.ok(r.ok);
+  assert.equal(f.calls[0].rpc, "notify_helper_about_task");
+  assert.deepEqual(f.calls[0].args, { p_task: TASK, p_worker: OTHER });
+  const bad = await runOp("notifyHelperAboutTask", { taskId: TASK, workerId: "nope" }, ctx(fake()));
+  assert.ok(!bad.ok && bad.error.code === "BAD_ARGS");
+  assert.equal(rateBucket("notifyHelperAboutTask"), "write");
+});
+
 await t("reports and blocks pass the right ids to their SQL functions and refuse bad input", async () => {
   const f = fake(() => ({ data: null, error: null }));
   assert.ok((await runOp("reportContent", { targetType: "task", targetId: TASK, reason: " scam " }, ctx(f))).ok);
@@ -1536,6 +1897,13 @@ await t("the feedback board passes clean arguments to its SQL functions and refu
   assert.deepEqual(f.calls[4].args, { p_post: TASK, p_on: false });
   assert.ok((await runOp("commentFeedbackIdea", { postId: TASK, body: " yes " }, ctx(f))).ok);
   assert.deepEqual(f.calls[5].args, { p_post: TASK, p_body: "yes" });
+  // Files (migration 206) go to the four-argument form, trimmed to { path, kind, name }.
+  const files = [{ path: " u/1.pdf ", kind: "file", name: " receipt.pdf ", extra: true }, { path: "media:abc", kind: "image" }];
+  assert.ok((await runOp("postFeedbackIdea", { title: "Receipts", body: "", attachments: files }, ctx(f))).ok);
+  assert.deepEqual(f.calls[6].args, {
+    p_title: "Receipts", p_body: "", p_category: "feature",
+    p_attachments: [{ path: "u/1.pdf", kind: "file", name: "receipt.pdf" }, { path: "media:abc", kind: "image", name: "" }],
+  });
 
   const cases: [string, Record<string, unknown>][] = [
     ["listFeedbackBoard", { sort: "sideways" }],
@@ -1547,6 +1915,10 @@ await t("the feedback board passes clean arguments to its SQL functions and refu
     ["postFeedbackIdea", { title: "x".repeat(121), body: "" }],
     ["postFeedbackIdea", { title: "A fine title", body: "x".repeat(2001) }],
     ["postFeedbackIdea", { title: "A fine title", body: "", category: "gossip" }],
+    ["postFeedbackIdea", { title: "A fine title", body: "", attachments: "file.pdf" }],
+    ["postFeedbackIdea", { title: "A fine title", body: "", attachments: [{ path: "a", kind: "video", name: "x" }] }],
+    ["postFeedbackIdea", { title: "A fine title", body: "", attachments: [1, 2, 3, 4].map((i) => ({ path: `p${i}`, kind: "file", name: "x" })) }],
+    ["sendFeedback", { kind: "idea", body: "Hello there", attachments: [{ kind: "file", name: "x" }] }],
     ["voteFeedbackIdea", { postId: "nope" }],
     ["commentFeedbackIdea", { postId: TASK, body: "" }],
     ["commentFeedbackIdea", { postId: TASK, body: "x".repeat(1001) }],
@@ -1666,6 +2038,24 @@ await t("Plan B: raising the top-up of an auto-hire task skips the wallet check"
   const raised = await runOp("raiseTopUp", { taskId: TASK, topUpPct: 10 }, ctx(planB));
   assert.ok(raised.ok);
   assert.ok(!planB.calls.some((c) => c.table === "wallets"), "Plan B never reads the wallet");
+});
+
+await t("setTaskDue: a new date or none (open task) goes to set_task_due; a past or far date is refused", async () => {
+  const soon = new Date(Date.now() + 2 * 86_400_000).toISOString();
+  const f = fake(() => ({ data: soon, error: null }));
+  const dated = await runOp("setTaskDue", { taskId: TASK, dueAt: soon }, ctx(f));
+  assert.ok(dated.ok);
+  assert.equal(f.calls[0].rpc, "set_task_due");
+  assert.deepEqual(f.calls[0].args, { p_task_id: TASK, p_due_at: soon });
+  const g = fake(() => ({ data: null, error: null }));
+  const open = await runOp("setTaskDue", { taskId: TASK, dueAt: null }, ctx(g));
+  assert.ok(open.ok);
+  assert.deepEqual(g.calls[0].args, { p_task_id: TASK, p_due_at: null });
+  const past = await runOp("setTaskDue", { taskId: TASK, dueAt: new Date(Date.now() - 86_400_000).toISOString() }, ctx(fake()));
+  assert.ok(!past.ok);
+  const far = await runOp("setTaskDue", { taskId: TASK, dueAt: new Date(Date.now() + 4 * 365 * 86_400_000).toISOString() }, ctx(fake()));
+  assert.ok(!far.ok);
+  assert.ok(!(await runOp("setTaskDue", { taskId: "nope", dueAt: null }, ctx(fake()))).ok);
 });
 
 // ------------------------------------------------------------------- batch --
@@ -1813,6 +2203,45 @@ await t("nonsense amounts, dates, places and reserved names are refused (break-i
     assert.equal(f.calls.length, 0, username);
   }
   assert.equal((await runOp("updateProfileExtras", { username: "ravi_fixes" }, ctx(fake()))).ok, true);
+});
+
+await t("a request priced per hour, day or month: the total is the rate times the count (owner, 2 Dec 2026)", async () => {
+  const task = { pillar: "services", title: "Maths tutor", benchmarkMinor: 60000, timeLimitMinutes: 600 };
+  assert.deepEqual([...packageRules.PRICE_UNITS], [...serverRules.PRICE_UNITS], "the server's copy of the units matches packages/rules");
+  assert.deepEqual(packageRules.PRICE_UNIT_QTY_MAX, serverRules.PRICE_UNIT_QTY_MAX, "the server's copy of the counts matches packages/rules");
+  // An old build sends no unit: a whole-task price, no count.
+  let f = fake();
+  assert.equal((await runOp("createTask", task, ctx(f))).ok, true);
+  assert.equal(inserted(f.calls[0]).price_unit, "task");
+  assert.equal(inserted(f.calls[0]).price_qty, null);
+  // ₹200 an hour for 3 hours = ₹600.
+  f = fake();
+  assert.equal((await runOp("createTask", { ...task, priceUnit: "hour", priceQty: 3, priceRateMinor: 20000 }, ctx(f))).ok, true);
+  assert.equal(inserted(f.calls[0]).price_unit, "hour");
+  assert.equal(inserted(f.calls[0]).price_qty, 3);
+  assert.equal(inserted(f.calls[0]).benchmark_minor, 60000, "the task's price stays the total");
+  for (const bad of [
+    { priceUnit: "week", priceQty: 3, priceRateMinor: 20000 },
+    { priceUnit: "hour", priceQty: 0, priceRateMinor: 0 },
+    { priceUnit: "hour", priceQty: 201, priceRateMinor: 300 },
+    { priceUnit: "month", priceQty: 13, priceRateMinor: 5000 },
+    { priceUnit: "hour", priceQty: "3", priceRateMinor: 20000 },
+    { priceUnit: "hour", priceQty: 2.5, priceRateMinor: 24000 },
+    { priceUnit: "hour", priceQty: 3 },
+    { priceUnit: "hour", priceQty: 3, priceRateMinor: 25000 },
+    { priceUnit: "hour", priceQty: 3, priceRateMinor: 19950 },
+    { priceUnit: "task", priceQty: 3 },
+    { priceUnit: "hour", priceQty: 3, priceRateMinor: 20000, kind: "service" },
+  ]) {
+    const g = fake();
+    const r = await runOp("createTask", { ...task, ...bad }, ctx(g));
+    assert.equal(r.ok, false, JSON.stringify(bad));
+    if (!r.ok) assert.equal(r.error.code, "BAD_ARGS", JSON.stringify(bad));
+    assert.ok(g.calls.every((c) => c.steps.length === 0), JSON.stringify(bad) + " must not write anything");
+  }
+  // The total's own limits still hold: ₹1,000 an hour for 200 hours is ₹2,00,000, over the most.
+  const big = await runOp("createTask", { ...task, benchmarkMinor: 20_000_000, priceUnit: "hour", priceQty: 200, priceRateMinor: 100_000 }, ctx(fake()));
+  assert.equal(big.ok, false);
 });
 
 await t("a typed door address stays private: only the area is published (P2-21, 2026-10-24)", async () => {
@@ -2060,6 +2489,8 @@ const guestPosts = () => [
 
 const SHARED_RPCS = new Set([
   "trending_categories", "platform_highlights", "top_earners", "public_profile_stats", "ad_auction",
+  // Smart search (migration 223): ids and scores of open posts only; the rows still come from guest_open_posts.
+  "search_posts",
 ]);
 
 /** A fake whose guest SQL functions answer sensibly; `media` is what guest_public_media lets through. */
@@ -2092,6 +2523,7 @@ const GUEST_ARGS: Record<string, Record<string, unknown>> = {
   platformFees: {}, publicProfileStats: { userId: HELPER1 },
   adAuctionRanks: {},
   listOpenTasks: {}, searchTasks: { q: "clean", near: { ...HERE, radiusKm: 10 } }, searchTasksWithPosters: { q: "clean" },
+  searchSuggest: { q: "fix my tap", near: { ...HERE, radiusKm: 10 } }, searchFallbacks: { q: "wedding mehndi", near: { ...HERE, radiusKm: 5 } },
   attachPosters: { taskIds: [G1, G2] }, getTask: { taskId: G1 }, getTaskDetail: { taskId: G1 },
   countBidsByTask: { taskIds: [G1] }, getPosterStats: { posterId: HELPER1 }, recommendedTasks: { skills: ["clean"] },
   remoteTasks: {}, tasksNear: { ...HERE, radiusKm: 10 }, urgentTasks: {}, workerServices: { userId: HELPER1 },
@@ -2587,7 +3019,8 @@ await t("a person's own profile adds only the referral code and the weekly goal"
 });
 
 await t("the open feed and every list of other people's tasks ask for no funding or hiring column", async () => {
-  const f = fake(() => ({ data: [], error: null }));
+  // search_posts finds one post, so the smart search reads its row back too.
+  const f = fake((c) => (c.rpc === "search_posts" ? { data: [{ id: TASK, score: 1 }], error: null } : { data: [], error: null }));
   await runOp("listOpenTasks", {}, ctx(f));
   await runOp("searchTasks", { q: "tap" }, ctx(f));
   await runOp("recommendedTasks", { skills: ["tap"] }, ctx(f));
@@ -2958,9 +3391,11 @@ await t("S5-12/S5-13/L2-4: an offer's note and time are checked on the server", 
   }
 });
 
-await t("S5-41: an offered service has a price floor of ₹20 on the server", async () => {
+await t("S5-41: an offered service has a price floor of ₹20 on the server, or no price at all (owner, 1 Dec 2026)", async () => {
   const svc = { id: TASK, title: "Tutoring", description: "x", deliveryDays: 2 };
-  assert.equal((await runOp("updateListing", { ...svc, priceMinor: 0 }, ctx(fake()))).ok, false);
+  assert.equal((await runOp("updateListing", { ...svc, priceMinor: 0 }, ctx(fake()))).ok, true, "no price: ask for a quote");
+  assert.equal((await runOp("updateListing", { ...svc, priceMinor: 1 }, ctx(fake()))).ok, false);
+  assert.equal((await runOp("updateListing", { ...svc, priceMinor: -100 }, ctx(fake()))).ok, false);
   assert.equal((await runOp("updateListing", { ...svc, priceMinor: 1999 }, ctx(fake()))).ok, false);
   assert.equal((await runOp("updateListing", { ...svc, priceMinor: 2000 }, ctx(fake()))).ok, true);
 });
@@ -3015,4 +3450,98 @@ await t("S1-19: a guest's lists are held to the guest limits", async () => {
   const lim = f.calls.flatMap((c) => steps(c, "limit")).flat();
   assert.ok(lim.every((n) => (n as number) <= 100), `a guest read asked for ${lim.join(",")} rows`);
 });
+await t("support (280): openTicket sends the task and photos; an old call still works with empty extras", async () => {
+  const f = fake(() => ({ data: { id: "t1", number: 1042 }, error: null }));
+  const photos = ["media:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", `${UID}/p.jpg`];
+  const r = await runOp("openTicket", { category: "payment", body: "My refund did not arrive", taskId: TASK, attachments: photos }, ctx(f));
+  assert.ok(r.ok);
+  assert.deepEqual(f.calls[0].rpc, "open_support_ticket");
+  assert.deepEqual(f.calls[0].args, {
+    p_category: "payment", p_body: "My refund did not arrive", p_page: null, p_task_id: TASK, p_attachments: photos,
+  });
+  const old = fake(() => ({ data: { id: "t1" }, error: null }));
+  assert.ok((await runOp("openTicket", { category: "bug", body: "The map is blank", page: "Map" }, ctx(old))).ok);
+  assert.deepEqual(old.calls[0].args, { p_category: "bug", p_body: "The map is blank", p_page: "Map", p_task_id: null, p_attachments: [] });
+});
+
+await t("support (280): photos are at most 3 strings and a task id must be an id; bad input never reaches the database", async () => {
+  for (const extra of [
+    { attachments: ["a", "b", "c", "d"] },
+    { attachments: "media:x" },
+    { attachments: [5] },
+    { attachments: ["   "] },
+    { attachments: ["x".repeat(301)] },
+    { taskId: "not-a-task" },
+  ]) {
+    const f = fake();
+    const r = await runOp("openTicket", { category: "bug", body: "hello there", ...extra }, ctx(f));
+    assert.equal(r.ok, false, JSON.stringify(extra).slice(0, 80));
+    assert.equal(f.calls.length, 0);
+  }
+  const f = fake(() => ({ data: { id: "m1" }, error: null }));
+  assert.ok((await runOp("replyTicket", { ticketId: TASK, body: "Here it is", attachments: [`${UID}/a.jpg`, `${UID}/a.jpg`] }, ctx(f))).ok);
+  assert.deepEqual(f.calls[0].args, { p_ticket_id: TASK, p_body: "Here it is", p_attachments: [`${UID}/a.jpg`] });
+  const old = fake(() => ({ data: { id: "m1" }, error: null }));
+  assert.ok((await runOp("replyTicket", { ticketId: TASK, body: "No photos" }, ctx(old))).ok);
+  assert.deepEqual(old.calls[0].args, { p_ticket_id: TASK, p_body: "No photos", p_attachments: [] });
+});
+
+await t("support (280): reopenTicket and rateTicket call their functions; a rating is a whole 1-5", async () => {
+  const f = fake(() => ({ data: { id: TASK }, error: null }));
+  assert.ok((await runOp("reopenTicket", { ticketId: TASK }, ctx(f))).ok);
+  assert.equal(f.calls[0].rpc, "reopen_support_ticket");
+  assert.deepEqual(f.calls[0].args, { p_ticket: TASK });
+  assert.ok((await runOp("rateTicket", { ticketId: TASK, rating: 5, note: "  Quick and kind  " }, ctx(f))).ok);
+  assert.equal(f.calls[1].rpc, "rate_support_ticket");
+  assert.deepEqual(f.calls[1].args, { p_ticket: TASK, p_rating: 5, p_note: "Quick and kind" });
+  assert.ok((await runOp("rateTicket", { ticketId: TASK, rating: 1 }, ctx(f))).ok);
+  assert.deepEqual(f.calls[2].args, { p_ticket: TASK, p_rating: 1, p_note: null });
+  for (const rating of [0, 6, 4.5, "5", null]) {
+    const g = fake();
+    assert.equal((await runOp("rateTicket", { ticketId: TASK, rating }, ctx(g))).ok, false, String(rating));
+    assert.equal(g.calls.length, 0);
+  }
+  const g = fake();
+  assert.equal((await runOp("rateTicket", { ticketId: TASK, rating: 3, note: "x".repeat(501) }, ctx(g))).ok, false);
+  assert.equal((await runOp("reopenTicket", { ticketId: "nope" }, ctx(g))).ok, false);
+  assert.equal(g.calls.length, 0);
+});
+
+await t("support (280): a person gets only their own request and never an internal note", async () => {
+  const f = fake((c) =>
+    c.table === "support_tickets"
+      ? { data: { id: TASK, user_id: UID, number: 1042, task: { id: TASK2, title: "Fix tap" } }, error: null }
+      : { data: [{ id: "m1", body: "hi" }], error: null });
+  const r = await runOp("getTicket", { ticketId: TASK }, ctx(f));
+  assert.ok(r.ok && r.data);
+  const tq = f.calls.find((c) => c.table === "support_tickets")!;
+  assert.deepEqual(steps(tq, "eq"), [["id", TASK], ["user_id", UID]]);
+  const sel = String(steps(tq, "select")[0][0]);
+  for (const col of ["number", "task_id", "first_response_at", "resolved_at", "rating", "task:tasks(id, title)"]) assert.ok(sel.includes(col), col);
+  for (const col of ["assignee_id", "priority", "internal"]) assert.ok(!sel.includes(col), col);
+  const mq = f.calls.find((c) => c.table === "support_messages")!;
+  assert.deepEqual(steps(mq, "eq"), [["ticket_id", TASK], ["internal", false]]);
+  const msel = String(steps(mq, "select")[0][0]);
+  assert.ok(msel.includes("attachments"));
+  assert.ok(!msel.includes("internal"), "the internal flag is not sent");
+
+  const l = fake(() => ({ data: [], error: null }));
+  await runOp("listTickets", {}, ctx(l));
+  const lq = l.calls.find((c) => c.table === "support_tickets")!;
+  assert.deepEqual(steps(lq, "eq"), [["user_id", UID]]);
+  assert.ok(String(steps(lq, "select")[0][0]).includes("task:tasks(id, title)"));
+
+  const none = fake(() => ({ data: null, error: null }));
+  const n = await runOp("getTicket", { ticketId: TASK }, ctx(none));
+  assert.ok(n.ok && n.data === null);
+  assert.equal(none.calls.filter((c) => c.table === "support_messages").length, 0, "no thread read for a request that is not theirs");
+});
+
+await t("support (280): the new ops sit in the support group and are writes", () => {
+  for (const op of ["reopenTicket", "rateTicket"]) {
+    assert.equal(GROUP_OF[op], "support", op);
+    assert.ok(Object.prototype.hasOwnProperty.call(WRITE_OPS, op), op);
+  }
+});
+
 console.log(`\n${passed} passed`);

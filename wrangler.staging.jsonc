@@ -1,0 +1,24 @@
+// Cloudflare Worker for the STAGING user web app (plan task 5.12): static files, plus a small Worker for link previews.
+// `node scripts/cloudflare-web-build.mjs --target staging` builds apps/mobile/dist and writes its _headers file;
+// `npx wrangler deploy --config wrangler.staging.jsonc` uploads it (needs CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "taskdrop-staging",
+  "compatibility_date": "2026-11-01",
+  // Link previews for shared tasks and profiles (cloudflare/link-preview-worker.mjs, the same words as the Vercel
+  // routes api/task-og.mjs and api/profile-og.mjs). It runs only for the addresses in run_worker_first below.
+  // nodejs_compat: the preview code shares apps/mobile/scripts/web-route-pages.mjs, which imports node:fs.
+  "main": "./cloudflare/link-preview-worker.mjs",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./apps/mobile/dist",
+    "binding": "ASSETS",
+    // Only these run the Worker first; it hands every request back to the files unless a link-preview robot asks.
+    "run_worker_first": ["/task/*", "/profile/*"],
+    // Plan 3.6 (T13 #8): every address the site answers is a file (index.html, terms.html, privacy.html, support.html,
+    // copyright.html, get.html: apps/mobile/scripts/web-route-pages.mjs) or an app screen that _redirects rewrites to
+    // index.html (/task/*, /wallet, ...: APP_ROUTES there), so any other path gets 404.html with status 404.
+    // 404.html is the same app, which shows its "Page not found" screen (src/components/NotFound.tsx).
+    "not_found_handling": "404-page"
+  }
+}

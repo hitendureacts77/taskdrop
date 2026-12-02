@@ -17,7 +17,7 @@ import { handoffFresh } from './guestHandoff';
  */
 export const GUEST_OPS: ReadonlySet<string> = new Set([
   'trendingCategories', 'platformHighlights', 'topEarners', 'platformFees', 'publicProfileStats', 'adAuctionRanks',
-  'listOpenTasks', 'searchTasks', 'searchTasksWithPosters', 'attachPosters', 'getTask', 'getTaskDetail',
+  'listOpenTasks', 'searchTasks', 'searchTasksWithPosters', 'searchSuggest', 'searchFallbacks', 'attachPosters', 'getTask', 'getTaskDetail',
   'countBidsByTask', 'getPosterStats', 'recommendedTasks', 'remoteTasks', 'tasksNear', 'urgentTasks',
   'workerServices', 'workersNear', 'listActiveWorkers', 'getProfile', 'listReviewsAbout', 'signMedia',
   'listTaskQuestions', 'listFeedbackBoard', 'getFeedbackPost', 'nearbyPulse', 'workerProofPhotos',
@@ -30,19 +30,19 @@ export const isGuestOp = (op: string) => GUEST_OPS.has(op);
  * QUIET_WRITES this is every write the server has (api.test.ts checks).
  */
 export const ACCOUNT_WRITES: ReadonlySet<string> = new Set([
-  'activatePromotion', 'addPayoutDestination', 'answerTaskQuestion', 'applyReferralCode', 'askTaskQuestion', 'attachMedia',
-  'blockUser', 'cancelPromotion', 'cancelTask', 'cancelWithdrawal', 'commentFeedbackIdea', 'confirmRelease', 'createTask',
-  'createUpload', 'deleteMyAccount', 'endMySessions', 'lockBid', 'markWorkDone', 'openDispute', 'openTicket',
-  'payTaskFromWallet', 'placeBid', 'postFeedbackIdea', 'removeListing', 'removeMedia', 'removePayoutDestination',
+  'activatePromotion', 'addCatalogTerm', 'addPayoutDestination', 'answerTaskQuestion', 'applyReferralCode', 'askTaskQuestion', 'attachMedia',
+  'blockUser', 'cancelPromotion', 'cancelTask', 'cancelWithdrawal', 'dropUnpaidHire', 'inviteHelpers', 'cancelInvite', 'acceptInvite', 'declineInvite', 'commentFeedbackIdea', 'confirmRelease', 'createTask',
+  'createUpload', 'deleteMyAccount', 'endMySessions', 'lockBid', 'markWorkDone', 'notifyHelperAboutTask', 'openDispute', 'openTicket',
+  'payTaskFromWallet', 'placeBid', 'postFeedbackIdea', 'rateTicket', 'removeListing', 'removeMedia', 'removePayoutDestination', 'reopenTicket',
   'replyTicket', 'reportContent', 'requestRevision', 'requestWithdrawal', 'resolveTicket', 'sendCrewMessage', 'sendFeedback',
-  'sendMessage', 'setDefaultPayoutDestination', 'setRepeat', 'raiseTopUp', 'setSaved', 'setWeeklyGoal', 'startPromotion', 'startTask',
+  'sendMessage', 'setDefaultPayoutDestination', 'setPromoAlerts', 'setRepeat', 'setTaskDue', 'raiseTopUp', 'setSaved', 'setWeeklyGoal', 'startPromotion', 'startTask',
   'submitProof', 'submitReview', 'unblockUser', 'updateBid', 'updateListing', 'updateProfile', 'updateProfileExtras',
   'voteFeedbackIdea', 'huntLook', 'huntSendFind', 'huntAcceptFind', 'huntDeclineFind', 'huntAskPart', 'setMapSharing', 'setMapAudience', 'clearMapSpot',
 ]);
 
 /** Writes the app makes on its own (presence, ad counters, devices): signed out they simply do not happen. */
 export const QUIET_WRITES: ReadonlySet<string> = new Set([
-  'markNotificationsRead', 'recordAdClick', 'recordAdImpression', 'recordBirthDate', 'recordDevice', 'registerPushToken', 'forgetPushToken',
+  'markNotificationsRead', 'recordAdClick', 'recordAdImpression', 'recordPromoView', 'recordBirthDate', 'recordDevice', 'registerPushToken', 'forgetPushToken',
   'settleClearedEarnings', 'touchPresence',
 ]);
 
@@ -80,7 +80,7 @@ export const ACCOUNT_COPY: Record<AccountReason, { title: string; body: string }
   offer: { title: 'Your offer is ready. One step left.', body: 'Make your account to send it. Takes a minute: your number, date of birth and a code.' },
   hire: { title: 'Make your account to hire.', body: 'Your money is held safely until you approve the work.' },
   chat: { title: 'Make your account to chat.', body: 'Messages and alerts need an account, so people know who they are talking to.' },
-  money: { title: 'Money needs an account.', body: 'Add money and withdraw once your account is made.' },
+  money: { title: 'Money needs an account.', body: 'Pay for tasks and get paid once your account is made.' },
   profile: { title: 'Make your account to set up your profile.', body: 'Your name, photo and skills go on your account.' },
   save: { title: 'Make your account first.', body: 'This needs an account.' },
   general: { title: 'Make your account first.', body: 'You can look around as much as you like. This step needs an account.' },

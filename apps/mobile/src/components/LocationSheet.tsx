@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text as RNText,
@@ -12,12 +12,13 @@ import {
   Platform,
   type TextInputInstance,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Circle } from 'react-native-svg';
 import { useTheme } from '../providers/ThemeProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { getProfile } from '../data/api';
 import { tx } from './primitives';
+import { TopInsetUsedCtx } from './topInsetUsed';
 import { MapPicker } from './MapPicker';
 import { AddressForm } from './AddressForm';
 import {
@@ -405,7 +406,11 @@ export function LocationSheet({
     }).start();
   }, [visible, rise]);
 
-  const topInset = Math.max(insets.top, 12);
+  // AppGate zeroes insets.top once the staging ribbon or a banner has used the status-bar gap, but this Modal is its own
+  // full-screen window that covers them, so it needs the real status-bar height or the search bar sits under the clock.
+  // On the web there is no status bar, so with the staging ribbon up it starts below the ribbon strip instead.
+  const ribbonUp = useContext(TopInsetUsedCtx);
+  const topInset = Math.max(insets.top, initialWindowMetrics?.insets.top ?? 0, Platform.OS === 'web' && ribbonUp ? 36 : 12);
   const bottomInset = Math.max(insets.bottom, 12);
 
   const tagOf = (place: PickedPlace) => addressTagLabel(place.details);
@@ -592,14 +597,14 @@ export function LocationSheet({
                 </RNText>
               )}
 
-              {provider === 'osm' && (results?.length ?? 0) > 0 && (
+              {(results?.length ?? 0) > 0 && (
                 <RNText
                   style={tx('400', 11, t.colors.muted, {
                     paddingHorizontal: 16,
                     paddingVertical: 10,
                   })}
                 >
-                  Results from OpenStreetMap.
+                  {provider === 'google' ? 'Results from Google Maps.' : 'Results from OpenStreetMap.'}
                 </RNText>
               )}
             </ScrollView>
@@ -638,7 +643,7 @@ export function LocationSheet({
             ) : (
               <CrosshairIcon color={t.colors.accentDeep} />
             )}
-            <RNText style={tx('700', 13, blocked ? t.colors.signal : t.colors.accentDeep)}>
+            <RNText style={tx('700', 13, blocked ? t.colors.signalDeep : t.colors.accentDeep)}>
               {locating ? 'Locating…' : blocked ? 'Turn on location' : 'Use my location'}
             </RNText>
           </Pressable>
@@ -680,7 +685,7 @@ export function LocationSheet({
 
           {note && (
             <View style={{ marginTop: 10 }}>
-              <RNText style={tx('600', 12, t.colors.signal, { lineHeight: 17 })}>{note}</RNText>
+              <RNText style={tx('600', 12, t.colors.signalDeep, { lineHeight: 17 })}>{note}</RNText>
               {blocked && (
                 <Pressable
                   onPress={() => {

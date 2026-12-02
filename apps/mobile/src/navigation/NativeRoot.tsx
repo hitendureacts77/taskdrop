@@ -11,8 +11,9 @@ import { AgeGate } from '../components/AgeGate';
 import { ResumePost } from '../components/ResumePost';
 import { Overlays } from '../components/Overlays';
 import { AccountPrompt } from '../components/AccountPrompt';
+import { PayoutNudge } from '../components/PayoutNudge';
 import { StagingWelcome } from '../components/StagingWelcome';
-import { TourHost } from '../components/tour/TourHost';
+import { WalkthroughHost } from '../components/WalkthroughHost';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { ScreenBoundary } from '../AppProviders';
 import { fontFamilyFor } from '../theme';
@@ -85,13 +86,17 @@ export function NativeRoot() {
             </EdgeInsetApplicationContext.Provider>
           </NavThemeProvider>
           <ResumePost />
+          {/* Inside AgeGate: while it checks the age the stack is unmounted, and an open sent then was lost. */}
+          <ErrorBoundary silent>
+            <WalkthroughHost />
+          </ErrorBoundary>
         </AgeGate>
       </ScreenBoundary>
       <ErrorBoundary silent>
         <Overlays />
         <AccountPrompt />
+        <PayoutNudge />
         <StagingWelcome />
-        <TourHost />
       </ErrorBoundary>
     </KeyboardAvoidingView>
   );

@@ -10,9 +10,10 @@ import { useActions } from '../providers/AppStateProvider';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { getProfile, getWallet, type Profile } from '../data/api';
 import {
-  subscribeToNotifications,
+  subscribeToPings,
   unreadSummaryFor,
   onUnreadChanged,
+  publicProfileStats,
 } from '../data/extras';
 import { imageSource, signedMediaUrl } from '../lib/media';
 import { Icon, type IconName } from './Icon';
@@ -24,9 +25,7 @@ import { GuestSignInPill } from './GuestBits';
 import { tx } from './primitives';
 import { levelFor } from '../lib/levels';
 import { useLayout } from '../lib/layout';
-import { TOUR_COPY } from '../lib/tour';
-import { startTour } from './tour/tourStore';
-import { useTourTarget } from './tour/targets';
+import { WALK_COPY } from '../lib/walkthrough';
 
 /**
  * The bar across the top of every tab: brand, the Post / Earn switch, and the
@@ -67,7 +66,7 @@ export function AppHeader() {
           screens the side menu carries the logo and the Hire/Earn switch. */}
       {!desktop && !tablet ? (
         <>
-          <Pressable onPress={() => reset('home')} accessibilityRole="link" accessibilityLabel="TaskDrop home" hitSlop={6}>
+          <Pressable onPress={() => reset('home', {}, { tab: true })} accessibilityRole="link" accessibilityLabel="TaskDrop home" hitSlop={6}>
             <RNText style={tx('800', tiny ? 16 : tight ? 19 : 21, t.colors.ink, { letterSpacing: -0.6 })}>
               taskdrop<RNText style={tx('800', tiny ? 16 : tight ? 19 : 21, t.colors.accent)}>.</RNText>
             </RNText>
@@ -86,7 +85,7 @@ export function AppHeader() {
 /**
  * Notifications (with the unread count), messages and the account menu -- or,
  * for a guest, the sign-in pill. Drawn by AppHeader on phones and tablets and by
- * the desktop page header. The tour lights the three up together ('headerTools').
+ * the desktop page header.
  */
 export function HeaderTools({ tight = false }: { tight?: boolean }) {
   const t = useTheme();
@@ -95,7 +94,8 @@ export function HeaderTools({ tight = false }: { tight?: boolean }) {
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const { userId, guest } = useAuth();
-  const toolsRef = useTourTarget('headerTools');
+  // Phones and tablets: the face opens the Profile tab (every account row is on Profile or Wallet). The desktop keeps the drawer.
+  const { desktop: onDesktop } = useLayout();
   const same = last.userId === userId;
   const [unread, setUnreadState] = useState(same ? last.unread : 0);
   const [messages, setMessagesState] = useState(same ? last.messages : 0);
@@ -130,7 +130,7 @@ export function HeaderTools({ tight = false }: { tight?: boolean }) {
   useEffect(() => {
     if (!userId) return;
     // A new alert may belong to the other side; recount rather than +1.
-    return subscribeToNotifications(userId, () => {
+    return subscribeToPings(userId, () => {
       void unreadSummaryFor(modeRef.current === 'worker' ? 'worker' : 'poster').then(setUnread);
     });
   }, [userId]);
@@ -158,15 +158,14 @@ export function HeaderTools({ tight = false }: { tight?: boolean }) {
 
   return (
     <>
-      {/* One wrapper so the tour can light up the bell, messages and account menu together. */}
-      <View ref={toolsRef} collapsable={false} style={{ flexDirection: 'row', alignItems: 'center', gap: tight ? 6 : 8 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: tight ? 6 : 8 }}>
       {guest ? <GuestSignInPill /> : (<>
       <IconButton icon="bell" label="Notifications" onPress={() => go('notifications')} badge={unread} size={btn} />
       <IconButton icon="chat" label="Messages" onPress={() => go('inbox')} badge={messages} size={btn} />
       <Pressable
-        onPress={() => setDrawer(true)}
+        onPress={() => (onDesktop ? setDrawer(true) : go('profile'))}
         accessibilityRole="button"
-        accessibilityLabel="Account menu"
+        accessibilityLabel={onDesktop ? "Account menu" : "Profile"}
         style={({ pressed }) => ({ marginLeft: 2, transform: [{ scale: pressed ? 0.94 : 1 }] })}
       >
         <View
@@ -218,6 +217,8 @@ export function AccountDrawer({ visible, onClose }: { visible: boolean; onClose:
   // Plan B has no balance to show: the line just says "Money".
   const { planB } = useMoneyMode();
   const [profile, setProfile] = useState<Profile | null>(null);
+  // Jobs done (released work): what the public profile levels on, not the number of reviews.
+  const [jobsDone, setJobsDone] = useState(0);
   const [balance, setBalance] = useState<number | null>(null);
   const [feedback, setFeedback] = useState(false);
   const [accounts, setAccounts] = useState(false);
@@ -239,6 +240,11 @@ export function AccountDrawer({ visible, onClose }: { visible: boolean; onClose:
   useEffect(() => {
     if (!visible || !userId) return;
     let alive = true;
+    void publicProfileStats(userId)
+      .then((st) => {
+        if (alive) setJobsDone(st?.jobsDone ?? 0);
+      })
+      .catch(() => {});
     void Promise.all([getProfile(userId), getWallet()])
       .then(([p, w]) => {
         if (!alive) return;
@@ -257,7 +263,7 @@ export function AccountDrawer({ visible, onClose }: { visible: boolean; onClose:
     fn();
   };
 
-  const level = levelFor(profile?.worker_rating_count ?? 0, Number(profile?.worker_rating_avg ?? 0));
+  const level = levelFor(jobsDone, Number(profile?.worker_rating_avg ?? 0));
 
   const row = (icon: IconName, label: string, sub: string, onPress: () => void, right?: React.ReactNode) => (
     <Pressable
@@ -369,7 +375,7 @@ export function AccountDrawer({ visible, onClose }: { visible: boolean; onClose:
               <View style={{ height: 1, backgroundColor: t.colors.line, marginVertical: 10 }} />
 
               {row('help', 'Help & support', 'Stuck on a payment, task or your account', () => open(() => go('help')))}
-              {row('sparkle', TOUR_COPY.menuLabel, TOUR_COPY.menuSub, () => open(() => startTour(mode === 'worker' ? 'earn' : 'hire')))}
+              {row('sparkle', WALK_COPY.menuLabel, WALK_COPY.menuSub, () => open(() => go('intro', { replay: true, side: mode === 'worker' ? 'earn' : 'hire' })))}
               {row('trending', 'Ideas & feedback', 'Suggest what we build next, and vote', () => open(() => go('ideas')))}
               {row('chat', 'Send feedback', 'Report a bug or suggest an improvement', () => {
                 onClose();

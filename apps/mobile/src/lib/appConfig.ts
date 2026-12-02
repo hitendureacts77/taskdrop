@@ -5,6 +5,7 @@ import { log } from './monitoring';
 import { isTransient, retryWhile } from './retry';
 import { parseEnvironment, type AppEnvironment } from './environment';
 import { setPublicCache } from './freshness';
+import { LAUNCH_AREAS_OFF, normaliseLaunchAreas, type LaunchAreas } from './launchAreas';
 
 /**
  * What the admin panel has switched for this app: maintenance, a newer
@@ -33,6 +34,8 @@ export type AppConfig = {
     signInGoogle: boolean;
     signInApple: boolean;
     signInPassword: boolean;
+    /** WhatsApp sign-in (plan S.6). Unlike the other sign-in switches, missing means OFF. */
+    signInWhatsApp: boolean;
     posting: boolean;
     bidding: boolean;
     topups: boolean;
@@ -43,7 +46,12 @@ export type AppConfig = {
     publicCache: boolean;
   };
   banner: { text: string; level: 'info' | 'warning' | 'critical'; link: string | null } | null;
+  /** The "How TaskDrop works" YouTube link set in the admin (migration 261), or null. */
+  walkthroughUrl: string | null;
+  /** Where people can post jobs (migration 260). Off, or no area, means everywhere (lib/launchAreas.ts). */
+  launchAreas: LaunchAreas;
 };
+
 
 export const OPEN_CONFIG: AppConfig = {
   environment: 'staging',
@@ -55,6 +63,7 @@ export const OPEN_CONFIG: AppConfig = {
     signInGoogle: true,
     signInApple: true,
     signInPassword: true,
+    signInWhatsApp: false,
     posting: true,
     bidding: true,
     topups: true,
@@ -64,7 +73,10 @@ export const OPEN_CONFIG: AppConfig = {
     publicCache: false,
   },
   banner: null,
+  walkthroughUrl: null,
+  launchAreas: LAUNCH_AREAS_OFF,
 };
+
 
 const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null);
 
@@ -89,6 +101,7 @@ export function normaliseConfig(raw: unknown): AppConfig {
       signInGoogle: feature('signInGoogle'),
       signInApple: feature('signInApple'),
       signInPassword: feature('signInPassword'),
+      signInWhatsApp: f.signInWhatsApp === true,
       posting: feature('posting'),
       bidding: feature('bidding'),
       topups: feature('topups'),
@@ -99,6 +112,8 @@ export function normaliseConfig(raw: unknown): AppConfig {
       publicCache: f.publicCache === true,
     },
     banner: b && text(b.text) ? { text: text(b.text)!, level, link: text(b.link) } : null,
+    walkthroughUrl: text(r.walkthroughUrl),
+    launchAreas: normaliseLaunchAreas(r.launchAreas),
   };
 }
 
@@ -118,6 +133,13 @@ const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringif
 
 let inflight: Promise<void> | null = null;
 
+/**
+ * A good answer is not asked for again within this long (the server marks it good for the same 60 s). One start
+ * used to ask twice: as the script loads, then again when AppGate mounted after the first answer was in.
+ */
+const REUSE_MS = 60_000;
+let answeredAt: number | null = null;
+
 /** A fetch that never got an answer: no network, our own 8-second timeout, or the page being left. */
 function isReachFailure(e: unknown): boolean {
   const name = e instanceof Error ? e.name : '';
@@ -125,9 +147,11 @@ function isReachFailure(e: unknown): boolean {
   return name === 'AbortError' || /network request failed|failed to fetch|fetch failed|load failed|networkerror|aborted/i.test(msg);
 }
 
-/** Ask again. `fresh` skips the browser's one-minute cache (used after a server refusal). */
+/** Ask again. `fresh` skips the one-minute reuse and the browser's cache (used after a server refusal). */
 export function refreshAppConfig(fresh = false): Promise<void> {
   if (inflight) return inflight;
+  const age = answeredAt === null ? null : Date.now() - answeredAt;
+  if (!fresh && age !== null && age >= 0 && age < REUSE_MS) return Promise.resolve();
   inflight = (async () => {
     try {
       const base = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
@@ -160,6 +184,7 @@ export function refreshAppConfig(fresh = false): Promise<void> {
       if ('err' in out) throw out.err;
       if (!out.res.ok) return;
       const next = normaliseConfig(await out.res.json());
+      answeredAt = Date.now();
       // Before anything else: the reuse helpers read this switch (lib/freshness.ts), and turning it off forgets what was kept.
       setPublicCache(next.features.publicCache);
       if (!sameJson(next, current)) {

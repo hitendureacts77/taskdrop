@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text as RNText, Animated, ScrollView, RefreshControl, Pressable, Share } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text as RNText, ScrollView, RefreshControl, Pressable, Share } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Screen, formatINR, cardSurface } from '../components/ui';
 import { HeroCard } from '../components/Hero';
-import { useLayout } from '../lib/layout';
+import { FEED_MAX, useLayout } from '../lib/layout';
 import { CountUp } from '../components/CountUp';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav, useFocusTick } from '../providers/NavProvider';
@@ -17,6 +17,7 @@ import { clearingLine } from '../lib/walletClearing';
 import { useFees } from '../lib/useFees';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { MoneyScreen } from './MoneyScreen';
+import { SlideIn } from '../components/SlideIn';
 import { GuestNote, GuestScreen } from '../components/GuestBits';
 import {
   getProfile,
@@ -31,31 +32,14 @@ import {
 import { Pressy, tx } from '../components/primitives';
 import { AddFundsSheet } from '../components/AddFundsSheet';
 import { AppHeader } from '../components/AppHeader';
+import { TabTitle } from '../components/TabTitle';
+import { walletHeldMinor, walletLine } from '../lib/tabLines';
 import { Icon } from '../components/Icon';
 import { LoadFailed, Pill, SectionTitle, TopBar, UnderlineTabs } from '../components/kit';
+import { PaymentProblemLink } from '../components/HelpWithTask';
 import { MoneyBars, type MoneyBar } from '../components/MoneyBars';
 import { DataTable } from '../components/DataTable';
 import { countMyReferrals, feesSince, platformFees } from '../data/extras';
-
-/** Staggered row entrance, ~ the markup's tdIn keyframe with animation-delay. */
-function SlideIn({ delay, children }: { delay: number; children: React.ReactNode }) {
-  const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const anim = Animated.timing(v, { toValue: 1, duration: 340, delay, useNativeDriver: true });
-    anim.start();
-    return () => anim.stop();
-  }, [v, delay]);
-  return (
-    <Animated.View
-      style={{
-        opacity: v,
-        transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }],
-      }}
-    >
-      {children}
-    </Animated.View>
-  );
-}
 
 /**
  * `insights` is the poster's spending view (chart, fees, periods), opened from
@@ -345,6 +329,7 @@ function WalletBody({ insights = false }: { insights?: boolean } = {}) {
   // The "held" figure at the top is the sum of the held rows listed below it,
   // so the two can never disagree. Until the list loads, the server total.
   const heldMinor = ledgerLoading ? shown.escrow : held.reduce((n, l) => n + l.amountMinor, 0);
+  const titleHeld = walletHeldMinor(worker, heldMinor, shown.earningEscrow);
 
   const available = shown.balance + shown.credits;
   // W3-3: earned money that is still clearing is said in words, with the day it joins Available.
@@ -1015,7 +1000,7 @@ function WalletBody({ insights = false }: { insights?: boolean } = {}) {
     code && !insights ? referral : null,
   ].filter((x): x is React.JSX.Element => x !== null);
   const dPage = (
-    <View style={{ width: '100%', maxWidth: 1280, alignSelf: 'center' }}>
+    <View style={{ width: '100%', maxWidth: FEED_MAX, alignSelf: 'center' }}>
       {dCards}
       {dActions}
       <View style={{ flexDirection: 'row', gap: 24, alignItems: 'flex-start', marginTop: 28 }}>
@@ -1047,8 +1032,8 @@ function WalletBody({ insights = false }: { insights?: boolean } = {}) {
         title={insights ? 'Spending insights' : 'Wallet'}
         reason="money"
         icon="wallet"
-        heading="Your wallet needs an account"
-        body="Money you add, pay and earn shows up here once your account is made."
+        heading="Your money needs an account"
+        body="Money you pay and earn shows up here once your account is made."
       />
     );
   }
@@ -1056,6 +1041,22 @@ function WalletBody({ insights = false }: { insights?: boolean } = {}) {
   return (
     <Screen padded={false}>
       {insights ? <TopBar title="Spending insights" onBack={back} /> : <AppHeader />}
+      {insights || desktop ? null : (
+        <TabTitle
+          title="Wallet"
+          live={walletLine({ loaded, held: formatINR(titleHeld), heldMinor: titleHeld, available: formatINR(available) })}
+          action={
+            <Pressable
+              onPress={() => go('pricing')}
+              accessibilityRole="button"
+              accessibilityLabel="How fees work"
+              style={({ pressed }) => ({ borderWidth: 1.5, borderColor: t.colors.accentBorder, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 14, opacity: pressed ? 0.7 : 1 })}
+            >
+              <RNText style={tx('800', 13.5, t.colors.accentDeep)}>How fees work</RNText>
+            </Pressable>
+          }
+        />
+      )}
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 6, paddingBottom: 16 }}
@@ -1071,6 +1072,7 @@ function WalletBody({ insights = false }: { insights?: boolean } = {}) {
             {referral}
           </>
         )}
+        {insights ? null : <PaymentProblemLink />}
       </ScrollView>
 
       <AddFundsSheet

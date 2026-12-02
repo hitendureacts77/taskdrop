@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text as RNText, TextInput, Pressable, KeyboardAvoidingView } from 'react-native';
 import { Screen } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { VoteBox } from '../components/IdeaRow';
+import { FeedbackFileList } from '../components/FeedbackFiles';
 import { KeyboardSafe } from '../components/KeyboardSafe';
 import { KeyboardScrollView } from '../components/KeyboardScrollView';
 import { Badge, EmptyState, LoadFailed, Shimmer, TopBar, timeAgo } from '../components/kit';
@@ -53,7 +54,12 @@ export function IdeaDetailScreen() {
     void load();
   }, [load]);
 
+  // One vote request at a time (see IdeasScreen), and one comment: a double tap posted it twice.
+  const voting = useRef(false);
+  const sending = useRef(false);
   const vote = async (current: Idea) => {
+    if (voting.current) return;
+    voting.current = true;
     const on = !current.iVoted;
     setIdea((i) => (i ? withVote(i, on) : i));
     try {
@@ -63,11 +69,14 @@ export function IdeaDetailScreen() {
       setIdea((i) => (i ? withVote(i, !on) : i));
       if (isNeedsAccount(e)) return;
       flash(e instanceof Error ? e.message : 'Could not save your vote');
+    } finally {
+      voting.current = false;
     }
   };
 
   const send = async () => {
-    if (!idea || !draft.trim()) return;
+    if (!idea || !draft.trim() || sending.current) return;
+    sending.current = true;
     setBusy(true);
     try {
       const c = await commentOnIdea(idea.id, draft);
@@ -78,6 +87,7 @@ export function IdeaDetailScreen() {
       if (isNeedsAccount(e)) return;
       flash(e instanceof Error ? e.message : 'Could not send that');
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   };
@@ -107,6 +117,7 @@ export function IdeaDetailScreen() {
                 {idea.mine ? 'You' : idea.author} · {timeAgo(idea.createdAt)}
               </RNText>
               {idea.body ? <RNText style={tx('400', 15, t.colors.ink, { marginTop: 14, lineHeight: 23 })}>{idea.body}</RNText> : null}
+              <FeedbackFileList files={idea.attachments ?? []} />
 
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 18 }}>
                 <VoteBox idea={idea} onVote={(x) => void vote(x)} wide />

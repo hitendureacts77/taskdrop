@@ -64,6 +64,13 @@ verify_jwt = false
 [functions.inngest]
 verify_jwt = false
 
+# WhatsApp sign-in (plan S.6, migration 281): Meta calls this when someone sends "Sign me in to TaskDrop: TD-...".
+# Meta has no Supabase session, so the platform check is off; the function checks Meta's X-Hub-Signature-256
+# (HMAC-SHA256 of the raw body with WHATSAPP_APP_SECRET) before reading anything, and the GET subscribe check
+# needs WHATSAPP_VERIFY_TOKEN.
+[functions.whatsapp-webhook]
+verify_jwt = false
+
 # ---------------------------------------------------------------------------
 # Auth settings that the project needs, kept here so they are reviewed like code.
 #
@@ -82,6 +89,8 @@ additional_redirect_urls = [
   "https://taskdrop.in/**",
   "https://www.taskdrop.in",
   "https://www.taskdrop.in/**",
+  "https://taskdrop-staging.hitendureacts.workers.dev",
+  "https://taskdrop-staging.hitendureacts.workers.dev/**",
   "https://taskdrop-admin.vercel.app/auth/callback",
   "http://localhost:8081",
   "http://localhost:8081/**",

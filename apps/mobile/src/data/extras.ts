@@ -6,11 +6,13 @@ import { subscribeLive } from '../lib/live';
 import { UNREAD_WINDOW, unreadSummary } from '../lib/unread';
 import { forgetEverything, reusePublic, reuseWhileFresh } from '../lib/freshness';
 import type { Tables } from '@taskdrop/db-types';
-import { guestGate, primeProfile, type Task, type Profile } from './api';
+import { guestGate, primeProfile, listMyTasks, listMyAssignments, type Task, type Profile } from './api';
+import { TICKET_CATEGORIES, type SupportMessage, type SupportTicket, type TicketCategory } from '../lib/supportTicket';
 import { isGuestOp } from '../lib/guest';
 import type { Idea, IdeaComment, IdeaKind, IdeaStatus } from '../lib/ideas';
-import { EVERYONE_MAP_NOTICE, PEOPLE_MAP_NOTICE, type MapAudience } from '../lib/mapSpot';
+import type { FeedbackFile } from '../lib/media';
 import { passwordProblem } from '../lib/passwordRules';
+import type { ChatState } from '../lib/chatWindow';
 
 /**
  * The second-wave features: notifications, saved tasks, help & support,
@@ -113,6 +115,16 @@ export async function markChatRead(taskId: string): Promise<void> {
 }
 
 /**
+ * "A notification was written for this user", live, without reading it: for listeners that only recount or
+ * refetch (SyncProvider, the header's bell). Saves the getNotification round trip per ping (speed review C6).
+ */
+export function subscribeToPings(_userId: string, onPing: () => void): () => void {
+  return subscribeLive((ping) => {
+    if (ping.kind === 'notification' && ping.id) onPing();
+  });
+}
+
+/**
  * New notifications for this user, live. Returns an unsubscribe function. On
  * each ping the row is fetched from the server.
  */
@@ -141,39 +153,68 @@ export async function setSaved(taskId: string, saved: boolean): Promise<void> {
 
 // ---------------------------------------------------------- help & support --
 
-export type Ticket = Tables<'support_tickets'>;
-export type TicketMessage = Tables<'support_messages'>;
-export type TicketCategory = 'payment' | 'task' | 'account' | 'safety' | 'bug' | 'other';
+export type Ticket = SupportTicket;
+export type TicketMessage = SupportMessage;
+export { TICKET_CATEGORIES, type TicketCategory };
 
-export const TICKET_CATEGORIES: { key: TicketCategory; label: string }[] = [
-  { key: 'payment', label: 'Payment or withdrawal' },
-  { key: 'task', label: 'A task or a worker' },
-  { key: 'account', label: 'My account' },
-  { key: 'safety', label: 'Safety concern' },
-  { key: 'bug', label: 'Something is broken' },
-  { key: 'other', label: 'Something else' },
-];
-
-export const listTickets = () => ask<Ticket[]>('listTickets', {}, []);
+export const listTickets = () => ask<SupportTicket[]>('listTickets', {}, []);
 
 export const getTicket = (id: string) =>
-  act<{ ticket: Ticket; messages: TicketMessage[] } | null>('getTicket', { ticketId: id });
+  act<{ ticket: SupportTicket; messages: SupportMessage[] } | null>('getTicket', { ticketId: id });
 
-export const openTicket = (category: TicketCategory, body: string, page?: string) =>
-  act<Ticket>('openTicket', { category, body, page: page ?? null });
+/** Optional extras (Piece S): the task the message is about, and up to 3 photo references. An old server ignores them. */
+export type TicketExtras = { taskId?: string | null; attachments?: string[] };
 
-export const replyTicket = (ticketId: string, body: string) => act<TicketMessage>('replyTicket', { ticketId, body });
+export const openTicket = (category: TicketCategory, body: string, page?: string, extras: TicketExtras = {}) =>
+  act<SupportTicket>('openTicket', {
+    category,
+    body,
+    page: page ?? null,
+    ...(extras.taskId ? { taskId: extras.taskId } : {}),
+    ...(extras.attachments?.length ? { attachments: extras.attachments } : {}),
+  });
 
-export const resolveTicket = (ticketId: string) => act<Ticket>('resolveTicket', { ticketId });
+export const replyTicket = (ticketId: string, body: string, attachments: string[] = []) =>
+  act<SupportMessage>('replyTicket', { ticketId, body, ...(attachments.length ? { attachments } : {}) });
+
+export const resolveTicket = (ticketId: string) => act<SupportTicket>('resolveTicket', { ticketId });
+
+export const reopenTicket = (ticketId: string) => act<SupportTicket>('reopenTicket', { ticketId });
+
+export const rateTicket = (ticketId: string, rating: number, note?: string) =>
+  act<SupportTicket>('rateTicket', { ticketId, rating, ...(note?.trim() ? { note: note.trim().slice(0, 500) } : {}) });
+
+export type SupportTask = { id: string; title: string; role: 'posted' | 'working'; at: string };
+
+/** The person's recent tasks to link a message to: ones they posted, and ones they are working on. Newest first. */
+export async function listSupportTasks(userId: string, limit = 8): Promise<SupportTask[]> {
+  const [posted, working] = await Promise.all([
+    listMyTasks(userId).catch(() => [] as Task[]),
+    listMyAssignments(userId).catch(() => []),
+  ]);
+  const rows: SupportTask[] = [
+    ...posted.map((t) => ({ id: t.id, title: t.title, role: 'posted' as const, at: t.updated_at })),
+    ...working.flatMap((x) => (x.tasks ? [{ id: x.tasks.id, title: x.tasks.title, role: 'working' as const, at: x.tasks.updated_at }] : [])),
+  ];
+  const seen = new Set<string>();
+  return rows
+    .sort((p, q) => Date.parse(q.at) - Date.parse(p.at))
+    .filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)))
+    .slice(0, limit);
+}
 
 // ---------------------------------------------------------------- feedback --
 
 export type FeedbackKind = 'broken' | 'idea' | 'confusing' | 'praise';
 
-export async function sendFeedback(kind: FeedbackKind, body: string, page?: string): Promise<void> {
+export async function sendFeedback(kind: FeedbackKind, body: string, page?: string, attachments: FeedbackFile[] = []): Promise<void> {
   const text = body.trim();
   if (text.length < 3) throw new Error('Write a little more first');
-  await act('sendFeedback', { kind, body: text, page: page ?? null }, 'Sign in to send feedback');
+  await act(
+    'sendFeedback',
+    { kind, body: text, page: page ?? null, ...(attachments.length ? { attachments } : {}) },
+    'Sign in to send feedback',
+  );
 }
 
 // ------------------------------------------------------ feedback board (136) --
@@ -206,10 +247,14 @@ export const listIdeas = (q: IdeaQuery = {}) =>
 export const getIdea = (id: string) =>
   act<{ post: Idea; comments: IdeaComment[] } | null>('getFeedbackPost', { postId: id });
 
-export async function postIdea(title: string, body: string, category: IdeaKind): Promise<Idea> {
+export async function postIdea(title: string, body: string, category: IdeaKind, attachments: FeedbackFile[] = []): Promise<Idea> {
   const t = title.trim();
   if (t.length < 3) throw new Error('Give your idea a short title first');
-  return act<Idea>('postFeedbackIdea', { title: t, body: body.trim(), category }, 'Sign in to suggest an idea');
+  return act<Idea>(
+    'postFeedbackIdea',
+    { title: t, body: body.trim(), category, ...(attachments.length ? { attachments } : {}) },
+    'Sign in to suggest an idea',
+  );
 }
 
 export const voteIdea = (id: string, on: boolean) =>
@@ -306,6 +351,8 @@ export type Thread = {
   lastAt: string;
   lastFromMe: boolean;
   status: string;
+  /** Whether the chat may still be written to; null if the check failed. */
+  chat?: ChatState | null;
 };
 
 export const listThreads = () => ask<Thread[]>('listThreads', {}, []);
@@ -352,57 +399,15 @@ let lastPresence = 0;
 
 /**
  * Record that this person has TaskDrop open. At most every 45s; never throws. Resolves true when a request was
- * made, false when the throttle skipped it (so a spot passed in was not sent).
- * `spot` is the already-snapped map cell (lib/useMapSpot.ts nextSpot); it is sent only when given,
- * so with sharing off the request carries no position at all.
+ * made, false when the throttle skipped it. It carries no position (the People map layer and its shared spots
+ * were removed in task 1.21 row A).
  */
-export async function touchPresence(_userId: string, spot?: { lat: number; lng: number } | null): Promise<boolean> {
+export async function touchPresence(_userId: string): Promise<boolean> {
   if (Date.now() - lastPresence < 45_000) return false;
   lastPresence = Date.now();
-  const shared = spot && Number.isFinite(spot.lat) && Number.isFinite(spot.lng) ? { spot: { lat: spot.lat, lng: spot.lng } } : {};
-  await quietly('touchPresence', shared, null);
+  await quietly('touchPresence', {}, null);
   return true;
 }
-
-// ------------------------------------------------------------------ my people --
-
-/**
- * Someone who chose to share a rounded spot (migrations 159 + 160). Cells only, never exact.
- * kind 'mine': someone I finished a task with (full name, photo, job count, a ~550 m cell).
- * kind 'nearby': another signed-in adult who chose "Everyone nearby" (first name only, no photo, no job count,
- * a ~2 km cell). Older servers send no `kind`: those rows are always people I worked with.
- */
-export type MapPerson = {
-  id: string;
-  display_name: string | null;
-  avatar_url: string | null;
-  last_seen_at: string | null;
-  lat: number;
-  lng: number;
-  km: number;
-  jobs: number;
-  spot_at: string;
-  kind?: 'mine' | 'nearby';
-};
-
-/** People with a live rounded spot near a point, my people first, then nearest. Empty for guests and on any error. */
-export const mapPeople = (near: { lat: number; lng: number }, radiusKm: number) =>
-  quietly<MapPerson[]>('mapPeople', { lat: near.lat, lng: near.lng, radiusKm }, []);
-
-export type MapSharing = { share_live: boolean; consented_at: string | null; notice_version: string; audience?: MapAudience };
-
-/** My own sharing choice, or null when I never chose (or am signed out). */
-export const getMapSharing = () => quietly<MapSharing | null>('mapSharing', {}, null);
-
-/** Save the choice. Turning it off also deletes my spot (and puts the audience back to my people). Throws on failure. */
-export const setMapSharing = (on: boolean) => act<null>('setMapSharing', { on, notice: PEOPLE_MAP_NOTICE });
-
-/** Choose who may see my spot. Sharing must already be on. Throws on failure. */
-export const setMapAudience = (audience: MapAudience) =>
-  act<null>('setMapAudience', { audience, notice: audience === 'everyone' ? EVERYONE_MAP_NOTICE : PEOPLE_MAP_NOTICE });
-
-/** Delete my shared spot right now (ghost mode) without changing the saved choice. Throws on failure. */
-export const clearMapSpot = () => act<null>('clearMapSpot', {});
 
 // ------------------------------------------------------------------ fees -----
 
