@@ -157,7 +157,16 @@ export async function aiWritePost(input: AiPostInput): Promise<AiPostResult> {
   }
 }
 
-const squeeze = (s: string) => String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+// Dashes and quotes count as one kind: the AI often writes "6-10" for "6–10" or ' for ’, and the answer was
+// then added back as a second line (2 Dec 2026).
+const squeeze = (s: string) =>
+  String(s ?? '')
+    .toLowerCase()
+    .replace(/[‐-―−]/g, '-')
+    .replace(/[‘’ʼ]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 /**
  * The description with every answer the person gave still in it: an answer that the AI's text (or the title)

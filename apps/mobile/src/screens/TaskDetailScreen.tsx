@@ -1300,7 +1300,7 @@ function TaskDetailBody() {
                 {finishNote}
                 {body ? (
                   <View style={{ marginTop: 22 }}>
-                    <RNText style={tx('800', 15, t.colors.ink, { marginBottom: 8 })}>What they need</RNText>
+                    <RNText style={tx('800', 15, t.colors.ink, { marginBottom: 8 })}>{isService ? 'About this service' : 'What they need'}</RNText>
                     <TaskDescription text={body} title={detail.title} />
                   </View>
                 ) : null}

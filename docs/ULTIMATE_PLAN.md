@@ -2502,6 +2502,25 @@ done 1.18
 **Done when:** the phone update is out and you have looked at Help & support in the app and the Support page in the admin.
 </details>
 
+<details id="t1-24" data-short="Every-flow sweep">
+<summary>[CLAUDE] <b>1.24</b> Every flow tried and fixed (your 2 Dec message and two videos) <small>· added 2 Dec · Wallet hides the poster's spend · post wizard, reviews, service page fixed · 6 parallel sessions plus checks on staging · Done 2 Dec (PRs 761 to 767 and 768) · phones get it with the next OTA, waiting for your OK</small></summary>
+
+**In plain words:** you said the Wallet must never show a poster how much they have spent, and asked for every flow to be tried, every way it can go, and fixed. Six sessions each swept one area (poster money, worker side, account and discovery, post wizard, reviews and My Tasks, service page); Claude merged and checked each one, then tried the fixed flows on staging in Chrome.
+
+- [x] [opus] Wallet: the poster's card shows only **Held safely** (and refunds); no "paid" or "spent" total anywhere a poster sees, Analytics too (PR 761) · Done 2 Dec
+- [x] [opus] Post wizard: "Enhance my post with AI" moved to Review; the category you picked is never changed by AI; price for the whole task, per hour, per day or per month with a count (₹500/hr × 4 = ₹2,000, checked by the server, migration 285); Android price box fixed (PR 764) · Done 2 Dec
+- [x] [opus] Reviews: one review per task, the server refuses a second (migration 284); cards show the worker and your rating; "Your date passed" no longer shows on "No fixed date" tasks (PR 765) · Done 2 Dec
+- [x] [sonnet] Service page: "Send X a task" opens an empty post (not the worker's own listing); "Offered by", "Jobs done", rate and delivery time; no poster stats on a worker's service (PR 766) · Done 2 Dec
+- [x] [opus] Poster flow sweep: Plan B notice fixes (migrations 290, 291), Pay screen end states, push taps open the task, lock-screen money pushes plain, change note reaches the worker (PR 763) · Done 2 Dec
+- [x] [opus] Worker flow sweep: offer limits checked in the database (migration 288), My Work states, double taps, listings (PR 767) · Done 2 Dec
+- [x] [opus] Account, Home, Explore, chat sweep: 19 fixes (PR 762) · Done 2 Dec
+- [x] [opus] Found while checking on staging: after Enhance, an answer the AI reworded ("6-10" for "6–10") was added again as a second line; service text now titled "About this service"; a regular job no longer says "quote your price per visit" when the price is per hour (PR 768) · Done 2 Dec
+- [ ] Phones: an OTA on the staging channel carries all of this, waiting for your OK
+- [ ] taskdrop.in shows these fixes once Vercel's daily limit of 100 builds resets (the Cloudflare staging copy, taskdrop-staging.hitendureacts.workers.dev, already has them)
+
+**Notes:** the AI writer on staging has one model; when Google's side is busy (it answered 503 once in the test) Enhance says so and the post stays as it is. A second model in `AI_HELPER_MODEL` would cover that; say if you want it added.
+</details>
+
 > **GATE 1: do not start Step 3 until all of these are true** (Step 2 can start at the same time as Step 1)
 
 - [-] Every decision has an answer (1.1). **Future scope (your decision, 1 Nov 2026):** no gate waits on it; each open decision is answered when the task that needs it comes up.
