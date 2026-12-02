@@ -7,6 +7,7 @@ import { FUNCTIONS_REGION, currentUserId, supabase } from '../lib/supabase';
 import { subscribeLive } from '../lib/live';
 import { messageFromPing } from '../lib/chatThread';
 import { count, log } from '../lib/monitoring';
+import { reviewsForRole } from '../lib/reviewsByRole';
 import { noteChange, reusePublic, reuseWhileFresh } from '../lib/freshness';
 import { isPlanB } from '../lib/moneyFlow';
 import { noteOfferSent } from '../lib/appPrompt';
@@ -264,7 +265,7 @@ export const getMoneyLedger = (limit = 100) => ask<MoneyLedger | null>('getMoney
 export type Review = Tables<'reviews'> & { author: Profile | null };
 
 export const listReviewsAbout = (userId: string, role: Enums<'app_role'>, limit = 10) =>
-  act<Review[]>('listReviewsAbout', { userId, role, limit });
+  act<Review[]>('listReviewsAbout', { userId, role, limit }).then((rows) => reviewsForRole(rows, role));
 
 export type PosterStats = { profile: Profile | null; requestsPosted: number };
 
