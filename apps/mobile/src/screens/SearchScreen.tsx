@@ -456,7 +456,8 @@ function HireSearch() {
     });
   };
 
-  const ctaLabel = searchCtaLabel(count, countFailed);
+  // The count is of helpers' services (kindFor('poster')), so the button says services.
+  const ctaLabel = searchCtaLabel(count, countFailed, SEARCH_COUNT_LIMIT, 'service');
 
   const locationSheet = (
     <LocationSheet

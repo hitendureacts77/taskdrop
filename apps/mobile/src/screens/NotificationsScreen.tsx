@@ -26,6 +26,9 @@ import { GuestScreen } from '../components/GuestBits';
 import { mergeById } from '../lib/mergeById';
 import { UNREAD_WINDOW, onSide } from '../lib/unread';
 
+/** Money alerts the server writes without a task (migrations 100, 128): a tap opens the money page. */
+const WALLET_KINDS = new Set(['payout_paid', 'payout_failed', 'wallet_refund', 'wallet']);
+
 const ICON: Record<string, IconName> = {
   quote: 'tag',
   picked: 'check',
@@ -137,7 +140,8 @@ export function NotificationsScreen() {
       setRows((cur) => (cur ?? []).map((r) => (r.id === n.id ? { ...r, read_at: new Date().toISOString() } : r)));
     }
     if (n.ticket_id) return go('ticket', { ticketId: n.ticket_id });
-    if (n.kind === 'referral') return go('wallet');
+    // Money alerts with no task (a payout sent or failed, a refund to the wallet) open the money page; they used to do nothing.
+    if (n.kind === 'referral' || (!n.task_id && WALLET_KINDS.has(n.kind))) return go('wallet');
     if (n.kind === 'feedback') return go('ideas');
     if (!n.task_id || !userId) return;
     if (n.kind === 'message') return go('chat', { taskId: n.task_id });

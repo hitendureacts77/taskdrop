@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View, Text as RNText } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
@@ -31,7 +31,11 @@ export function FeedbackSheet({ visible, onClose }: { visible: boolean; onClose:
   const [files, setFiles] = useState<FeedbackFile[]>([]);
   const [uploading, setUploading] = useState(false);
 
+  // A ref, not busy: a double tap in one frame sent the same feedback twice (there is no server dedupe for it).
+  const sending = useRef(false);
   const send = async () => {
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     try {
       await sendFeedback(kind, body, screen, files);
@@ -43,6 +47,7 @@ export function FeedbackSheet({ visible, onClose }: { visible: boolean; onClose:
       if (isNeedsAccount(e)) return;
       flash(e instanceof Error ? e.message : 'Could not send that');
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   };
