@@ -73,7 +73,6 @@ export function DetailSheetScreen() {
 
   const cta = worker ? 'Send offer' : `Send ${who} a task`;
 
-  // Only a real task has a uuid; the design sample rows do not.
   const realId = row.id && /^[0-9a-f-]{36}$/i.test(row.id) ? row.id : null;
 
   const send = async () => {
@@ -84,7 +83,7 @@ export function DetailSheetScreen() {
       // anything. The worker believed they had quoted and the poster never saw
       // a thing -- the worst possible failure for a marketplace, because it is
       // silent on both sides.
-      if (!realId) return flash('This is a sample card — open a real task to send an offer');
+      if (!realId) return;
       if (guest) return needAccount('offer', () => void send());
       if (!userId) return flash('Sign in to send an offer');
       if (quoteNote) return flash(quoteNote);

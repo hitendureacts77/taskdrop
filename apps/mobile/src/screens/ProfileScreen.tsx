@@ -66,7 +66,7 @@ const SHARED_ROWS: MenuRow[] = [
 const WORKER_ROWS: MenuRow[] = [
   { icon: 'briefcase' as IconName, label: 'Work for you', go: 'myQuotes' },
   { icon: 'trophy' as IconName, label: 'Streaks and badges', go: 'streaks' },
-  { icon: 'trending' as IconName, label: 'Promotions', go: 'promotions' },
+  { icon: 'megaphone' as IconName, label: 'Promotions', go: 'promotions' },
   { icon: 'bookmark' as IconName, label: 'Saved tasks', go: 'saved' },
   ...SHARED_ROWS,
 ];
@@ -74,7 +74,7 @@ const WORKER_ROWS: MenuRow[] = [
 const POSTER_ROWS: MenuRow[] = [
   { icon: 'heart' as IconName, label: 'My regulars', go: 'regulars' },
   { icon: 'bookmark' as IconName, label: 'Saved tasks', go: 'saved' },
-  { icon: 'trending' as IconName, label: 'Promotions', go: 'promotions' },
+  { icon: 'megaphone' as IconName, label: 'Promotions', go: 'promotions' },
   ...SHARED_ROWS,
 ];
 

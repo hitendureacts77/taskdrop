@@ -120,8 +120,7 @@ export function CompareScreen() {
     };
   }, [taskId, focusTick, reloadTick]);
 
-  // Real quotes on this task. Without a task id (sample navigation) we keep the
-  // design's example rows so the screen still reads correctly.
+  // Real offers on this task.
   useEffect(() => {
     let alive = true;
     if (!taskId) {
@@ -175,7 +174,6 @@ export function CompareScreen() {
   const chosenRow = sorted.find((r) => r.chosen || (lockedBidId !== null && r.bidId === lockedBidId));
   const pickRow = decided ? chosenRow : pickOffer(sorted, picked);
 
-  // Sample navigation has no task behind it, so fall back to the design copy.
   const quoteCount = rows?.length ?? sorted.length;
   const headerLine = task
     ? (STATUS_LABEL[task.status] ?? 'OPEN') + ' · ' + quoteCount + (quoteCount === 1 ? ' OFFER' : ' OFFERS')
@@ -219,10 +217,6 @@ export function CompareScreen() {
       }
       return;
     }
-    // No bid id means this is a sample quote. Sending someone to a payment
-    // screen for it would take real money against an assignment that was never
-    // created.
-    flash('That is a sample offer — pick a real one from your requests');
   };
 
   return (
@@ -498,7 +492,7 @@ export function CompareScreen() {
             elevation: 6,
           }}
         >
-          <RNText style={tx('700', 16, t.colors.onAccent)}>Choose offer · {formatINR(pickRow.priceMinor)}</RNText>
+          <RNText style={tx('700', 16, t.colors.onAccent)}>Choose this offer · {formatINR(pickRow.priceMinor)}</RNText>
         </Pressy>
         <RNText style={tx('400', 12, t.colors.muted, { textAlign: 'center', marginTop: 10, lineHeight: 18 })}>
           Phone numbers are shared once the work starts.

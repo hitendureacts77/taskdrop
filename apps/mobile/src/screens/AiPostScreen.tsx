@@ -1474,7 +1474,7 @@ export function AiPostScreen() {
   if (phase === 'when') {
     body = (
       <>
-        {heading('Close this task by', 'Workers see this date. If it passes with nobody picked, the task stays open and we remind you to pick a new one. No fixed date keeps it open until you pick someone.')}
+        {heading('Close this task by', 'Workers see this date. The task stays open after it.')}
         {whenAuto !== null && whenKey === whenAuto ? (
           <RNText style={tx('600', 12, t.colors.accentDeep, { marginTop: 12 })} accessibilityLiveRegion="polite">
             From what you wrote
@@ -1540,7 +1540,7 @@ export function AiPostScreen() {
 
     body = (
       <>
-        {heading('What will you pay?', 'Your price, your call. You pay only when you pick an offer, and TaskDrop holds it until you approve the work.')}
+        {heading('What will you pay?', 'Your price. TaskDrop holds it until you approve the work.')}
         {/* For the whole task, or a rate per hour, day or month times how many (owner, 2 Dec 2026). */}
         {label('PRICE IS FOR')}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }} accessibilityRole="radiogroup">
@@ -1928,7 +1928,7 @@ export function AiPostScreen() {
           <View style={{ height: 1, backgroundColor: t.colors.line }} />
           <Row label="Held safely when you accept an offer" value={formatINR(price * 100 + feeMinor)} strong />
           <RNText style={tx('400', 11, t.colors.muted, { lineHeight: 16 })}>
-            The final figure follows the offer you accept. Nothing is charged now.
+            The final figure follows the offer you accept.
           </RNText>
         </View>
 

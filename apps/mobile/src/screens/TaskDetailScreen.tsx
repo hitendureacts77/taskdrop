@@ -103,41 +103,6 @@ type Detail = {
   lng?: number | null;
 };
 
-// Fallbacks mirror _design_source.jsx `fallbackDetail` (converted to paise).
-const FALLBACK_WORKER: Detail = {
-  who: 'Customer 9014',
-  rating: '4.8',
-  whoMeta: '31 requests posted · 3.2 km away',
-  tag: 'PRODUCTS',
-  title: 'Vintage 35mm film camera',
-  body: 'Working SLR, clean viewfinder, tested shutter. Pentax or Olympus preferred, lens included.',
-  amountMinor: 450000,
-  by: '9 Sep, 6 PM',
-  hasMedia: false,
-  mediaPath: null,
-  mediaKind: null,
-  mediaSeconds: null,
-  glyph: '▶',
-  dur: '0:34',
-};
-
-const FALLBACK_POSTER: Detail = {
-  who: 'Worker 3315',
-  rating: '4.9',
-  whoMeta: '61 jobs done · 4 km away',
-  tag: 'SERVICES',
-  title: 'Bespoke carpentry and joinery',
-  body: 'Ten years of joinery. Wardrobes, shelving, alcove units, on-site fitting included.',
-  amountMinor: 120000,
-  by: null,
-  hasMedia: false,
-  mediaPath: null,
-  mediaKind: null,
-  mediaSeconds: null,
-  glyph: '▤',
-  dur: null,
-};
-
 const QUOTE_STEP_MINOR = 5000; // ₹50
 const MIN_QUOTE_MINOR = PRICE_LIMITS.MIN_MINOR; // ₹20, the smallest offer
 
@@ -188,13 +153,39 @@ function TaskLoadFailed() {
   );
 }
 
+/**
+ * Opened with only a task id (the support ticket's "About this task"): the task is read first, then this same step
+ * shows it, "not available" or "couldn't load".
+ */
+function TaskById() {
+  const { params, back, replace } = useNav();
+  const taskId = typeof params.taskId === 'string' ? params.taskId : null;
+  useEffect(() => {
+    if (!taskId) return;
+    let alive = true;
+    void readTaskLink(taskId, getTask, roughPlace).then((to) => {
+      if (alive) replace(to.screen, { ...to.params, taskId });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [taskId, replace]);
+  if (!taskId) return <TaskUnavailable />;
+  return (
+    <Screen padded={false}>
+      <TopBar title="Task" onBack={back} />
+    </Screen>
+  );
+}
+
 export function TaskDetailScreen() {
   const { params } = useNav();
   if (params.loadFailed === true) return <TaskLoadFailed />;
+  if (params.unavailable === true) return <TaskUnavailable />;
+  if (!isFeedRow(params.row)) return <TaskById />;
   // Keyed by the task, so opening another listing in the same place on the web never keeps the last one's worker,
   // price or distance on screen.
-  const key = isFeedRow(params.row) ? (params.row.id ?? '') : typeof params.taskId === 'string' ? params.taskId : '';
-  return params.unavailable === true ? <TaskUnavailable /> : <TaskDetailBody key={key} />;
+  return <TaskDetailBody key={params.row.id ?? ''} />;
 }
 
 function TaskDetailBody() {
@@ -208,39 +199,35 @@ function TaskDetailBody() {
   // Wide desktop: the task on the left, the price, offer and poster on the right (components/TwoPane.tsx).
   const { twoPane: split, contentWidth } = useLayout();
   const detail: Detail = useMemo(() => {
-    const row = params.row;
-    if (isFeedRow(row)) {
-      return {
-        id: row.id,
-        who: row.who,
-        rating: row.rating,
-        whoMeta: row.whoMeta,
-        tag: row.tag,
-        ...(row.category ? { category: row.category } : {}),
-        title: row.title,
-        body: row.body,
-        amountMinor: row.amountMinor,
-        by: row.by,
-        hasMedia: row.hasMedia,
-        glyph: row.glyph,
-        mediaPath: row.mediaPath,
-        mediaKind: row.mediaKind,
-        mediaSeconds: row.mediaSeconds,
-        dur: row.dur,
-        options: row.options ?? [],
-        ...(row.kind ? { kind: row.kind } : {}),
-        ...(row.posterId ? { posterId: row.posterId } : {}),
-        ...(row.poster ? { poster: row.poster } : {}),
-        ...(typeof row.minutes === 'number' ? { minutes: row.minutes } : {}),
-        ...(row.lat !== undefined ? { lat: row.lat } : {}),
-        ...(row.lng !== undefined ? { lng: row.lng } : {}),
-      };
-    }
-    return worker ? FALLBACK_WORKER : FALLBACK_POSTER;
+    const row = params.row as FeedRow;
+    return {
+      id: row.id,
+      who: row.who,
+      rating: row.rating,
+      whoMeta: row.whoMeta,
+      tag: row.tag,
+      ...(row.category ? { category: row.category } : {}),
+      title: row.title,
+      body: row.body,
+      amountMinor: row.amountMinor,
+      by: row.by,
+      hasMedia: row.hasMedia,
+      glyph: row.glyph,
+      mediaPath: row.mediaPath,
+      mediaKind: row.mediaKind,
+      mediaSeconds: row.mediaSeconds,
+      dur: row.dur,
+      options: row.options ?? [],
+      ...(row.kind ? { kind: row.kind } : {}),
+      ...(row.posterId ? { posterId: row.posterId } : {}),
+      ...(row.poster ? { poster: row.poster } : {}),
+      ...(typeof row.minutes === 'number' ? { minutes: row.minutes } : {}),
+      ...(row.lat !== undefined ? { lat: row.lat } : {}),
+      ...(row.lng !== undefined ? { lng: row.lng } : {}),
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.row]);
-  // The made-up fallback is not a task's name.
-  useDocumentTitle(isFeedRow(params.row) ? detail.title : null);
+  useDocumentTitle(detail.title);
 
   const [quote, setQuote] = useState(detail.amountMinor);
   // A worker either accepts the posted price (the stepper stays hidden and the offer is the budget) or chooses to
@@ -251,7 +238,6 @@ function TaskDetailBody() {
     if (!counterOn) setQuote(detail.amountMinor);
   }, [counterOn, detail.amountMinor]);
 
-  // Only a real row has a uuid; sample rows keep the design copy.
   const realId = detail.id && /^[0-9a-f-]{36}$/i.test(detail.id) ? detail.id : null;
 
   const share = useShare(flash);
@@ -423,12 +409,6 @@ function TaskDetailBody() {
     : delta === 0 ? 'same as asked' : delta > 0 ? `+${formatINR(delta)} above` : `−${formatINR(-delta)} below`;
   const deltaColor = underMin ? t.colors.signalDeep : delta === 0 ? t.colors.muted : delta > 0 ? t.colors.goldInk : t.colors.accentDeep;
 
-  // The design's sample rows carry their record inside a display string. A real task has a real person behind it,
-  // so the string is used only for a sample (it held the poster's place for a real row: "Jobs completed: Madhapur").
-  const whoMetaParts = detail.whoMeta.split(' · ');
-  const sampleRecord = realId ? null : (whoMetaParts[0] ?? null);
-  const sampleDistance = realId ? null : (whoMetaParts[1] ?? null);
-
   // The other person, as read from the profile: a request's poster is judged by their poster record, a service's worker by
   // their worker one. The two are never mixed (a worker's page said "1 request posted").
   const prof = person?.profile ?? null;
@@ -467,7 +447,7 @@ function TaskDetailBody() {
     lastSeenLabel: other ? presenceOf(other.lastSeen).label : null,
   });
   // The jobs line is the worker's record in the header sheet and the desktop card.
-  const recordValue = isService ? (serviceRows.find((r) => r.label === 'Jobs done')?.value ?? null) : (posterRecord ?? sampleRecord);
+  const recordValue = isService ? (serviceRows.find((r) => r.label === 'Jobs done')?.value ?? null) : posterRecord;
 
   // Never claim "nearby" when neither side has shared a location: the row is then left out, not "Not shared".
   const distanceValue: string | null =
@@ -479,8 +459,7 @@ function TaskDetailBody() {
         { lat: live?.lat ?? null, lng: live?.lng ?? null },
       ),
     ) ??
-    (live && live.lat === null ? 'Remote / online' : null) ??
-    sampleDistance;
+    (live && live.lat === null ? 'Remote / online' : null);
 
   // Identity in the header comes from the same loaded profile as the rows
   // below, so the two can never disagree.
@@ -525,7 +504,7 @@ function TaskDetailBody() {
   // price. Same placeBid underneath, so the same checks apply.
   const [bidTask, setBidTask] = useState<Task | null>(null);
   const openBid = async () => {
-    if (!realId) return flash('This is a sample task — post a real one to send an offer');
+    if (!realId) return;
     const task = await getTask(realId).catch(() => null);
     if (!task) return flash('This task is no longer available');
     setBidTask(task);
@@ -535,7 +514,7 @@ function TaskDetailBody() {
   const sendQuote = async () => {
     if (busy) return;
     if (worker) {
-      if (!realId) return flash('This is a sample task — post a real one to send an offer');
+      if (!realId) return;
       if (guest) return needAccount('offer', () => void sendQuote());
       if (!userId) return flash('Sign in to send an offer');
       if (quoteNote) return flash(quoteNote);
@@ -583,7 +562,7 @@ function TaskDetailBody() {
   // Reverse direction: the customer asks this worker to do a task of their own. It starts a new request with
   // the worker named first, so the same person can be sent many tasks (each is its own request).
   const sendThemATask = () => {
-    if (!otherId) return flash('This is a sample listing');
+    if (!otherId) return flash('Try again in a moment');
     if (!other) return flash('This worker is not available right now');
     // The New task box opens empty: the poster says what they need, not what the worker offers. The worker stays the one
     // to notify ("Also notify ..." is on at Extras), and the listing's category and a placeholder naming them go with it.

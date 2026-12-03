@@ -55,9 +55,7 @@ import { ASK_FOR_PRICE } from '../lib/serviceWords';
  * cards with sponsored/identity/tag/media-thumb/price/buttons, urgent strip).
  * Data/handlers mirror docs/design/_design_source.jsx renderVals() lines
  * 108-135 (feed) and 335-342 (urgent). Mode-aware: workers see posters'
- * requests, posters see taskers' services. Falls back to the live Supabase
- * OPEN-tasks query when it returns rows; otherwise renders the design's
- * sample feed so the screen always looks finished.
+ * requests, posters see taskers' services, from the live OPEN-tasks query.
  */
 
 export type FeedRow = {
@@ -556,8 +554,6 @@ export function HomeScreen() {
       .then((rows) => {
         if (!active) return;
         onScreen.current = question;
-        // Outside a search an empty table falls back to the design's sample
-        // feed; inside one, "no results" has to stay visible.
         setLiveTasks(rows);
         setFailed(false);
       })
@@ -736,10 +732,6 @@ export function HomeScreen() {
     // A Hunt takes finds, not offers; the task page has the finder panel.
     if (row.hunt) return openRow(row);
 
-    // Sample rows have ids like "w1"; only a real task can be quoted on.
-    if (!/^[0-9a-f-]{36}$/i.test(row.id)) {
-      return flash('This is a sample card — open a real task to send an offer');
-    }
     quick.accept({ id: row.id, title: row.title, priceMinor: row.amountMinor, auto: row.auto === true, inPerson: row.inPerson === true });
   };
 

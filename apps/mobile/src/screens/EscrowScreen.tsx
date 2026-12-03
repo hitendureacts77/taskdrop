@@ -308,7 +308,7 @@ export function EscrowScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planB, waiting, taskId]);
 
-  // Hire-and-pay in one confirm (review A6): arriving from "Hire and pay", the payment opens at once,
+  // Hire-and-pay in one confirm (review A6): arriving from the "Pay" confirm, the payment opens at once,
   // and this screen is only seen if that first try is closed. Runs once per visit.
   // A one-time token (checkoutWindow.ts): Back to this screen later shows the Pay button, it does not reopen the payment.
   const autoPay = params.autoPay;
