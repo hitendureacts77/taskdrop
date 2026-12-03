@@ -33,9 +33,9 @@ test.describe("signed in as the seed poster", () => {
     await openFeedTab(page);
     await expect(showList(page)).toBeVisible();
     // The chips are drawn once the map has an area to centre on; until then the area prompt takes their place.
-    await expect(layerChip(page, "Jobs").first().or(chooseArea(page))).toBeVisible();
+    await expect(layerChip(page, "Tasks").first().or(chooseArea(page))).toBeVisible();
     if (await chooseArea(page).isHidden()) {
-      await expect(layerChip(page, "Helpers")).toBeVisible();
+      await expect(layerChip(page, "Workers")).toBeVisible();
       // The People layer was removed (task 1.21 row A, owner 27 Nov): the map is for work and helpers only.
       await expect(layerChip(page, "People")).toHaveCount(0);
     }
@@ -166,8 +166,8 @@ test.describe("as a guest", { tag: "@smoke" }, () => {
       await pickDistance(page, 50);
       await expect(page.getByText(/within 50 km/).first()).toBeVisible();
       // With a place, both the panel's "Show" switch and the chips row on the map carry the layer buttons (CI saw both).
-      await expect(layerChip(page, "Jobs").first()).toBeVisible();
-      await expect(layerChip(page, "Helpers").first()).toBeVisible();
+      await expect(layerChip(page, "Tasks").first()).toBeVisible();
+      await expect(layerChip(page, "Workers").first()).toBeVisible();
     });
   });
 });
