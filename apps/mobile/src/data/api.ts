@@ -1,3 +1,4 @@
+import type { ListPart } from '../lib/pagedPast';
 import type { ChatState } from '../lib/chatWindow';
 import { ApiError, friendlyMessage, readRefusal, refusalError, reportError } from '../lib/errors';
 import { callApi } from '../lib/gateway';
@@ -112,12 +113,21 @@ export const kindFor = (mode: 'worker' | 'poster'): TaskKind => (mode === 'worke
 export const listOpenTasks = (limit = 30, kind: TaskKind = 'request') =>
   act<Task[]>('listOpenTasks', { limit, kind });
 
-export const listMyTasks = (_userId: string, kind: TaskKind = 'request') => act<Task[]>('listMyTasks', { kind });
+// With no `page`, the whole list. The My screens ask for the live rows and for history a page at a time (lib/pagedPast).
+export const listMyTasks = (_userId: string, kind: TaskKind = 'request', page?: ListPart) =>
+  act<Task[]>('listMyTasks', { kind, ...page });
 
-export const listMyBids = (_userId: string) => act<(Bid & { tasks: Task | null })[]>('listMyBids');
+/** `hired`: on a page of history, a hire of mine covers this offer. */
+export type MyBid = Bid & { tasks: Task | null; hired?: boolean };
+export const listMyBids = (_userId: string, page?: ListPart) => act<MyBid[]>('listMyBids', { ...page });
 
-export const listMyAssignments = (_userId: string) =>
-  act<(Assignment & { tasks: Task | null })[]>('listMyAssignments');
+/** `bids`: with a page asked for, my own offer's price. */
+export type MyAssignment = Assignment & { tasks: Task | null; bids?: { price_minor: number } | null };
+export const listMyAssignments = (_userId: string, page?: ListPart) => act<MyAssignment[]>('listMyAssignments', { ...page });
+
+/** The numbers on the history tabs, before their pages are all loaded. */
+export const myPastCounts = <S extends 'poster' | 'worker'>(side: S) =>
+  act<S extends 'poster' ? { completed: number; closed: number } : { closed: number; saved: number | null }>('myPastCounts', { side });
 
 export const listBidsForTask = (taskId: string) =>
   act<(Bid & { profiles: Profile | null })[]>('listBidsForTask', { taskId });

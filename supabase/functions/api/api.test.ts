@@ -3528,6 +3528,43 @@ await t("S1-21: the lists of my own things say their cap", async () => {
   }
 });
 
+await t("F17: a part of my lists is the live rows in one go, and history a page at a time", async () => {
+  const run = async (op: string, args: Record<string, unknown>, table: string) => {
+    const f = fake(() => ({ data: [], error: null }));
+    const r = await runOp(op, args, ctx(f));
+    assert.ok(r.ok, op);
+    return f.calls.find((c) => c.table === table)!;
+  };
+  for (const [op, table, col] of [["listMyTasks", "tasks", "poster_id"], ["listMyBids", "bids", "worker_id"], ["listMyAssignments", "assignments", "worker_id"]] as const) {
+    const past = await run(op, { part: "past", limit: 60, userId: OTHER }, table);
+    assert.deepEqual(steps(past, "range"), [[0, 59]], op);
+    assert.deepEqual(steps(past, "limit"), [], op);
+    assert.deepEqual(steps(past, "eq").find(([c]) => c === col), [col, UID], op);
+    const active = await run(op, { part: "active" }, table);
+    assert.deepEqual(steps(active, "limit"), [[500]], op);
+    assert.deepEqual(steps(active, "range"), [], op);
+    const bad = await runOp(op, { part: "everything" }, ctx(fake()));
+    assert.ok(!bad.ok, op);
+  }
+  assert.deepEqual(steps(await run("listSavedTasks", { limit: 30, offset: 30 }, "saved_tasks"), "range"), [[30, 59]]);
+  assert.deepEqual(steps(await run("listSavedTasks", {}, "saved_tasks"), "range"), []);
+});
+
+await t("F17: the history tabs are counted from the caller's own rows", async () => {
+  const f = fake((c) => c.table === "tasks"
+    ? { data: [{ status: "COMPLETED", crew_id: null }, { status: "CANCELLED", crew_id: null }, { status: "OPEN", crew_id: null }], error: null }
+    : { data: [], error: null, count: 4 });
+  const poster = await runOp("myPastCounts", { side: "poster", userId: OTHER }, ctx(f));
+  assert.deepEqual(poster.ok && poster.data, { completed: 1, closed: 1 });
+  assert.deepEqual(steps(f.calls[0], "eq").find(([c]) => c === "poster_id"), ["poster_id", UID]);
+  const w = fake(() => ({ data: [], error: null, count: 4 }));
+  const worker = await runOp("myPastCounts", { side: "worker" }, ctx(w));
+  assert.deepEqual(worker.ok && worker.data, { closed: 0, saved: 4 });
+  for (const [table, col] of [["assignments", "worker_id"], ["bids", "worker_id"], ["saved_tasks", "user_id"]] as const) {
+    assert.deepEqual(steps(w.calls.find((c) => c.table === table)!, "eq").find(([c]) => c === col), [col, UID], table);
+  }
+});
+
 await t("S1-19: a guest's lists are held to the guest limits", async () => {
   const f = fake(() => ({ data: [], error: null }));
   const r = await runGuestOp("remoteTasks", { limit: 200 }, ctx(f));

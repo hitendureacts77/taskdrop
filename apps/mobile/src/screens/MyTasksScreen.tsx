@@ -41,6 +41,7 @@ import {
   listMyAssignments,
   listMyBids,
   listMyTasks,
+  myPastCounts,
   myStats,
   myTaskPeople,
   refundEscrow,
@@ -52,8 +53,10 @@ import {
   type TaskWithPoster,
 } from '../data/api';
 import { listSavedTasks, listSavedTaskIds, setSaved } from '../data/extras';
+import { mergeById, nearEnd } from '../lib/pagedPast';
+import { usePaged } from '../lib/usePaged';
 import { openPostedTask, openRow, workerRows, type ViewRow } from '../lib/taskRows';
-import { closedLine, customerShown, isHired, posterNeeds, workerNeeds, type Need } from '../lib/myTasksBoard';
+import { closedLine, customerShown, isHired, posterNeeds, posterTabOf, workerNeeds, type Need } from '../lib/myTasksBoard';
 import { ListingCard } from '../components/ListingCard';
 import { AlertsCard } from '../components/AlertsCard';
 import { taskToFeedRow } from '../lib/openTask';
@@ -147,6 +150,10 @@ function MyPosted() {
   const [people, setPeople] = useState<Map<string, MyTaskPerson>>(new Map());
   // Desktop: how many table rows are shown.
   const [limit, setLimit] = useState(DESK_PAGE);
+  // Completed and closed tasks come a page at a time; the server counts them for the tabs meanwhile (F17).
+  const { wanted: pastWanted, more: morePast, done: pastRead, next: nextPast, all: allPast } = usePaged();
+  const [pastCounts, setPastCounts] = useState<{ completed: number; closed: number } | null>(null);
+  const loadSeq = useRef(0);
   useEffect(() => {
     if (!draftOwner) return setDrafts([]);
     let alive = true;
@@ -162,16 +169,27 @@ function MyPosted() {
       return;
     }
     // Every figure on this screen is counted from this one list, so the
-    // summary card and the tab counts can never disagree.
-    const rows = await listMyTasks(userId);
+    // summary card and the tab counts can never disagree. Only the Completed and Closed figures can be
+    // ahead of it, while older ones are still to be loaded.
+    const seq = ++loadSeq.current;
+    const [live, past, totals] = await Promise.all([
+      listMyTasks(userId, 'request', { part: 'active' }),
+      listMyTasks(userId, 'request', { part: 'past', limit: pastWanted }),
+      myPastCounts('poster').catch(() => null),
+    ]);
+    const rows = mergeById(live, past);
     const counts = await countBidsByTask(rows.filter((r) => r.status === 'OPEN').map((r) => r.id));
+    // A newer load (a page more, a pull-down) has started: its answer is the one to show.
+    if (seq !== loadSeq.current) return;
     setTasks(rows);
+    setPastCounts(totals);
+    pastRead(pastWanted, past.filter((x) => posterTabOf(x.status) >= 2).length);
     setQuotes(counts);
     setFailed(false);
     const { fresh, seed } = newOffers(counts, await loadSeenOffers(userId));
     if (seed) void saveSeenOffers(userId, seed);
     setFreshOffers(fresh);
-  }, [userId, focusTick]);
+  }, [userId, focusTick, pastWanted, pastRead]);
 
   // On failure keep whatever is already on screen; with nothing yet, show the retry card.
   const loadOrFail = useCallback(
@@ -217,7 +235,12 @@ function MyPosted() {
   const units = useMemo(() => (tasks ? groupPosts(tasks, (id) => quotes.get(id) ?? 0) : null), [tasks, quotes]);
   const needsProvider = (u: PostUnit<Task>) => unitTasks(u).some((x) => x.status === 'OPEN' && (quotes.get(x.id) ?? 0) === 0);
   const needCount = (units ?? []).filter(needsProvider).length;
-  const counts = POSTER_TABS.map((_, i) => (units ?? []).filter((u) => unitTab(u) === i).length);
+  const loadedCounts = POSTER_TABS.map((_, i) => (units ?? []).filter((u) => unitTab(u) === i).length);
+  const counts =
+    morePast && pastCounts
+      ? [loadedCounts[0]!, loadedCounts[1]!, Math.max(loadedCounts[2]!, pastCounts.completed), Math.max(loadedCounts[3]!, pastCounts.closed)]
+      : loadedCounts;
+  const historyTab = !needs && tab >= 2;
 
   const shown = useMemo(() => {
     if (!units) return null;
@@ -236,6 +259,16 @@ function MyPosted() {
 
   // A new tab, filter or search starts the desktop table from its first page.
   useEffect(() => setLimit(DESK_PAGE), [tab, needs, q]);
+
+  // A search looks through all of history; a history tab with only a few rows loaded asks for the next page.
+  const shownCount = shown?.length ?? 0;
+  useEffect(() => {
+    if (!historyTab || !morePast) return;
+    if (q.trim()) allPast();
+    else if (shownCount < DESK_PAGE) nextPast();
+  }, [historyTab, morePast, q, shownCount, allPast, nextPast]);
+  // Nothing of this tab loaded yet but more to come: still loading, not empty.
+  const waiting = shown !== null && shown.length === 0 && historyTab && morePast && !failed;
 
   // W3-6: the menu and the dialog name the cancel fine in rupees before it can happen.
   const cancelPct = fees.cancelFine ?? FEES.POST_START_CANCEL_PENALTY_PCT;
@@ -485,7 +518,7 @@ function MyPosted() {
   const draftsPill = !desktop && drafts.length > 0 ? <Pill label="Drafts" icon="edit" count={drafts.length} onPress={() => setDraftsOpen(true)} /> : null;
 
   const empty =
-    shown === null ? null : shown.length === 0 && failed ? (
+    shown === null || waiting ? null : shown.length === 0 && failed ? (
       <LoadFailed onRetry={() => void refresh()} />
     ) : shown.length === 0 ? (
       q.trim() ? (
@@ -546,7 +579,7 @@ function MyPosted() {
 
   const results = (
     <View style={{ paddingHorizontal: px, paddingTop: 4, minHeight: 320 }}>
-      {shown === null ? (
+      {shown === null || waiting ? (
         [0, 1].map((i) => <Shimmer key={i} height={110} style={{ marginTop: 12 }} />)
       ) : empty ? (
         empty
@@ -576,7 +609,7 @@ function MyPosted() {
   const table = (
     <DeskTableCard
       columns={POSTER_COLUMNS}
-      table={!!shown && !empty}
+      table={!!shown && !empty && !waiting}
       toolbarLeft={
         <SegmentedTabs
           tabs={POSTER_TABS.map((x, i) => ({ key: x, label: x, count: countsUnknown ? undefined : counts[i] }))}
@@ -586,12 +619,20 @@ function MyPosted() {
       }
       toolbarRight={searchBox}
       footer={
-        shown && !empty ? (
-          <TableFooter shown={Math.min(limit, shown.length)} total={shown.length} noun={needs ? 'tasks that need providers' : TAB_NOUN[tab]!} onMore={() => setLimit((n) => n + DESK_PAGE)} />
+        shown && !empty && !waiting ? (
+          <TableFooter
+            shown={Math.min(limit, shown.length)}
+            total={historyTab && morePast && !q.trim() ? Math.max(shown.length, counts[tab] ?? 0) : shown.length}
+            noun={needs ? 'tasks that need providers' : TAB_NOUN[tab]!}
+            onMore={() => {
+              setLimit((n) => n + DESK_PAGE);
+              if (historyTab && limit + DESK_PAGE > shown.length) nextPast();
+            }}
+          />
         ) : null
       }
     >
-      {shown === null ? (
+      {shown === null || waiting ? (
         <View style={{ padding: 20, gap: 12 }}>
           {[0, 1, 2].map((i) => <Shimmer key={i} height={52} />)}
         </View>
@@ -650,7 +691,16 @@ function MyPosted() {
           {table}
         </ListPage>
       ) : (
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 32 }} refreshControl={refreshControl} stickyHeaderIndices={[stickyAt]}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingBottom: 32 }}
+          refreshControl={refreshControl}
+          stickyHeaderIndices={[stickyAt]}
+          onScroll={(e) => {
+            if (historyTab && nearEnd(e)) nextPast();
+          }}
+          scrollEventThrottle={200}
+        >
           {kids}
         </ScrollView>
       )}
@@ -785,6 +835,11 @@ function MyWork() {
   const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
   const [limit, setLimit] = useState(DESK_PAGE);
+  // Closed jobs and saved tasks come a page at a time; the server counts them for the tabs meanwhile (F17).
+  const { wanted: closedWanted, more: moreClosed, done: closedRead, next: nextClosed } = usePaged();
+  const { wanted: savedWanted, more: moreSaved, done: savedRead, next: nextSaved } = usePaged();
+  const [pastCounts, setPastCounts] = useState<{ closed: number; saved: number | null } | null>(null);
+  const loadSeq = useRef(0);
   const offers = useMyOffers(userId, (saved ?? []).map((r) => r.id), !guest);
 
   const load = useCallback(async () => {
@@ -797,14 +852,31 @@ function MyWork() {
       }
       return;
     }
-    const [bids, assignments, s, sv, ids, mine] = await Promise.all([
-      listMyBids(userId),
-      listMyAssignments(userId),
+    const seq = ++loadSeq.current;
+    const [liveBids, pastBids, liveHires, pastHires, totals, s, sv, ids, mine] = await Promise.all([
+      listMyBids(userId, { part: 'active' }),
+      listMyBids(userId, { part: 'past', limit: closedWanted }),
+      listMyAssignments(userId, { part: 'active' }),
+      listMyAssignments(userId, { part: 'past', limit: closedWanted }),
+      myPastCounts('worker').catch(() => null),
       myStats('worker').catch(() => null),
-      listSavedTasks().then(attachPosters).catch(() => [] as TaskWithPoster[]),
+      listSavedTasks({ limit: savedWanted }).then(attachPosters).catch(() => [] as TaskWithPoster[]),
       listSavedTaskIds().catch(() => new Set<string>()),
       listMyTasks(userId, 'service').catch(() => [] as Task[]),
     ]);
+    // A newer load (a page more, a pull-down) has started: its answer is the one to show.
+    if (seq !== loadSeq.current) return;
+    const bids = mergeById(liveBids, pastBids);
+    const assignments = mergeById(liveHires, pastHires);
+    setPastCounts(totals);
+    closedRead(
+      closedWanted,
+      Math.max(
+        pastHires.filter((a) => a.status === 'released' || a.status === 'refunded').length,
+        pastBids.filter((b) => !b.is_locked && b.tasks?.status !== 'OPEN').length,
+      ),
+    );
+    savedRead(savedWanted, sv.length);
     setListings(mine.filter((x) => x.status !== 'CANCELLED'));
     setRows(workerRows(assignments, bids));
     const byId = new Map<string, Task>();
@@ -816,7 +888,7 @@ function MyWork() {
     setSavedTasks(sv);
     setSavedIds(ids);
     setFailed(false);
-  }, [userId, guest, focusTick]);
+  }, [userId, guest, focusTick, closedWanted, savedWanted, closedRead, savedRead]);
 
   const loadOrFail = useCallback(
     () =>
@@ -864,10 +936,23 @@ function MyWork() {
   // taskRows buckets: 1 accepted/active, 2 pending quote, 3 closed.
   const bucketFor = (i: number) => (i === 0 ? 1 : i === 1 ? 2 : 3);
   const list = (rows ?? []).filter((r) => r.bucket === bucketFor(tab));
-  const counts = WORKER_TABS.map((_, i) =>
+  const loadedCounts = WORKER_TABS.map((_, i) =>
     i === 3 ? (saved?.length ?? 0) : i === 4 ? listings.length : (rows ?? []).filter((r) => r.bucket === bucketFor(i)).length,
   );
+  const counts = loadedCounts.map((n, i) =>
+    i === 2 && moreClosed ? Math.max(n, pastCounts?.closed ?? 0) : i === 3 && moreSaved ? Math.max(n, pastCounts?.saved ?? 0) : n,
+  );
   useEffect(() => setLimit(DESK_PAGE), [tab]);
+
+  // The next page, when the end of the Closed or Saved list is reached, or only a few rows of it are here.
+  const loadNext = tab === 2 ? nextClosed : tab === 3 && !guest ? nextSaved : null;
+  useEffect(() => {
+    if (loadNext && (tab === 2 ? list.length : (saved?.length ?? 0)) < DESK_PAGE) loadNext();
+  }, [tab, list.length, saved, loadNext]);
+  const waiting = list.length === 0 && tab === 2 && moreClosed && !failed;
+  const onScroll = (e: Parameters<typeof nearEnd>[0]) => {
+    if (loadNext && nearEnd(e)) loadNext();
+  };
 
   const w = stats && stats.role === 'worker' ? stats : null;
   // No stats yet (or they failed), or no offers sent: a dash like the other tiles, not a made-up 0%.
@@ -903,6 +988,7 @@ function MyWork() {
       if (guest) await setGuestSaved(id, false);
       else await setSaved(id, false);
       setSavedTasks((s) => (s ?? []).filter((x) => x.id !== id));
+      setPastCounts((c) => (c && c.saved != null ? { ...c, saved: Math.max(0, c.saved - 1) } : c));
       setSavedIds((s) => {
         const n = new Set(s);
         n.delete(id);
@@ -1039,7 +1125,7 @@ function MyWork() {
 
   const results = (
     <View style={{ paddingHorizontal: px, paddingTop: 4 }}>
-      {rows === null ? (
+      {rows === null || waiting ? (
         [0, 1].map((i) => <Shimmer key={i} height={90} style={{ marginTop: 12 }} />)
       ) : failed && rows.length === 0 ? (
         <LoadFailed onRetry={() => void refresh()} />
@@ -1063,6 +1149,7 @@ function MyWork() {
   );
 
   const isTable = tab <= 2 && rows !== null && !(failed && rows.length === 0) && !emptyList;
+  const closedTotal = tab === 2 && moreClosed ? Math.max(list.length, counts[2] ?? 0) : list.length;
   const table = (
     <DeskTableCard
       columns={WORKER_COLUMNS}
@@ -1078,7 +1165,19 @@ function MyWork() {
           />
         )
       }
-      footer={isTable ? <TableFooter shown={Math.min(limit, list.length)} total={list.length} noun={WORKER_NOUN[tab]!} onMore={() => setLimit((n) => n + DESK_PAGE)} /> : null}
+      footer={
+        isTable ? (
+          <TableFooter
+            shown={Math.min(limit, list.length)}
+            total={closedTotal}
+            noun={WORKER_NOUN[tab]!}
+            onMore={() => {
+              setLimit((n) => n + DESK_PAGE);
+              if (tab === 2 && limit + DESK_PAGE > list.length) nextClosed();
+            }}
+          />
+        ) : null
+      }
     >
       {isTable ? (
         list.slice(0, limit).map((row, i) => <WorkerDeskRow key={`${row.taskId}-${i}`} first={i === 0} {...cardFor(row)} />)
@@ -1094,7 +1193,8 @@ function MyWork() {
       {titleRow}
       {portal}
       {desktop ? (
-        <ListPage scrollProps={{ refreshControl, contentContainerStyle: LIST_SCROLL }}>
+        // Desktop: the Closed table has its "Show more" button; the Saved cards load on scroll.
+        <ListPage scrollProps={{ refreshControl, contentContainerStyle: LIST_SCROLL, onScroll: tab === 3 ? onScroll : undefined, scrollEventThrottle: 200 }}>
           {guest ? (
             <View style={{ marginBottom: 16 }}>
               <GuestAccountCard
@@ -1109,7 +1209,14 @@ function MyWork() {
           {table}
         </ListPage>
       ) : (
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 32 }} refreshControl={refreshControl} stickyHeaderIndices={guest ? undefined : [3]}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingBottom: 32 }}
+          refreshControl={refreshControl}
+          stickyHeaderIndices={guest ? undefined : [3]}
+          onScroll={onScroll}
+          scrollEventThrottle={200}
+        >
           <View>{guestBlock}</View>
           <View>{statsBlock}</View>
           <View>{needsCard}</View>
