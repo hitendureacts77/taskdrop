@@ -18,7 +18,8 @@ import { listTemplates, type PostTemplate } from '../lib/postTemplatesStore';
 import { markBigDayPosted } from '../lib/bigDayStore';
 import { bigDayParam } from '../lib/bigDays';
 import { ideaKindOf } from '../lib/onlyOnTaskDrop';
-import { GUEST_DRAFTS_OWNER, isNeedsAccount, needAccount } from '../lib/guest';
+import { GUEST_DRAFTS_OWNER, isNeedsAccount } from '../lib/guest';
+import { GuestPostSheet } from '../components/GuestPostSheet';
 import { useReducedMotion } from '../lib/motion';
 import { FadeIn, HitArea, Pressy, tx } from '../components/primitives';
 import { KeyboardSafe } from '../components/KeyboardSafe';
@@ -297,6 +298,9 @@ export function AiPostScreen() {
   const amountRef = useRef<TextInputInstance>(null);
   // "Staying safe on a job", once before a person's first in-person post (plan 4.9).
   const [safetyOpen, setSafetyOpen] = useState(false);
+  // Review A2: a guest's "Post my task" opens the sign-in sheet over Review; once the account is ready it posts.
+  const [guestSheet, setGuestSheet] = useState(false);
+  const postedFromGuest = useRef(false);
 
   // Auto-hire accepts an offer the moment it arrives, so the money has to be
   // in the wallet already. `walletMinor` is what is there; `topUpMinor` is the
@@ -895,7 +899,8 @@ export function AiPostScreen() {
       const s = snapshot();
       if (s) await saveWizard({ ...s, submitAfterAuth: true });
       resumeArmed.current = true;
-      return needAccount('post', requestResumeSubmit);
+      setGuestSheet(true);
+      return;
     }
     if (!userId) return flash('Sign in to post a task');
     if (posting || postingRef.current) return;
@@ -970,7 +975,8 @@ export function AiPostScreen() {
       if (bigDay) void markBigDayPosted(userId, bigDay.planId, bigDay.itemId, task.id);
       forget();
       setMode('poster');
-      celebrate('Task posted');
+      celebrate(postedFromGuest.current ? 'Posted. Offers usually start within minutes.' : 'Task posted');
+      postedFromGuest.current = false;
       reset('myTasks');
       go('taskManage', { taskId: task.id, posted: true });
     } catch (e) {
@@ -2299,6 +2305,15 @@ export function AiPostScreen() {
           setSafetyOpen(false);
           if (userId) void markSafetyCardSeen(userId);
           void post(true);
+        }}
+      />
+      <GuestPostSheet
+        visible={guestSheet}
+        onClose={() => setGuestSheet(false)}
+        onReady={() => {
+          setGuestSheet(false);
+          postedFromGuest.current = true;
+          requestResumeSubmit();
         }}
       />
 

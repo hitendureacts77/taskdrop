@@ -8,13 +8,14 @@ import { Icon } from './Icon';
 import { Drop } from './Ripples';
 import { tx } from './primitives';
 import { LandingArt } from './landing/LandingArt';
+import { LiveStrip, useLiveCounts } from './LiveStrip';
 
 /**
  * Desktop web, before sign-in (W1, task 1.21 rows X and W): the brand on the left, the app's own sign-in screen on
  * the right on a plain full-height panel (row W: no floating phone-shaped card). The sign-in screen itself places its
  * 400 px column, the "How TaskDrop works" link and the footer on the panel; the other screens drawn here (the public
  * pages, the age check, picking a username) sit in a 440 px column. The brand half says what TaskDrop is: the headline,
- * the tagline, art that swaps between a ripple map and the real app, the three moves in one slim row and
+ * the tagline, the live numbers on the sign-in page (review I2, components/LiveStrip), art that swaps between a ripple map and the real app, the three moves in one slim row and
  * the payment promise. Everything fits the half from 1280x720 up; the art takes whatever height is left.
  */
 const STEPS = ['Say it', 'Nearby or online offers', 'Pay when it’s done'];
@@ -29,6 +30,8 @@ export function DesktopAuthFrame({ children }: { children: React.ReactNode }) {
   const short = useLayout().height < SHORT_HEIGHT;
   const pad = short ? 16 : 32;
   const signIn = screen === 'welcome' || screen === 'signup';
+  // Review I2: real numbers under the tagline, on the sign-in page only (nothing shows until they are real).
+  const live = useLiveCounts();
   // The brand half is always the jade gradient, in both themes.
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: t.colors.bg }}>
@@ -48,6 +51,7 @@ export function DesktopAuthFrame({ children }: { children: React.ReactNode }) {
           <RNText style={tx('500', short ? 16 : 18, 'rgba(255,255,255,0.82)', { marginTop: 10, lineHeight: short ? 22 : 26 })}>
             Ask for anything. Someone gets it done for you.
           </RNText>
+          {signIn ? <LiveStrip data={live} desk style={{ marginTop: short ? 12 : 18, maxWidth: 520 }} /> : null}
 
           {/* The art swaps between the ripple map and the real app; it takes the height that is left. */}
           <View style={{ flex: 1, minHeight: 0, marginTop: short ? 14 : 22, justifyContent: 'center' }}>

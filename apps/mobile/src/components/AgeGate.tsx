@@ -12,6 +12,7 @@ import { useNav, type ScreenName } from '../providers/NavProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { useActions } from '../providers/AppStateProvider';
 import { useLayout } from '../lib/layout';
+import { useGuestSheetOpen } from './UsernameGate';
 import { ageLock, ageStatus, onAgeStatus, recordBirthDate, type AgeStatus } from '../data/age';
 
 // The way in, and pages anyone may read. AccessScreen asks new phone sign-ups
@@ -30,6 +31,7 @@ export function AgeGate({ children }: { children: React.ReactNode }) {
   const { userId, signOut } = useAuth();
   const { screen, reset } = useNav();
   const { desktop } = useLayout();
+  const sheetOpen = useGuestSheetOpen();
   const [status, setStatus] = useState<AgeStatus | 'loading' | 'unreachable'>('loading');
   const [turnedAway, setTurnedAway] = useState(false);
   // This device has seen an under-age answer (lib/ageLock.ts): no date field, only the refusal.
@@ -92,6 +94,10 @@ export function AgeGate({ children }: { children: React.ReactNode }) {
     );
   }
   if (!userId || OPEN.includes(screen) || status === 'ok' || status === 'unreachable') return <>{children}</>;
+  // The guest's post sheet (review A2) signs in over the task, like the sign-in page above: replacing the page while
+  // the check loads, or before the sheet has sent the new account's birth date, would close it mid-way. The sheet
+  // asks this check itself before posting, and an account that still has to answer meets the question once it closes.
+  if ((status === 'loading' || status === 'needed') && sheetOpen) return <>{children}</>;
   if (status === 'loading') return <Screen padded={false}>{null}</Screen>;
   if (locked) {
     return frame(<AgeLocked actionLabel="Sign out" onAction={() => signOut()} onSupport={() => toSupport(false)} />);

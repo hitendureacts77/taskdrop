@@ -122,7 +122,7 @@ test("a new phone number is asked its birth date, signs up, sets a username and 
   must(await call("deleteMyAccount", { confirm: "DELETE MY ACCOUNT" }), "delete the e2e account");
 });
 
-/** A guest writes a remote request and presses "Post my task", which opens the "Make your account" pop-up. */
+/** A guest writes a remote request and presses "Post my task", which opens the sign-in sheet over Review (review A2). */
 async function postAsGuest(page: Page, title: string) {
   await page.goto("/");
   await continueAsGuest(page);
@@ -143,17 +143,20 @@ async function postAsGuest(page: Page, title: string) {
   await page.getByText("Remote / online", { exact: true }).first().click();
   await page.getByRole("button", { name: "Review and post", exact: true }).click();
   await page.getByRole("button", { name: "Post my task", exact: true }).click();
-  await page.getByRole("button", { name: "Create account", exact: true }).click();
+  await expect(page.getByText("Your task is ready. One step left.")).toBeVisible();
+  // The task stays on the page behind the sheet.
+  await expect(page.getByText(title, { exact: true }).first()).toBeAttached();
 }
 
 type Mine = { title: string; status: string }[];
 type Me = { display_name: string; username: string | null; onboarded_at: string | null };
 
-test("a guest who posts is asked only a username, and the post then finishes; an account that has one finishes by itself", async ({ page, browser, request }) => {
+test("a guest who posts signs in on a sheet over Review, gets a username picked for them, and the post finishes; an account that has one finishes by itself", async ({ page, browser, request }) => {
   test.setTimeout(300_000);
   const phone = randomPhone();
-  const username = `e2e${phone.slice(4)}_guest`;
-  const neighbour = `Neighbour e2e${phone.slice(4)}`;
+  let username = "";
+  // A made-up name with no real one behind it becomes plain "Neighbour" (no phone digits).
+  const neighbour = "Neighbour";
   const first = `[e2e] quick new ${phone.slice(6)}`; // four digits: six read as a PIN code
   const second = `[e2e] quick again ${phone.slice(6)}`;
   let token = "";
@@ -166,24 +169,22 @@ test("a guest who posts is asked only a username, and the post then finishes; an
   };
 
   try {
-    // A new number: birth date, code, then only the username. No "About you": the post goes out by itself.
+    // A new number: number, birth date and code on the sheet. No username page, no "About you": the post goes out by itself.
     await postAsGuest(page, first);
     await page.getByPlaceholder("98765 43210").fill(phone);
     await page.getByText("Text me a code").click();
     codeAskedAt = Date.now();
-    await expect(page.getByText("New account").first()).toBeVisible();
+    await expect(page.getByText("No account uses this number yet", { exact: false })).toBeVisible();
     await fillBirthDate(page, "15", "6", "1995");
     await typeTestCode(page);
-    await expect(page.getByPlaceholder("yourname")).toBeVisible();
-    token = await accessToken(page);
-    await page.getByPlaceholder("yourname").fill(username);
-    await expect(page.getByText("✓ Available")).toBeVisible();
-    await page.getByText("Continue", { exact: true }).click();
+    await expect.poll(() => accessToken(page).then((x) => (token = x), () => ""), { timeout: 15_000 }).not.toBe("");
     await expect.poll(titles, { message: "the guest's post finished", timeout: 30_000 }).toContain(first);
+    await expect(page.getByPlaceholder("yourname")).toHaveCount(0);
     await expect(page.getByPlaceholder("Your name")).toHaveCount(0);
     await closeStagingCard(page);
     const made = await me();
-    expect(made.username).toBe(username);
+    expect(made.username, "a username picked for them, never from the phone").toMatch(/^neighbour_[0-9]{4}$/);
+    username = made.username ?? "";
     expect(made.display_name, "no phone digits in the made-up name").toBe(neighbour);
     expect(made.onboarded_at, "the full setup is still offered later").toBeNull();
 

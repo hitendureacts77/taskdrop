@@ -331,7 +331,7 @@ async function helpers(ctx: Ctx, box: NearBox | null): Promise<(Row & { id: stri
 /** Signed-in reads whose SQL shows only public numbers or public posts, reused as they are. */
 const SHARED = [
   "trendingCategories", "platformHighlights", "topEarners", "platformFees", "publicProfileStats",
-  "adAuctionRanks",
+  "adAuctionRanks", "liveCounts",
 ] as const;
 
 export const GUEST_OPS: Record<string, Op> = {

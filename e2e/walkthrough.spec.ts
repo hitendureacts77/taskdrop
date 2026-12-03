@@ -153,7 +153,7 @@ test.describe("a fresh signed-out browser (owner, 27 Nov: never on the sign-in p
     await page.waitForTimeout(1500);
     await expect(heading(page, "How TaskDrop works")).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Continue as guest" }).click();
+    await page.getByRole("button", { name: /^(Look around first|Continue as guest)$/ }).first().click();
     // The tester card comes first if shown; the walkthrough follows on its own.
     const staging = page.getByRole("button", { name: "Got it", exact: true });
     await staging.or(heading(page, "How TaskDrop works")).first().waitFor({ timeout: 30_000 });

@@ -34,6 +34,7 @@ export const PUBLIC_MEMO_OPS = Object.freeze({
   platformHighlights: 30_000,
   promotionTiers: 60_000,
   adAuctionRanks: 15_000,
+  liveCounts: 60_000,
 } as const satisfies Record<string, number>);
 
 export type PublicMemoOp = keyof typeof PUBLIC_MEMO_OPS;

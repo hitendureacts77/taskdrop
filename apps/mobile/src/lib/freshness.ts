@@ -209,6 +209,7 @@ export const PUBLIC_REUSE_MS: Readonly<Record<string, number>> = Object.freeze({
   platformHighlights: 30_000,
   promotionTiers: 60_000,
   adAuctionRanks: 15_000,
+  liveCounts: 60_000,
 });
 
 let publicCacheOn = false;
