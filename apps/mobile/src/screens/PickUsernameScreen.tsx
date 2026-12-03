@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BackHandler, Text as RNText, View } from 'react-native';
 import { Screen } from '../components/ui';
 import { PrimaryButton } from '../components/kit';
@@ -22,7 +22,10 @@ import { useLayout } from '../lib/layout';
 export function PickUsernameScreen() {
   const t = useTheme();
   const { desktop } = useLayout();
-  const { back, reset } = useNav();
+  const { back, reset, screen } = useNav();
+  // Read when the timer fires: by then Back may have put the screen underneath in front of this one.
+  const screenRef = useRef(screen);
+  screenRef.current = screen;
   const { flash } = useActions();
   const { userId, signOut } = useAuth();
   const [username, setUsername] = useState('');
@@ -39,7 +42,11 @@ export function PickUsernameScreen() {
   // Saved, but nothing underneath to go back to (the page was the first one shown): Home.
   useEffect(() => {
     if (!saved) return;
-    const id = setTimeout(() => reset('home'), 400);
+    // Only when this page is still in front: if Back landed on a screen underneath (or the guest's finished action
+    // opened one), sending them Home would throw away where they were going.
+    const id = setTimeout(() => {
+      if (screenRef.current === 'pickUsername') reset('home');
+    }, 400);
     return () => clearTimeout(id);
   }, [saved, reset]);
 
