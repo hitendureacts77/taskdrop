@@ -4,20 +4,32 @@ The one place that shows how far the whole-app review has got: what was analysed
 
 - **Report (all 179 findings with proof):** `docs/audit/FULL_APP_REVIEW_2026-11-30.md`
 - **Prompt (to run the review again):** `docs/FULL_APP_REVIEW_PROMPT.md`, start words "run the full app review"
-- **Last updated:** 1 December 2026
+- **Last updated:** 3 December 2026
+- **Status of every unticked finding, with proof:** `docs/audit/FULL_APP_REVIEW_STATUS_2026-12-03.md`
 
 ## Where it stands
 
 | | Count |
 |---|---|
 | Findings in the report | 179 |
+| Built and merged (ticked before 3 Dec, not checked again) | 68 |
+| Found fixed on the 3 Dec check | 2 (B19, C19) |
+| Need no change | 6 (A16, A21, B20, D19, E17, G7) |
+| Partly done | 32 |
+| Still open | 69 |
+| Cannot tell from code | 2 (J6, F14) |
 | Lines in the order of work | 8 |
-| Lines you have approved | 8 |
-| Lines built | 5 (lines 1, 3, 4, 5 and 7) |
-| Findings built | 66 (E6 except assigning) |
-| Checks still to run | 1 |
+| Lines fully built | 7 (line 6 waits for J3) |
+| Checks still to run | 1, plus J6 and F14 |
 
-**Approved 30 Nov:** you approved the whole improvement list: all 8 lines, "Not yet in a line" and "Later". 53 findings are merged so far. A box is ticked only when its finding is merged. **1 Dec, next wave started** ("start it"): line 8 bigger bets J1, J2, B4 and D1, plus the admin half of G2.
+## Open findings with the highest expected gain (3 Dec check)
+
+- **First run and posting:** A2 (account wall after all post steps), A3 (6-step setup), A15 (no "Review and post" shortcut), I15 (partly: still 6 setup steps).
+- **Growth:** I2 (no proof of real people at sign-in), I5 (no Play screenshot plan), I12 (partly: repeat-use features sit deep in Profile), I13 (no new-job alert for helpers).
+- **Server and speed:** F3, F9, F10 (partly: payment, search and place search still wait step by step), F5 (slow send-code path).
+- **Safety before launch:** G11 and H9 (production database on the free plan, backup never restore-tested), E3 (no alert to you at night), H11 (partly: thin money tests), H19 (no load test), H4 (staging on two hosts).
+
+**Approved 30 Nov:** you approved the whole improvement list: all 8 lines, "Not yet in a line" and "Later". A box is ticked only when its finding is merged. **1 Dec, next wave started** ("start it"): line 8 bigger bets J1, J2, B4 and D1, plus the admin half of G2.
 
 **Still open:**
 
@@ -38,15 +50,13 @@ The one place that shows how far the whole-app review has got: what was analysed
 - Flaky database test seen once on PR 717 (passed on its push run and on a re-run): `supabase/tests/role_doors.test.sql:577`, "signed out changed the other person's rows" (one more `settings` row and one more audit row). Look into it if it fails again.
 - Open low risk (reviewer note, older than PR 691): deleting an account does not lock the person's unlocked offers (bids), so a hire made at the same moment can leave money held for a deleted helper.
 
-**Built, pull request open, not merged (no boxes ticked):**
+**Notes on later merges:**
 
 - PR 693, I8 (Verified badge for everyone): merged 2 Dec (migration 296). Verified = an active payout account.
 - PR 695, G1 (one read rule for tasks): merged 2 Dec (migration 297). 0 of 385 people see a different set of tasks; reads 75.7 ms to 3.3 ms on staging.
 - PR 688, speed: tested on your Android phone on 1 Dec, 7 cold starts each. Without the change the Home shell showed in 1251 ms and the content in 2549 ms (medians); with it 1244 ms and 2530 ms, so there is no measurable cold start difference. No crash. **2 Dec, main screens opened on your phone** (staging app, speed stack of PRs 688, 718 and 720 on top of `redesigned-2.0` at 8c7ef57d): Home, Find work map and list, offer sheet and a task page all open, no crash. Home layout shows about 2 s after a cold start and real content about 3 s; scrolling the Find work list: 273 frames, 1.5% janky, 90th percentile 20 ms. Merged 2 Dec (PR 688), after it was brought up to date with main.
 - PR 718, J2 with C8 and C6 (Home in one call), built on PR 688 and merged 2 Dec (PR 718) after PR 688. New `homeFeed` and `listWithPosters` operations; Hire Home cold start goes from 7 server requests to 2 batches, Earn Home from 10 to 2 batches plus 2 small label reads; the other tabs no longer reload on every update, only the screen in front. No migration. The `api` function with these operations was deployed to staging to count calls; the next staging deploy without this PR removes them again, and the app falls back to the old reads. **Checked in Chrome on a local build of PRs 688 + 720 + 718 (1 Dec):** Hire Home cold start 2 batches done by 2.2 s, then the two bookkeeping calls after drawing (staging today: 7 requests in 4 rounds); Earn Home 2 batches, 2 label reads and the two bookkeeping calls; one live update cost 4 requests and no `getNotification`, against 8 on the staging build. Not tried on a phone.
 - PR 720, J1 with C2 and D5 (screens loaded on demand, website only), built on PR 688 and merged 2 Dec (PR 720) after PR 718. The first script drops from 5.31 MB to 4.37 MB (1.38 MB to 1.15 MB compressed); 45 screens load when first opened; a static logo and headline show before any script runs; CI now fails if the first script grows past 4.5 MB (1.185 MB compressed). Phones unchanged (they keep the inline requires of PR 688). Sentry is the largest piece left (about 1.5 MB); loading it later changes monitoring, so it is not done. 72 web size tests passed on a local build; not checked on taskdrop.in. **Checked in Chrome on the local build (1 Dec):** the logo-and-headline frame is in the page with no inline script; Terms, Inbox, Notifications, Help and My Work each fetched their own file only when opened; no console errors. On that local build (with PR 718) the browser tests passed: all 72 size tests and all 5 Plan B money tests (payout details, hire to pay to approve to release, cancel before start, cancel after start, dispute), plus 25 more; one sign-in setup step failed once and passed on the next three runs.
-
-Before merging: migrations 269 (PR 693) and 274 (PR 695) are older than newer ones (275 is applied on staging; 276 and 277 are merged), so the deploy would skip them. Each must be re-dated later than the newest one.
 
 **Five app bugs the browser tests turned up: fixed in PR 702 (merged 1 Dec), not checked on a phone. Web check in Chrome, 1 Dec:**
 
@@ -84,6 +94,8 @@ Before merging: migrations 269 (PR 693) and 274 (PR 695) are older than newer on
 - **1 Dec 2026: beta updates and the size-test fix merged (PRs 708, 707).** Not report findings, so no box. The beta run for the PR 708 merge published an update over the air to the `beta` channel (runtime `a33c42de...`); not checked on a phone. The staging deploys for the PR 700 and PR 707 merges succeeded. The browser tests have not passed yet: the PR 700 merge run failed (49 tests), and the PR 707 merge run was still waiting.
 - **1 Dec 2026: next wave, first merges (PRs 716, 717, admin PR 107).** 3 boxes ticked, covering 6 findings: B4, C7, F6 (chat sends at once, tap to retry, the live update carries the message; migrations 278 and 279 applied on staging), D1 and I6 (previews for shared profile links, and a Cloudflare Worker for task and profile previews), and the admin half of G2 (polling pauses in a hidden tab). Reviewed, checks green, merged. Not checked on a phone or in a browser. PR 718 (J2) is built and waits for PR 688; PR 720 (J1) is built and also waits for PR 688.
 - **1 Dec 2026: web testing in Chrome (your ask: "complete everything testing in web").** Checked on the Cloudflare staging site (signed in) and on a local build of today's code plus PRs 688, 720 and 718: chat send, fail, retry and live receive (B4, C7); share previews for task and profile links on Cloudflare (D1); offer sheet and Earn Home take-home lines (I9, B10); Escape closes sheets (D6); focus ring (D8); failed My tasks list says so and Try again works; Wallet "Post a task" opens the new posting flow (A1); four of the five PR 702 bugs fixed on the web; Home calls and live-update calls for J2 and C6; first frame and screens on demand for J1; admin polling in a hidden tab (G2). The browser tests passed on the local build (72 size tests, 5 Plan B money tests and 25 more). Found and fixed: a task link whose read fails no longer says the task is gone (PR 721, merged and checked on staging). Found, not fixed: see "Found in web testing" and "Sentry" under Still open. Checks ticked: guest view and post-to-paid, Sentry, Inngest and EAS pages. 2 Dec: "Sign out on this device" checked (only this device signs out); the two-person test re-run passed and the browser tests passed on the PR 716 and PR 721 merges. Not done: Lighthouse (needs your OK), anything on the phone.
+
+- **3 Dec 2026: unticked findings checked.** All 111 compared with the code on `redesigned-2.0`: 2 fixed, 6 need no change, 32 partly done, 69 open, 2 cannot be told from code. G7 ticked as no change needed. Nothing in the app was changed.
 
 ## What was analysed
 
@@ -191,7 +203,7 @@ Not changed in PR 692: D7, D10, D13, D16, D18 and D19 (D19 needed nothing).
 - [ ] A2, A3, A5: lighter guest wall and shorter setup
 - [x] B9: Earn Home "your jobs and next step" strip · Done 30 Nov (PR 686)
 - [x] B8: search uses the shared filter set · Done 30 Nov (PR 686)
-- [ ] G7: move chat and notifications to Broadcast
+- [x] G7: move chat and notifications to Broadcast · No change needed, checked 3 Dec (the app already used private Broadcast)
 - [ ] F9, F10: cache place search and smart-search results. Partly done (PR 700, merged 1 Dec); see "Still open"
 - [x] E2, E10: dashboard totals worked out in the database · Done 1 Dec (PR 701, admin PR 106). The money page still reads the held-jobs list for its table; not opened in a browser against the new database functions
 - [ ] E3: owner alerts by email or push, not only in an open admin tab
