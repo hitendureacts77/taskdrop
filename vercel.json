@@ -1,4 +1,5 @@
 {
+  "git": { "deploymentEnabled": { "**": false, "redesigned-2.0": true, "main": true } },
   "buildCommand": "node scripts/vercel-build.mjs",
   "regions": ["bom1"],
   "rewrites": [
