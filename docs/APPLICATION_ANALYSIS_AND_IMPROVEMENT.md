@@ -98,7 +98,7 @@ The one place that shows how far the whole-app review has got: what was analysed
 
 - **3 Dec 2026: unticked findings checked.** All 111 compared with the code on `redesigned-2.0`: 2 fixed, 6 need no change, 32 partly done, 69 open, 2 cannot be told from code. G7 ticked as no change needed. Nothing in the app was changed.
 
-- **3 Dec 2026: signing up and posting.** A3 done (4 setup steps), A15 done ("Review and post"), A2 partly (guest finish asks only a username). Checks passed; the "Review and post" link was tried in a browser as a guest. The guest username-only finish was not tried in a browser, and nothing was tried on a phone.
+- **3 Dec 2026: signing up and posting.** A3 done (4 setup steps), A15 done ("Review and post"), A2 partly (guest finish asks only a username). Checks passed; the "Review and post" link was tried in a browser as a guest. The guest username-only finish passed a new browser test (local build, staging). Nothing was tried on a phone.
 
 ## What was analysed
 
