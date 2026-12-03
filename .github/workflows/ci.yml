@@ -127,8 +127,10 @@ jobs:
       # authenticated roles, and every migration in supabase/migrations applied
       # in order. The SQL tests need all three -- they call auth.uid() and they
       # assert on grants held by those roles.
+      # Retried once: the runner sometimes still holds port 54322 ("address already
+      # in use"), which turned main red at 1d61bd33 before any SQL ran.
       - name: start local supabase
-        run: supabase db start
+        run: supabase db start || { sleep 10; supabase stop --no-backup || true; supabase db start; }
 
       - name: run the SQL suite
         env:

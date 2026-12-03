@@ -282,6 +282,7 @@ begin
   values (v_user, 'services', 'Review my essay', 10000, 60) returning id into v_task;
   update public.tasks set status = 'WORK_DONE', funded_at = now(), auto_complete_at = now() + interval '10 hours' where id = v_task;
   v_out := public.run_task_reminders();
+  perform pg_temp.expect('reminder run not skipped by lock', coalesce(v_out->>'skipped', 'false'), 'false');
   perform pg_temp.expect('review reminder', pg_temp.said(v_user, 'review_reminder', v_task),
     'Work is waiting for your approval | "Review my essay": approve it or report a problem. If you do nothing, it is approved for you within 24 hours.');
 
@@ -292,6 +293,7 @@ begin
   insert into public.assignments (task_id, bid_id, worker_id, status, escrow_minor)
   select b.task_id, b.id, v_other, 'started', 10000 from public.bids b where b.task_id = v_task;
   v_out := public.run_task_reminders();
+  perform pg_temp.expect('reminder run not skipped by lock', coalesce(v_out->>'skipped', 'false'), 'false');
   perform pg_temp.expect('due reminder', pg_temp.said(v_other, 'due_reminder', v_task),
     'Due within the hour | Send "Walk the dog" before the deadline.');
 end;

@@ -413,7 +413,7 @@ Decision 38: these areas: ___
 
 **Pending on Claude's side (kept open, 2 Dec):**
 - Look once at the browser tests ("End-to-end" and "Two-person test") on the last merges; they were still queued. Fix at once if red.
-- Find out why the SQL test `notification_wording` ("review reminder") failed once on CI and passed on re-run, and why "money and access rules" was red once on main at `1d61bd33` (probably the same test).
+- [x] Find out why the SQL test `notification_wording` ("review reminder") failed once on CI and passed on re-run, and why "money and access rules" was red once on main at `1d61bd33` (probably the same test). · Done 3 Dec: the red at `1d61bd33` was not the test. The CI machine still held database port 54322, so the database never started. The CI step now retries once. The "review reminder" failure has no saved log and could not be reproduced. The test now fails with a clear message if the reminder run is skipped because another run holds its lock.
 - Small follow-ups not built: the take-home line in the desktop Find work rows; the My tasks counters show 0 when loading fails; the order of the skip link; the Sentry late-load option.
 - Optional tidy-up: scratch folders `C:	d-toolsscratch-speed`, `scratch-speed-apk`, `scratch-main2`, and old test worktrees (`wt-aa-webtest` has two unpushed merge commits).
 
@@ -2470,12 +2470,12 @@ done 1.18
 - [x] B10 (Low) a refund sent by staff was invisible to the poster · Done 29 Nov: every Razorpay refund now tells the payer ("Refund sent", amount, back to the account they paid from) and adds a Refunded line to their money record and wallet activity (migration 257, user PR for B10/B11)
 - [x] B11 (Medium) stopping a promotion said the unused part comes back but nothing did · Done 29 Nov: your decision 6 kept; staff Stop now refunds paid minus spent through Razorpay to the payment it came from (Plan B holds no balance, so no wallet credit), once only, with a notice and a ledger line; a natural end still keeps what is left, as the Promote screen says (migration 257, razorpay refund-promotion, admin Send refund retry)
 - [x] New from pass 2: B12 (Low) a given-back payout page scrolls sideways at 1280 px · Done 29 Nov · admin PR 98
-- [ ] Redeploy admin.taskdrop.in and taskdrop.in once Vercel's 100-builds-a-day free limit resets (admin PRs 95–99 and user PRs 646, 647, 653 are merged but not yet built on staging) — waiting for Vercel limit
-- [ ] P1 shell (8 sections, top bar, search, staging ribbon, dark mode, hide test data, role-aware menu) + Inbox + Money holds & moves + task dispute page
-- [ ] P2 person page + app switches and settings (confirm tiers + authenticator code) + audit log in plain sentences
-- [ ] P3 Safety, Support, Feedback board, Growth, Reports
-- [ ] P4 System health, Content, Launch checklist, Team
-- [ ] P5 the "New - needs building" items you pick
+- [x] Redeploy admin.taskdrop.in and taskdrop.in once Vercel's 100-builds-a-day free limit resets · Done 3 Dec: taskdrop.in builds every merge again (PR 781 READY); admin.taskdrop.in rebuilt from admin PR 111
+- [x] P1 shell (8 sections, top bar, search, staging ribbon, dark mode, hide test data, role-aware menu) + Inbox + Money holds & moves + task dispute page · Replaced 28 Nov by design v2: built as WP0–WP10 above (today's pages kept, improved in place)
+- [x] P2 person page + app switches and settings (confirm tiers + authenticator code) + audit log in plain sentences · Replaced by WP3, WP8a, WP8b (no authenticator for now, design v2)
+- [x] P3 Safety, Support, Feedback board, Growth, Reports · Replaced by WP5, WP6, WP7, WP9
+- [x] P4 System health, Content, Launch checklist, Team · Replaced by WP8a, WP8b
+- [ ] P5 the "New - needs building" items you pick · waiting for your decision 3 below
 - [ ] Promote to production (your checklist in the build plan, section 6)
 
 **Your decisions (recommendation in brackets):** (1) the 8-section layout with one Inbox (yes); (2) disputes and refunds need a typed word every time and the authenticator code once per 10 minutes (yes); (3) which New items first (content editor for the walkthrough YouTube link and banner, then launch areas; coupons and Loops email after launch); (4) Support sees money read-only (yes); (5) the dark sidebar stays dark green in dark mode (yes); (6) build order P1 to P5 (yes); (7) production gate: the new admin shows only where a staging-only build setting is on AND the server says exactly "staging", until you promote it (yes).
@@ -2499,7 +2499,7 @@ done 1.18
 - [x] [opus] Map: where two price labels overlap, the bigger price now sits on top (seen on your phone: ₹3,500 half covered ₹4,500); phone map and website (PR 739) · Done 2 Dec
 - [x] [sonnet] Row K (1 Dec video): a worker's skills are learned from the jobs they finish ("Repairs ×3"), kept apart from the skills they picked, hideable when wrong, and used to match Find work; migration 293 (PR 726) · Done 3 Dec
 - [x] [sonnet] Wallet rows H, I, J (owner video 1 Dec; PR 724, merged 2 Dec on top of PR 761): the poster's card shows only **Held safely by Razorpay** and a "Held now" list (one row per task, its title and amount, newest first) with older payments folded under "Past payments" — never a spent total; the worker's card shows **Held for you by Razorpay** next to **On its way to your bank** (approved, or released in the last 3 days); the card is livelier (count-up numbers, rows slide in). Migration 295 (my_money_ledger only adds keys) · Done 2 Dec
-- [ ] admin.taskdrop.in rebuild: waits for Vercel's daily build limit
+- [x] admin.taskdrop.in rebuild · Done 3 Dec (rebuilt from admin PR 111)
 
 **Your decision (default used):** reply promise 24 hours (the admin already flags a request as late after 24 hours). Say a different number to change it.
 
@@ -2520,7 +2520,7 @@ done 1.18
 - [x] [opus] Account, Home, Explore, chat sweep: 19 fixes (PR 762) · Done 2 Dec
 - [x] [opus] Found while checking on staging: after Enhance, an answer the AI reworded ("6-10" for "6–10") was added again as a second line; service text now titled "About this service"; a regular job no longer says "quote your price per visit" when the price is per hour (PR 768) · Done 2 Dec
 - [ ] Phones: an OTA on the staging channel carries all of this, waiting for your OK
-- [ ] taskdrop.in shows these fixes once Vercel's daily limit of 100 builds resets (the Cloudflare staging copy, taskdrop-staging.hitendureacts.workers.dev, already has them)
+- [x] taskdrop.in shows these fixes · Done 3 Dec: Vercel builds every merge again (PR 781 READY)
 
 **Notes:** the AI writer on staging has one model; when Google's side is busy (it answered 503 once in the test) Enhance says so and the post stays as it is. A second model in `AI_HELPER_MODEL` would cover that; say if you want it added.
 <details id="t1-25" data-short="Your 1 Dec video notes">
