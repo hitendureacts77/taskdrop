@@ -1,4 +1,4 @@
--- 322: live_counts -- the real numbers on the sign-in page (review I2, 3 Dec 2026).
+-- 323: live_counts -- the real numbers on the sign-in page (review I2, 3 Dec 2026).
 --
 -- The sign-in page used to show only made-up cards. It now shows three real numbers for a rough area:
 -- open tasks, workers active now, and the top pay posted today. The app sends a point rounded to about
@@ -110,4 +110,4 @@ revoke all on function public.live_counts(double precision, double precision) fr
 grant execute on function public.live_counts(double precision, double precision) to authenticated, service_role;
 
 comment on function public.live_counts(double precision, double precision) is
-  'Sign-in page numbers (review I2): open tasks, workers active now, top pay today for a launch area, 25 km around a rough point, or all of India. Each null below 3. Counts only (migration 322).';
+  'Sign-in page numbers (review I2): open tasks, workers active now, top pay today for a launch area, 25 km around a rough point, or all of India. Each null below 3. Counts only (migration 323).';
