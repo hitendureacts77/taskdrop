@@ -3087,6 +3087,22 @@ await t("a person's own profile adds only the referral code and the weekly goal"
   assert.ok(selectedColumns(written).includes("display_name"));
 });
 
+await t("saved tasks list only tasks still taking offers (not one taken, cancelled or an ended hunt)", async () => {
+  // ctx() says it is 2026-10-05T10:00:00Z.
+  const saved = [
+    { task_id: "a", tasks: { id: "a", status: "OPEN", hunt_until: null } },
+    { task_id: "b", tasks: { id: "b", status: "LOCKED", hunt_until: null } },
+    { task_id: "c", tasks: { id: "c", status: "CANCELLED", hunt_until: null } },
+    { task_id: "d", tasks: { id: "d", status: "OPEN", hunt_until: "2026-10-05T09:00:00+00:00" } },
+    { task_id: "e", tasks: { id: "e", status: "OPEN", hunt_until: "2026-10-05T11:00:00+00:00" } },
+    { task_id: "f", tasks: null },
+  ];
+  const f = fake(() => ({ data: saved, error: null }));
+  const r = await runOp("listSavedTasks", {}, ctx(f));
+  assert.ok(r.ok);
+  assert.deepEqual((r.data as { id: string }[]).map((x) => x.id), ["a", "e"]);
+});
+
 await t("the open feed and every list of other people's tasks ask for no funding or hiring column", async () => {
   // search_posts finds one post, so the smart search reads its row back too.
   const f = fake((c) => (c.rpc === "search_posts" ? { data: [{ id: TASK, score: 1 }], error: null } : { data: [], error: null }));

@@ -65,10 +65,14 @@ function Setup() {
   const [showLoc, setShowLoc] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (!userId) return;
-    void getProfile(userId).then((p) => {
-      if (!p) return;
+  // The saved profile has arrived. Until it has, `finish` must not save: the form still holds empty skills,
+  // languages and bio, and saving them wiped what the helper chose at sign-up (after a slow or failed read).
+  const [loaded, setLoaded] = useState(false);
+  const loadProfile = (fresh = false): Promise<boolean> => {
+    if (!userId) return Promise.resolve(false);
+    return getProfile(userId, { fresh }).then((p) => {
+      setLoaded(true);
+      if (!p) return true;
       setName(isPlaceholderName(p.display_name) ? '' : (p.display_name ?? ''));
       setSkills(p.skills ?? []);
       setLangs(p.languages ?? []);
@@ -76,7 +80,13 @@ function Setup() {
       setBio(p.worker_bio ?? '');
       if (isEarnGoal(p.earn_goal)) setEarnGoal(p.earn_goal);
       if (p.loc_label) setPlace({ label: p.loc_label, lat: p.loc_lat, lng: p.loc_lng });
-    });
+      return true;
+    }, () => false);
+  };
+  const loadRef = useRef(loadProfile);
+  loadRef.current = loadProfile;
+  useEffect(() => {
+    void loadRef.current();
   }, [userId]);
 
   // W2-21: the same refusal as the customer bio, not a silent mask that swallows the words around a number.
@@ -90,6 +100,12 @@ function Setup() {
     if (bioIssue || busy) return;
     if (guest) return needAccount('profile', () => finishRef.current());
     if (!userId) return;
+    if (!loaded) {
+      // Try the read once more; never save over a profile that could not be read.
+      if (await loadProfile(true)) flash('Your saved details are filled in. Check them, then tap Start earning.');
+      else flash('Could not load your profile. Check your connection and try again.');
+      return;
+    }
     setBusy(true);
     try {
       const finalSkills = skills;

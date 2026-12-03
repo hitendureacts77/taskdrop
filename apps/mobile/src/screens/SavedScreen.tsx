@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, Text as RNText } from 'react-native';
 import { Screen } from '../components/ui';
-import { EmptyState, Grid, Shimmer, TopBar } from '../components/kit';
+import { EmptyState, Grid, LoadFailed, Shimmer, TopBar } from '../components/kit';
 import { tx } from '../components/primitives';
 import { ListPage } from '../components/ListPage';
 import { CONTENT_INSET } from '../navigation/DesktopPage';
@@ -36,19 +36,25 @@ export function SavedScreen() {
   const { guest, userId } = useAuth();
   const [rows, setRows] = useState<TaskWithPoster[] | null>(null);
   const [bidTask, setBidTask] = useState<Task | null>(null);
+  // The read failed (offline, server hiccup): say so with a retry, not "Nothing saved yet".
+  const [failed, setFailed] = useState(false);
+  const [tick, setTick] = useState(0);
   const offers = useMyOffers(userId, (rows ?? []).map((r) => r.id), !guest);
   const unsaveConfirm = useUnsaveConfirm();
 
   useEffect(() => {
     let alive = true;
+    setFailed(false);
     (guest ? loadGuestSavedTasks(getTask) : listSavedTasks())
       .then((r) => attachPosters(r))
       .then((r) => alive && setRows(r))
-      .catch(() => alive && setRows([]));
+      .catch(() => {
+        if (alive) setFailed(true);
+      });
     return () => {
       alive = false;
     };
-  }, [guest]);
+  }, [guest, tick]);
 
   const unsave = async (id: string) => {
     setRows((r) => (r ?? []).filter((x) => x.id !== id));
@@ -75,7 +81,9 @@ export function SavedScreen() {
   ));
 
   const content =
-    rows === null ? (
+    failed && rows === null ? (
+      <LoadFailed onRetry={() => setTick((n) => n + 1)} />
+    ) : rows === null ? (
       <Shimmer height={120} />
     ) : rows.length === 0 ? (
       <EmptyState
