@@ -24,7 +24,7 @@ Everything below those four is detail. You open it only when a task sends you th
 | | |
 |---|---|
 | **Done today** | (1) This pass, with decisions 56 to 60 (PR 574). (2) Production's database is level with staging: 202 of 202 changes. (3) The staging server code deploys by itself from GitHub Actions on every merge (5.12 step 3, PR 481). (4) The Cloudflare build of the user website is merged, as a dry run only (steps 4 and 5, PR 575). (5) The admin was tested on Cloudflare and works on the $5 plan (step 6, admin draft pull request 76, not merged); it waits for money day, and the admin stays on Vercel Hobby (free) until then. (6) DNSSEC is off at Spaceship since 15:36, so the nameserver move is allowed from 15:45 on Saturday 28 Nov. (7) The "Release to production" button is built (decision 57, PRs 577 and 578) and ran green once: run 45985440027, tagged `production-20261127-1053` |
-| **Waiting on you** | (00) The 30-card design board waits for your "build <id>" picks (https://claude.ai/artifact/BHgLF5DWdFiAifSCRDQ1WY); production release of migrations 313-320 waits for your OK. (0) Connect the phone by USB to install the APK r28e (it installs by itself). (1) Task 1.21 row W: your OK on the fourth-pass desktop design (draft PR 572 holds the earlier, rejected passes and is not merged), and row G: your pick of hero features. (2) Decision 59: your one word on the free pilot. (3) Send the S.4 question to Razorpay and book the CA (S.2). (4) **Staging/production finish: all done 29 Nov.** Google sign-in works on the production website (your hitendureacts account; finish its set-up steps whenever you like) and the production admin (dashboard opens), and a test email to admin@taskdrop.in came back to your inbox through Cloudflare DNS |
+| **Waiting on you** | (00) Open work from the sessions of 3 Dec is listed in task R.2: approve the production release when the link arrives, new SIM for WhatsApp sign-in, trust the `Taskdrop administrator` folder, and your next "build <id>" picks (https://claude.ai/artifact/BHgLF5DWdFiAifSCRDQ1WY; A2, I18 and J3-B already picked). (0) Connect the phone by USB to install the APK r28e (it installs by itself). (1) Task 1.21 row W: your OK on the fourth-pass desktop design (draft PR 572 holds the earlier, rejected passes and is not merged), and row G: your pick of hero features. (2) Decision 59: your one word on the free pilot. (3) Send the S.4 question to Razorpay and book the CA (S.2). (4) **Staging/production finish: all done 29 Nov.** Google sign-in works on the production website (your hitendureacts account; finish its set-up steps whenever you like) and the production admin (dashboard opens), and a test email to admin@taskdrop.in came back to your inbox through Cloudflare DNS |
 | **Done later on 27 Nov** | (8) Both user websites run on Cloudflare Workers Free: staging `https://taskdrop-staging.hitendureacts.workers.dev` (deployed on every merge to `redesigned-2.0`) and production `https://taskdrop-production.hitendureacts.workers.dev` (only from the release button). 5.12 steps 7 and 8 are done (PRs 584 and 586: the sign-in allow-lists, then the full test there). (9) The first full production release, run 46025653216, finished green on 27 Nov. (10) Gate 2a is ticked (checked against the code). (11) The website finish list's 404 page and page titles (3.6). (12) Task 1.21 merged on your word ("Merge all the changes", 27 Nov): rows A to E (PRs 566 to 570) next to row X (PR 594), so the feature freeze now holds: only fixes go in |
 | **Not done yet** | The admin stays on Vercel Hobby (free) until money day; then Workers Paid, admin pull request 76 and the move. `taskdrop.in` runs on Cloudflare DNS since 29 Nov (DNS only, still served by Vercel; 5.12 step 9 done). The admin release step is built (PR 627, 28 Nov): the production admin on Vercel now updates only during a "Release to production" run, and the old Vercel production website never builds; proven 29 Nov: release run 46177116612 (tag production-20261129-0234) sent the database, functions, website and admin, all green |
 | **Seen and parked** | The Vercel build limit lifted on 28 Nov; `taskdrop.in` and both admins rebuild again. Expo's free Android builds return on 1 December; until then the apps are built on this PC |
@@ -399,13 +399,13 @@ Decision 38: these areas: ___
 <div id="dash"></div>
 
 <details id="tR-1" data-short="App review: your phone, choices and checks">
-<summary>[YOU] <b>R.1</b> Full app review: 10 things only you can do, and a short list for Claude <small>· waiting for your OK to run Lighthouse, your choices, your checks and your note to testers</small></summary>
+<summary>[YOU] <b>R.1</b> Full app review: 10 things only you can do, and a short list for Claude <small>· waiting for your "Unique" flag choice, your checks and your note to testers</small></summary>
 
 1. **Waiting for your note to testers:** install the newest 1 Dec beta APK once, unless you already have one of that day's; after that, open the app, close it fully and reopen to get updates. The APK is EAS build `b7128057-bec3-4064-b09d-e4bc37fdf217` (the link expires 15 Dec).
-2. **Waiting for your OK to run Lighthouse** (the first-paint check, the last open check in the review). The speed PRs 688, 718 and 720 are merged and checked on your phone (2 Dec). Say so too if you want the Hire-side home-screen widgets looked at on the phone (the Earn widget passed).
+2. [x] **Lighthouse (first-paint check) · Done 3 Dec (PR 815):** results in `docs/LIGHTHOUSE_2026-12-03.md`. The speed PRs 688, 718 and 720 are merged and checked on your phone (2 Dec). Say so too if you want the Hire-side home-screen widgets looked at on the phone (the Earn widget passed).
 3. [x] **One read rule for tasks (PR 695, G1) · Done 2 Dec:** merged on your decision. Three read rules on tasks became one set-based rule (migration 297; undo file `supabase/undo/297_tasks_read_rule_set_based.down.sql`), applied on staging.
 4. [x] **Verified badge (PR 693, I8) · Done 2 Dec:** merged on your decision. Verified = an active payout account (bank or UPI checked by the payment company), never on a deleted account; everyone sees it. Migration 296, applied on staging.
-5. **Waiting for your design choice** for J3: the drop button overlaps content mid-scroll.
+5. [x] **J3 choice · Done 3 Dec:** you picked J3-B (the button tucks away while scrolling). The build is open in R.2.
 6. **Waiting for your design choice** for the "Unique" post flag: where it goes, and which flag wins (a post has one: urgent, unique or emergency).
 7. **Waiting for your paste** of the new store name and short description into Play Console (the text is in `docs/PLAY_STORE.md`).
 8. **Waiting for your check** that `EXPO_PUBLIC_APP_URL` is set in the `web-production` environment. Without it there is no sitemap or canonical link.
@@ -419,6 +419,38 @@ Decision 38: these areas: ___
 - Optional tidy-up: scratch folders `C:	d-toolsscratch-speed`, `scratch-speed-apk`, `scratch-main2`, and old test worktrees (`wt-aa-webtest` has two unpushed merge commits).
 
 The progress of the whole review is in `docs/APPLICATION_ANALYSIS_AND_IMPROVEMENT.md`. Every unticked finding was checked on 3 Dec: `docs/audit/FULL_APP_REVIEW_STATUS_2026-12-03.md` (2 fixed, 6 need no change, 32 partly done, 69 open, 2 cannot be told from code).
+</details>
+
+<details id="tR-2" data-short="Open work from your Claude sessions">
+<summary>[BOTH] <b>R.2</b> Open work left by your Claude sessions (checked 3 Dec, about 4:20 pm) <small>· waiting for your approval of the production release, your new SIM, your folder trust and your design picks</small></summary>
+
+**Production and sign-in**
+
+- [ ] **Production release (wallet session):** not started. The two-person test was running on `418e6a67` and the browser tests on the newest app code (`7a91ad64`) were queued. When both are green, Claude starts the release and sends you the Approve link. Until then, do not merge app or server code and do not test on staging (docs-only merges are fine). No full browser run on the newest code has finished yet.
+- [ ] **WhatsApp sign-in on production (S.6):** waiting for your new SIM, in a phone with no WhatsApp on it. Say "SIM ready". Plan note [PR 805](https://github.com/hitendureacts77/taskdrop/pull/805) is not merged.
+- [ ] **Google sign-in showing taskdrop.in (2.22 (e)):** code and settings are in, but the setting is not switched on (Vercel's daily build limit). The next successful deployment switches it on; a real sign-in is untested. Say "switch on Google sign-in". Plan note [PR 819](https://github.com/hitendureacts77/taskdrop/pull/819) is not merged.
+
+**Screens you approved (design board)**
+
+- [ ] **I18 + A17 (ask box first):** built and committed on local branch `feat/home-ask-first`; not pushed, no pull request.
+- [ ] **J3-B (the Post button tucks away while scrolling):** partly written, not committed (same worktree, `ui-design-board-0346c5`).
+- [ ] **A2 (guest signs in from a sheet over Review):** not started.
+- [ ] **The other cards and the "Unique" flag choice:** waiting for your "build <id>" on the [design board](https://claude.ai/artifact/BHgLF5DWdFiAifSCRDQ1WY).
+
+**Review fixes still open**
+
+- [ ] **Admin lists (E9, E12, E16, E18, E20, E21, E22, admin side of G6):** never started. Waiting for your trust of the `Taskdrop administrator` folder in the desktop app.
+- [ ] **Phone checks:** C11 (animations) and C16 (smaller Android build) are only partly done. Tab swiping, long scrolling, the new page-by-page lists (also not seen in a signed-in browser), and screen-reader labels (D7, D10) are not checked. PRs 820 and 822 are not published to installed apps.
+- [ ] **H11 money tests:** the live Razorpay webhook was only tested in SQL. Waiting for your GitHub secret `STAGING_RAZORPAY_WEBHOOK_SECRET` (the **test** one, never live) and, for the dispute-then-release browser test, a staging admin test account.
+- [ ] **G10 and H17:** partly done. G10 needs the bigger database (G11, yours).
+- [ ] **Admin CI (Claude):** one job gives a Supabase token to a CLI version that is not pinned.
+
+**Your try-outs**
+
+- [ ] Chat payment check: type "pay me directly on GPay" in a chat on taskdrop.in, then open admin → Reports. The first Morning brief with an AI note shows under admin → Alerts.
+- [ ] One new sign-up and one guest post on your phone (the shorter sign-up and posting have not been tried on a real device).
+
+Open pull request from earlier today, also not merged: [PR 785](https://github.com/hitendureacts77/taskdrop/pull/785) (reusable app-building playbook).
 </details>
 
 **How to read a task**
@@ -7364,6 +7396,7 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 
 ## Changelog
 
+- **2026-12-03 (Open work across your sessions · Done 3 Dec):** [x] you asked to log what the current sessions have not finished. Added task R.2 (production release, WhatsApp and Google sign-in, design picks A2 / I18 / J3-B, admin lists, phone checks, H11, G10, H17, your try-outs) and brought R.1 up to date (Lighthouse done, J3-B picked).
 - **2026-12-03 (F.19 and F.20 merged and live · Done 3 Dec, PRs 796, admin 113, migration 314, OTA f25b09be):** [x] you said "take your own decision and merge them". Both PRs merged after green checks; migration 314 is on staging; a live test on staging filed a chat report with the AI agreeing. Decided: phones get the update now (sent, staging channel); production stays rules-only until the chat check moves to Groq and the privacy line goes through the lawyer brief; the chat clean-up pause while a report is open is accepted.
 - **2026-12-03 (WhatsApp production prep · S.6):** [x] production webhook token stored and Meta app "TaskDrop" created. You are getting a new SIM. The release waits for green browser tests.
 - **2026-12-03 (AI ideas: chat payment check F.19 and morning brief F.20 · Done 3 Dec, migration 314):** [x] you asked for AI ideas, picked the payment-dodge check in chat and the morning brief, and said "handle it in code first, then add AI as an extra layer". **Built:** F.19: rules in the app and the server warn the sender, put a note under the message for the other person and file it in admin Reports; the AI then agrees or doubts on each one and catches money messages the rules missed (staff only, 200 a day, 20 per person). F.20: the 09:00 digest is now the Morning brief with a "Needs a look" list by rules, and an AI note (3 sentences, numbers checked) at 09:10. Free key, cost zero, admin switches for both. Waiting for your look, the privacy choice before production, and "send to phones".
