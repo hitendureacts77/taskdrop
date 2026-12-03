@@ -177,6 +177,16 @@ async function handleGuest(
   // Cost-weighted, per address (IPv6 by /64) and for all guests together (migration 154). If the counter cannot be
   // reached, this instance's own small budget applies with light reads only: bounded, never open (H67).
   const address = guestAddress(req.headers);
+  // The admin's switches, asked beside the limiter (they are cached for half a minute and the same for everyone).
+  const client = readClient(req.headers);
+  const switches = controlsCache.get(client, async () => {
+    const { data, error } = await admin.rpc("get_app_controls", { p_platform: client.platform, p_version: client.appVersion });
+    if (error) {
+      background(log("warn", "app controls unavailable", { error: error.message }));
+      return null;
+    }
+    return parseControls(data);
+  });
   const [key, net] = await Promise.all([guestRateKey(address), guestNetKey(address)]);
   const verdict = await guestSpend(admin as unknown as Db, key, net, guestCost(body.op, body.args), guestLocalLimit, (why) =>
     background(log("warn", "guest rate limiter unavailable", { error: why })), guestCeiling);
@@ -190,7 +200,6 @@ async function handleGuest(
   }
   const lightOnly = verdict === "heavy_off";
 
-  const client = readClient(req.headers);
   background((async () => {
     const result = await checkAppCheck(req.headers.get(APP_CHECK_HEADER), await secret("FIREBASE_PROJECT_NUMBER"));
     if (appCheckLog.shouldLog(result, client.platform)) {
@@ -198,14 +207,7 @@ async function handleGuest(
       if (result === "invalid") await captureSecurityEvent("app_check_failed", "api");
     }
   })().catch(() => {}));
-  const controls = await controlsCache.get(client, async () => {
-    const { data, error } = await admin.rpc("get_app_controls", { p_platform: client.platform, p_version: client.appVersion });
-    if (error) {
-      background(log("warn", "app controls unavailable", { error: error.message }));
-      return null;
-    }
-    return parseControls(data);
-  });
+  const controls = await switches;
   const signs = isBatch ? calls.some((c) => c.op === "signMedia") : body.op === "signMedia";
   const imagekit = signs ? await imageKitConfig(secret) : null;
   // No person: the nil id keeps the shared reads' types whole and matches nobody's rows.

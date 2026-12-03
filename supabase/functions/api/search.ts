@@ -241,8 +241,9 @@ export function setCatalogLoader(loader: (() => Promise<CatalogPhrase[]>) | null
 }
 
 /**
- * Re-read catalog phrases when they are older than 10 minutes, waiting at most `ms` (a slow read only means this
- * search uses the phrases it already has). A failed read is tried again a minute later.
+ * Re-read catalog phrases when they are older than 10 minutes. Only an instance that has none yet waits, at most
+ * `ms`; after that the read runs beside the search, which uses the phrases it already has (F9). A failed read is
+ * tried again a minute later.
  */
 export async function refreshCatalogSynonyms(ms = 600): Promise<void> {
   if (!synonymLoader || Date.now() - synonymsAt < SYNONYMS_TTL_MS) return;
@@ -258,6 +259,7 @@ export async function refreshCatalogSynonyms(ms = 600): Promise<void> {
     .finally(() => {
       synonymsLoading = null;
     });
+  if (synonymsAt) return;
   let timer: ReturnType<typeof setTimeout> | undefined;
   await Promise.race([synonymsLoading, new Promise<void>((resolve) => (timer = setTimeout(resolve, ms)))]);
   clearTimeout(timer);

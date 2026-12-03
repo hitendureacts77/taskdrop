@@ -3,7 +3,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2.116.0";
 import { captureServerError, guarded, logServer } from "../_shared/monitoring.ts";
 import { STANDING_REFUSAL, mustRefuse, standingOf } from "../_shared/standing.ts";
 import { placesSource } from "../_shared/sendCaps.ts";
-import type { Db } from "../api/core.ts";
+import { type Db, callerFromClaims, cutoffOf, endedBefore, tokenFacts } from "../api/core.ts";
 import { GuestCeiling, GuestLocalLimit, guestAddress, guestNetKey, guestRateKey, isGuestToken } from "../api/guest.ts";
 import { answerGuest, guestPlaceAsk, guestPlacesAllowed, roundForGuest } from "./guest.ts";
 import { INDIA_BBOX, photonAreaName, photonPlaces, type PhotonFeature } from "./photon.ts";
@@ -15,9 +15,11 @@ import { MIN_HOP_MS, PlaceMemo, deadlineFrom, hopMs } from "./keep.ts";
  *
  * The app used to call Google Places directly with EXPO_PUBLIC_GOOGLE_MAPS_API_KEY,
  * which anyone could read out of the bundle and spend (audit F-23). Now:
- *   - signed-in callers (verify_jwt, then getUser); guests (the public key with nobody behind it) get
+ *   - signed-in callers (verify_jwt, then getClaims, with the same standing and ended-session checks as api);
+ *     guests (the public key with nobody behind it) get
  *     OpenStreetMap only, through handleGuest below, with the limits of ./guest.ts (B100, B145),
- *   - 60 searches per 10 minutes per account (public.take_places_quota),
+ *   - 60 searches per 10 minutes per account (public.take_places_quota; asked together with the daily cap below
+ *     through public.take_places_search, migration 315, in one round trip),
  *   - a daily cap on billed Google calls per account (150) and in total (3,000), after which the free OpenStreetMap
  *     search answers (public.take_places_daily, migration 153),
  *   - the key lives here: an Edge Function secret GOOGLE_MAPS_API_KEY, or a
@@ -66,30 +68,32 @@ Deno.serve(guarded("places-search", async (req: Request) => {
 
   const url = Deno.env.get("SUPABASE_URL")!;
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-  const asCaller = createClient(url, anonKey, {
-    global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } },
-    auth: { persistSession: false },
-  });
+  const asCaller = createClient(url, anonKey, { auth: { persistSession: false } });
   // Guest mode (B100): exactly the project's public key with nobody behind it, recognised as the api does.
   const sentJwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   const jwt = sentJwt || (req.headers.get("apikey") === anonKey ? anonKey : "");
-  // The public key alone names nobody, so do not ask the auth service about it first (B181: one refused call per guest search).
+  // The public key alone names nobody, so do not check it as a person first (B181: one refused call per guest search).
   if (jwt && jwt === anonKey) return await handleGuest(req, url, deadline);
-  const { data: who } = await asCaller.auth.getUser();
-  if (!who?.user) {
-    const claims = jwt ? await asCaller.auth.getClaims(jwt).catch(() => null) : null;
+  // Checked here against the project's cached public keys, not by asking the auth service on every search (F10).
+  const claims = jwt ? await asCaller.auth.getClaims(jwt).catch(() => null) : null;
+  const userId = callerFromClaims(claims);
+  if (!userId) {
     if (jwt && isGuestToken(jwt, anonKey, claims)) return await handleGuest(req, url, deadline);
     return json({ error: "Sign in first" }, 401);
   }
 
   // A suspended or deleted person's token still checks out for up to an hour: refuse it here as the api does (task 2.14, H46).
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-  const standing = await standingOf(admin, who.user.id);
+  // Asked together: the person's standing, and whether this token's session was ended after it was issued.
+  const [standing, cutoff] = await Promise.all([standingOf(admin, userId), cutoffOf(admin, userId)]);
   if (mustRefuse(standing)) {
-    await logServer("warn", "places-search", "refused: " + standing + " account", { user_id: who.user.id });
+    await logServer("warn", "places-search", "refused: " + standing + " account", { user_id: userId });
     return json({ error: STANDING_REFUSAL, code: "UNAUTHENTICATED" }, 401);
   }
-  if (standing === null) await logServer("warn", "places-search", "account standing unavailable", { user_id: who.user.id });
+  if (endedBefore(cutoff, tokenFacts(claims))) {
+    return json({ error: "You were signed out. Please sign in again.", code: "UNAUTHENTICATED" }, 401);
+  }
+  if (standing === null) await logServer("warn", "places-search", "account standing unavailable", { user_id: userId });
 
   let body: { q?: unknown; lat?: unknown; lng?: unknown };
   try {
@@ -105,35 +109,37 @@ Deno.serve(guarded("places-search", async (req: Request) => {
   const q = String(body.q ?? "").trim();
   if (!reverse && (q.length < 2 || q.length > 120)) return json({ configured: true, places: [] });
 
-  const { data: within, error: quotaErr } = await admin.rpc("take_places_quota", {
-    p_user: who.user.id,
+  // Both budgets in one round trip (F10). Google bills per call, so when it is about to be asked (a text search with
+  // a key) the call is also counted against a daily cap per person and a daily total (migration 153, finding H39).
+  const key = reverse ? "" : await mapsKey(admin);
+  const { data: budget, error: quotaErr } = await admin.rpc("take_places_search", {
+    p_user: userId,
     p_limit: LIMIT,
     p_window_minutes: WINDOW_MIN,
+    p_daily: Boolean(key),
   });
   if (quotaErr) {
     await logServer("error", "places-search", "search budget unavailable", { error: quotaErr.message });
-    await captureServerError(new Error(quotaErr.message), { fn: "places-search", step: "take_places_quota" });
+    await captureServerError(new Error(quotaErr.message), { fn: "places-search", step: "take_places_search" });
     return json({ error: "Try again in a moment" }, 503);
   }
+  const { within, daily } = (budget ?? {}) as { within?: boolean; daily?: string | null };
   if (within !== true) return json({ error: "Too many searches. Try again in a few minutes." }, 429);
 
   // An area name is all that is asked for, so the point is rounded to about a kilometre before it leaves (S1-24).
   if (reverse) return json({ label: await osmReverse(roundForGuest(lat), roundForGuest(lng), deadline) });
 
-  const key = await mapsKey(admin);
   // No Google key, or Google has nothing: OpenStreetMap answers, from here, so
   // the app does not have to call it (it refuses anonymous app traffic).
   if (!key) return json(await osmAnswer(q, false, deadline));
 
-  // Google bills per call, so each one is counted against a daily cap per person and a daily total (migration 153,
-  // finding H39). Past either cap, or if the counter cannot be reached, the free OpenStreetMap search answers instead:
+  // Past either daily cap, or if the counter cannot be reached, the free OpenStreetMap search answers instead:
   // the app already accepts that, so nothing breaks and nothing is billed.
-  const { data: daily, error: dailyErr } = await admin.rpc("take_places_daily", { p_user: who.user.id });
-  if (dailyErr) {
-    await logServer("error", "places-search", "daily search cap unavailable", { error: dailyErr.message });
-    await captureServerError(new Error(dailyErr.message), { fn: "places-search", step: "take_places_daily" });
+  if (daily === "error") {
+    await logServer("error", "places-search", "daily search cap unavailable");
+    await captureServerError(new Error("take_places_daily failed"), { fn: "places-search", step: "take_places_daily" });
   }
-  if (placesSource(dailyErr ? null : daily) === "osm") {
+  if (placesSource(daily) === "osm") {
     return json(await osmAnswer(q, true, deadline));
   }
 
