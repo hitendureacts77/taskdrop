@@ -205,9 +205,13 @@ export function JobRow({ job: j, on, onPress }: { job: MapJob; on: boolean; onPr
         <RNText style={tx('700', 13.5, now ? t.colors.onNow : t.colors.ink)} numberOfLines={1}>
           {j.title}
         </RNText>
-        <RNText style={tx('600', 11.5, now ? t.colors.onNowSoft : t.colors.muted)} numberOfLines={1}>
-          {jobMeta(j)}
-        </RNText>
+        {/* Unique, option 2: the badge sits on the meta line so the row keeps its fixed height. */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 }}>
+          {isOnlyOnTaskDrop(j) ? <OnlyOnTaskDropPill compact /> : null}
+          <RNText style={tx('600', 11.5, now ? t.colors.onNowSoft : t.colors.muted, { flexShrink: 1 })} numberOfLines={1}>
+            {jobMeta(j)}
+          </RNText>
+        </View>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 3 }}>
         <RNText style={tx('800', 15, now ? t.colors.onNow : t.colors.ink, { fontVariant: ['tabular-nums'] })}>{price}</RNText>
