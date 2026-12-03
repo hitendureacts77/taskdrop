@@ -136,8 +136,11 @@ test("a number whose birth date makes the person 17 is turned away, with no code
   await expect(page.getByLabel("Birth year").locator("option").nth(1)).toHaveText(youngestYear);
   await fillBirthDate(page, "31", "12", youngestYear);
   await expect(page.getByText("Wallet")).toHaveCount(0);
-  await expect(page.getByText(/we can’t make/)).toBeVisible();
+  // Under-18 lock (3 Dec, migration 308): the refusal screen, with no date field to try again and a way to support.
   await expect(page.getByText(/adults only/)).toBeVisible();
+  await expect(page.getByText(/18 or older/)).toBeVisible();
+  await expect(page.getByLabel("Birth year")).toHaveCount(0);
+  await expect(page.getByLabel("Think this is a mistake? Contact support")).toBeVisible();
 });
 
 test("an existing account signs in with its phone and lands on its own wallet (Phase 4)", async ({ page }) => {

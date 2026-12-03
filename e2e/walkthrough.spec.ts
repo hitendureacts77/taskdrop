@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ASHA, answerConsent, closeStagingCard } from "./helpers";
+import { ASHA, answerConsent, closeStagingCard, walkthroughClose } from "./helpers";
 
 /**
  * Plan 1.19 row N: "How TaskDrop works", the one walkthrough. Asha (a seed account, fake data) opens it from the
@@ -8,8 +8,8 @@ import { ASHA, answerConsent, closeStagingCard } from "./helpers";
 
 const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true });
 
-// The install banner on a wide screen has its own Close, drawn first: the walkthrough one is the last.
-const closeWalkthrough = (page: Page) => page.getByRole("button", { name: "Close", exact: true }).last().click();
+// Not the Close on the "Get the Android app" bar (helpers.ts walkthroughClose).
+const closeWalkthrough = (page: Page) => walkthroughClose(page).click();
 
 async function home(page: Page) {
   await page.goto("/");

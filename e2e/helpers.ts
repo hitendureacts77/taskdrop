@@ -221,6 +221,14 @@ export async function expectSignedIn(page: Page) {
  * the browser's storage: a saved sign-in made after this never shows it again. After it, "How TaskDrop works"
  * opens once by itself (components/WalkthroughHost.tsx, task 1.19 row N); it is closed here too, and remembered.
  */
+/**
+ * The walkthrough's own Close. The "Get the Android app" bar on a wide screen (AppBanner.web.tsx, a page banner)
+ * has a Close too, and it can come after the walkthrough's in the page, so "the last Close" is not safe: pick the
+ * visible Close that is not inside a banner.
+ */
+export const walkthroughClose = (page: Page) =>
+  page.getByRole("button", { name: "Close", exact: true }).and(page.locator(":not([role=banner] *)")).filter({ visible: true }).last();
+
 export async function closeStagingCard(page: Page): Promise<void> {
   const staging = page.getByRole("button", { name: "Got it", exact: true });
   await staging.waitFor({ timeout: 4_000 }).then(
@@ -228,8 +236,7 @@ export async function closeStagingCard(page: Page): Promise<void> {
     () => undefined,
   );
   await expect(staging).toHaveCount(0);
-  // The install banner on a wide screen has its own Close in the page banner: the walkthrough one is the last.
-  const walk = page.getByRole("button", { name: "Close", exact: true }).last();
+  const walk = walkthroughClose(page);
   const opened = await page.getByRole("heading", { name: "How TaskDrop works", exact: true }).waitFor({ timeout: 5_000 }).then(() => true, () => false);
   if (opened) await walk.click();
 }
@@ -245,7 +252,7 @@ export async function continueAsGuest(page: Page): Promise<void> {
   // protects that). Tests that only want the app behind it close it, like a person would.
   const walk = page.getByRole("heading", { name: "How TaskDrop works", exact: true }).first();
   if (await walk.waitFor({ state: "visible", timeout: 8000 }).then(() => true, () => false)) {
-    await page.getByRole("button", { name: "Close", exact: true }).last().click();
+    await walkthroughClose(page).click();
     await walk.waitFor({ state: "hidden", timeout: 5000 }).catch(() => undefined);
   }
 }
