@@ -251,6 +251,6 @@ const OFFER_PAGES: readonly string[] = ['taskDetail', 'detailSheet'];
  */
 export function finishesForm(from: string, to: string): boolean {
   if (FORM_SCREENS.includes(from)) return FORM_RESULTS.includes(to);
-  if (OFFER_PAGES.includes(from)) return to === 'orders' || to === 'myQuotes';
+  if (OFFER_PAGES.includes(from)) return to === 'orders' || to === 'myQuotes' || to === 'myTasks';
   return false;
 }

@@ -66,7 +66,7 @@ const SHARED_ROWS: MenuRow[] = [
 ];
 
 const WORKER_ROWS: MenuRow[] = [
-  { icon: 'briefcase' as IconName, label: 'Work for you', go: 'myQuotes' },
+  { icon: 'briefcase' as IconName, label: 'Work for you', go: 'explore', params: { lens: 'you' } },
   { icon: 'trophy' as IconName, label: 'Streaks and badges', go: 'streaks' },
   { icon: 'megaphone' as IconName, label: 'Promotions', go: 'promotions' },
   { icon: 'bookmark' as IconName, label: 'Saved tasks', go: 'saved' },

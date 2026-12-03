@@ -74,6 +74,7 @@ export const WorkCard = memo(function WorkCard({
   row = false,
   promoted,
   commission,
+  forYou = false,
 }: {
   task: TaskWithPoster;
   /** The live commission rate (lib/useFees, read once by the list): the card says what the worker is paid. */
@@ -93,6 +94,8 @@ export const WorkCard = memo(function WorkCard({
   row?: boolean;
   /** A promoted task: 'top' is one of the (at most 2) top spots (blue border), 'badge' keeps its normal place with the pill. */
   promoted?: 'top' | 'badge';
+  /** Find work > For you: the reason line is the matched one (a tick, bold). */
+  forYou?: boolean;
 }) {
   const t = useTheme();
   const { desktop } = useLayout();
@@ -218,7 +221,7 @@ export const WorkCard = memo(function WorkCard({
           <RNText style={tx('500', 12, cSub)} numberOfLines={1}>
             {meta}
           </RNText>
-          <WhyLine role="earn" why={task.match_why} />
+          <WhyLine role="earn" why={task.match_why} match={forYou} />
         </View>
         <View style={{ alignItems: 'flex-end', gap: 6 }}>
           <RNText style={tx('800', 20, cPrice, { fontVariant: ['tabular-nums'], letterSpacing: -0.3 })}>{rupees(task.benchmark_minor / 100)}</RNText>
@@ -305,7 +308,7 @@ export const WorkCard = memo(function WorkCard({
         <RNText style={tx('600', 12, cSub)} numberOfLines={1}>
           {meta}
         </RNText>
-        <WhyLine role="earn" why={task.match_why} />
+        <WhyLine role="earn" why={task.match_why} match={forYou} />
         <View style={{ flex: 1 }} />
         {takeHome ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>

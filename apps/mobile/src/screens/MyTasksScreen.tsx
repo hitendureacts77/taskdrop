@@ -833,12 +833,20 @@ function MyWork() {
   // Desktop: the Needs you now card and a table; elsewhere the phone layout (board MyWork).
   const { desktop } = useLayout();
   const px = desktop ? 0 : 20;
-  const { go } = useNav();
+  const { go, params } = useNav();
   const { flash, setOpenTask, startedOf } = useApp();
   const { userId, guest } = useAuth();
   const fees = useFees();
   const focusTick = useFocusTick();
   const [pickedTab, setTab] = useState(0);
+  // "See it in My work" on the Offer sent sheet opens the Offers tab (review B6). One move, once per params object.
+  const seenWorkTab = useRef<unknown>(null);
+  useEffect(() => {
+    const n = params.workTab;
+    if (typeof n !== 'number' || seenWorkTab.current === params) return;
+    seenWorkTab.current = params;
+    if (n >= 0 && n < WORKER_TABS.length) setTab(n);
+  }, [params]);
   // A guest only has the jobs saved on this phone (B175).
   const tab = guest ? 3 : pickedTab;
   const [rows, setRows] = useState<ViewRow[] | null>(null);

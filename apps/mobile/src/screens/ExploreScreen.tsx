@@ -5,7 +5,9 @@ import { Screen, ScreenList, cardSurface } from '../components/ui';
 import { AppHeader } from '../components/AppHeader';
 import { TabTitle } from '../components/TabTitle';
 import { Icon } from '../components/Icon';
-import { BottomSheet, EmptyState, LoadFailed, Pill, SectionTitle, Shimmer, UnderlineTabs } from '../components/kit';
+import { BottomSheet, EmptyState, LoadFailed, Pill, SectionTitle, Shimmer, StateBlock, UnderlineTabs } from '../components/kit';
+import { Chip, ChipRow } from '../components/HomeLive';
+import { JOB_CHIPS, type JobsChip } from '../lib/homeJobs';
 import { reportError } from '../lib/errors';
 import { TrendingSection } from '../components/Trending';
 import { WorkCard, categoryLabel } from '../components/WorkCard';
@@ -33,7 +35,7 @@ import {
   type Task,
   type TaskWithPoster,
 } from '../data/api';
-import { listSavedTaskIds, remoteTasks, setSaved } from '../data/extras';
+import { listSavedTaskIds, remoteTasks, setSaved, workForYou } from '../data/extras';
 import { listGuestSaves, setGuestSaved } from '../lib/guestSaves';
 import { IDEAS, TEMPLATES, TEMPLATE_TAGS, type TemplateTag } from '../lib/taskBrief';
 import { taskToFeedRow } from '../lib/openTask';
@@ -90,7 +92,7 @@ import { FindWorkFilters, FindWorkSearch, SortSelect, UnderTabs } from '../compo
  *  - Arriving with a search or filter (Home's search bar) opens the list.
  *  - Staying on the tab (or coming back from a job opened here) keeps the choice.
  */
-const LIST_INTENT = ['q', 'focusSearch', 'filter', 'category'] as const;
+const LIST_INTENT = ['q', 'focusSearch', 'filter', 'category', 'lens'] as const;
 const hasListIntent = (p: NavParams) => LIST_INTENT.some((k) => p[k] !== undefined);
 /** The screens that show the tab bar: entering Explore from one of them is "coming in from another tab". */
 const TAB_SCREENS: ScreenName[] = ['home', 'explore', 'myTasks', 'wallet', 'profile', 'search', 'orders'];
@@ -748,6 +750,15 @@ function FindWork({
   // "could not load", not "no tasks match".
   const [failed, setFailed] = useState(false);
   const focusTick = useFocusTick();
+  // "For you" (review B7): the server's ranking by the skills picked and the jobs finished. On when arriving from
+  // Profile > Work for you (params.lens), or when the chip is tapped. A guest has no skills, so it never applies.
+  const [forYouOn, setForYouOn] = useState(params.lens === 'you');
+  useEffect(() => {
+    if (params.lens === 'you') setForYouOn(true);
+  }, [params]);
+  const [forYou, setForYou] = useState<TaskWithPoster[] | null>(null);
+  const [forYouError, setForYouError] = useState<unknown>(null);
+  const [forYouTry, setForYouTry] = useState(0);
   const searchRef = useRef<TextInputInstance>(null);
   // The free AI helper (plan F.18): search words for a sentence, and the one term searched for an empty answer.
   const [aiTerms, setAiTerms] = useState<{ origin: string; terms: string[] } | null>(null);
@@ -844,6 +855,32 @@ function FindWork({
   const askingNow = useRef(question);
   askingNow.current = question;
   const onScreen = useRef<string | null>(null);
+  const forYouNow = forYouOn && Boolean(userId) && !query.trim();
+  useEffect(() => {
+    if (!forYouNow) return;
+    let alive = true;
+    setForYou(null);
+    setForYouError(null);
+    void (async () => {
+      try {
+        const ranked = await workForYou(40);
+        const withPosters = new Map((await attachPosters(ranked)).map((x) => [x.id, x]));
+        if (!alive) return;
+        setForYou(ranked.flatMap((r) => {
+          const p = withPosters.get(r.id);
+          return p ? [{ ...p, match_why: r.match?.why ?? r.match_why ?? null }] : [];
+        }));
+      } catch (e) {
+        if (!alive) return;
+        reportError(e, 'explore.forYou');
+        setForYou([]);
+        setForYouError(e);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [forYouNow, forYouTry, focusTick]);
   useEffect(() => {
     let alive = true;
     const quiet = onScreen.current === question;
@@ -940,8 +977,11 @@ function FindWork({
     };
   }, [nothing, query, drop, filters.km, atLat, atLng]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = useMemo(
-    () => (rows ? filterList(rows, atLat != null && atLng != null ? { lat: atLat, lng: atLng } : null, filters) : null),
-    [rows, atLat, atLng, filters],
+    () => {
+      const base = forYouNow ? forYou : rows;
+      return base ? filterList(base, atLat != null && atLng != null ? { lat: atLat, lng: atLng } : null, filters) : null;
+    },
+    [rows, forYou, forYouNow, atLat, atLng, filters],
   );
   // Promoted tasks (task 1.19 row C): the server runs the auction for the posts in this filtered list and says
   // which 2 won the top places; the app lifts exactly those and badges every live promoted post.
@@ -1046,6 +1086,7 @@ function FindWork({
       onAccept={canAccept(task) ? cardActions(task).accept : undefined}
       onToggleSave={cardActions(task).save}
       promoted={promoState(task.id)}
+      forYou={forYouNow}
     />
   );
   // On a desktop the page header already says "Find work" (and the title row is not drawn there).
@@ -1081,6 +1122,32 @@ function FindWork({
         Set your area on the map to see tasks within {filters.km} km.
       </RNText>
     ) : null;
+  // The For you / Near you / Remote / Today chips (review B7). Near, Remote and Today set the shared job filters (the
+  // same ones Nearby / Remote and "Due in 24 h" use), so the rest of the list reads them; For you is its own list.
+  const activeChip: JobsChip | null = forYouNow ? 'you' : filters.dueSoon ? 'today' : filters.work === 'remote' ? 'remote' : filters.work === 'local' ? 'near' : null;
+  const pickChip = (key: JobsChip) => {
+    if (key === 'you') {
+      setForYouOn(activeChip !== 'you');
+      return;
+    }
+    setForYouOn(false);
+    if (key === activeChip) setJobFilters({ ...filters, work: 'all', dueSoon: false });
+    else if (key === 'near') setJobFilters({ ...filters, work: 'local', dueSoon: false });
+    else if (key === 'remote') setJobFilters({ ...filters, work: 'remote', dueSoon: false });
+    else setJobFilters({ ...filters, work: 'all', dueSoon: true });
+  };
+  const chipRow = (
+    <View testID="find-work-chips">
+      <ChipRow>
+        {JOB_CHIPS.filter((c) => c.key !== 'you' || Boolean(userId)).map((c) => (
+          <Chip key={c.key} testID={`find-work-chip-${c.key}`} label={c.label} on={activeChip === c.key} onPress={() => pickChip(c.key)} />
+        ))}
+      </ChipRow>
+      {forYouNow ? (
+        <RNText style={tx('500', 12, t.colors.muted, { marginTop: 10 })}>Matched to your skills and the jobs you’ve finished.</RNText>
+      ) : null}
+    </View>
+  );
   const plainLoading = [0, 1, 2].map((i) => <Shimmer key={i} height={120} style={{ marginTop: 12 }} />);
   const loadingCards = query ? <SearchLoading role="earn" /> : plainLoading;
   // Under the search box: the spelling note and "Searching for" pills once a search ran; "looks like you mean" while typing.
@@ -1118,7 +1185,28 @@ function FindWork({
       </View>
     ) : null;
   const noResults =
-    shown === null || shown.length > 0 ? null : failed ? (
+    shown === null || shown.length > 0 ? null : forYouNow && forYouError !== null ? (
+      <StateBlock
+        kind="error"
+        title="Couldn’t load work for you"
+        error={forYouError}
+        actionLabel="Try again"
+        onAction={() => setForYouTry((n) => n + 1)}
+        linkLabel="Jobs near me"
+        onLink={() => pickChip('near')}
+      />
+    ) : forYouNow && !narrowed ? (
+      <StateBlock
+        kind="empty"
+        icon="briefcase"
+        title="Nothing matches your skills yet"
+        body="Add more skills in your profile, or browse every open task."
+        actionLabel="Browse all tasks"
+        onAction={() => setForYouOn(false)}
+        linkLabel="Edit skills"
+        onLink={() => go('profileEdit', { tab: 'skills' })}
+      />
+    ) : failed ? (
       <LoadFailed onRetry={() => void refresh()} />
     ) : nothing ? (
       <SearchEmpty
@@ -1217,6 +1305,7 @@ function FindWork({
             </View>
             {tab === 0 && (looksLike || understoodRows) ? <View style={{ marginBottom: 16 }}>{looksLike ?? understoodRows}</View> : null}
             {tab === 0 && aiRow ? <View style={{ marginBottom: 16 }}>{aiRow}</View> : null}
+            {tab === 0 ? <View style={{ marginBottom: 12 }}>{chipRow}</View> : null}
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap', marginBottom: 16 }}>
               <View style={{ flex: 1, minWidth: 280 }}>
                 <UnderTabs tabs={['Tasks', 'Busy now', 'How it works']} active={tab} onPick={setTab} />
@@ -1257,6 +1346,7 @@ function FindWork({
                     onAccept={canAccept(task) ? cardActions(task).accept : undefined}
                     onToggleSave={cardActions(task).save}
                     promoted={promoState(task.id)}
+                    forYou={forYouNow}
                   />
                 ))}
                 <View style={{ borderTopWidth: 1, borderTopColor: t.colors.line, paddingVertical: 14, paddingHorizontal: 20 }}>
@@ -1306,6 +1396,8 @@ function FindWork({
           ) : (
             <>
               {/* The same filters as the map: Nearby or remote, then one row of what is set, each with an x. */}
+              {chipRow}
+              <View style={{ height: 10 }} />
               <WorkSwitch value={filters.work} onChange={(work) => setJobFilters({ ...filters, work })} />
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10, marginHorizontal: -20 }} contentContainerStyle={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20 }}>
                 <FiltersButton count={changedFilters(filters)} onPress={() => setFiltersOpen(true)} />

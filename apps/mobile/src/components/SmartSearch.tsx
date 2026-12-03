@@ -69,10 +69,20 @@ export function SearchUnderstood({ role, chips, onDrop }: { role: SearchRole; ch
 }
 
 /** Why a result matched, small and muted, with a dot in the side's colour. Nothing when the server said nothing. */
-export function WhyLine({ role, why }: { role: SearchRole; why?: string | null }) {
+export function WhyLine({ role, why, match = false }: { role: SearchRole; why?: string | null; /** A "For you" reason ("You did 5 Repairs jobs"): a tick and bold blue words. */ match?: boolean }) {
   const t = useTheme();
   const rc = useRoleColors(role);
   if (!why) return null;
+  if (match) {
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 }}>
+        <Icon name="check" size={13} color={t.colors.accentDeep} strokeWidth={2.4} />
+        <RNText style={tx('700', 12, t.colors.accentDeep, { flexShrink: 1 })} numberOfLines={1}>
+          {why}
+        </RNText>
+      </View>
+    );
+  }
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
       <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: rc.solid }} />

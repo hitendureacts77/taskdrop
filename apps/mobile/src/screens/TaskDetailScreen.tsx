@@ -41,6 +41,7 @@ import { TaskDescription } from '../components/TaskDescription';
 import { TaskMediaHero } from '../components/TaskMediaHero';
 import { PersonSheet } from '../components/PersonSheet';
 import { BidSheet } from '../components/BidSheet';
+import { OfferSentSheet, type OfferSent } from '../components/OfferSentSheet';
 import { DateTimeSheet } from '../components/DateTimeSheet';
 import { OfferTimingPicker } from '../components/OfferTimingPicker';
 import { WorkerInviteCard } from '../components/WorkerInviteCard';
@@ -57,7 +58,6 @@ import { TwoPane } from '../components/TwoPane';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
 import { useFees } from '../lib/useFees';
 import { takeHomeLine } from '../lib/heldWords';
-import { offerSentWords } from '../lib/offerWords';
 import { ASK_FOR_PRICE, servicePriceMinor, shortService } from '../lib/serviceWords';
 import { presenceOf } from '../lib/presence';
 import { publicProfileStats } from '../data/extras';
@@ -192,7 +192,7 @@ function TaskDetailBody() {
   const t = useTheme();
   const { params, back, go } = useNav();
   const { mode, setMode } = useMode();
-  const { flash, celebrate } = useActions();
+  const { flash } = useActions();
   const { userId, guest } = useAuth();
   const [busy, setBusy] = useState(false);
   const worker = mode === 'worker';
@@ -503,6 +503,8 @@ function TaskDetailBody() {
   // The detailed bid: a proposal, hours and a delivery date on top of the
   // price. Same placeBid underneath, so the same checks apply.
   const [bidTask, setBidTask] = useState<Task | null>(null);
+  // Both offer forms end here: the same "Offer sent" sheet (review B6).
+  const [sentOffer, setSentOffer] = useState<OfferSent | null>(null);
   const openBid = async () => {
     if (!realId) return;
     const task = await getTask(realId).catch(() => null);
@@ -537,8 +539,7 @@ function TaskDetailBody() {
           ...(timed.proposedDueAt ? { proposedDueAt: timed.proposedDueAt } : null),
         });
         noteMyOffer(userId, realId);
-        celebrate(offerSentWords((countering ? 'Counteroffer sent · ' : 'Offer sent · ') + formatINR(quote), bid.autoHire));
-        go('orders');
+        setSentOffer({ priceMinor: quote, poster: displayName, counter: countering, autoHire: bid.autoHire });
       } catch (e) {
         // placeBid already turns a policy refusal into a sentence. Whatever it
         // is, it also means the quote box should not still be offered.
@@ -1158,10 +1159,20 @@ function TaskDetailBody() {
         task={bidTask}
         visible={bidTask !== null}
         onClose={() => setBidTask(null)}
-        onPlaced={() => {
+        quietSent
+        onPlaced={(info) => {
           // An edit changes the price: refresh the "Your offer" card so it never shows the old one.
           if (realId && userId) void getMyBid(realId, userId).then((b) => b && setMyOffer(b)).catch(() => {});
-          go('myTasks');
+          if (info?.created) setSentOffer({ priceMinor: info.priceMinor, poster: displayName, counter: info.counter, autoHire: info.autoHire });
+          else go('myTasks');
+        }}
+      />
+      <OfferSentSheet
+        sent={sentOffer}
+        onClose={() => setSentOffer(null)}
+        onSeeIt={() => {
+          setSentOffer(null);
+          go('myTasks', { workTab: 1 });
         }}
       />
       <DateTimeSheet
