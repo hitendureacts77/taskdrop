@@ -17,6 +17,7 @@ import { listDrafts, removeDraft, type PostDraft } from '../lib/drafts';
 import { useTheme, ring } from '../providers/ThemeProvider';
 import { useNav, useFocusTick } from '../providers/NavProvider';
 import { closeTaskText } from '../lib/closeTaskText';
+import { useRunningPromotions } from '../lib/useRunningPromotions';
 import { KeepTaskSheet } from '../components/KeepTaskSheet';
 import { TopUpSheet } from '../components/TopUpSheet';
 import { useMoneyMode } from '../lib/useMoneyMode';
@@ -230,6 +231,8 @@ function MyPosted() {
 
   // W3-6: the menu and the dialog name the cancel fine in rupees before it can happen.
   const cancelPct = fees.cancelFine ?? FEES.POST_START_CANCEL_PENALTY_PCT;
+  // Owner, 3 Dec: closing a post with a paid promotion running says its money is not refunded.
+  const promoted = useRunningPromotions(confirmClose?.id ?? null);
   const closeWordsFor = (task: Task) =>
     closeTaskText({
       title: task.title,
@@ -239,6 +242,7 @@ function MyPosted() {
       finePct: Math.round(cancelPct * 100),
       money: formatINR,
       refundTo: planB || (task.funded_via ?? 'wallet') !== 'wallet' ? 'source' : 'wallet',
+      promotionRunning: promoted.has(task.id),
     });
 
   // Money previews from packages/rules with the live fee rate; the server prices the real charge.

@@ -72,6 +72,7 @@ import { reportError } from '../lib/errors';
 import { countOf } from '../lib/plural';
 import { FEES, posterEscrowCharge } from '@taskdrop/rules';
 import { closeTaskText, hireFineNote } from '../lib/closeTaskText';
+import { useRunningPromotions } from '../lib/useRunningPromotions';
 import { KeepTaskSheet } from '../components/KeepTaskSheet';
 import { TopUpSheet } from '../components/TopUpSheet';
 import { AddFundsSheet } from '../components/AddFundsSheet';
@@ -137,6 +138,8 @@ export function TaskManageScreen() {
   const [keepIt, setKeepIt] = useState(false);
   const [topUp, setTopUp] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
+  // Owner, 3 Dec: closing a post with a paid promotion running says its money is not refunded.
+  const promoted = useRunningPromotions(confirmClose ? taskId : null);
   // The date picker for an open post (plan 1.19 J): a new date, or no fixed date.
   const [dateOpen, setDateOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -301,6 +304,7 @@ export function TaskManageScreen() {
     finePct: Math.round(cancelPct * 100),
     money: formatINR,
     refundTo: planB || (task.funded_via ?? 'wallet') !== 'wallet' ? 'source' : 'wallet',
+    promotionRunning: promoted.has(task.id),
   });
 
   const primary: { label: string; onPress: () => void } | null =

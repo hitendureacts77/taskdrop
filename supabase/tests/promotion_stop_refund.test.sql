@@ -1,6 +1,8 @@
 -- Stopping a promotion gives back the unused part (B11), and a refund is told to the payer with a
 -- money record line (B10). Migration 257. Fails against 256 (no refund_due_minor, the whole paid amount
 -- booked as ad revenue, no notice or ledger line on a refund); passes against 257.
+-- 309 (owner, 3 Dec): a staff stop no longer owes anything back; a refund owed by an earlier stop is still
+-- sent and recorded (sections 2-3 set that owed amount by hand).
 --
 -- One transaction, rolled back, so no rows are left behind.
 -- Run with:  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/promotion_stop_refund.test.sql
@@ -85,21 +87,27 @@ begin
   perform public.admin_pause_promotion(v_promo, 'misleading ad');
   perform pg_temp.as_owner();
 
-  if (select refund_due_minor from public.task_promotions where id = v_promo) <> 15000 then
-    raise exception 'FAIL 1: the unused part owed back is %, expected 15000',
+  -- 309 (owner, 3 Dec): promotion money never comes back, a staff stop included.
+  if (select refund_due_minor from public.task_promotions where id = v_promo) <> 0 then
+    raise exception 'FAIL 1: a staff stop owes % back (309: nothing is refunded)',
       (select refund_due_minor from public.task_promotions where id = v_promo);
   end if;
-  if (select coalesce(sum(amount_minor), 0) from public.platform_ledger where task_id = v_task and kind = 'ad_revenue') <> 5000 then
-    raise exception 'FAIL 1: ad revenue booked % (only the used 5000 is TaskDrop''s)',
+  if (select coalesce(sum(amount_minor), 0) from public.platform_ledger where task_id = v_task and kind = 'ad_revenue') <> 20000 then
+    raise exception 'FAIL 1: ad revenue booked % (309: the whole 20000 is kept)',
       (select coalesce(sum(amount_minor), 0) from public.platform_ledger where task_id = v_task and kind = 'ad_revenue');
   end if;
   select body into v_body from public.notifications
    where user_id = v_poster and kind = 'admin_promo_stopped' order by created_at desc limit 1;
-  if v_body is null or v_body not like '%₹150%' or v_body not like '%account you paid from%' or v_body like '%wallet%' then
+  if v_body is null or v_body not like '%isn''t refunded%' or v_body like '%being refunded%' or v_body like '%wallet%' then
     raise exception 'FAIL 1: the stop notice does not say what happens: %', v_body;
   end if;
+  perform pg_temp.as_service();
+  select * into v_due from public.promotion_refund_due(v_promo);
+  if v_due.due_minor <> 0 then raise exception 'FAIL 1: refund-promotion may still send % after a 309 stop', v_due.due_minor; end if;
 
-  -- ---- 2. what refund-promotion may send --------------------------------------------------------------
+  -- ---- 2. what refund-promotion may send: a refund owed by a stop made before 309 is still honoured ------
+  perform pg_temp.as_owner();
+  update public.task_promotions set refund_due_minor = 15000 where id = v_promo;
   if has_function_privilege('authenticated', 'public.promotion_refund_due(uuid)', 'execute') then
     raise exception 'FAIL 2: signed-in users may read promotion_refund_due';
   end if;
@@ -156,7 +164,7 @@ begin
   end if;
   select body into v_body from public.notifications
    where user_id = v_poster and kind = 'admin_promo_stopped' and task_id = v_task2 limit 1;
-  if v_body not like '%nothing left to refund%' then raise exception 'FAIL 5: notice %', v_body; end if;
+  if v_body not like '%isn''t refunded%' then raise exception 'FAIL 5: notice %', v_body; end if;
 
   -- ---- 6. unpaid (pending) promotion: just closes ------------------------------------------------------
   insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes)

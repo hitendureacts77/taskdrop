@@ -25,6 +25,9 @@ import { PLATFORM_HEADER, VERSION_HEADER, parseControls, readClient, featureOffM
  *                  has accepted it.
  *   refund-promotion -> staff only: sends the unused part of a promotion staff
  *                  stopped back to the advertiser's payment (migration 257).
+ *                  Since 309 (owner, 3 Dec: promotion money never comes
+ *                  back) a stop owes nothing, so this only sends a refund
+ *                  owed by a stop made before 309.
  *
  * Payment Links are used deliberately: the same flow works in the browser and
  * in Expo Go, with no native SDK or custom dev build.

@@ -4,6 +4,7 @@ import { ConfirmDialog } from '../components/kit';
 import { KeepTaskSheet } from '../components/KeepTaskSheet';
 import { TopUpSheet } from '../components/TopUpSheet';
 import { closeTaskText } from '../lib/closeTaskText';
+import { useRunningPromotions } from '../lib/useRunningPromotions';
 import { useFees } from '../lib/useFees';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import {
@@ -231,6 +232,8 @@ export function OrdersScreen() {
   const { planB } = useMoneyMode();
   const fees = useFees();
   const cancelPct = fees.cancelFine ?? FEES.POST_START_CANCEL_PENALTY_PCT;
+  // Owner, 3 Dec: closing a post with a paid promotion running says its money is not refunded.
+  const promoted = useRunningPromotions(confirmClose?.id ?? null);
   const closeWords = confirmClose
     ? closeTaskText({
         title: confirmClose.title,
@@ -240,6 +243,7 @@ export function OrdersScreen() {
         finePct: Math.round(cancelPct * 100),
         money: formatINR,
         refundTo: planB || (confirmClose.funded_via ?? 'wallet') !== 'wallet' ? 'source' : 'wallet',
+        promotionRunning: promoted.has(confirmClose.id),
       })
     : null;
   // A poster deleting a task they posted sees the keep-it sheet first; a worker stepping off is asked to confirm.
