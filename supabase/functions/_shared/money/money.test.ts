@@ -381,3 +381,26 @@ test("topupRefusal: no top-up link under Plan B, where it would never be credite
   assert.equal(topupRefusal(null), null, "no setting = the wallet flow (private.plan_b_on reads it the same way)");
   assert.equal(topupRefusal(undefined), null);
 });
+
+test("razorpay payee setup: the idempotency key follows the details, not just the person", async () => {
+  const keys: string[] = [];
+  const f = ((_url: string | URL, init?: RequestInit) => {
+    keys.push(String((init?.headers as Record<string, string>)["Idempotency-Key"]));
+    return Promise.resolve(new Response(JSON.stringify({ id: "acc_1", status: "created" }), { status: 200 }));
+  }) as typeof fetch;
+  const p = razorpayRouteProvider({ keyId: "rzp_test_x", keySecret: "s", webhookSecret: "w" }, f);
+  const upi = { userId: USER, name: "Asha Rao", pan: "ABCPE1234F", method: "upi" as const, upi: "asha@okhdfc", email: null, phone: null };
+  await p.setupPayee(upi);
+  await p.setupPayee({ ...upi }); // a retry after a timeout, or a second tap
+  await p.setupPayee({ ...upi, upi: "asha@oksbi" }); // a new UPI ID
+  await p.setupPayee({ userId: USER, name: "Asha Rao", pan: "ABCPE1234F", method: "bank", accountNumber: "123456789012", ifsc: "HDFC0001234", email: null, phone: null });
+  await p.setupPayee({ ...upi, userId: "99999999-2222-3333-4444-555555555555" });
+  assert.equal(keys[0], keys[1], "the same details re-use the key, so Razorpay answers with the account it made");
+  assert.notEqual(keys[0], keys[2], "a changed UPI ID is a new account, not a replay of the old one");
+  assert.notEqual(keys[2], keys[3], "a bank account instead of UPI is new too");
+  assert.notEqual(keys[0], keys[4], "another person never shares a key");
+  for (const k of keys) {
+    assert.match(k, /^payee-[0-9a-f]{32}-[0-9a-f]{24}$/);
+    assert.ok(!/ABCPE1234F|asha|123456789012/i.test(k), "the key carries no PAN, UPI ID or account number");
+  }
+});
