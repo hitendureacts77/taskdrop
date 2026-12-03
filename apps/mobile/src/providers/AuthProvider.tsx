@@ -16,7 +16,7 @@ import { allowGuestSaves, dropGuestSaves } from '../lib/guestSaves';
 import { adoptGuestWizard, clearWizard, dropGuestWizard } from '../lib/postWizardStore';
 import { count, log, setMonitoringUser } from '../lib/monitoring';
 import { forgetEverything } from '../lib/freshness';
-import { forgetPushRegistration } from '../lib/push';
+import { currentPushTokenWithoutAsking, forgetPushRegistration } from '../lib/push';
 import { forgetPlacesOnDevice } from '../lib/recentPlaces';
 import { callApi } from '../lib/gateway';
 import { signOutScope, type SignOutOptions } from '../lib/signOutScope';
@@ -696,10 +696,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // A half-made post stays with its account: the next person on this device never sees it. Nor this person's
     // drafts, nor anything a guest left on the device (B31). A failing step never stops the sign-out below.
     const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
-    const token = await forgetAccountOnDevice(data.session?.user.id ?? signedInAs);
+    const remembered = await forgetAccountOnDevice(data.session?.user.id ?? signedInAs);
     // This phone stops getting the signed-out person's alerts. Needs the session, so before signOut; never blocks it.
     try {
       const me = data.session?.user.id;
+      // Nothing registered in this run (signed out before setupPush finished): the row an earlier run made still
+      // points at this account, so read this phone's token, only if alerts are already allowed (never asks).
+      const token = remembered ?? (me ? ((await within(currentPushTokenWithoutAsking(), 3000)) ?? null) : null);
       if (token && me) {
         await within(callApi('forgetPushToken', { token }), 5000);
       }

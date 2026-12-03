@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text as RNText, Pressable, Modal, TextInput, Linking, Platform, type TextStyle } from 'react-native';
 import { PROMOTE_DEFAULTS } from '@taskdrop/rules';
 import { Screen, Chip, formatINR } from '../components/ui';
@@ -70,6 +70,8 @@ function PromoteBody() {
   const { mode } = useMode();
   const { celebrate, flash } = useActions();
   const [busy, setBusy] = useState(false);
+  // Taken on the tap itself: two taps in the same instant both still see busy=false (a second start or activate).
+  const actingRef = useRef(false);
   // Native: the checkout opens in a sheet here rather than in Chrome.
   const [payUrl, setPayUrl] = useState<string | null>(null);
   const [pending, setPending] = useState<{ promotionId: string; paymentId: string } | null>(null);
@@ -162,7 +164,8 @@ function PromoteBody() {
    * a paid payment, so abandoning the payment page gets you nothing rather than free advertising.
    */
   const start = async () => {
-    if (busy || !taskId || totalMinor === null) return;
+    if (actingRef.current || busy || !taskId || totalMinor === null) return;
+    actingRef.current = true;
     setConfirming(false);
     setProblem(null);
     setBusy(true);
@@ -190,13 +193,15 @@ function PromoteBody() {
         await loadQuote(taskId);
       }
     } finally {
+      actingRef.current = false;
       setBusy(false);
     }
   };
 
   /** Switch it on, once the money is actually in. */
   const activate = async () => {
-    if (!pending || busy || !taskId) return;
+    if (actingRef.current || !pending || busy || !taskId) return;
+    actingRef.current = true;
     setBusy(true);
     try {
       const { status } = await syncPayment(pending.paymentId);
@@ -212,13 +217,15 @@ function PromoteBody() {
     } catch (e) {
       flash(messageOf(e, 'Could not activate that promotion'));
     } finally {
+      actingRef.current = false;
       setBusy(false);
     }
   };
 
   /** A promotion that was started but never paid can be dropped. A paid one never can. */
   const dropUnpaid = async () => {
-    if (!waitingPromo || busy || !taskId) return;
+    if (actingRef.current || !waitingPromo || busy || !taskId) return;
+    actingRef.current = true;
     setBusy(true);
     try {
       await cancelPromotion(waitingPromo.id);
@@ -227,6 +234,7 @@ function PromoteBody() {
     } catch (e) {
       flash(messageOf(e, 'Could not cancel that'));
     } finally {
+      actingRef.current = false;
       setBusy(false);
     }
   };
