@@ -39,7 +39,11 @@ export async function openNotification(n: NotificationTarget, ctx: OpenNotificat
     if (promoted) setMode(promoted.kind === 'service' ? 'worker' : 'poster');
     return go('promote', { taskId: n.task_id, results: true });
   }
-  const task = await getTask(n.task_id).catch(() => null);
+  // The task and my assignments do not depend on each other, so they load together (one wait, not two).
+  const [task, assignments] = await Promise.all([
+    getTask(n.task_id).catch(() => null),
+    listMyAssignments(userId).catch(() => []),
+  ]);
   if (!task) return flash('That task is no longer available');
   // Your own request: its page, with quotes, progress and the worker.
   if (task.poster_id === userId) {
@@ -49,7 +53,7 @@ export async function openNotification(n: NotificationTarget, ctx: OpenNotificat
   // Work you're doing: straight to where it stands (start, in progress, waiting on approval...).
   // Otherwise the post itself.
   setMode('worker');
-  const mine = (await listMyAssignments(userId).catch(() => [])).find((a) => a.task_id === task.id);
+  const mine = assignments.find((a) => a.task_id === task.id);
   if (mine) return openRow(workerAssignmentRow(mine), { go, flash, setOpenTask, startedOf });
   const [withPoster] = await attachPosters([task]);
   go('taskDetail', { row: taskToFeedRow(withPoster!) });
