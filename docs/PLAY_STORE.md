@@ -116,7 +116,7 @@ Notes for the form:
 |---|---|---|
 | App icon | 512×512 PNG, under 1 MB | `docs/store/icon-512.png` (the drop with a check, white on jade) |
 | Feature graphic | 1024×500 PNG or JPEG | `docs/store/feature-graphic.png`: the drop on the jade gradient, no text. Replace it with a designed one (tagline, screenshots) when you have it |
-| Phone screenshots | 2 to 8 images, 16:9 or 9:16, 320 to 3840 px | **Yours.** Needs the app running on the phone; Claude can capture them over USB when you say "take the Play screenshots" (Home, a task, offers, wallet, chat, Earn mode) |
+| Phone screenshots | 2 to 8 images, 16:9 or 9:16, 320 to 3840 px | **Yours.** See "Phone screenshot shot list" below |
 
 ## After you have filled these in
 
@@ -125,3 +125,28 @@ Upload the `.aab` (task 8.4) to **Closed testing**, add the 12 testers, and wait
 ## Note: the app icons were the Expo template (fixed 2026-10-24)
 
 `icon.png`, the Android adaptive icon, `splash-icon.png` and the favicon were still Expo's template artwork (a blue chevron and a grid). Claude redrew them as the brand mark (water drop with a check, jade `#0E8F72`) from code, so they are plain and flat. **Look at `apps/mobile/assets/icon.png` and say if you want it changed**; a designer's version can replace these files one for one (same names and sizes). Phones show the new icon only after a new native build (the store build below, or the next APK); an over-the-air update cannot change it.
+
+## Phone screenshot shot list
+
+Tagline for the listing: "Ask for anything. Someone gets it done for you."
+
+Sizes Play needs: 2 to 8 phone screenshots, PNG or JPEG, 16:9 or 9:16, each side 320 to 3840 px. Take them in portrait (9:16, for example 1080x1920). **The owner captures them on the phone** with the app running (use fake demo data, no real names or numbers). Caption = the text laid over the image, about 30 characters, plus one short sub-line.
+
+Play rules: no fake ratings or counts, no "best" or "#1", and every caption must match what the screen shows.
+
+| # | Screen to capture (file in `apps/mobile/src/screens`) | Side | Caption | Sub-line |
+|---|---|---|---|---|
+| 1 | Post a task: `AiPostScreen.tsx` ("Post a task"), a short request typed in, ready to post | Hire (jade) | Ask for anything | Describe it. Someone nearby gets it done. |
+| 2 | Home: `HomeScreen.tsx` as a poster, top of the Hire home | Hire (jade) | Help near you, fast | Post a task or find a helper close by. |
+| 3 | Your task: `TaskManageScreen.tsx`, a task with two or three offers listed | Hire (jade) | Compare offers | Pick the helper you like. |
+| 4 | Pay: `EscrowScreen.tsx`, the pay step before paying (shows what you are charged) | Hire (jade) | Pay is held safely | Released when the task is done. |
+| 5 | Chat: `ChatScreen.tsx`, a short friendly thread about one task | Hire (jade) | Talk before you start | Agree the details in the app. |
+| 6 | Find work: `ExploreScreen.tsx` in Earn mode, the list of open tasks | Earn (royal blue) | Earn on tasks near you | Browse open tasks and apply. |
+| 7 | Map: `NearMapScreen.tsx`, Earn mode, task pins around the user | Earn (royal blue) | See tasks on the map | Spot work close to you. |
+| 8 | Wallet: `WalletScreen.tsx`, Earn mode, a balance with a few activity rows | Earn (royal blue) | Track what you earn | Withdraw to your bank. |
+
+Notes:
+- Order tells the story: post a task, get offers, pay held until done, then earn nearby. Shots 1 to 5 are Hire, 6 to 8 are Earn.
+- Open each screen once before shooting and check it matches its caption. If a screen looks empty, add fake data first. If a feature reads differently on the day, change the caption, not the screen.
+- Use one fake demo account for all shots so names and amounts stay consistent.
+- Do not show a real phone number, real payment details, or the dev sign-in code.
