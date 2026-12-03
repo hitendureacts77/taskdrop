@@ -1093,7 +1093,7 @@ function EarnTop() {
   // today. Each chip shows its own list, so no job is lost; the radius sits inside Near you.
   const jobsForYou = (
     <View testID="home-jobs-for-you">
-      <SectionTitle title="Jobs for you" icon="star" action="Edit skills" onAction={() => go('profileEdit')} style={{ marginTop: 32 }} />
+      <SectionTitle title="Jobs for you" icon="star" action="Edit skills" onAction={() => go('profileEdit', { tab: 'skills' })} style={{ marginTop: 32 }} />
       <ChipRow>
         {JOB_CHIPS.map((c) => (
           <Chip
@@ -1160,7 +1160,7 @@ function EarnTop() {
 
       {jobsForYou}
 
-      <WaysToEarn onSearch={(q) => go('explore', { q })} onAddSkill={() => go('profileEdit')} />
+      <WaysToEarn onSearch={(q) => go('explore', { q })} onAddSkill={() => go('profileEdit', { tab: 'skills' })} />
 
       <Pressable
         onPress={() => go('explore')}
