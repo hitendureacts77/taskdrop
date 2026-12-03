@@ -63,8 +63,7 @@ test("a new phone number is asked its birth date, signs up, sets a username and 
   await fillBirthDate(page, "15", "6", "1995");
   await typeTestCode(page);
 
-  // First-run setup: welcome, username, intent, skills, about you, done ("why you earn" moved to Start earning, 28 Nov).
-  await page.getByText("Let’s go →").click();
+  // First-run setup: username, intent, skills, about you (with the optional referral code at its end).
   await page.getByPlaceholder("yourname").fill(username);
   await expect(page.getByText("✓ Available")).toBeVisible();
   await page.getByText("Continue", { exact: true }).click();
@@ -73,8 +72,8 @@ test("a new phone number is asked its birth date, signs up, sets a username and 
   // About you: a new sign-up with no area gets the map picker first; keep the pin where it opens.
   await page.getByRole("button", { name: "Confirm this location" }).click();
   await page.getByPlaceholder("Your name").fill("E2E Newcomer");
+  await expect(page.getByPlaceholder("E.g. 7F3A9C21")).toBeVisible();
   await page.getByText("Continue", { exact: true }).click();
-  await page.getByText("Go to TaskDrop").click();
   await expectSignedIn(page); // and closes "How staging works", which a new account is shown
 
   // Set a password: Settings → Sign-in.
