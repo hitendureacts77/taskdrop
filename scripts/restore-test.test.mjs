@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { copyCounter, failedTables, mustRestore } from './restore-test.mjs';
+
+// A release's createdAt is the tagged commit's date, the same for every copy in the backups repository.
+test('the backup jobs age copies by when they were published, never by createdAt', () => {
+  for (const name of ['production-backup.yml', 'production-restore-test.yml']) {
+    const text = readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), 'utf8');
+    assert.ok(!/(--json [^\n]*|\.)createdAt/.test(text), name);
+    assert.ok(text.includes('publishedAt'), name);
+  }
+});
 
 test('counts the rows of each COPY block, and nothing outside one', () => {
   const c = copyCounter();
