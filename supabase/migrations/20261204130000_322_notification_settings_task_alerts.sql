@@ -788,12 +788,12 @@ end;
 $fn$;
 revoke all on function private.cron_dispatch(text) from public, anon, authenticated, service_role;
 
--- 02:33 UTC is 08:03 India time (a minute no other job starts in).
+-- 02:52 UTC is 08:22 India time (a minute no other job starts in).
 do $$
 begin
   if exists (select 1 from cron.job where jobname = 'task-alerts-morning') then
     perform cron.unschedule('task-alerts-morning');
   end if;
-  perform cron.schedule('task-alerts-morning', '33 2 * * *',
+  perform cron.schedule('task-alerts-morning', '52 2 * * *',
     $c$set statement_timeout = '5min'; select private.run_cron_job('task-alerts-morning')$c$);
 end $$;
