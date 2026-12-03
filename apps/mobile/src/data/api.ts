@@ -1308,6 +1308,8 @@ export const sendCrewMessage = (crewId: string, body: string) => act<CrewMessage
 /** Someone this poster hired for finished jobs: the Regulars list. */
 export type Regular = { profile: Profile; jobs: number; categories: string[]; lastAt: string | null };
 export const myRegulars = () => quietly<Regular[]>('myRegulars', {}, []);
+/** The same list for the My regulars page, where a failed read must say so rather than read as "No regulars yet". */
+export const loadMyRegulars = () => ask<Regular[]>('myRegulars', {}, []);
 /**
  * Tell a regular about one of your open tasks (migration 230): one notification with the link, once per
  * helper per task. Nothing is reserved; the task stays open to everyone. `already` = they were told before.

@@ -202,11 +202,15 @@ export function PostDetailsScreen() {
       flash('Pick when this needs to be done by');
       return;
     }
+    if (!worker && deadline && deadline.getTime() <= Date.now()) {
+      flash('That time has passed. Pick a new one.');
+      return;
+    }
     if (guest) return needAccount(worker ? 'publish' : 'post', () => publishRef.current());
     setBusy(true);
     try {
       if (!userId) throw new Error('Sign in to post');
-      await createTask({
+      const task = await createTask({
         posterId: userId,
         pillar: PILLARS[pillar] ?? 'services',
         title: finalTitle,
@@ -217,6 +221,9 @@ export function PostDetailsScreen() {
         timeLimitMinutes: deadline
           ? Math.max(15, Math.round((deadline.getTime() - Date.now()) / 60000))
           : 24 * 60,
+        // The date itself, so the task shows "Complete by" it and gets the date reminders (it was sent only as
+        // a length of time, and the posted request read "Any time"). A worker's listing has no date.
+        dueAt: !worker && deadline ? deadline.toISOString() : null,
         // Urgent/Unique is a poster's signal about a job, so a worker's
         // listing never carries one. The picker is already hidden in worker
         // mode, but the state survives a mode switch made without leaving
@@ -233,7 +240,10 @@ export function PostDetailsScreen() {
       celebrate(
         promoteOn ? 'Published · nudge your placement' : worker ? 'Service published' : 'Request posted',
       );
-      go(promoteOn ? 'promote' : 'orders');
+      // "Will boost right after publishing" means this post: without its id the Promote page opened the
+      // list of past promotions instead.
+      if (promoteOn) go('promote', { taskId: task.id });
+      else go('orders');
     } catch (e) {
       if (isNeedsAccount(e)) return;
       flash(e instanceof Error ? e.message : 'Could not publish');

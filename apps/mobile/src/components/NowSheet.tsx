@@ -53,6 +53,7 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
   const placeRef = useRef(place);
   placeRef.current = place;
   const postRef = useRef<() => Promise<void>>(async () => {});
+  const postingRef = useRef(false);
 
   // Each opening starts fresh, with the chip's choice picked.
   useEffect(() => {
@@ -82,7 +83,17 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
   }, [visible, userId, guest]);
 
   const post = async (safetySeen = false) => {
-    if (busy) return;
+    // Taken on the tap itself (as on the AI post screen): the safety-card read below waits on storage, and a
+    // second tap in that gap used to pass the `busy` check too and post the emergency twice.
+    if (busy || postingRef.current) return;
+    postingRef.current = true;
+    try {
+      await postOnce(safetySeen);
+    } finally {
+      postingRef.current = false;
+    }
+  };
+  const postOnce = async (safetySeen: boolean) => {
     const draft = nowDraft(choice, line);
     if (!draft) {
       flash(choice === 'other' ? 'Say in a few words what you need' : 'Pick what you need');

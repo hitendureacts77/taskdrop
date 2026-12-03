@@ -1546,3 +1546,19 @@ export function dueFor(key: WhenKey, from = new Date()): Date {
   const opt = WHEN_OPTIONS.find((o) => o.key === key)!;
   return new Date(from.getTime() + opt.hours * 3600000);
 }
+
+/**
+ * The date a post goes out with, worked out at the moment Post is tapped (poster bug hunt): "Right now" picked
+ * and left on Review for two hours used to send a time already past, which the server refuses. null = an open
+ * task. A date the poster picked by hand stays exactly as picked; `pickedHasPassed` says when it no longer works.
+ */
+export function postingDue(key: WhenKey | 'custom' | 'open', custom: Date | null, now = new Date()): Date | null {
+  if (key === 'open') return null;
+  if (key === 'custom') return custom ?? dueFor('week', now);
+  return dueFor(key, now);
+}
+
+/** A hand-picked date that is already behind us (the server allows 5 minutes of clock difference, this allows none). */
+export function pickedHasPassed(due: Date | null, now = new Date()): boolean {
+  return due !== null && due.getTime() <= now.getTime();
+}
