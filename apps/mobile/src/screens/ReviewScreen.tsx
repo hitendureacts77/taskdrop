@@ -27,11 +27,6 @@ import { dayMonth } from '../lib/myTasksBoard';
 const WORDS = ['Poor', 'Fair', 'Good', 'Great', 'Excellent'];
 const PRAISE = ['On time', 'Great communication', 'Fair price', 'Went the extra mile', 'Careful work'];
 
-const FALLBACK_TASK = {
-  worker: { title: 'Vintage 35mm film camera', price: '₹4,200' },
-  poster: { title: 'Assemble a wardrobe', price: '₹1,200' },
-} as const;
-
 /** Scale-up feedback on selection, ~ the markup's star transform:scale(1.06). */
 function Star({ selected, onPress, color }: { selected: boolean; onPress: () => void; color: string }) {
   const scale = useRef(new Animated.Value(selected ? 1.06 : 1)).current;
@@ -113,15 +108,13 @@ export function ReviewScreen() {
     };
   }, [taskId, mode]);
 
-  const fallback = FALLBACK_TASK[mode];
-  const title = typeof params.title === 'string' ? params.title : (openTask?.title ?? fallback.title);
-  // The amount of the task being reviewed, when the screen that opened this knows it;
-  // the sample price is only for a review opened with no task at all.
-  const price = typeof params.price === 'string' ? params.price : (openTask?.price ?? fallback.price);
+  const title = typeof params.title === 'string' ? params.title : (openTask?.title ?? 'Your task');
+  // The amount of the task being reviewed, when the screen that opened this knows it.
+  const price = typeof params.price === 'string' ? params.price : (openTask?.price ?? '');
 
   const reviewWho = mode === 'worker' ? 'the customer' : (whoName ?? 'the worker');
   // The same figure the card shows: on the hiring side, what was paid (offer + service fee).
-  const priceLine = reviewPriceLine(price, mode === 'worker' ? 'earn' : 'hire');
+  const priceLine = price ? reviewPriceLine(price, mode === 'worker' ? 'earn' : 'hire') : '';
 
   const togglePraise = (i: number) => {
     setPraise((prev) => (prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i]));
@@ -130,7 +123,6 @@ export function ReviewScreen() {
   const submit = async () => {
     if (busy || !canSubmitReview(stars) || given) return;
     if (!taskId) {
-      flash('This is a sample task — open a real one from your requests');
       return;
     }
     setBusy(true);
@@ -193,7 +185,7 @@ export function ReviewScreen() {
             {mode === 'worker' ? 'You rated the customer' : whoName ? `You rated ${whoName}` : 'You rated the worker'}
           </RNText>
           <RNText style={tx('400', 14, t.colors.muted, { marginTop: 8, textAlign: 'center' })}>
-            {title} · {priceLine}
+            {[title, priceLine].filter(Boolean).join(' · ')}
           </RNText>
           <View accessible accessibilityLabel={`${given.rating} out of 5 stars`} style={{ flexDirection: 'row', gap: 12, marginTop: 22 }}>
             {[1, 2, 3, 4, 5].map((n) => (
@@ -296,7 +288,7 @@ export function ReviewScreen() {
           </RNText>
           {desktop ? null : (
             <RNText style={tx('400', 14, t.colors.muted, { marginTop: 8, textAlign: 'center' })}>
-              {title} · {priceLine}
+              {[title, priceLine].filter(Boolean).join(' · ')}
             </RNText>
           )}
 

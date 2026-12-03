@@ -189,11 +189,11 @@ test("b+c. hire, pay on the Plan B sheet, held, start, proof, done, approve, rel
   const job = await offeredJob("planb happy path");
   const page = await open(posterAccount, "poster");
 
-  // Hire through the screens: My Tasks -> the task -> the offer -> Choose offer -> pay.
+  // Hire through the screens: My Tasks -> the task -> the offer -> Choose this offer -> pay.
   await page.getByText("My Tasks", { exact: true }).first().click();
   await page.getByText(job.title, { exact: true }).filter({ visible: true }).first().click();
   await page.getByText(/Review the offer|Compare 1 offers?/).filter({ visible: true }).first().click();
-  await page.getByText(/^Choose offer/).filter({ visible: true }).first().click();
+  await page.getByText(/^Choose this offer ·/).filter({ visible: true }).first().click();
   await expect(page.getByText("Held by Razorpay until you approve").first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Total to pay")).toBeVisible();
   // Hire-and-pay is one confirm (review A6): the payment opens by itself; tap Pay only if it did not.

@@ -106,7 +106,7 @@ export function ConfirmScreen() {
 
   const askForChanges = async () => {
     if (busy) return;
-    if (!taskId) return flash('This is a sample task');
+    if (!taskId) return;
     setBusy(true);
     try {
       await requestRevision(taskId);
@@ -121,7 +121,7 @@ export function ConfirmScreen() {
 
   const startDispute = () => {
     if (busy) return;
-    if (!taskId) return flash('This is a sample task');
+    if (!taskId) return;
     setReporting(true);
   };
   // Only the server's figure counts here: a dash next to a live release button is not allowed (A10).
@@ -132,10 +132,7 @@ export function ConfirmScreen() {
     // Without a real task there is nothing to release. It used to skip the
     // server call and still roll the escrow and celebrate "Escrow released",
     // which is a success message for something that never happened.
-    if (!taskId) {
-      flash('This is a sample task — open a real one from your requests');
-      return;
-    }
+    if (!taskId) return;
     if (!canRelease) return;
     setBusy(true);
     try {

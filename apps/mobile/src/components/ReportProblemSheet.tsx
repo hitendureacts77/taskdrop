@@ -34,7 +34,7 @@ export function ReportProblemSheet({
 
   const send = async () => {
     if (busy) return;
-    if (!taskId) return flash('This is a sample task');
+    if (!taskId) return;
     if (reason.trim().length < 10) return flash('Tell us what went wrong, in a sentence or two');
     setBusy(true);
     try {

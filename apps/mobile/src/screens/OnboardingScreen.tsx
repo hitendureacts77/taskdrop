@@ -311,7 +311,7 @@ export function OnboardingScreen() {
       <>
         <RNText style={tx('800', 26, t.colors.ink, { letterSpacing: -0.7 })}>Pick a username</RNText>
         <RNText style={tx('400', 14, t.colors.muted, { marginTop: 8, lineHeight: 21 })}>
-          It’s how people find you, and you can sign in with it once you set a password.
+          This is how people find you on TaskDrop.
         </RNText>
         <UsernameField value={username} onChangeText={setUsername} check={check} style={{ marginTop: 20 }} />
       </>

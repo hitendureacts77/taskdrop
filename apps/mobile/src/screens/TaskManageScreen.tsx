@@ -1092,7 +1092,7 @@ export function TaskManageScreen() {
             ? `${formatINR(posterEscrowCharge(selecting.priceMinor, fees.posterFee))} (the offer plus the ${Math.round(fees.posterFee * 100)}% service fee) ${planB ? 'is paid by UPI or card when you hire, and Razorpay holds it until you approve the work.' : 'is taken from your wallet and locked in this task until it is done.'} ${hireFineNote({ fineMinor: fineOf(selecting.priceMinor), finePct: Math.round(cancelPct * 100), money: formatINR })} Phone numbers are shared once the work starts.${selecting.newDate ? ` The task's date moves to ${selecting.newDate}.` : ''}`
             : ''
         }
-        confirmLabel={planB ? (selecting ? `Hire and pay ${formatINR(posterEscrowCharge(selecting.priceMinor, fees.posterFee))} by UPI or card` : 'Hire and pay') : 'Choose and pay from wallet'}
+        confirmLabel={planB ? (selecting ? `Pay ${formatINR(posterEscrowCharge(selecting.priceMinor, fees.posterFee))} by UPI or card` : 'Pay') : 'Pay from wallet'}
         busy={locking}
         onCancel={() => setSelecting(null)}
         onConfirm={() => void lockSelected()}
