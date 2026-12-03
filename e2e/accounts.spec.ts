@@ -136,7 +136,8 @@ test("a number whose birth date makes the person 17 is turned away, with no code
   await expect(page.getByLabel("Birth year").locator("option").nth(1)).toHaveText(youngestYear);
   await fillBirthDate(page, "31", "12", youngestYear);
   await expect(page.getByText("Wallet")).toHaveCount(0);
-  await expect(page.getByText(/we can’t make/)).toBeVisible();
+  // Since the under-18 lock (PR 5a47bcec, 3 Dec) the refusal is AgeLocked: "TaskDrop is for adults only." + the age line.
+  await expect(page.getByText(/You need to be 18 or older/)).toBeVisible();
   await expect(page.getByText(/adults only/)).toBeVisible();
 });
 
