@@ -14,9 +14,10 @@ The one place that shows how far the whole-app review has got: what was analysed
 | Findings in the report | 179 |
 | Built and merged (ticked before 3 Dec, not checked again) | 68 |
 | Found fixed on the 3 Dec check | 2 (B19, C19) |
+| Built after the check | 2 (A3, A15) |
 | Need no change | 6 (A16, A21, B20, D19, E17, G7) |
-| Partly done | 32 |
-| Still open | 69 |
+| Partly done | 33 |
+| Still open | 66 |
 | Cannot tell from code | 2 (J6, F14) |
 | Lines in the order of work | 8 |
 | Lines fully built | 7 (line 6 waits for J3) |
@@ -24,7 +25,7 @@ The one place that shows how far the whole-app review has got: what was analysed
 
 ## Open findings with the highest expected gain (3 Dec check)
 
-- **First run and posting:** A2 (account wall after all post steps), A3 (6-step setup), A15 (no "Review and post" shortcut), I15 (partly: still 6 setup steps).
+- **First run and posting:** A2 (partly: the birth-date screen is still separate), I15 (partly: 4 setup steps, the plan wants 2).
 - **Growth:** I2 (no proof of real people at sign-in), I5 (done 3 Dec, PR 792: shot list and captions; waiting for your phone captures), I12 (partly: repeat-use features sit deep in Profile), I13 (no new-job alert for helpers).
 - **Server and speed:** F3, F9, F10 (partly: payment, search and place search still wait step by step), F5 (done 3 Dec, PR 793, migration 313: one indexed lookup, reads in parallel); B5 done 3 Dec (PR 795: a notification opens with parallel calls).
 - **Safety before launch:** G11 and H9 (production database on the free plan, backup never restore-tested), E3 (no alert to you at night), H11 (partly: thin money tests), H19 (no load test), H4 (staging on two hosts).
@@ -96,6 +97,8 @@ The one place that shows how far the whole-app review has got: what was analysed
 - **1 Dec 2026: web testing in Chrome (your ask: "complete everything testing in web").** Checked on the Cloudflare staging site (signed in) and on a local build of today's code plus PRs 688, 720 and 718: chat send, fail, retry and live receive (B4, C7); share previews for task and profile links on Cloudflare (D1); offer sheet and Earn Home take-home lines (I9, B10); Escape closes sheets (D6); focus ring (D8); failed My tasks list says so and Try again works; Wallet "Post a task" opens the new posting flow (A1); four of the five PR 702 bugs fixed on the web; Home calls and live-update calls for J2 and C6; first frame and screens on demand for J1; admin polling in a hidden tab (G2). The browser tests passed on the local build (72 size tests, 5 Plan B money tests and 25 more). Found and fixed: a task link whose read fails no longer says the task is gone (PR 721, merged and checked on staging). Found, not fixed: see "Found in web testing" and "Sentry" under Still open. Checks ticked: guest view and post-to-paid, Sentry, Inngest and EAS pages. 2 Dec: "Sign out on this device" checked (only this device signs out); the two-person test re-run passed and the browser tests passed on the PR 716 and PR 721 merges. Not done: Lighthouse (needs your OK), anything on the phone.
 
 - **3 Dec 2026: unticked findings checked.** All 111 compared with the code on `redesigned-2.0`: 2 fixed, 6 need no change, 32 partly done, 69 open, 2 cannot be told from code. G7 ticked as no change needed. Nothing in the app was changed.
+
+- **3 Dec 2026: signing up and posting.** A3 done (4 setup steps), A15 done ("Review and post"), A2 partly (guest finish asks only a username). Checks passed; the "Review and post" link was tried in a browser as a guest. The guest username-only finish was not tried in a browser, and nothing was tried on a phone.
 
 ## What was analysed
 
@@ -200,7 +203,7 @@ Not changed in PR 692: D7, D10, D13, D16, D18 and D19 (D19 needed nothing).
 
 ### Not yet in a line · Approved 30 Nov
 
-- [ ] A2, A3, A5: lighter guest wall and shorter setup
+- [ ] A2, A3, A5: lighter guest wall and shorter setup. A3 done and A2 partly done 3 Dec; A5 not built
 - [x] B9: Earn Home "your jobs and next step" strip · Done 30 Nov (PR 686)
 - [x] B8: search uses the shared filter set · Done 30 Nov (PR 686)
 - [x] G7: move chat and notifications to Broadcast · No change needed, checked 3 Dec (the app already used private Broadcast)

@@ -6,25 +6,27 @@ The 111 findings of `FULL_APP_REVIEW_2026-11-30.md` that had no ticked box in `.
 
 | Result | Count |
 |---|---|
-| Fixed | 2 |
-| Partly done | 32 |
-| Open | 69 |
+| Fixed | 4 |
+| Partly done | 33 |
+| Open | 66 |
 | No change needed | 6 |
 | Cannot tell from code | 2 |
+
+**Later on 3 Dec:** A3 and A15 were built and A2 partly built; their rows and the counts above show that.
 
 ## A: First run and the Hire path
 
 | ID | Status | Gain | Finding | Proof, and what is left |
 |---|---|---|---|---|
-| A2 | Open | High | Guest hits account wall after all post steps, then birth date, username, name | apps/mobile/src/screens/AiPostScreen.tsx:879-889; apps/mobile/src/screens/AccessScreen.tsx:971 (birth stage); apps/mobile/src/screens/OnboardingScreen.tsx:404 (name still required in quick finish) |
-| A3 | Open | High | New account still walks through a 6-step setup | apps/mobile/src/screens/OnboardingScreen.tsx:33 (Welcome and Done still separate steps) |
+| A2 | Partly done | High | Guest hits account wall after all post steps, then birth date, username, name | Done 3 Dec: the guest finish asks only the username, no About you page. Left: the 18+ birth-date step is its own screen (not changed) |
+| A3 | Fixed | High | New account still walks through a 6-step setup | Done 3 Dec: Welcome and Done pages removed, referral code moved to About you (apps/mobile/src/screens/OnboardingScreen.tsx) |
 | A4 | Open | Medium | How TaskDrop works opens full screen right after account setup | apps/mobile/src/components/WalkthroughHost.tsx:20-63; apps/mobile/src/screens/OnboardingScreen.tsx finish() ~205-225 never marks it seen |
 | A5 | Open | Medium | Continue as guest is still the last, quiet outlined door on sign-in | apps/mobile/src/screens/AccessScreen.tsx:852 (primary), :931 (Username door), :945-966 (guest) |
 | A11 | Partly done | Medium | Review screen has no Not now link after releasing money | A close X (back) exists on phone, since before the review: apps/mobile/src/screens/ReviewScreen.tsx:274-277. Left: no Not now, submit still go('myTasks') not reset, :147 |
 | A12 | Open | Medium | Greyed Continue buttons give no reason | apps/mobile/src/screens/AiPostScreen.tsx:1963,1967; apps/mobile/src/screens/OnboardingScreen.tsx:404 (username step does show inline errors) |
 | A13 | Open | Low | Post When step still has a three-sentence explanation | apps/mobile/src/screens/AiPostScreen.tsx:1470 |
 | A14 | Open | Low | Nothing is paid now is still repeated before the post button | apps/mobile/src/screens/AiPostScreen.tsx:1536, 1924, 1938 |
-| A15 | Open | High | No Review and post shortcut from the price step onward | apps/mobile/src/screens/AiPostScreen.tsx:111 (ORDER), 1961-1987 (one primary per step); no such link in src |
+| A15 | Fixed | High | No Review and post shortcut from the price step onward | Done 3 Dec: link on Budget, Where and Extras once price and place are set (apps/mobile/src/screens/AiPostScreen.tsx) |
 | A16 | No change needed | Low | Home composer opens the post screen; report asked to keep the design | Report: leave design, measure on phone first. Chips already carry text: apps/mobile/src/components/HomeSections.tsx:256,306,383. Phone timing not done |
 | A17 | Open | Low | Just posted ticker still sits above the composer on phone Home | apps/mobile/src/components/HomeSections.tsx:492-493 |
 | A18 | Open | Low | Username page still says once you set a password, in two places | apps/mobile/src/screens/OnboardingScreen.tsx:301; apps/mobile/src/screens/PickUsernameScreen.tsx:97 |
@@ -160,7 +162,7 @@ The 111 findings of `FULL_APP_REVIEW_2026-11-30.md` that had no ticked box in `.
 | I11 | Partly done | Medium | Fees shown late and under several different names | Done: apps/mobile/src/screens/AiPostScreen.tsx:1920-1936 shows fee and nothing-paid-now before posting; offer sheet shows take-home (3e4537bf). Left: TaskDrop fee (ActiveScreen.tsx:723, AiPostScreen.tsx:1920), Service fee (ActiveScreen.tsx:735), TaskDrop share (WalletScreen.tsx:601), hiring fee (lib/helpArticles.ts:57, legal/disputePolicy.ts:40), commission |
 | I12 | Partly done | High | Coming-back loops (rebook, streaks, regulars, saved) sit deep in Profile | Done: one-tap Send to my regulars on a task (apps/mobile/src/screens/TaskManageScreen.tsx:487, 0a00a2b4); finished tasks offer Notify (MyTasksScreen.tsx cardProps, predates review). Left: no rebook card after approval or review (ReviewScreen.tsx:147 just goes to My tasks), no Home streak line, Streaks still ProfileScreen.tsx:68 |
 | I13 | Open | High | No alert tells a helper about a new job near them | apps/mobile/src/lib/emptyFeed.ts:3-4 says there is no new-job-near-you notification yet; docs/ULTIMATE_PLAN.md task 4.5 (line 4691) says design drafted, nothing built |
-| I15 | Partly done | High | First open is a story and then six setup steps | Done: walkthrough ends or skips into guest Home or post, Create my account is a small link (apps/mobile/src/screens/IntroScreen.tsx:45-86). Left: apps/mobile/src/screens/OnboardingScreen.tsx:33 still has 6 STEPS (plan C3 not built) |
+| I15 | Partly done | High | First open is a story and then six setup steps | Done: walkthrough ends or skips into guest Home or post, Create my account is a small link (apps/mobile/src/screens/IntroScreen.tsx:45-86). Left: apps/mobile/src/screens/OnboardingScreen.tsx:33 still has 6 STEPS (plan C3 not built) ; 3 Dec: 6 steps are now 4 |
 | I16 | Partly done | Medium | Support is only email, no reply promise or help at the money step | Done (d55dcd6b, PRs 731/733): reply in 24 h at apps/mobile/src/lib/supportTicket.ts:117, in-app tickets, Report a problem and Get help on release screen (ConfirmScreen.tsx:228-258). Left: hire/pay dialog has no report or help line (TaskManageScreen.tsx:1086-1095); no WhatsApp support number |
 | I17 | Open | Medium | Same people and things are called by different words | apps/mobile/src/screens/ActiveScreen.tsx:447 says customer, legal/disputePolicy.ts:40 says worker and poster, ChatScreen.tsx:669 says helper, AiPostScreen.tsx:1703 offers/counteroffers; no naming glossary in AGENTS.md and no wording test found |
 | I18 | Open | Medium | Home hero example is local only and tagline repeats under the question | apps/mobile/src/components/HomeSections.tsx:303 still repeats the tagline; :326 placeholder is still only clean my kitchen, no rotation and no free-to-post line |
