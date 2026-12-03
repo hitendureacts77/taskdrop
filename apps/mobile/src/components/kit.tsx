@@ -945,6 +945,8 @@ export function PrimaryButton({
   disabled,
   tone = 'accent',
   style,
+  disabledReason,
+  onDisabledPress,
 }: {
   label: string;
   onPress: () => void;
@@ -952,8 +954,14 @@ export function PrimaryButton({
   disabled?: boolean;
   tone?: 'accent' | 'signal' | 'quiet';
   style?: StyleProp<ViewStyle>;
+  /** Why the button is off, in plain words. The button keeps a readable outline, the reason sits right above it,
+   *  and tapping it anyway calls onDisabledPress (scroll to the missing field). */
+  disabledReason?: string;
+  onDisabledPress?: () => void;
 }) {
   const t = useTheme();
+  // An off button with a reason stays readable: white fill, deep-accent text, a light accent outline.
+  const explained = Boolean(disabled && !busy && disabledReason);
   // In a desktop ActionBar (FormPage) the button is its natural width, not full width.
   const inBar = React.useContext(ActionBarContext);
   const off = disabled || busy;
@@ -961,11 +969,11 @@ export function PrimaryButton({
   // soft shadow of its own colour in light.
   const bg = tone === 'signal' ? t.colors.signalDeep : tone === 'quiet' ? t.colors.surface : t.colors.btn;
   const fg = tone === 'quiet' ? t.colors.ink : tone === 'signal' ? t.colors.onSignal : t.colors.onBtn;
-  return (
+  const button = (
     <Pressable
-      onPress={off ? undefined : onPress}
+      onPress={explained ? onDisabledPress : off ? undefined : onPress}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={explained ? `${label}. ${disabledReason}` : label}
       accessibilityState={{ disabled: Boolean(off) }}
       style={({ pressed }) => [
         {
@@ -975,9 +983,9 @@ export function PrimaryButton({
           paddingHorizontal: 20,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: disabled ? t.colors.surface2 : bg,
-          borderWidth: tone === 'quiet' ? 1.5 : 0,
-          borderColor: t.colors.line,
+          backgroundColor: explained ? t.colors.surface : disabled ? t.colors.surface2 : bg,
+          borderWidth: explained || tone === 'quiet' ? 1.5 : 0,
+          borderColor: explained ? t.colors.accentBorder : t.colors.line,
           shadowColor: bg,
           shadowOpacity: !disabled && tone !== 'quiet' && !t.isDark ? 0.32 : 0,
           shadowRadius: 14,
@@ -991,9 +999,19 @@ export function PrimaryButton({
       {busy ? (
         <ActivityIndicator color={disabled ? t.colors.muted : fg} />
       ) : (
-        <RNText style={tx('700', 15, disabled ? t.colors.muted : fg)}>{label}</RNText>
+        <RNText style={tx('700', 15, explained ? t.colors.accentDeep : disabled ? t.colors.muted : fg)}>{label}</RNText>
       )}
     </Pressable>
+  );
+  if (!explained) return button;
+  const flex = (style as ViewStyle | undefined)?.flex;
+  return (
+    <View style={flex ? { flex } : undefined}>
+      <RNText style={tx('600', 12, t.colors.signalDeep, { textAlign: 'center', marginBottom: 8, lineHeight: 17 })} accessibilityLiveRegion="polite">
+        {disabledReason}
+      </RNText>
+      {button}
+    </View>
   );
 }
 

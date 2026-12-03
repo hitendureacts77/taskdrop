@@ -379,7 +379,7 @@ export function AnalyticsScreen() {
                     {formatINR(stats.revenueMinor)}
                   </RNText>
                   <RNText style={tx('400', 12, t.colors.accentDeep, { marginTop: 4 })}>
-                    Commission from workers and fees from customers, on {formatINR(stats.gmvMinor)}{' '}
+                    TaskDrop fee from workers and service fee from customers, on {formatINR(stats.gmvMinor)}{' '}
                     of completed work
                   </RNText>
                 </View>

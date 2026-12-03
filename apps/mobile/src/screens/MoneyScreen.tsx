@@ -327,7 +327,7 @@ export function MoneyScreen() {
     <View style={{ ...boxCard, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Icon name="tag" size={16} color={t.colors.goldInk} />
       <View style={{ flex: 1 }}>
-        <RNText style={tx('700', 13, t.colors.ink)}>{worker ? 'TaskDrop share of each task' : 'TaskDrop service fee on each task'}</RNText>
+        <RNText style={tx('700', 13, t.colors.ink)}>{worker ? 'TaskDrop fee on each task' : 'Service fee on each task'}</RNText>
         <Pressable onPress={() => go('pricing')} accessibilityRole="button">
           <RNText style={tx('600', 12, t.colors.accentDeep, { marginTop: 2 })}>How fees work ›</RNText>
         </Pressable>

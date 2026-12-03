@@ -24,12 +24,12 @@ test('W3-1: the release question does not say the whole held amount goes to the 
   const m = releaseMessage('Rs 103');
   assert.match(m, /Rs 103 is held/);
   assert.doesNotMatch(m, /goes to the worker/);
-  assert.match(m, /less TaskDrop's commission/);
+  assert.match(m, /less the TaskDrop fee/);
 });
 
 test('review I9, B10: the take-home line follows the live rate, and says nothing with no price', () => {
   const money = (m: number) => `Rs ${m / 100}`;
-  assert.equal(takeHomeLine(50000, 0.1, money), 'You get Rs 450 after the 10% fee');
-  assert.equal(takeHomeLine(50000, 0.125, money), 'You get Rs 437.5 after the 12.5% fee');
+  assert.equal(takeHomeLine(50000, 0.1, money), 'You get Rs 450 after the 10% TaskDrop fee');
+  assert.equal(takeHomeLine(50000, 0.125, money), 'You get Rs 437.5 after the 12.5% TaskDrop fee');
   assert.equal(takeHomeLine(0, 0.1, money), null);
 });

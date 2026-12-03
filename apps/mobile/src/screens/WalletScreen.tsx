@@ -598,7 +598,7 @@ function WalletBody({ insights = false }: { insights?: boolean } = {}) {
             <Icon name="tag" size={16} color={t.colors.goldInk} />
             <View style={{ flex: 1 }}>
               <RNText style={tx('700', 13, t.colors.ink)}>
-                {worker ? 'TaskDrop share paid' : 'TaskDrop fees paid'} · {period.toLowerCase()}
+                {worker ? 'TaskDrop fee paid' : 'Service fee paid'} · {period.toLowerCase()}
               </RNText>
               <Pressable onPress={() => go('pricing')} accessibilityRole="button">
                 <RNText style={tx('600', 12, t.colors.accentDeep, { marginTop: 2 })}>How fees work ›</RNText>

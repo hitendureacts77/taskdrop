@@ -134,7 +134,7 @@ export function StreaksScreen() {
                   : 'Set a goal for the week'}
               </RNText>
               <RNText style={tx('400', 12, t.colors.muted, { marginTop: 4 })}>
-                {s.weekJobs} job{s.weekJobs === 1 ? '' : 's'} done this week, after commission
+                {s.weekJobs} job{s.weekJobs === 1 ? '' : 's'} done this week, after the TaskDrop fee
               </RNText>
               <Pressable
                 onPress={() => {

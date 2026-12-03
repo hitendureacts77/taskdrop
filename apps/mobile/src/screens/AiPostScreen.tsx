@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text as RNText, Pressable, TextInput, Animated, Platform, ActivityIndicator, type ScrollViewInstance, type TextInputInstance, type ViewStyle } from 'react-native';
-import { Screen, formatINR, cardSurface } from '../components/ui';
+import { Screen, cardSurface } from '../components/ui';
+import { FeeBreakdown } from '../components/FeeBreakdown';
+import { ShakeView } from '../components/ShakeView';
 import { Icon, type IconName } from '../components/Icon';
 import { AmountField } from '../components/AmountField';
 import { Slider } from '../components/Slider';
@@ -986,6 +988,15 @@ export function AiPostScreen() {
   useEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
   }, [phase]);
+  // An off Continue still answers a tap: scroll to the missing field and shake it (A12).
+  const [placePulse, setPlacePulse] = useState(0);
+  const [budgetPulse, setBudgetPulse] = useState(0);
+  const fieldY = useRef<{ place?: number; budget?: number }>({});
+  const showMissing = (which: 'place' | 'budget') => {
+    scrollRef.current?.scrollTo({ y: Math.max(0, (fieldY.current[which] ?? 0) - 24), animated: true });
+    if (which === 'place') setPlacePulse((n) => n + 1);
+    else setBudgetPulse((n) => n + 1);
+  };
 
   // Leaving with words typed keeps them as a draft, listed under Drafts in My Tasks. Close is
   // the one way to drop the kept steps: the next post starts fresh.
@@ -1567,7 +1578,8 @@ export function AiPostScreen() {
                 {isCounted(priceUnit) ? `PRICE PER ${priceUnit.toUpperCase()}` : 'PRICE FOR THE WHOLE TASK'}
               </RNText>
               {/* Fixed width: a web <input> otherwise sizes itself to ~20ch and pushes the box off the screen. */}
-              <View style={{ width: 230, marginTop: 8, borderBottomWidth: 2, borderBottomColor: t.colors.accent, paddingBottom: 4 }}>
+              <ShakeView pulse={budgetPulse} radius={8} style={{ width: 230, marginTop: 8 }} onLayout={(e) => (fieldY.current.budget = e.nativeEvent.layout.y)}>
+              <View style={{ borderBottomWidth: 2, borderBottomColor: budgetOk || budget === null || budget === 0 ? t.colors.accent : t.colors.signal, paddingBottom: 4 }}>
                 <AmountField
                   inputRef={amountRef}
                   rupees={budget}
@@ -1579,6 +1591,7 @@ export function AiPostScreen() {
                   style={tx('800', 44, t.colors.ink, { padding: 0 })}
                 />
               </View>
+              </ShakeView>
               </Pressable>
               {isCounted(priceUnit) ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 16 }}>
@@ -1676,6 +1689,7 @@ export function AiPostScreen() {
           {choice('remote', remote, () => setRemote(true), 'compass', 'Remote / online', 'Can be done from anywhere')}
         </View>
         {!remote ? (
+          <ShakeView pulse={placePulse} style={{ marginTop: 10 }} onLayout={(e) => (fieldY.current.place = e.nativeEvent.layout.y)}>
           <Pressable
             onPress={() => setShowLoc(true)}
             accessibilityRole="button"
@@ -1683,10 +1697,9 @@ export function AiPostScreen() {
               flexDirection: 'row',
               alignItems: 'center',
               gap: 10,
-              marginTop: 10,
               padding: 14,
               borderRadius: 16,
-              borderWidth: 1,
+              borderWidth: place ? 1 : 1.5,
               borderColor: place ? t.colors.line : t.colors.signal,
               backgroundColor: t.colors.surface,
               opacity: pressed ? 0.8 : 1,
@@ -1703,11 +1716,7 @@ export function AiPostScreen() {
             </View>
             <RNText style={tx('700', 13, t.colors.accentDeep)}>{place ? 'Change' : 'Set'}</RNText>
           </Pressable>
-        ) : null}
-        {noPlace ? (
-          <RNText style={tx('600', 12, t.colors.signalDeep, { marginTop: 8 })} accessibilityLiveRegion="polite">
-            {PLACE_MISSING_LINE}
-          </RNText>
+          </ShakeView>
         ) : null}
 
         {label('HOW DO YOU WANT TO HIRE?')}
@@ -1913,11 +1922,6 @@ export function AiPostScreen() {
           {divider}
           {row('sparkle', 'Options', optionsSummary(opts).join(' · ') || 'None', 'options')}
         </View>
-        {noPlace ? (
-          <RNText style={tx('600', 12, t.colors.signalDeep, { marginTop: 8 })} accessibilityLiveRegion="polite">
-            {PLACE_MISSING_LINE}
-          </RNText>
-        ) : null}
         {crewSize > 1 ? (
           <RNText style={tx('600', 12, t.colors.accentDeep, { marginTop: 8, marginLeft: 4 })}>
             {crewSize} workers, {rupees(crewShareMinor(price * 100, crewSize) / 100)} each. Each one is hired and held for separately.
@@ -1925,13 +1929,7 @@ export function AiPostScreen() {
         ) : null}
 
         <View style={{ marginTop: 12, ...cardSurface(t, 20), padding: 16, gap: 8 }}>
-          <Row
-            label={isCounted(priceUnit) && priceQty ? `Task budget (${rupees(postedRate)}${perShort(priceUnit)} × ${countShort(priceUnit, priceQty)})` : 'Task budget'}
-            value={rupees(price)}
-          />
-          <Row label={`TaskDrop fee (${Math.round(fees.posterFee * 100)}%)`} value={formatINR(feeMinor)} />
-          <View style={{ height: 1, backgroundColor: t.colors.line }} />
-          <Row label="Held safely when you accept an offer" value={formatINR(price * 100 + feeMinor)} strong />
+          <FeeBreakdown offerMinor={price * 100} feeRate={fees.posterFee} feeMinor={feeMinor} />
           <RNText style={tx('400', 11, t.colors.muted, { lineHeight: 16 })}>
             The final figure follows the offer you accept.
           </RNText>
@@ -1970,13 +1968,18 @@ export function AiPostScreen() {
 
   // Changing an earlier step from further on goes straight back there.
   const returning = reached > at(phase) + 1;
-  const primary: { label: string; onPress: () => void; disabled?: boolean; busy?: boolean } =
+  const primary: { label: string; onPress: () => void; disabled?: boolean; busy?: boolean; reason?: string; onOff?: () => void } =
     phase === 'what'
       ? { label: 'Continue', onPress: fromAsk, disabled: prompt.trim().length < 5 || promptIssue !== null || promptTooLong(prompt) }
       : phase === 'picks'
         ? { label: brief ? 'Update my post' : 'Write my post', onPress: fromDetails }
         : phase === 'brief'
-          ? { label: returning ? 'Save and review' : 'Continue', onPress: () => advance('brief'), disabled: !canLeaveBrief }
+          ? {
+              label: returning ? 'Save and review' : 'Continue',
+              onPress: () => advance('brief'),
+              disabled: !canLeaveBrief,
+              reason: 'Add a title and a few words about the task',
+            }
           : phase === 'when'
             ? { label: returning ? 'Save and review' : 'Continue', onPress: () => advance('when') }
             : phase === 'budget'
@@ -1984,9 +1987,11 @@ export function AiPostScreen() {
                   label: returning ? 'Save and review' : budgetOk ? `Continue with ${rupees(price)}` : 'Enter your price',
                   onPress: () => advance('budget'),
                   disabled: !budgetOk,
+                  reason: budget === null || budget === 0 ? 'Type your price to continue' : 'Fix the price above to continue',
+                  onOff: () => showMissing('budget'),
                 }
               : phase === 'providers'
-                ? { label: returning ? 'Save and review' : 'Continue', onPress: () => advance('providers'), disabled: noPlace }
+                ? { label: returning ? 'Save and review' : 'Continue', onPress: () => advance('providers'), disabled: noPlace, reason: PLACE_MISSING_LINE, onOff: () => showMissing('place') }
                 : phase === 'options'
                   ? {
                       label: returning
@@ -1996,7 +2001,7 @@ export function AiPostScreen() {
                           : `Continue with ${optionsSummary(opts).length} option${optionsSummary(opts).length === 1 ? '' : 's'}`,
                       onPress: () => advance('options'),
                     }
-                  : { label: 'Post my task', onPress: () => void post(), busy: posting, disabled: noPlace };
+                  : { label: 'Post my task', onPress: () => void post(), busy: posting, disabled: noPlace, reason: PLACE_MISSING_LINE };
 
   // A shortcut past the rest, once the price is fine and the place is set. Not when going back to change a step:
   // the button then says "Save and review" itself.
@@ -2216,7 +2221,7 @@ export function AiPostScreen() {
               ) : (
                 <>
                   {backButton}
-                  <PrimaryButton label={primary.label} onPress={primary.onPress} disabled={primary.disabled} busy={primary.busy} style={{ borderRadius: 999 }} />
+                  <PrimaryButton label={primary.label} onPress={primary.onPress} disabled={primary.disabled} busy={primary.busy} disabledReason={primary.reason} onDisabledPress={primary.onOff} style={{ borderRadius: 999 }} />
                 </>
               )}
             </ActionBar>
@@ -2251,6 +2256,8 @@ export function AiPostScreen() {
             onPress={primary.onPress}
             disabled={primary.disabled}
             busy={primary.busy}
+            disabledReason={primary.reason}
+            onDisabledPress={primary.onOff}
             style={{ flex: 1, borderRadius: 999 }}
           />
         )}
@@ -2346,16 +2353,6 @@ export function AiPostScreen() {
         }}
       />
     </Screen>
-  );
-}
-
-function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  const t = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <RNText style={tx(strong ? '700' : '400', 13, strong ? t.colors.ink : t.colors.muted, { flex: 1 })}>{label}</RNText>
-      <RNText style={tx(strong ? '800' : '600', strong ? 15 : 13, t.colors.ink)}>{value}</RNText>
-    </View>
   );
 }
 
@@ -2482,11 +2479,14 @@ function TopUpBar({
           </Pressable>
         ))}
       </View>
-      <RNText style={tx('500', 12, t.colors.text, { marginTop: 4, textAlign: 'center' })}>
-        {pct ? `${rupees(base)} + ${rupees(price - base)} top up = ` : 'Workers see '}
-        <RNText style={tx('800', 12, t.colors.ink)}>{rupees(price)}</RNText>
-        {` · with the ${Math.round(feeRate * 100)}% fee, ${formatINR(heldMinor)} is held`}
-      </RNText>
+      {pct ? (
+        <RNText style={tx('500', 12, t.colors.text, { marginTop: 4, textAlign: 'center' })}>
+          {`${rupees(base)} + ${rupees(price - base)} top up`}
+        </RNText>
+      ) : null}
+      <View style={{ marginTop: 16, ...cardSurface(t, 20), paddingHorizontal: 16, paddingVertical: 14 }}>
+        <FeeBreakdown offerMinor={price * 100} feeRate={feeRate} heldMinor={heldMinor} />
+      </View>
     </View>
   );
 }

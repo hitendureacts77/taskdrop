@@ -4,6 +4,7 @@ import { View, Text as RNText, Pressable, Linking, ActivityIndicator } from 'rea
 import { Image } from 'expo-image';
 import { TIMING } from '@taskdrop/rules';
 import { Screen, formatINR, cardSurface } from '../components/ui';
+import { FeeBreakdown } from '../components/FeeBreakdown';
 import { Icon } from '../components/Icon';
 import { lengthHint } from '../lib/fieldHint';
 import { BackButton, ConfirmDialog, EmptyState, Field, LoadFailed, systemHeader } from '../components/kit';
@@ -731,20 +732,15 @@ export function ActiveScreen() {
     <View style={card}>
       <Caption>Payment</Caption>
       <View style={{ marginTop: 6 }}>
-        <MoneyRow label="Offer price" value={formatINR(offerMinor)} />
-        <MoneyRow label={`Service fee (${pctWords(fees.posterFee)})`} value={formatINR(Math.max(0, escrowMinor - offerMinor))} />
-        {cancelled ? null : (
-          <>
-            <MoneyRow
-              label="Held safely"
-              icon="lock"
-              strong
-              color={funded ? t.colors.accentDeep : t.colors.signalDeep}
-              value={!funded ? 'Not paid yet' : finished ? formatINR(0) : formatINR(escrowMinor)}
-            />
-            <MoneyRow label="Released" value={formatINR(finished ? escrowMinor : 0)} />
-          </>
-        )}
+        <FeeBreakdown
+          offerMinor={offerMinor}
+          feeRate={fees.posterFee}
+          feeMinor={Math.max(0, escrowMinor - offerMinor)}
+          heldMinor={escrowMinor}
+          heldValue={cancelled ? formatINR(0) : !funded ? 'Not paid yet' : finished ? formatINR(0) : formatINR(escrowMinor)}
+          note={false}
+        />
+        {cancelled ? null : <MoneyRow label="Released" value={formatINR(finished ? escrowMinor : 0)} />}
       </View>
       {moneyNote}
       {taskId ? <HoldLine taskId={taskId} /> : null}

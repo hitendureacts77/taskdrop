@@ -273,7 +273,7 @@ export function placeMissing(remote: boolean, place: { lat: number | null; lng: 
 }
 
 /** The plain words shown while a place is still missing. */
-export const PLACE_MISSING_LINE = 'Set where the task is, or switch to Remote / online.';
+export const PLACE_MISSING_LINE = 'Set where the task is, or pick Remote / online';
 
 /** The longest request the composer takes. A voice transcript or an idea chip can push past it (B92). */
 export const PROMPT_MAX = 1500;
