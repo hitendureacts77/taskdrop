@@ -37,6 +37,7 @@ import { markChatRead } from '../data/extras';
 import { imageSource, pickMedia, signedMediaUrl, uploadMedia, MediaError } from '../lib/media';
 import { Image } from 'expo-image';
 import { findContactIssue } from '../lib/mask';
+import { RECEIVER_NOTE, SENDER_WARNING, findOffPlatform, needsOffPlatformWarning, showReceiverNote } from '../lib/offPlatform';
 import { ReportSheet } from '../components/ReportSheet';
 import { PhotoViewer } from '../components/PhotoViewer';
 import { fontFamilyFor, type Theme } from '../theme';
@@ -173,6 +174,8 @@ export function ChatScreen() {
   const [uploading, setUploading] = useState(false);
   const [calling, setCalling] = useState(false);
   const [warning, setWarning] = useState<string | null>(null);
+  // The draft the payment-outside warning is showing for; sending that exact text again goes through.
+  const [offAsk, setOffAsk] = useState<string | null>(null);
   // The thread is drawn bottom-up (inverted), so offset 0 is the newest message.
   const listRef = useRef<FlatList<Message>>(null);
   // Whether the reader is at the newest message; only then does a new one scroll the thread (B4).
@@ -378,7 +381,13 @@ export function ChatScreen() {
         return;
       }
     }
+    // Paying outside TaskDrop: warn once per draft, never block.
+    if (needsOffPlatformWarning(text, offAsk, findOffPlatform(text) !== null)) {
+      setOffAsk(text);
+      return;
+    }
     setWarning(null);
+    setOffAsk(null);
     setDraft('');
     post(text);
   };
@@ -421,6 +430,11 @@ export function ChatScreen() {
 
   // The inverted list wants the newest first.
   const newestFirst = useMemo(() => [...messages].reverse(), [messages]);
+  // The payment rules run once per message list, not on every redraw (security review: one long message must not slow the chat).
+  const offFlagged = useMemo(
+    () => new Set(messages.filter((m) => m.who === 'them' && m.kind === 'text' && findOffPlatform(m.text) !== null).map((m) => m.id)),
+    [messages],
+  );
 
   // A new message scrolls the thread only when the reader is at the newest one, or when I just sent it (B4).
   useEffect(() => {
@@ -453,6 +467,12 @@ export function ChatScreen() {
             <RNText style={tx(m.who === 'me' ? '500' : '400', 14, textColor, { lineHeight: 20 })}>{m.text}</RNText>
           )}
         </Pressable>
+        {showReceiverNote(m, offFlagged.has(m.id)) ? (
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 5, marginTop: 4, maxWidth: 300, alignSelf: 'flex-start' }}>
+            <Icon name="shield" size={12} color={t.colors.signalDeep} />
+            <RNText style={tx('500', 11, t.colors.signalDeep, { lineHeight: 15, flexShrink: 1 })}>{RECEIVER_NOTE}</RNText>
+          </View>
+        ) : null}
         {failed || sendingNow ? (
           <Pressable
             onPress={tapRetry}
@@ -690,6 +710,23 @@ export function ChatScreen() {
             <Pressable onPress={() => setWarning(null)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Dismiss">
               <Icon name="close" size={15} color={t.colors.signalDeep} />
             </Pressable>
+          </View>
+        ) : null}
+
+        {offAsk !== null && offAsk === draft.trim() ? (
+          <View style={{ gap: 8, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: t.colors.signalSoft }}>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Icon name="shield" size={15} color={t.colors.signalDeep} />
+              <RNText style={tx('600', 12, t.colors.signalDeep, { flex: 1, lineHeight: 17 })}>{SENDER_WARNING}</RNText>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 16, justifyContent: 'flex-end' }}>
+              <Pressable onPress={() => setOffAsk(null)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Edit message">
+                <RNText style={tx('700', 12, t.colors.signalDeep)}>Edit</RNText>
+              </Pressable>
+              <Pressable onPress={send} hitSlop={8} accessibilityRole="button" accessibilityLabel="Send anyway">
+                <RNText style={tx('700', 12, t.colors.signalDeep)}>Send anyway</RNText>
+              </Pressable>
+            </View>
           </View>
         ) : null}
 

@@ -673,7 +673,11 @@ export const WRITE_OPS: Record<string, Op> = {
         );
       }
     }
-    return await insertChatMessage(ctx, taskId, body, clientId);
+    const saved = await insertChatMessage(ctx, taskId, body, clientId);
+    // Payment-dodge check (F.19): never blocks; files the message for staff in the background.
+    const savedId = (saved as { id?: unknown } | null)?.id;
+    if (ctx.chatGuard && typeof savedId === "string" && !body.startsWith("::media::")) ctx.chatGuard(savedId, body);
+    return saved;
   },
 
   /** The crew's shared chat. Row level security admits only the poster and the people hired. */

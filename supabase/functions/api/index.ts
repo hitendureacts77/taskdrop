@@ -11,6 +11,8 @@ import { type CatalogFn, type SessionCutoff, type Standing, StandingCache, USERN
 import { MAX_BODY_BYTES, REQUEST_ID_HEADER, readBody, requestIdFrom, withGatewayHeaders } from "./http.ts";
 import { type Db, RecentlyLimited, batchCalls, rateBucket, rateCost, runBatch, runOp, spendRate } from "./ops.ts";
 import { dedupesItself } from "./chat.ts";
+import { guardChatMessage } from "./chatGuard.ts";
+import { providerFrom } from "../_shared/aiHelper.ts";
 import { type Claim, type RepeatStore, REPEAT_KEY_HEADER, REPLAYED_HEADER, repeatKeyFrom, runOnce } from "./repeat.ts";
 import { embedText, toVectorLiteral } from "../_shared/meaning.ts";
 import { PublicMemo } from "./publicMemo.ts";
@@ -468,7 +470,26 @@ async function handle(req: Request, requestId: string): Promise<Response> {
   const isBatch = body.op === "batch";
   const needsImageKit = isBatch ? (batchCalls(body.args) ?? []).some((c) => IMAGE_OPS.has(c.op)) : IMAGE_OPS.has(String(body.op));
   const imagekit = needsImageKit ? await imageKitConfig(secret) : null;
-  const ctx = { db: db as unknown as Db, userId, callFunction, removeOwnFiles, catalogEmbeddings, catalogRpc, client, controls, phoneVerified, usernameSet, imagekit, memo: publicMemo, searchFill: admin ? searchFiller(admin) : undefined };
+  // Payment-dodge check on a saved chat message (F.19): rules, then the AI, after the answer is sent.
+  const chatGuard = admin
+    ? (messageId: string, text: string) => {
+        const job = guardChatMessage(
+          {
+            rpc: (fn, args) => admin.rpc(fn, args),
+            provider: async () => {
+              const [key, base, model] = await Promise.all([secret("AI_HELPER_API_KEY"), secret("AI_HELPER_BASE_URL"), secret("AI_HELPER_MODEL")]);
+              return providerFrom(key, base, model);
+            },
+            log: (level, message, extra = {}) => background(log(level, message, { ...extra, user_id: userId })),
+          },
+          messageId,
+          text,
+          userId,
+        );
+        (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil?.(job);
+      }
+    : undefined;
+  const ctx = { db: db as unknown as Db, userId, callFunction, removeOwnFiles, catalogEmbeddings, catalogRpc, client, controls, phoneVerified, usernameSet, imagekit, memo: publicMemo, searchFill: admin ? searchFiller(admin) : undefined, chatGuard };
   const onUnexpected = (e: unknown) => {
     // Both finish in the background after the response is sent.
     background(log("error", "op failed", { op: String(body.op), user_id: userId, error: e instanceof Error ? e.message : String(e) }));

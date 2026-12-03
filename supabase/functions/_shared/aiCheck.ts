@@ -8,6 +8,7 @@
  * the AI is off, slow or wrong the code rules still do the job. The AI's answer is only ever shown to staff.
  */
 import { maskContacts } from "./contacts.ts";
+import { UPI_ID } from "./offPlatform.ts";
 import { type ChatMessage, type Provider, providerRefused, replyText } from "./aiHelper.ts";
 
 export type AiCheckKind = "chat" | "brief";
@@ -20,8 +21,11 @@ export const CHAT_TEXT_MAX = 500;
  * emails and links are hidden first, because the provider's free tier may keep what it is sent.
  */
 export function chatCheckText(body: string): string {
-  return maskContacts(body.replace(/[\u0000-\u001f\u007f]+/g, " ")).text.trim().slice(0, CHAT_TEXT_MAX);
+  // UPI ids carry a name ("ramesh.kumar@okicici") that the contact mask leaves alone: the bank part is enough.
+  const noUpi = body.slice(0, 4 * CHAT_TEXT_MAX).replace(UPI_IDS, (m) => "•••@" + m.split("@")[1]);
+  return maskContacts(noUpi.replace(/[\u0000-\u001f\u007f]+/g, " ")).text.trim().slice(0, CHAT_TEXT_MAX);
 }
+const UPI_IDS = new RegExp(UPI_ID.source, "gi");
 
 export function chatCheckMessages(text: string, rulesSaw: string | null): ChatMessage[] {
   return [
@@ -110,12 +114,13 @@ export type AskResult = { content: string | null; lastStatus: number };
 export async function askProvider(
   p: Provider,
   messages: ChatMessage[],
-  opts: { timeoutMs: number; maxTokens: number },
+  opts: { timeoutMs: number; maxTokens: number; maxModels?: number },
   fetcher: typeof fetch = fetch,
 ): Promise<AskResult> {
   const deadline = Date.now() + opts.timeoutMs;
   let lastStatus = 0;
-  for (const model of p.models) {
+  // One counted take is one provider call unless the caller allows a fallback model (security review: one take, one call).
+  for (const model of p.models.slice(0, opts.maxModels ?? 1)) {
     const budget = deadline - Date.now();
     if (budget < 700) break;
     try {

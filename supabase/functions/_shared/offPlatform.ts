@@ -15,10 +15,14 @@
  * Contact details (phones, emails, links) are a separate rule (contacts.ts), refused until the work starts.
  */
 
+/** How much of a message the rules read. Payment talk fits easily; it keeps every regex fast on any input. */
+export const READ_MAX = 1000;
+const clip = (t: string): string => t.slice(0, READ_MAX).replace(/\s+/g, " ");
+
 export type OffPlatformKind = "pay_outside" | "upi" | "skip_app";
 
 /** UPI ids: name@bank handle. An email has a dot after the @, a UPI id does not. */
-export const UPI_ID = /\b[\w.-]{2,}@(?:ok\w{2,10}|ybl|ibl|axl|apl|yapl|paytm|upi|axisbank|icici|sbi|hdfcbank|kotak|yesbank|fbl|jupiteraxis|slc|pt(?:hdfc|sbi|yes|axis)|waicici|waaxis|wahdfcbank|wasbi|abfspay|freecharge|airtel|jio|ikwik|indus|idfcbank|federal|rbl|barodampay|unionbank|pnb|cnrb|boi|mahb|kbl|dbs|hsbc|citi|sc)\b(?!\.)/i;
+export const UPI_ID = /(?<![\w.-])[\w.-]{2,64}@(?:ok\w{2,10}|ybl|ibl|axl|apl|yapl|paytm|upi|axisbank|icici|sbi|hdfcbank|kotak|yesbank|fbl|jupiteraxis|slc|pt(?:hdfc|sbi|yes|axis)|waicici|waaxis|wahdfcbank|wasbi|abfspay|freecharge|airtel|jio|ikwik|indus|idfcbank|federal|rbl|barodampay|unionbank|pnb|cnrb|boi|mahb|kbl|dbs|hsbc|citi|sc)\b(?!\.)/i;
 
 /** Each rule: what it means, and the words that show it. English, then Hindi and Telugu written in English letters. */
 export const RULES: { kind: OffPlatformKind; re: RegExp }[] = [
@@ -30,7 +34,7 @@ export const RULES: { kind: OffPlatformKind; re: RegExp }[] = [
   { kind: "upi", re: UPI_ID },
   // Leaving TaskDrop for this job or the next one.
   { kind: "skip_app", re: /\b(?:outside|without|off)\s+(?:the\s+|this\s+)?(?:app|taskdrop|platform)\b/i },
-  { kind: "skip_app", re: /\bcancel\s+(?:the\s+|this\s+|it\s+)?(?:task|job|booking|order|request)?\s*(?:on|in|from)\s+(?:the\s+)?(?:app|taskdrop)\b|\bcancel\s+(?:it|the\s+task|this\s+task|the\s+job|this)\s+and\s+(?:i|we|pay|call|do)\b/i },
+  { kind: "skip_app", re: /\bcancel\s{1,3}(?:the\s|this\s|it\s)?(?:task|job|booking|order|request)?\s{0,3}(?:on|in|from)\s+(?:the\s+)?(?:app|taskdrop)\b|\bcancel\s+(?:it|the\s+task|this\s+task|the\s+job|this)\s+and\s+(?:i|we|pay|call|do)\b/i },
   { kind: "skip_app", re: /\b(?:save|avoid|skip|no)\s+(?:the\s+|any\s+)?(?:app\s+)?(?:fee|fees|commission|charges|platform\s+fee|service\s+fee)\b/i },
   { kind: "skip_app", re: /\b(?:book|hire|call|contact|message)\s+me\s+directly\b|\bnext\s+time\s+(?:call|contact|book|message|whatsapp)\s+me\b|\bdeal\s+directly\b/i },
   // Hindi in English letters.
@@ -45,8 +49,10 @@ export const RULES: { kind: OffPlatformKind; re: RegExp }[] = [
  * What a chat message asks for outside TaskDrop, or null. The text is read as written and once more with spaced
  * letters joined ("c a s h" becomes "cash"), which is how people slip words past a filter.
  */
-export function findOffPlatform(text: string): { kind: OffPlatformKind; match: string } | null {
-  if (!text || text.startsWith("::media::")) return null;
+export function findOffPlatform(raw: string): { kind: OffPlatformKind; match: string } | null {
+  if (!raw || raw.startsWith("::media::")) return null;
+  // Only the start of a long message is read, with runs of spaces made one: bounded work for any input (security review).
+  const text = clip(raw);
   const joined = text.replace(/\b(?:\w\s){2,}\w\b/g, (run) => run.replace(/\s/g, ""));
   for (const candidate of joined === text ? [text] : [text, joined]) {
     for (const rule of RULES) {
@@ -61,9 +67,10 @@ export function findOffPlatform(text: string): { kind: OffPlatformKind; match: s
  * Whether a message the rules did not catch still talks about money or leaving the app, so the AI is worth asking.
  * Wide on purpose; the AI's own daily cap keeps the cost at zero.
  */
-export function moneyHint(text: string): boolean {
-  if (!text || text.length < 8 || text.startsWith("::media::")) return false;
-  return /₹|\brs\.?\s?\d|\b(?:rupees?|pay|paid|paying|payment|paisa|paise|cash|upi|g\s?pay|phone\s?pe|paytm|bank|account|transfer|commission|fees?|charges|cancel|directly|outside|bahar|seedha|sidha|bayata|nakad|qr)\b/i.test(text);
+export function moneyHint(raw: string): boolean {
+  if (!raw || raw.length < 8 || raw.startsWith("::media::")) return false;
+  const text = clip(raw);
+  return /₹|\brs\.?\s?\d|\d\s?(?:rs|inr)\b|\b(?:rupees?|pay|paid|paying|payment|paisa|paise|cash|upi|g\s?pay|phone\s?pe|paytm|bank|account|transfer|commission|fees?|charges|cancel|directly|outside|bahar|seedha|sidha|bayata|nakad|qr)\b/i.test(text);
 }
 
 /** The plain words the app shows; the same wording for the sender (before it goes) and under the bubble. */

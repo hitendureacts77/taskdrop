@@ -51,7 +51,7 @@ alter table private.day_counts add constraint day_counts_name_check
 
 -- Counting one AI check. Answers { result }: 'ok', 'off' (the main switch or this kind's switch), 'kind_cap' (this
 -- kind has had today's share) or 'total_cap' (today's free allowance is used up). Only 'ok' may be followed by a call.
-create or replace function public.take_ai_check(p_kind text)
+create or replace function public.take_ai_check(p_kind text, p_user uuid default null)
 returns jsonb
 language plpgsql
 security definer
@@ -85,13 +85,21 @@ begin
     return jsonb_build_object('result', 'off');
   end if;
 
+  -- One person's messages get at most 20 AI looks a day, so a spammer cannot blind the check for everyone.
+  -- (The rules still look at every message.) Their row is the same counter keyed by their id.
+  if p_user is not null and private.day_count_take(v_counter, v_today, p_user::text, 20) is null then
+    return jsonb_build_object('result', 'kind_cap');
+  end if;
+
   v_kind_n := private.day_count_take(v_counter, v_today, '', v_kind_cap);
   if v_kind_n is null then
+    if p_user is not null then perform private.day_count_give_back(v_counter, v_today, p_user::text); end if;
     return jsonb_build_object('result', 'kind_cap');
   end if;
 
   v_total_n := private.day_count_take('ai_total', v_today, '', v_cap);
   if v_total_n is null then
+    if p_user is not null then perform private.day_count_give_back(v_counter, v_today, p_user::text); end if;
     perform private.day_count_give_back(v_counter, v_today, '');
     perform private.day_count_add('ai_refused', v_today, '');
     return jsonb_build_object('result', 'total_cap');
@@ -178,8 +186,8 @@ begin
 end;
 $$;
 
-revoke all on function public.take_ai_check(text), public.flag_chat_message(uuid, text, text) from public, anon, authenticated;
-grant execute on function public.take_ai_check(text), public.flag_chat_message(uuid, text, text) to service_role;
+revoke all on function public.take_ai_check(text, uuid), public.flag_chat_message(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.take_ai_check(text, uuid), public.flag_chat_message(uuid, text, text) to service_role;
 
 -- ============================================================================================
 -- B. The morning brief
