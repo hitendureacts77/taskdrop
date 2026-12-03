@@ -1,12 +1,12 @@
 import { countOrDash, successPercent } from '../lib/taskStatusText';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text as RNText, ScrollView, Pressable, TextInput, RefreshControl } from 'react-native';
+import { View, Text as RNText, Animated, FlatList, Pressable, TextInput, RefreshControl } from 'react-native';
 import { Screen, cardSurface, formatINR } from '../components/ui';
 import { TabTitle } from '../components/TabTitle';
 import { myTasksLine, myWorkLine } from '../lib/tabLines';
 import { AppHeader } from '../components/AppHeader';
 import { Icon } from '../components/Icon';
-import { BottomSheet, ConfirmDialog, EmptyState, Grid, LoadFailed, MenuRow, Pill, PillTabs, Shimmer, StatTile, SwipeTabs, timeAgo } from '../components/kit';
+import { BottomSheet, ConfirmDialog, EmptyState, Grid, LoadFailed, MenuRow, Pill, PillTabs, Shimmer, StatTile, timeAgo, useSwipeTabs } from '../components/kit';
 import { WorkCard } from '../components/WorkCard';
 import { BidSheet } from '../components/BidSheet';
 import { useUnsaveConfirm } from '../components/UnsaveConfirm';
@@ -54,6 +54,7 @@ import {
 } from '../data/api';
 import { listSavedTasks, listSavedTaskIds, setSaved } from '../data/extras';
 import { mergeById, nearEnd } from '../lib/pagedPast';
+import { chunk } from '../lib/chunk';
 import { usePaged } from '../lib/usePaged';
 import { openPostedTask, openRow, workerRows, type ViewRow } from '../lib/taskRows';
 import { closedLine, customerShown, isHired, posterNeeds, posterTabOf, workerNeeds, type Need } from '../lib/myTasksBoard';
@@ -86,6 +87,13 @@ const DESK_PAGE = 10;
 
 /** The server answers the hired-person look-up for up to this many tasks per call (myTaskPeople). */
 const PEOPLE_CHUNK = 100;
+
+/** One row of the phone list. The phone draws only the rows near the screen (review C9). */
+type ListRow = { key: string; node: () => React.ReactNode };
+const rowKey = (r: ListRow) => r.key;
+const drawRow = ({ item }: { item: ListRow }) => <View>{item.node()}</View>;
+/** Cards drawn straight away, after the blocks above the list. */
+const FIRST_CARDS = 8;
 
 /**
  * My Tasks (posting) / My Work (earning), the Upwork way (D31 v11).
@@ -150,6 +158,7 @@ function MyPosted() {
   const [people, setPeople] = useState<Map<string, MyTaskPerson>>(new Map());
   // Desktop: how many table rows are shown.
   const [limit, setLimit] = useState(DESK_PAGE);
+  const { columns } = useLayout();
   // Completed and closed tasks come a page at a time; the server counts them for the tabs meanwhile (F17).
   const { wanted: pastWanted, more: morePast, done: pastRead, next: nextPast, all: allPast } = usePaged();
   const [pastCounts, setPastCounts] = useState<{ completed: number; closed: number } | null>(null);
@@ -577,34 +586,47 @@ function MyPosted() {
     onOpen: () => go('crew', { crewId: unit.crewId, member: true }),
   });
 
-  const results = (
-    <View style={{ paddingHorizontal: px, paddingTop: 4, minHeight: 320 }}>
-      {shown === null || waiting ? (
-        [0, 1].map((i) => <Shimmer key={i} height={110} style={{ marginTop: 12 }} />)
-      ) : empty ? (
-        empty
-      ) : (
-        <Grid>
-          {shown.map((unit, i) => {
-            if (unit.kind === 'crew') return <CrewPostCard key={unit.key} {...crewProps(unit)} index={i} />;
-            const task = unit.task;
-            return (
-              <PosterCard
-                key={task.id}
-                {...cardProps(task)}
-                index={i}
-                payText={payTextOf(task)}
-                heldText={heldTextOf(task)}
-                closedText={closedTextOf(task)}
-                onClose={() => setKeepIt(task)}
-                onChat={() => go('chat', { taskId: task.id, title: task.title })}
-              />
-            );
-          })}
-        </Grid>
-      )}
-    </View>
+  const card = (unit: PostUnit<Task>, i: number) => {
+    if (unit.kind === 'crew') return <CrewPostCard key={unit.key} {...crewProps(unit)} index={i} />;
+    const task = unit.task;
+    return (
+      <PosterCard
+        key={task.id}
+        {...cardProps(task)}
+        index={i}
+        payText={payTextOf(task)}
+        heldText={heldTextOf(task)}
+        closedText={closedTextOf(task)}
+        onClose={() => setKeepIt(task)}
+        onChat={() => go('chat', { taskId: task.id, title: task.title })}
+      />
+    );
+  };
+
+  // Phone: the list under the tabs, one row per card (per line of cards on a tablet). Every row carries the swipe.
+  const swipe = useSwipeTabs(tab, POSTER_TABS.length, pickTab);
+  const swiped = (node: React.ReactNode, minHeight?: number, paddingTop?: number) => (
+    <Animated.View {...swipe.panHandlers} style={[{ paddingHorizontal: px, paddingTop, minHeight }, swipe.style]}>
+      {node}
+    </Animated.View>
   );
+  const listRows = (): ListRow[] => {
+    if (shown === null || waiting) {
+      return [{ key: 'loading', node: () => swiped([0, 1].map((i) => <Shimmer key={i} height={110} style={{ marginTop: 12 }} />), 320, 4) }];
+    }
+    if (empty) return [{ key: 'empty', node: () => swiped(empty, 320, 4) }];
+    const lines = chunk(shown, columns);
+    return lines.map((line, n) => ({
+      key: line[0]!.kind === 'crew' ? line[0]!.key : line[0]!.task.id,
+      node: () =>
+        swiped(
+          <Grid>{line.map((unit, j) => card(unit, n * columns + j))}</Grid>,
+          // A very short list still fills enough of the screen that changing tab does not jump.
+          lines.length === 1 ? 320 : undefined,
+          n === 0 ? 4 : undefined,
+        ),
+    }));
+  };
 
   const table = (
     <DeskTableCard
@@ -652,10 +674,10 @@ function MyPosted() {
     </DeskTableCard>
   );
 
-  // Phone children, in order. The tab pills row is the sticky one: it stays in view while the list scrolls.
-  const kids: React.ReactElement[] = [];
+  // Phone rows, in order. The tab pills row is the sticky one: it stays in view while the list scrolls.
+  const kids: ListRow[] = [];
   const add = (key: string, node: React.ReactNode) => {
-    if (node) kids.push(<View key={key}>{node}</View>);
+    if (node) kids.push({ key, node: () => node });
   };
   add('guest', guestNote);
   add('needs', needsCard);
@@ -663,18 +685,17 @@ function MyPosted() {
   add('search', searchOpen || q ? searchBox : null);
   add('chips', needsPill || draftsPill ? <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 20, marginTop: 10 }}>{needsPill}{draftsPill}</View> : null);
   const stickyAt = kids.length;
-  kids.push(
-    <View key="tabs" style={{ backgroundColor: t.colors.bg, paddingTop: 10, paddingBottom: 6 }}>
+  add(
+    'tabs',
+    <View style={{ backgroundColor: t.colors.bg, paddingTop: 10, paddingBottom: 6 }}>
       <PillTabs
         tabs={POSTER_TABS.map((x, i) => (countsUnknown ? { label: x } : { label: x, count: counts[i] }))}
         active={tab}
         onPick={pickTab}
       />
     </View>,
-    <SwipeTabs key="list" index={tab} count={POSTER_TABS.length} onChange={pickTab} style={{ flex: 0 }}>
-      {results}
-    </SwipeTabs>,
   );
+  if (!desktop) kids.push(...listRows());
 
   return (
     <Screen padded={false}>
@@ -691,18 +712,20 @@ function MyPosted() {
           {table}
         </ListPage>
       ) : (
-        <ScrollView
+        <FlatList
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingBottom: 32 }}
           refreshControl={refreshControl}
+          data={kids}
+          keyExtractor={rowKey}
+          renderItem={drawRow}
           stickyHeaderIndices={[stickyAt]}
-          onScroll={(e) => {
-            if (historyTab && nearEnd(e)) nextPast();
-          }}
-          scrollEventThrottle={200}
-        >
-          {kids}
-        </ScrollView>
+          initialNumToRender={stickyAt + 1 + FIRST_CARDS}
+          windowSize={11}
+          onEndReached={historyTab ? () => nextPast() : undefined}
+          onEndReachedThreshold={1}
+          keyboardShouldPersistTaps="handled"
+        />
       )}
 
       <BottomSheet visible={menu !== null} onClose={() => setMenu(null)} title={menu?.title}>
@@ -835,6 +858,7 @@ function MyWork() {
   const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
   const [limit, setLimit] = useState(DESK_PAGE);
+  const { columns } = useLayout();
   // Closed jobs and saved tasks come a page at a time; the server counts them for the tabs meanwhile (F17).
   const { wanted: closedWanted, more: moreClosed, done: closedRead, next: nextClosed } = usePaged();
   const { wanted: savedWanted, more: moreSaved, done: savedRead, next: nextSaved } = usePaged();
@@ -1051,6 +1075,28 @@ function MyWork() {
 
   const needsCard = <NeedsNow items={needItems} onPick={onNeed} desktop={desktop} side="earn" />;
 
+  const savedCard = (task: TaskWithPoster, i: number) => (
+    <WorkCard
+      key={task.id}
+      task={task}
+      index={i}
+      saved={savedIds.has(task.id)}
+      quoted={offers.has(task.id)}
+      commission={fees.commission}
+      onOpen={() => go('taskDetail', { row: taskToFeedRow(task) })}
+      onApply={() => setBidTask(task)}
+      onToggleSave={() => unsaveConfirm.ask(() => void unsave(task.id))}
+    />
+  );
+  const workerCard = (row: ViewRow, i: number) => (
+    <WorkerCard
+      key={`${row.taskId}-${i}`}
+      {...cardFor(row)}
+      index={i}
+      onChat={() => row.taskId && go('chat', { taskId: row.taskId, title: row.title })}
+    />
+  );
+
   // Saved and My services keep their cards on every size.
   const savedOrServices =
     tab === 4 ? (
@@ -1085,21 +1131,7 @@ function MyWork() {
       (saved ?? []).length === 0 ? (
         <EmptyState icon="bookmark" title="No saved tasks" body="Tap the bookmark on any task to keep it here." actionLabel="Browse tasks" onAction={() => go('explore')} />
       ) : (
-        <Grid>
-          {(saved ?? []).map((task, i) => (
-            <WorkCard
-              key={task.id}
-              task={task}
-              index={i}
-              saved={savedIds.has(task.id)}
-              quoted={offers.has(task.id)}
-              commission={fees.commission}
-              onOpen={() => go('taskDetail', { row: taskToFeedRow(task) })}
-              onApply={() => setBidTask(task)}
-              onToggleSave={() => unsaveConfirm.ask(() => void unsave(task.id))}
-            />
-          ))}
-        </Grid>
+        <Grid>{(saved ?? []).map(savedCard)}</Grid>
       )
     ) : null;
 
@@ -1134,19 +1166,49 @@ function MyWork() {
       ) : emptyList ? (
         emptyList
       ) : (
-        <Grid>
-          {list.map((row, i) => (
-            <WorkerCard
-              key={`${row.taskId}-${i}`}
-              {...cardFor(row)}
-              index={i}
-              onChat={() => row.taskId && go('chat', { taskId: row.taskId, title: row.title })}
-            />
-          ))}
-        </Grid>
+        <Grid>{list.map(workerCard)}</Grid>
       )}
     </View>
   );
+
+  // Phone rows, in order; the tab pills are the fourth, and sticky. The long lists (work and saved tasks) are one
+  // row per card, so only those near the screen are drawn; everything else is the one block `results`.
+  const phoneRows = (): ListRow[] => {
+    const head: ListRow[] = [
+      { key: 'guest', node: () => guestBlock },
+      { key: 'stats', node: () => statsBlock },
+      { key: 'needs', node: () => needsCard },
+      {
+        // Sticky: the tab pills stay in view while the list scrolls (row 3).
+        key: 'tabs',
+        node: () =>
+          guest ? null : (
+            <View style={{ backgroundColor: t.colors.bg, paddingTop: 16, paddingBottom: 6 }}>
+              <PillTabs tabs={WORKER_TABS.map((x, i) => (rows === null ? { label: x } : { label: x, count: counts[i] }))} active={tab} onPick={setTab} />
+            </View>
+          ),
+      },
+    ];
+    const settled = rows !== null && !waiting && !(failed && rows.length === 0);
+    const long = !settled ? null : tab === 3 ? (saved?.length ? saved : null) : tab < 3 && list.length ? list : null;
+    if (!long) return [...head, { key: 'results', node: () => results }];
+    const cards = (from: number, n: number) =>
+      tab === 3 ? saved!.slice(from, from + n).map((task, j) => savedCard(task, from + j)) : list.slice(from, from + n).map((row, j) => workerCard(row, from + j));
+    return [
+      ...head,
+      ...chunk<unknown>(long, columns).map((_, n) => {
+        const from = n * columns;
+        return {
+          key: tab === 3 ? saved![from]!.id : `${tab}-${list[from]!.taskId}-${from}`,
+          node: () => (
+            <View style={{ paddingHorizontal: px, paddingTop: n === 0 ? 4 : undefined }}>
+              <Grid>{cards(from, columns)}</Grid>
+            </View>
+          ),
+        };
+      }),
+    ];
+  };
 
   const isTable = tab <= 2 && rows !== null && !(failed && rows.length === 0) && !emptyList;
   const closedTotal = tab === 2 && moreClosed ? Math.max(list.length, counts[2] ?? 0) : list.length;
@@ -1209,25 +1271,19 @@ function MyWork() {
           {table}
         </ListPage>
       ) : (
-        <ScrollView
+        <FlatList
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingBottom: 32 }}
           refreshControl={refreshControl}
+          data={phoneRows()}
+          keyExtractor={rowKey}
+          renderItem={drawRow}
           stickyHeaderIndices={guest ? undefined : [3]}
-          onScroll={onScroll}
-          scrollEventThrottle={200}
-        >
-          <View>{guestBlock}</View>
-          <View>{statsBlock}</View>
-          <View>{needsCard}</View>
-          {/* Sticky: the tab pills stay in view while the list scrolls (child 3). */}
-          {guest ? null : (
-            <View style={{ backgroundColor: t.colors.bg, paddingTop: 16, paddingBottom: 6 }}>
-              <PillTabs tabs={WORKER_TABS.map((x, i) => (rows === null ? { label: x } : { label: x, count: counts[i] }))} active={tab} onPick={setTab} />
-            </View>
-          )}
-          {results}
-        </ScrollView>
+          initialNumToRender={4 + FIRST_CARDS}
+          windowSize={11}
+          onEndReached={loadNext ? () => loadNext() : undefined}
+          onEndReachedThreshold={1}
+        />
       )}
       <BidSheet task={bidTask} visible={bidTask !== null} onClose={() => setBidTask(null)} onPlaced={() => void refresh()} />
       {unsaveConfirm.dialog}
