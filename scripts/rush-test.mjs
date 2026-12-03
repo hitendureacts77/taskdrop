@@ -12,6 +12,8 @@
  * not the highest the database could take. It is a floor, not a promise (staging is the free plan).
  *
  * Needs EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY (public values). Exit 1 if a limit did not hold.
+ * RUSH_PHONES=a,b,c signs in other test people (for example three of the fake world's, 9888000118 to 9888000120), so a
+ * run does not trip the limits of the seed accounts while the browser tests are using them.
  */
 import { URL as BASE, api, headers, phoneAuth, signIn } from './lib/staging-session.mjs';
 
@@ -36,7 +38,7 @@ async function fn(name, token, body) {
 // ------------------------------------------------------------------------------------------ the rush
 const SCREENS = [
   ['listOpenTasks', { limit: 20 }], ['getWallet', {}], ['listMyTasks', {}], ['listNotifications', {}], ['countUnreadNotifications', {}],
-  ['platformStats', {}], ['trendingCategories', {}], ['listThreads', {}], ['remoteTasks', {}], ['listMyBids', {}],
+  ['platformHighlights', {}], ['trendingCategories', {}], ['listThreads', {}], ['remoteTasks', {}], ['listMyBids', {}],
 ];
 
 async function rush(tokens) {
@@ -126,8 +128,9 @@ async function spam(spammer, bystander) {
   await wait(61_000);
   check('payments (razorpay)', await hammer(36, () => fn('razorpay', spammer.token, { action: 'bogus' }), 3), 30);
 
-  // Asking for sign-in codes for one number over and over: the first goes out, the rest wait out the cooldown.
-  const codes = await hammer(5, () => phoneAuth({ action: 'send', phone: '9990000099', mode: 'signin' }).then((r) => ({ status: r.status })), 1);
+  // Asking for codes for one number over and over: the first goes out, the rest wait out the cooldown. It asks as a
+  // sign-up because the number has no account: a sign-in is answered "no account" before the cooldown is reached.
+  const codes = await hammer(5, () => phoneAuth({ action: 'send', phone: '9990000099', mode: 'signup' }).then((r) => ({ status: r.status })), 1);
   console.log(`${codes.refused >= 3 ? 'held  ' : 'FAILED'}  sign-in codes (phone-auth): ${codes.refused} of 5 asks for one number were refused`);
   if (codes.refused < 3) bad('spam: asking for sign-in codes for one number again and again was not refused');
 
@@ -145,7 +148,9 @@ async function spam(spammer, bystander) {
 
 // ------------------------------------------------------------------------------------------ run
 async function main() {
-  const [meera, ravi, asha] = [await signIn('9990000003'), await signIn('9990000002'), await signIn('9990000001')];
+  const phones = (process.env.RUSH_PHONES || '9990000003,9990000002,9990000001').split(',');
+  if (phones.length !== 3 || !phones.every((p) => /^(99900000|98880001)\d\d$/.test(p))) throw new Error('RUSH_PHONES: three seed or fake-world test numbers');
+  const [meera, ravi, asha] = [await signIn(phones[0]), await signIn(phones[1]), await signIn(phones[2])];
   if (which === 'rush' || which === 'all') {
     console.log('\n== The rush: people using the app at once ==');
     await rush([meera.token, ravi.token, asha.token]);
