@@ -132,6 +132,9 @@ export function MapSheet({
     // The window the sheet slides in: whatever is pushed below the screen is cut off here, so it never draws over
     // a bar under the map. Taller than the sheet by the room its shadow needs; touches above the sheet pass to the map.
     <View
+      // The prop, not the style: react-native-web ignores 'box-none' in an inline style, and the window would
+      // then swallow every tap above the sheet.
+      pointerEvents="box-none"
       style={{
         position: 'absolute',
         left: 0,
@@ -140,7 +143,6 @@ export function MapSheet({
         height: high + bottomInset + SHADOW_ROOM,
         overflow: 'hidden',
         justifyContent: 'flex-end',
-        pointerEvents: 'box-none',
         // Android draws by elevation: the window stands where the sheet itself did.
         elevation: 12,
       }}
