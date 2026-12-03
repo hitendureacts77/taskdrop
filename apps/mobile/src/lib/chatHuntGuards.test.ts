@@ -20,3 +20,7 @@ test('a chat whose first load failed loads again when the person comes back', ()
   assert.match(s, /let loaded = false;/);
   assert.match(s, /if \(!loaded\) return loadThread\(\);/);
 });
+
+test('a permission refusal (blocked) is final: no "tap to retry" bubble', () => {
+  assert.match(read('screens/ChatScreen.tsx'), /e\.code === 'CONTACT_DETAILS' \|\| e\.code === '42501'\)/);
+});

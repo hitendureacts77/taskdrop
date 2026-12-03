@@ -326,7 +326,9 @@ export function ChatScreen() {
       setMessages((prev) => settle(prev, [toBubble({ ...saved, client_id: clientId })]));
     } catch (e) {
       // Refusals that a retry cannot change take the bubble away; anything else leaves it to retry.
-      const refused = e instanceof ApiError && (e.code === 'CHAT_CLOSED' || e.code === 'CONTACT_DETAILS');
+      // 42501: the server's permission refusal the chat state does not explain (the other person blocked you):
+      // a retry gets the same answer, so it is not offered.
+      const refused = e instanceof ApiError && (e.code === 'CHAT_CLOSED' || e.code === 'CONTACT_DETAILS' || e.code === '42501');
       if (refused) {
         pendingBodies.current.delete(clientId);
         setMessages((prev) => prev.filter((m) => m.id !== id));
