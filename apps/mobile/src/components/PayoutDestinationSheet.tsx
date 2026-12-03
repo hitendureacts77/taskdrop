@@ -224,7 +224,7 @@ export function PayoutDestinationSheet({
         style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' }}
         behavior="padding"
       >
-        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" />
+        <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" />
         <View
           ref={panelRef}
           style={{

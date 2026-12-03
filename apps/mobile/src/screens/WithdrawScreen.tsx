@@ -376,7 +376,7 @@ export function WithdrawScreen() {
             />
             <RNText style={tx('400', 12, t.colors.muted, { marginTop: 6 })}>
               e.g. name@okaxis, 9876543210@ybl, name@paytm ·{' '}
-              <RNText onPress={() => setPickingDestination(true)} style={tx('600', 12, t.colors.accentDeep)}>
+              <RNText onPress={() => setPickingDestination(true)} accessibilityRole="button" style={tx('600', 12, t.colors.accentDeep)}>
                 or add a bank account
               </RNText>
             </RNText>

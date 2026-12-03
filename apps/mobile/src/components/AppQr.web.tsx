@@ -99,15 +99,15 @@ export function AppQrPopover({
   const { url, shown } = getUrl();
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable
-        style={{ flex: 1, backgroundColor: 'rgba(8,10,12,0.25)' }}
-        onPress={onClose}
-        accessibilityLabel="Close"
-      >
-        {/* Taps inside the card must not fall through to the backdrop. */}
+      <View style={{ flex: 1, backgroundColor: 'rgba(8,10,12,0.25)' }}>
+        {/* The dimmed page closes it; the card sits beside this button, not inside it. */}
         <Pressable
-          onPress={() => {}}
-          accessible={false}
+          style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+        />
+        <View
           style={{
             position: 'absolute',
             ...place,
@@ -136,8 +136,8 @@ export function AppQrPopover({
           <RNText style={tx('400', 12, t.colors.muted, { textAlign: 'center', marginTop: 12 })}>
             On an iPhone, use the website
           </RNText>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }

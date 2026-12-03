@@ -148,7 +148,7 @@ function Row({ columns, cells, onPress, label }: { columns: Column[]; cells: Rea
   const shown = shownCols(columns, w);
   return (
     // Not a button: the row holds its own buttons (a button inside a button is invalid on the web).
-    <Pressable onPress={onPress} accessibilityLabel={label}>
+    <Pressable role="group" onPress={onPress} accessibilityLabel={label}>
       {({ hovered }: { pressed: boolean; hovered?: boolean }) => (
         <View
           style={{

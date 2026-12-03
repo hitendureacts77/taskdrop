@@ -126,6 +126,8 @@ export function DetailSheetScreen() {
 
   const StepBtn = ({ sign, onPress }: { sign: string; onPress: () => void }) => (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={sign === '+' ? 'Raise your price' : 'Lower your price'}
       onPress={onPress}
       style={({ pressed }) => ({
         width: 44,
@@ -144,7 +146,7 @@ export function DetailSheetScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Pressable onPress={back} style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.4)' }} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={back} style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.4)' }} />
 
       <Animated.View
         style={{
@@ -257,6 +259,7 @@ export function DetailSheetScreen() {
 
         <KeyboardSafe style={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 24 }}>
           <Pressable
+            accessibilityRole="button"
             onPress={() => void send()}
             style={({ pressed }) => ({
               backgroundColor: t.colors.accent,

@@ -88,6 +88,13 @@ export const APP_ROUTES = [
   '/saved',
   '/help',
   '/ideas',
+  '/my-regulars',
+  '/promotions',
+  '/complaints',
+  '/work-for-you',
+  '/streaks',
+  '/earnings',
+  '/fees',
   '/task/*',
   '/profile/*',
 ];

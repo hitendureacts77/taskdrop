@@ -22,6 +22,7 @@ import { useTheme } from '../providers/ThemeProvider';
 import { Icon, type IconName } from './Icon';
 import { HitArea, Pressy, tx } from './primitives';
 import { useLayout } from '../lib/layout';
+import { linkTo } from '../lib/webLink';
 import { useKeyboardClearance } from '../lib/useKeyboardClearance';
 import { KeyboardScrollView, useReveal } from './KeyboardScrollView';
 import { ActionBarContext } from './FormPage';
@@ -93,6 +94,7 @@ export function BottomSheet({
           }}
         >
           <Pressable
+            accessibilityRole="button"
             style={dialog ? { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 } : { flex: 1 }}
             onPress={onClose}
             accessibilityLabel="Close"
@@ -504,7 +506,7 @@ export function ConfirmDialog({
       <Animated.View
         style={{ flex: 1, backgroundColor: 'rgba(8,10,12,0.5)', justifyContent: 'center', alignItems: 'center', padding: 28, opacity: pop }}
       >
-        <Pressable style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} onPress={busy ? undefined : onCancel} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Close" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} onPress={busy ? undefined : onCancel} />
         <Animated.View
           accessibilityRole="alert"
           style={{
@@ -980,18 +982,22 @@ export function IconButton({
   onPress,
   badge,
   size = 40,
+  href,
 }: {
   icon: IconName;
   label: string;
   onPress: () => void;
   badge?: number;
   size?: number;
+  /** The address this button opens: on the website it is then a real link (full app review D7). */
+  href?: string | null;
 }) {
   const t = useTheme();
+  const link = linkTo(href, onPress);
   return (
     <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
+      {...link}
+      accessibilityRole={link.href ? 'link' : 'button'}
       accessibilityLabel={badge ? `${label}, ${badge} unread` : label}
       hitSlop={4}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({

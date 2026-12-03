@@ -9,6 +9,8 @@ import { Icon, type IconName } from './Icon';
 import { useAuth } from '../providers/AuthProvider';
 import { countNeedsAttention } from '../data/api';
 import { withAlpha } from '../lib/withAlpha';
+import { linkTo } from '../lib/webLink';
+import { pathForEntry } from '../navigation/webAddress';
 
 /** 5-tab bar: Home · Explore · My Tasks (My Work) · Wallet · Profile. */
 export function BottomTabBar() {
@@ -67,7 +69,8 @@ export function BottomTabBar() {
         return (
           <Pressable
             key={tab.key}
-            onPress={() => go(tab.key, {}, { tab: true })}
+            {...linkTo(pathForEntry(tab.key, {}, mode), () => go(tab.key, {}, { tab: true }))}
+            {...(active ? ({ 'aria-current': 'page' } as object) : null)}
             accessibilityRole="tab"
             accessibilityLabel={
               tab.key === 'myTasks' && waiting > 0

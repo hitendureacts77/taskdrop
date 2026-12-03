@@ -414,7 +414,7 @@ export function ActiveScreen() {
         </View>
       ) : null}
       {onRemove ? (
-        <Pressable onPress={onRemove} hitSlop={6} accessibilityLabel="Remove" style={{ position: 'absolute', top: 4, right: 4, width: 20, height: 20, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable accessibilityRole="button" onPress={onRemove} hitSlop={6} accessibilityLabel="Remove" style={{ position: 'absolute', top: 4, right: 4, width: 20, height: 20, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' }}>
           <Icon name="close" size={11} color="#FFFFFF" />
         </Pressable>
       ) : null}

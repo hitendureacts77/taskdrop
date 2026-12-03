@@ -832,7 +832,7 @@ export function HomeScreen() {
             }}
           >
             <RNText style={tx('600', 12, t.colors.accentDeep)}>“{searchQ}”</RNText>
-            <Pressable onPress={() => go('home')} hitSlop={8}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => go('home')} hitSlop={8}>
               <RNText style={tx('700', 13, t.colors.accentDeep)}>✕</RNText>
             </Pressable>
           </View>

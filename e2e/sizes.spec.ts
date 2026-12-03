@@ -39,7 +39,7 @@ const EXTRA = [
 
 const tab = (page: Page, label: string) =>
   page.getByRole("link", { name: new RegExp(`^${label}`) }).or(page.getByRole("tab", { name: new RegExp(`^${label}`) })).first().click();
-const headerButton = (page: Page, label: string) => page.getByRole("button", { name: new RegExp(`^${label}`) }).first().click();
+const headerButton = (page: Page, label: string) => page.getByRole("link", { name: new RegExp(`^${label}`) }).first().click();
 
 type Mode = "poster" | "worker";
 const SCREENS: { id: string; mode: Mode; open: (p: Page) => Promise<void> }[] = [

@@ -22,6 +22,8 @@ import { HeroBackground } from '../components/Hero';
 import { Ripples } from '../components/Ripples';
 import { GuestNote } from '../components/GuestBits';
 import { WALK_COPY } from '../lib/walkthrough';
+import { linkTo } from '../lib/webLink';
+import { pathForEntry } from '../navigation/webAddress';
 import { needAccount } from '../lib/guest';
 import { useLayout } from '../lib/layout';
 import { TwoPane } from '../components/TwoPane';
@@ -311,7 +313,7 @@ export function ProfileScreen() {
           ) : null}
           {userId && !guest ? (
             <Pressable
-              onPress={() => go('publicProfile', { userId, role: worker ? 'worker' : 'poster' })}
+              {...linkTo(pathForEntry('publicProfile', { userId }), () => go('publicProfile', { userId, role: worker ? 'worker' : 'poster' }))}
               accessibilityRole="link"
               accessibilityLabel="See your profile as others see it"
               hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
@@ -421,7 +423,7 @@ export function ProfileScreen() {
             <View style={desk ? deskCard : { marginTop: 28 }}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
                 {sectionLabel('MY REGULARS')}
-                <Pressable onPress={() => go('regulars')} hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }} accessibilityRole="link">
+                <Pressable {...linkTo('/my-regulars', () => go('regulars'))} hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }} accessibilityRole="link">
                   <HitArea x={8} y={12} />
                   <RNText style={tx('700', 12, t.colors.accentDeep)}>See all ›</RNText>
                 </Pressable>
@@ -447,37 +449,41 @@ export function ProfileScreen() {
 
   // The Ideas board is listed once here: the Ideas & feedback row (the vote card and its button were removed, board fix).
   // Desktop: the rows run in two columns (first half left, the rest right), 48 px each with a 32 px icon tile.
-  const menuRow = (r: (typeof rows)[number], last: boolean) => (
-    <Pressable
-      key={r.label}
-      onPress={() => (r.act ? r.act() : go(r.go, r.params))}
-      accessibilityRole="button"
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: desk ? u(14) : 15,
-        ...(desk ? { height: u(48) } : { paddingVertical: 14 }),
-        borderBottomWidth: last ? 0 : 1,
-        borderBottomColor: t.colors.line,
-        transform: [{ scale: pressed ? 0.985 : 1 }],
-      })}
-    >
-      <View
-        style={{
-          width: desk ? u(32) : 36,
-          height: desk ? u(32) : 36,
-          borderRadius: desk ? 10 : 11,
+  const menuRow = (r: (typeof rows)[number], last: boolean) => {
+    // A row that opens a page is a real link on the website; one that opens a sheet or asks for an account is a button.
+    const link = linkTo(r.act ? null : pathForEntry(r.go, r.params ?? {}), () => (r.act ? r.act() : go(r.go, r.params)));
+    return (
+      <Pressable
+        key={r.label}
+        {...link}
+        accessibilityRole={link.href ? 'link' : 'button'}
+        style={({ pressed }) => ({
+          flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: t.colors.surface2,
-        }}
+          gap: desk ? u(14) : 15,
+          ...(desk ? { height: u(48) } : { paddingVertical: 14 }),
+          borderBottomWidth: last ? 0 : 1,
+          borderBottomColor: t.colors.line,
+          transform: [{ scale: pressed ? 0.985 : 1 }],
+        })}
       >
-        <Icon name={r.icon} size={desk ? 16 : 18} color={t.colors.ink} strokeWidth={1.8} />
-      </View>
-      <RNText style={tx('600', 15.5, t.colors.ink, { flex: 1 })}>{r.label}</RNText>
-      <Icon name="chevronRight" size={16} color={t.colors.muted} />
-    </Pressable>
-  );
+        <View
+          style={{
+            width: desk ? u(32) : 36,
+            height: desk ? u(32) : 36,
+            borderRadius: desk ? 10 : 11,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: t.colors.surface2,
+          }}
+        >
+          <Icon name={r.icon} size={desk ? 16 : 18} color={t.colors.ink} strokeWidth={1.8} />
+        </View>
+        <RNText style={tx('600', 15.5, t.colors.ink, { flex: 1 })}>{r.label}</RNText>
+        <Icon name="chevronRight" size={16} color={t.colors.muted} />
+      </Pressable>
+    );
+  };
   const half = Math.ceil(rows.length / 2);
   const menuCard = (
         <>
@@ -514,6 +520,7 @@ export function ProfileScreen() {
               const on = pref === p;
               return (
                 <Pressable
+                  accessibilityRole="button"
                   key={p}
                   onPress={() => setPref(p)}
                   style={({ pressed }) => ({
@@ -589,10 +596,10 @@ export function ProfileScreen() {
   // Terms, Privacy and Sign out: one small line of links.
   const links = (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 18, marginTop: desk ? 0 : 32, paddingVertical: 8 }}>
-            <Pressable onPress={() => go('terms')} hitSlop={8} accessibilityRole="link">
+            <Pressable {...linkTo('/terms', () => go('terms'))} hitSlop={8} accessibilityRole="link">
               <RNText style={tx('600', 12.5, t.colors.muted)}>Terms</RNText>
             </Pressable>
-            <Pressable onPress={() => go('privacy')} hitSlop={8} accessibilityRole="link">
+            <Pressable {...linkTo('/privacy', () => go('privacy'))} hitSlop={8} accessibilityRole="link">
               <RNText style={tx('600', 12.5, t.colors.muted)}>Privacy</RNText>
             </Pressable>
             {guest ? null : (

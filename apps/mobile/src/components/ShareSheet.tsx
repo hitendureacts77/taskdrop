@@ -91,12 +91,15 @@ export function ShareSheet({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable
-        onPress={onClose}
-        style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}
-      >
+      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' }}>
+        {/* The dimmed page closes it; the card sits beside this button, not inside it. */}
         <Pressable
-          onPress={(e) => e.stopPropagation()}
+          style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+        />
+        <View
           style={{
             backgroundColor: t.colors.bg,
             borderTopLeftRadius: 18,
@@ -154,6 +157,7 @@ export function ShareSheet({
 
           {rows.map((r) => (
             <Pressable
+              accessibilityRole="button"
               key={r.label}
               onPress={r.onPress}
               style={({ pressed }) => ({
@@ -170,11 +174,11 @@ export function ShareSheet({
             </Pressable>
           ))}
 
-          <Pressable onPress={onClose} style={{ marginTop: 16, alignItems: 'center', padding: 8 }}>
+          <Pressable accessibilityRole="button" onPress={onClose} style={{ marginTop: 16, alignItems: 'center', padding: 8 }}>
             <RNText style={tx('600', 14, t.colors.muted)}>Cancel</RNText>
           </Pressable>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }

@@ -14,6 +14,7 @@ import {
   writeBannerDismissedAt,
 } from '../lib/appDownload';
 import { goTo } from '../lib/appPrompt';
+import { linkTo } from '../lib/webLink';
 import { AppQrPopover } from './AppQr';
 import { Icon } from './Icon';
 import { Drop } from './Ripples';
@@ -88,7 +89,8 @@ export function AppBanner() {
           </RNText>
         </View>
         <Pressable
-          onPress={() => (desktop ? setQrOpen(true) : goTo(GET_PATH))}
+          // A phone goes to the download page (a real link); a desktop opens the QR code here.
+          {...linkTo(desktop ? null : GET_PATH, () => (desktop ? setQrOpen(true) : goTo(GET_PATH)))}
           accessibilityRole="link"
           accessibilityLabel="Get the TaskDrop Android app"
           style={({ pressed }) => ({

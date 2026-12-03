@@ -47,8 +47,9 @@ async function tab(page: Page, label: string) {
 }
 
 /** The bell and the speech bubble in the top bar (everywhere), the side menu also lists them. */
+// A real link on the website (full app review D7); the side menu lists the same two pages.
 async function headerButton(page: Page, label: string) {
-  await page.getByRole("button", { name: name(label) }).first().click();
+  await page.getByRole("link", { name: name(label) }).first().click();
 }
 
 async function openFeedList(page: Page) {

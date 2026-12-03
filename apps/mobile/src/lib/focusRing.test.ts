@@ -10,6 +10,23 @@ test('controls get a visible ring from the keyboard; fields get it while moving 
   assert.ok(focusRingCss('#2F5BEA', '#FFFFFF', 'html:root').includes('html:root[data-kbd]'));
 });
 
+test('D7: Enter presses a link that is not a real <a>, once', () => {
+  const on = new Map<string, (e: unknown) => void>();
+  const doc = {
+    documentElement: { setAttribute: () => {}, removeAttribute: () => {} },
+    addEventListener: (n: string, f: (e: unknown) => void) => on.set(n, f),
+    removeEventListener: () => {},
+  } as unknown as Document;
+  watchKeyboard(doc);
+  let clicks = 0;
+  const el = (matches: boolean) => ({ matches: (s: string) => s === '[role="link"]:not(a[href])' && matches, click: () => clicks++ });
+  on.get('keydown')!({ key: 'Enter', target: el(true) });
+  on.get('keydown')!({ key: 'Enter', repeat: true, target: el(true) });
+  on.get('keydown')!({ key: 'Enter', target: el(false) });
+  on.get('keydown')!({ key: ' ', target: el(true) });
+  assert.equal(clicks, 1);
+});
+
 test('Tab marks the page, a click takes the mark off, and the undo stops listening', () => {
   const on = new Map<string, (e: unknown) => void>();
   const attrs = new Set<string>();

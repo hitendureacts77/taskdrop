@@ -103,7 +103,7 @@ export function SplashScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: dark.bg }} edges={topUsed ? SIDES_AND_BOTTOM : undefined}>
-      <Pressable onPress={leave} style={{ flex: 1, overflow: 'hidden' }} accessibilityLabel="Continue">
+      <Pressable accessibilityRole="button" onPress={leave} style={{ flex: 1, overflow: 'hidden' }} accessibilityLabel="Continue">
         {/* The stage: everything is centred on the point where the drop lands. */}
         <View pointerEvents="none" style={{ position: 'absolute', left: '50%', top: '45%', width: 0, height: 0 }}>
           {/* The glow of the splash. */}

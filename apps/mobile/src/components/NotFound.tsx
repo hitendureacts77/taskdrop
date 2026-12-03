@@ -3,6 +3,7 @@ import { Pressable, Text as RNText, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../providers/ThemeProvider';
 import { goTo } from '../lib/appPrompt';
+import { linkTo } from '../lib/webLink';
 import { NOT_FOUND_TITLE } from '../navigation/webAddress';
 import { PrimaryButton } from './kit';
 import { Drop } from './Ripples';
@@ -46,7 +47,7 @@ export function NotFound() {
     >
       <View style={{ width: '100%', maxWidth: 420, alignItems: 'center' }}>
         <Pressable
-          onPress={() => goTo('/')}
+          {...linkTo('/', () => goTo('/'))}
           accessibilityRole="link"
           accessibilityLabel="taskdrop. Go to Home"
           hitSlop={8}
@@ -67,7 +68,7 @@ export function NotFound() {
         <View style={{ marginTop: 28, width: '100%' }}>
           <PrimaryButton label="Go to Home" onPress={() => goTo('/')} />
         </View>
-        <Pressable onPress={() => goTo('/support')} accessibilityRole="link" hitSlop={8} style={{ marginTop: 16, minHeight: 44, justifyContent: 'center' }}>
+        <Pressable {...linkTo('/support', () => goTo('/support'))} accessibilityRole="link" hitSlop={8} style={{ marginTop: 16, minHeight: 44, justifyContent: 'center' }}>
           <RNText style={tx('700', 15, t.colors.accentDeep)}>Help and support</RNText>
         </Pressable>
       </View>

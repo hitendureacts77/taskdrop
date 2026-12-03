@@ -5,6 +5,8 @@ import { useNav, type ScreenName } from '../providers/NavProvider';
 import { useMode } from '../providers/ModeProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { countNeedsAttention } from '../data/api';
+import { linkTo } from '../lib/webLink';
+import { pathForEntry } from '../navigation/webAddress';
 import { RAIL_WIDTH, SIDEBAR_WIDTH, useLayout } from '../lib/layout';
 import { Icon, type IconName } from './Icon';
 import { ModeSwitch } from './ModeSwitch';
@@ -62,10 +64,12 @@ export function SideNav({ rail = false }: { rail?: boolean }) {
 
   const item = (it: { key: ScreenName; icon: IconName; label: string; badge?: number }) => {
     const on = screen === it.key;
+    const open = () => (['home', 'explore', 'myTasks', 'wallet', 'profile'].includes(it.key) ? reset(it.key, {}, { tab: true }) : go(it.key, {}, { tab: true }));
     return (
       <Pressable
         key={it.key}
-        onPress={() => (['home', 'explore', 'myTasks', 'wallet', 'profile'].includes(it.key) ? reset(it.key, {}, { tab: true }) : go(it.key, {}, { tab: true }))}
+        {...linkTo(pathForEntry(it.key, {}, mode), open)}
+        {...(on ? ({ 'aria-current': 'page' } as object) : null)}
         accessibilityRole="link"
         accessibilityLabel={it.badge ? `${it.label}, ${it.badge} needing attention` : it.label}
         accessibilityState={{ selected: on }}
@@ -175,7 +179,7 @@ export function SideNav({ rail = false }: { rail?: boolean }) {
         showsVerticalScrollIndicator={false}
       >
         <Pressable
-          onPress={() => reset('home', {}, { tab: true })}
+          {...linkTo('/', () => reset('home', {}, { tab: true }))}
           accessibilityRole="link"
           accessibilityLabel="TaskDrop home"
           style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: rail ? 0 : 6, alignSelf: rail ? 'center' : 'flex-start' }}

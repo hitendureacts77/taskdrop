@@ -290,7 +290,7 @@ export function CompareScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 }}>
           <RNText style={tx('400', 11, t.colors.muted, { letterSpacing: 1.54 })}>INCOMING OFFERS</RNText>
           {sorted.length > 1 && (
-            <Pressable onPress={() => setSortLow((v) => !v)}>
+            <Pressable accessibilityRole="button" accessibilityHint="Switches between lowest price and best rating" onPress={() => setSortLow((v) => !v)}>
               <RNText style={tx('700', 12, t.colors.accentDeep)}>
                 Sort: {sortLow ? 'lowest' : 'rating'} ▾
               </RNText>
