@@ -143,7 +143,7 @@ begin
 
   -- Too young, or turned away before. Remember the identities first: the account may be deleted below.
   insert into private.age_refusals (subject_hash)
-  select h from unnest(v_hashes) as h
+  select distinct h from unnest(v_hashes) as h where h is not null
   on conflict (subject_hash) do update
     set refused_at = now(), cleared_at = null, cleared_by = null;
 
