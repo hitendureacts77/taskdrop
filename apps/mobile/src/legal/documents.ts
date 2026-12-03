@@ -22,7 +22,7 @@ export type LegalBlock = string | { list: string[] };
 export type LegalSection = { heading: string; body: LegalBlock[] };
 export type LegalDoc = { title: string; updated: string; intro: string; sections: LegalSection[] };
 
-const UPDATED = '25 November 2026';
+const UPDATED = '3 December 2026';
 // Both documents changed together on 25 November 2026 (chat window: chats are deleted 2 days after a job ends).
 const TERMS_UPDATED = '25 November 2026';
 const who = company.entity;
@@ -122,7 +122,7 @@ export const PRIVACY: LegalDoc = {
     {
       heading: 'Children',
       body: [
-        'TaskDrop is only for people aged 18 or over. If we learn that someone under 18 has an account, we close it and delete their information, except records we must keep because they involve other people’s payments.',
+        'TaskDrop is only for people aged 18 or over. If we learn that someone under 18 has an account, we close it and delete their information, except records we must keep because they involve other people’s payments. So the same phone number or Google or Apple account cannot simply sign up again with a different birth date, we keep a scrambled code made from it (never the number, the email or the birth date itself), and the device remembers the refusal. If you think we got this wrong, contact support.',
       ],
     },
     {

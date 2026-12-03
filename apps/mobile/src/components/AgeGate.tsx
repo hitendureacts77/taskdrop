@@ -12,7 +12,7 @@ import { useNav, type ScreenName } from '../providers/NavProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { useActions } from '../providers/AppStateProvider';
 import { useLayout } from '../lib/layout';
-import { ageStatus, onAgeStatus, recordBirthDate, type AgeStatus } from '../data/age';
+import { ageLock, ageStatus, onAgeStatus, recordBirthDate, type AgeStatus } from '../data/age';
 
 // The way in, and pages anyone may read. AccessScreen asks new phone sign-ups
 // itself, before an account exists, so the gate stays out of its way.
@@ -32,6 +32,16 @@ export function AgeGate({ children }: { children: React.ReactNode }) {
   const { desktop } = useLayout();
   const [status, setStatus] = useState<AgeStatus | 'loading' | 'unreachable'>('loading');
   const [turnedAway, setTurnedAway] = useState(false);
+  // This device has seen an under-age answer (lib/ageLock.ts): no date field, only the refusal.
+  const [locked, setLocked] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    void ageLock.isLocked().then((l) => live && setLocked(l));
+    return () => {
+      live = false;
+    };
+  }, [userId]);
 
   useEffect(() => {
     if (!userId) return;
@@ -59,6 +69,13 @@ export function AgeGate({ children }: { children: React.ReactNode }) {
 
   const frame = (node: React.ReactNode) => (desktop ? <DesktopAuthFrame>{node}</DesktopAuthFrame> : node);
 
+  // Open the public Support page first, then sign out: SessionWatch leaves a signed-out person on it.
+  const toSupport = async (everywhere: boolean) => {
+    reset('support');
+    await signOut({ everywhere }).catch(() => {});
+    setTurnedAway(false);
+  };
+
   // Signing out is left to the OK tap: a sign-out sends the app back to the
   // splash (SessionWatch), which would take this message away before it is read.
   if (turnedAway) {
@@ -70,16 +87,21 @@ export function AgeGate({ children }: { children: React.ReactNode }) {
           setTurnedAway(false);
           reset('welcome');
         }}
+        onSupport={() => toSupport(true)}
       />,
     );
   }
   if (!userId || OPEN.includes(screen) || status === 'ok' || status === 'unreachable') return <>{children}</>;
   if (status === 'loading') return <Screen padded={false}>{null}</Screen>;
+  if (locked) {
+    return frame(<AgeLocked actionLabel="Sign out" onAction={() => signOut()} onSupport={() => toSupport(false)} />);
+  }
 
   return frame(
     <AgeCheck
       onPassed={() => setStatus('ok')}
       onTurnedAway={async () => setTurnedAway(true)}
+      onLocked={() => setLocked(true)}
       onSignOut={() => void signOut()}
     />,
   );
@@ -89,10 +111,12 @@ export function AgeGate({ children }: { children: React.ReactNode }) {
 function AgeCheck({
   onPassed,
   onTurnedAway,
+  onLocked,
   onSignOut,
 }: {
   onPassed: () => void;
   onTurnedAway: () => Promise<void>;
+  onLocked: () => void;
   onSignOut: () => void;
 }) {
   const t = useTheme();
@@ -105,6 +129,8 @@ function AgeCheck({
     if (!birth) return flash('Enter a real date of birth');
     setBusy(true);
     try {
+      // The lock may have been read after this form opened: a locked device never sends a date.
+      if (await ageLock.isLocked()) return onLocked();
       if ((await recordBirthDate(birth)) === 'ok') onPassed();
       else await onTurnedAway();
     } catch (e) {
@@ -149,7 +175,24 @@ function AgeCheck({
  * Shown to someone the age check turned away. It says plainly that TaskDrop is
  * for adults (owner, 2026-10-30) and stays until OK is tapped.
  */
-export function TurnedAway({ onDone }: { onDone: () => void | Promise<void> }) {
+export function TurnedAway({ onDone, onSupport }: { onDone: () => unknown; onSupport: () => unknown }) {
+  return <AgeLocked actionLabel="OK" onAction={onDone} onSupport={onSupport} />;
+}
+
+/**
+ * The refusal, and the only thing a locked device shows where a birth date would be asked (owner,
+ * 3 Dec 2026, the way Instagram/Facebook do it). There is no date field: a mistake is put right by
+ * support after an age check, never by typing another date.
+ */
+export function AgeLocked({
+  actionLabel,
+  onAction,
+  onSupport,
+}: {
+  actionLabel: string;
+  onAction: () => unknown;
+  onSupport: () => unknown;
+}) {
   const t = useTheme();
   const [busy, setBusy] = useState(false);
   return (
@@ -164,15 +207,15 @@ export function TurnedAway({ onDone }: { onDone: () => void | Promise<void> }) {
           TaskDrop is for{'\n'}adults only.
         </RNText>
         <RNText style={tx('400', 14, t.colors.muted, { marginTop: 12, lineHeight: 21 })}>
-          You need to be {MIN_SIGNUP_AGE} or older to use TaskDrop, so we can’t make an account for you.
+          You need to be {MIN_SIGNUP_AGE} or older to use TaskDrop.
         </RNText>
         <PrimaryButton
-          label="OK"
+          label={actionLabel}
           busy={busy}
           onPress={async () => {
             setBusy(true);
             try {
-              await onDone();
+              await onAction();
             } finally {
               setBusy(false);
             }
@@ -180,6 +223,16 @@ export function TurnedAway({ onDone }: { onDone: () => void | Promise<void> }) {
           tone="quiet"
           style={{ marginTop: 28, borderRadius: 999 }}
         />
+        <Pressable
+          onPress={() => void onSupport()}
+          accessibilityRole="link"
+          accessibilityLabel="Think this is a mistake? Contact support"
+          style={{ alignSelf: 'center', paddingVertical: 14, marginTop: 6 }}
+        >
+          <RNText style={tx('400', 13, t.colors.muted)}>
+            Think this is a mistake? <RNText style={tx('700', 13, t.colors.accentDeep)}>Contact support</RNText>
+          </RNText>
+        </Pressable>
       </View>
     </Screen>
   );

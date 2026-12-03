@@ -31,8 +31,9 @@ import { supabase } from '../lib/supabase';
 import { signInWithUsername } from '../data/extras';
 import { MIN_SIGNUP_AGE, ageOn, parseBirthDate } from '@taskdrop/rules';
 import { BirthDateField, EMPTY_BIRTH_DATE, type BirthDateParts } from '../components/BirthDateField';
-import { TurnedAway } from '../components/AgeGate';
-import { recordBirthDate } from '../data/age';
+import { AgeLocked, TurnedAway } from '../components/AgeGate';
+import { ageLock, recordBirthDate } from '../data/age';
+import { birthStep } from '../lib/ageLock';
 import { KeyboardScrollView, RevealWhen } from '../components/KeyboardScrollView';
 import { onBackInFront } from '../lib/inFront';
 import { WA_POLL_MS, maskedMobile, nextWaStep, shouldPoll } from '../lib/whatsappSignIn';
@@ -128,6 +129,17 @@ export function AccessScreen() {
   const [dob, setDob] = useState<BirthDateParts>(EMPTY_BIRTH_DATE);
   const [birth, setBirth] = useState<Date | null>(null);
   const [turnedAway, setTurnedAway] = useState(false);
+  // This device has seen an under-age answer (lib/ageLock.ts): the birth step shows the refusal, not a date field.
+  const [ageLocked, setAgeLocked] = useState(false);
+  // Whether a refusal happened while signed in (after the code), so Contact support must sign out first.
+  const refusedSignedIn = useRef(false);
+  useEffect(() => {
+    let live = true;
+    void ageLock.isLocked().then((l) => live && l && setAgeLocked(true));
+    return () => {
+      live = false;
+    };
+  }, []);
   // Which door the server let us through. Decided when the code is sent and
   // reused to verify it, because only 'signup' may create an account.
   const [door, setDoor] = useState<Door>('signin');
@@ -320,6 +332,8 @@ export function AccessScreen() {
       waSession.current = null;
       if ((await recordBirthDate(date).catch(() => null)) === 'blocked') {
         // Signed out on OK: signing out now would reset to the splash and hide the message.
+        refusedSignedIn.current = true;
+        setAgeLocked(true);
         setTurnedAway(true);
         return;
       }
@@ -375,7 +389,13 @@ export function AccessScreen() {
     if (busy) return;
     const date = parseBirthDate(dob.day, dob.month, dob.year);
     if (!date) return flash('Enter a real date of birth');
-    if (ageOn(date) < MIN_SIGNUP_AGE) {
+    // Once an under-age date is typed on this device, no later date is taken here (owner, 3 Dec 2026).
+    const step = birthStep(ageLocked || (await ageLock.isLocked()), ageOn(date), MIN_SIGNUP_AGE);
+    if (step === 'locked') return setAgeLocked(true);
+    if (step === 'under') {
+      await ageLock.lock();
+      setAgeLocked(true);
+      refusedSignedIn.current = false;
       setTurnedAway(true);
       return;
     }
@@ -434,6 +454,8 @@ export function AccessScreen() {
       if (door === 'signup' && birth) {
         if ((await recordBirthDate(birth).catch(() => null)) === 'blocked') {
           // Signed out on OK: signing out now would reset to the splash and hide the message.
+          refusedSignedIn.current = true;
+          setAgeLocked(true);
           setTurnedAway(true);
           return;
         }
@@ -570,16 +592,40 @@ export function AccessScreen() {
   );
 
   if (turnedAway) {
+    // A refused account stays signed in nowhere.
+    const signOutRefused = () => signOut({ everywhere: true }).catch(() => {});
     return (
       <TurnedAway
         onDone={async () => {
-          // A refused account stays signed in nowhere.
-          await signOut({ everywhere: true }).catch(() => {});
+          await signOutRefused();
           setTurnedAway(false);
           setStage('number');
           setPhone('');
           setDob(EMPTY_BIRTH_DATE);
         }}
+        onSupport={async () => {
+          setTurnedAway(false);
+          setStage('number');
+          setDob(EMPTY_BIRTH_DATE);
+          if (!refusedSignedIn.current) return go('support');
+          // Support first, then sign out: SessionWatch leaves a signed-out person on the Support page.
+          reset('support');
+          await signOutRefused();
+        }}
+      />
+    );
+  }
+  // A locked device never shows the date field again: only the refusal, a way back and support.
+  if (stage === 'birth' && ageLocked) {
+    return (
+      <AgeLocked
+        actionLabel="Back"
+        onAction={() => {
+          setDob(EMPTY_BIRTH_DATE);
+          if (waBirth) return cancelWa();
+          setStage('number');
+        }}
+        onSupport={() => go('support')}
       />
     );
   }

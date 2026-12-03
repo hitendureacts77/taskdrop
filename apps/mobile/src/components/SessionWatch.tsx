@@ -17,13 +17,17 @@ import { MODE_OWNER_KEY, modeBelongsToOtherPerson } from '../lib/modeOwner';
  */
 export function SessionWatch() {
   const { session, notice, clearNotice } = useAuth();
-  const { reset } = useNav();
+  const { reset, screen } = useNav();
   const { flash } = useActions();
   const { setMode } = useMode();
   const had = useRef(Boolean(session));
+  const screenRef = useRef(screen);
+  screenRef.current = screen;
 
   useEffect(() => {
-    if (had.current && !session) reset('splash');
+    // The public Support page works signed out: someone the age check refused is sent there and then
+    // signed out (AgeGate), and must stay to read how to reach the team.
+    if (had.current && !session && screenRef.current !== 'support') reset('splash');
     had.current = Boolean(session);
   }, [session, reset]);
 

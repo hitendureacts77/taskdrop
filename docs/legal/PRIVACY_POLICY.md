@@ -70,7 +70,7 @@ You can also turn off location, camera, photos and notifications at any time in 
 
 ## 6. Children
 
-TaskDrop is only for people aged 18 or over. If we learn that someone under 18 has an account, we close it and delete their information, except records we must keep because they involve other people’s payments.
+TaskDrop is only for people aged 18 or over. If we learn that someone under 18 has an account, we close it and delete their information, except records we must keep because they involve other people’s payments. So the same phone number or Google or Apple account cannot simply sign up again with a different birth date, we keep a scrambled code made from it (never the number, the email or the birth date itself), and the device remembers the refusal. If you think we got this wrong, contact support.
 
 ## 7. Security
 
