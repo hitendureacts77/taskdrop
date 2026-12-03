@@ -43,11 +43,16 @@ export function UsernameField({
   onChangeText,
   check,
   style,
+  autoFocus = true,
+  freeLabel = '✓ Available',
 }: {
   value: string;
   onChangeText: (v: string) => void;
   check: { ok: boolean; free: boolean | null };
   style?: StyleProp<ViewStyle>;
+  autoFocus?: boolean;
+  /** What shows when the name is free (setup says "Free"). */
+  freeLabel?: string;
 }) {
   const t = useTheme();
   return (
@@ -56,12 +61,12 @@ export function UsernameField({
       onChangeText={(v) => onChangeText(cleanUsername(v))}
       autoCapitalize="none"
       autoCorrect={false}
-      autoFocus
+      autoFocus={autoFocus}
       placeholder="yourname"
       left={<RNText style={tx('600', 16, t.colors.muted)}>@</RNText>}
       style={style}
       error={value && !check.ok ? '3–20 characters: a–z, 0–9 and _' : check.free === false ? 'That username is taken' : null}
-      hint={check.free ? '✓ Available' : undefined}
+      hint={check.free ? freeLabel : undefined}
     />
   );
 }

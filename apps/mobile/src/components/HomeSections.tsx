@@ -54,6 +54,7 @@ import { HomeImproveCard } from './HomeImproveCard';
 import { BookAgainCard, RegularsCard, RotatingExample, StreakLine, UpdatingDot, useRegularsHome } from './HomeExtras';
 import { useLastKnown } from '../lib/lastKnown';
 import { knownKey } from '../lib/lastKnownCore';
+import { HomeNewHereCard } from './HomeNewHereCard';
 import { HeroCard } from './Hero';
 import { Drop, Ripples } from './Ripples';
 import { cardSurface } from './ui';
@@ -463,6 +464,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
           main={
             <>
               {hero}
+              <HomeNewHereCard />
               {rows.length > 0 ? (
                 <PublishedTable
                   rows={rows}
@@ -515,6 +517,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
         {areaBar(false)}
         {/* Review fix I18/A17: the ask box comes first; Just posted is one slim row under it. */}
         {hero}
+        <HomeNewHereCard />
         <JustPosted tasks={posted} onOpen={postLike} onOpenList={() => setLiveOpen(true)} />
 
         {short && width >= 600 ? (
