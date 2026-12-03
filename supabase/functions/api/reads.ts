@@ -1368,6 +1368,18 @@ export const READ_OPS: Record<string, Op> = {
   accountDeletionCheck: rpcOp("account_deletion_check"),
   platformStats: rpcOp("platform_stats", (a) => ({ p_days: int(a, "days", 1, 3650, 30) })),
   platformHighlights: rpcOp("platform_highlights"),
+  /**
+   * The sign-in page's three real numbers (review I2, migration 322): open tasks, workers active now and the top pay
+   * posted today, for a launch area, 25 km around a rough point, or all of India. Each is null below 3. The point is
+   * rounded to 0.1 degree here too, so a precise one never reaches the database and the shared answer is reused.
+   */
+  liveCounts: rpcOp("live_counts", (a) => {
+    const lat = coordOrNull(a, "lat", 90);
+    const lng = coordOrNull(a, "lng", 180);
+    if ((lat === null) !== (lng === null)) throw bad(lat === null ? "lat" : "lng");
+    const round = (v: number | null) => (v === null ? null : Math.round(v * 10) / 10);
+    return { p_lat: round(lat), p_lng: round(lng) };
+  }),
   listCatalog: rpcOp("catalog_list", (a) => ({ p_kind: catalogKind(a) })),
   checkCatalogTerm: async (ctx, a) => {
     const kind = catalogKind(a);

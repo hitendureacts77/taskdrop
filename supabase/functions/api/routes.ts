@@ -52,7 +52,7 @@ export const API_GROUPS = {
     "promotionQuote", "promotedLive", "promotionResults", "recordPromoView",
     "setPromoAlerts",
   ],
-  platform: ["platformFees", "platformStats", "platformHighlights", "trendingCategories"],
+  platform: ["platformFees", "platformStats", "platformHighlights", "trendingCategories", "liveCounts"],
   messages: ["listThreads", "listMessages", "chatState", "sendMessage"],
   notifications: [
     "listNotifications", "getNotification", "countUnreadNotifications", "countUnreadFor", "notificationSides",

@@ -2557,7 +2557,7 @@ const guestPosts = () => [
 ];
 
 const SHARED_RPCS = new Set([
-  "trending_categories", "platform_highlights", "top_earners", "public_profile_stats", "ad_auction",
+  "trending_categories", "platform_highlights", "top_earners", "public_profile_stats", "ad_auction", "live_counts",
   // Smart search (migration 223): ids and scores of open posts only; the rows still come from guest_open_posts.
   "search_posts",
 ]);
@@ -2599,7 +2599,7 @@ const GUEST_ARGS: Record<string, Record<string, unknown>> = {
   workersNear: { ...HERE, radiusKm: 10 }, listActiveWorkers: {}, getProfile: { userId: HELPER1 },
   listReviewsAbout: { userId: HELPER1, role: "worker" }, signMedia: { paths: ["a/1.jpg"] },
   listTaskQuestions: { taskId: G1 }, listFeedbackBoard: { sort: "new" }, getFeedbackPost: { postId: G1 },
-  nearbyPulse: { ...HERE, radiusKm: 5 }, workerProofPhotos: { userId: HELPER1 },
+  nearbyPulse: { ...HERE, radiusKm: 5 }, workerProofPhotos: { userId: HELPER1 }, liveCounts: { ...HERE },
 };
 
 /** The names inside `export const NAME ... new Set([ ... ])` of the app's guest.ts. */

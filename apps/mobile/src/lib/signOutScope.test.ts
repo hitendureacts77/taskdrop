@@ -30,7 +30,8 @@ test('only "Sign out of all devices" and a turned-away account sign out everywhe
   const everywhere = sources
     .flatMap(({ file, text }) => [...text.matchAll(/\bsignOut\(\{ everywhere: true \}\)/g)].map(() => file))
     .sort();
-  assert.deepEqual(everywhere, ['components/AgeGate.tsx', 'screens/AccessScreen.tsx', 'screens/AccountScreen.tsx']);
+  // The guest's post sheet (review A2) turns away an under-age account the way the sign-in page does.
+  assert.deepEqual(everywhere, ['components/AgeGate.tsx', 'components/GuestPostSheet.tsx', 'screens/AccessScreen.tsx', 'screens/AccountScreen.tsx']);
   const account = sources.find((s) => s.file === 'screens/AccountScreen.tsx')!.text;
   // The server ends every session first; only then is this device's copy cleared.
   assert.match(account, /endMySessions\(true\)\s*\.then\(\(\) => signOut\(\{ everywhere: true \}\)/);

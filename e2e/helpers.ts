@@ -241,12 +241,13 @@ export async function closeStagingCard(page: Page): Promise<void> {
 }
 
 /**
- * A guest's way in since the sign-in-first front door (AccessScreen): the consent bar, then "Continue as guest".
+ * A guest's way in since the sign-in-first front door (AccessScreen): the consent bar, then "Look around first" on the
+ * picture (phone, review A5) or "Continue as guest" (desktop).
  * Leaves the page on the guest's Home.
  */
 export async function continueAsGuest(page: Page): Promise<void> {
   await answerConsent(page);
-  await page.getByRole("button", { name: "Continue as guest" }).click();
+  await page.getByRole("button", { name: /^(Look around first|Continue as guest)$/ }).first().click();
   // Owner, 27 Nov: "How TaskDrop works" opens by itself once on Home right after "Continue as guest" (walkthrough.spec.ts
   // protects that). Tests that only want the app behind it close it, like a person would.
   const walk = page.getByRole("heading", { name: "How TaskDrop works", exact: true }).first();

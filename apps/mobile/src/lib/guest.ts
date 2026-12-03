@@ -21,6 +21,7 @@ export const GUEST_OPS: ReadonlySet<string> = new Set([
   'countBidsByTask', 'getPosterStats', 'recommendedTasks', 'remoteTasks', 'tasksNear', 'urgentTasks',
   'workerServices', 'workersNear', 'listActiveWorkers', 'getProfile', 'listReviewsAbout', 'signMedia',
   'listTaskQuestions', 'listFeedbackBoard', 'getFeedbackPost', 'nearbyPulse', 'workerProofPhotos',
+  'liveCounts',
 ]);
 
 export const isGuestOp = (op: string) => GUEST_OPS.has(op);

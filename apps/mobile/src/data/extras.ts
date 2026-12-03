@@ -352,6 +352,14 @@ export type Highlights = {
 
 export const platformHighlights = () => actPublic<Highlights>('platformHighlights');
 
+/**
+ * The sign-in page's real numbers (review I2): for a launch area (named), 25 km around a rough point, or all of India
+ * (no point). Each number is null below 3; `at` is when the server counted. Null when they could not be read.
+ */
+export type LiveCounts = { area: string | null; openTasks: number | null; activeNow: number | null; topPayTodayMinor: number | null; at: string };
+export const liveCounts = (near: { lat: number; lng: number } | null) =>
+  quietly<LiveCounts | null>('liveCounts', near ? { lat: Math.round(near.lat * 10) / 10, lng: Math.round(near.lng * 10) / 10 } : {}, null);
+
 export type TrendingCategory = {
   category: string;
   open_count: number;

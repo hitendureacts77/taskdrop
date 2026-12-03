@@ -31,10 +31,12 @@ test('sign-out clean-up cannot stop the sign-out, and account deletion clears th
 });
 
 test('the code, birth date and password steps send once per tap', () => {
+  // The code and birth-date steps live in lib/useSignInFlow (shared by the sign-in page and the guest's post sheet).
+  const flow = read('lib/useSignInFlow.ts');
   const s = read('screens/AccessScreen.tsx');
-  const verify = s.slice(s.indexOf('const verify = async'));
+  const verify = flow.slice(flow.indexOf('const verify = async'));
   assert.match(verify.slice(0, 300), /if \(verifyInFlight\.current \|\| accepted\.current\) return;/);
-  const birth = s.slice(s.indexOf('const confirmBirth = async'));
+  const birth = flow.slice(flow.indexOf('const confirmBirth = async'));
   assert.match(birth.slice(0, 200), /if \(busy\) return;/);
   const pw = s.slice(s.indexOf('const passwordSignIn = async'));
   assert.match(pw.slice(0, 120), /if \(pwInFlight\.current\) return;/);

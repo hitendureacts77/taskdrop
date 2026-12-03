@@ -22,6 +22,7 @@ declare
     'get_app_controls',      -- the admin's switches for the app; readable signed out by design
     'ad_auction',            -- which promoted tasks to show: public listings only
     'platform_highlights',   -- counts: people active now, open tasks
+    'live_counts',           -- sign-in page counts (review I2): open tasks, active now, top pay; null below 3
     'public_profile_stats',  -- a person's public profile numbers (jobs done, rating)
     'top_earners',           -- the public leaderboard
     'trending_categories'    -- category counts and average budgets

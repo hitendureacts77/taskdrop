@@ -32,6 +32,7 @@ const ARGS: Record<string, Record<string, unknown>> = {
   platformHighlights: {},
   promotionTiers: {},
   adAuctionRanks: {},
+  liveCounts: { lat: 17.4, lng: 78.4 },
 };
 
 /**
