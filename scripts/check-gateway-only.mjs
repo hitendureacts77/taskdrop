@@ -96,9 +96,9 @@ export const MIGRATIONS_DIR = join(REPO, 'supabase/migrations');
 // ------------------------------------------------------------------------------------------------------------
 
 /** The migration that switches the lockdown on for staging and production alike. */
-export const LOCKDOWN_MIGRATION = '20261204050400_312_gateway_lockdown.sql';
+export const LOCKDOWN_MIGRATION = '20261204060300_312_gateway_lockdown.sql';
 /** The migration that hides payout_upi (H13). */
-export const PAYOUT_UPI_MIGRATION = '20261204050410_312b_payout_upi_hidden.sql';
+export const PAYOUT_UPI_MIGRATION = '20261204060310_312b_payout_upi_hidden.sql';
 
 /** The text of `name(` ... `)` starting at `open` (the index of the opening parenthesis), strings skipped roughly. */
 function callArgs(text, open) {

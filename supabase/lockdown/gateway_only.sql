@@ -1,6 +1,6 @@
 -- Gateway-only lockdown: the database stops answering anyone but our own server.
 --
--- Since 3 Dec 2026 migration 312 (supabase/migrations/20261204050400_312_gateway_lockdown.sql) carries
+-- Since 3 Dec 2026 migration 312 (supabase/migrations/20261204060300_312_gateway_lockdown.sql) carries
 -- the same statements, so staging and production both get it from the migrations. This file stays,
 -- unchanged in effect, because production's first-day run (scripts/production-first-day.mjs) and its
 -- CI rehearsal still run it; every statement is idempotent, so running it after 312 changes nothing.
