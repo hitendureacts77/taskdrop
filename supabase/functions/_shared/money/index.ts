@@ -190,6 +190,49 @@ export async function runCapture(db: Rpc, provider: MoneyProvider, fundId: strin
   return { fund: fundId, done: "held", result: String(r.data ?? ""), holdId: c.holdId, note: result.note ?? null };
 }
 
+// ----------------------------------------------------------------- what a payment check says --
+
+/** A hold or round as read again after the database answered 'already'. */
+export type AfterRead = { status?: string | null; note?: string | null; failed_from?: string | null } | null | undefined;
+
+const mismatched = (a: AfterRead) => String(a?.note ?? "").startsWith("amount_mismatch");
+
+/**
+ * The status the app is told after `sync` ran plan_b_mark_paid. 'already' only means someone else (usually the
+ * webhook) got there first, and the hold may then be held, being sent back (the hire had ended) or kept for staff
+ * (wrong amount). So 'already' is answered with the hold's own state read afterwards, never with 'held' blindly:
+ * telling a poster "paid and held" for money that is going back is the wrong money message. Without a fresh read
+ * the answer is 'awaiting_payment', so the app keeps checking instead of claiming the payment worked.
+ */
+export function holdSyncStatus(res: unknown, after: AfterRead): string {
+  if (res !== "already") return String(res);
+  if (!after?.status) return "awaiting_payment";
+  if (after.status === "awaiting_payment" && mismatched(after)) return "amount_mismatch";
+  if (after.status === "failed") return after.failed_from ?? "failed";
+  return after.status;
+}
+
+/**
+ * The status the app is told after `fund-sync` ran plan_b_fund_authorized. 'already' means the round already has a
+ * payment, which is not the same as "the invites went out": a payment with the wrong amount, or one that came after
+ * the round ended, also sets it. So 'already' is answered with the round's own state read afterwards.
+ */
+export function fundSyncStatus(res: unknown, after: AfterRead): string {
+  if (res !== "already") return String(res);
+  if (!after?.status) return "awaiting_payment";
+  if (after.status === "awaiting_payment" && mismatched(after)) return "amount_mismatch";
+  return after.status;
+}
+
+/**
+ * Plan B has no wallet (DESIGN.md section 1): a top-up paid now is collected by Razorpay and never credited
+ * (credit_topup does nothing under plan_b), so no top-up link may be opened. `flow` is the `money_flow`
+ * setting's value. Returns the refusal to show, or null when top-ups are still the wallet flow's.
+ */
+export function topupRefusal(flow: unknown): string | null {
+  return flow === "plan_b" ? "Top-ups are closed. Pay for each task when you hire. Nothing was charged." : null;
+}
+
 // ------------------------------------------------------------------------------- Get paid --
 
 const PAN = /^[A-Z]{3}P[A-Z][0-9]{4}[A-Z]$/; // the 4th letter is P for a person

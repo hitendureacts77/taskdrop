@@ -7,7 +7,9 @@ import { safeReturnUrl } from "../_shared/returnUrl.ts";
 import { STANDING_REFUSAL, mustRefuse, standingOf } from "../_shared/standing.ts";
 import { guarded, captureSecurityEvent, captureServerError, logServer } from "../_shared/monitoring.ts";
 import { PLATFORM_HEADER, VERSION_HEADER } from "../_shared/controls.ts";
-import { type Environment, makeProvider, type MoneyProvider, readPayee, runCapture, runMoves, UnknownOutcome } from "../_shared/money/index.ts";
+import {
+  type Environment, fundSyncStatus, holdSyncStatus, makeProvider, type MoneyProvider, readPayee, runCapture, runMoves, UnknownOutcome,
+} from "../_shared/money/index.ts";
 
 /**
  * Plan B money for signed-in people (task 2.21, migration 195). Pay per task: Razorpay Route holds each
@@ -310,7 +312,11 @@ Deno.serve(guarded("money", async (req: Request) => {
       await logServer("error", "money", "invite payment differs from the round, kept for staff", { task_id: taskId });
       await captureSecurityEvent("amount_mismatch", "money");
     }
-    return json({ ok: true, status: res === "authorized" || res === "already" ? "authorized" : String(res) });
+    // 'already' is not "the invites went out": read the round again (a wrong amount also sets its payment).
+    const after = res === "already"
+      ? (await admin.from("task_funds").select("status, note").eq("id", fund.id).maybeSingle()).data
+      : null;
+    return json({ ok: true, status: fundSyncStatus(res, after) });
   }
 
   // Both the sync and the settle actions read the task's newest hold with the service role.
@@ -358,7 +364,12 @@ Deno.serve(guarded("money", async (req: Request) => {
       // Paid for a hire that had ended: send it straight back.
       await runMoves(admin, provider, hold.id).catch((e) => captureServerError(e, { fn: "money", step: "late_refund" }));
     }
-    return json({ ok: true, status: res === "held" || res === "already" ? "held" : String(res) });
+    // 'already' is not "held": the webhook may have got there first and found the hire ended (sent back) or
+    // the amount wrong (kept for staff). Read the hold again and say what it is.
+    const after = res === "already"
+      ? (await admin.from("task_holds").select("status, note, failed_from").eq("id", hold.id).maybeSingle()).data
+      : null;
+    return json({ ok: true, status: holdSyncStatus(res, after) });
   }
 
   // ---- settle ------------------------------------------------------------------------------
