@@ -272,13 +272,15 @@ begin
     'date', '2026-10-12', 'people_total', 40, 'new_people', 3, 'jobs_posted', 7, 'jobs_finished', 5,
     'earned_rupees', 1234.5, 'withdrawals_waiting', 2, 'withdrawals_waiting_rupees', 800,
     'open_disputes', 1, 'open_help_requests', 4));
-  if v_alert ->> 'kind' <> 'digest' or v_alert ->> 'title' <> 'Daily digest, 2026-10-12' then
+  if v_alert ->> 'kind' <> 'digest' or v_alert ->> 'title' <> 'Morning brief, 2026-10-12' then
     raise exception 'FAIL: digest kind or title changed: %', v_alert;
   end if;
-  if v_alert ->> 'body' <> E'3 new people (40 in all)\n7 jobs posted, 5 finished\nTaskDrop earned ₹1,234.5\n2 withdrawals waiting (₹800)\n1 open disputes, 4 open help requests' then
+  if v_alert ->> 'body' <> E'3 new people (40 in all)\n7 jobs posted, 5 finished\nTaskDrop earned ₹1,234.5\n2 withdrawals waiting (₹800)\n1 open disputes, 4 open help requests
+Needs a look:
+• 1 open dispute' then
     raise exception 'FAIL: digest words changed: %', v_alert ->> 'body';
   end if;
-  if private.digest_alert('{}'::jsonb) ->> 'title' <> 'Daily digest, today' then
+  if private.digest_alert('{}'::jsonb) ->> 'title' <> 'Morning brief, today' then
     raise exception 'FAIL: a digest with no date does not say today';
   end if;
   if private.inr(1234567.891) <> '₹12,34,567.89' or private.inr(0) <> '₹0' or private.inr(999) <> '₹999'
