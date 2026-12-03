@@ -41,7 +41,7 @@ What this does **not** change: database grants and row rules. The old app still 
 | earn_goal | private | Why the person earns: business sales, gig-style earning or other (migration 179). Asked in worker onboarding; only their own setup screens read it. |
 | sessions_revoked_at | private | When the person last signed out of all devices (H45). Used by the server only. |
 | sessions_keep_session | private | Which session survived that sign-out (H45). Used by the server only. |
-| payout_upi | private | Old UPI column, empty since migration 073 and replaced by payout destinations (H13). In no answer. |
+| payout_upi | private | Old UPI column, empty since migration 073 and replaced by payout destinations (H13). In no answer. Since migration 312b signed-in people hold no SELECT right on it at all (their profiles read right is a list of the other columns; a new column needs its own `grant select (col)`, see supabase/tests/gateway_lockdown.test.sql). |
 
 A person's **own** profile read adds only `referral_code`, `weekly_goal_minor` and `earn_goal`. The sign-out fields and `payout_upi` are in no `api` answer at all.
 
