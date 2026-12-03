@@ -13,6 +13,7 @@ import { ModeSwitch } from './ModeSwitch';
 import { GuestSignInPill } from './GuestBits';
 import { Drop } from './Ripples';
 import { SideNavAppCard } from './AppQr';
+import { InstallCard } from './InstallCard';
 import { tx } from './primitives';
 
 /**
@@ -210,6 +211,8 @@ export function SideNav({ rail = false }: { rail?: boolean }) {
         <View style={{ flex: 1, minHeight: 12 }} />
         <View style={{ borderTopWidth: 1, borderTopColor: t.colors.line, paddingTop: 12, gap: 4 }}>{lower.map(item)}</View>
         {/* A QR to the Android app (web only; nothing on phones or Apple devices). */}
+        {/* D15: Install TaskDrop, only when the browser offers it (never on Android phones or in the apps). */}
+        {rail ? null : <InstallCard side style={{ marginTop: 12 }} />}
         {rail ? null : <SideNavAppCard />}
       </ScrollView>
     </View>

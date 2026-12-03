@@ -47,6 +47,16 @@ test('cache rules: hashed files long, the page never', () => {
   }
 });
 
+test('D15: the service worker and the offline page are never cached, on both sites', () => {
+  for (const t of ['staging', 'production']) {
+    const text = renderHeadersFile(vercel, t);
+    assert.ok(text.includes('\n/sw.js\n  Cache-Control: no-cache\n  Service-Worker-Allowed: /\n'), t);
+    for (const p of ['/offline.html', '/offline']) assert.ok(text.includes(`\n${p}\n  Cache-Control: no-cache\n`), `${t} ${p}`);
+  }
+  const rule = vercel.headers.find((r) => r.source === '/sw.js');
+  assert.deepEqual(rule.headers.find((h) => h.key === 'Cache-Control'), { key: 'Cache-Control', value: 'no-cache' });
+});
+
 test('the file stays inside the Cloudflare limits', () => {
   for (const t of ['staging', 'production']) {
     const text = renderHeadersFile(vercel, t);
@@ -60,6 +70,8 @@ test('source patterns: splat, and the narrowed hashed-file regex is flagged', ()
   assert.deepEqual(vercelSourceToPattern('/_expo/static/(.*)'), { pattern: '/_expo/static/*', narrowed: false });
   assert.equal(vercelSourceToPattern('/assets/(.*\\.[0-9a-f]{32}\\.[A-Za-z0-9]+)').narrowed, true);
   assert.throws(() => vercelSourceToPattern('/plain'));
+  // D15: one file named in full keeps its path.
+  assert.deepEqual(vercelSourceToPattern('/sw.js'), { pattern: '/sw.js', narrowed: false });
 });
 
 test('routes: the catch-all rewrite is the SPA fallback; regions is reported; the app screens are rewritten', () => {

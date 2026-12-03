@@ -5,7 +5,7 @@
   "lang": "en-IN",
   "start_url": "/",
   "scope": "/",
-  "display": "browser",
+  "display": "standalone",
   "background_color": "#0F1012",
   "theme_color": "#0E8F72",
   "icons": [

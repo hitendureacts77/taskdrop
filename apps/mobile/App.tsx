@@ -19,6 +19,8 @@ import { AppProviders, Background, ScreenBoundary, ThemedStatusBar } from './src
 import { usesWorkerColours } from './src/lib/roleColours';
 import { useDesktopScale } from './src/lib/desktopScale';
 import './src/lib/webScrollbar';
+// Full app review D15: the offline page's service worker, and the browser's install offer, start before any screen.
+import './src/lib/serviceWorker';
 
 /**
  * The web app (the phone apps start in app/_layout.tsx instead, where the

@@ -38,6 +38,8 @@ const asMap = (rules) => Object.fromEntries(rules.flatMap((r) => r.headers.map((
  * `/assets/(.*\.[0-9a-f]{32}\.ext)`) becomes the whole folder and is flagged `narrowed`: `_headers` has no regex.
  */
 export function vercelSourceToPattern(source) {
+  // One file named in full (/sw.js, full app review D15) keeps its path on both hosts.
+  if (/^\/[A-Za-z0-9_\-./]*\.[A-Za-z0-9]+$/.test(source)) return { pattern: source, narrowed: false };
   const m = /^(.*)\/\((.+)\)$/.exec(source);
   if (!m) throw new Error(`Cannot translate the header source "${source}" to a _headers pattern.`);
   return { pattern: `${m[1]}/*`, narrowed: m[2] !== '.*' };
@@ -125,6 +127,8 @@ export function renderHeadersFile(config, target, preload = []) {
   const appScreen = { ...page, ...(target === 'production' ? { 'X-Robots-Tag': 'noindex' } : {}) };
   for (const p of APP_ROUTES) block(p, appScreen);
   block('/404.html', { 'Cache-Control': NO_CACHE });
+  // The offline page (D15): Cloudflare answers /offline.html from /offline, so that address is never cached either.
+  block('/offline', { 'Cache-Control': NO_CACHE });
   for (const p of perPath) block(p.pattern, p.headers);
   if (blocks.length > MAX_RULES) throw new Error(`_headers has ${blocks.length} rules; Cloudflare allows ${MAX_RULES}.`);
   const text = blocks.join('\n\n') + '\n';

@@ -15,6 +15,9 @@
  * (they are all answered with index.html). Staging stays hidden: web-env-guard.mjs blocks it and none of the
  * production search things are added. Canonical links and the sitemap need EXPO_PUBLIC_APP_URL: they never guess.
  *
+ * It also writes sw.js, the service worker (full app review D15, scripts/service-worker.mjs), named after this build so
+ * every deploy replaces it; the offline page it shows (offline.html) comes from apps/mobile/public/.
+ *
  * On Cloudflare (wrangler.*.jsonc, not_found_handling "404-page") an address with no file gets 404.html with
  * status 404, and the app shows its own "Page not found" screen (src/components/NotFound.tsx). The list of real
  * addresses must match KNOWN_PATHS in src/navigation/webAddress.ts (web-route-pages.test.mjs checks it).
@@ -25,6 +28,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'no
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_ORIGIN, isProductionBuild, namedOrigin } from './web-env-guard.mjs';
+import { OFFLINE_PAGE, buildVersion, serviceWorkerSource } from './service-worker.mjs';
 
 /** Every address with a page of its own. `file` is under dist/. Titles match titleForScreen in webAddress.ts. */
 export const ROUTE_PAGES = [
@@ -297,6 +301,14 @@ export function withPreloads(indexHtml, list) {
   return tags ? indexHtml.replace(/<\/head>/i, () => `${tags}</head>`) : indexHtml;
 }
 
+/** The service worker's version for this build: its page, its fingerprinted files and the offline page. */
+export function swVersion(dist, indexHtml) {
+  const offlineFile = join(dist, OFFLINE_PAGE.slice(1));
+  if (!existsSync(offlineFile)) throw new Error(`${offlineFile} not found; it is copied from apps/mobile/public by expo export`);
+  const files = filesUnder(join(dist, '_expo', 'static')).map((p) => relative(dist, p).split(sep).join('/'));
+  return buildVersion({ indexHtml, files, offlineHtml: readFileSync(offlineFile, 'utf8') });
+}
+
 /**
  * Writes every page into `dist` from its index.html, and production's robots.txt and sitemap.xml. Returns the
  * files written.
@@ -314,6 +326,7 @@ export function run(dist, { production = isProductionBuild(), origin = namedOrig
   };
   for (const p of ROUTE_PAGES) write(p.file, pageHtml(base, p, { site }));
   write(NOT_FOUND_PAGE.file, pageHtml(base, NOT_FOUND_PAGE, { noindex: true, site }));
+  write('sw.js', serviceWorkerSource(swVersion(dist, index)));
   if (production) write('robots.txt', productionRobots(site.canonical));
   if (site.canonical) write('sitemap.xml', sitemapXml(site.canonical));
   else rmSync(join(dist, 'sitemap.xml'), { force: true });

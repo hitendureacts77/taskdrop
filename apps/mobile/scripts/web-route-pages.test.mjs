@@ -11,6 +11,9 @@ import { APP_ROUTE_PATTERNS, isKnownPath, KNOWN_PATHS, NOT_FOUND_TITLE, SITE_TIT
 
 const INDEX = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8" /><title>TaskDrop</title><meta name="description" content="Ask for anything."><meta name="robots" content="noindex, nofollow"></head><body><div id="root"></div><script src="/_expo/static/js/web/entry-abc.js" defer></script></body></html>';
 
+/** public/offline.html, as expo export copies it into dist. */
+const OFFLINE = '<!DOCTYPE html><title>You are offline</title>';
+
 test('the app screen addresses served on Cloudflare match the app, and the app answers each one', () => {
   assert.deepEqual([...APP_ROUTES].sort(), [...APP_ROUTE_PATTERNS].sort());
   for (const p of APP_ROUTES) assert.equal(isKnownPath(p.replace('*', '0b7c1f3e-2d4a-4c8b-9e6f-1a2b3c4d5e6f')), true, p);
@@ -67,8 +70,9 @@ test('run writes every page next to index.html', () => {
   const dir = mkdtempSync(join(tmpdir(), 'route-pages-'));
   try {
     writeFileSync(join(dir, 'index.html'), INDEX);
+    writeFileSync(join(dir, 'offline.html'), OFFLINE);
     const files = run(dir, { production: false, origin: null });
-    assert.deepEqual(files.sort(), ['404.html', 'copyright.html', 'get.html', 'index.html', 'privacy.html', 'support.html', 'terms.html']);
+    assert.deepEqual(files.sort(), ['404.html', 'copyright.html', 'get.html', 'index.html', 'privacy.html', 'support.html', 'sw.js', 'terms.html']);
     assert.match(readFileSync(join(dir, 'index.html'), 'utf8'), new RegExp(`<title>${SITE_TITLE}</title>`));
     assert.match(readFileSync(join(dir, 'privacy.html'), 'utf8'), /<title>Privacy Policy · TaskDrop<\/title>/);
     // Running twice (the build re-run) changes nothing.
@@ -89,6 +93,7 @@ test('J1: every page paints the logo and tagline inside #root before the script 
   const dir = mkdtempSync(join(tmpdir(), 'route-pages-'));
   try {
     writeFileSync(join(dir, 'index.html'), INDEX);
+    writeFileSync(join(dir, 'offline.html'), OFFLINE);
     run(dir);
     run(dir);
     for (const f of ['index.html', 'terms.html', '404.html']) {
@@ -104,6 +109,7 @@ const SITE = 'https://example.test';
 /** A built dist folder after both scripts, as `web:export` runs them. */
 function build(production, origin) {
   const dir = mkdtempSync(join(tmpdir(), 'route-pages-'));
+  writeFileSync(join(dir, 'offline.html'), OFFLINE);
   writeFileSync(join(dir, 'index.html'), INDEX.replace(/<meta name="robots"[^>]*>/, '').replace('<body>', '<body><noscript> You need to enable JavaScript to run this app. </noscript>'));
   guard(dir, production ? 'production' : 'staging', undefined, origin ?? 'https://taskdrop.in', '');
   const options = { production, origin };
@@ -215,5 +221,26 @@ test('review D16: the page preloads its script and the two main font weights, on
     assert.equal(withPreloads(html, list), html);
   } finally {
     rmSync(dist, { recursive: true, force: true });
+  }
+});
+
+test('D15: run writes a service worker named after the build; a new build gets a new one, the same build the same', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'route-pages-'));
+  try {
+    writeFileSync(join(dir, 'index.html'), INDEX);
+    writeFileSync(join(dir, 'offline.html'), OFFLINE);
+    run(dir, { production: false, origin: null });
+    const first = readFileSync(join(dir, 'sw.js'), 'utf8');
+    assert.match(first, /const VERSION = "[0-9a-f]{16}";/);
+    writeFileSync(join(dir, 'index.html'), INDEX);
+    run(dir, { production: false, origin: null });
+    assert.equal(readFileSync(join(dir, 'sw.js'), 'utf8'), first, 'the same build, the same worker');
+    writeFileSync(join(dir, 'index.html'), INDEX.replace('entry-abc.js', 'entry-def.js'));
+    run(dir, { production: false, origin: null });
+    assert.notEqual(readFileSync(join(dir, 'sw.js'), 'utf8'), first, 'a new deploy replaces the worker');
+    rmSync(join(dir, 'offline.html'));
+    assert.throws(() => run(dir, { production: false, origin: null }), /offline.html not found/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
