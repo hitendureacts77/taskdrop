@@ -4,7 +4,8 @@ import { secret } from "../_shared/secrets.ts";
 import { guardKey, readEnvironment } from "../_shared/keyGuard.ts";
 import { TOO_FAST, withinRate } from "../_shared/rateLimit.ts";
 import { safeReturnUrl } from "../_shared/returnUrl.ts";
-import { STANDING_REFUSAL, mustRefuse, standingOf } from "../_shared/standing.ts";
+import { checkCaller } from "../_shared/caller.ts";
+import { PROVIDER_SLOW, PROVIDER_SLOW_CODE, refuse, refuseDb } from "../_shared/refusal.ts";
 import { guarded, captureSecurityEvent, captureServerError, logServer } from "../_shared/monitoring.ts";
 import { PLATFORM_HEADER, VERSION_HEADER } from "../_shared/controls.ts";
 import {
@@ -30,6 +31,11 @@ import {
  * (admin) is enforced in the database: checkout is refused and releases are not claimed while it is on.
  *
  * Secrets: RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET (shared with the razorpay function). None for simulated.
+ *
+ * Speed (full app review F3, F12): the caller check (auth, standing, speed limit), the body, the money switches
+ * and the environment are read at the same time, once; a call to the payment company that a person waits on
+ * gives up after 7 s (_shared/money/util.ts) and answers PROVIDER_SLOW with retryable: true.
+ * Refusals (F15): { ok: false, error: "<plain words>", code: "<WORD>", retryable? } from _shared/refusal.ts.
  */
 
 const CORS = {
@@ -56,8 +62,8 @@ type Body = {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** A database refusal is already plain words for people (the functions raise them that way). */
-const plain = (m: string | undefined) => (m ?? "Something went wrong").replace(/^.*?ERROR:\s*/, "").slice(0, 200);
+/** The answer for a payment company that did not answer in time: nothing was charged, the same tap may be sent again. */
+const slow = () => json(refuse(PROVIDER_SLOW, PROVIDER_SLOW_CODE, { retryable: true }), 503);
 
 async function providerFor(admin: SupabaseClient, name: string, environment: Environment): Promise<MoneyProvider | Response> {
   if (name === "razorpay_route") {
@@ -65,67 +71,52 @@ async function providerFor(admin: SupabaseClient, name: string, environment: Env
     const keySecret = await secret("RAZORPAY_KEY_SECRET");
     if (!keyId || !keySecret) {
       await logServer("error", "money", "Razorpay keys are not configured");
-      return json({ error: "Payments are not set up yet. Nothing was charged.", configured: false }, 503);
+      return json(refuse("Payments are not set up yet. Nothing was charged.", "NOT_CONFIGURED", { extra: { configured: false } }), 503);
     }
     // A live key on staging (or a test key in production) stops everything before Razorpay is called.
     // The environment this request already read: the admin switches are read once (F3).
     const wrongKey = await guardKey(admin, "money", keyId, environment);
-    if (wrongKey) return json(wrongKey.body, wrongKey.status);
+    if (wrongKey) return json(refuse(wrongKey.body.error, wrongKey.body.code), wrongKey.status);
     return makeProvider(name, { environment, razorpay: { keyId, keySecret, webhookSecret: "" } });
   }
   try {
     return makeProvider(name, { environment, supabaseUrl: Deno.env.get("SUPABASE_URL") });
   } catch (e) {
     await logServer("error", "money", "provider refused to start", { provider: name, error: e instanceof Error ? e.message : String(e) });
-    return json({ error: "Payments are not available right now. Nothing was charged." }, 503);
+    return json(refuse("Payments are not available right now. Nothing was charged.", "UNAVAILABLE", { retryable: true }), 503);
   }
 }
 
 Deno.serve(guarded("money", async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
-  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  if (req.method !== "POST") return json(refuse("POST only", "BAD_REQUEST"), 405);
 
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false },
   });
 
-  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-  const { data: userData, error: userErr } = await admin.auth.getUser(jwt);
-  if (userErr || !userData?.user) return json({ error: "Sign in first" }, 401);
-  const user = userData.user;
-  const userId = user.id;
-
-  const standing = await standingOf(admin, userId);
-  if (mustRefuse(standing)) {
-    await logServer("warn", "money", "refused: " + standing + " account", { user_id: userId });
-    return json({ error: STANDING_REFUSAL, code: "UNAUTHENTICATED" }, 401);
-  }
-
-  if (!(await withinRate(admin, userId, "payments", 30, (m) => void logServer("warn", "money", "rate limiter unavailable", { error: m })))) {
-    return json({ error: TOO_FAST, code: "RATE_LIMITED" }, 429);
-  }
-
-  let body: Body;
-  try {
-    body = await req.json();
-  } catch {
-    return json({ error: "Expected a JSON body" }, 400);
-  }
-
-  // Both reads at once: neither depends on the other, and readEnvironment never throws (F3).
-  const [{ data: cfgData, error: cfgErr }, environment] = await Promise.all([
+  // F3: everything this request needs before its own work, at once. The switches are read once here and the
+  // environment is handed to guardKey, so get_app_controls is asked one time per request. A refused caller's
+  // switch reads are simply dropped. readEnvironment never throws; the body read is caught here.
+  const [caller, body, cfgRead, environment] = await Promise.all([
+    checkCaller(admin, req, "money", { bucket: "payments", perMinute: 30 }),
+    req.json().then((b) => (b && typeof b === "object" && !Array.isArray(b) ? (b as Body) : null)).catch(() => null),
     admin.rpc("plan_b_config"),
     readEnvironment(admin, "money"),
   ]);
-  if (cfgErr) return json({ error: "Payments are not available right now." }, 503);
-  const cfg = cfgData as { flow: string; provider: string; paused: boolean };
+  if ("refusal" in caller) return json(caller.refusal, caller.status);
+  const user = caller.user;
+  const userId = user.id;
+  if (!body) return json(refuse("Expected a JSON body", "BAD_JSON"), 400);
+  if (cfgRead.error) return json(refuse("Payments are not available right now.", "UNAVAILABLE", { retryable: true }), 503);
+  const cfg = cfgRead.data as { flow: string; provider: string; paused: boolean };
 
   // ---- Get paid ----------------------------------------------------------------------------
   if (body.action === "payout-setup") {
     // Typing bank details again and again is not a normal flow: 5 a minute is plenty.
-    if (!(await withinRate(admin, userId, "payee", 5))) return json({ error: TOO_FAST, code: "RATE_LIMITED" }, 429);
+    if (!(await withinRate(admin, userId, "payee", 5))) return json(refuse(TOO_FAST, "RATE_LIMITED", { retryable: true }), 429);
     const input = readPayee(userId, body as Record<string, unknown>);
-    if ("error" in input) return json({ error: input.error, code: "INVALID" }, 400);
+    if ("error" in input) return json(refuse(input.error, "INVALID"), 400);
     input.email = user.email ?? null;
     input.phone = user.phone ? `+${user.phone.replace(/^\+/, "")}` : null;
 
@@ -138,8 +129,12 @@ Deno.serve(guarded("money", async (req: Request) => {
       // Only the provider's refusal text goes back; never the details that were typed.
       const unknown = e instanceof UnknownOutcome;
       await logServer(unknown ? "error" : "warn", "money", "payee setup failed", { user_id: userId, provider: provider.name, unknown });
-      if (unknown) await captureServerError(e, { fn: "money", step: "payout-setup" });
-      return json({ error: unknown ? "The payment company did not answer. Please try again." : `The payment company said: ${e instanceof Error ? e.message : "no"}` }, unknown ? 502 : 400);
+      if (unknown) {
+        await captureServerError(e, { fn: "money", step: "payout-setup" });
+        // Same details again give the same Idempotency-Key, so a retry re-uses an account Razorpay may have made.
+        return json(refuse("The payment company is slow to answer. Nothing was saved. Please try again.", PROVIDER_SLOW_CODE, { retryable: true }), 503);
+      }
+      return json(refuse(`The payment company said: ${e instanceof Error ? e.message : "no"}`, "PROVIDER_REFUSED"), 400);
     }
     const { error } = await admin.rpc("plan_b_save_payee", {
       p_user: userId, p_provider: provider.name, p_account_id: result.accountId,
@@ -147,7 +142,7 @@ Deno.serve(guarded("money", async (req: Request) => {
     });
     if (error) {
       await captureServerError(error, { fn: "money", step: "save_payee" });
-      return json({ error: "Saved at the payment company, but not here yet. Please try again." }, 500);
+      return json(refuse("Saved at the payment company, but not here yet. Please try again.", "SAVE_FAILED", { retryable: true }), 500);
     }
     await logServer("info", "money", "payee account saved", { user_id: userId, provider: provider.name, status: result.status });
     return json({ ok: true, status: result.status, hint: result.hint });
@@ -172,14 +167,14 @@ Deno.serve(guarded("money", async (req: Request) => {
   }
 
   // Everything below is about one task.
-  if (!body.taskId || !UUID.test(body.taskId)) return json({ error: "Which task is this for?" }, 400);
+  if (!body.taskId || !UUID.test(body.taskId)) return json(refuse("Which task is this for?", "BAD_REQUEST"), 400);
   const taskId = body.taskId;
 
   // ---- checkout ----------------------------------------------------------------------------
   if (body.action === "checkout") {
-    if (cfg.flow !== "plan_b") return json({ error: "This task is paid from the wallet.", code: "WALLET_FLOW" }, 409);
+    if (cfg.flow !== "plan_b") return json(refuse("This task is paid from the wallet.", "WALLET_FLOW"), 409);
     const { data: terms, error: termsErr } = await admin.rpc("plan_b_checkout_terms", { p_task_id: taskId, p_user: userId });
-    if (termsErr) return json({ error: plain(termsErr.message) }, 409);
+    if (termsErr) return json(refuseDb(termsErr), 409);
     const t = terms as Record<string, unknown>;
     if (t.status === "held") return json({ ok: true, status: "held" });
 
@@ -204,13 +199,16 @@ Deno.serve(guarded("money", async (req: Request) => {
         });
         if (keepErr) throw new Error(keepErr.message);
         const k = kept as { order_id?: string; checkout_url?: string; status?: string };
-        if (k.status !== "awaiting_payment" || !k.order_id) return json({ error: "This hire is no longer waiting for payment." }, 409);
+        if (k.status !== "awaiting_payment" || !k.order_id) return json(refuse("This hire is no longer waiting for payment.", "NOT_AWAITING_PAYMENT"), 409);
         orderId = k.order_id;
         ref = k.checkout_url ?? made.ref;
       } catch (e) {
         await logServer("error", "money", "could not start the payment", { task_id: taskId, provider: provider.name, error: e instanceof Error ? e.message : String(e) });
+        // F12: a slow Razorpay is answered within the app's wait. The order is kept per hold (plan_b_set_order),
+        // so a second tap re-uses whichever order was made; an order made after we gave up is simply never paid.
+        if (e instanceof UnknownOutcome) return slow();
         await captureServerError(e, { fn: "money", step: "checkout" });
-        return json({ error: "The payment company did not open the payment. Nothing was charged. Please try again." }, 502);
+        return json(refuse("The payment company did not open the payment. Nothing was charged. Please try again.", "PROVIDER_ERROR", { retryable: true }), 502);
       }
     }
     const page = provider.checkoutPage(ref!, { ...ctx, orderId: orderId! });
@@ -223,9 +221,9 @@ Deno.serve(guarded("money", async (req: Request) => {
 
   // ---- invite rounds (292) ------------------------------------------------------------------
   if (body.action === "fund-checkout") {
-    if (cfg.flow !== "plan_b") return json({ error: "This task is paid from the wallet.", code: "WALLET_FLOW" }, 409);
+    if (cfg.flow !== "plan_b") return json(refuse("This task is paid from the wallet.", "WALLET_FLOW"), 409);
     const { data: terms, error: termsErr } = await admin.rpc("plan_b_fund_terms", { p_task_id: taskId, p_user: userId });
-    if (termsErr) return json({ error: plain(termsErr.message) }, 409);
+    if (termsErr) return json(refuseDb(termsErr), 409);
     const t = terms as Record<string, unknown>;
     if (t.status !== "awaiting_payment") return json({ ok: true, status: t.status });
 
@@ -246,13 +244,14 @@ Deno.serve(guarded("money", async (req: Request) => {
         });
         if (keepErr) throw new Error(keepErr.message);
         const k = kept as { order_id?: string; checkout_url?: string; status?: string };
-        if (k.status !== "awaiting_payment" || !k.order_id) return json({ error: "These invites are no longer waiting for payment." }, 409);
+        if (k.status !== "awaiting_payment" || !k.order_id) return json(refuse("These invites are no longer waiting for payment.", "NOT_AWAITING_PAYMENT"), 409);
         orderId = k.order_id;
         ref = k.checkout_url ?? made.ref;
       } catch (e) {
         await logServer("error", "money", "could not start the invite payment", { task_id: taskId, provider: provider.name, error: e instanceof Error ? e.message : String(e) });
+        if (e instanceof UnknownOutcome) return slow();
         await captureServerError(e, { fn: "money", step: "fund-checkout" });
-        return json({ error: "The payment company did not open the payment. Nothing was charged. Please try again." }, 502);
+        return json(refuse("The payment company did not open the payment. Nothing was charged. Please try again.", "PROVIDER_ERROR", { retryable: true }), 502);
       }
     }
     return json({
@@ -266,7 +265,7 @@ Deno.serve(guarded("money", async (req: Request) => {
     const { data: fund } = await admin.from("task_funds")
       .select("id, status, provider, poster_id, winner_id, provider_order_id, amount_minor")
       .eq("task_id", taskId).order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (!fund || (fund.poster_id !== userId && fund.winner_id !== userId)) return json({ error: "No invites found for this task" }, 404);
+    if (!fund || (fund.poster_id !== userId && fund.winner_id !== userId)) return json(refuse("No invites found for this task", "NOT_FOUND"), 404);
     const provider = await providerFor(admin, fund.provider, environment);
     if (provider instanceof Response) return body.action === "capture" ? json({ ok: true, status: fund.status, later: true }) : provider;
 
@@ -286,7 +285,7 @@ Deno.serve(guarded("money", async (req: Request) => {
       return json({ ok: true, status: after?.status ?? fund.status });
     }
 
-    if (fund.poster_id !== userId) return json({ error: "Only the poster pays for a task" }, 403);
+    if (fund.poster_id !== userId) return json(refuse("Only the poster pays for a task", "FORBIDDEN"), 403);
     if (fund.status !== "awaiting_payment" || !fund.provider_order_id) return json({ ok: true, status: fund.status });
     let auth: { authorized: boolean; paymentId?: string | null; amountMinor?: number | null };
     if (provider.name === "simulated") {
@@ -306,7 +305,7 @@ Deno.serve(guarded("money", async (req: Request) => {
     });
     if (error) {
       await captureServerError(error, { fn: "money", step: "fund_authorized" });
-      return json({ error: "Paid, but not recorded yet. It will be, shortly." }, 500);
+      return json(refuse("Paid, but not recorded yet. It will be, shortly.", "RECORD_PENDING", { retryable: true }), 500);
     }
     if (res === "amount_mismatch") {
       await logServer("error", "money", "invite payment differs from the round, kept for staff", { task_id: taskId });
@@ -323,11 +322,11 @@ Deno.serve(guarded("money", async (req: Request) => {
   const { data: hold } = await admin.from("task_holds")
     .select("id, status, provider, poster_id, worker_id, provider_order_id, charged_minor, note")
     .eq("task_id", taskId).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  if (!hold || (hold.poster_id !== userId && hold.worker_id !== userId)) return json({ error: "No payment found for this task" }, 404);
+  if (!hold || (hold.poster_id !== userId && hold.worker_id !== userId)) return json(refuse("No payment found for this task", "NOT_FOUND"), 404);
 
   // ---- sync --------------------------------------------------------------------------------
   if (body.action === "sync") {
-    if (hold.poster_id !== userId) return json({ error: "Only the poster pays for a task" }, 403);
+    if (hold.poster_id !== userId) return json(refuse("Only the poster pays for a task", "FORBIDDEN"), 403);
     if (hold.status !== "awaiting_payment" || !hold.provider_order_id) return json({ ok: true, status: hold.status });
     const provider = await providerFor(admin, hold.provider, environment);
     if (provider instanceof Response) return provider;
@@ -352,7 +351,7 @@ Deno.serve(guarded("money", async (req: Request) => {
     });
     if (error) {
       await captureServerError(error, { fn: "money", step: "mark_paid" });
-      return json({ error: "Paid, but not recorded yet. It will be, shortly." }, 500);
+      return json(refuse("Paid, but not recorded yet. It will be, shortly.", "RECORD_PENDING", { retryable: true }), 500);
     }
     if (res === "amount_mismatch") {
       // The hold stays awaiting_payment, so the app keeps polling: alert staff the first time only.
@@ -389,5 +388,5 @@ Deno.serve(guarded("money", async (req: Request) => {
     return json({ ok: true, status: after?.status ?? hold.status });
   }
 
-  return json({ error: "Unknown action" }, 400);
+  return json(refuse("Unknown action", "BAD_REQUEST"), 400);
 }));

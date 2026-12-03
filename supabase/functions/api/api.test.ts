@@ -306,7 +306,7 @@ await t("chat window: a send after the 48 hours, or on a cancelled task, is refu
 await t("chat window: a policy refusal the state cannot explain keeps the plain permission error", async () => {
   const f = chatDb(null);
   const r = await runOp("sendMessage", { taskId: TASK, body: "hello" }, ctx(f));
-  assert.ok(!r.ok && r.error.code === "42501" && /permission/.test(r.error.message));
+  assert.ok(!r.ok && r.error.code === "FORBIDDEN" && /permission/.test(r.error.message));
 });
 
 await t("chat window: a closed chat is named before a contact-details refusal, as before", async () => {

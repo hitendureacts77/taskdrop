@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "jsr:@supabase/supabase-js@2.116.0";
-import { guarded, captureSecurityEvent, captureServerError, logServer } from "../_shared/monitoring.ts";
+import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2.116.0";
+import { background, guarded, captureSecurityEvent, captureServerError, logServer } from "../_shared/monitoring.ts";
 import { paidAmountMatches } from "../_shared/paymentAmount.ts";
 import { secret } from "../_shared/secrets.ts";
 
@@ -20,6 +20,12 @@ import { secret } from "../_shared/secrets.ts";
  * Needs RAZORPAY_WEBHOOK_SECRET set as a function secret. Point Razorpay at:
  *   https://<project>.supabase.co/functions/v1/razorpay-webhook
  * subscribed to payment_link.paid.
+ *
+ * Answering fast (full app review F13): the signature is checked before anything is read; the one write that
+ * decides the answer is the payment row itself (if it fails we answer 500 and Razorpay sends the event again).
+ * What follows from it (funding the task, crediting a top-up, switching a promotion on) runs after the answer:
+ * each is safe to repeat and is retried by a redelivered event (the "already paid" branch below), by the
+ * razorpay function's sync, and reported by the nightly money check if nothing finishes it.
  */
 
 
@@ -54,7 +60,7 @@ async function signatureFor(raw: string, secretValue: string): Promise<string> {
  * Switch on the campaign a paid promotion payment was for (migration 177). Idempotent in the database:
  * a payment that already runs its campaign is a no-op. Never fails the webhook; logged like the escrow calls.
  */
-async function activatePromotion(admin: ReturnType<typeof createClient>, paymentId: string, step: string): Promise<void> {
+async function activatePromotion(admin: SupabaseClient, paymentId: string, step: string): Promise<void> {
   const { error } = await admin.rpc("activate_promotion_from_payment", { p_payment_id: paymentId });
   if (error) {
     await logServer("error", "razorpay-webhook", "paid but could not switch on the promotion", { payment_id: paymentId, error: error.message });
@@ -84,8 +90,10 @@ Deno.serve(guarded("razorpay-webhook", async (req: Request) => {
   const sent = req.headers.get("x-razorpay-signature") ?? "";
   const expected = await signatureFor(raw, SECRET);
   if (!sent || !safeEqual(sent, expected)) {
-    await logServer("warn", "razorpay-webhook", "bad signature", { signed: Boolean(sent) });
-    await captureSecurityEvent("bad_signature", "razorpay-webhook");
+    background(Promise.all([
+      logServer("warn", "razorpay-webhook", "bad signature", { signed: Boolean(sent) }),
+      captureSecurityEvent("bad_signature", "razorpay-webhook"),
+    ]));
     return json({ error: "Bad signature" }, 401);
   }
 
@@ -121,10 +129,10 @@ Deno.serve(guarded("razorpay-webhook", async (req: Request) => {
     .maybeSingle();
   if (error) {
     await logServer("error", "razorpay-webhook", "could not look up payment", { link_id: link.id, error: error.message });
-    return json({ error: error.message }, 500);
+    return json({ error: "Try again" }, 500);
   }
   if (!row) {
-    await logServer("warn", "razorpay-webhook", "payment link not in our records", { link_id: link.id, event: event.event ?? "unknown" });
+    background(logServer("warn", "razorpay-webhook", "payment link not in our records", { link_id: link.id, event: event.event ?? "unknown" }));
     return json({ ok: true, ignored: "unknown payment link" });
   }
 
@@ -134,27 +142,7 @@ Deno.serve(guarded("razorpay-webhook", async (req: Request) => {
   // database hiccup at the wrong second): nothing else retries it, so try again here (task 2.14, B16).
   // fund_task_from_payment does nothing if the task is already funded, so asking twice is safe.
   if (row.status === "paid") {
-    if (row.purpose === "escrow" && row.task_id) {
-      const { data: t } = await admin.from("tasks").select("funded_at").eq("id", row.task_id).maybeSingle();
-      if (t && !t.funded_at) {
-        const { error: fundErr } = await admin.rpc("fund_task_from_payment", { p_payment_id: row.id });
-        if (fundErr) {
-          await logServer("error", "razorpay-webhook", "paid but could not fund task (retry)", { payment_id: row.id, task_id: row.task_id, error: fundErr.message });
-          await captureServerError(fundErr, { fn: "razorpay-webhook", step: "fund_task_retry" });
-        }
-      }
-    }
-    // A top-up whose credit failed the first time (W5): credit_topup locks the row and does nothing once
-    // credited_at is set, so asking again is safe.
-    if (row.purpose === "topup" && !row.credited_at) {
-      const { error: creditErr } = await admin.rpc("credit_topup", { p_payment_id: row.id });
-      if (creditErr) {
-        await logServer("error", "razorpay-webhook", "paid but could not credit top-up (retry)", { payment_id: row.id, error: creditErr.message });
-        await captureServerError(creditErr, { fn: "razorpay-webhook", step: "credit_topup_retry" });
-      }
-    }
-    // A paid promotion that is not running yet (W1): switch it on. Harmless if it already runs.
-    if (row.purpose === "promotion") await activatePromotion(admin, row.id, "activate_promotion_retry");
+    background(finishPaid(admin, row, true));
     return json({ ok: true, alreadySettled: true });
   }
 
@@ -169,54 +157,73 @@ Deno.serve(guarded("razorpay-webhook", async (req: Request) => {
   // because Razorpay retrying the same message cannot change the figure.
   const reported = link.amount_paid ?? event.payload?.payment?.entity?.amount;
   if (paid && !paidAmountMatches(row.amount_minor, reported)) {
-    if (payId) await admin.from("payments").update({ provider_payment_id: payId }).eq("id", row.id);
-    await logServer("error", "razorpay-webhook", "paid amount differs from the record, held", { payment_id: row.id, purpose: row.purpose });
-    await captureSecurityEvent("amount_mismatch", "razorpay-webhook");
+    if (payId) {
+      const { error: keepErr } = await admin.from("payments").update({ provider_payment_id: payId }).eq("id", row.id);
+      if (keepErr) return json({ error: "Try again" }, 500);
+    }
+    background(Promise.all([
+      logServer("error", "razorpay-webhook", "paid amount differs from the record, held", { payment_id: row.id, purpose: row.purpose }),
+      captureSecurityEvent("amount_mismatch", "razorpay-webhook"),
+    ]));
     return json({ ok: true, held: "amount_mismatch" });
   }
 
-  await admin
+  // The write that decides the answer; if it fails, Razorpay sends the event again. A row already paid is never
+  // written back to created or cancelled by a later message (the steps after it are safe to repeat anyway).
+  const { error: writeErr } = await admin
     .from("payments")
     .update({
       status,
       paid_at: paid ? new Date().toISOString() : null,
       ...(payId ? { provider_payment_id: payId } : {}),
     })
-    .eq("id", row.id);
-
-  // A settled escrow payment is what makes a task startable. Doing it here
-  // rather than only in the app means a poster who pays and closes the app
-  // still ends up with a funded task.
-  if (paid && row.purpose === "escrow" && row.task_id) {
-    const { error: fundErr } = await admin.rpc("fund_task_from_payment", {
-      p_payment_id: row.id,
-    });
-    // Never fail the webhook over this: Razorpay would retry the whole event
-    // and the payment is already settled. Log it: the app's next check (the
-    // razorpay function's sync) funds it, and the nightly money check
-    // (paid_not_credited) reports it if nothing does.
-    if (fundErr) {
-      await logServer("error", "razorpay-webhook", "paid but could not fund task", { payment_id: row.id, task_id: row.task_id, error: fundErr.message });
-      await captureServerError(fundErr, { fn: "razorpay-webhook", step: "fund_task" });
-    }
+    .eq("id", row.id)
+    .neq("status", "paid");
+  if (writeErr) {
+    await logServer("error", "razorpay-webhook", "could not record the payment", { payment_id: row.id, error: writeErr.message });
+    return json({ error: "Try again" }, 500);
   }
 
-  // A settled top-up becomes task credits: spendable on tasks, never
-  // withdrawable. credit_topup is idempotent per payment, so a retried event
-  // cannot credit twice. Escrow holds are attached to the assignment when the
-  // quote is locked, so nothing to move for those.
-  if (paid && row.purpose === "topup") {
-    const { error: creditErr } = await admin.rpc("credit_topup", { p_payment_id: row.id });
-    if (creditErr) {
-      await logServer("error", "razorpay-webhook", "paid but could not credit top-up", { payment_id: row.id, error: creditErr.message });
-      await captureServerError(creditErr, { fn: "razorpay-webhook", step: "credit_topup" });
-    }
-  }
-
-  // A settled promotion payment switches its campaign on here, so a payer who closes the tab still
-  // gets the campaign they paid for (W1). The app's own activate call is then a harmless repeat.
-  if (paid && row.purpose === "promotion") await activatePromotion(admin, row.id, "activate_promotion");
-
-  await logServer("info", "razorpay-webhook", "payment link updated", { payment_id: row.id, purpose: row.purpose, status });
+  if (paid) background(finishPaid(admin, row, false));
+  background(logServer("info", "razorpay-webhook", "payment link updated", { payment_id: row.id, purpose: row.purpose, status }));
   return json({ ok: true, status });
 }));
+
+type PaymentRow = { id: string; purpose: string; task_id: string | null; credited_at: string | null };
+
+/**
+ * What a paid payment leads to, after Razorpay has its answer. Every step is safe to repeat in the database.
+ * `retry`: the row was already paid when this event came, so only steps that did not finish are asked again.
+ */
+async function finishPaid(admin: SupabaseClient, row: PaymentRow, retry: boolean): Promise<void> {
+  const suffix = retry ? " (retry)" : "";
+  const step = (s: string) => (retry ? s + "_retry" : s);
+  try {
+    // A settled escrow payment is what makes a task startable. Doing it here rather than only in the app means
+    // a poster who pays and closes the app still ends up with a funded task. fund_task_from_payment does
+    // nothing if the task is already funded (task 2.14, B16).
+    if (row.purpose === "escrow" && row.task_id) {
+      const { data: t } = retry ? await admin.from("tasks").select("funded_at").eq("id", row.task_id).maybeSingle() : { data: null };
+      if (!retry || (t && !t.funded_at)) {
+        const { error: fundErr } = await admin.rpc("fund_task_from_payment", { p_payment_id: row.id });
+        if (fundErr) {
+          await logServer("error", "razorpay-webhook", "paid but could not fund task" + suffix, { payment_id: row.id, task_id: row.task_id, error: fundErr.message });
+          await captureServerError(fundErr, { fn: "razorpay-webhook", step: step("fund_task") });
+        }
+      }
+    }
+    // A settled top-up becomes task credits; credit_topup locks the row and does nothing once credited_at is
+    // set (W5), so asking again is safe.
+    if (row.purpose === "topup" && !(retry && row.credited_at)) {
+      const { error: creditErr } = await admin.rpc("credit_topup", { p_payment_id: row.id });
+      if (creditErr) {
+        await logServer("error", "razorpay-webhook", "paid but could not credit top-up" + suffix, { payment_id: row.id, error: creditErr.message });
+        await captureServerError(creditErr, { fn: "razorpay-webhook", step: step("credit_topup") });
+      }
+    }
+    // A paid promotion switches its campaign on (W1). Harmless if it already runs.
+    if (row.purpose === "promotion") await activatePromotion(admin, row.id, step("activate_promotion"));
+  } catch (e) {
+    await captureServerError(e, { fn: "razorpay-webhook", step: step("finish_paid") });
+  }
+}

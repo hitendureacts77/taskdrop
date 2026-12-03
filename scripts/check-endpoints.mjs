@@ -39,8 +39,10 @@ export const FUNCTIONS = {
   'app-download': { kind: 'public', why: 'the website Download button (and QR) for visitors with no account; only redirects to the newest build under https://expo.dev/artifacts/, caches 60 s, holds no secret' },
 };
 
-const LOGIN = /\bauth\s*\.\s*(getUser|getClaims)\s*\(/;
-const LIMIT = /_shared\/rateLimit|\bapi_rate_(hit|spend)\b|\btake_places_quota\b/;
+// checkCaller (supabase/functions/_shared/caller.ts, full app review F3) asks the auth service AND counts the
+// per-person limit (its rate argument is required), so it counts as both.
+const LOGIN = /\bauth\s*\.\s*(getUser|getClaims)\s*\(|\bcheckCaller\s*\(/;
+const LIMIT = /_shared\/rateLimit|\bcheckCaller\s*\(|\bapi_rate_(hit|spend)\b|\btake_places_quota\b/;
 const OWN_LIMIT = /\bhit_auth_send_ip\b|\bpassword_sign_in_gate\b/;
 const SIGNATURE = /x-razorpay-signature|INNGEST_SIGNING_KEY|handleWebhook\s*\(|x-hub-signature-256/;
 

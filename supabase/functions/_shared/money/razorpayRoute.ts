@@ -1,5 +1,5 @@
 import type { Fetch, MoneyProvider, MoveInput, MoveResult, PayeeStatus, WebhookEvent } from "./types.ts";
-import { callJson, esc, hmacHex, num, payeeHint, refusalNote, safeEqual, sha256Hex, str } from "./util.ts";
+import { callJson, esc, hmacHex, MOVE_CALL_MS, num, PERSON_CALL_MS, payeeHint, refusalNote, safeEqual, sha256Hex, str } from "./util.ts";
 
 /**
  * Razorpay Route adapter (decision 3, decided 19 Nov 2026: Razorpay is the Plan B payment company). Written from razorpay.com/docs on 18 Nov 2026 and NOT yet
@@ -64,9 +64,12 @@ export async function payeeKey(secret: string, userId: string, body: unknown): P
 
 export function razorpayRouteProvider(cfg: RazorpayConfig, f: Fetch = fetch): MoneyProvider {
   const auth = { Authorization: `Basic ${btoa(`${cfg.keyId}:${cfg.keySecret}`)}` };
-  const get = (path: string) => callJson(f, BASE + path, { method: "GET", headers: auth });
-  const send = (method: string, path: string, body: unknown, extra: Record<string, string> = {}) =>
-    callJson(f, BASE + path, { method, headers: { ...auth, ...extra }, body });
+  // F12: calls a person waits on pass PERSON_CALL_MS; money moves keep the longer MOVE_CALL_MS default.
+  const get = (path: string, timeoutMs = MOVE_CALL_MS) => callJson(f, BASE + path, { method: "GET", headers: auth, timeoutMs });
+  const send = (method: string, path: string, body: unknown, extra: Record<string, string> = {}, timeoutMs = MOVE_CALL_MS) =>
+    callJson(f, BASE + path, { method, headers: { ...auth, ...extra }, body, timeoutMs });
+  /** What is left of one person-facing budget that started at `t0` (two calls in a row share the 7 s). */
+  const left = (t0: number) => PERSON_CALL_MS - (Date.now() - t0);
 
   /** The transfer made with the order, found through the payment when we were not told it. */
   async function transferFor(move: MoveInput): Promise<string | null> {
@@ -95,7 +98,7 @@ export function razorpayRouteProvider(cfg: RazorpayConfig, f: Fetch = fetch): Mo
         stakeholder: { name: input.name, kyc: { pan: input.pan } },
         settlement_accounts: [settlement],
       };
-      const a = await send("POST", "/v2/accounts", body, { "Idempotency-Key": await payeeKey(cfg.keySecret, input.userId, body) });
+      const a = await send("POST", "/v2/accounts", body, { "Idempotency-Key": await payeeKey(cfg.keySecret, input.userId, body) }, PERSON_CALL_MS);
       if (a.status >= 400) throw new Error(refusalNote(a));
       const id = str(a.body.id);
       if (!id) throw new Error("Razorpay did not return an account id");
@@ -103,7 +106,7 @@ export function razorpayRouteProvider(cfg: RazorpayConfig, f: Fetch = fetch): Mo
     },
 
     async payeeStatus(accountId) {
-      const a = await get(`/v2/accounts/${encodeURIComponent(accountId)}`);
+      const a = await get(`/v2/accounts/${encodeURIComponent(accountId)}`, PERSON_CALL_MS);
       if (a.status >= 400) throw new Error(refusalNote(a));
       return { status: statusOf(a.body.status) };
     },
@@ -121,7 +124,7 @@ export function razorpayRouteProvider(cfg: RazorpayConfig, f: Fetch = fetch): Mo
           on_hold: true,
           notes: { hold_id: input.holdId },
         }],
-      });
+      }, {}, PERSON_CALL_MS);
       if (a.status >= 400) throw new Error(refusalNote(a));
       const id = str(a.body.id);
       if (!id) throw new Error("Razorpay did not return an order id");
@@ -159,7 +162,7 @@ export function razorpayRouteProvider(cfg: RazorpayConfig, f: Fetch = fetch): Mo
           capture: "manual",
           capture_options: { manual_expiry_period: Math.max(12, Math.round(input.acceptMinutes)), refund_speed: "normal" },
         },
-      });
+      }, {}, PERSON_CALL_MS);
       if (a.status >= 400) throw new Error(refusalNote(a));
       const id = str(a.body.id);
       if (!id) throw new Error("Razorpay did not return an order id");
@@ -167,7 +170,7 @@ export function razorpayRouteProvider(cfg: RazorpayConfig, f: Fetch = fetch): Mo
     },
 
     async readAuthorization(orderId) {
-      const o = await get(`/v1/orders/${encodeURIComponent(orderId)}/payments`);
+      const o = await get(`/v1/orders/${encodeURIComponent(orderId)}/payments`, PERSON_CALL_MS);
       if (o.status >= 400) throw new Error(refusalNote(o));
       const p = items(o.body).find((x) => x.status === "authorized" || x.status === "captured");
       if (!p) return { authorized: false };
@@ -224,14 +227,15 @@ export function razorpayRouteProvider(cfg: RazorpayConfig, f: Fetch = fetch): Mo
     },
 
     async readPayment(orderId) {
-      const o = await get(`/v1/orders/${encodeURIComponent(orderId)}/payments`);
+      const t0 = Date.now();
+      const o = await get(`/v1/orders/${encodeURIComponent(orderId)}/payments`, PERSON_CALL_MS);
       if (o.status >= 400) throw new Error(refusalNote(o));
       const paid = items(o.body).find((p) => p.status === "captured");
       if (!paid) return { paid: false };
       const paymentId = str(paid.id);
       let transferId: string | null = null;
       if (paymentId) {
-        const t = await get(`/v1/payments/${encodeURIComponent(paymentId)}/transfers`);
+        const t = await get(`/v1/payments/${encodeURIComponent(paymentId)}/transfers`, left(t0));
         transferId = str(items(t.body)[0]?.id);
       }
       return { paid: true, paymentId, transferId, amountMinor: num(paid.amount) };

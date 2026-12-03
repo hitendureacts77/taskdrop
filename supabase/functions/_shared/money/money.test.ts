@@ -404,3 +404,64 @@ test("razorpay payee setup: the idempotency key follows the details, not just th
     assert.ok(!/ABCPE1234F|asha|123456789012/i.test(k), "the key carries no PAN, UPI ID or account number");
   }
 });
+
+// ---- F12: how long a person waits on Razorpay ---------------------------------------------------
+
+/** Runs `fn` while recording the milliseconds every AbortSignal.timeout is asked for. */
+async function timeoutsDuring(fn: () => Promise<unknown>): Promise<number[]> {
+  const real = AbortSignal.timeout;
+  const asked: number[] = [];
+  AbortSignal.timeout = (ms: number) => {
+    asked.push(ms);
+    return real.call(AbortSignal, ms);
+  };
+  try {
+    await fn();
+  } finally {
+    AbortSignal.timeout = real;
+  }
+  return asked;
+}
+
+test("razorpay timeouts: calls a person waits on give up after 7 s, money moves keep 15 s", async () => {
+  const answer = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+  const f = (async (url: string | URL | Request) => {
+    const u = String(url);
+    if (u.endsWith("/v1/orders")) return answer({ id: "order_1" });
+    if (u.endsWith("/v2/accounts")) return answer({ id: "acc_1", status: "activated" });
+    if (u.includes("/v2/accounts/")) return answer({ id: "acc_1", status: "activated" });
+    if (u.includes("/orders/") && u.endsWith("/payments")) return answer({ items: [{ id: "pay_1", status: "captured", amount: 100 }] });
+    if (u.endsWith("/transfers")) return answer({ items: [{ id: "trf_1" }] });
+    if (u.includes("/transfers/") || u.includes("/refund")) return answer({ id: "x_1", status: "processed" });
+    return answer({});
+  }) as typeof fetch;
+  const p = razorpayRouteProvider({ keyId: "rzp_test_x", keySecret: "s", webhookSecret: "w" }, f);
+
+  const person = await timeoutsDuring(async () => {
+    await p.startPayment({ holdId: "h1", taskId: "t1", title: "T", chargedMinor: 103, workerShareMinor: 90, payeeAccountId: "acc_1", posterId: USER, posterPhone: null, posterEmail: null, returnUrl: null });
+    await p.startFunding({ fundId: "f1", taskId: "t1", title: "T", amountMinor: 103, acceptMinutes: 30, posterId: USER, returnUrl: null });
+    await p.setupPayee({ userId: USER, name: "Asha Rao", pan: "ABCPE1234F", method: "upi", upi: "asha@okhdfc" });
+    await p.payeeStatus("acc_1");
+    await p.readAuthorization("order_1");
+    await p.readPayment("order_1");
+  });
+  assert.ok(person.length >= 7, `every person-facing call carries a limit (${person.length})`);
+  assert.ok(person.every((ms) => ms <= 7_000 && ms >= 1_000), `person-facing calls wait at most 7 s, asked ${person.join(",")}`);
+
+  const moves = await timeoutsDuring(() => p.refund({ holdId: "h1", part: "refund", status: "refund_asked", amountMinor: 100, chargedMinor: 100, workerShareMinor: 90, key: "k1", orderId: "order_1", paymentId: "pay_1", transferId: "trf_1", payeeAccountId: "acc_1" }).catch(() => null));
+  assert.ok(moves.length >= 1 && moves.every((ms) => ms === 15_000), `money moves keep 15 s, asked ${moves.join(",")}`);
+});
+
+test("callJson: a provider that does not answer in time is an unknown outcome, not a refusal", async () => {
+  const { callJson } = await import("./util.ts");
+  const hang = ((_u: string, init?: RequestInit) => new Promise<Response>((_r, reject) => {
+    init?.signal?.addEventListener("abort", () => reject(new DOMException("timed out", "TimeoutError")));
+  })) as typeof fetch;
+  // AbortSignal.timeout does not keep Node running on its own: hold the process open while it fires.
+  const keepAlive = setTimeout(() => {}, 5_000);
+  try {
+    await assert.rejects(callJson(hang, "https://api.razorpay.com/v1/orders", { method: "GET", headers: {}, timeoutMs: 1_000 }), (e) => e instanceof UnknownOutcome);
+  } finally {
+    clearTimeout(keepAlive);
+  }
+});

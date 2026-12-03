@@ -24,6 +24,8 @@ test('a login function needs the caller check and the limit', () => {
   assert.equal(problemsFor('razorpayx-payouts', 'await admin.auth.getUser(jwt);', config).length, 1);
   assert.equal(problemsFor('razorpayx-payouts', 'import { withinRate } from "../_shared/rateLimit.ts";', config).length, 1);
   assert.equal(problemsFor('razorpayx-payouts', '', config).length, 2);
+  // _shared/caller.ts asks the auth service and counts the per-person limit in one call (full app review F3).
+  assert.deepEqual(problemsFor('razorpayx-payouts', 'const caller = await checkCaller(admin, req, "payouts", { bucket: "payouts", perMinute: 10 });', config), []);
 });
 
 test('the places search keeps counting its quota', () => {

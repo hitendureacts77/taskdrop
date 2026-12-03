@@ -3,9 +3,9 @@ import { createClient } from "jsr:@supabase/supabase-js@2.116.0";
 import { guarded, captureServerError, logServer } from "../_shared/monitoring.ts";
 import { guardKey } from "../_shared/keyGuard.ts";
 import { secret } from "../_shared/secrets.ts";
-import { TOO_FAST, withinRate } from "../_shared/rateLimit.ts";
 import { gatewayHeaders } from "../_shared/gateway.ts";
-import { STANDING_REFUSAL, mustRefuse, standingOf } from "../_shared/standing.ts";
+import { checkCaller } from "../_shared/caller.ts";
+import { inRefusalShape, refuseDb } from "../_shared/refusal.ts";
 import { balance, giveBack, sendPayout, syncOpen, type XConfig } from "../_shared/razorpayx.ts";
 
 /**
@@ -39,8 +39,9 @@ const CORS = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
+// Every refusal leaves in one shape: { ok: false, error, code, retryable? } (full app review F15).
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+  new Response(JSON.stringify(inRefusalShape(body, status)), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
 Deno.serve(guarded("razorpayx-payouts", async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -50,36 +51,28 @@ Deno.serve(guarded("razorpayx-payouts", async (req: Request) => {
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
   const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-  const { data: who } = await admin.auth.getUser(jwt);
-  const userId = who?.user?.id;
-  if (!userId) return json({ error: "Sign in first" }, 401);
+  // F3: the caller check (auth; standing: a suspended or deleted person's token still checks out for up to an hour,
+  // task 2.14 H46; the limit: a withdrawal is money, 20 calls a minute is far above honest use, task 2.13 part A)
+  // and the body are read together.
+  const [caller, parsed] = await Promise.all([
+    checkCaller(admin, req, "razorpayx-payouts", { bucket: "payouts", perMinute: 20 }),
+    req.json().then((b) => (b && typeof b === "object" && !Array.isArray(b) ? b : null)).catch(() => null),
+  ]);
+  if ("refusal" in caller) return json(caller.refusal, caller.status);
+  const userId = caller.user.id;
+  if (!parsed) return json({ error: "Expected a JSON body", code: "BAD_JSON" }, 400);
+  const body = parsed as { action?: string; payoutId?: string };
 
-  // A suspended or deleted person's token still checks out for up to an hour: refuse it here as the api does (task 2.14, H46).
-  const standing = await standingOf(admin, userId);
-  if (mustRefuse(standing)) {
-    await logServer("warn", "razorpayx-payouts", "refused: " + standing + " account", { user_id: userId });
-    return json({ error: STANDING_REFUSAL, code: "UNAUTHENTICATED" }, 401);
-  }
-  if (standing === null) await logServer("warn", "razorpayx-payouts", "account standing unavailable", { user_id: userId });
-
-  // A withdrawal is money: 20 calls a minute per person is far above any honest use (the Withdraw screen
-  // makes one or two) and stops a script from hammering the payout provider (task 2.13 part A).
-  const okRate = await withinRate(admin, userId, "payouts", 20, (m) => void logServer("warn", "razorpayx-payouts", "rate limiter unavailable", { error: m }));
-  if (!okRate) return json({ error: TOO_FAST, code: "RATE_LIMITED" }, 429);
-
-  let body: { action?: string; payoutId?: string };
-  try {
-    body = await req.json();
-  } catch {
-    return json({ error: "Expected a JSON body" }, 400);
-  }
-
-  const { data: adminRow } = await admin
-    .from("user_roles")
-    .select("user_id")
-    .eq("user_id", userId)
-    .eq("role", "admin")
-    .maybeSingle();
+  // The admin role, the payout keys and the payout switch do not depend on each other: read them together.
+  const [{ data: adminRow }, account, xKeyId, xKeySecret, keyIdFallback, keySecretFallback, { data: methodRow }] = await Promise.all([
+    admin.from("user_roles").select("user_id").eq("user_id", userId).eq("role", "admin").maybeSingle(),
+    secret("RAZORPAYX_ACCOUNT_NUMBER"),
+    secret("RAZORPAYX_KEY_ID"),
+    secret("RAZORPAYX_KEY_SECRET"),
+    secret("RAZORPAY_KEY_ID"),
+    secret("RAZORPAY_KEY_SECRET"),
+    admin.from("settings").select("value").eq("key", "payout_method").maybeSingle(),
+  ]);
   const isAdmin = Boolean(adminRow);
 
   // The staff actions below move company money, so "has the admin role" is not enough: this function holds the
@@ -93,12 +86,11 @@ Deno.serve(guarded("razorpayx-payouts", async (req: Request) => {
     const { error } = await asUser.rpc("check_money_staff");
     if (!error) return null;
     await logServer("warn", "razorpayx-payouts", "staff action refused: not money staff", { action: String(body.action), user_id: userId });
-    return json({ error: error.message }, 403);
+    return json(refuseDb(error), 403);
   };
 
-  const account = await secret("RAZORPAYX_ACCOUNT_NUMBER");
-  const keyId = (await secret("RAZORPAYX_KEY_ID")) || (await secret("RAZORPAY_KEY_ID"));
-  const keySecret = (await secret("RAZORPAYX_KEY_SECRET")) || (await secret("RAZORPAY_KEY_SECRET"));
+  const keyId = xKeyId || keyIdFallback;
+  const keySecret = xKeySecret || keySecretFallback;
   if (!account || !keyId || !keySecret) {
     // Not an error for the worker: the request stands and can be paid by hand.
     return json({ configured: false, note: "RazorpayX is not set up yet; the withdrawal waits." });
@@ -111,7 +103,6 @@ Deno.serve(guarded("razorpayx-payouts", async (req: Request) => {
 
   // The admin's switch (Payouts page). Anything but an explicit 'razorpayx' means
   // an admin pays by hand, so nothing is sent on a worker's behalf.
-  const { data: methodRow } = await admin.from("settings").select("value").eq("key", "payout_method").maybeSingle();
   const method = methodRow?.value === "razorpayx" ? "razorpayx" : "manual";
   if (method === "manual" && (body.action === "send" || body.action === "sync-mine")) {
     return json({ configured: true, method, payouts: [], note: "Payouts are set to manual; an admin pays this withdrawal by hand." });
