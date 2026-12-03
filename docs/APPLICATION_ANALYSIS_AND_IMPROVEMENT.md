@@ -27,8 +27,8 @@ The one place that shows how far the whole-app review has got: what was analysed
 
 - **First run and posting:** A2 (partly: the birth-date screen is still separate), I15 (partly: 4 setup steps, the plan wants 2).
 - **Growth:** I2 (no proof of real people at sign-in), I5 (done 3 Dec, PR 792: shot list and captions; waiting for your phone captures), I12 (partly: repeat-use features sit deep in Profile), I13 (no new-job alert for helpers).
-- **Server and speed:** F3, F9, F10 (partly: payment, search and place search still wait step by step), F5 (done 3 Dec, PR 793, migration 313: one indexed lookup, reads in parallel); B5 done 3 Dec (PR 795: a notification opens with parallel calls).
-- **Safety before launch:** G11 and H9 (production database on the free plan, backup never restore-tested), E3 (no alert to you at night), H11 (partly: thin money tests), H19 (no load test), H4 (staging on two hosts).
+- **Server and speed:** F3 (done 3 Dec, PR 809: caller checks and switches read together), F9 and F10 (done 3 Dec, PR 810: posters asked beside the ranked rows; place search checks the token locally and spends both quotas in one call; Google answers stay uncached by their terms), F5 (done 3 Dec, PR 793, migration 313: one indexed lookup, reads in parallel); B5 done 3 Dec (PR 795: a notification opens with parallel calls). Also done 3 Dec, wave 3 (PRs 806-815 and 820, admin PR 114; migrations 315-320, staging only): F7, F8, F11, F12, F13, F15, F16, F17, F18, F19, G3, G8, G9, E11, H10, C11, C12, C14, C15, C16, C17, C18, B13, D7, D10, D16, I17, A13, A14, A18, A19, B14, B15, B16, B22. G10 and G6 partly done; C9 and B17 partly done (a second app-performance PR is coming).
+- **Safety before launch:** G11 and H9 (production database on the free plan, backup never restore-tested), E3 (no alert to you at night), H11 (partly: the live Razorpay webhook was only tested in SQL), H19 (done 3 Dec, PR 815: first staging load test) and H9 (done 3 Dec, PRs 806/814/815: weekly restore test, first restore passed), H4 (staging on two hosts).
 
 **Approved 30 Nov:** you approved the whole improvement list: all 8 lines, "Not yet in a line" and "Later". A box is ticked only when its finding is merged. **1 Dec, next wave started** ("start it"): line 8 bigger bets J1, J2, B4 and D1, plus the admin half of G2.
 
@@ -39,7 +39,7 @@ The one place that shows how far the whole-app review has got: what was analysed
 - PR 699: remove the retired `push-notification` function about a day after the background-job (Inngest) sync of 1 Dec.
 - F9 and F10, only partly done (PR 700: a repeated search is reused for 30 seconds, and OpenStreetMap place answers are kept for a day). Left unbuilt: caching Google place answers (Google's terms do not allow it; the recommendation is to keep to the terms), checking the sign-in token locally (`getClaims`), merging the two quota calls, and `search_posts` returning the task rows.
 - J3, the floating drop button overlaps content mid-scroll: waiting for your design choice.
-- H19, one load test: not done.
+- H19, one load test: done 3 Dec (PR 815, `docs/LOAD_TEST.md`).
 - E6, assigning help requests to staff: needs a new field in the database.
 - The "Unique" post flag cannot be set in the new posting flow: waiting for your design choice (where it goes, and which flag wins, since a post has only one: urgent, unique or emergency).
 - Existing gap found while building, not fixed: City Hunt finds cannot be accepted under pay per task (the server refuses every accept, migration 227). The accept box now says so.
@@ -207,16 +207,16 @@ Not changed in PR 692: D7, D10, D13, D16, D18 and D19 (D19 needed nothing).
 - [x] B9: Earn Home "your jobs and next step" strip · Done 30 Nov (PR 686)
 - [x] B8: search uses the shared filter set · Done 30 Nov (PR 686)
 - [x] G7: move chat and notifications to Broadcast · No change needed, checked 3 Dec (the app already used private Broadcast)
-- [ ] F9, F10: cache place search and smart-search results. Partly done (PR 700, merged 1 Dec); see "Still open"
+- [x] F9, F10: cache place search and smart-search results · Done 3 Dec (PR 810; PR 700 earlier). Google place answers stay uncached on purpose (their terms)
 - [x] E2, E10: dashboard totals worked out in the database · Done 1 Dec (PR 701, admin PR 106). The money page still reads the held-jobs list for its table; not opened in a browser against the new database functions
 - [ ] E3: owner alerts by email or push, not only in an open admin tab
 - [ ] E13: remove the old admin dashboard once v2 is released
 - [ ] I13: new-job alerts for helpers before launch
 - [ ] I12: surface Regulars, Saved and Streaks; "Book again?"
-- [ ] H11, H19: run Edge Function tests in CI; one load test. H11 already runs in CI, no change needed (PR 690); H19 is still open
+- [ ] H11, H19: run Edge Function tests in CI; one load test. H11 already runs in CI, no change needed (PR 690), but the live Razorpay webhook was only tested in SQL (PR 806, needs repository secret STAGING_RAZORPAY_WEBHOOK_SECRET); H19 done 3 Dec (PR 815)
 - [ ] H4: finish the hosting move, delete the Vercel leftovers
 - [ ] H12: tidy about 100 orphan worktree folders, 195 remote branches, 501 MB of APKs
-- [ ] G10: find the stall behind ten failed timed-job runs this week. No fix in the repo: 10 of 9,534 scheduled database job runs in 7 days failed with "job startup timeout", on 27 and 29 Nov, when the staging database stalled for some seconds
+- [ ] G10 (partly done 3 Dec, PR 807, migrations 318-320: job starts spread one per minute, fewer runs, one alert per stall; the stall itself needs a bigger database, G11, owner): find the stall behind ten failed timed-job runs this week. No fix in the repo: 10 of 9,534 scheduled database job runs in 7 days failed with "job startup timeout", on 27 and 29 Nov, when the staging database stalled for some seconds
 
 ### Later (new features, parked until after the freeze) · Approved 30 Nov
 
