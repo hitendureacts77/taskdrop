@@ -76,7 +76,7 @@ jobs:
           umask 077
           mkdir -p "$RUNNER_TEMP/restore"
           # By publish time: a release's "created" date is the tagged commit's, the same for every copy.
-          tag=$(gh release list --repo "$BACKUP_REPO" --limit 50 --json tagName,publishedAt \
+          tag=$(gh release list --repo "$BACKUP_REPO" --limit 50 --exclude-drafts --json tagName,publishedAt \
             --jq '[.[] | select(.tagName | startswith("backup-"))] | sort_by(.publishedAt) | last | .tagName // ""')
           if [ -z "$tag" ]; then echo "::error::There is no copy to restore"; exit 1; fi
           echo "newest copy: $tag"

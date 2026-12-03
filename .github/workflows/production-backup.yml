@@ -125,7 +125,7 @@ jobs:
           # Age is when the release was PUBLISHED. Its "created" date is that of the tagged commit in the backups
           # repository, the same for every copy: going by it would delete all of them once that commit is 30 days old.
           cutoff=$(date -u -d '30 days ago' +%s)
-          gh release list --repo "$BACKUP_REPO" --limit 200 --json tagName,publishedAt \
+          gh release list --repo "$BACKUP_REPO" --limit 200 --exclude-drafts --json tagName,publishedAt \
             --jq '.[] | select(.tagName | startswith("backup-")) | "\(.tagName) \(.publishedAt)"' |
           while read -r tag published; do
             if [ "$(date -u -d "$published" +%s)" -lt "$cutoff" ]; then
