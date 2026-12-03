@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { modeBelongsToOtherPerson } from './modeOwner';
+import { modeBelongsToOtherPerson } from './modeOwner.ts';
 
 test('a different person starts on the default side; the same person or a first run keeps the saved one', () => {
   assert.equal(modeBelongsToOtherPerson('a', 'b'), true);
