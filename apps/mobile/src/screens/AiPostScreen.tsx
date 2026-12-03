@@ -605,6 +605,13 @@ export function AiPostScreen() {
     setPhase(ORDER[Math.max(at(from) + 1, reached)] ?? 'review');
   };
 
+  /** "Review and post" (Price, Where, Options): straight to Review; the steps passed over keep what they hold. */
+  const toReview = () => {
+    if (posting) return;
+    cancelEnhance();
+    setPhase('review');
+  };
+
   /** Reopen a finished step. Only ever backwards, and never while posting. */
   const reopen = (p: Phase) => {
     if (posting || at(p) > reached) return;
@@ -1986,6 +1993,19 @@ export function AiPostScreen() {
                     }
                   : { label: 'Post my request', onPress: () => void post(), busy: posting, disabled: noPlace };
 
+  // A shortcut past the rest, once the price is fine and the place is set. Not when going back to change a step:
+  // the button then says "Save and review" itself.
+  const reviewLink =
+    (phase === 'budget' || phase === 'providers' || phase === 'options') && budgetOk && !noPlace && !returning ? (
+      <Pressable
+        onPress={toReview}
+        accessibilityRole="button"
+        style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 12, alignSelf: desktop ? 'flex-start' : 'center', justifyContent: 'center', flexShrink: 0, opacity: pressed ? 0.7 : 1 })}
+      >
+        <RNText numberOfLines={1} style={tx('700', 13, t.colors.accentDeep)}>Review and post</RNText>
+      </Pressable>
+    ) : null;
+
   // Desktop: the title, the step count and Close go to the page header; nothing is drawn there on a phone.
   const desktopHeader = useDesktopHeaderPortal({
     title: composing ? 'New task' : 'Post a request',
@@ -2182,7 +2202,7 @@ export function AiPostScreen() {
             <>
             {/* The top-up bar keeps its place right above Continue, at the full width of the card. */}
             {topUpBar ? <View style={{ marginTop: 20 }}>{topUpBar}</View> : null}
-            <ActionBar hint={composing ? counter : undefined}>
+            <ActionBar hint={composing ? counter : reviewLink}>
               {composing ? (
                 <>
                   {voice.supported ? speakButton : null}
@@ -2230,6 +2250,7 @@ export function AiPostScreen() {
           />
         )}
         </View>
+        {reviewLink}
       </KeyboardSafe>
           )
         }

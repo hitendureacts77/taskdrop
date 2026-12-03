@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { ANON_KEY, RAVI, SUPABASE_URL, accessToken, apiAs, expectSignedIn, must, openPhoneBox, typeTestCode } from "./helpers";
+import { ANON_KEY, RAVI, SUPABASE_URL, accessToken, apiAs, closeStagingCard, continueAsGuest, expectSignedIn, must, openPhoneBox, tidyE2eTasks, typeTestCode } from "./helpers";
 
 /**
  * Phase 4: sign-up and sign-in methods, on the web, against the cloud test project.
@@ -63,8 +63,7 @@ test("a new phone number is asked its birth date, signs up, sets a username and 
   await fillBirthDate(page, "15", "6", "1995");
   await typeTestCode(page);
 
-  // First-run setup: welcome, username, intent, skills, about you, done ("why you earn" moved to Start earning, 28 Nov).
-  await page.getByText("Let’s go →").click();
+  // First-run setup: username, intent, skills, about you (with the optional referral code at its end).
   await page.getByPlaceholder("yourname").fill(username);
   await expect(page.getByText("✓ Available")).toBeVisible();
   await page.getByText("Continue", { exact: true }).click();
@@ -73,8 +72,8 @@ test("a new phone number is asked its birth date, signs up, sets a username and 
   // About you: a new sign-up with no area gets the map picker first; keep the pin where it opens.
   await page.getByRole("button", { name: "Confirm this location" }).click();
   await page.getByPlaceholder("Your name").fill("E2E Newcomer");
+  await expect(page.getByPlaceholder("E.g. 7F3A9C21")).toBeVisible();
   await page.getByText("Continue", { exact: true }).click();
-  await page.getByText("Go to TaskDrop").click();
   await expectSignedIn(page); // and closes "How staging works", which a new account is shown
 
   // Set a password: Settings → Sign-in.
@@ -121,6 +120,119 @@ test("a new phone number is asked its birth date, signs up, sets a username and 
   // Clean up: the same call the Delete account button makes.
   const call = apiAs(request, (await passwordSession(request, username, password)).access_token);
   must(await call("deleteMyAccount", { confirm: "DELETE MY ACCOUNT" }), "delete the e2e account");
+});
+
+/** A guest writes a remote request and presses "Post my request", which opens the "Make your account" pop-up. */
+async function postAsGuest(page: Page, title: string) {
+  await page.goto("/");
+  await continueAsGuest(page);
+  await page.goto("/post");
+  await page.locator("textarea").first().fill("Translate a one page letter into Hindi, online");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  // The questions step is only there when the request has questions.
+  const write = page.getByRole("button", { name: "Write my post", exact: true });
+  const titleBox = page.getByLabel("Title", { exact: true });
+  await write.or(titleBox).first().waitFor();
+  if (await write.isVisible()) await write.click();
+  await titleBox.fill(title);
+  await page.getByRole("button", { name: "Continue", exact: true }).click(); // post
+  await page.getByRole("button", { name: "Continue", exact: true }).click(); // when
+  await page.locator('input[inputmode="numeric"], input[inputmode="decimal"]').first().fill("500");
+  await page.getByRole("button", { name: /^Continue with/ }).click();
+  // Remote needs no place; then straight to Review.
+  await page.getByText("Remote / online", { exact: true }).first().click();
+  await page.getByRole("button", { name: "Review and post", exact: true }).click();
+  await page.getByRole("button", { name: "Post my request", exact: true }).click();
+  await page.getByRole("button", { name: "Create account", exact: true }).click();
+}
+
+type Mine = { title: string; status: string }[];
+type Me = { display_name: string; username: string | null; onboarded_at: string | null };
+
+test("a guest who posts is asked only a username, and the post then finishes; an account that has one finishes by itself", async ({ page, browser, request }) => {
+  test.setTimeout(300_000);
+  const phone = randomPhone();
+  const username = `e2e${phone.slice(4)}_guest`;
+  const neighbour = `Neighbour e2e${phone.slice(4)}`;
+  const first = `[e2e] quick new ${phone.slice(6)}`; // four digits: six read as a PIN code
+  const second = `[e2e] quick again ${phone.slice(6)}`;
+  let token = "";
+  let codeAskedAt = 0;
+
+  const titles = async () => must(await apiAs(request, token)<Mine>("listMyTasks"), "my tasks").map((t) => t.title);
+  const me = async () => {
+    const userId = (JSON.parse(Buffer.from(token.split(".")[1]!, "base64url").toString()) as { sub: string }).sub;
+    return must(await apiAs(request, token)<Me>("getProfile", { userId }), "my profile");
+  };
+
+  try {
+    // A new number: birth date, code, then only the username. No "About you": the post goes out by itself.
+    await postAsGuest(page, first);
+    await page.getByPlaceholder("98765 43210").fill(phone);
+    await page.getByText("Text me a code").click();
+    codeAskedAt = Date.now();
+    await expect(page.getByText("New account").first()).toBeVisible();
+    await fillBirthDate(page, "15", "6", "1995");
+    await typeTestCode(page);
+    await expect(page.getByPlaceholder("yourname")).toBeVisible();
+    token = await accessToken(page);
+    await page.getByPlaceholder("yourname").fill(username);
+    await expect(page.getByText("✓ Available")).toBeVisible();
+    await page.getByText("Continue", { exact: true }).click();
+    await expect.poll(titles, { message: "the guest's post finished", timeout: 30_000 }).toContain(first);
+    await expect(page.getByPlaceholder("Your name")).toHaveCount(0);
+    await closeStagingCard(page);
+    const made = await me();
+    expect(made.username).toBe(username);
+    expect(made.display_name, "no phone digits in the made-up name").toBe(neighbour);
+    expect(made.onboarded_at, "the full setup is still offered later").toBeNull();
+
+    // The same account, which now has a username and is not set up, comes back as a guest on a fresh browser.
+    must(await apiAs(request, token)("updateProfile", { displayName: "New user" }), "put the placeholder name back");
+    const context = await browser.newContext();
+    try {
+      const again = await context.newPage();
+      // The first save of the name fails, so "Try again" is what finishes it.
+      let refused = 0;
+      await again.route(/\/functions\/v1\/api\/[a-z-]+\/updateProfile(\?|$)/, async (route) => {
+        if (route.request().method() !== "POST" || refused > 0) return route.continue();
+        refused += 1;
+        await route.fulfill({
+          status: 400,
+          contentType: "application/json",
+          headers: { "access-control-allow-origin": "*" },
+          body: JSON.stringify({ ok: false, error: { code: "E2E", message: "e2e: not saved" } }),
+        });
+      });
+      await postAsGuest(again, second);
+      // A code can be asked for once a minute per number.
+      await again.waitForTimeout(Math.max(0, codeAskedAt + 65_000 - Date.now()));
+      await again.getByPlaceholder("98765 43210").fill(phone);
+      await again.getByText("Text me a code").click();
+      await typeTestCode(again);
+      await expect(again.getByText("Could not finish setup")).toBeVisible();
+      await expect(again.getByPlaceholder("yourname")).toHaveCount(0);
+      expect(await titles()).not.toContain(second);
+      await again.getByRole("button", { name: "Try again", exact: true }).click();
+      await expect.poll(titles, { message: "the second post finished", timeout: 30_000 }).toContain(second);
+      await expect(again.getByText("Could not finish setup")).toHaveCount(0);
+      await expect(again.getByPlaceholder("Your name")).toHaveCount(0);
+      expect(refused).toBe(1);
+      expect((await titles()).filter((t) => t === second), "posted once").toHaveLength(1);
+      expect((await me()).display_name).toBe(neighbour);
+    } finally {
+      await context.close();
+    }
+  } finally {
+    // Clean up: cancel the test's posts (an open task blocks deletion), then the Delete account button's call.
+    if (token) {
+      const call = apiAs(request, token);
+      await tidyE2eTasks(call);
+      const gone = await call("deleteMyAccount", { confirm: "DELETE MY ACCOUNT" });
+      if (!gone.ok) console.log(`Not cleaned up: e2e account ${username} (${gone.error.message})`);
+      expect(gone.ok, `delete the e2e account ${username}`).toBe(true);
+    }
+  }
 });
 
 test("a number whose birth date makes the person 17 is turned away, with no code and no account (Phase 4)", async ({ page }) => {
