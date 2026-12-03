@@ -54,7 +54,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     link: { label: 'How fees work', to: 'pricing', signedIn: true },
     oldWallet: {
       body: [
-        'When you accept an offer, the price and the hiring fee are paid to TaskDrop, which holds the money until you approve the work.',
+        'When you accept an offer, the price and the service fee are paid to TaskDrop, which holds the money until you approve the work.',
         'If you do not approve or ask for changes within the review period shown on the task, the payment is released to the worker automatically.',
       ],
     },
@@ -65,10 +65,10 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: 'What does TaskDrop charge?',
     body: [
       'Posting a task and making offers are free. TaskDrop is free to join.',
-      'You pay a service fee added on top of the offer you accept. The worker pays a commission, taken from the task’s price when payment is released. There is also a fee if the customer cancels after work has started.',
+      'You pay a service fee added on top of the offer you accept. The worker pays a TaskDrop fee, taken from the task’s price when payment is released. There is also a fee if the customer cancels after work has started.',
       'The How fees work page always shows the current figures.',
     ],
-    keywords: 'cost price commission charge percent service fee',
+    keywords: 'cost price fee charge percent service fee taskdrop fee commission',
     link: { label: 'How fees work', to: 'pricing', signedIn: true },
   },
   {
@@ -177,8 +177,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
     topic: 'earning',
     title: 'When do I get paid?',
     body: [
-      `When the customer approves the work, or does not answer within ${REVIEW} days, your share is released to your bank or UPI. Each task is paid for on its own, so there is no balance to top up or withdraw.`,
-      'The worker’s share is the price less TaskDrop’s commission.',
+      `When the customer approves the work, or does not answer within ${REVIEW} days, your pay is released to your bank or UPI. Each task is paid for on its own, so there is no balance to top up or withdraw.`,
+      'The worker is paid the price less the TaskDrop fee.',
     ],
     keywords: 'payout withdraw money bank upi release earnings',
     link: { label: 'Open Wallet', to: 'wallet', signedIn: true },

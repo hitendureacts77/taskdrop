@@ -292,12 +292,18 @@ export function Button({
   variant = 'primary',
   disabled,
   style,
+  disabledReason,
+  onDisabledPress,
 }: {
   label: string;
   onPress?: () => void;
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** Why the button is off. An off primary button then keeps a readable outline, the reason sits right above it,
+   *  and tapping it anyway calls onDisabledPress (scroll to the missing field). Same prop as PrimaryButton. */
+  disabledReason?: string;
+  onDisabledPress?: () => void;
 }) {
   const t = useTheme();
   // v2 buttons: 52 tall, pill, 15/700. Primary sits on the deep shade so
@@ -319,27 +325,28 @@ export function Button({
           ? t.colors.accentDeep
           : t.colors.ink;
   const off = Boolean(disabled) && variant === 'primary';
+  const explained = off && Boolean(disabledReason);
   const { scale, onPressIn, onPressOut } = usePressScale(t.motion.pressScale);
-  return (
+  const button = (
     <AnimatedPressable
-      onPress={onPress}
+      onPress={explained ? onDisabledPress : onPress}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
-      disabled={disabled}
+      disabled={disabled && !explained}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={explained ? `${label}. ${disabledReason}` : label}
       accessibilityState={{ disabled: Boolean(disabled) }}
       style={[
         {
-          backgroundColor: off ? t.colors.surface2 : bg,
+          backgroundColor: explained ? t.colors.surface : off ? t.colors.surface2 : bg,
           borderRadius: t.radius.pill,
           minHeight: 52,
           paddingVertical: 14,
           paddingHorizontal: 22,
           alignItems: 'center',
           justifyContent: 'center',
-          borderWidth: variant === 'ghost' ? 1.5 : 0,
-          borderColor: t.colors.line,
+          borderWidth: variant === 'ghost' || explained ? 1.5 : 0,
+          borderColor: explained ? t.colors.accentBorder : t.colors.line,
           opacity: disabled && !off ? 0.5 : 1,
           shadowColor: t.colors.btn,
           shadowOpacity: variant === 'primary' && !off && !t.isDark ? 0.3 : 0,
@@ -350,8 +357,17 @@ export function Button({
         style,
       ]}
     >
-      <RNText style={{ color: off ? t.colors.muted : fg, fontSize: 15, fontFamily: fontFamilyFor('700') }}>{label}</RNText>
+      <RNText style={{ color: explained ? t.colors.accentDeep : off ? t.colors.muted : fg, fontSize: 15, fontFamily: fontFamilyFor('700') }}>{label}</RNText>
     </AnimatedPressable>
+  );
+  if (!explained) return button;
+  return (
+    <View>
+      <RNText style={{ color: t.colors.signalDeep, fontSize: 12, lineHeight: 17, textAlign: 'center', marginBottom: 8, fontFamily: fontFamilyFor('600') }} accessibilityLiveRegion="polite">
+        {disabledReason}
+      </RNText>
+      {button}
+    </View>
   );
 }
 

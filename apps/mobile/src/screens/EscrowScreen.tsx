@@ -4,6 +4,7 @@ import { Icon } from '../components/Icon';
 import { View, Text as RNText, Animated, ScrollView, Modal, Platform } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Screen, formatINR } from '../components/ui';
+import { FeeBreakdown } from '../components/FeeBreakdown';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav, useFocusTick } from '../providers/NavProvider';
 import { useApp } from '../providers/AppStateProvider';
@@ -183,16 +184,6 @@ export function EscrowScreen() {
   const feeMinor = lockedMinor === null ? 0 : totalMinor - lockedMinor;
   const enough = balanceMinor !== null && balanceMinor >= totalMinor;
 
-  const rows: { label: string; value: string; strong: boolean }[] = [
-    { label: who ? `Chosen offer · ${who}` : 'Chosen offer', value: formatINR(lockedMinor ?? 0), strong: false },
-    {
-      label: planB ? `TaskDrop service fee · ${Math.round(liveFees.posterFee * 1000) / 10}%` : 'TaskDrop service fee · 3%',
-      value: formatINR(feeMinor),
-      strong: false,
-    },
-    ...(by ? [{ label: 'Complete by', value: by, strong: false }] : []),
-    { label: planB ? 'Total to pay' : 'Locked in this task', value: formatINR(totalMinor), strong: true },
-  ];
 
   const pay = async () => {
     if (busy || !taskId) return;
@@ -394,15 +385,14 @@ export function EscrowScreen() {
 
   const rowsView = (
     <View style={{ marginTop: desktop ? 0 : 22 }}>
-      {rows.map((r) => (
-        <View
-          key={r.label}
-          style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: t.colors.line }}
-        >
-          <RNText style={tx('400', 14, r.strong ? t.colors.ink : t.colors.muted)}>{r.label}</RNText>
-          <RNText style={tx(r.strong ? '800' : '600', 14, t.colors.ink)}>{r.value}</RNText>
-        </View>
-      ))}
+      <FeeBreakdown
+        offerMinor={lockedMinor ?? 0}
+        feeRate={liveFees.posterFee}
+        feeMinor={feeMinor}
+        heldMinor={totalMinor}
+        note={false}
+        extra={by ? [{ label: 'Complete by', value: by }] : undefined}
+      />
     </View>
   );
 

@@ -109,7 +109,7 @@ export const EXPLAINERS: Record<ExplainerKey, Explainer> = {
       {
         scene: 'paid',
         title: 'Get the reward.',
-        body: 'If the customer picks your find, you are paid the reward like any task, after the usual commission. If not, nothing is lost.',
+        body: 'If the customer picks your find, you are paid the reward like any task, after the usual TaskDrop fee. If not, nothing is lost.',
       },
     ],
     whoForTitle: 'WHO IT IS FOR',

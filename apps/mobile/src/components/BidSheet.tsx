@@ -279,6 +279,13 @@ export function BidSheet({
             onPress={() => void submit()}
             busy={busy}
             disabled={!ready}
+            disabledReason={
+              loading || ready
+                ? undefined
+                : price.trim() === '' || priceError
+                  ? 'Add your price to send an offer'
+                  : 'Add a short note, at least 10 letters'
+            }
           />
         }
       >

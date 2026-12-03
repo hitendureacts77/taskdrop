@@ -234,7 +234,7 @@ test("b+c. hire, pay on the Plan B sheet, held, start, proof, done, approve, rel
   await page.getByText(/Review the offer|Compare 1 offers?/).filter({ visible: true }).first().click();
   await page.getByText(/^Choose this offer ·/).filter({ visible: true }).first().click();
   await expect(page.getByText("Held by Razorpay until you approve").first()).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText("Total to pay")).toBeVisible();
+  await expect(page.getByText("Held until you approve", { exact: true })).toBeVisible();
   // Hire-and-pay is one confirm (review A6): the payment opens by itself; tap Pay only if it did not.
   const sheet = page.getByText("Test payment (staging)");
   if (!(await sheet.isVisible().catch(() => false))) {
