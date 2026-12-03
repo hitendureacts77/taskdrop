@@ -171,16 +171,32 @@ function sixDigits(): string {
   return String(100000 + (buf[0] % 900000));
 }
 
-type FoundUser = { id: string; email?: string; email_confirmed_at?: string | null };
+type FoundUser = { id: string; email?: string; email_confirmed_at?: string | null; is_admin?: boolean };
 
 /**
- * The account on this phone-derived email, if any.
+ * The account on this phone-derived email, if any, and whether it is an admin.
  *
- * GoTrue's admin list endpoint takes a filter, which supabase-js does not
- * expose, so this goes over REST. The filter is a partial match, hence the
- * exact comparison afterwards.
+ * One indexed lookup (phone_account_lookup, migration 313, review finding F5).
+ * If that function is not there yet (a deploy that ran ahead of its migration),
+ * it falls back to GoTrue's admin list endpoint and the separate admin check.
  */
-async function findAccount(email: string): Promise<FoundUser | null> {
+async function findAccount(admin: SupabaseClient, email: string): Promise<FoundUser | null> {
+  const { data, error } = await admin.rpc("phone_account_lookup", { p_email: email });
+  if (!error) {
+    const row = Array.isArray(data) ? data[0] : data;
+    return row?.id ? { id: row.id, email, email_confirmed_at: row.email_confirmed_at, is_admin: row.is_admin === true } : null;
+  }
+  const found = await findAccountOverRest(email);
+  if (found) found.is_admin = await isAdminAccount(admin, email);
+  return found;
+}
+
+/**
+ * The fallback. GoTrue's admin list endpoint takes a filter, which supabase-js
+ * does not expose, so this goes over REST. The filter is a partial match, hence
+ * the exact comparison afterwards.
+ */
+async function findAccountOverRest(email: string): Promise<FoundUser | null> {
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const url = new URL(`${Deno.env.get("SUPABASE_URL")}/auth/v1/admin/users`);
   url.searchParams.set("filter", email);
@@ -204,8 +220,8 @@ async function findAccount(email: string): Promise<FoundUser | null> {
  * (hole H21); signing into it would hand the person an account whose password
  * the squatter chose, so it is treated as no account.
  */
-async function accountExists(email: string): Promise<boolean> {
-  return !!(await findAccount(email))?.email_confirmed_at;
+async function accountExists(admin: SupabaseClient, email: string): Promise<boolean> {
+  return !!(await findAccount(admin, email))?.email_confirmed_at;
 }
 
 /**
@@ -378,7 +394,7 @@ async function whatsappAction(
   if (action === "wa_status") {
     let exists: boolean;
     try {
-      exists = await accountExists(email);
+      exists = await accountExists(admin, email);
     } catch (e) {
       return failed("look up account", errText(e));
     }
@@ -407,7 +423,7 @@ async function whatsappAction(
   // Today's sign-up path, as verify does it: a squatter's unconfirmed account on this address (hole H21) goes first.
   let squatter: FoundUser | null;
   try {
-    squatter = await findAccount(email);
+    squatter = await findAccount(admin, email);
   } catch (e) {
     return failed("look up account", errText(e));
   }
@@ -537,27 +553,34 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
     // has one would silently sign them into it; signing in with a number that
     // has none has nowhere to go.
     const email = `p${phone}@phone.taskdrop.app`;
-    if (body.mode === "signup" && (await accountExists(email))) {
+    // The account (with its admin flag) and this number's code row are read
+    // together; the checks below still run in the same order (finding F5).
+    const [found, priorRead] = await Promise.all([
+      findAccount(admin, email).then(
+        (a) => ({ ok: true as const, a }),
+        () => ({ ok: false as const, a: null }),
+      ),
+      admin
+        .from("auth_codes")
+        .select("attempts, sends_in_window, window_started_at, last_sent_at, code, expires_at")
+        .eq("phone", phone)
+        .maybeSingle(),
+    ]);
+    if (!found.ok) return json({ error: "Could not check that number. Try again in a moment." }, 503);
+    const exists = !!found.a?.email_confirmed_at;
+    if (body.mode === "signup" && exists) {
       return json(
         { error: "An account with this number already exists. Sign in instead.", accountExists: true },
         409,
       );
     }
-    if (body.mode === "signin" && !(await accountExists(email))) {
+    if (body.mode === "signin" && !exists) {
       return json({ error: "No account found for that number. Create one instead.", noAccount: true }, 404);
     }
     // No code is ever sent to an admin account (migration 078).
-    try {
-      if (await isAdminAccount(admin, email)) return json({ error: ADMIN_NO_SMS }, 403);
-    } catch (e) {
-      return json({ error: e instanceof Error ? e.message : "Could not check that number" }, 503);
-    }
+    if (found.a?.is_admin) return json({ error: ADMIN_NO_SMS }, 403);
 
-    const { data: prior } = await admin
-      .from("auth_codes")
-      .select("attempts, sends_in_window, window_started_at, last_sent_at, code, expires_at")
-      .eq("phone", phone)
-      .maybeSingle();
+    const { data: prior } = priorRead;
 
     const fresh = !!prior && now - new Date(prior.window_started_at).getTime() < windowMs;
 
@@ -580,8 +603,8 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
     if (!skipSms) {
       let hasAccount = accountFromMode(body.mode);
       if (hasAccount === null) {
-        // No door named (an old app): look the number up, and on a failed lookup take the stricter side.
-        hasAccount = await accountExists(email).catch(() => false);
+        // No door named (an old app): the lookup above already answered it.
+        hasAccount = exists;
       }
       const phoneKey = await phoneCounterKey(phone, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
       const { data: taken, error: takeErr } = await admin.rpc("take_sms_send", {
@@ -716,7 +739,15 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
     // Checked before the code is burned, so someone who picked the wrong door
     // can switch to sign-up and reuse the code they already have instead of
     // waiting out the resend cooldown.
-    if (wantsSignIn && !(await accountExists(email))) {
+    // One lookup answers the door, the admin guard and the squatter check (finding F5).
+    let found: FoundUser | null;
+    try {
+      found = await findAccount(admin, email);
+    } catch (e) {
+      return json({ error: e instanceof Error ? e.message : "Could not check that number" }, 503);
+    }
+    const exists = !!found?.email_confirmed_at;
+    if (wantsSignIn && !exists) {
       return json(
         { error: "No account found for that number. Create one instead.", noAccount: true },
         404,
@@ -725,7 +756,7 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
 
     // And the reverse: "Create account" with a number that already has one
     // must not quietly sign into it.
-    if (!wantsSignIn && (await accountExists(email))) {
+    if (!wantsSignIn && exists) {
       return json(
         { error: "An account with this number already exists. Sign in instead.", accountExists: true },
         409,
@@ -743,7 +774,8 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
     // And never a session for an admin account, even if the role was granted
     // after the code was sent (migration 078).
     try {
-      if (await isAdminAccount(admin, email)) {
+      // The admin flag comes from the lookup above, made at this verify.
+      if (found?.is_admin) {
         await admin.from("auth_codes").delete().eq("phone", phone);
         return json({ error: ADMIN_NO_SMS }, 403);
       }
@@ -757,7 +789,7 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
     if (!wantsSignIn) {
       // A squatter's unconfirmed account on this address (hole H21) is removed
       // first, so the person gets a fresh account of their own.
-      const squatter = await findAccount(email);
+      const squatter = found;
       if (squatter && !squatter.email_confirmed_at) {
         const { error: delErr } = await admin.auth.admin.deleteUser(squatter.id);
         if (delErr) return failed("remove unconfirmed account", delErr);
