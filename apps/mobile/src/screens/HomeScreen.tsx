@@ -28,6 +28,8 @@ import { TaskMediaThumb } from '../components/TaskMediaThumb';
 import { AppHeader } from '../components/AppHeader';
 import { categoryLabel } from '../components/WorkCard';
 import { HomeSections } from '../components/HomeSections';
+import { reportFabScroll } from '../lib/fabScroll';
+import { FAB_HEIGHT } from '../components/CreateFab';
 import { roughPlace } from '../lib/place';
 import { ListingCard } from '../components/ListingCard';
 import { Rail } from '../components/Rail';
@@ -888,6 +890,8 @@ export function HomeScreen() {
       <>
       <ScreenList
         data={loading ? [] : feed}
+        onScrollY={reportFabScroll}
+        bottomSpace={FAB_HEIGHT + 56}
         keyExtractor={(row) => row.id}
         renderItem={({ item, index }) => {
           const act = cardActions(item);
@@ -1062,7 +1066,7 @@ export function HomeScreen() {
   }
 
   return (
-    <Screen scroll padded={false} onRefresh={refresh} refreshing={refreshing}>
+    <Screen scroll padded={false} onRefresh={refresh} refreshing={refreshing} onScrollY={reportFabScroll}>
       <FadeIn duration={260}>
         <AppHeader />
         {/* A worker's home is one Jobs for you list with chips (For you, near
@@ -1110,7 +1114,7 @@ export function HomeScreen() {
           }
         />
         {/* Room under the last section so the drop button never covers it. */}
-        {worker ? <View style={{ height: desktop ? 48 : 110 }} /> : null}
+        {worker ? <View style={{ height: desktop ? 48 : 132 }} /> : null}
       </FadeIn>
     </Screen>
   );

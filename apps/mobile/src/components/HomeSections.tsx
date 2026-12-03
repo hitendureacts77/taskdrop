@@ -51,6 +51,9 @@ import { JobsNearHero } from './JobsNearHero';
 import { MapShortcuts } from './MapShortcuts';
 import { SafeSheet, TrustLine } from './SafeOnTaskDrop';
 import { HomeImproveCard } from './HomeImproveCard';
+import { BookAgainCard, RegularsCard, RotatingExample, StreakLine, UpdatingDot, useRegularsHome } from './HomeExtras';
+import { useLastKnown } from '../lib/lastKnown';
+import { knownKey } from '../lib/lastKnownCore';
 import { HeroCard } from './Hero';
 import { Drop, Ripples } from './Ripples';
 import { cardSurface } from './ui';
@@ -143,7 +146,7 @@ const DONE = ['COMPLETED', 'AUTO_COMPLETED', 'CANCELLED'];
 function PostTop({ footer }: { footer?: React.ReactNode }) {
   const t = useTheme();
   // The wide composer gets its picture beside it (W2).
-  const { desktop, tablet, nativeWide, contentWidth } = useLayout();
+  const { desktop, tablet, nativeWide, contentWidth, short, width } = useLayout();
   const phoneWidth = !desktop && !tablet && !nativeWide;
   const wideHero = desktop;
   // D9: the hero is a 7/5 row (composer, art); the picture grows a little once the column is wide.
@@ -165,12 +168,17 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
   const [place, setPlace] = useState<string | null>(() => peekArea(userId ?? (guest ? 'guest' : null))?.label ?? null);
   const [pickPlace, setPickPlace] = useState(false);
   const [pulse, setPulse] = useState<NearbyPulse | null>(null);
+  const [askPaused, setAskPaused] = useState(false);
+  const { regulars, last: lastApproved } = useRegularsHome();
+  // J7: the last pulse this device read shows at once, with a small "updating" dot, until the fresh one arrives.
+  const pulseKnown = useLastKnown<NearbyPulse>(knownKey(userId ?? (guest ? 'guest' : null), 'pulse'), pulse);
   const [posted, setPosted] = useState<Task[]>([]);
   // One read for every helper figure on this screen (the card, the pill, the sheet, the desktop panel).
   const { area: myArea, loaded: myAreaLoaded } = useMyArea();
   const people = useNearPeople(myArea, myAreaLoaded);
   const counts = people.list ? peopleCounts(people.list, people.now) : null;
-  const shownPulse = pulse && counts ? { ...pulse, activeNow: counts.live } : pulse;
+  const basePulse = pulseKnown.value;
+  const shownPulse = basePulse && counts ? { ...basePulse, activeNow: counts.live } : basePulse;
   const withinKm = counts ? { n: counts.n, km: NEAR_PEOPLE_KM } : null;
   const needs = usePosterNeeds(active, offers, guest);
   const pickNeed = usePosterNeedPick(active);
@@ -269,7 +277,14 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
       onPress={() => setPickPlace(true)}
       flush
       inHeader={inHeader}
-      right={inHeader ? undefined : pill}
+      right={
+        inHeader ? undefined : (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {pulseKnown.updating ? <UpdatingDot /> : null}
+            {pill}
+          </View>
+        )
+      }
     />
   );
   // Desktop (WebHire): the area on the left of the page header, a search bar in its middle. Enter shows Home's
@@ -290,7 +305,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
      quick questions, writes the post and checks it with you. Speaking a task
      is on that screen (its Speak button). */
   const hero = (
-    <HeroCard style={{ marginTop: desktop ? 0 : 10 }} radius={desktop ? 16 : undefined} padding={wideHero ? 30 : 20}>
+    <HeroCard style={{ marginTop: desktop ? 0 : 10 }} radius={desktop ? 16 : undefined} padding={wideHero ? 30 : short ? 14 : 20}>
       <View style={{ flexDirection: 'row', gap: 28 }}>
         <View style={wideHero ? { flex: 7, maxWidth: 720, justifyContent: 'center' } : { flex: 1.25 }}>
           {/* D22: the question is the title; "How TaskDrop works" is the ? beside it. */}
@@ -305,6 +320,10 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
           </RNText>
           <Pressable
             onPress={openComposer}
+            onPressIn={() => setAskPaused(true)}
+            onFocus={() => setAskPaused(true)}
+            onBlur={() => setAskPaused(false)}
+            onPressOut={() => setAskPaused(false)}
             accessibilityRole="button"
             accessibilityLabel="Say what you need. Opens the new task screen"
             style={({ pressed }) => ({
@@ -323,9 +342,11 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
               transform: [{ scale: pressed ? 0.985 : 1 }],
             })}
           >
-            <RNText style={tx('400', 15, t.colors.muted, { flex: 1, lineHeight: 22 })}>
-              {wideHero ? 'Type it your way: clean my kitchen' : 'Tap to type it your way: clean my kitchen'}
-            </RNText>
+            <RotatingExample
+              prefix={wideHero ? 'Type it your way: ' : 'Tap to type it your way: '}
+              paused={askPaused}
+              style={{ ...tx('400', 15, t.colors.muted, { flex: 1, lineHeight: 22 }) }}
+            />
             <View style={{ height: 38, borderRadius: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: t.colors.btn }}>
               <RNText style={tx('800', 14, t.colors.onBtn)}>Post</RNText>
               <Icon name="chevronRight" size={15} color={t.colors.onBtn} strokeWidth={2.4} />
@@ -492,13 +513,27 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
     <>
       <View style={{ paddingHorizontal: 20 }}>
         {areaBar(false)}
-        <JustPosted tasks={posted} onOpen={postLike} onOpenList={() => setLiveOpen(true)} />
+        {/* Review fix I18/A17: the ask box comes first; Just posted is one slim row under it. */}
         {hero}
+        <JustPosted tasks={posted} onOpen={postLike} onOpenList={() => setLiveOpen(true)} />
 
-        <HomeNeedsNow items={needs} side="hire" onPick={pickNeed} allCount={postCount} />
-
-        {/* 1.19 H: the same short live map card as Earn, in jade, then shortcuts to the map. */}
-        {helpersMap}
+        {short && width >= 600 ? (
+          // D18: a phone on its side keeps the phone layout; its cards flow side by side.
+          <View testID="home-short-row" style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginTop: 12 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <HomeNeedsNow items={needs} side="hire" onPick={pickNeed} allCount={postCount} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>{helpersMap}</View>
+          </View>
+        ) : (
+          <>
+            <HomeNeedsNow items={needs} side="hire" onPick={pickNeed} allCount={postCount} />
+            <RegularsCard regulars={regulars} />
+            <BookAgainCard last={lastApproved} />
+            {/* 1.19 H: the same short live map card as Earn, in jade, then shortcuts to the map. */}
+            {helpersMap}
+          </>
+        )}
 
         {/* D22 H1: what only TaskDrop does, as big icons. Owner, 28 Nov: high on the page, where "Help improve
             TaskDrop" used to be. */}
@@ -512,7 +547,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
       {footer}
       {/* Owner, 28 Nov: a small "Help improve TaskDrop" card closes the page (the full board is on Profile). The room
           under it keeps the drop button off it. */}
-      <View style={{ paddingHorizontal: 20, paddingBottom: 110 }}>
+      <View style={{ paddingHorizontal: 20, paddingBottom: 132 }}>
         <HomeImproveCard />
       </View>
     </>
@@ -865,7 +900,12 @@ function EarnTop() {
   }, [place, radius]);
 
   const w = stats && stats.role === 'worker' ? stats : null;
-  const level = levelFor(w?.jobsDone ?? 0, rating);
+  // J7: the level and tasks on the go from the last read show at once, with an "updating" dot, until the fresh read.
+  const levelKnown = useLastKnown<{ jobsDone: number; rating: number; live: number }>(
+    guest ? null : knownKey(userId, 'level'),
+    w ? { jobsDone: w.jobsDone, rating, live: w.jobsLive } : null,
+  );
+  const level = levelFor(levelKnown.value?.jobsDone ?? 0, levelKnown.value?.rating ?? 0);
 
   const toggleSave = async (id: string) => {
     // Already saved: ask before removing it. Saving stays one tap.
@@ -981,6 +1021,7 @@ function EarnTop() {
     <HeroCard radius={desktop ? 16 : 24} padding={18} watermark={false} ringSize={200}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <RNText style={tx('700', 12, onHero.text, { flex: 1 })}>Find your next task</RNText>
+        {levelKnown.updating ? <UpdatingDot color={onHero.text} /> : null}
         {/* D22 H2: "How TaskDrop works" is the ? in the card's corner, as on the Hire side. */}
         <HowButton onPress={() => go('intro', { replay: true, side: 'earn' })} size={28} />
       </View>
@@ -1007,7 +1048,7 @@ function EarnTop() {
           </RNText>
         </View>
         <View style={{ alignItems: 'center', minWidth: 64 }}>
-          <RNText style={tx('800', 30, onHero.text, { fontVariant: ['tabular-nums'] })}>{w?.jobsLive ?? 0}</RNText>
+          <RNText style={tx('800', 30, onHero.text, { fontVariant: ['tabular-nums'] })}>{levelKnown.value?.live ?? 0}</RNText>
           <RNText style={tx('600', 11.5, onHero.text)}>on the go</RNText>
         </View>
       </View>
@@ -1159,6 +1200,7 @@ function EarnTop() {
       <View testID="home-jobs-map" style={{ marginTop: desktop ? 0 : 20 }}>
         <JobsNearHero onOpenMap={() => go('explore')} hideSetArea={guest} />
         <MapShortcuts worker />
+        <StreakLine />
       </View>
 
       {jobsForYou}

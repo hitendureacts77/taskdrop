@@ -30,6 +30,8 @@ export {
 } from './MapPinLayer';
 
 export type JobsMapProps = {
+  /** Called once the first tiles are drawn (web tile map): Home's map strip hides its shimmer then. */
+  onReady?: () => void;
   me: { lat: number; lng: number } | null;
   pins: JobPin[];
   selectedId: string | null;
