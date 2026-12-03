@@ -346,7 +346,8 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
           headers: rzpHeaders(RZP_ID, RZP_SECRET), signal: outsideCall(),
         });
         const found = again.ok ? ((await again.json()) as { payment_links?: Array<Record<string, unknown>> }).payment_links?.[0] : null;
-        if (!found?.id || !found.short_url) return slowAnswer();
+        // Only ever this caller's own link: the reference is a hash of their id, and it must match what came back.
+        if (!found?.id || !found.short_url || found.reference_id !== referenceId) return slowAnswer();
         const { data: kept } = await admin.from("payments").select("id, link_url, status").eq("provider_ref", String(found.id)).maybeSingle();
         if (kept?.link_url) return json({ ok: true, paymentId: kept.id, url: kept.link_url, amountMinor: amount, reused: true });
         link = found;
