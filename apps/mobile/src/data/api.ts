@@ -1284,6 +1284,8 @@ export const listBlockedUsers = () => act<BlockedUser[]>('listBlockedUsers');
 export const unblockUser = (userId: string) => act<null>('unblockUser', { userId });
 
 export const getProof = (taskId: string) => quietly<Proof | null>('getProof', { taskId }, null);
+/** Every proof sent on a task, newest first: the earlier ones stay in view after "Ask for changes" (migration 310). */
+export const listProofs = (taskId: string) => quietly<Proof[]>('listProofs', { taskId }, []);
 
 // -------------------------------------------------------- poster options --
 

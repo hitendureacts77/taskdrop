@@ -8,6 +8,7 @@ import { useAuth } from '../providers/AuthProvider';
 import { listMyAssignments, listMyBids, type Task } from '../data/api';
 import { openPostedTask, openRow, workerAssignmentRow, workerBidRow, type ViewRow } from '../lib/taskRows';
 import { posterNeeds, workerHomeNeeds, type Need } from '../lib/myTasksBoard';
+import { mergeCrewNeeds } from '../lib/crewCards';
 import { useFees } from '../lib/useFees';
 import { HitArea, tx } from './primitives';
 import { formatINR } from './ui';
@@ -30,13 +31,17 @@ export function usePosterNeeds(tasks: Task[] | null, offers: Map<string, number>
     () =>
       guest || !tasks
         ? []
-        : posterNeeds(tasks, {
-            offersOf: (id) => offers.get(id) ?? 0,
-            // Home does not look the hired person up; the rows then say "the worker".
-            nameOf: () => null,
-            payText: (x) => formatINR(posterEscrowCharge((x as Task).locked_minor ?? (x as Task).benchmark_minor, fees.posterFee)),
-            now: Date.now(),
-          }),
+        : mergeCrewNeeds(
+            posterNeeds(tasks, {
+              offersOf: (id) => offers.get(id) ?? 0,
+              // Home does not look the hired person up; the rows then say "the worker".
+              nameOf: () => null,
+              payText: (x) => formatINR(posterEscrowCharge((x as Task).locked_minor ?? (x as Task).benchmark_minor, fees.posterFee)),
+              now: Date.now(),
+            }),
+            // A crew's helpers make one row (owner 3 Dec), opening the crew page.
+            (id) => tasks.find((x) => x.id === id)?.crew_id,
+          ),
     [tasks, offers, guest, fees.posterFee],
   );
 }
@@ -123,6 +128,7 @@ export function HomeNeedsNow({
 export function usePosterNeedPick(tasks: Task[] | null) {
   const { go } = useNav();
   return (n: Need) => {
+    if (n.crewId) return go('crew', { crewId: n.crewId, member: true });
     const task = (tasks ?? []).find((x) => x.id === n.taskId);
     if (!task) return go('myTasks');
     if (n.kind === 'repost') return go('aiPost', { similar: task });

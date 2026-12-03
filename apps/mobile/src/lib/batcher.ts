@@ -25,7 +25,7 @@ export const BATCHABLE_OPS: ReadonlySet<string> = new Set([
   'listNotifications', 'countUnreadNotifications', 'countUnreadFor', 'countMyReferrals', 'signMedia',
   // Reads that used to leave on their own beside a batch (poster Home's workers and trends, the wallet's fees).
   'listActiveWorkers', 'trendingCategories', 'platformHighlights', 'topEarners', 'feesSince', 'notificationSides',
-  'getNotification', 'getProof', 'listMyDisputes', 'listDisputeReasons', 'listBlockedUsers', 'usernameAvailable',
+  'getNotification', 'getProof', 'listProofs', 'listMyDisputes', 'listDisputeReasons', 'listBlockedUsers', 'usernameAvailable',
   'listTickets', 'getTicket', 'accountDeletionCheck', 'platformStats', 'huntFinds', 'huntCounts',
   // Home in one request (speed review J2): the feed, and the two reads that used to leave on their own beside it.
   'homeFeed', 'listWithPosters', 'nearbyPulse', 'promotedLive', 'myBidTaskIds',

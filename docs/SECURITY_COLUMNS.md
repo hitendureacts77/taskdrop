@@ -73,8 +73,9 @@ A person's **own** profile read adds only `referral_code`, `weekly_goal_minor` a
 | payout_mode | parties only | How the worker is paid. |
 | wallet_refunded_at | parties only | A refund to the poster's wallet. |
 | preferred_worker_id | parties only | Names the person a poster asked first; nobody else needs it. The app does not read it. |
+| revision_requested_at | parties only | When the poster last asked for changes (migration 310). Mark done needs proof written after it; the job screen uses it to tell earlier proof from new. |
 
-A task answer about someone else's task has these 9 columns removed. A **party** is the poster, or a worker with an assignment on the task. A bidder whose offer was not accepted is not a party: `listMyBids` keeps the money fields only on the task whose accepted offer is theirs.
+A task answer about someone else's task has these parties-only columns removed. A **party** is the poster, or a worker with an assignment on the task. A bidder whose offer was not accepted is not a party: `listMyBids` keeps the money fields only on the task whose accepted offer is theirs.
 
 ## Other tables people can read beyond their own rows
 

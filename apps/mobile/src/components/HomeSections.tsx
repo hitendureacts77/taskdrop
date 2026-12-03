@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text as RNText, Pressable, Animated, Easing, Platform } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { onHero } from '../theme';
 import { useFocusTick, useNav } from '../providers/NavProvider';
 import { openPostedTask } from '../lib/taskRows';
+import { groupPosts } from '../lib/crewCards';
 import { useMode } from '../providers/ModeProvider';
 import { useActions } from '../providers/AppStateProvider';
 import { useAuth } from '../providers/AuthProvider';
@@ -172,6 +173,8 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
   const withinKm = counts ? { n: counts.n, km: NEAR_PEOPLE_KM } : null;
   const needs = usePosterNeeds(active, offers, guest);
   const pickNeed = usePosterNeedPick(active);
+  // Live posts, a crew counted once (lib/crewCards): the "All N in My tasks" link.
+  const postCount = useMemo(() => groupPosts(active ?? []).length, [active]);
 
   // What is going on around the poster's area, in two real numbers (item 4).
   const loadPulse = useCallback(async (at: { lat: number; lng: number } | null, alive: () => boolean = () => true) => {
@@ -410,8 +413,22 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
   if (desktop) {
     // Needs you now as a short table: what is theirs to do first, then what waits on someone else.
     const rank = (s: PublishedStep) => (s.tone === 'accent' ? 0 : s.tone === 'signal' ? 1 : 2);
-    const rows = (active ?? [])
-      .map((task) => ({ task, offers: offers.get(task.id) ?? 0, fresh: fresh.get(task.id) ?? 0, step: nextStep(task, offers.get(task.id) ?? 0) }))
+    // One row per post: a crew's helpers fold into one row that opens the crew page (lib/crewCards, owner 3 Dec).
+    const units = groupPosts(active ?? [], (id) => offers.get(id) ?? 0);
+    const rows = units
+      .map((u) => {
+        if (u.kind === 'solo') {
+          const task = u.task;
+          return { task, offers: offers.get(task.id) ?? 0, fresh: fresh.get(task.id) ?? 0, step: nextStep(task, offers.get(task.id) ?? 0) };
+        }
+        const step: PublishedStep = {
+          line: `${u.summary.label} · ${u.summary.state}`,
+          button: 'Open the crew',
+          tone: u.summary.needYou > 0 ? 'accent' : u.summary.tone === 'problem' ? 'signal' : 'muted',
+        };
+        const crewOffers = u.tasks.reduce((n, x) => n + (x.status === 'OPEN' ? (offers.get(x.id) ?? 0) : 0), 0);
+        return { task: u.lead, offers: crewOffers, fresh: 0, step };
+      })
       .sort((a, b) => rank(a.step) - rank(b.step))
       // Three rows keep Home calm (1.19 R); "All N in My tasks" opens the full list.
       .slice(0, 3);
@@ -423,7 +440,12 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
             <>
               {hero}
               {rows.length > 0 ? (
-                <PublishedTable rows={rows} total={active?.length ?? 0} onOpen={(task) => openPostedTask(task, go)} onManage={() => go('myTasks')} />
+                <PublishedTable
+                  rows={rows}
+                  total={postCount}
+                  onOpen={(task) => (task.crew_id ? go('crew', { crewId: task.crew_id, member: true }) : openPostedTask(task, go))}
+                  onManage={() => go('myTasks')}
+                />
               ) : null}
               {/* Owner, 28 Nov: Only on TaskDrop high on the page; Help improve TaskDrop closes it. */}
               {only}
@@ -470,7 +492,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
         <JustPosted tasks={posted} onOpen={postLike} onOpenList={() => setLiveOpen(true)} />
         {hero}
 
-        <HomeNeedsNow items={needs} side="hire" onPick={pickNeed} allCount={active?.length ?? 0} />
+        <HomeNeedsNow items={needs} side="hire" onPick={pickNeed} allCount={postCount} />
 
         {/* 1.19 H: the same short live map card as Earn, in jade, then shortcuts to the map. */}
         {helpersMap}

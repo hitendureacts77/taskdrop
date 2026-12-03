@@ -609,6 +609,16 @@ export const READ_OPS: Record<string, Op> = {
     return res.error ? null : (res.data ?? null);
   },
 
+  /**
+   * Every proof sent on a task, newest first (migration 310): after "Ask for changes" the job screen keeps the
+   * earlier proof in view as history, and tells it apart from the new one. Row rules: the worker and the poster.
+   */
+  listProofs: async (ctx, a) => {
+    const res = await ctx.db.from("task_proofs").select(PROOF_SELECT).eq("task_id", uuid(a, "taskId"))
+      .order("created_at", { ascending: false }).limit(20);
+    return res.error ? [] : (res.data ?? []);
+  },
+
   promotableTasks: async (ctx) => {
     const list = rows<{ id: string; title: string; benchmark_minor: number; status: string }>(
       await ctx.db.from("tasks").select("id,title,benchmark_minor,status").eq("poster_id", ctx.userId)
