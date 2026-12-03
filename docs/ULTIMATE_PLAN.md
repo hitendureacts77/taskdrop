@@ -323,7 +323,7 @@ You said "Yes, build it" on 22 Nov (freeze day), so D32 went in as the last feat
 **Still to do: Claude's**
 
 - [ ] The Hire card "Full map" opens the full-screen map, not Explore's People layer (as drawn earlier; ask if you want it changed)
-- [ ] "Add to my skills" opens the About tab of the worker profile, not Skills
+- [x] "Add to my skills" opens the About tab of the worker profile, not Skills · Done 3 Dec (PR 788: opens the Skills tab; "Edit skills" too)
 - [ ] A test draft task is left on the phone's test account (My tasks, Drafts): delete it
 
 </details>
@@ -414,7 +414,7 @@ Decision 38: these areas: ___
 **Pending on Claude's side (kept open, 2 Dec):**
 - Look once at the browser tests ("End-to-end" and "Two-person test") on the last merges; they were still queued. Fix at once if red.
 - [x] Find out why the SQL test `notification_wording` ("review reminder") failed once on CI and passed on re-run, and why "money and access rules" was red once on main at `1d61bd33` (probably the same test). · Done 3 Dec: the red at `1d61bd33` was not the test. The CI machine still held database port 54322, so the database never started. The CI step now retries once. The "review reminder" failure has no saved log and could not be reproduced. The test now fails with a clear message if the reminder run is skipped because another run holds its lock.
-- Small follow-ups not built: the take-home line in the desktop Find work rows; the My tasks counters show 0 when loading fails; the order of the skip link; the Sentry late-load option.
+- Small follow-ups · Done 3 Dec (PR 788): My tasks counters show "–" instead of 0 when loading fails (poster view); "Skip to main content" is now the first Tab stop; the take-home line was already in the desktop Find work rows (since PR 686). Still open: the Sentry late-load option.
 - Optional tidy-up: scratch folders `C:	d-toolsscratch-speed`, `scratch-speed-apk`, `scratch-main2`, and old test worktrees (`wt-aa-webtest` has two unpushed merge commits).
 
 The progress of the whole review is in `docs/APPLICATION_ANALYSIS_AND_IMPROVEMENT.md`.
@@ -2470,7 +2470,7 @@ done 1.18
 - [x] B10 (Low) a refund sent by staff was invisible to the poster · Done 29 Nov: every Razorpay refund now tells the payer ("Refund sent", amount, back to the account they paid from) and adds a Refunded line to their money record and wallet activity (migration 257, user PR for B10/B11)
 - [x] B11 (Medium) stopping a promotion said the unused part comes back but nothing did · Done 29 Nov: your decision 6 kept; staff Stop now refunds paid minus spent through Razorpay to the payment it came from (Plan B holds no balance, so no wallet credit), once only, with a notice and a ledger line; a natural end still keeps what is left, as the Promote screen says (migration 257, razorpay refund-promotion, admin Send refund retry)
 - [x] New from pass 2: B12 (Low) a given-back payout page scrolls sideways at 1280 px · Done 29 Nov · admin PR 98
-- [x] Redeploy admin.taskdrop.in and taskdrop.in once Vercel's 100-builds-a-day free limit resets · Done 3 Dec: taskdrop.in builds every merge again (PR 781 READY); admin.taskdrop.in rebuilt from admin PR 111
+- [x] Redeploy admin.taskdrop.in and taskdrop.in once Vercel's 100-builds-a-day free limit resets · Done 3 Dec: taskdrop.in built PR 781; admin.taskdrop.in rebuilt from admin PR 111. The limit was hit again the same day (PR 787), so Vercel now builds only redesigned-2.0 and main, not every PR branch (branch previews cannot sign in anyway). taskdrop.in catches up with PRs 787-788 once the limit resets
 - [x] P1 shell (8 sections, top bar, search, staging ribbon, dark mode, hide test data, role-aware menu) + Inbox + Money holds & moves + task dispute page · Replaced 28 Nov by design v2: built as WP0–WP10 above (today's pages kept, improved in place)
 - [x] P2 person page + app switches and settings (confirm tiers + authenticator code) + audit log in plain sentences · Replaced by WP3, WP8a, WP8b (no authenticator for now, design v2)
 - [x] P3 Safety, Support, Feedback board, Growth, Reports · Replaced by WP5, WP6, WP7, WP9
