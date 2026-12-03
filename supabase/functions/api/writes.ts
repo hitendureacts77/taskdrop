@@ -454,6 +454,16 @@ export const WRITE_OPS: Record<string, Op> = {
     });
     return null;
   },
+  /** Change my push switches or task alert choices (migration 322); a missing key keeps its value. */
+  setNotificationSettings: rpcOp("notification_settings_set", (a) => {
+    const opt = (k: string) => (a[k] == null ? null : bool(a, k));
+    return {
+      p_offers: opt("offers"), p_messages: opt("messages"), p_updates: opt("updates"), p_tips: opt("tips"),
+      p_alerts_on: opt("alertsOn"),
+      p_alerts_per_day: a.alertsPerDay == null ? null : int(a, "alertsPerDay", 1, 5),
+      p_pause_days: a.pauseDays == null ? null : int(a, "pauseDays", 0, 7),
+    };
+  }),
   setPromoAlerts: rpcOp("set_promo_alerts", (a) => ({ p_on: bool(a, "on", true) })),
 
   // ---- posts, quotes, proof and chat ----

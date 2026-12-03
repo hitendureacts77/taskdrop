@@ -1493,6 +1493,9 @@ export const READ_OPS: Record<string, Op> = {
     return res.error ? 0 : (res.count ?? 0);
   },
 
+  /** What reaches my phone, and my task alert choices (migration 322). */
+  getNotificationSettings: rpcOp("notification_settings_get"),
+
   /** Which side each notification belongs to: { [id]: 'poster' | 'worker' | 'both' }. */
   notificationSides: async (ctx, a) => {
     const list = a.rows;

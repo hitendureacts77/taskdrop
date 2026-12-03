@@ -30,6 +30,7 @@ export const NATIVE_HEADER_SCREENS: readonly ScreenName[] = [
   'listing',
   'myQuotes',
   'notifications',
+  'notificationSettings',
   'postDetails',
   'pricing',
   'regulars',

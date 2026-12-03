@@ -38,6 +38,7 @@ import {
   readPushReceipts,
   saveAlert,
   sendPush,
+  sendPushBatch,
   STORAGE_BATCH,
   toEvents,
   tokensForKeys,
@@ -263,6 +264,21 @@ const pushSend = inngest.createFunction(
     const notificationId = String(event.data?.notification_id ?? "");
     if (!notificationId) return { skipped: "no notification" };
     return await sendPush(rpc, fetch, notificationId, (e, stage) => captureServerError(e, { job: "push-send", stage }));
+  },
+);
+
+/**
+ * Task alerts for workers (migration 322): the database picks the workers and writes the bell rows when a task
+ * is posted (or at 8 am after quiet hours) and sends one event with every notification id. One run pushes them
+ * all, so a task costs one execution, not one per worker (staging is on the Hobby plan).
+ */
+const taskAlertsPush = inngest.createFunction(
+  { id: "task-alerts-push", triggers: [{ event: "taskdrop/task_alerts.ready" }], retries: 3, onFailure: reportFailure("task-alerts-push") },
+  async ({ event }) => {
+    const raw: unknown = event.data?.notification_ids;
+    const ids = Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string" && x.length > 0) : [];
+    if (ids.length === 0) return { skipped: "no notifications" };
+    return await sendPushBatch(rpc, fetch, ids, (e, stage) => captureServerError(e, { job: "task-alerts-push", stage }));
   },
 );
 
@@ -595,7 +611,7 @@ Deno.serve(serve({
   client: inngest,
   functions: [
     outboxSweeper, jobFailureReport, teamAlert, nightlyReconcile,
-    pushSend, pushReceipts, pushNotification, accountFiles, mediaPurge, strayImageKitFiles, safetyAlarm,
+    pushSend, pushReceipts, pushNotification, taskAlertsPush, accountFiles, mediaPurge, strayImageKitFiles, safetyAlarm,
     moneyMoves, moneyMatch, morningBriefNote,
   ],
   servePath: "/functions/v1/inngest",

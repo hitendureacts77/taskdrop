@@ -86,6 +86,7 @@ export const APP_ROUTES = [
   '/wallet',
   '/messages',
   '/notifications',
+  '/notifications/settings',
   '/profile',
   '/account',
   '/post',
