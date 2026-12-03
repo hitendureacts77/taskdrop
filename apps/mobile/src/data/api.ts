@@ -1,5 +1,5 @@
 import type { ChatState } from '../lib/chatWindow';
-import { ApiError, friendlyMessage, reportError } from '../lib/errors';
+import { ApiError, friendlyMessage, readRefusal, refusalError, reportError } from '../lib/errors';
 import { callApi } from '../lib/gateway';
 import { ACCOUNT_WRITES, NeedsAccountError, isGuestOp, needAccount } from '../lib/guest';
 import { clientHeaders } from '../lib/appInfo';
@@ -1056,8 +1056,9 @@ async function functionError(error: unknown, fallback: string): Promise<Error> {
   const context = (error as { context?: unknown }).context;
   if (context instanceof Response) {
     try {
-      const body = (await context.clone().json()) as { error?: string };
-      if (body?.error) return new Error(body.error);
+      // Either refusal shape, read the same way (lib/errors.ts readRefusal, F15): the code and "may retry" travel with it.
+      const refusal = readRefusal(await context.clone().json());
+      if (refusal) return refusalError(refusal);
     } catch {
       /* not JSON — fall through */
     }
@@ -1133,9 +1134,9 @@ async function callMoney<T>(body: Record<string, unknown>, failed: string): Prom
     log.error('money request failed', { action: String(body.action) });
     throw await functionError(error, failed);
   }
-  const out = data as T & { error?: string };
-  if (out?.error) throw new Error(out.error);
-  return out;
+  const refusal = readRefusal(data);
+  if (refusal) throw refusalError(refusal);
+  return data as T;
 }
 
 export type MoneyCheckout =

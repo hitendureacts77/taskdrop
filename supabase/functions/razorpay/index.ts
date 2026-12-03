@@ -3,10 +3,11 @@ import { createClient } from "jsr:@supabase/supabase-js@2.116.0";
 import { secret } from "../_shared/secrets.ts";
 import { gatewayHeaders } from "../_shared/gateway.ts";
 import { guardKey } from "../_shared/keyGuard.ts";
-import { TOO_FAST, withinRate } from "../_shared/rateLimit.ts";
 import { safeReturnUrl } from "../_shared/returnUrl.ts";
 import { outsideCall } from "../_shared/timeouts.ts";
-import { STANDING_REFUSAL, mustRefuse, standingOf } from "../_shared/standing.ts";
+import { checkCaller } from "../_shared/caller.ts";
+import { inRefusalShape, refuseDb } from "../_shared/refusal.ts";
+import { isDuplicateReference, linkReference } from "../_shared/linkReference.ts";
 import { guarded, captureSecurityEvent, captureServerError, logServer } from "../_shared/monitoring.ts";
 import { paidAmountMatches } from "../_shared/paymentAmount.ts";
 import { topupRefusal } from "../_shared/money/index.ts";
@@ -41,8 +42,9 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+// Every refusal leaves in one shape: { ok: false, error, code, retryable? } (full app review F15).
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
+  new Response(JSON.stringify(inRefusalShape(body, status)), {
     status,
     headers: { ...CORS, "Content-Type": "application/json" },
   });
@@ -113,37 +115,27 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
     );
   }
 
-  const authHeader = req.headers.get("Authorization") ?? "";
   const admin = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     { auth: { persistSession: false } },
   );
 
-  // A live key in staging (or a test key in production) stops every action here
-  // before anything is sent to Razorpay or written down.
-  const wrongKey = await guardKey(admin, "razorpay", RZP_ID);
+  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+
+  // F3: the key check, the caller check and the body are read at the same time instead of one after another.
+  //   - A live key in staging (or a test key in production) stops every action here before anything is sent to
+  //     Razorpay or written down: nothing below runs until all three are back.
+  //   - The caller: who (auth), standing (a suspended or deleted person's token still checks out for up to an hour,
+  //     task 2.14 H46) and the speed limit (30 a minute: far above an honest payment flow, task 2.13 part A).
+  const [wrongKey, caller, parsed] = await Promise.all([
+    guardKey(admin, "razorpay", RZP_ID),
+    checkCaller(admin, req, "razorpay", { bucket: "payments", perMinute: 30 }),
+    req.json().then((b) => (b && typeof b === "object" && !Array.isArray(b) ? b : null)).catch(() => null),
+  ]);
   if (wrongKey) return json(wrongKey.body, wrongKey.status);
-
-  // Identify the caller from their JWT.
-  const jwt = authHeader.replace(/^Bearer\s+/i, "");
-  const { data: userData, error: userErr } = await admin.auth.getUser(jwt);
-  if (userErr || !userData?.user) return json({ error: "Sign in first" }, 401);
-  const userId = userData.user.id;
-
-  // A suspended or deleted person's token still checks out for up to an hour: refuse it here as the api does (task 2.14, H46).
-  const standing = await standingOf(admin, userId);
-  if (mustRefuse(standing)) {
-    await logServer("warn", "razorpay", "refused: " + standing + " account", { user_id: userId });
-    return json({ error: STANDING_REFUSAL, code: "UNAUTHENTICATED" }, 401);
-  }
-  if (standing === null) await logServer("warn", "razorpay", "account standing unavailable", { user_id: userId });
-
-  // Each call here can open a payment link or ask Razorpay a question: 30 a minute per person is
-  // far above an honest payment flow and stops a script from running up calls (task 2.13 part A).
-  if (!(await withinRate(admin, userId, "payments", 30, (m) => void logServer("warn", "razorpay", "rate limiter unavailable", { error: m })))) {
-    return json({ error: TOO_FAST, code: "RATE_LIMITED" }, 429);
-  }
+  if ("refusal" in caller) return json(caller.refusal, caller.status);
+  const userId = caller.user.id;
 
   let body: {
     action?: string;
@@ -154,11 +146,8 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
     paymentId?: string;
     returnUrl?: string;
   };
-  try {
-    body = await req.json();
-  } catch {
-    return json({ error: "Expected a JSON body" }, 400);
-  }
+  if (!parsed) return json({ error: "Expected a JSON body", code: "BAD_JSON" }, 400);
+  body = parsed as typeof body;
 
   // ---- create-link --------------------------------------------------------
   if (body.action === "create-link") {
@@ -213,7 +202,7 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
         .select("id, poster_id, status, funded_at")
         .eq("id", body.taskId)
         .maybeSingle();
-      if (taskErr) return json({ error: taskErr.message }, 500);
+      if (taskErr) return json(refuseDb(taskErr), 500);
       if (!task) return json({ error: "That task no longer exists" }, 404);
       if (task.poster_id !== userId) return json({ error: "Only the poster funds a task" }, 403);
       if (task.funded_at) {
@@ -277,7 +266,7 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
         .select("id, user_id, task_id, status, amount_minor")
         .eq("id", body.promotionId)
         .maybeSingle();
-      if (promoErr) return json({ error: promoErr.message }, 500);
+      if (promoErr) return json(refuseDb(promoErr), 500);
       if (!promo) return json({ error: "That campaign no longer exists" }, 404);
       if (promo.user_id !== userId) return json({ error: "That is not your campaign" }, 403);
       if (promo.status !== "pending") return json({ error: "That campaign is no longer waiting for payment" }, 409);
@@ -291,16 +280,37 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
     const description =
       purpose === "escrow" ? "TaskDrop escrow funding" : purpose === "promotion" ? "TaskDrop promotion" : "TaskDrop wallet top-up";
 
+    // F11: a top-up or promotion link asked for again within a few minutes is handed back, as escrow's is above.
+    if (purpose !== "escrow") {
+      const since = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+      let q = admin.from("payments").select("id, link_url").eq("user_id", userId).eq("purpose", purpose)
+        .eq("status", "created").eq("amount_minor", amount).not("link_url", "is", null).gte("created_at", since);
+      q = paymentPromotionId ? q.eq("promotion_id", paymentPromotionId) : q.is("task_id", null);
+      const { data: open } = await q.order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (open?.link_url) return json({ ok: true, paymentId: open.id, url: open.link_url, amountMinor: amount, reused: true });
+    }
+
+    // F11: the same request within the minute carries the same reference, so Razorpay makes one link however
+    // often it is asked (a double tap, a retry after a slow answer). See _shared/linkReference.ts.
+    const referenceId = await linkReference({
+      userId, purpose, taskId: paymentTaskId, promotionId: paymentPromotionId, amountMinor: amount, at: new Date(),
+    });
+    const slowAnswer = () =>
+      json({ error: "Payments are slow to answer. Nothing was charged. Please try again.", code: "PROVIDER_SLOW", retryable: true }, 503);
+
     // Only TaskDrop's own websites may be the return address (task 2.13 part C): anything else is dropped.
     const returnTo = safeReturnUrl(body.returnUrl, Deno.env.get("ALLOWED_ORIGINS"));
-    const res = await fetch(`${RZP}/payment_links`, {
+    let res: Response;
+    try {
+      res = await fetch(`${RZP}/payment_links`, {
       method: "POST",
       headers: rzpHeaders(RZP_ID, RZP_SECRET),
+      signal: outsideCall(),
       body: JSON.stringify({
         amount,
         currency: "INR",
         description,
-        reference_id: `${purpose}-${userId.slice(0, 8)}-${Date.now()}`,
+        reference_id: referenceId,
         notify: { sms: false, email: false },
         reminder_enable: false,
         // Ask for UPI explicitly, first, alongside the rest. Checkout otherwise
@@ -322,8 +332,29 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
         },
         ...(returnTo ? { callback_url: returnTo, callback_method: "get" } : {}),
       }),
-    });
-    const link = await res.json();
+      });
+    } catch (e) {
+      // Timed out or never reached Razorpay. A link may still have been made: the next tap in this minute finds it.
+      await logServer("warn", "razorpay", "payment link call did not answer", { purpose, user_id: userId, error: e instanceof Error ? e.message : String(e) });
+      return slowAnswer();
+    }
+    let link = await res.json().catch(() => ({}));
+    if (!res.ok && isDuplicateReference(res.status, link)) {
+      // Asked again within the minute: Razorpay already made this link. Fetch it and carry on with it.
+      try {
+        const again = await fetch(`${RZP}/payment_links?reference_id=${encodeURIComponent(referenceId)}`, {
+          headers: rzpHeaders(RZP_ID, RZP_SECRET), signal: outsideCall(),
+        });
+        const found = again.ok ? ((await again.json()) as { payment_links?: Array<Record<string, unknown>> }).payment_links?.[0] : null;
+        if (!found?.id || !found.short_url) return slowAnswer();
+        const { data: kept } = await admin.from("payments").select("id, link_url, status").eq("provider_ref", String(found.id)).maybeSingle();
+        if (kept?.link_url) return json({ ok: true, paymentId: kept.id, url: kept.link_url, amountMinor: amount, reused: true });
+        link = found;
+        res = new Response(null, { status: 200 });
+      } catch {
+        return slowAnswer();
+      }
+    }
     if (!res.ok) {
       await logServer("error", "razorpay", "Razorpay rejected the payment link", { purpose, task_id: body.taskId ?? null, http_status: res.status, reason: link?.error?.description ?? null, user_id: userId });
       // The provider's own words (a test-mode limit, a bank error) never reach the person; the log above keeps them.
@@ -344,6 +375,11 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
       })
       .select()
       .single();
+    if (error && error.code === "23505") {
+      // Two taps at once: the other one saved this same link first (provider_ref is unique). Hand that row back.
+      const { data: kept } = await admin.from("payments").select("id, link_url").eq("provider_ref", link.id).maybeSingle();
+      if (kept?.link_url) return json({ ok: true, paymentId: kept.id, url: kept.link_url, amountMinor: amount, reused: true });
+    }
     if (error) {
       const errorId = crypto.randomUUID().slice(0, 8);
       await logServer("error", "razorpay", "link created but payment row not saved", { link_id: link.id, purpose, error: error.message, user_id: userId, error_id: errorId });
@@ -467,14 +503,14 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
       const { error: staffErr } = await asUser.rpc("check_money_staff");
       if (staffErr) {
         await logServer("warn", "razorpay", "refund refused: not money staff", { task_id: taskId, user_id: userId });
-        return json({ error: staffErr.message }, 403);
+        return json(refuseDb(staffErr), 403);
       }
     }
 
     const { data: dueRows, error: dueErr } = await asUser.rpc("escrow_refund_due", {
       p_task_id: taskId,
     });
-    if (dueErr) return json({ error: dueErr.message }, 400);
+    if (dueErr) return json(refuseDb(dueErr), 400);
 
     const due = Array.isArray(dueRows) ? dueRows[0] : dueRows;
     if (!due?.payment_id || Number(due?.due_minor ?? 0) <= 0) {
@@ -488,7 +524,7 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
     const { data: claimed, error: claimErr } = await admin.rpc("claim_escrow_refund", {
       p_payment_id: due.payment_id,
     });
-    if (claimErr) return json({ error: claimErr.message }, 500);
+    if (claimErr) return json(refuseDb(claimErr), 500);
     if (!claimed) {
       return json({ error: "A refund for this payment is already being sent. Check again in a few minutes." }, 409);
     }
@@ -501,7 +537,7 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
     const amount = Number(fresh?.due_minor ?? 0);
     if (freshErr || !fresh?.payment_id || fresh.payment_id !== due.payment_id || amount <= 0) {
       await releaseClaim();
-      if (freshErr) return json({ error: freshErr.message }, 400);
+      if (freshErr) return json(refuseDb(freshErr), 400);
       return json({ ok: true, refundedMinor: 0, reason: fresh?.reason ?? "Nothing to refund" });
     }
 
@@ -612,7 +648,7 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
     const { error: staffErr } = await asUser.rpc("check_money_staff");
     if (staffErr) {
       await logServer("warn", "razorpay", "promotion refund refused: not money staff", { promotion_id: promotionId, user_id: userId });
-      return json({ error: staffErr.message }, 403);
+      return json(refuseDb(staffErr), 403);
     }
 
     const readDue = async () => {
@@ -624,14 +660,14 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
     };
 
     const first = await readDue();
-    if (first.error) return json({ error: first.error.message }, 400);
+    if (first.error) return json(refuseDb(first.error), 400);
     if (!first.row?.payment_id || Number(first.row.due_minor ?? 0) <= 0) {
       return json({ ok: true, refundedMinor: 0, reason: first.row?.reason ?? "Nothing to refund" });
     }
     const paymentId = first.row.payment_id;
 
     const { data: claimed, error: claimErr } = await admin.rpc("claim_escrow_refund", { p_payment_id: paymentId });
-    if (claimErr) return json({ error: claimErr.message }, 500);
+    if (claimErr) return json(refuseDb(claimErr), 500);
     if (!claimed) {
       return json({ error: "A refund for this payment is already being sent. Check again in a few minutes." }, 409);
     }
@@ -641,7 +677,7 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
     const amount = Number(fresh.row?.due_minor ?? 0);
     if (fresh.error || fresh.row?.payment_id !== paymentId || amount <= 0) {
       await releaseClaim();
-      if (fresh.error) return json({ error: fresh.error.message }, 400);
+      if (fresh.error) return json(refuseDb(fresh.error), 400);
       return json({ ok: true, refundedMinor: 0, reason: fresh.row?.reason ?? "Nothing to refund" });
     }
 
