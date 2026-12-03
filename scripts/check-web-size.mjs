@@ -7,7 +7,7 @@
  *   node scripts/check-web-size.mjs [distFolder]     (default apps/mobile/dist; run after `npm run web:export`)
  *
  * Raising the budget is allowed, on purpose and in the same pull request that needs it, with a reason in
- * the pull request. Measured 1 Dec 2026: 5,306,039 B raw / 1,381,073 B gzip before the split, 4,367,458 / 1,147,642 after.
+ * the pull request. Measured 1 Dec 2026: 5,306,039 B raw / 1,381,073 B gzip before the split, 4,367,458 / 1,147,642 after; Sentry loaded after first paint: 2,598,382 / 734,159.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 /** Bytes, for the scripts loaded at start together. */
-export const BUDGET = { raw: 4_500_000, gzip: 1_185_000 };
+export const BUDGET = { raw: 2_750_000, gzip: 790_000 };
 
 /** The local script files index.html loads (src="/..."), in order. */
 export function startScripts(indexHtml) {
