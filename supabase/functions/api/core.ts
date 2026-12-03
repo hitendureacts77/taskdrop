@@ -162,6 +162,9 @@ const FIELD_WORDS: Record<string, string> = {
   rating: "Pick 1 to 5 stars.",
   note: "Keep the note under 500 characters.",
   timeLimitMinutes: "Check the time you entered and try again.",
+  // A date picked a while ago can pass before the post or the change is sent (5 minutes of slack are allowed).
+  dueAt: "That date has passed or is too far away. Pick a time from now on, within 3 years.",
+  proposedDueAt: "That date has passed or is too far away. Pick a time from now on, within 3 years.",
   locLabel: "Check the place and try again.",
   locLat: "Check the place and try again.",
   locLng: "Check the place and try again.",

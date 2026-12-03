@@ -95,6 +95,10 @@ export function CompareScreen() {
   // Goes up each time this screen comes back into view, so what it shows is
   // what the server says now, not what it knew before the offer was chosen.
   const focusTick = useFocusTick();
+  // Back in view: the server's copy decides again (the task row keeps its local LOCKED until the read lands).
+  // A Plan B hire left unpaid (dropped, or its time ran out) puts the task back to OPEN with no offer chosen,
+  // and the remembered pick kept this screen on "chosen" with no button until it was opened afresh.
+  useEffect(() => setLockedBidId(null), [focusTick]);
   // Goes up when the server says an offer changed, so the new prices are fetched.
   const [reloadTick, setReloadTick] = useState(0);
 

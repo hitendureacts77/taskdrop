@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { View, Text as RNText, Pressable, ScrollView } from 'react-native';
 import { Avatar, Screen, cardSurface } from '../components/ui';
-import { ConfirmDialog, EmptyState, Shimmer, TopBar, timeAgo } from '../components/kit';
+import { ConfirmDialog, EmptyState, LoadFailed, Shimmer, TopBar, timeAgo } from '../components/kit';
 import { Icon } from '../components/Icon';
 import { FadeIn, tx } from '../components/primitives';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
-import { myRegulars, removeRegular, type Regular } from '../data/api';
+import { loadMyRegulars, removeRegular, type Regular } from '../data/api';
 import { useLayout } from '../lib/layout';
 import { messageOf } from '../lib/errors';
 import { RowCard } from '../components/RowCard';
@@ -53,13 +53,22 @@ export function RegularsScreen() {
     </>
   );
 
+  // A failed read is "Couldn't load", never "No regulars yet" (poster bug hunt): the quiet read answered [] on any error.
+  const [failed, setFailed] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
   useEffect(() => {
     let alive = true;
-    void myRegulars().then((r) => alive && setList(r));
+    loadMyRegulars()
+      .then((r) => {
+        if (!alive) return;
+        setList(r);
+        setFailed(false);
+      })
+      .catch(() => alive && setFailed(true));
     return () => {
       alive = false;
     };
-  }, []);
+  }, [reloadTick]);
 
   const confirmRemove = async () => {
     if (!removing || busy) return;
@@ -197,7 +206,15 @@ export function RegularsScreen() {
             : { paddingHorizontal: 20, paddingBottom: 28, width: '100%', maxWidth: 680, alignSelf: 'center' }
         }
       >
-        {list === null ? (
+        {list === null && failed ? (
+          <LoadFailed
+            title="Couldn’t load your regulars"
+            onRetry={() => {
+              setFailed(false);
+              setReloadTick((n) => n + 1);
+            }}
+          />
+        ) : list === null ? (
           <Shimmer height={120} />
         ) : list.length === 0 ? (
           <EmptyState

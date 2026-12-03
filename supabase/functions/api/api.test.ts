@@ -2120,6 +2120,8 @@ await t("setTaskDue: a new date or none (open task) goes to set_task_due; a past
   assert.deepEqual(g.calls[0].args, { p_task_id: TASK, p_due_at: null });
   const past = await runOp("setTaskDue", { taskId: TASK, dueAt: new Date(Date.now() - 86_400_000).toISOString() }, ctx(fake()));
   assert.ok(!past.ok);
+  // Said in plain words, not the general "Something in that is not valid" (poster bug hunt).
+  assert.match(String(past.ok ? "" : past.error.message), /date has passed/);
   const far = await runOp("setTaskDue", { taskId: TASK, dueAt: new Date(Date.now() + 4 * 365 * 86_400_000).toISOString() }, ctx(fake()));
   assert.ok(!far.ok);
   assert.ok(!(await runOp("setTaskDue", { taskId: "nope", dueAt: null }, ctx(fake()))).ok);

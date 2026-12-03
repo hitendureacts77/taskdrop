@@ -58,6 +58,8 @@ import {
   askQuestions,
   briefToDescription,
   dueFor,
+  pickedHasPassed,
+  postingDue,
   linkedQuestions,
   pillarFor,
   type Answer,
@@ -908,8 +910,14 @@ export function AiPostScreen() {
           return;
         }
       }
+      // The date as of this tap: "Right now" or "Today" counted from when it was picked could already be past.
+      const dueNow = postingDue(whenKey, customDue);
+      if (whenKey === 'custom' && pickedHasPassed(dueNow)) {
+        flash('The date you picked has passed. Pick a new one.');
+        return;
+      }
       // An open task has no date; a week stands in as the rough time a job takes (the column needs one).
-      const minutes = openEnded ? 7 * 24 * 60 : Math.max(60, Math.round((due.getTime() - Date.now()) / 60000));
+      const minutes = dueNow === null ? 7 * 24 * 60 : Math.max(60, Math.round((dueNow.getTime() - Date.now()) / 60000));
       const task = await createTask({
         posterId: userId,
         // The group (services, products, local help) follows the category the poster left selected.
@@ -930,7 +938,7 @@ export function AiPostScreen() {
         skills: brief?.skills ?? similar?.skills ?? [],
         difficulty: brief?.difficulty ?? (similar?.difficulty as Brief['difficulty'] | null) ?? 'medium',
         assignmentMode: mode,
-        dueAt: openEnded ? null : due.toISOString(),
+        dueAt: dueNow === null ? null : dueNow.toISOString(),
         milestones,
         flash: opts.flash || undefined,
         liveAnswer: opts.liveAnswer || undefined,

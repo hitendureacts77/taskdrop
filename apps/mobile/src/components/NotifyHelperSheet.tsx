@@ -43,19 +43,27 @@ export function NotifyHelperSheet({
   const { userId } = useAuth();
   const [open, setOpen] = useState<Task[] | null>(null);
   const [sending, setSending] = useState<string | null>(null);
+  // A failed read offers a retry: it used to list nothing, as if the poster had no open task (poster bug hunt).
+  const [failed, setFailed] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
   const visible = helper !== null || all !== null;
 
   useEffect(() => {
     if (!visible || !userId) return;
     let alive = true;
     setOpen(null);
+    setFailed(false);
     listMyTasks(userId, 'request')
       .then((list) => alive && setOpen(list.filter((x) => x.status === 'OPEN')))
-      .catch(() => alive && setOpen([]));
+      .catch(() => {
+        if (!alive) return;
+        setOpen([]);
+        setFailed(true);
+      });
     return () => {
       alive = false;
     };
-  }, [visible, userId]);
+  }, [visible, userId, reloadTick]);
 
   const first = helper?.name.split(' ')[0] ?? '';
 
@@ -100,6 +108,13 @@ export function NotifyHelperSheet({
           <Shimmer height={52} />
           <Shimmer height={52} />
         </View>
+      ) : failed ? (
+        <MenuRow
+          icon="refresh"
+          label="Couldn’t load your open tasks"
+          sub="Tap to try again"
+          onPress={() => setReloadTick((n) => n + 1)}
+        />
       ) : (
         open.map((task) => (
           <MenuRow
