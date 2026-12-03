@@ -425,7 +425,7 @@ export function HomeScreen() {
   const t = useTheme();
   const { go, params } = useNav();
   const { mode } = useMode();
-  const { setOpenTask, flash } = useActions();
+  const { setOpenTask } = useActions();
   const { userId } = useAuth();
   const focusTick = useFocusTick();
   const worker = mode === 'worker';
