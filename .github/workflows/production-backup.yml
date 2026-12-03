@@ -122,11 +122,13 @@ jobs:
             --repo "$BACKUP_REPO" --title "Production copy ${STAMP}" \
             --notes "Encrypted nightly copy of the TaskDrop production database (AES-256, passphrase PROD_BACKUP_PASSPHRASE). Restore: docs/RELEASE.md section 7 in the taskdrop repository."
           # Delete copies older than 30 days. Only releases this job made (tag backup-...) are ever touched.
+          # Age is when the release was PUBLISHED. Its "created" date is that of the tagged commit in the backups
+          # repository, the same for every copy: going by it would delete all of them once that commit is 30 days old.
           cutoff=$(date -u -d '30 days ago' +%s)
-          gh release list --repo "$BACKUP_REPO" --limit 200 --json tagName,createdAt \
-            --jq '.[] | select(.tagName | startswith("backup-")) | "\(.tagName) \(.createdAt)"' |
-          while read -r tag created; do
-            if [ "$(date -u -d "$created" +%s)" -lt "$cutoff" ]; then
+          gh release list --repo "$BACKUP_REPO" --limit 200 --json tagName,publishedAt \
+            --jq '.[] | select(.tagName | startswith("backup-")) | "\(.tagName) \(.publishedAt)"' |
+          while read -r tag published; do
+            if [ "$(date -u -d "$published" +%s)" -lt "$cutoff" ]; then
               gh release delete "$tag" --repo "$BACKUP_REPO" --yes --cleanup-tag
               echo "deleted old copy $tag"
             fi

@@ -75,12 +75,13 @@ jobs:
           if [ -z "$GH_TOKEN" ] || [ -z "$PASSPHRASE" ]; then echo "::error::A secret of the production-backup environment is missing"; exit 1; fi
           umask 077
           mkdir -p "$RUNNER_TEMP/restore"
-          tag=$(gh release list --repo "$BACKUP_REPO" --limit 50 --json tagName,createdAt \
-            --jq '[.[] | select(.tagName | startswith("backup-"))] | sort_by(.createdAt) | last | .tagName // ""')
+          # By publish time: a release's "created" date is the tagged commit's, the same for every copy.
+          tag=$(gh release list --repo "$BACKUP_REPO" --limit 50 --json tagName,publishedAt \
+            --jq '[.[] | select(.tagName | startswith("backup-"))] | sort_by(.publishedAt) | last | .tagName // ""')
           if [ -z "$tag" ]; then echo "::error::There is no copy to restore"; exit 1; fi
           echo "newest copy: $tag"
           # A nightly job that stopped making copies must not pass here on an old one.
-          made=$(gh release view "$tag" --repo "$BACKUP_REPO" --json createdAt --jq .createdAt)
+          made=$(gh release view "$tag" --repo "$BACKUP_REPO" --json publishedAt --jq .publishedAt)
           if [ "$(date -u -d "$made" +%s)" -lt "$(date -u -d '3 days ago' +%s)" ]; then echo "::error::The newest copy is older than 3 days"; exit 1; fi
           gh release download "$tag" --repo "$BACKUP_REPO" --dir "$RUNNER_TEMP/restore" --pattern '*.dump.gpg'
           printf '%s' "$PASSPHRASE" | gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 0 \
