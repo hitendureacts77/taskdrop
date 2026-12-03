@@ -14,7 +14,7 @@ import { BottomSheet, Field, PrimaryButton, rupees } from './kit';
 import { formatINR } from './ui';
 import { useFees } from '../lib/useFees';
 import { takeHomeLine } from '../lib/heldWords';
-import { offerSentWords } from '../lib/offerWords';
+import { offerSentWords, type AutoHire } from '../lib/offerWords';
 import { Icon } from './Icon';
 import { SafetyCardSheet } from './SafetyCardSheet';
 import { markSafetyCardSeen, needsSafetyCard } from '../lib/safetyCard';
@@ -57,11 +57,15 @@ export function BidSheet({
   visible,
   onClose,
   onPlaced,
+  quietSent = false,
 }: {
   task: Task | null;
   visible: boolean;
   onClose: () => void;
-  onPlaced?: () => void;
+  /** Called after an offer is sent or edited; `created` is a new offer (not an edit), with what the server answered. */
+  onPlaced?: (info?: { created: boolean; priceMinor: number; counter: boolean; autoHire?: AutoHire }) => void;
+  /** The caller shows its own "Offer sent" sheet, so no toast for a new offer. */
+  quietSent?: boolean;
 }) {
   const t = useTheme();
   const { flash, celebrate } = useActions();
@@ -227,6 +231,7 @@ export function BidSheet({
         message: lines.join('\n'),
         proposedDueAt: timed.proposedDueAt,
       };
+      let created: { created: boolean; priceMinor: number; counter: boolean; autoHire?: AutoHire } | null = null;
       if (existing) {
         await updateBid(existing.id, fields);
         onClose();
@@ -237,9 +242,10 @@ export function BidSheet({
         // Web on Android: the one-time "get alerts when they reply" sheet comes right after the first offer.
         noteFirstAction();
         onClose();
-        celebrate(offerSentWords(`${countering ? 'Counteroffer' : 'Offer'} sent · ${rupees(asked)}`, bid.autoHire));
+        if (!quietSent) celebrate(offerSentWords(`${countering ? 'Counteroffer' : 'Offer'} sent · ${rupees(asked)}`, bid.autoHire));
+        created = { created: true, priceMinor: fields.priceMinor, counter: Boolean(countering), autoHire: bid.autoHire };
       }
-      onPlaced?.();
+      onPlaced?.(created ?? { created: false, priceMinor: fields.priceMinor, counter: false });
     } catch (e) {
       if (isNeedsAccount(e)) return;
       if (isDuplicateOfferError(e) && !existing) {
