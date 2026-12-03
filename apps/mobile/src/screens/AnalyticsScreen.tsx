@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
-import { BackButton } from '../components/kit';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BackButton, LoadFailed } from '../components/kit';
+import { reportError } from '../lib/errors';
+import { isNeedsAccount } from '../lib/guest';
 import { View, Text as RNText, Pressable } from 'react-native';
 import Svg, { Rect, Line } from 'react-native-svg';
 import { Screen, formatINR, cardSurface } from '../components/ui';
@@ -154,29 +156,45 @@ export function AnalyticsScreen() {
   // admin-only; before this, a poster could not see what they had spent and a
   // worker could not see what they had earned.
   const [mine, setMine] = useState<MyStats | null>(null);
+  // A failed read of your own numbers says so with a retry, instead of the section silently missing.
+  const [mineFailed, setMineFailed] = useState(false);
+  const [mineTry, setMineTry] = useState(0);
 
   useEffect(() => {
     let alive = true;
+    setMineFailed(false);
     void myStats(worker ? 'worker' : 'poster')
       .then((m) => alive && setMine(m))
-      .catch(() => {});
+      .catch((e) => {
+        // A guest is asked to make an account by the pop-up; no retry box for that.
+        if (!alive || isNeedsAccount(e)) return;
+        reportError(e, 'analytics.mine');
+        setMineFailed(true);
+      });
     return () => {
       alive = false;
     };
-  }, [worker]);
+  }, [worker, mineTry]);
+
+  // Only the newest window's answer is shown: 30d answering after 7d was picked must not show 30-day numbers under 7d.
+  const loadSeq = useRef(0);
 
   const load = useCallback(
     async (window: number) => {
+      const my = ++loadSeq.current;
       setLoading(true);
       try {
-        setStats(await platformStats(window));
+        const s = await platformStats(window);
+        if (my !== loadSeq.current) return;
+        setStats(s);
         setDenied(false);
       } catch (e) {
+        if (my !== loadSeq.current) return;
         const msg = e instanceof Error ? e.message : 'Could not load the numbers';
         if (/admin/i.test(msg)) setDenied(true);
         else flash(msg);
       } finally {
-        setLoading(false);
+        if (my === loadSeq.current) setLoading(false);
       }
     },
     [flash],
@@ -274,6 +292,10 @@ export function AnalyticsScreen() {
                 </View>
               ))}
             </View>
+          </View>
+        ) : mineFailed ? (
+          <View style={{ marginTop: 16 }}>
+            <LoadFailed title="Couldn’t load your numbers" onRetry={() => setMineTry((n) => n + 1)} />
           </View>
         ) : null}
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text as RNText, Pressable } from 'react-native';
 import { Screen } from '../components/ui';
 import { Icon } from '../components/Icon';
@@ -41,6 +41,8 @@ export function ContactScreen() {
   const [files, setFiles] = useState<FeedbackFile[]>([]);
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Taken on the tap itself: two taps in the same instant both still see busy=false.
+  const sendingRef = useRef(false);
 
   useEffect(() => {
     if (!userId) return setTasks([]);
@@ -64,7 +66,8 @@ export function ContactScreen() {
   const ready = category !== null && body.trim().length >= 5 && !uploading;
 
   const send = async () => {
-    if (!category) return;
+    if (!category || sendingRef.current) return;
+    sendingRef.current = true;
     setBusy(true);
     try {
       const ticket = await openTicket(category, body, 'help', { taskId, attachments: files.map((f) => f.path) });
@@ -74,6 +77,7 @@ export function ContactScreen() {
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Could not send that');
     } finally {
+      sendingRef.current = false;
       setBusy(false);
     }
   };

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text as RNText, Pressable } from 'react-native';
 import { Avatar, Screen, cardSurface } from '../components/ui';
 import { Badge, EmptyState, Field, LoadFailed, PrimaryButton, Shimmer, TopBar, rupees, timeAgo } from '../components/kit';
@@ -31,6 +31,8 @@ export function CrewScreen() {
   const [failed, setFailed] = useState(false);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  // Taken on the tap itself: two taps in the same instant both still see sending=false and would post the message twice.
+  const sendingRef = useRef(false);
 
   const load = useCallback(async () => {
     if (!crewId) return setSlots([]);
@@ -87,7 +89,8 @@ export function CrewScreen() {
 
   const send = async () => {
     const body = draft.trim();
-    if (!crewId || !body || sending) return;
+    if (!crewId || !body || sending || sendingRef.current) return;
+    sendingRef.current = true;
     setSending(true);
     try {
       const m = await sendCrewMessage(crewId, body);
@@ -96,6 +99,7 @@ export function CrewScreen() {
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Could not send that');
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   };

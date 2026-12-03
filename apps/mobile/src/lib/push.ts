@@ -54,6 +54,28 @@ export function forgetPushRegistration(): string | null {
   return token;
 }
 
+/**
+ * Sign-out when this run never registered (signed out before setupPush finished, or an earlier run did it):
+ * the token row from that earlier registration still points at this account. Reads this phone's token only
+ * when alerts are already allowed, so it never shows the phone's question. Null on web, Expo Go, a
+ * simulator, without permission, or on any error.
+ */
+export async function currentPushTokenWithoutAsking(): Promise<string | null> {
+  if (Platform.OS === 'web') return null;
+  const Notifications = loadNotifications();
+  if (!Notifications) return null;
+  try {
+    const id = projectId();
+    if (!Device.isDevice || !id) return null;
+    const current = await Notifications.getPermissionsAsync();
+    if (!current.granted) return null;
+    const { data } = await Notifications.getExpoPushTokenAsync({ projectId: id });
+    return data || null;
+  } catch {
+    return null;
+  }
+}
+
 function configure() {
   if (configured || Platform.OS === 'web') return;
   configured = true;

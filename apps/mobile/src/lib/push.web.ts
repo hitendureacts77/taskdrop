@@ -17,6 +17,11 @@ export function forgetPushRegistration(): string | null {
   return null;
 }
 
+/** Sign-out fallback: a tab has no push token to read (push.ts has the native one). */
+export async function currentPushTokenWithoutAsking(): Promise<string | null> {
+  return null;
+}
+
 /** Once signed in. A tab has nothing to register, and it never asks here (see push.ts). */
 export async function setupPush(): Promise<void> {}
 

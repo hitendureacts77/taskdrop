@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text as RNText, Pressable, ScrollView, TextInput } from 'react-native';
 import { Screen, cardSurface } from '../components/ui';
 import { Badge, ConfirmDialog, PrimaryButton, Shimmer, TopBar } from '../components/kit';
@@ -153,6 +153,8 @@ function Planner({
   const [pickDate, setPickDate] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Taken on the tap itself: two taps in the same instant both still see saving=false and would save the plan twice.
+  const savingRef = useRef(false);
   // Opens by itself the first time this account (or guest) plans a day on this device.
   const help = useExplainerOnce('bigDay', owner ?? GUEST_DRAFTS_OWNER, true);
 
@@ -177,7 +179,8 @@ function Planner({
   }, [draft.day]);
 
   const save = async () => {
-    if (saving || !owner || ticked === 0) return;
+    if (savingRef.current || saving || !owner || ticked === 0) return;
+    savingRef.current = true;
     setSaving(true);
     try {
       const id = `p${Date.now().toString(36)}`;
@@ -188,6 +191,7 @@ function Planner({
       reportError(e, 'bigDay.save');
       flash('Could not save your plan');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };

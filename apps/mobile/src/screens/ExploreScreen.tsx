@@ -167,9 +167,11 @@ export function ExploreScreen() {
     maxWidth: web ? (desktop ? contentWidth('feed') : tablet ? TABLET_CONTENT : undefined) : undefined,
   };
 
-  // Where you are right now (plan D26): read quietly while the map is showing, asked for once per launch.
+  // Where you are right now (plan D26): read quietly while Find work is showing, asked for once per launch (map only).
   const onMap = view === 'map' && screen === 'explore';
-  const { live, status, locate } = useLivePlace(onMap);
+  // Read on the list too (never asked from there): Search counts jobs around this same live place, so the
+  // list it opens must not fall back to the saved area just because the map was not shown first.
+  const { live, status, locate } = useLivePlace(screen === 'explore');
   const [prompt, setPrompt] = useState<null | 'ask' | 'type'>(null);
   // When "Not now" was last chosen, read from this device; until it is read the sheet stays shut (undefined).
   const [dismissedAt, setDismissedAt] = useState<number | null | undefined>(undefined);
@@ -831,13 +833,16 @@ function FindWork({
     ]);
     // A read that came back full means "at least" that many; the count then says "200+".
     const wideFull = capped(wideRows.length, near ? REMOTE_LIMIT : FIND_WORK_LIMIT);
-    setCaps({ near: nearRows ? capped(nearRows.length, FIND_WORK_LIMIT) : wideFull, home: wideFull });
-    return joinFindWork(nearRows, wideRows);
+    // The caps go back with the rows and are set by the caller, only when the answer is still wanted.
+    return { rows: joinFindWork(nearRows, wideRows), caps: { near: nearRows ? capped(nearRows.length, FIND_WORK_LIMIT) : wideFull, home: wideFull } };
   }, [query, drop, exact, focusTick, atLat, atLng, filters.km]);
 
   // What the jobs on screen answer: a re-read of the same question (a server ping, coming back to the tab)
   // keeps them there and swaps them quietly (speed review C19).
   const question = JSON.stringify([query, drop, exact, atLat, atLng, filters.km]);
+  // The question asked now: a pull-to-refresh that lands after a newer search is dropped, not shown over it.
+  const askingNow = useRef(question);
+  askingNow.current = question;
   const onScreen = useRef<string | null>(null);
   useEffect(() => {
     let alive = true;
@@ -851,7 +856,8 @@ function FindWork({
       .then((r) => {
         if (!alive) return;
         onScreen.current = question;
-        setRows(r);
+        setCaps(r.caps);
+        setRows(r.rows);
         setFailed(false);
       })
       .catch((e) => {
@@ -868,9 +874,15 @@ function FindWork({
   }, [load]);
 
   const refresh = async () => {
+    const asked = question;
     setRefreshing(true);
     try {
-      setRows(await load());
+      const r = await load();
+      // A newer search (or area) started while this was out: its answer wins, this one is dropped.
+      if (askingNow.current !== asked) return;
+      onScreen.current = asked;
+      setCaps(r.caps);
+      setRows(r.rows);
       setFailed(false);
     } catch {
       /* keep */
