@@ -777,12 +777,20 @@ export const READ_OPS: Record<string, Op> = {
       (r) => r.task_id,
     ),
 
-  /** Saved tasks still visible to the caller (open, or theirs). */
-  listSavedTasks: async (ctx) =>
-    rows<{ tasks: Row | null }>(
+  /**
+   * Saved tasks that are still taking offers. Row level security also lets through a task the caller once
+   * offered on (taken by someone else, cancelled, done), which then showed with a live "Edit offer" button the
+   * server refuses; an ended hunt is left out the same way as in the feed (B86).
+   */
+  listSavedTasks: async (ctx) => {
+    const now = Date.parse(nowIso(ctx));
+    return rows<{ tasks: Row | null }>(
       await ctx.db.from("saved_tasks").select(`task_id, created_at, ${TASKS_PUBLIC_EMBED}`).eq("user_id", ctx.userId)
         .order("created_at", { ascending: false }),
-    ).map((r) => r.tasks).filter(Boolean),
+    ).map((r) => r.tasks).filter((t): t is Row =>
+      t != null && t.status === "OPEN" && (t.hunt_until == null || Date.parse(String(t.hunt_until)) > now)
+    );
+  },
 
   /** Tasks the caller is party to that are, or were, in dispute. */
   listMyDisputes: async (ctx) => {

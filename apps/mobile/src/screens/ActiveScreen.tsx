@@ -58,6 +58,7 @@ import { useLayout } from '../lib/layout';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { afterWorkNote, earningsNote, jobOnWallet } from '../lib/moneyText';
 import { proofStillNeeded } from '../lib/proofNeeds';
+import { isWorkerSide, proofKey } from '../lib/jobSide';
 import { Ticking } from '../components/Ticking';
 
 /** "2h 14m", "3d 4h", "45m", "40s". */
@@ -102,7 +103,6 @@ export function ActiveScreen() {
   const { userId } = useAuth();
   const { flash, celebrate } = useActions();
   const { twoPane: split, contentWidth } = useLayout();
-  const worker = mode === 'worker';
   const fees = useFees();
   const { mode: money } = useMoneyMode();
   const taskId = typeof params.taskId === 'string' ? params.taskId : null;
@@ -157,6 +157,10 @@ export function ActiveScreen() {
   }, [loadOrFail]);
 
   const task = detail?.task ?? null;
+  // Which side of the job the caller is on comes from the job, not the Hire/Earn switch: a helper who opens
+  // their job from a chat while in Hire mode got the poster's screen (no proof form, an Approve button the
+  // server refuses). The switch only decides while the job has not loaded.
+  const worker = isWorkerSide(task, userId, mode);
   const status = task?.status;
   const doneAt = task?.work_done_at ? new Date(task.work_done_at).getTime() : null;
   const startedAt = task?.started_at ? new Date(task.started_at).getTime() : null;
@@ -324,10 +328,13 @@ export function ActiveScreen() {
     sendingRef.current = true;
     setBusy(true);
     try {
-      // When the proof went in but "done" failed, a retry sends only "done", not a second copy of the proof.
-      if (sentProofRef.current !== task.id) {
-        await submitProof({ taskId: task.id, workerId: userId, summary: maskContacts(summary).text, files });
-        sentProofRef.current = task.id;
+      // When the proof went in but "done" failed, a retry sends only "done", not a second copy of the proof --
+      // unless the helper changed the words or the files since, or the customer would get the old proof.
+      const text = maskContacts(summary).text;
+      const key = proofKey(task.id, text, files);
+      if (sentProofRef.current !== key) {
+        await submitProof({ taskId: task.id, workerId: userId, summary: text, files });
+        sentProofRef.current = key;
       }
       await markWorkDone(task.id);
       sentProofRef.current = null;

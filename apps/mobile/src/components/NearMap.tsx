@@ -89,7 +89,7 @@ const INDIA_ZOOM = 5;
 const noPick = () => {};
 
 /** Answers kept for a few minutes, by rounded centre and reach (decision 36b). */
-const jobsCache = createRefreshCache<MapJob[]>();
+const jobsCache = createRefreshCache<{ rows: MapJob[]; nearFull: boolean }>();
 const helpersCache = createRefreshCache<NearbyWorker[]>();
 /** A search already on its way is shared, not asked twice. */
 const inFlight = new Map<string, Promise<unknown>>();
@@ -260,6 +260,14 @@ export function NearMap({
   // A search is on its way.
   const [busy, setBusy] = useState(false);
   const [jobs, setJobs] = useState<MapJob[] | null>(null);
+  // The read around you within the distance came back full, so its count is "at least" (B170).
+  const [nearFull, setNearFull] = useState(false);
+  // The last read failed with nothing to show: say so with a retry, not "No jobs within 10 km yet".
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  // The focus count the last read ran for: coming back to the tab reads again, past the 5-minute cache, so a
+  // job taken or cancelled meanwhile leaves the map.
+  const readTick = useRef({ tick, retry });
   const [people, setPeople] = useState<NearbyWorker[] | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [picked, setPicked] = useState<string | null>(null);
@@ -352,12 +360,17 @@ export function NearMap({
     // Distances are always from you, even when the map searched somewhere else.
     const from = (lat: number | null, lng: number | null, km: number) => (home && lat != null && lng != null ? kmBetween(home, { lat, lng }) : km);
     const done = () => alive && setBusy(false);
+    // A retry or a return to the tab reads again; otherwise a recent answer for the same place is reused.
+    const fresh = readTick.current.tick !== tick || readTick.current.retry !== retry;
+    readTick.current = { tick, retry };
     if (mode === 'jobs') {
-      const key = refreshKey(`jobs:${homeKey}`, searchAt, WIDE_KM);
-      const hit = jobsCache.get(key, at);
+      const key = refreshKey(`jobs:${homeKey}:${radius}`, searchAt, WIDE_KM);
+      const hit = fresh ? undefined : jobsCache.get(key, at);
       if (hit) {
         setNow(at);
-        setJobs(hit);
+        setJobs(hit.rows);
+        setNearFull(hit.nearFull);
+        setFailed(false);
         setBusy(false);
         return () => {
           alive = false;
@@ -366,22 +379,39 @@ export function NearMap({
       setBusy(true);
       // Posters ride along for the job card a tap opens (the pins themselves never show who posted: task 1.21 row A).
       void once(key, async () => {
-        const r = await tasksNear(searchAt, WIDE_KM, ITEMS);
+        // The country-wide read is the newest 200 anywhere (for zooming out); past that many, an older job a few km
+        // away was missing from the list, the cards and the count while the Find work list had it. The read around
+        // you within the chosen distance gets a box on the server, so it holds those, and fills the gap.
+        const [wide, near] = await Promise.all([
+          tasksNear(searchAt, WIDE_KM, ITEMS),
+          home ? tasksNear(home, radius, ITEMS) : Promise.resolve([] as Awaited<ReturnType<typeof tasksNear>>),
+        ]);
+        const seen = new Set(wide.map((x) => x.id));
+        const r = [...wide, ...near.filter((x) => !seen.has(x.id))];
         const withPeople = await attachPosters(r);
-        return withPeople.map((x, i) => ({ ...x, km: from(x.loc_lat, x.loc_lng, r[i]!.km), fresh: isFresh(x.created_at, at) }));
+        return {
+          rows: withPeople.map((x, i) => ({ ...x, km: from(x.loc_lat, x.loc_lng, r[i]!.km), fresh: isFresh(x.created_at, at) })),
+          nearFull: home ? near.length >= ITEMS : wide.length >= ITEMS,
+        };
       })
-        .then((rows) => {
-          jobsCache.set(key, rows, Date.now());
+        .then((res) => {
+          jobsCache.set(key, res, Date.now());
           if (alive) {
             setNow(at);
-            setJobs(rows);
+            setJobs(res.rows);
+            setNearFull(res.nearFull);
+            setFailed(false);
           }
         })
-        .catch(() => alive && setJobs((cur) => cur ?? []))
+        .catch(() => {
+          if (!alive) return;
+          setJobs((cur) => cur ?? []);
+          setFailed(true);
+        })
         .finally(done);
     } else {
       const key = refreshKey(`helpers:${homeKey}`, searchAt, WIDE_KM);
-      const hit = helpersCache.get(key, at);
+      const hit = fresh ? undefined : helpersCache.get(key, at);
       if (hit) {
         setNow(at);
         setPeople(hit);
@@ -400,17 +430,23 @@ export function NearMap({
           if (alive) {
             setNow(at);
             setPeople(rows);
+            setFailed(false);
           }
         })
-        .catch(() => alive && setPeople((cur) => cur ?? []))
+        .catch(() => {
+          if (!alive) return;
+          setPeople((cur) => cur ?? []);
+          setFailed(true);
+        })
         .finally(done);
     }
     return () => {
       alive = false;
     };
-    // The point arrives as a fresh object each time; its numbers are what matter.
+    // The point arrives as a fresh object each time; its numbers are what matter. The distance only changes the
+    // jobs read (its key); for helpers the same key hits the cache.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, searchAt?.lat, searchAt?.lng]);
+  }, [kind, searchAt?.lat, searchAt?.lng, radius, tick, retry]);
 
   // From-home jobs (Jobs layer): they have no pin, so they join the list and the best offer, never the map.
   useEffect(() => {
@@ -456,7 +492,8 @@ export function NearMap({
   const nearJobs = useMemo(() => listJobs.filter((j) => !j.remote), [listJobs]);
   const homeCount = listJobs.length - nearJobs.length;
   // A read that came back full: its count is "at least", said as "200+" (B170).
-  const mapCaps = { near: capped(jobs?.length ?? 0, ITEMS), home: capped(remoteJobs?.length ?? 0, REMOTE_ITEMS) };
+  // "Near" is the read around you within the distance, not the country-wide one (which is full far more often).
+  const mapCaps = { near: nearFull, home: capped(remoteJobs?.length ?? 0, REMOTE_ITEMS) };
   // Nearest first, so the list agrees with the "nearest person" card above it (the server's order is active-first).
   const sortedPeople = useMemo(
     () => (reachAt ? [...withinReach(shownPeople, reachAt, radius)].sort((a, b) => a.km - b.km) : []),
@@ -783,7 +820,9 @@ export function NearMap({
 
   const jobFilters = mode === 'jobs' && narrowsJobs(filters);
   const filtered = narrow || served || Boolean(filterQuery) || jobFilters;
-  const emptyText = fromHome
+  const emptyText = failed
+    ? `Couldn’t load ${words.many}. Check your connection and try again.`
+    : fromHome
     ? jobFilters
       ? 'No remote jobs match these filters yet.'
       : 'No remote jobs right now. Check back soon.'
@@ -802,7 +841,16 @@ export function NearMap({
             <DropFilters filters={filters} count={(f) => filterJobs(pinnedPool, homePool, reachAt, f).length} onChange={applyFilters} />
           ) : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {nextReach && !fromHome && !jobFilters ? (
+            {failed ? (
+              <Pressy
+                onPress={() => setRetry((n) => n + 1)}
+                label="Try again"
+                style={{ height: 40, paddingHorizontal: 16, borderRadius: 20, backgroundColor: t.colors.btn, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <RNText style={tx('800', 13, t.colors.onBtn)}>Try again</RNText>
+              </Pressy>
+            ) : null}
+            {nextReach && !fromHome && !jobFilters && !failed ? (
               <Pressy
                 onPress={() => applyFilters({ ...filters, km: nextReach })}
                 label={`Show within ${nextReach} km`}
@@ -1059,7 +1107,9 @@ export function NearMap({
     : loading
       ? 'Looking around…'
       : count === 0
-        ? fromHome
+        ? failed
+          ? `Couldn’t load ${words.many}`
+          : fromHome
           ? 'No remote jobs right now'
           : `No ${words.many} within ${radius} km yet`
         : countWords;
