@@ -2,16 +2,22 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isoDay } from '@taskdrop/rules';
 import { callApi } from '../lib/gateway';
 import { supabase } from '../lib/supabase';
+import { createAgeLock } from '../lib/ageLock';
 
 /**
  * The age check (migration 082). Every account answers "When were you born?"
  * once; the server records it and turns away anyone under MIN_SIGNUP_AGE.
  *
  * A pass is remembered on the device per account, so a signed-in launch does
- * not wait on the network to know it may show the app. A turn-away is not
- * remembered on the device: the next number typed is asked afresh (owner,
- * 2026-10-30, removed the 30-day lock).
+ * not wait on the network to know it may show the app. A turn-away is
+ * remembered on the device too, for good (owner, 3 Dec 2026, the way
+ * Instagram/Facebook do it; lib/ageLock.ts): the birth step on this device then
+ * shows the refusal and a way to contact support, never a date field. The
+ * server refuses the same number or email on any device (migration 308).
  */
+
+/** The under-18 lock on this device (AsyncStorage; localStorage on the web). */
+export const ageLock = createAgeLock(AsyncStorage);
 
 export type AgeStatus = 'ok' | 'needed';
 
@@ -55,5 +61,6 @@ export async function recordBirthDate(birth: Date): Promise<'ok' | 'blocked'> {
     await rememberOk(auth.user.id);
     return 'ok';
   }
+  await ageLock.lock();
   return 'blocked';
 }
