@@ -22,6 +22,7 @@ const ALLOWED: RegExp[] = [
   /\(\?:someone\|somebody/, // the pattern that reads what people typed
   /Find a helper for a few hours a day/, // a household helper, in the words someone would post
   /server refused a request/, // a log line about a web request
+  /^How big is the job\?$|^\(add to the quote\)$/, // the old words, kept to read a half-made post (lib/postWizard.ts)
 ];
 
 const walk = (dir: string): string[] =>
