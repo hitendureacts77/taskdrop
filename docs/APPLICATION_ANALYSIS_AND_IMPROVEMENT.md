@@ -25,8 +25,8 @@ The one place that shows how far the whole-app review has got: what was analysed
 ## Open findings with the highest expected gain (3 Dec check)
 
 - **First run and posting:** A2 (account wall after all post steps), A3 (6-step setup), A15 (no "Review and post" shortcut), I15 (partly: still 6 setup steps).
-- **Growth:** I2 (no proof of real people at sign-in), I5 (no Play screenshot plan), I12 (partly: repeat-use features sit deep in Profile), I13 (no new-job alert for helpers).
-- **Server and speed:** F3, F9, F10 (partly: payment, search and place search still wait step by step), F5 (slow send-code path).
+- **Growth:** I2 (no proof of real people at sign-in), I5 (done 3 Dec, PR 792: shot list and captions; waiting for your phone captures), I12 (partly: repeat-use features sit deep in Profile), I13 (no new-job alert for helpers).
+- **Server and speed:** F3, F9, F10 (partly: payment, search and place search still wait step by step), F5 (done 3 Dec, PR 793, migration 313: one indexed lookup, reads in parallel); B5 done 3 Dec (PR 795: a notification opens with parallel calls).
 - **Safety before launch:** G11 and H9 (production database on the free plan, backup never restore-tested), E3 (no alert to you at night), H11 (partly: thin money tests), H19 (no load test), H4 (staging on two hosts).
 
 **Approved 30 Nov:** you approved the whole improvement list: all 8 lines, "Not yet in a line" and "Later". A box is ticked only when its finding is merged. **1 Dec, next wave started** ("start it"): line 8 bigger bets J1, J2, B4 and D1, plus the admin half of G2.
