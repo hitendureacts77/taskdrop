@@ -1,6 +1,12 @@
 -- Gateway-only lockdown: the database stops answering anyone but our own server.
 --
--- NOT a migration, on purpose. Run it by hand, once, and only after:
+-- Since 3 Dec 2026 migration 312 (supabase/migrations/20261204060300_312_gateway_lockdown.sql) carries
+-- the same statements, so staging and production both get it from the migrations. This file stays,
+-- unchanged in effect, because production's first-day run (scripts/production-first-day.mjs) and its
+-- CI rehearsal still run it; every statement is idempotent, so running it after 312 changes nothing.
+-- The conditions below were met before 312 was written (checked 3 Dec, see its PR).
+--
+-- Originally not a migration, on purpose. Run it by hand, once, and only after:
 --
 --   1. migration 083 is applied;
 --   2. the api function (and the updated razorpay function) are deployed;

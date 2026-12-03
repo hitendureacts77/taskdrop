@@ -129,9 +129,11 @@ begin
   select count(*) into v_m from public.notifications where user_id = v_viewer;
   if v_m - v_n <> 1 then raise exception 'FAIL S-01: an admin resolving a ticket did not notify the user'; end if;
 
-  if not exists (select 1 from pg_publication_tables
-                  where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'notifications') then
-    raise exception 'FAIL S-01: notifications is not in the realtime publication, so live updates never arrive';
+  -- Live updates arrive as the private per-person pings (migration 083, lib/live.ts). Since migration 312 no
+  -- public table is in the realtime publication: a raw row change sent out would reveal the table (H3).
+  if exists (select 1 from pg_publication_tables
+              where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'notifications') then
+    raise exception 'FAIL S-01: notifications is in the realtime publication, so raw row changes are sent out (312)';
   end if;
 
   -- ---- F-09: ad impressions cannot be farmed --------------------------------
