@@ -484,12 +484,15 @@ export function ConfirmDialog({
   danger = false,
   busy = false,
   icon = 'shield',
+  extra,
   onConfirm,
   onCancel,
 }: {
   visible: boolean;
   title: string;
   message: string;
+  /** Anything extra under the message, above the buttons (a help row, a link). */
+  extra?: React.ReactNode;
   confirmLabel: string;
   cancelLabel?: string;
   danger?: boolean;
@@ -548,6 +551,7 @@ export function ConfirmDialog({
           </View>
           <RNText style={tx('800', 19, t.colors.ink, { marginTop: 14, letterSpacing: -0.3 })}>{title}</RNText>
           <RNText style={tx('400', 14, t.colors.text, { marginTop: 8, lineHeight: 21 })}>{message}</RNText>
+          {extra}
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 22 }}>
             <Pressable
               onPress={onCancel}

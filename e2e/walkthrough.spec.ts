@@ -84,7 +84,7 @@ test("Help & support: safety line, search and articles, Contact support, links i
   await expect(page.getByText("How can we help?", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("In danger right now?", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Search help articles")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Contact support", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ask us in the app", exact: true })).toBeVisible();
   await expect(page.getByText("Terms of Service", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: /^More/ }).click();
   for (const name of ["Copyright and takedowns", "Security reports and contact", "Terms of Service", "Privacy Policy"]) {

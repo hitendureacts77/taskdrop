@@ -26,6 +26,7 @@ import { categoryLabel } from '../components/WorkCard';
 import { TaskMediaThumb } from '../components/TaskMediaThumb';
 import { FadeIn, tx } from '../components/primitives';
 import { TaskDescription } from '../components/TaskDescription';
+import { ReportSheet } from '../components/ReportSheet';
 import { AvatarPresence, PresenceLabel } from '../components/PresenceDot';
 import { useTheme } from '../providers/ThemeProvider';
 import { useFocusTick, useNav } from '../providers/NavProvider';
@@ -146,7 +147,9 @@ export function TaskManageScreen() {
   // The first load failed (not the same as a task that does not exist).
   const [loadFailed, setLoadFailed] = useState(false);
   const [quoteFilter, setQuoteFilter] = useState<QuoteFilter>('newest');
-  const [selecting, setSelecting] = useState<{ bidId: string; name: string; priceMinor: number; dueAt?: string | null; newDate?: string } | null>(null);
+  const [selecting, setSelecting] = useState<{ bidId: string; name: string; priceMinor: number; dueAt?: string | null; newDate?: string; workerId?: string | null } | null>(null);
+  // "Report this offer" from the hire-and-pay sheet: the person who sent it.
+  const [reportingOffer, setReportingOffer] = useState<{ workerId: string; name: string } | null>(null);
   const [locking, setLocking] = useState(false);
   // Plan B "Invite several" (task 292): tick up to 5 offers, pay once, the first to accept gets the task.
   // Read again on coming back to this page (focusTick above), e.g. after paying in the browser.
@@ -870,6 +873,7 @@ export function TaskManageScreen() {
                         onPress={() =>
                           setSelecting({
                             bidId: b.id,
+                            workerId: (b as { worker_id?: string | null }).worker_id ?? null,
                             name,
                             priceMinor: b.price_minor,
                             dueAt: (b as { proposed_due_at?: string | null }).proposed_due_at ?? null,
@@ -1092,10 +1096,58 @@ export function TaskManageScreen() {
             ? `${formatINR(posterEscrowCharge(selecting.priceMinor, fees.posterFee))} (the offer plus the ${Math.round(fees.posterFee * 100)}% service fee) ${planB ? 'is paid by UPI or card when you hire, and Razorpay holds it until you approve the work.' : 'is taken from your wallet and locked in this task until it is done.'} ${hireFineNote({ fineMinor: fineOf(selecting.priceMinor), finePct: Math.round(cancelPct * 100), money: formatINR })} Phone numbers are shared once the work starts.${selecting.newDate ? ` The task's date moves to ${selecting.newDate}.` : ''}`
             : ''
         }
+        extra={
+          selecting ? (
+            <View style={{ marginTop: 14 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: t.colors.surface2, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 14 }}>
+                <View style={{ width: 32, height: 32, borderRadius: 999, backgroundColor: t.colors.surface, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name="help" size={16} color={t.colors.accentDeep} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <RNText style={tx('700', 13, t.colors.ink)}>Questions before you pay?</RNText>
+                  <RNText style={tx('400', 12, t.colors.muted)}>Ask us in the app · reply within 24 hours</RNText>
+                </View>
+                <Pressable
+                  onPress={() => {
+                    setSelecting(null);
+                    go('contact', { topic: 'task', taskId: task.id, taskTitle: task.title });
+                  }}
+                  accessibilityRole="link"
+                  accessibilityLabel="Get help with this task"
+                  hitSlop={8}
+                >
+                  <RNText style={tx('700', 13, t.colors.accentDeep)}>Get help</RNText>
+                </Pressable>
+              </View>
+              {selecting.workerId ? (
+                <Pressable
+                  onPress={() => {
+                    setReportingOffer({ workerId: selecting.workerId as string, name: selecting.name });
+                    setSelecting(null);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Report this offer"
+                  hitSlop={8}
+                  style={{ alignSelf: 'center', marginTop: 12 }}
+                >
+                  <RNText style={tx('700', 13, t.colors.signalDeep)}>Report this offer</RNText>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null
+        }
         confirmLabel={planB ? (selecting ? `Pay ${formatINR(posterEscrowCharge(selecting.priceMinor, fees.posterFee))} by UPI or card` : 'Pay') : 'Pay from wallet'}
         busy={locking}
         onCancel={() => setSelecting(null)}
         onConfirm={() => void lockSelected()}
+      />
+      <ReportSheet
+        visible={reportingOffer !== null}
+        onClose={() => setReportingOffer(null)}
+        targetType="user"
+        targetId={reportingOffer?.workerId ?? null}
+        personId={reportingOffer?.workerId ?? null}
+        personName={reportingOffer?.name}
       />
       <AddFundsSheet
         visible={shortBy !== null}

@@ -30,6 +30,8 @@ import { TwoPane } from '../components/TwoPane';
 import { CONTENT_INSET } from '../navigation/DesktopPage';
 import { onHero } from '../theme';
 import { useActions } from '../providers/AppStateProvider';
+import { ShareSheet, useShare } from '../components/ShareSheet';
+import { appOrigin } from '../lib/links';
 import { NotifyHelperSheet, type NotifyHelper } from '../components/NotifyHelperSheet';
 import { LearnedSkills } from '../components/LearnedSkills';
 
@@ -142,6 +144,7 @@ export function ProfileScreen() {
   // Tapping a regular: notify them about a task (task 1.21 C: it replaced "Book again").
   const [notify, setNotify] = useState<NotifyHelper | null>(null);
   const { flash: flashMsg } = useActions();
+  const share = useShare(flashMsg);
   const [verified, setVerified] = useState<{ phone: boolean; email: boolean } | null>(null);
 
   // A worker sees their earnings here. A customer's spending is deliberately
@@ -312,17 +315,42 @@ export function ProfileScreen() {
             </View>
           ) : null}
           {userId && !guest ? (
-            <Pressable
-              {...linkTo(pathForEntry('publicProfile', { userId }), () => go('publicProfile', { userId, role: worker ? 'worker' : 'poster' }))}
-              accessibilityRole="link"
-              accessibilityLabel="See your profile as others see it"
-              hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
-              style={{ alignSelf: 'flex-start', marginTop: 14 }}
-            >
-              {/* W2-1: a 17 px link, 41 px to tap. */}
-              <HitArea x={8} y={12} />
-              <RNText style={tx('700', 13, '#FFFFFF')}>See as others ›</RNText>
-            </Pressable>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}>
+              <Pressable
+                {...linkTo(pathForEntry('publicProfile', { userId }), () => go('publicProfile', { userId, role: worker ? 'worker' : 'poster' }))}
+                accessibilityRole="link"
+                accessibilityLabel="See your profile as others see it"
+                hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+              >
+                {/* W2-1: a 17 px link, 41 px to tap. */}
+                <HitArea x={8} y={12} />
+                <RNText style={tx('700', 13, '#FFFFFF')}>See as others ›</RNText>
+              </Pressable>
+              {worker ? (
+                <Pressable
+                  onPress={() => {
+                    const path = pathForEntry('publicProfile', { userId });
+                    const origin = appOrigin();
+                    const name = profile?.display_name?.trim() || 'my';
+                    share.start(
+                      path && origin
+                        ? {
+                            title: 'My TaskDrop profile',
+                            message: name === 'my' ? 'See my profile on TaskDrop:' : `See ${name}'s profile on TaskDrop:`,
+                            url: `${origin}${path}`,
+                          }
+                        : null,
+                    );
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Share my profile"
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FFFFFF', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, opacity: pressed ? 0.85 : 1 })}
+                >
+                  <Icon name="share" size={15} color={t.colors.accentDeep} />
+                  <RNText style={tx('700', 14, t.colors.accentDeep)}>Share my profile</RNText>
+                </Pressable>
+              ) : null}
+            </View>
           ) : null}
         </View>
   );
@@ -372,6 +400,33 @@ export function ProfileScreen() {
         </>
   );
   const modeBlock = desk ? <View style={deskCard}>{modeBlockInner}</View> : modeBlockInner;
+
+  // I7: invite a friend with my referral code (the Wallet card stays too).
+  const inviteCard =
+    userId && !guest && profile?.referral_code ? (
+      <View style={{ ...cardSurface(t, 18), flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginTop: desk ? 0 : 16 }}>
+        <Icon name="gift" size={20} color={t.colors.accentDeep} />
+        <View style={{ flex: 1 }}>
+          <RNText style={tx('700', 13, t.colors.ink)}>Invite a friend</RNText>
+          <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })}>Your code {profile.referral_code} · share on WhatsApp</RNText>
+        </View>
+        <Pressable
+          onPress={() => {
+            const origin = appOrigin();
+            share.start(
+              origin
+                ? { title: 'Join me on TaskDrop', message: `I use TaskDrop to get things done and earn. Sign up with my code ${profile.referral_code}.`, url: origin }
+                : null,
+            );
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Invite a friend"
+          style={({ pressed }) => ({ backgroundColor: t.colors.btn, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 16, opacity: pressed ? 0.85 : 1 })}
+        >
+          <RNText style={tx('700', 13, t.colors.onAccent)}>Invite</RNText>
+        </Pressable>
+      </View>
+    ) : null;
 
   const progressCard = progress && progress.next ? (
             <View style={{ ...cardSurface(t, 18), padding: desk ? 20 : 16, marginTop: desk ? 0 : 24 }}>
@@ -651,6 +706,7 @@ export function ProfileScreen() {
             <View style={{ paddingTop: desk ? 16 : 20, ...stack }}>
               {modeBlock}
               {progressCard}
+              {inviteCard}
               {learnedBlock}
               {regularsBlock}
               {/* Side by side, theme and reviews sit under you so the two columns end close together. */}
@@ -672,6 +728,7 @@ export function ProfileScreen() {
             <View style={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 16, ...stack }}>
               {modeBlock}
               {progressCard}
+              {inviteCard}
               {learnedBlock}
               {regularsBlock}
               {menuCard}
@@ -698,6 +755,7 @@ export function ProfileScreen() {
             .finally(() => reset('splash'));
         }}
       />
+      <ShareSheet visible={share.open} item={share.item} onClose={share.close} flash={flashMsg} />
       <NotifyHelperSheet helper={notify} onClose={() => setNotify(null)} flash={flashMsg} />
     </Screen>
   );

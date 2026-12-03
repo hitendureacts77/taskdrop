@@ -31,6 +31,7 @@ const SwipeScreen = lazyScreen(() => import('../screens/SwipeScreen').then((m) =
 const ActiveScreen = lazyScreen(() => import('../screens/ActiveScreen').then((m) => m.ActiveScreen));
 const ChatScreen = lazyScreen(() => import('../screens/ChatScreen').then((m) => m.ChatScreen));
 const ReviewScreen = lazyScreen(() => import('../screens/ReviewScreen').then((m) => m.ReviewScreen));
+const ReviewSentScreen = lazyScreen(() => import('../screens/ReviewSentScreen').then((m) => m.ReviewSentScreen));
 const WalletScreen = lazyScreen(() => import('../screens/WalletScreen').then((m) => m.WalletScreen));
 const SpendingScreen = lazyScreen(() => import('../screens/WalletScreen').then((m) => m.SpendingScreen));
 const WithdrawScreen = lazyScreen(() => import('../screens/WithdrawScreen').then((m) => m.WithdrawScreen));
@@ -89,6 +90,7 @@ export const REGISTRY: Partial<Record<ScreenName, ComponentType>> = {
   active: ActiveScreen,
   chat: ChatScreen,
   review: ReviewScreen,
+  reviewSent: ReviewSentScreen,
   wallet: WalletScreen,
   withdraw: WithdrawScreen,
   orders: OrdersScreen,
