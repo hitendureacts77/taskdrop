@@ -39,6 +39,7 @@ import { NearMapScreen } from '../screens/NearMapScreen';
 import { MyTasksScreen } from '../screens/MyTasksScreen';
 import { TaskManageScreen } from '../screens/TaskManageScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
+import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen';
 import { InboxScreen } from '../screens/InboxScreen';
 import { AccountScreen } from '../screens/AccountScreen';
 import { HelpScreen } from '../screens/HelpScreen';
@@ -104,6 +105,7 @@ export const REGISTRY: Partial<Record<ScreenName, ComponentType>> = {
   get myTasks() { return MyTasksScreen; },
   get taskManage() { return TaskManageScreen; },
   get notifications() { return NotificationsScreen; },
+  get notificationSettings() { return NotificationSettingsScreen; },
   get inbox() { return InboxScreen; },
   get account() { return AccountScreen; },
   get help() { return HelpScreen; },

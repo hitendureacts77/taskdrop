@@ -340,6 +340,34 @@ export async function sendPush(rpc: Rpc, f: Fetch, notificationId: string, repor
   return { sent: accepted.length, failed, gone: dead.length };
 }
 
+/** A task alert batch takes at most this many notifications in one run (10 per task, 300 tasks at 8 am). */
+export const PUSH_BATCH_MAX = 3000;
+
+/**
+ * Task alerts (migration 322): every push of one batch in ONE run, one after the other, instead of one run per
+ * worker. Each is sendPush, so a repeated run skips the phones Expo already took and the settings are checked
+ * again (push_job_load). A notification that throws is reported and the rest still go; the run throws at the
+ * end only when nothing at all was sent, so Inngest tries the batch again. Counts only.
+ */
+export async function sendPushBatch(rpc: Rpc, f: Fetch, ids: readonly string[], report: Report): Promise<PushSend & { errors: number }> {
+  const out = { sent: 0, failed: 0, gone: 0, errors: 0 };
+  let firstError: unknown = null;
+  for (const id of ids.slice(0, PUSH_BATCH_MAX)) {
+    try {
+      const one = await sendPush(rpc, f, id, report);
+      out.sent += one.sent;
+      out.failed += one.failed;
+      out.gone += one.gone;
+    } catch (e) {
+      out.errors += 1;
+      firstError ??= e;
+    }
+  }
+  if (firstError && out.sent === 0) throw firstError;
+  if (firstError) await report(firstError, "task alert batch");
+  return out;
+}
+
 export type ReceiptRun = { asked: number; answered: number; gone: number };
 
 /**

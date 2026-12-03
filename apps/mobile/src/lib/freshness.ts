@@ -45,6 +45,8 @@ export const NEVER_REUSE: ReadonlySet<string> = new Set([
   'myTaskPeople',
   // chat and contacts
   'listMessages', 'chatState', 'listThreads', 'listCrewMessages', 'taskContactPhone', 'getNotification',
+  // notification settings (migration 322): a switch must show what was just saved
+  'getNotificationSettings',
   // City Hunt finds: what unlocks, and whether a find was accepted (money)
   'huntFinds',
   // people map (migration 159): a spot and a consent choice are never shown from a stale copy

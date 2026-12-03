@@ -44,6 +44,7 @@ const AiPostScreen = lazyScreen(() => import('../screens/AiPostScreen').then((m)
 const NearMapScreen = lazyScreen(() => import('../screens/NearMapScreen').then((m) => m.NearMapScreen));
 const TaskManageScreen = lazyScreen(() => import('../screens/TaskManageScreen').then((m) => m.TaskManageScreen));
 const NotificationsScreen = lazyScreen(() => import('../screens/NotificationsScreen').then((m) => m.NotificationsScreen));
+const NotificationSettingsScreen = lazyScreen(() => import('../screens/NotificationSettingsScreen').then((m) => m.NotificationSettingsScreen));
 const InboxScreen = lazyScreen(() => import('../screens/InboxScreen').then((m) => m.InboxScreen));
 const AccountScreen = lazyScreen(() => import('../screens/AccountScreen').then((m) => m.AccountScreen));
 const HelpScreen = lazyScreen(() => import('../screens/HelpScreen').then((m) => m.HelpScreen));
@@ -105,6 +106,7 @@ export const REGISTRY: Partial<Record<ScreenName, ComponentType>> = {
   myTasks: MyTasksScreen,
   taskManage: TaskManageScreen,
   notifications: NotificationsScreen,
+  notificationSettings: NotificationSettingsScreen,
   inbox: InboxScreen,
   account: AccountScreen,
   help: HelpScreen,

@@ -349,7 +349,7 @@ test("receipts: if the database cannot record them the run throws and asks again
 test("one push is one execution: push-send and push-receipts use no steps, and only push-send hears new pushes", () => {
   const src = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
   const body = (name: string) => src.slice(src.indexOf(`const ${name} = inngest.createFunction(`), src.indexOf("\n);", src.indexOf(`const ${name} = inngest.createFunction(`)));
-  for (const name of ["pushSend", "pushReceipts"]) {
+  for (const name of ["pushSend", "pushReceipts", "taskAlertsPush"]) {
     assert.ok(body(name).length > 50, `${name} exists`);
     assert.doesNotMatch(body(name), /\bstep\b/, `${name} must use no step`);
   }
@@ -655,4 +655,54 @@ test("cron_health is reported only when it says so, and money makes it fatal", (
     message: "pg_cron jobs stopped: overdue-tasks, job-watchdog", money: false, jobs: ["overdue-tasks", "job-watchdog"],
   });
   assert.equal(cronHealthReport({ stopped: [{ job: "auto-complete-due", money: true }], money: true, report: true })?.money, true);
+});
+
+// ------------------------------------------------- task alerts: one run per batch (migration 322) --
+import { sendPushBatch } from "./jobs.ts";
+
+/** A fake database where each notification goes to its own phone, and a kept ticket is not loaded again. */
+function batchWorld() {
+  const kept = new Set<string>();
+  const sends: string[][] = [];
+  const broken = new Set<string>();
+  const rpc: Rpc = async (name, args) => {
+    const a = (args ?? {}) as Record<string, unknown>;
+    if (name === "push_job_load") {
+      const id = String(a.p_notification);
+      if (broken.has(id)) return { data: null, error: { message: "database down" } };
+      return { data: kept.has(id) ? [] : [{ to: `ExponentPushToken[${id}]`, title: "New task near you", body: '"Fix a tap" in Indiranagar, 2 km away.', data: { kind: "task_alert", notificationId: id } }], error: null };
+    }
+    if (name === "push_tickets_record") { kept.add(String(a.p_notification)); return { data: 1, error: null }; }
+    return { data: null, error: { message: `unexpected ${name}` } };
+  };
+  const expo: Fetch = async (_url, init) => {
+    const body = JSON.parse(init.body) as PushMessage[];
+    sends.push(body.map((m) => m.to));
+    return { ok: true, status: 200, json: async () => ({ data: body.map((_, i) => ({ status: "ok", id: `t${sends.length}-${i}` })) }) };
+  };
+  return { rpc, expo, sends, broken };
+}
+
+test("task alerts: one run sends every notification of the batch, and a repeated run sends none again", async () => {
+  const w = batchWorld();
+  const reports: string[] = [];
+  const out = await sendPushBatch(w.rpc, w.expo, ["n1", "n2", "n3"], (_e, s) => { reports.push(s); });
+  assert.deepEqual(out, { sent: 3, failed: 0, gone: 0, errors: 0 });
+  assert.equal(w.sends.length, 3);
+  const again = await sendPushBatch(w.rpc, w.expo, ["n1", "n2", "n3"], (_e, s) => { reports.push(s); });
+  assert.equal(again.sent, 0);
+  assert.equal(w.sends.length, 3);
+  assert.deepEqual(reports, []);
+});
+
+test("task alerts: one broken notification is reported and the rest still go; all broken throws for a retry", async () => {
+  const w = batchWorld();
+  const reports: string[] = [];
+  w.broken.add("n2");
+  const out = await sendPushBatch(w.rpc, w.expo, ["n1", "n2", "n3"], (_e, s) => { reports.push(s); });
+  assert.deepEqual(out, { sent: 2, failed: 0, gone: 0, errors: 1 });
+  assert.deepEqual(reports, ["task alert batch"]);
+  const w2 = batchWorld();
+  w2.broken.add("n9");
+  await assert.rejects(sendPushBatch(w2.rpc, w2.expo, ["n9"], () => {}), /push_job_load/);
 });

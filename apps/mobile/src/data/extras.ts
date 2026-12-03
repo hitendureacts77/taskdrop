@@ -57,6 +57,40 @@ export type Notification = Tables<'notifications'>;
 
 export const listNotifications = (limit = 50) => ask<Notification[]>('listNotifications', { limit }, []);
 
+/** What reaches my phone (migration 322). Money and safety are always on and are not in here. */
+export type NotificationSettings = {
+  offers: boolean;
+  messages: boolean;
+  updates: boolean;
+  tips: boolean;
+  alerts: {
+    /** Task alerts (Earn): on or off, after the default (on once you have finished a task). */
+    on: boolean;
+    per_day: 1 | 3 | 5;
+    /** While paused, when the pause ends. */
+    paused_until: string | null;
+    finished_task: boolean;
+    /** False while the team has task alerts switched off for everyone. */
+    available: boolean;
+  };
+};
+
+export type NotificationSettingsChange = Partial<{
+  offers: boolean;
+  messages: boolean;
+  updates: boolean;
+  tips: boolean;
+  alertsOn: boolean;
+  alertsPerDay: 1 | 3 | 5;
+  /** 0 ends a pause. */
+  pauseDays: 0 | 1 | 7;
+}>;
+
+export const getNotificationSettings = () => act<NotificationSettings>('getNotificationSettings');
+
+export const setNotificationSettings = (change: NotificationSettingsChange) =>
+  act<NotificationSettings>('setNotificationSettings', change);
+
 export const countUnreadNotifications = () => quietly<number>('countUnreadNotifications', {}, 0);
 
 /** Which side a notification belongs to: 'both' when it has no task. */

@@ -35,7 +35,7 @@ export const ACCOUNT_WRITES: ReadonlySet<string> = new Set([
   'createUpload', 'deleteMyAccount', 'endMySessions', 'lockBid', 'markWorkDone', 'notifyHelperAboutTask', 'notifyRegularsAboutTask', 'openDispute', 'openTicket',
   'payTaskFromWallet', 'placeBid', 'postFeedbackIdea', 'rateTicket', 'removeListing', 'removeMedia', 'removePayoutDestination', 'removeRegular', 'reopenTicket',
   'replyTicket', 'reportContent', 'requestRevision', 'requestWithdrawal', 'resolveTicket', 'sendCrewMessage', 'sendFeedback',
-  'sendMessage', 'setDefaultPayoutDestination', 'setPromoAlerts', 'setRepeat', 'setTaskDue', 'raiseTopUp', 'setSaved', 'setWeeklyGoal', 'startPromotion', 'startTask',
+  'sendMessage', 'setDefaultPayoutDestination', 'setPromoAlerts', 'setNotificationSettings', 'setRepeat', 'setTaskDue', 'raiseTopUp', 'setSaved', 'setWeeklyGoal', 'startPromotion', 'startTask',
   'submitProof', 'submitReview', 'unblockUser', 'updateBid', 'updateListing', 'updateProfile', 'updateProfileExtras',
   'voteFeedbackIdea', 'huntLook', 'huntSendFind', 'huntAcceptFind', 'huntDeclineFind', 'huntAskPart', 'setMapSharing', 'setMapAudience', 'clearMapSpot',
   'hideLearnedSkill',

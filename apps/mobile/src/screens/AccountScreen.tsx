@@ -522,6 +522,29 @@ export function AccountScreen() {
                 ))}
               </View>
             </View>
+            {/* Review fix B12: what reaches the phone, and task alerts for work. */}
+            <View style={card}>
+              <RNText style={tx('800', 15, t.colors.ink)}>Notifications</RNText>
+              <Pressable
+                onPress={() => go('notificationSettings')}
+                accessibilityRole="button"
+                testID="account-notification-settings"
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  paddingVertical: 13,
+                  marginTop: 4,
+                  opacity: pressed ? 0.7 : 1,
+                })}
+              >
+                <View style={{ flex: 1 }}>
+                  <RNText style={tx('600', 14, t.colors.ink)}>Notification settings</RNText>
+                  <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })}>What reaches your phone, and task alerts</RNText>
+                </View>
+                <Icon name="chevronRight" size={16} color={t.colors.muted} />
+              </Pressable>
+            </View>
             <ConsentSetting style={card} />
             <View style={card}>
               <RNText style={tx('800', 15, t.colors.ink)}>Mode</RNText>

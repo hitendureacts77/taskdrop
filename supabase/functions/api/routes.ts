@@ -56,7 +56,7 @@ export const API_GROUPS = {
   messages: ["listThreads", "listMessages", "chatState", "sendMessage"],
   notifications: [
     "listNotifications", "getNotification", "countUnreadNotifications", "countUnreadFor", "notificationSides",
-    "markNotificationsRead", "registerPushToken", "forgetPushToken",
+    "markNotificationsRead", "registerPushToken", "forgetPushToken", "getNotificationSettings", "setNotificationSettings",
   ],
   account: ["touchPresence", "recordDevice", "accountDeletionCheck", "deleteMyAccount", "endMySessions"],
   safety: ["listBlockedUsers", "blockUser", "unblockUser", "reportContent"],
