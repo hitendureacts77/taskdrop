@@ -47,6 +47,7 @@ import { useLayout } from '../lib/layout';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
 import { HeaderSearch } from '../components/HomeDesktop';
 import { NowBadge } from '../components/NowParts';
+import { InstallCard } from '../components/InstallCard';
 import { ASK_FOR_PRICE } from '../lib/serviceWords';
 import { isOnlyOnTaskDrop } from '../lib/onlyOnTaskDrop';
 import { OnlyOnTaskDropPill } from '../components/OnlyOnTaskDropPill';
@@ -1065,6 +1066,8 @@ export function HomeScreen() {
     <Screen scroll padded={false} onRefresh={refresh} refreshing={refreshing}>
       <FadeIn duration={260}>
         <AppHeader />
+        {/* D15: Install TaskDrop on the web Home, when the browser offers it (a desktop has it in the side menu). */}
+        {desktop ? null : <InstallCard style={{ marginHorizontal: 20, marginTop: 12 }} />}
         {/* A worker's home is one Jobs for you list with chips (For you, near
             you, remote, today) in HomeSections. The Rail below is the poster's. Search
             results are the virtualised list above. */}

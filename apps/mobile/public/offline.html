@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0E8F72">
+<title>You're offline · TaskDrop</title>
+<!-- Full app review D15: what the service worker (apps/mobile/scripts/service-worker.mjs) shows when a page cannot
+     load because there is no connection. Self-contained: no script, font or picture from the network. -->
+<style>
+  :root { color-scheme: light dark; --bg: #F7F7F4; --ink: #121417; --muted: #5E636B; --soft: #E7F5EF; --deep: #0A6F58; --btn: #0A6F58; --on-btn: #FFFFFF; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0F1012; --ink: #F2F3F1; --muted: #A3A8AF; --soft: #14302A; --deep: #5FD1B0; --btn: #0E8F72; --on-btn: #FFFFFF; }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+  }
+  main { max-width: 360px; text-align: center; }
+  .ic { width: 84px; height: 84px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--soft); color: var(--deep); }
+  h1 { font-size: 28px; font-weight: 800; margin-top: 20px; letter-spacing: -0.5px; }
+  p { color: var(--muted); margin-top: 8px; font-size: 16px; line-height: 1.5; }
+  button {
+    margin-top: 22px; border: 0; border-radius: 999px; padding: 13px 28px; cursor: pointer;
+    background: var(--btn); color: var(--on-btn); font: inherit; font-size: 15px; font-weight: 800;
+  }
+  button:focus-visible { outline: 3px solid var(--deep); outline-offset: 3px; }
+</style>
+</head>
+<body>
+<main>
+  <span class="ic" aria-hidden="true"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M19 13a10 10 0 0 0-2.4-1.7M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 10.7 5M12 20h.01"/></svg></span>
+  <h1>You're offline</h1>
+  <p>Your draft task is saved on this device. We'll reconnect when you're back.</p>
+  <button type="button" id="retry">Try again</button>
+</main>
+<script>
+  // Try again, and reconnect on its own when the connection comes back: the same address, from the network.
+  document.getElementById('retry').addEventListener('click', function () { location.reload(); });
+  window.addEventListener('online', function () { location.reload(); });
+</script>
+</body>
+</html>
