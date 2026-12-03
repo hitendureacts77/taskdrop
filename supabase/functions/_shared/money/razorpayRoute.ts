@@ -48,6 +48,20 @@ function items(body: Record<string, unknown>): Record<string, unknown>[] {
 const keyOf = (row: Record<string, unknown>): string | null =>
   str((row.notes as Record<string, unknown> | undefined)?.key) ?? str(row.receipt);
 
+/**
+ * The Idempotency-Key for one payee setup: the person plus a keyed hash of exactly what is sent. The same
+ * details typed again (a retry after a timeout, or a double tap) give the same key, so Razorpay answers with
+ * the account it already made instead of making a second one. Changed details (a new bank account or UPI ID,
+ * a corrected name) give a new key, so Razorpay never replays the old account for them or refuses them as a
+ * reused key. It used to be `payee:<user>` for life (bug hunt, 3 Dec). The hash is an HMAC under the key
+ * secret, so the header carries nothing that could be turned back into the PAN or account number; it is
+ * never logged. Letters, digits and dashes only, 63 characters.
+ */
+export async function payeeKey(secret: string, userId: string, body: unknown): Promise<string> {
+  const digest = await hmacHex(secret, JSON.stringify(body));
+  return `payee-${userId.replace(/-/g, "").toLowerCase()}-${digest.slice(0, 24)}`;
+}
+
 export function razorpayRouteProvider(cfg: RazorpayConfig, f: Fetch = fetch): MoneyProvider {
   const auth = { Authorization: `Basic ${btoa(`${cfg.keyId}:${cfg.keySecret}`)}` };
   const get = (path: string) => callJson(f, BASE + path, { method: "GET", headers: auth });
@@ -69,7 +83,7 @@ export function razorpayRouteProvider(cfg: RazorpayConfig, f: Fetch = fetch): Mo
       const settlement = input.method === "upi"
         ? { upi: { vpa: input.upi }, is_default: true }
         : { bank_account: { account_number: input.accountNumber, ifsc_code: input.ifsc, beneficiary_name: input.name }, is_default: true };
-      const a = await send("POST", "/v2/accounts", {
+      const body = {
         type: "route",
         reference_id: input.userId.replace(/-/g, "").slice(0, 20),
         legal_business_name: input.name,
@@ -80,7 +94,8 @@ export function razorpayRouteProvider(cfg: RazorpayConfig, f: Fetch = fetch): Mo
         tnc_accepted: true,
         stakeholder: { name: input.name, kyc: { pan: input.pan } },
         settlement_accounts: [settlement],
-      }, { "Idempotency-Key": `payee:${input.userId}` });
+      };
+      const a = await send("POST", "/v2/accounts", body, { "Idempotency-Key": await payeeKey(cfg.keySecret, input.userId, body) });
       if (a.status >= 400) throw new Error(refusalNote(a));
       const id = str(a.body.id);
       if (!id) throw new Error("Razorpay did not return an account id");

@@ -186,11 +186,14 @@ export function estimateNote(args: {
   return `${who} · usual price here ${moneyText(price)} per top show`;
 }
 
+/** Owner rule (3 Dec): money paid for a promotion never comes back, whatever happens to the post. */
+export const NO_REFUND = "Promotion money can't be refunded, even if you close the post.";
+
 /** Under the Promote button. */
 export function payNote(totalMinor: number, days: number): string {
   return days === 1
-    ? `You pay ${moneyText(totalMinor)} now. It runs for 1 day and can't be stopped or refunded.`
-    : `You pay ${moneyText(totalMinor)} now. It runs all ${days} days and can't be stopped or refunded.`;
+    ? `You pay ${moneyText(totalMinor)} now. It runs for 1 day and can't be stopped. ${NO_REFUND}`
+    : `You pay ${moneyText(totalMinor)} now. It runs all ${days} days and can't be stopped. ${NO_REFUND}`;
 }
 
 /** The "Pay ₹240 and start?" box. */
@@ -199,7 +202,7 @@ export function confirmCopy(totalMinor: number, days: number, endIso: string, no
   const until = endText(endIso, now);
   return {
     title: `Pay ${moneyText(totalMinor)} and start?`,
-    message: `It runs ${run}${until ? `, until ${until}` : ''}. Once it starts you can't stop it or get the money back.`,
+    message: `It runs ${run}${until ? `, until ${until}` : ''}. Once it starts you can't stop it. ${NO_REFUND}`,
     confirm: `Pay ${moneyText(totalMinor)}`,
   };
 }

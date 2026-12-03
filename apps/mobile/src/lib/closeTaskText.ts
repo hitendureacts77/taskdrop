@@ -18,7 +18,17 @@ export type CloseTaskInput = {
   money: (minor: number) => string;
   /** Where a refund lands: the card or UPI paid with (Plan B, or a task paid that way) or the wallet. */
   refundTo: 'source' | 'wallet';
+  /** A paid promotion is running on this post: closing stops it and its money is not refunded (owner, 3 Dec). */
+  promotionRunning?: boolean;
 };
+
+/** The words added to the close dialog when a paid promotion is running on the post. */
+export const PROMOTION_STOPS = 'Your promotion stops and its money isn’t refunded.';
+
+/** The posts with a paid promotion running now (status 'active' means it was paid and switched on). */
+export function runningPromotionTaskIds(rows: ReadonlyArray<{ task_id: string; status: string }>): Set<string> {
+  return new Set(rows.filter((p) => p.status === 'active').map((p) => p.task_id));
+}
 
 /**
  * One honest sentence for the hire dialog and the pay screen (W3-6): what cancelling costs, in rupees, before
@@ -31,6 +41,17 @@ export function hireFineNote(x: { fineMinor: number; finePct: number; money: (mi
 }
 
 export function closeTaskText(x: CloseTaskInput): { sub: string; message: string } {
+  const words = closeWords(x);
+  if (!x.promotionRunning) return words;
+  // Before "This can’t be undone." so the dialog still ends on it.
+  const end = ' This can’t be undone.';
+  const message = words.message.endsWith(end)
+    ? `${words.message.slice(0, -end.length)} ${PROMOTION_STOPS}${end}`
+    : `${words.message} ${PROMOTION_STOPS}`;
+  return { sub: words.sub, message };
+}
+
+function closeWords(x: CloseTaskInput): { sub: string; message: string } {
   const dest = x.refundTo === 'source' ? 'the card or UPI you paid with' : 'your wallet';
   if (!x.funded) {
     return {
@@ -46,7 +67,7 @@ export function closeTaskText(x: CloseTaskInput): { sub: string; message: string
     };
   }
   return {
-    sub: 'Everything you paid comes back, fee included',
+    sub: x.promotionRunning ? 'Everything you paid for the task comes back, fee included' : 'Everything you paid comes back, fee included',
     message: `“${x.title}” will be cancelled and the worker taken off it. Everything you paid, service fee included, goes back to ${dest}. This can’t be undone.`,
   };
 }

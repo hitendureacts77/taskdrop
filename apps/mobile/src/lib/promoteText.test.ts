@@ -141,13 +141,13 @@ test('the estimate note offers a bigger budget when busy and the usual price whe
   assert.equal(estimateNote({ ...base, remote: true, service: true, others: 0, raisedRupees: null }), 'Shown to customers anywhere.');
 });
 
-test('the pay note and the confirm box say it cannot be stopped or refunded', () => {
-  assert.equal(payNote(24000, 3), "You pay ₹240 now. It runs all 3 days and can't be stopped or refunded.");
-  assert.equal(payNote(8000, 1), "You pay ₹80 now. It runs for 1 day and can't be stopped or refunded.");
+test('the pay note and the confirm box say it cannot be stopped or refunded, even if the post closes', () => {
+  assert.equal(payNote(24000, 3), "You pay ₹240 now. It runs all 3 days and can't be stopped. Promotion money can't be refunded, even if you close the post.");
+  assert.equal(payNote(8000, 1), "You pay ₹80 now. It runs for 1 day and can't be stopped. Promotion money can't be refunded, even if you close the post.");
   const c = confirmCopy(24000, 3, new Date(2026, 10, 27, 18, 0).toISOString(), NOW);
   assert.equal(c.title, 'Pay ₹240 and start?');
   assert.equal(c.confirm, 'Pay ₹240');
-  assert.equal(c.message, "It runs for all 3 days, until Fri 6 pm. Once it starts you can't stop it or get the money back.");
+  assert.equal(c.message, "It runs for all 3 days, until Fri 6 pm. Once it starts you can't stop it. Promotion money can't be refunded, even if you close the post.");
   assert.match(confirmCopy(8000, 1, 'bad', NOW).message, /^It runs for 1 day\. Once it starts/);
 });
 

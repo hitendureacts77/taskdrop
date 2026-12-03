@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { closeTaskText, hireFineNote } from './closeTaskText.ts';
+import { closeTaskText, hireFineNote, runningPromotionTaskIds } from './closeTaskText.ts';
 
 const money = (m: number) => `₹${(m / 100).toFixed(m % 100 ? 2 : 0)}`;
 const base = { title: 'GST invoice', funded: true, fineMinor: 4750, finePct: 5, money, refundTo: 'wallet' as const };
@@ -47,4 +47,23 @@ test('refund destination: wallet keeps the old words, source names the card or U
     assert.match(s.message, /back to the card or UPI you paid with/);
     assert.doesNotMatch(s.message, /wallet/);
   }
+});
+
+test('a running paid promotion: the dialog says it stops and its money is not refunded', () => {
+  for (const x of [{ funded: false, status: 'OPEN' }, { funded: true, status: 'LOCKED' }, { funded: true, status: 'TASK_STARTED' }]) {
+    const r = closeTaskText({ ...base, ...x, promotionRunning: true });
+    assert.match(r.message, /Your promotion stops and its money isn’t refunded\. This can’t be undone\.$/);
+  }
+  assert.doesNotMatch(closeTaskText({ ...base, funded: false, status: 'OPEN' }).message, /promotion/);
+  assert.equal(closeTaskText({ ...base, status: 'LOCKED', promotionRunning: true }).sub, 'Everything you paid for the task comes back, fee included');
+});
+
+test('only an active (paid, switched on) promotion counts as running', () => {
+  const ids = runningPromotionTaskIds([
+    { task_id: 'a', status: 'active' },
+    { task_id: 'b', status: 'pending' },
+    { task_id: 'c', status: 'cancelled' },
+    { task_id: 'd', status: 'expired' },
+  ]);
+  assert.deepEqual([...ids], ['a']);
 });
