@@ -1,4 +1,4 @@
--- Migration 313: payment-dodge check in chat (plan F.19) and the morning brief (plan F.20).
+-- Migration 314: payment-dodge check in chat (plan F.19) and the morning brief (plan F.20).
 --
 -- What is asserted:
 --   1. take_ai_check('chat'): ok while on; off when ai_helper_on or ai_chat_check_on is false or missing; kind_cap after

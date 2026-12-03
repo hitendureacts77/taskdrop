@@ -1,4 +1,4 @@
--- 313: payment-dodge check in chat (plan F.19) and the morning brief (plan F.20), owner 3 Dec 2026:
+-- 314: payment-dodge check in chat (plan F.19) and the morning brief (plan F.20), owner 3 Dec 2026:
 -- "handle it in code first, then also implement this AI detection as an extra layer".
 --
 -- A. Chat check. The code rules (supabase/functions/_shared/offPlatform.ts, the same rules in the app) catch a message
@@ -30,7 +30,7 @@ alter table public.reports add constraint reports_reporter_matches_source
 create index if not exists reports_auto_open_idx on public.reports (target_id) where source <> 'person' and status = 'open';
 
 comment on column public.reports.source is
-  'Who filed it: person (reporter_id), rules (the chat payment-dodge rules) or ai (the AI check). Migration 313.';
+  'Who filed it: person (reporter_id), rules (the chat payment-dodge rules) or ai (the AI check). Migration 314.';
 
 -- ============================================================================================
 -- C. Switches, caps and counters
