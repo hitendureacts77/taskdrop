@@ -23,3 +23,18 @@ test('wide content is held to 720 and feeds are two columns once it is 640', () 
   assert.equal(nativeColumns(640), 2);
   assert.equal(nativeColumns(1280), 2);
 });
+
+import { isShortScreen, shortColumns, SHORT_HEIGHT } from './widthClass.ts';
+
+test('under 500 px tall is a short screen, whatever the width', () => {
+  assert.equal(SHORT_HEIGHT, 500);
+  for (const h of [320, 390, 480, 499]) assert.equal(isShortScreen(h), true, String(h));
+  for (const h of [500, 640, 844]) assert.equal(isShortScreen(h), false, String(h));
+});
+
+test('a short screen flows its cards into columns by width', () => {
+  assert.equal(shortColumns(360), 1);
+  assert.equal(shortColumns(667), 2);
+  assert.equal(shortColumns(844), 3);
+  assert.equal(shortColumns(1440), 3);
+});

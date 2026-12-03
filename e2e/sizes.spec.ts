@@ -35,6 +35,9 @@ const EXTRA = [
   { w: 1366, h: 768, touch: false },
   { w: 1280, h: 720, touch: false },
   { w: 640, h: 360, touch: false },
+  // Review fix D18: under 500 px tall is the phone layout at any width (bottom bar, compact hero, cards in columns).
+  { w: 844, h: 390, touch: true },
+  { w: 1440, h: 480, touch: false },
 ];
 
 const tab = (page: Page, label: string) =>
@@ -154,3 +157,20 @@ test("a half-written task survives turning the screen and back", async ({ page }
     await expect(page.getByRole("textbox").filter({ visible: true }).first()).toHaveValue("paint my balcony railing on Saturday");
   }
 });
+
+// Review fix D18: a screen under 500 px tall gets the phone layout whatever its width: the bottom bar, no side menu.
+for (const size of [{ width: 844, height: 390 }, { width: 1440, height: 480 }]) {
+  test(`home at ${size.width} x ${size.height} uses the phone layout (bottom bar)`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await stabilise(page, "light", "poster", {}, { liveTiles: false });
+    await page.goto("/");
+    await page.getByRole("link", { name: "Home" }).or(page.getByRole("tab", { name: "Home" })).first().waitFor({ timeout: 30_000 });
+    const staging = page.getByRole("button", { name: "Got it", exact: true });
+    if (await staging.isVisible({ timeout: 3000 }).catch(() => false)) await staging.click();
+    await settle(page);
+    await expect(page.getByRole("tab", { name: /^My Tasks/ }).or(page.getByRole("link", { name: /^My Tasks/ })).first()).toBeVisible();
+    const box = await page.getByRole("tab", { name: /^Home/ }).or(page.getByRole("link", { name: /^Home/ })).first().boundingBox();
+    // The tabs sit along the bottom, not down the left edge.
+    expect(box && box.y > size.height / 2, `bottom bar expected, Home tab at ${JSON.stringify(box)}`).toBeTruthy();
+  });
+}

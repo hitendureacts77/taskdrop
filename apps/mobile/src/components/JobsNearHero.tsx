@@ -1,5 +1,8 @@
-import { useEffect, useState } from 'react';
-import { View, Text as RNText } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { View, Text as RNText, Platform } from 'react-native';
+import { useAuth } from '../providers/AuthProvider';
+import { useLastKnown } from '../lib/lastKnown';
+import { knownKey } from '../lib/lastKnownCore';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { type TaskWithPoster } from '../data/api';
@@ -37,6 +40,23 @@ export function JobsNearHero({ onOpenMap, hideSetArea }: { onOpenMap?: () => voi
   const full = all ? capped(all.length, FIND_WORK_LIMIT) : false;
   const [at, setAt] = useState(0);
   const [pickPlace, setPickPlace] = useState(false);
+  const { userId, guest } = useAuth();
+  // J7: the last counts show at once with an "updating" dot; the map box shimmers with the area name until tiles arrive.
+  const [tilesReady, setTilesReady] = useState(Platform.OS !== 'web');
+  useEffect(() => {
+    const id = setTimeout(() => setTilesReady(true), 6000);
+    return () => clearTimeout(id);
+  }, []);
+  const freshSummary = useMemo(() => {
+    if (!rows) return null;
+    const best = rows.reduce((m, r) => Math.max(m, r.benchmark_minor), 0);
+    const nearest = rows.reduce((m, r) => Math.min(m, r.km), Infinity);
+    return { count: rows.length, best, nearest: Number.isFinite(nearest) ? nearest : null, full };
+  }, [rows, full]);
+  const known = useLastKnown<{ count: number; best: number; nearest: number | null; full: boolean }>(
+    knownKey(userId ?? (guest ? 'guest' : null), `jobsNear.${radius}`),
+    freshSummary,
+  );
 
   useEffect(() => {
     if (!area) {
@@ -89,12 +109,11 @@ export function JobsNearHero({ onOpenMap, hideSetArea }: { onOpenMap?: () => voi
         <Icon name="chevronRight" size={16} color={t.colors.muted} />
       </Pressy>
     );
-  } else if (rows === null) {
+  } else if (rows === null && !known.value) {
     body = <Shimmer height={STRIP_HEIGHT} />;
   } else {
-    const best = rows.reduce((m, r) => Math.max(m, r.benchmark_minor), 0);
-    const nearest = rows.reduce((m, r) => Math.min(m, r.km), Infinity);
-    const nearestText = Number.isFinite(nearest) ? (nearest < 1 ? '< 1 km' : `${nearest.toFixed(nearest < 10 ? 1 : 0)} km`) : '';
+    const { count, best, nearest, full: knownFull } = known.value!;
+    const nearestText = nearest !== null ? (nearest < 1 ? '< 1 km' : `${nearest.toFixed(nearest < 10 ? 1 : 0)} km`) : '';
     body = (
       <MapStrip
         map={
@@ -102,8 +121,9 @@ export function JobsNearHero({ onOpenMap, hideSetArea }: { onOpenMap?: () => voi
             me={area}
             pins={pins}
             selectedId={null}
+            onReady={() => setTilesReady(true)}
             onSelect={(id) => {
-              const hit = rows.find((r) => r.id === id);
+              const hit = (rows ?? []).find((r) => r.id === id);
               if (hit) go('taskDetail', { row: taskToFeedRow(hit) });
             }}
             height={STRIP_HEIGHT}
@@ -112,11 +132,13 @@ export function JobsNearHero({ onOpenMap, hideSetArea }: { onOpenMap?: () => voi
           />
         }
         kicker={'NEAR ' + (name ?? 'YOU').toUpperCase()}
-        title={rows.length === 0 ? `No tasks within ${radius} km` : jobsSummary(rows.length, 0, radius, 'local', { near: full })}
+        shade={!tilesReady || rows === null ? name ?? 'Your area' : null}
+        updating={known.updating}
+        title={count === 0 ? `No tasks within ${radius} km` : jobsSummary(count, 0, radius, 'local', { near: knownFull })}
         titleLabel={`Change the distance, now ${radius} km`}
         onTitle={nextRadius}
-        sub={rows.length > 0 ? `Top pay ${rupees(best / 100)}${nearestText ? ` · nearest ${nearestText} away` : ''}` : 'Tap the distance to widen it, or try remote work'}
-        subMuted={rows.length === 0}
+        sub={count > 0 ? `Top pay ${rupees(best / 100)}${nearestText ? ` · nearest ${nearestText} away` : ''}` : 'Tap the distance to widen it, or try remote work'}
+        subMuted={count === 0}
         onOpenMap={openMap}
       />
     );

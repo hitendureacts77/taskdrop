@@ -26,3 +26,19 @@ export function nativeContentWidth(width: number): number {
 export function nativeColumns(width: number): 1 | 2 {
   return nativeContentWidth(width) >= TWO_COLUMN_MIN ? 2 : 1;
 }
+
+/**
+ * A screen shorter than this (a phone turned sideways, a short browser window) always gets the phone layout,
+ * whatever its width: the bottom bar and a compact hero, never the desktop menu that would leave no room (review fix D18).
+ */
+export const SHORT_HEIGHT = 500;
+
+export function isShortScreen(height: number): boolean {
+  return height < SHORT_HEIGHT;
+}
+
+/** Cards side by side on a short, wide screen: as many as fit at a card's least width, 1 to 3. */
+export function shortColumns(width: number, cardMin = 250, gutter = 16): 1 | 2 | 3 {
+  const n = Math.floor((width - 2 * gutter + gutter) / (cardMin + gutter));
+  return (n >= 3 ? 3 : n <= 1 ? 1 : 2) as 1 | 2 | 3;
+}

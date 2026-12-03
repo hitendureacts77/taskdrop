@@ -1,84 +1,83 @@
 import { useEffect, useRef } from 'react';
-import { Pressable, Animated, Easing, Platform } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { Pressable, Animated, Easing } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { useMode } from '../providers/ModeProvider';
-import { LOOP_NATIVE, useReducedMotion } from '../lib/motion';
+import { useReducedMotion } from '../lib/motion';
+import { useFabHidden } from '../lib/fabScroll';
+import { Icon } from './Icon';
+import { tx } from './primitives';
+
+/** How long the pill takes to slide out of view and come back (review fix J3-B). */
+export const FAB_SLIDE_MS = 160;
+/** Height of the pill; Home's lists keep this much room (plus the gap) under the last card. */
+export const FAB_HEIGHT = 48;
 
 /**
- * The drop button (SYS-Components "Drop button (floating post)"): the brand
- * drop with a plus, floating above the tab bar on Home. It takes the mode's
- * colour -- deep jade on Hire, blue on Earn -- and bobs gently. Posts a
- * request on Hire, offers a service on Earn, as the pill it replaces did.
+ * The Home pill (review fix J3-B, replacing the round drop button): "+ Post" in jade on Hire, "+ Offer a service"
+ * in blue on Earn. It slides out of view while the page scrolls down and comes back on scrolling up or when the
+ * scrolling stops (160 ms; reduced motion: a fade). Posts a task on Hire, offers a service on Earn.
  */
 export function CreateFab({ bottom = 100 }: { bottom?: number }) {
   const t = useTheme();
   const { go } = useNav();
   const { mode } = useMode();
   const reduced = useReducedMotion();
+  const hidden = useFabHidden();
   const worker = mode === 'worker';
 
-  const rise = useRef(new Animated.Value(0)).current;
-  const bob = useRef(new Animated.Value(0)).current;
+  const shown = useRef(new Animated.Value(0)).current;
+  const appeared = useRef(false);
   useEffect(() => {
-    const anim = Animated.spring(rise, { toValue: 1, useNativeDriver: true, friction: 7, tension: 70 });
+    const to = hidden ? 0 : 1;
+    const anim = Animated.timing(shown, {
+      toValue: to,
+      duration: appeared.current ? FAB_SLIDE_MS : reduced ? 0 : 260,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    appeared.current = true;
     anim.start();
-    if (reduced) return () => anim.stop();
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(bob, { toValue: 1, duration: 1600, easing: Easing.inOut(Easing.sin), useNativeDriver: LOOP_NATIVE }),
-        Animated.timing(bob, { toValue: 0, duration: 1600, easing: Easing.inOut(Easing.sin), useNativeDriver: LOOP_NATIVE }),
-      ]),
-    );
-    loop.start();
-    return () => {
-      anim.stop();
-      loop.stop();
-    };
-  }, [rise, bob, reduced]);
+    return () => anim.stop();
+  }, [hidden, shown, reduced]);
 
+  const label = worker ? 'Offer a service' : 'Post';
   return (
     <Animated.View
+      pointerEvents={hidden ? 'none' : 'auto'}
       style={{
         position: 'absolute',
-        right: 18,
+        right: 16,
         bottom,
-        opacity: rise,
-        transform: [
-          { translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [30, 0] }) },
-          { translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, -5] }) },
-        ],
+        opacity: shown,
+        transform: reduced ? [] : [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [FAB_HEIGHT + bottom + 24, 0] }) }],
       }}
     >
       <Pressable
         collapsable={false}
+        testID="create-fab"
         onPress={() => go(worker ? 'listing' : 'aiPost')}
         accessibilityRole="button"
         accessibilityLabel={worker ? 'Offer a service' : 'Post a task'}
         hitSlop={6}
         style={({ pressed }) => ({
-          width: 62,
-          height: 76,
+          height: FAB_HEIGHT,
+          flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'center',
-          // The shadow follows the drop's shape: a CSS drop-shadow on the web,
-          // the layer's own alpha on iOS. (Android elevation would draw a box.)
-          ...(Platform.OS === 'web'
-            ? ({ filter: `drop-shadow(0 12px 14px ${t.colors.btn}73)` } as object)
-            : Platform.OS === 'ios'
-              ? { shadowColor: t.colors.btn, shadowOpacity: 0.45, shadowRadius: 14, shadowOffset: { width: 0, height: 10 } }
-              : null),
-          transform: [{ scale: pressed ? 0.92 : 1 }],
+          gap: 6,
+          paddingLeft: 14,
+          paddingRight: 18,
+          borderRadius: 999,
+          backgroundColor: t.colors.btn,
+          shadowColor: t.colors.btn,
+          shadowOpacity: 0.35,
+          shadowRadius: 14,
+          shadowOffset: { width: 0, height: 10 },
+          transform: [{ scale: pressed ? 0.96 : 1 }],
         })}
       >
-        <Svg width={62} height={76} viewBox="0 0 62 76">
-          <Path
-            d="M31 2C43 16 56 31 56 47A25 25 0 0 1 6 47C6 31 19 16 31 2Z"
-            fill={t.colors.btn}
-          />
-          <Path d="M31 36v22M20 47h22" stroke={t.colors.onBtn} strokeWidth={4} strokeLinecap="round" />
-        </Svg>
+        <Icon name="plus" size={20} color={t.colors.onBtn} strokeWidth={2.6} />
+        <Animated.Text style={tx('800', 15, t.colors.onBtn)}>{label}</Animated.Text>
       </Pressable>
     </Animated.View>
   );

@@ -1,5 +1,8 @@
-import { useState } from 'react';
-import { View, Text as RNText } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { View, Text as RNText, Platform } from 'react-native';
+import { useAuth } from '../providers/AuthProvider';
+import { useLastKnown } from '../lib/lastKnown';
+import { knownKey } from '../lib/lastKnownCore';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { pickedPlaceName } from '../lib/place';
@@ -30,6 +33,23 @@ export function HelpersNearHero() {
   const { area, loaded, choose } = useMyArea();
   const { list, now } = useNearPeople(area, loaded);
   const [pickPlace, setPickPlace] = useState(false);
+  const { userId, guest } = useAuth();
+  // J7: the last counts show at once with an "updating" dot; the map box shimmers with the area name until tiles arrive.
+  const [tilesReady, setTilesReady] = useState(Platform.OS !== 'web');
+  useEffect(() => {
+    const id = setTimeout(() => setTilesReady(true), 6000);
+    return () => clearTimeout(id);
+  }, []);
+  const freshSummary = useMemo(() => {
+    if (!list) return null;
+    const nearest = list.reduce((m, w) => Math.min(m, w.km), Infinity);
+    const { n, live } = peopleCounts(list, now);
+    return { n, live, nearest: Number.isFinite(nearest) ? nearest : null };
+  }, [list, now]);
+  const known = useLastKnown<{ n: number; live: number; nearest: number | null }>(
+    knownKey(userId ?? (guest ? 'guest' : null), 'helpersNear'),
+    freshSummary,
+  );
 
   const openMap = () => (area ? go('nearMap', { mode: 'people', centre: { lat: area.lat, lng: area.lng }, radiusKm: NEAR_KM }) : go('explore'));
 
@@ -51,18 +71,19 @@ export function HelpersNearHero() {
         <Icon name="chevronRight" size={16} color={t.colors.muted} />
       </Pressy>
     );
-  } else if (list === null) {
+  } else if (list === null && !known.value) {
     body = <Shimmer height={STRIP_HEIGHT} />;
   } else {
     const name = pickedPlaceName(area.label) ?? area.label;
-    const pins = list.map((w) => personPin(w, now)).filter((p): p is JobPin => p !== null);
-    const nearest = list.reduce((m, w) => Math.min(m, w.km), Infinity);
-    const nearestText = Number.isFinite(nearest) ? (nearest < 1 ? '< 1 km' : `${nearest.toFixed(nearest < 10 ? 1 : 0)} km`) : '';
-    const { n, live } = peopleCounts(list, now);
+    const pins = (list ?? []).map((w) => personPin(w, now)).filter((p): p is JobPin => p !== null);
+    const { n, live, nearest } = known.value!;
+    const nearestText = nearest !== null ? (nearest < 1 ? '< 1 km' : `${nearest.toFixed(nearest < 10 ? 1 : 0)} km`) : '';
     body = (
       <MapStrip
         testID="home-helpers-map"
-        map={<JobsMap me={area} pins={pins} selectedId={null} onSelect={openMap} height={STRIP_HEIGHT} ringKm={NEAR_KM} tone="people" bare />}
+        map={<JobsMap me={area} pins={pins} selectedId={null} onSelect={openMap} height={STRIP_HEIGHT} ringKm={NEAR_KM} tone="people" bare onReady={() => setTilesReady(true)} />}
+        shade={!tilesReady || list === null ? name || 'Your area' : null}
+        updating={known.updating}
         kicker={'NEAR ' + (name || 'YOU').toUpperCase()}
         title={n === 0 ? `No workers within ${NEAR_KM} km yet` : `${peopleCountText(n)} ${n === 1 ? 'worker' : 'workers'} within ${NEAR_KM} km`}
         sub={

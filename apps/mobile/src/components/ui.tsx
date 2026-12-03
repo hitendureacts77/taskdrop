@@ -49,9 +49,12 @@ export function Screen({
   style,
   onRefresh,
   refreshing = false,
+  onScrollY,
 }: {
   children: React.ReactNode;
   scroll?: boolean;
+  /** Told the vertical scroll offset (Home's pill slides away on it). */
+  onScrollY?: (y: number) => void;
   padded?: boolean;
   style?: StyleProp<ViewStyle>;
   /** Pull-to-refresh handler. Only has an effect together with `scroll`. */
@@ -70,6 +73,8 @@ export function Screen({
       <SafeAreaView style={{ flex: 1, backgroundColor: t.colors.bg }} edges={topEdge}>
         <ScrollView
           style={{ flex: 1 }}
+          onScroll={onScrollY ? (e) => onScrollY(e.nativeEvent.contentOffset.y) : undefined}
+          scrollEventThrottle={16}
           contentContainerStyle={[
             padded && { paddingHorizontal: t.spacing.gutter },
             { paddingBottom: t.spacing.xxl },
@@ -117,7 +122,13 @@ export function ScreenList<T>({
   tint,
   gap = 14,
   children,
+  onScrollY,
+  bottomSpace,
 }: {
+  /** Told the vertical scroll offset (Home's pill slides away on it). */
+  onScrollY?: (y: number) => void;
+  /** Room under the last card; more than the default where a floating button sits over the list. */
+  bottomSpace?: number;
   data: readonly T[];
   keyExtractor: (item: T) => string;
   renderItem: (info: Parameters<ListRenderItem<T>>[0]) => React.ReactElement | null;
@@ -154,7 +165,9 @@ export function ScreenList<T>({
         )}
         numColumns={columns}
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: t.spacing.xxl }}
+        contentContainerStyle={{ paddingBottom: bottomSpace ?? t.spacing.xxl }}
+        onScroll={onScrollY ? (e) => onScrollY(e.nativeEvent.contentOffset.y) : undefined}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={header ?? undefined}
