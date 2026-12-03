@@ -43,10 +43,12 @@ function emit(ping: Ping): void {
 async function open(): Promise<void> {
   const { data } = await supabase.auth.getSession();
   const uid = data.session?.user.id ?? null;
-  if (!uid || channelFor === uid) return;
+  if (!uid || channelFor === uid || listeners.size === 0) return;
   if (channel) await supabase.removeChannel(channel);
   // Private channels authorise with the signed-in token; supabase-js keeps it fresh.
   await supabase.realtime.setAuth();
+  // The last listener may have left while this waited (its close() found no channel yet): do not join for nobody.
+  if (listeners.size === 0) return;
   channelFor = uid;
   let joined = false;
   channel = supabase
