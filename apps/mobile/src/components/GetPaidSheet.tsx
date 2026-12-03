@@ -161,7 +161,7 @@ export function GetPaidSheet({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
       <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' }} behavior="padding">
-        <Pressable style={{ flex: 1 }} onPress={close} accessibilityLabel="Close" />
+        <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={close} accessibilityLabel="Close" />
         <View
           ref={panelRef}
           style={{

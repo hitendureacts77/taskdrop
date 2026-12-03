@@ -22,10 +22,18 @@ ${root} #td-main:focus { outline: none !important; box-shadow: none; }
 `;
 }
 
-/** Marks the page while the person is moving with Tab; a click or a tap takes the mark off. Returns the undo. */
+/**
+ * Marks the page while the person is moving with Tab; a click or a tap takes the mark off. Returns the undo.
+ * It also makes Enter press a link that is not a real `<a>`: react-native-web leaves a `role="link"` box to the
+ * browser, which only presses `<a href>` (full app review D7). Real links (lib/webLink) are left alone.
+ */
 export function watchKeyboard(doc: Document): () => void {
   const key = (e: KeyboardEvent) => {
     if (e.key === 'Tab') doc.documentElement.setAttribute(KEYBOARD_ATTR, '');
+    if (e.key === 'Enter' && !e.repeat) {
+      const el = e.target as HTMLElement | null;
+      if (el?.matches?.('[role="link"]:not(a[href])')) el.click();
+    }
   };
   const pointer = () => doc.documentElement.removeAttribute(KEYBOARD_ATTR);
   doc.addEventListener('keydown', key, true);

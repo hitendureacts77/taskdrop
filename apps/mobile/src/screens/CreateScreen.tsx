@@ -113,7 +113,7 @@ export function CreateScreen() {
         contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 26 }}
         showsVerticalScrollIndicator={false}
       >
-        <Pressable onPress={back} hitSlop={10}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={back} hitSlop={10}>
           <RNText style={tx('400', 20, t.colors.ink)}>✕</RNText>
         </Pressable>
 
@@ -130,6 +130,7 @@ export function CreateScreen() {
           {pillars.map((p, i) => (
             <CardIn key={p.title} delay={i * 70}>
               <Pressable
+                accessibilityRole="button"
                 onPress={() => go('postDetails', { pillar: i })}
                 style={({ pressed }) => ({
                   ...cardSurface(t, 18),

@@ -134,7 +134,7 @@ function Wheel({
           const size = d === 0 ? 23 : d === 1 ? 18 : 16;
           return (
             // A tap on a row picks it too, for anyone who finds the wheel fiddly.
-            <Pressable key={r.label} onPress={() => goTo(i)} style={{ height: ROW, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable accessibilityRole="button" key={r.label} onPress={() => goTo(i)} style={{ height: ROW, alignItems: 'center', justifyContent: 'center' }}>
               <RNText
                 numberOfLines={1}
                 style={tx(

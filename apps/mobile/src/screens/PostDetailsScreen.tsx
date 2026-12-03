@@ -301,6 +301,7 @@ export function PostDetailsScreen() {
           ) : (
       <KeyboardSafe style={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 24 }}>
         <Pressable
+          accessibilityRole="button"
           onPress={publish}
           style={({ pressed }) => ({
             backgroundColor: t.colors.btn,
@@ -381,6 +382,8 @@ export function PostDetailsScreen() {
             {label(worker ? 'YOUR RATE' : 'BUDGET', {}, t.colors.muted)}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Lower the amount by ₹100"
                 onPress={() => setPrice((p) => Math.max(100, (p ?? 100) - 100))}
                 style={{
                   width: 26,
@@ -405,6 +408,8 @@ export function PostDetailsScreen() {
                 style={tx('800', 18, t.colors.accentDeep, { flex: 1, minWidth: 0 })}
               />
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Raise the amount by ₹100"
                 onPress={() => setPrice((p) => (p ?? 0) + 100)}
                 style={{
                   width: 26,
@@ -433,7 +438,7 @@ export function PostDetailsScreen() {
               }}
             >
               {label('COMPLETE BY ·', {}, t.colors.accentDeep)}
-              <Pressable onPress={() => setShowDate(true)} hitSlop={6}>
+              <Pressable accessibilityRole="button" onPress={() => setShowDate(true)} hitSlop={6}>
                 <RNText
                   style={tx('700', 15, deadline ? t.colors.ink : t.colors.muted, { marginTop: 8 })}
                 >
@@ -464,7 +469,7 @@ export function PostDetailsScreen() {
           }}
         >
           {desktop ? null : label('LOCATION')}
-          <Pressable onPress={() => setShowLoc(true)} hitSlop={8}>
+          <Pressable accessibilityRole="button" onPress={() => setShowLoc(true)} hitSlop={8}>
             <RNText style={tx('600', 13, t.colors.accentDeep)}>
               {coords.lat != null ? 'Change' : 'Set location'}
             </RNText>
@@ -482,6 +487,7 @@ export function PostDetailsScreen() {
                 const hue = i === 1 ? t.colors.signal : i === 2 ? t.colors.accentDeep : t.colors.line;
                 return (
                   <Pressable
+                    accessibilityRole="button"
                     key={f}
                     onPress={() => setFlag(i)}
                     style={({ pressed }) => ({
@@ -530,6 +536,9 @@ export function PostDetailsScreen() {
             </RNText>
           </View>
           <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel="Promote this post"
+            aria-checked={promoteOn}
             onPress={() => setPromoteOn((v) => !v)}
             style={{
               width: 42,
@@ -569,6 +578,7 @@ export function PostDetailsScreen() {
                 const on = budgetIdx === i;
                 return (
                   <Pressable
+                    accessibilityRole="button"
                     key={b}
                     onPress={() => setBudgetIdx(i)}
                     style={({ pressed }) => ({

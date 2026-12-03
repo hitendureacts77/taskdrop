@@ -7,6 +7,8 @@ import { useTheme } from '../providers/ThemeProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { useNav, type ScreenName } from '../providers/NavProvider';
 import { useMoneyMode } from '../lib/useMoneyMode';
+import { linkTo } from '../lib/webLink';
+import { pathForEntry } from '../navigation/webAddress';
 import { HELP_TOPICS, articlesInTopic, forMoneyFlow, popularArticles, searchArticles, type HelpArticle, type HelpTopic } from '../lib/helpArticles';
 
 /**
@@ -30,7 +32,7 @@ export function ArticleBody({ article }: { article: HelpArticle }) {
         </RNText>
       ))}
       {link ? (
-        <Pressable onPress={() => go(link.to as ScreenName)} accessibilityRole="link" hitSlop={8} style={{ marginTop: 12, alignSelf: 'flex-start' }}>
+        <Pressable {...linkTo(pathForEntry(link.to, {}), () => go(link.to as ScreenName))} accessibilityRole="link" hitSlop={8} style={{ marginTop: 12, alignSelf: 'flex-start' }}>
           <RNText style={tx('700', 13, t.colors.accentDeep)}>{link.label} ›</RNText>
         </Pressable>
       ) : null}

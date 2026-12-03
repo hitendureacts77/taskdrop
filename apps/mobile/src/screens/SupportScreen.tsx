@@ -9,6 +9,8 @@ import { useNav, type ScreenName } from '../providers/NavProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { ArticleBody, ArticleFeedback, HelpCentre } from '../components/HelpCentre';
 import { REPLY_PROMISE } from '../lib/supportTicket';
+import { linkTo } from '../lib/webLink';
+import { pathForEntry } from '../navigation/webAddress';
 import { HELP_TOPICS } from '../lib/helpArticles';
 import { company } from '../legal/company';
 import { SECURITY_REPORT_INTRO, SECURITY_REPORT_PROMISES, SECURITY_REPORT_RULES, SECURITY_REPORT_TITLE, securityReportContact } from '../legal/securityReports';
@@ -116,7 +118,7 @@ export function SupportScreen() {
               ['copyright', 'Copyright', 'flag'],
             ] as [ScreenName, string, IconName][]
           ).map(([page, label, icon]) => (
-            <Pressable key={page} onPress={() => go(page)} accessibilityRole="link" hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Pressable key={page} {...linkTo(pathForEntry(page, {}), () => go(page))} accessibilityRole="link" hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Icon name={icon} size={14} color={t.colors.accentDeep} />
               <RNText style={tx('700', 13, t.colors.accentDeep)}>{label}</RNText>
             </Pressable>

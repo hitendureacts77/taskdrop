@@ -33,7 +33,7 @@ const FALLBACK_TASK = {
 } as const;
 
 /** Scale-up feedback on selection, ~ the markup's star transform:scale(1.06). */
-function Star({ selected, onPress, color }: { selected: boolean; onPress: () => void; color: string }) {
+function Star({ label, selected, onPress, color }: { label: string; selected: boolean; onPress: () => void; color: string }) {
   const scale = useRef(new Animated.Value(selected ? 1.06 : 1)).current;
   useEffect(() => {
     const anim = Animated.timing(scale, { toValue: selected ? 1.06 : 1, duration: 200, useNativeDriver: true });
@@ -41,7 +41,7 @@ function Star({ selected, onPress, color }: { selected: boolean; onPress: () => 
     return () => anim.stop();
   }, [selected, scale]);
   return (
-    <Pressable onPress={onPress} hitSlop={8}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} aria-selected={selected} onPress={onPress} hitSlop={8}>
       <Animated.Text style={[tx('400', 33, color), { transform: [{ scale }] }]}>★</Animated.Text>
     </Pressable>
   );
@@ -59,6 +59,7 @@ function PraiseChip({
   const t = useTheme();
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [
         {
@@ -304,6 +305,7 @@ export function ReviewScreen() {
             {[1, 2, 3, 4, 5].map((n) => (
               <Star
                 key={n}
+                label={n === 1 ? '1 star' : `${n} stars`}
                 selected={n <= stars}
                 onPress={() => setStars(n)}
                 color={n <= stars ? t.colors.accent : t.colors.line}

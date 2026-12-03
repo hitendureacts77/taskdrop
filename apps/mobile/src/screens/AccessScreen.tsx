@@ -14,6 +14,7 @@ import { Drop, Ripples } from '../components/Ripples';
 import { HeroBackground } from '../components/Hero';
 import { FloatCard } from '../components/BrandArt';
 import { useLayout } from '../lib/layout';
+import { linkTo } from '../lib/webLink';
 import { isReadyMobile, normalizeMobileInput, spacedMobile } from '../lib/phone';
 import { listenForSmsCode } from '../lib/webOtp';
 import { Screen } from '../components/ui';
@@ -582,11 +583,11 @@ export function AccessScreen() {
       })}
     >
       By continuing you agree to TaskDrop’s{' '}
-      <RNText onPress={() => go('terms')} accessibilityRole="link" style={tx('700', desktop ? u(13) : 12, t.colors.accentDeep)}>
+      <RNText {...linkTo('/terms', () => go('terms'))} accessibilityRole="link" style={tx('700', desktop ? u(13) : 12, t.colors.accentDeep)}>
         Terms
       </RNText>{' '}
       and confirm you have read the{' '}
-      <RNText onPress={() => go('privacy')} accessibilityRole="link" style={tx('700', desktop ? u(13) : 12, t.colors.accentDeep)}>
+      <RNText {...linkTo('/privacy', () => go('privacy'))} accessibilityRole="link" style={tx('700', desktop ? u(13) : 12, t.colors.accentDeep)}>
         Privacy Policy
       </RNText>
       .
@@ -769,6 +770,8 @@ export function AccessScreen() {
                 <>
                   <RNText style={tx('600', u(13), t.colors.ink, { marginTop: u(28) })}>Mobile number</RNText>
                   <Pressable
+                    accessible={false}
+                    tabIndex={-1}
                     onPress={() => phoneRef.current?.focus()}
                     style={{
                       flexDirection: 'row',
@@ -808,7 +811,7 @@ export function AccessScreen() {
                 </>
               ) : (
               <RevealWhen when={phoneFocused}>
-              <Pressable onPress={() => phoneRef.current?.focus()} style={{ marginTop: 28 }}>
+              <Pressable accessible={false} tabIndex={-1} onPress={() => phoneRef.current?.focus()} style={{ marginTop: 28 }}>
                 <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 1.4 })}>YOUR MOBILE NUMBER</RNText>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 }}>
                   <View
@@ -1087,7 +1090,7 @@ export function AccessScreen() {
               {/* Six beads on a string. Each fills as its digit arrives. The beads and the test code
                   scroll up clear of the keyboard while the code box is in use. */}
               <RevealWhen when={codeFocused} again={devCode}>
-              <Pressable onPress={() => codeRef.current?.focus()} style={{ marginTop: 26 }}>
+              <Pressable accessible={false} tabIndex={-1} onPress={() => codeRef.current?.focus()} style={{ marginTop: 26 }}>
                 <View style={{ justifyContent: 'center' }}>
                   <View
                     style={{ position: 'absolute', left: 22, right: 22, height: 2, backgroundColor: t.colors.line }}
@@ -1196,7 +1199,7 @@ export function AccessScreen() {
                 ['support', 'Support'],
               ] as const
             ).map(([page, label]) => (
-              <Pressable key={page} onPress={() => go(page)} hitSlop={{ top: 13, bottom: 13, left: 6, right: 6 }} accessibilityRole="link">
+              <Pressable key={page} {...linkTo(`/${page}`, () => go(page))} hitSlop={{ top: 13, bottom: 13, left: 6, right: 6 }} accessibilityRole="link">
                 {/* B172: 15 px links, 40 px to tap; the 14 px gaps between them are shared. */}
                 <HitArea x={6} y={13} />
                 <RNText style={tx('500', 12, t.colors.muted, { textDecorationLine: 'underline' })}>{label}</RNText>

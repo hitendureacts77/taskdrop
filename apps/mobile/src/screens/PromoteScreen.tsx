@@ -242,7 +242,7 @@ function PromoteBody() {
   const sheet = (
     <Modal visible={explaining} transparent animationType="slide" onRequestClose={() => setExplaining(false)}>
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' }}>
-        <Pressable style={{ flex: 1 }} onPress={() => setExplaining(false)} accessibilityLabel="Close" />
+        <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={() => setExplaining(false)} accessibilityLabel="Close" />
         <View style={{ backgroundColor: t.colors.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 28, gap: 11 }}>
           <RNText style={tx('800', 17, t.colors.ink, { letterSpacing: -0.3 })}>How bidding works</RNText>
           {[

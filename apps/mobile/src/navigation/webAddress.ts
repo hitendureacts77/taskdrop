@@ -42,6 +42,14 @@ export const APP_PATHS: readonly { path: string; screen: string; mode?: 'worker'
   { path: '/saved', screen: 'saved' },
   { path: '/help', screen: 'help' },
   { path: '/ideas', screen: 'ideas' },
+  // The pages behind the profile and account menu rows, so each row is a real link (full app review D7).
+  { path: '/my-regulars', screen: 'regulars' },
+  { path: '/promotions', screen: 'promotions' },
+  { path: '/complaints', screen: 'disputes' },
+  { path: '/work-for-you', screen: 'myQuotes' },
+  { path: '/streaks', screen: 'streaks' },
+  { path: '/earnings', screen: 'analytics' },
+  { path: '/fees', screen: 'pricing' },
 ];
 
 /** Addresses that carry one id: a task (/task/<id>) and a person's public profile (/profile/<id>). */
