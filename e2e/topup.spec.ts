@@ -85,7 +85,9 @@ test("on a desktop the task menu's Top up raises what workers see", async ({ pag
   await openMyTasks(page, title);
   await expect(page.getByText(title).first()).toBeVisible();
   await page.getByRole("button", { name: "Task options" }).first().click();
-  await page.getByText("Top up", { exact: true }).click();
+  // PR 765 (2 Dec): the desktop row has its own "Top up: <title>" button too (one rule for phone and desktop),
+  // so the menu's item is picked by its exact name.
+  await page.getByRole("button", { name: "Top up", exact: true }).click();
   await pickTenPercent(page);
   await expectRaised(call, id);
 });

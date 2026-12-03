@@ -255,6 +255,9 @@ test("d. cancel before the work starts: full refund", async () => {
 
   const page = await open(posterAccount, "poster");
   await page.getByText("Wallet", { exact: true }).first().click();
+  // The money itself is checked above (refund_minor = charged_minor). PR 724 (rows H-J, 1 Dec): the Hire wallet shows
+  // what is held now, and past payments and refunds are folded under one link.
+  await page.getByRole("button", { name: "Past payments" }).first().click();
   await expect(page.getByText("Refunded to your card or UPI").first()).toBeVisible({ timeout: 30_000 });
 });
 
