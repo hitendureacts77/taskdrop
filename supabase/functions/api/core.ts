@@ -72,6 +72,12 @@ export type Ctx = {
    * tests; never awaited, never fails a call.
    */
   searchFill?: () => void;
+  /**
+   * The payment-dodge check on a saved chat message (plan F.19): the code rules file it for staff, then the AI gives
+   * a second opinion. Runs after the answer is sent, with the service role; never awaited, never fails a send.
+   * Absent in tests.
+   */
+  chatGuard?: (messageId: string, body: string) => void;
   now?: () => Date;
 };
 

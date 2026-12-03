@@ -10,6 +10,8 @@ import { makeProvider, type MoneyProvider, runCapture, runMoves } from "../_shar
 import { captureServerError, logServer } from "../_shared/monitoring.ts";
 import { alarmMessage, FORBIDDEN_IN_PRODUCTION, isProductionProject, safetyFindings } from "../_shared/safetyAlarm.ts";
 import { secret } from "../_shared/secrets.ts";
+import { askProvider, type BriefNumbers, briefMessages, parseBriefNote } from "../_shared/aiCheck.ts";
+import { providerFrom } from "../_shared/aiHelper.ts";
 import {
   ALERT_EVENTS,
   alertFor,
@@ -554,12 +556,48 @@ const moneyMatch = inngest.createFunction(
   },
 );
 
+
+// ----------------------------------------------------------------- morning brief AI note (plan F.20) --
+/**
+ * The daily digest (pg_cron, 09:00 India time) is made by rules and always shows. This adds the AI layer: a short
+ * note on those numbers ("what stands out, what to look at first"), written once on the same admin alert. Counted
+ * by take_ai_check('brief'); off, over the cap, slow or wrong, the brief simply has no note. A second run at 10:10
+ * catches the day the 09:00 digest ran late (its catch-up is at 10:00).
+ */
+const morningBriefNote = inngest.createFunction(
+  {
+    id: "morning-brief-note",
+    triggers: [{ cron: "TZ=Asia/Kolkata 10 9 * * *" }, { cron: "TZ=Asia/Kolkata 10 10 * * *" }],
+    concurrency: 1,
+    retries: 1,
+    onFailure: reportFailure("morning-brief-note"),
+  },
+  async ({ step }) => {
+    const brief = await step.run("today's brief", () =>
+      call<{ id: string; numbers: BriefNumbers; attention: string[] } | null>(rpc, "brief_for_ai"));
+    if (!brief?.id) return { skipped: "no brief without a note" };
+    const take = await step.run("count the call", () => call<{ result?: string }>(rpc, "take_ai_check", { p_kind: "brief" }));
+    if (take?.result !== "ok") return { skipped: take?.result ?? "no answer" };
+    const note = await step.run("ask the AI", async () => {
+      const [key, base, model] = await Promise.all([secret("AI_HELPER_API_KEY"), secret("AI_HELPER_BASE_URL"), secret("AI_HELPER_MODEL")]);
+      const p = providerFrom(key, base, model);
+      if (!p) return null;
+      const attention = Array.isArray(brief.attention) ? brief.attention.filter((x): x is string => typeof x === "string") : [];
+      const answer = await askProvider(p, briefMessages(brief.numbers, attention), { timeoutMs: 15_000, maxTokens: 220 });
+      return parseBriefNote(answer.content, brief.numbers, attention);
+    });
+    if (!note) return { skipped: "no usable note" };
+    await step.run("save the note", () => call(rpc, "set_brief_ai_note", { p_alert: brief.id, p_note: note }));
+    return { noted: brief.id };
+  },
+);
+
 Deno.serve(serve({
   client: inngest,
   functions: [
     outboxSweeper, jobFailureReport, teamAlert, nightlyReconcile,
     pushSend, pushReceipts, pushNotification, accountFiles, mediaPurge, strayImageKitFiles, safetyAlarm,
-    moneyMoves, moneyMatch,
+    moneyMoves, moneyMatch, morningBriefNote,
   ],
   servePath: "/functions/v1/inngest",
 }));

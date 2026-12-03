@@ -6487,6 +6487,35 @@ These are recorded so nothing is lost. **None of them is needed to launch, and n
 To start building say "approve AI helper".
 </details>
 
+<details id="tF-19" data-short="Chat payment check (built)">
+<summary>[CLAUDE] <b>F.19</b> Payment-dodge and scam check in chat: code rules first, AI second opinion <small>· built on staging · Done 3 Dec 2026 · free (cost zero) · waiting for your look in a chat and in admin Reports</small></summary>
+
+**Built on 3 Dec 2026** (you picked it from the AI ideas and said "handle it in code first, then add AI detection as an extra layer"). Migration 314.
+
+- **Layer 1, rules in code (always on, free, instant).** One list of phrases (English, Hindi and Telugu in English letters) catches "pay me directly", "cash only", "send to my GPay", UPI ids such as `name@okaxis`, "cancel on the app and I'll come", "save the commission", "app ke bahar", "seedha paisa bhej do", "direct ga pay cheyandi", even spaced out ("c a s h"). The same rules run in the app and on the server (`supabase/functions/_shared/offPlatform.ts`, app copy `apps/mobile/src/lib/offPlatform.ts`, a test keeps them equal).
+- **Nothing is blocked.** The sender sees a warning first ("Paying outside TaskDrop isn't protected…") with Edit or Send anyway. The other person sees a small note under that message: "Pay only through TaskDrop…".
+- **Staff see it.** The server files the message in admin **Reports** as "Flagged by TaskDrop's chat check" (no person is the reporter). At most one report per sender per task a day.
+- **Layer 2, AI (extra protection, staff only).** In the background, after the message is saved, the AI is asked (a) about every message the rules caught: it writes "AI agrees" or "AI doubts" on the report, and (b) about messages the rules missed that talk about money: it files a report only when it is fairly sure. People never see the AI's verdict. Phone numbers, emails and links are hidden before the text goes out, and no name or id is sent.
+- **Cost zero.** Same free key and day total as F.18. Its own caps: 200 AI chat checks a day for the app, 20 per person; the posting helper keeps its share. Admin → Settings → App switches has "Check chats for payments outside TaskDrop (AI second opinion)" and the daily number. The rules keep working when the AI is off.
+
+**Left, waiting on you:**
+1. Try it on taskdrop.in: in a chat, type "pay me directly on GPay" (you get the warning; the other side sees the note), then open admin → Reports.
+2. Privacy: chat text (with contacts hidden) now goes to Google's free tier for the AI look. Fine on staging (fake data). Before production: say "add the AI privacy line", or "use Groq for chat checks" (no training on text).
+3. Phones get it with the next app update (OTA): say "send to phones".
+</details>
+
+<details id="tF-20" data-short="Morning brief (built)">
+<summary>[CLAUDE] <b>F.20</b> Morning brief in admin: numbers and "needs a look" by rules, a short AI note on top <small>· built on staging · Done 3 Dec 2026 · free (cost zero) · waiting for your look tomorrow at 9:00</small></summary>
+
+**Built on 3 Dec 2026** (you picked it from the AI ideas). Migration 314 and the Inngest job `morning-brief-note`.
+
+- **Layer 1, rules (09:00 India time, every day).** The old daily digest is now the **Morning brief**: yesterday's numbers, plus a "Needs a look" list made by rules: paid tasks not started after 2 days, tasks past their due time, open disputes, chat messages flagged by F.19, 5 or more reports waiting, failed background jobs, and a signup jump (3 times the usual, 10 or more). When nothing needs a look it says so.
+- **Layer 2, AI note (09:10, again at 10:10 if the brief was late).** The AI reads only the counts and the flagged lines and writes up to 3 plain sentences: what stands out and the one thing to look at first. A note that mentions any number the brief does not hold is thrown away, so every figure you see comes from the app. At most 3 AI calls a day; switch "AI note on the morning brief" in App switches.
+- **Where:** admin → Alerts (the "Morning brief" card), with the AI note under its own label.
+
+**Left, waiting on you:** look at the brief in admin tomorrow morning and say what to add or drop.
+</details>
+
 ---
 
 ## Architecture and system design
@@ -7328,6 +7357,7 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 
 ## Changelog
 
+- **2026-12-03 (AI ideas: chat payment check F.19 and morning brief F.20 · Done 3 Dec, migration 314):** [x] you asked for AI ideas, picked the payment-dodge check in chat and the morning brief, and said "handle it in code first, then add AI as an extra layer". **Built:** F.19: rules in the app and the server warn the sender, put a note under the message for the other person and file it in admin Reports; the AI then agrees or doubts on each one and catches money messages the rules missed (staff only, 200 a day, 20 per person). F.20: the 09:00 digest is now the Morning brief with a "Needs a look" list by rules, and an AI note (3 sentences, numbers checked) at 09:10. Free key, cost zero, admin switches for both. Waiting for your look, the privacy choice before production, and "send to phones".
 - **2026-12-03 (WhatsApp number · S.6):** you picked your personal number; keeping WhatsApp on it needs Tech Provider approval from Meta. Waiting for your final pick.
 - **2026-12-03 (WhatsApp only, no SMS · S.6):** [x] you chose WhatsApp sign-in with no SMS. The sign-in screen hides the number box when phone sign-in is switched off. Production setup is waiting for your WhatsApp number and your yes to a release.
 - **2026-12-03 (Next pending items, wave 2 · Done 3 Dec, PRs 787-795, admin PR 112, migration 313):** [x] you said "continue with the next pending items". **Vercel:** the daily limit of 100 builds ran out again, because every push to every PR branch was built on two projects. Now only `redesigned-2.0` and `main` build (PR 789, admin PR 112); taskdrop.in catches up once the limit resets. **CI:** the database start retries once when the machine still holds its port (PR 787). **F5, faster send-code:** one indexed lookup replaces the slow admin user search, and the checks read in parallel (PR 793, migration 313, live on staging: wrong door answered in 0.8 s, 60-second wait in 0.5 s). **B5 and the Sentry late-load:** notifications open with parallel calls, and the website's first script is 1.6 MB smaller (PR 795). **I5:** the Play screenshot shot list, 8 shots with captions, is in `docs/PLAY_STORE.md` (PR 792); waiting for your phone captures. **Small follow-ups** (PR 788): Add to my skills, My tasks counters, skip link.
