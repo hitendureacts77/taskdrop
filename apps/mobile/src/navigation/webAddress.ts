@@ -183,6 +183,7 @@ const TAB_ONLY_TITLES: Record<string, string> = {
   swipe: 'Start the work',
   active: 'Task in progress',
   review: 'Ratings and review',
+  reviewSent: 'Thanks for the review',
   withdraw: 'Withdraw',
   analytics: 'Analytics',
   promote: 'Promote',

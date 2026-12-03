@@ -1949,7 +1949,7 @@ export function AiPostScreen() {
           />
           <Pledge icon="shield" text="Nothing is paid now. When you pick someone, TaskDrop holds the money until you approve the work." />
         </View>
-        <Pressable {...linkTo('/support', () => go('support'))} accessibilityRole="link" accessibilityLabel={`${NOT_ALLOWED_LINE} See all`} hitSlop={8} style={{ marginTop: 12 }}>
+        <Pressable {...linkTo('/help', () => go('help'))} accessibilityRole="link" accessibilityLabel={`${NOT_ALLOWED_LINE} See all`} hitSlop={8} style={{ marginTop: 12 }}>
           <RNText style={tx('400', 12, t.colors.muted, { lineHeight: 17 })}>
             {NOT_ALLOWED_LINE} <RNText style={tx('700', 12, t.colors.accentDeep)}>See all</RNText>
           </RNText>

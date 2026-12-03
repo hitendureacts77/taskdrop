@@ -22,6 +22,7 @@ import { SwipeScreen } from '../screens/SwipeScreen';
 import { ActiveScreen } from '../screens/ActiveScreen';
 import { ChatScreen } from '../screens/ChatScreen';
 import { ReviewScreen } from '../screens/ReviewScreen';
+import { ReviewSentScreen } from '../screens/ReviewSentScreen';
 // Money & profile (Sonnet agent)
 import { SpendingScreen, WalletScreen } from '../screens/WalletScreen';
 import { WithdrawScreen } from '../screens/WithdrawScreen';
@@ -88,6 +89,7 @@ export const REGISTRY: Partial<Record<ScreenName, ComponentType>> = {
   get active() { return ActiveScreen; },
   get chat() { return ChatScreen; },
   get review() { return ReviewScreen; },
+  get reviewSent() { return ReviewSentScreen; },
   get wallet() { return WalletScreen; },
   get withdraw() { return WithdrawScreen; },
   get orders() { return OrdersScreen; },

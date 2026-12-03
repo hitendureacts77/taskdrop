@@ -209,6 +209,31 @@ export async function showLocal(n: { title: string; body: string | null; id: str
   }
 }
 
+/**
+ * "Not now" on the review page (A11): one reminder tomorrow, on this phone only (no server job fits: the
+ * server's review_reminder is the approval nudge). Returns false where it cannot be scheduled (the website).
+ */
+export async function scheduleReviewNudge(taskId: string, workerName: string | null): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  const Notifications = loadNotifications();
+  if (!Notifications) return false;
+  configure();
+  try {
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: workerName ? `How did ${workerName} do?` : 'How did it go?',
+        body: 'A quick review helps others pick well.',
+        sound: 'default',
+        data: { taskId, kind: 'review_nudge' },
+      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 24 * 60 * 60 },
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export type NotificationTapData = {
   taskId?: string | null;
   ticketId?: string | null;

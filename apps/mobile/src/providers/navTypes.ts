@@ -30,6 +30,7 @@ export type ScreenName =
   | 'promote'
   | 'promotions'
   | 'review'
+  | 'reviewSent'
   | 'profile'
   | 'analytics'
   | 'spending'
