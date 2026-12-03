@@ -17,6 +17,7 @@ import { getAppConfig } from '../lib/appConfig';
 import { outsideAreaMessage } from '../lib/launchAreas';
 import { signInRouteFor, type SignInRoute } from '../lib/username';
 import type { Database, Tables, Enums } from '@taskdrop/db-types';
+import type { IdeaKind } from '../lib/onlyOnTaskDrop';
 
 /**
  * Every read and write the app performs, by name.
@@ -616,6 +617,8 @@ export type PosterOptionsInput = {
   /** City Hunt (migration 158): how long it runs, and what a find must show. The reward is the price. */
   huntWindow?: '2h' | 'today' | '3d';
   huntNeeds?: ('photo' | 'place' | 'pin' | 'price')[];
+  /** The Only on TaskDrop kind the post started from (migration 321); the server works out the badge from it. */
+  idea?: IdeaKind;
 };
 
 export async function createTask(input: NewTask): Promise<Task> {

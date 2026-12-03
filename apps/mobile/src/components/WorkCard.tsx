@@ -21,6 +21,8 @@ import { isNowTask } from '../lib/nowTask';
 import { takeHomeLine } from '../lib/heldWords';
 import { keywordIcon } from '../lib/serviceWords';
 import { unitLine } from '../lib/priceUnit';
+import { isOnlyOnTaskDrop } from '../lib/onlyOnTaskDrop';
+import { OnlyOnTaskDropPill } from './OnlyOnTaskDropPill';
 
 const CATEGORY_ICON: Record<string, IconName> = {
   'Home Services': 'home',
@@ -139,6 +141,8 @@ export const WorkCard = memo(function WorkCard({
   else if (task.assignment_mode === 'auto') tag = <Badge label="Auto-hire" tone="accent" />;
   // A promoted task shows the PROMOTED pill in the one tag spot (Earn blue; the Hire side never sees this card).
   if (promoted && !now) tag = <PromotedPill side="earn" />;
+  // Only on TaskDrop (Unique, option 2): a kind the server marks, so it sits beside the one tag (Urgent included).
+  const only = isOnlyOnTaskDrop(task) ? <OnlyOnTaskDropPill /> : null;
 
   const place =
     km !== undefined && Number.isFinite(km)
@@ -206,6 +210,7 @@ export const WorkCard = memo(function WorkCard({
               {categoryLabel(task)}
             </RNText>
             {tag}
+            {only}
           </View>
           <RNText style={tx('800', 15.5, cInk, { letterSpacing: -0.2 })} numberOfLines={1}>
             {task.title}
@@ -285,6 +290,7 @@ export const WorkCard = memo(function WorkCard({
             {categoryLabel(task)}
           </RNText>
           {tag}
+          {only}
           <View style={{ flex: 1 }} />
           {onToggleSave ? (
             <Pressable

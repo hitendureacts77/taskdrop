@@ -53,9 +53,11 @@ const PILLAR_LABELS = ['SERVICES', 'PRODUCTS', 'LOCAL HELP'];
 const PREVIEW_PILLARS = ['Services', 'Products', 'Local help'];
 // Chip order -> database enums.
 const PILLARS = ['services', 'procurement', 'local_intel'] as const;
-const FLAG_VALUES = ['none', 'urgent', 'unique'] as const;
+// Unique is no longer a flag the poster picks (owner, 3 Dec 2026, option 2): the server marks the Only on TaskDrop
+// kinds itself (migration 321), so the flag keeps None or Urgent.
+const FLAG_VALUES = ['none', 'urgent'] as const;
 // 'urgent' is an ordinary task wanted soon; only the red Emergency sheet posts an emergency.
-const FLAGS = ['None', 'Urgent', 'Unique'];
+const FLAGS = ['None', 'Urgent'];
 const DURATIONS = [
   { label: '1 day', days: 1 },
   { label: '3 days', days: 3 },
@@ -224,7 +226,7 @@ export function PostDetailsScreen() {
         // The date itself, so the task shows "Complete by" it and gets the date reminders (it was sent only as
         // a length of time, and the posted request read "Any time"). A worker's listing has no date.
         dueAt: !worker && deadline ? deadline.toISOString() : null,
-        // Urgent/Unique is a poster's signal about a job, so a worker's
+        // Urgent is a poster's signal about a job, so a worker's
         // listing never carries one. The picker is already hidden in worker
         // mode, but the state survives a mode switch made without leaving
         // this form, so pin it here rather than trusting the UI.
@@ -484,7 +486,7 @@ export function PostDetailsScreen() {
             <View style={{ flexDirection: 'row', gap: 9, marginTop: gap(11) }}>
               {FLAGS.map((f, i) => {
                 const on = flag === i;
-                const hue = i === 1 ? t.colors.signal : i === 2 ? t.colors.accentDeep : t.colors.line;
+                const hue = i === 1 ? t.colors.signal : t.colors.line;
                 return (
                   <Pressable
                     accessibilityRole="button"

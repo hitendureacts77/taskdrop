@@ -16,6 +16,8 @@ import { Pressy, tx } from './primitives';
 import { wholeText } from '../lib/rupeeInput';
 import { unitLine } from '../lib/priceUnit';
 import { PromotedPill } from './PromotedPill';
+import { isOnlyOnTaskDrop } from '../lib/onlyOnTaskDrop';
+import { OnlyOnTaskDropPill } from './OnlyOnTaskDropPill';
 
 /**
  * The pieces of the full map's side panel (desktop) and bottom sheet (phone),
@@ -366,6 +368,7 @@ export function JobCard({
         </Pressy>
       </View>
       <View style={{ gap: 4 }}>
+        {isOnlyOnTaskDrop(j) ? <OnlyOnTaskDropPill /> : null}
         <RNText style={tx('800', big ? 17 : 15, t.colors.ink, { lineHeight: big ? 22 : 20 })} numberOfLines={2}>
           {j.title}
         </RNText>

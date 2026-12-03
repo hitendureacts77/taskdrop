@@ -48,6 +48,8 @@ import { useDesktopHeaderPortal } from '../components/pageHeader';
 import { HeaderSearch } from '../components/HomeDesktop';
 import { NowBadge } from '../components/NowParts';
 import { ASK_FOR_PRICE } from '../lib/serviceWords';
+import { isOnlyOnTaskDrop } from '../lib/onlyOnTaskDrop';
+import { OnlyOnTaskDropPill } from '../components/OnlyOnTaskDropPill';
 
 /**
  * Home feed — pixel parity with docs/design/_design_markup.html lines 35-139
@@ -85,6 +87,8 @@ export type FeedRow = {
   options?: string[];
   /** A City Hunt: finders send finds, not offers. */
   hunt?: boolean;
+  /** Only on TaskDrop (Unique, option 2): the server marked it from the kind it was posted from. */
+  only?: boolean;
   /** An auto-hire task, and one with a place (the safety card): what a one-tap Accept needs to know. */
   auto?: boolean;
   inPerson?: boolean;
@@ -128,6 +132,7 @@ type LiveTask = {
   media_path: string | null;
   media_seconds: number | null;
   hunt_until?: string | null;
+  only_on_taskdrop?: boolean | null;
   assignment_mode?: string | null;
   loc_lat?: number | null;
   match_why?: string | null;
@@ -167,8 +172,6 @@ function liveToFeedRow(task: LiveTask, worker: boolean): FeedRow {
         ? 'Emergency'
         : task.flag === 'urgent'
           ? 'Urgent'
-          : task.flag === 'unique'
-          ? 'Unique'
           : (roughPlace(task.loc_label) ?? 'Area not shared'),
     amountMinor: task.benchmark_minor,
     why: task.match_why ?? null,
@@ -184,6 +187,7 @@ function liveToFeedRow(task: LiveTask, worker: boolean): FeedRow {
     body: '',
     by: null,
     hunt: isHunt(task),
+    only: isOnlyOnTaskDrop(task),
     auto: task.assignment_mode === 'auto',
     inPerson: task.loc_lat != null,
   };
@@ -351,6 +355,7 @@ const FeedCard = memo(function FeedCard({
             />
           )}
           <View style={{ flex: 1, minWidth: 0 }}>
+            {row.only ? <OnlyOnTaskDropPill style={{ marginBottom: 6 }} /> : null}
             <RNText style={tx('700', 16, t.colors.ink, { letterSpacing: -0.16 })}>{row.title}</RNText>
             <RNText
               style={tx('400', 13, t.colors.muted, { marginTop: 5, lineHeight: 19 })}

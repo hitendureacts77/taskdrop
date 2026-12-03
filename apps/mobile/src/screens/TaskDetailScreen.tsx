@@ -62,6 +62,8 @@ import { ASK_FOR_PRICE, servicePriceMinor, shortService } from '../lib/serviceWo
 import { presenceOf } from '../lib/presence';
 import { publicProfileStats } from '../data/extras';
 import { deliveryIn, fromRate, sendTaskParams, serviceDistance, serviceFactRows } from '../lib/serviceFacts';
+import { isOnlyOnTaskDrop } from '../lib/onlyOnTaskDrop';
+import { OnlyOnTaskDropPill } from '../components/OnlyOnTaskDropPill';
 
 /**
  * Task detail — pixel parity with docs/design/_design_markup.html lines
@@ -280,6 +282,8 @@ function TaskDetailBody() {
     open: boolean;
     /** The task's flag: 'emergency' is an emergency task (the Emergency button), drawn as a red card. */
     flag: string | null;
+    /** Only on TaskDrop (Unique, option 2): the server marked it from the kind it was posted from. */
+    only: boolean;
     /** The job's area name (never the street). */
     place: string | null;
     /** A service's delivery time. */
@@ -328,6 +332,7 @@ function TaskDetailBody() {
             auto: td.task.assignment_mode === 'auto',
             open: td.task.status === 'OPEN',
             flag: td.task.flag ?? null,
+            only: isOnlyOnTaskDrop(td.task),
             place: roughPlace(td.task.loc_label),
             minutes: td.task.time_limit_minutes ?? null,
             unit: unitLine(td.task),
@@ -759,6 +764,7 @@ function TaskDetailBody() {
           {detail.category ? detail.category.toUpperCase() : detail.tag}
         </RNText>
         )}
+        {live?.only && !isNow ? <OnlyOnTaskDropPill style={{ marginTop: 8 }} /> : null}
         {titleInPage && !isNow ? (
           <RNText style={tx('800', 25, t.colors.ink, { letterSpacing: -0.7, marginTop: 8, lineHeight: 30 })}>{detail.title}</RNText>
         ) : null}
@@ -1263,6 +1269,7 @@ function TaskDetailBody() {
             <FadeIn>
               <View style={[cardSurface(t), { padding: 24 }]}>
                 <RNText style={tx('800', 11.5, tagInk(t, detail.tag), { letterSpacing: 1.2 })}>{detail.category ? detail.category.toUpperCase() : detail.tag}</RNText>
+                {live?.only ? <OnlyOnTaskDropPill style={{ marginTop: 8 }} /> : null}
                 <RNText accessibilityRole="header" style={tx('800', 30, t.colors.ink, { letterSpacing: -0.8, marginTop: 6, lineHeight: 36 })}>{detail.title}</RNText>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
                   {remote ? chip('remote', 'globe', 'Remote / online', 'accent') : null}
