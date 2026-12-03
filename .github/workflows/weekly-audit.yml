@@ -30,3 +30,22 @@ jobs:
       - run: npm ci --ignore-scripts
 
       - run: npm run audit:gate
+
+  # Review H18: the weekly look at what runs out. Prints docs/USAGE_LIMITS.md in the run summary, with the one
+  # figure readable here without any secret (the size of this repository's Actions caches).
+  limits:
+    name: usage limits
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: write the list to the run summary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cache=$(gh api "repos/$GITHUB_REPOSITORY/actions/cache/usage" --jq '.active_caches_size_in_bytes / 1073741824 * 10 | floor / 10')
+          { echo "Actions caches now: ${cache} GB of 10 GB"; echo; cat docs/USAGE_LIMITS.md; } >> "$GITHUB_STEP_SUMMARY"

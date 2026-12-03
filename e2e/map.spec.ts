@@ -140,7 +140,7 @@ test.describe("signed in as the seed poster", () => {
   });
 });
 
-test.describe("as a guest", () => {
+test.describe("as a guest", { tag: "@smoke" }, () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test("a guest sees the map and no People chip", async ({ page }) => {
@@ -175,7 +175,7 @@ test.describe("as a guest", () => {
 // D21 (docs/design/map-feel-d21/PLAN.md): the web map zooms like Google Maps. The wheel, a trackpad pinch
 // (Ctrl + wheel) and a double-click zoom the MAP and never the page. Since D23 the map moves over the whole world.
 // The map element carries data-zoom and data-centre for these checks; tiles are never asserted.
-test.describe("D21: the map zooms like Google Maps (guest)", () => {
+test.describe("D21: the map zooms like Google Maps (guest)", { tag: "@smoke" }, () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   const glMap = (page: Page) => page.locator("[data-zoom]").first();

@@ -1,0 +1,57 @@
+name: Browser test setup
+description: >
+  Node, packages, the Chromium Playwright needs and the web build, each cached (review H5). Used by e2e.yml and
+  e2e-smoke.yml after checkout. EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY must be in the job's env.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      with:
+        node-version: '22'
+        cache: npm
+
+    - shell: bash
+      run: npm ci
+
+    - name: Check the two variables are set
+      shell: bash
+      run: |
+        test -n "$EXPO_PUBLIC_SUPABASE_URL" && test -n "$EXPO_PUBLIC_SUPABASE_ANON_KEY" || { echo "::error::Set the repository variables EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY first."; exit 1; }
+
+    # The web build is a function of the tracked app and package files, the lockfile and the two public values: the
+    # same key means the same build. No restore-keys, so a build of other code is never used.
+    - name: Cache keys
+      id: keys
+      shell: bash
+      run: |
+        web=$( { git ls-files -s -- apps/mobile packages package.json package-lock.json .github/actions/web-e2e-setup
+                 printf '%s\n%s\n' "$EXPO_PUBLIC_SUPABASE_URL" "$EXPO_PUBLIC_SUPABASE_ANON_KEY"; } | sha256sum | cut -c1-40)
+        echo "web=$web" >> "$GITHUB_OUTPUT"
+        echo "playwright=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ steps.keys.outputs.playwright }}
+
+    # With the cache restored this only installs the system libraries; the browser itself is not downloaded again.
+    - shell: bash
+      run: npx playwright install --with-deps chromium
+
+    - id: web
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: apps/mobile/dist
+        key: web-export-${{ runner.os }}-${{ steps.keys.outputs.web }}
+
+    - name: Build the web app
+      if: steps.web.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm run web:export
+
+    # Task 2.18 part D (hole H72): the build holds no secret, and it exists. A missing build fails here instead of
+    # being skipped. Runs on a cached build too.
+    - name: Scan the web build for secrets
+      shell: bash
+      run: node scripts/scan-build.mjs apps/mobile/dist

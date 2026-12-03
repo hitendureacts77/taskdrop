@@ -143,7 +143,7 @@ test("the picture fits the screen whole, above the caption, and each step says w
   if (vp.width < 600) expect(shot.y + shot.height).toBeLessThanOrEqual(head.y);
 });
 
-test.describe("a fresh signed-out browser (owner, 27 Nov: never on the sign-in page, once after Continue as guest)", () => {
+test.describe("a fresh signed-out browser (owner, 27 Nov: never on the sign-in page, once after Continue as guest)", { tag: "@smoke" }, () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test("the sign-in page does not show it; Continue as guest lands on Home and it opens once by itself", async ({ page }) => {
