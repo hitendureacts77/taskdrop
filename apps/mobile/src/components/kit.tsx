@@ -411,10 +411,31 @@ export function SwipeTabs({
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
+  const swipe = useSwipeTabs(index, count, onChange);
+  return (
+    <Animated.View {...swipe.panHandlers} style={[{ flex: 1 }, swipe.style, style]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/**
+ * The gesture behind SwipeTabs, for a screen whose content is many views, such as the rows of a virtualised list
+ * (review C9): give every one the same `panHandlers` and `style` and they move as one.
+ */
+export function useSwipeTabs(index: number, count: number, onChange: (next: number) => void) {
   const x = useRef(new Animated.Value(0)).current;
   const fade = x.interpolate({ inputRange: [-120, 0, 120], outputRange: [0.35, 1, 0.35], extrapolate: 'clamp' });
   const state = useRef({ index, count, onChange });
   state.current = { index, count, onChange };
+  // Which side the new tab's content comes in from, after a swipe. The slide in starts once that content is on
+  // screen: when every view using `x` is replaced (a virtualised list's rows), a running animation is dropped.
+  const entering = useRef(0);
+  useEffect(() => {
+    if (!entering.current) return;
+    entering.current = 0;
+    Animated.spring(x, { toValue: 0, useNativeDriver: true, friction: 8, tension: 80 }).start();
+  }, [index, x]);
 
   const pan = useRef(
     PanResponder.create({
@@ -434,9 +455,9 @@ export function SwipeTabs({
           return;
         }
         Animated.timing(x, { toValue: -dir * 120, duration: 110, useNativeDriver: true }).start(() => {
+          entering.current = dir;
           change(next);
           x.setValue(dir * 120);
-          Animated.spring(x, { toValue: 0, useNativeDriver: true, friction: 8, tension: 80 }).start();
         });
       },
       onPanResponderTerminate: () => {
@@ -445,11 +466,7 @@ export function SwipeTabs({
     }),
   ).current;
 
-  return (
-    <Animated.View {...pan.panHandlers} style={[{ flex: 1, opacity: fade, transform: [{ translateX: x }] }, style]}>
-      {children}
-    </Animated.View>
-  );
+  return { panHandlers: pan.panHandlers, style: { opacity: fade, transform: [{ translateX: x }] } };
 }
 
 /**

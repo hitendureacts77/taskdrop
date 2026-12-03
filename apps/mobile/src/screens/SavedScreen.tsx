@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ScrollView, Text as RNText } from 'react-native';
+import { FlatList, Text as RNText } from 'react-native';
 import { Screen } from '../components/ui';
 import { EmptyState, Grid, LoadFailed, Shimmer, TopBar } from '../components/kit';
 import { tx } from '../components/primitives';
@@ -100,7 +100,7 @@ export function SavedScreen() {
     }
   };
 
-  const cards = (rows ?? []).map((task, i) => (
+  const card = (task: TaskWithPoster, i: number) => (
     <WorkCard
       key={task.id}
       task={task}
@@ -112,9 +112,10 @@ export function SavedScreen() {
       onApply={() => setBidTask(task)}
       onToggleSave={() => unsaveConfirm.ask(() => void unsave(task.id))}
     />
-  ));
+  );
 
-  const content =
+  // What stands in place of the cards: loading, the retry card or "nothing yet".
+  const instead =
     failed && rows === null ? (
       <LoadFailed onRetry={() => setTick((n) => n + 1)} />
     ) : rows === null || (rows.length === 0 && more && !failed) ? (
@@ -130,11 +131,7 @@ export function SavedScreen() {
           go('explore');
         }}
       />
-    ) : desktop ? (
-      <Grid>{cards}</Grid>
-    ) : (
-      cards
-    );
+    ) : null;
 
   return (
     <Screen padded={false}>
@@ -151,12 +148,22 @@ export function SavedScreen() {
               ) : undefined,
           }}
         >
-          {content}
+          {instead ?? <Grid>{(rows ?? []).map(card)}</Grid>}
         </ListPage>
       ) : (
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 28 }} onScroll={onScroll} scrollEventThrottle={200}>
-          {content}
-        </ScrollView>
+        // Only the cards near the screen are drawn (review C9).
+        <FlatList
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 28 }}
+          data={instead ? [] : (rows ?? [])}
+          keyExtractor={(task) => task.id}
+          renderItem={({ item, index }) => card(item, index)}
+          ListEmptyComponent={instead ?? undefined}
+          initialNumToRender={8}
+          windowSize={11}
+          onEndReached={() => next()}
+          onEndReachedThreshold={1}
+        />
       )}
       <BidSheet task={bidTask} visible={bidTask !== null} onClose={() => setBidTask(null)} />
       {unsaveConfirm.dialog}
