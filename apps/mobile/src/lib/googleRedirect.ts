@@ -33,12 +33,12 @@ function isGoogleReturn(params: URLSearchParams): boolean {
   return params.has('id_token') || (params.has('state') && params.has('error'));
 }
 
-/** The answer in the fragment, or null when this tab did not ask for it. */
+/** The answer in the fragment, or null when the fragment is not Google's. One this tab did not ask for is an error. */
 export function readGoogleReturn(hash: string, pendingRaw: string | null, now: number): GoogleReturn | null {
   const params = new URLSearchParams(hash.replace(/^#/, ''));
   if (!isGoogleReturn(params)) return null;
   const pending = parsePending(pendingRaw);
-  if (!pending || params.get('state') !== pending.state) return null;
+  if (!pending || params.get('state') !== pending.state) return { error: 'state' };
   const error = params.get('error');
   if (error) return { error };
   const idToken = params.get('id_token');

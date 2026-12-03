@@ -10,11 +10,12 @@ test('a matching answer gives the token and the raw nonce', () => {
   assert.deepEqual(readGoogleReturn('#state=s1&id_token=tok', pending, 2_000), { idToken: 'tok', nonce: 'n1' });
 });
 
-test('an answer this tab did not ask for is ignored', () => {
-  assert.equal(readGoogleReturn('#state=other&id_token=tok', pending, 2_000), null);
-  assert.equal(readGoogleReturn('#state=s1&id_token=tok', null, 2_000), null);
-  assert.equal(readGoogleReturn('#id_token=tok', pending, 2_000), null);
-  assert.equal(readGoogleReturn('#state=s1&id_token=tok', 'not json', 2_000), null);
+test('an answer this tab did not ask for never signs in', () => {
+  const refused = { error: 'state' };
+  assert.deepEqual(readGoogleReturn('#state=other&id_token=tok', pending, 2_000), refused);
+  assert.deepEqual(readGoogleReturn('#state=s1&id_token=tok', null, 2_000), refused);
+  assert.deepEqual(readGoogleReturn('#id_token=tok', pending, 2_000), refused);
+  assert.deepEqual(readGoogleReturn('#state=s1&id_token=tok', 'not json', 2_000), refused);
   assert.equal(readGoogleReturn('#section-2', pending, 2_000), null);
 });
 
@@ -65,9 +66,9 @@ test('out to Google and back: the hash of the nonce goes out, the token is scrub
   assert.equal(takeGoogleReturn(), null);
 });
 
-test('a made-up return link is scrubbed and gives nothing', () => {
+test('a made-up return link is scrubbed and refused', () => {
   const { replaced } = fakeWindow('#state=x&id_token=attacker');
   captureGoogleReturn();
   assert.deepEqual(replaced, ['/']);
-  assert.equal(takeGoogleReturn(), null);
+  assert.deepEqual(takeGoogleReturn(), { error: 'state' });
 });
