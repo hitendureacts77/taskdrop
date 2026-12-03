@@ -1,6 +1,6 @@
 /**
  * The live strip on the sign-in page (review I2, 3 Dec 2026): three real numbers instead of made-up proof.
- * The server already leaves out any number below 3 (migration 322); this hides them again, so a bad answer can
+ * The server already leaves out any number below 3 (migration 323); this hides them again, so a bad answer can
  * never show a 0, 1 or 2. Pure, so it is unit-tested; the strip itself is components/LiveStrip.tsx.
  */
 

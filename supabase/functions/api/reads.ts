@@ -1369,7 +1369,7 @@ export const READ_OPS: Record<string, Op> = {
   platformStats: rpcOp("platform_stats", (a) => ({ p_days: int(a, "days", 1, 3650, 30) })),
   platformHighlights: rpcOp("platform_highlights"),
   /**
-   * The sign-in page's three real numbers (review I2, migration 322): open tasks, workers active now and the top pay
+   * The sign-in page's three real numbers (review I2, migration 323): open tasks, workers active now and the top pay
    * posted today, for a launch area, 25 km around a rough point, or all of India. Each is null below 3. The point is
    * rounded to 0.1 degree here too, so a precise one never reaches the database and the shared answer is reused.
    */
