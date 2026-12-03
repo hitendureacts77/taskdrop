@@ -52,9 +52,10 @@ export function AppGate({ children }: { children: ReactNode }) {
   // Whatever is on top has used the status-bar gap; the rows below must not leave it again.
   const topUsed = ribbon || Boolean(banner);
   return (
-    <View style={{ flex: 1 }}>
-      {/* Every browser but iPhone/iPad (web): a slim "Get the Android app" bar above everything. */}
-      <AppBanner />
+    // column-reverse: the Android bar is last in page order (so "Skip to main content" is the first Tab stop)
+    // but still drawn on top.
+    <View style={{ flex: 1, flexDirection: 'column-reverse' }}>
+     <View style={{ flex: 1 }}>
       {ribbon ? <StagingRibbon topInset={insets.top} /> : null}
       {banner ? <Banner banner={banner} onDismiss={() => setDismissed(banner.text)} topInset={ribbon ? 0 : insets.top} /> : null}
       <SafeAreaInsetsContext.Consumer>
@@ -66,6 +67,9 @@ export function AppGate({ children }: { children: ReactNode }) {
           </SafeAreaInsetsContext.Provider>
         )}
       </SafeAreaInsetsContext.Consumer>
+     </View>
+      {/* Every browser but iPhone/iPad (web): a slim "Get the Android app" bar above everything. */}
+      <AppBanner />
     </View>
   );
 }

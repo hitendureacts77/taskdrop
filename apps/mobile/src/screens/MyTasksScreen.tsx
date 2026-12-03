@@ -354,6 +354,8 @@ function MyPosted() {
     </View>
   ) : null;
 
+  // A failed load with nothing on screen is "unknown", not zero: dashes, like while loading.
+  const countsUnknown = tasks === null || (failed && tasks.length === 0);
   const summaryTiles = [
     { value: (counts[0] ?? 0) + (counts[1] ?? 0), label: 'Active' },
     { value: reviewCount, label: 'To review' },
@@ -367,8 +369,8 @@ function MyPosted() {
   const summary = guest ? null : desktop ? (
     <DeskTiles
       // W2-18: a dash while the tasks load, never a 0 that is not true yet.
-      tiles={summaryTiles.map((m) => ({ label: m.label, value: countOrDash(m.value, tasks === null) }))}
-      needs={tasks === null ? null : needCount}
+      tiles={summaryTiles.map((m) => ({ label: m.label, value: countOrDash(m.value, countsUnknown) }))}
+      needs={countsUnknown ? null : needCount}
       needsOn={needs}
       onNeeds={toggleNeeds}
     />
@@ -378,7 +380,7 @@ function MyPosted() {
   const titleRow = desktop ? null : (
     <TabTitle
       title="My tasks"
-      live={guest ? null : myTasksLine({ loaded: tasks !== null, need: needItems.length, active: (counts[0] ?? 0) + (counts[1] ?? 0), done: counts[2] ?? 0 })}
+      live={guest ? null : myTasksLine({ loaded: !countsUnknown, need: needItems.length, active: (counts[0] ?? 0) + (counts[1] ?? 0), done: counts[2] ?? 0 })}
       action={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           {guest ? null : (
@@ -577,7 +579,7 @@ function MyPosted() {
       table={!!shown && !empty}
       toolbarLeft={
         <SegmentedTabs
-          tabs={POSTER_TABS.map((x, i) => ({ key: x, label: x, count: tasks === null ? undefined : counts[i] }))}
+          tabs={POSTER_TABS.map((x, i) => ({ key: x, label: x, count: countsUnknown ? undefined : counts[i] }))}
           value={POSTER_TABS[tab] ?? POSTER_TABS[0]}
           onChange={(k) => pickTab(POSTER_TABS.indexOf(k))}
         />
@@ -623,7 +625,7 @@ function MyPosted() {
   kids.push(
     <View key="tabs" style={{ backgroundColor: t.colors.bg, paddingTop: 10, paddingBottom: 6 }}>
       <PillTabs
-        tabs={POSTER_TABS.map((x, i) => (tasks === null ? { label: x } : { label: x, count: counts[i] }))}
+        tabs={POSTER_TABS.map((x, i) => (countsUnknown ? { label: x } : { label: x, count: counts[i] }))}
         active={tab}
         onPick={pickTab}
       />

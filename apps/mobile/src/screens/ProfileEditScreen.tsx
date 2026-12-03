@@ -37,14 +37,15 @@ export const LANGUAGES = [
  */
 export function ProfileEditScreen() {
   const t = useTheme();
-  const { back, go } = useNav();
+  const { back, go, params } = useNav();
   const { flash, celebrate } = useActions();
   const { userId } = useAuth();
   // One account, two profiles: this screen edits the side you're on.
   const { mode } = useMode();
   const { desktop } = useLayout();
   const worker = mode === 'worker';
-  const [tab, setTab] = useState(0);
+  // "Add to my skills" / "Edit skills" open the Skills tab (worker side only; the poster's tabs have none).
+  const [tab, setTab] = useState(worker && params.tab === 'skills' ? 1 : 0);
   const [p, setP] = useState<Profile | null>(null);
   const [bio, setBio] = useState('');
   const [skills, setSkills] = useState<string[]>([]);
