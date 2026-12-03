@@ -111,24 +111,25 @@ const reportFailure = (job: string) => async ({ error }: { error: unknown }) => 
 
 /**
  * Re-sends events the fast path (pg_net) did not get through. Runs every
- * ten minutes: it is only the backup, the free plan allows 50,000 executions a
+ * fifteen minutes: it is only the backup, the free plan allows 50,000 executions a
  * month for all jobs together (the budget is in docs/INNGEST.md), and the
  * watchdog (pg_cron, migration 201) only worries after 25. The outbox id is the event
  * id, so one that did arrive is dropped as a duplicate rather than run twice.
+ *
+ * No steps (review H10): a step is one more execution, and a retry of the whole
+ * run is safe because a repeated event id is dropped.
  */
 const outboxSweeper = inngest.createFunction(
-  { id: "outbox-sweeper", triggers: [{ cron: "*/10 * * * *" }], concurrency: 1, onFailure: reportFailure("outbox-sweeper") },
-  async ({ step }) => {
-    const rows = await step.run("load unsent", async () => {
-      // Plan 3.5c: Inngest also watches pg_cron (pg_cron's outbox-watchdog watches Inngest), in this same step so
-      // it costs no extra run. A failure here never stops the sweep.
-      await checkCronHealth();
-      return call<OutboxRow[]>(rpc, "outbox_pending", { p_limit: 200 });
-    });
+  { id: "outbox-sweeper", triggers: [{ cron: "*/15 * * * *" }], concurrency: 1, onFailure: reportFailure("outbox-sweeper") },
+  async () => {
+    // Plan 3.5c: Inngest also watches pg_cron (pg_cron's outbox-watchdog watches Inngest), in this same run so
+    // it costs no extra one. A failure here never stops the sweep.
+    await checkCronHealth();
+    const rows = await call<OutboxRow[]>(rpc, "outbox_pending", { p_limit: 200 });
     if (!rows || rows.length === 0) return { forwarded: 0 };
 
-    await step.sendEvent("forward", toEvents(rows));
-    await step.run("mark sent", () => call<number>(rpc, "outbox_mark_sent", { p_ids: rows.map((r) => r.id) }));
+    await inngest.send(toEvents(rows));
+    await call<number>(rpc, "outbox_mark_sent", { p_ids: rows.map((r) => r.id) });
     return { forwarded: rows.length };
   },
 );
@@ -152,13 +153,11 @@ async function checkCronHealth(): Promise<void> {
  */
 const jobFailureReport = inngest.createFunction(
   { id: "job-failure-report", triggers: [{ event: "taskdrop/job.failed" }], retries: 3, onFailure: reportFailure("job-failure-report") },
-  async ({ event, step }) => {
+  async ({ event }) => {
     const f = jobFailure(event.data);
     if (!f) return { skipped: "not a pg_cron job failure" };
-    await step.run("tell Sentry", async () => {
-      await logServer("error", "pg_cron", f.message, { job: f.job, sqlstate: f.sqlstate, run: f.runId ?? "" });
-      await captureServerError(new Error(f.message), { job: f.job, sqlstate: f.sqlstate, run: f.runId ?? "" }, f.money ? "fatal" : "error");
-    });
+    await logServer("error", "pg_cron", f.message, { job: f.job, sqlstate: f.sqlstate, run: f.runId ?? "" });
+    await captureServerError(new Error(f.message), { job: f.job, sqlstate: f.sqlstate, run: f.runId ?? "" }, f.money ? "fatal" : "error");
     return { job: f.job, sqlstate: f.sqlstate, money: f.money };
   },
 );
@@ -168,18 +167,17 @@ const jobFailureReport = inngest.createFunction(
 /** A help request, a withdrawal, a failed payout or a dispute becomes a message for the team. */
 const teamAlert = inngest.createFunction(
   { id: "team-alert", triggers: ALERT_EVENTS.map((event) => ({ event })), onFailure: reportFailure("team-alert") },
-  async ({ event, step }) => {
+  async ({ event }) => {
     const data = event.data ?? {};
     const personId = personIdFor(event.name, data);
-    const who = personId
-      ? await step.run("look up name", async () => {
-          const { data: p } = await db.from("profiles").select("display_name").eq("id", personId).maybeSingle();
-          return (p?.display_name as string | null) ?? null;
-        })
-      : null;
+    let who: string | null = null;
+    if (personId) {
+      const { data: p } = await db.from("profiles").select("display_name").eq("id", personId).maybeSingle();
+      who = (p?.display_name as string | null) ?? null;
+    }
     const alert = alertFor(event.name, data, who ?? undefined);
     if (!alert) return { skipped: true };
-    const id = await step.run("save alert", () => saveAlert(rpc, alert, safeData(event.data ?? {})));
+    const id = await saveAlert(rpc, alert, safeData(event.data ?? {}));
     return { alert: id };
   },
 );
@@ -360,13 +358,14 @@ const accountFiles = inngest.createFunction(
  */
 const mediaPurge = inngest.createFunction(
   { id: "media-purge", triggers: [{ cron: "41 * * * *" }], concurrency: 1, retries: 4, onFailure: reportFailure("media-purge") },
-  async ({ step }) => {
-    const expired = await step.run("expire unfinished uploads", () => call<number>(rpc, "media_expire_pending"));
+  async () => {
+    // No steps (review H10): both calls are safe to repeat, so a retry just does them again.
+    const expired = await call<number>(rpc, "media_expire_pending");
     const cfg = await imageKitConfig(secret);
     if (!cfg) return { expired, skipped: "ImageKit is not configured" };
     let purged = 0;
     for (let i = 0; i < 10; i++) {
-      const r = await step.run(`remove batch ${i + 1}`, () => purgeMediaBatch(rpc, cfg, fetch as never));
+      const r = await purgeMediaBatch(rpc, cfg, fetch as never);
       purged += r.purged;
       if (!r.more) break;
     }
@@ -415,27 +414,23 @@ const strayImageKitFiles = inngest.createFunction(
  */
 const safetyAlarm = inngest.createFunction(
   { id: "safety-alarm", triggers: [{ cron: "23 * * * *" }], concurrency: 1, onFailure: reportFailure("safety-alarm") },
-  async ({ step }) => {
+  async () => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     if (!isProductionProject(supabaseUrl)) return { checked: false, reason: "not production" };
-    const findings = await step.run("check shortcuts", async () => {
-      const controls = await call<{ environment?: unknown }>(rpc, "get_app_controls", { p_platform: null, p_version: null });
-      const { data: otp, error } = await db.from("settings").select("value").eq("key", "dev_otp_for_all").maybeSingle();
-      if (error) throw new Error(`settings unreadable: ${error.message}`);
-      return safetyFindings({
-        supabaseUrl,
-        environment: controls?.environment,
-        devOtpForAll: otp?.value,
-        env: Object.fromEntries(FORBIDDEN_IN_PRODUCTION.map((name) => [name, Deno.env.get(name)])),
-        razorpayKeyIds: { RAZORPAY_KEY_ID: await secret("RAZORPAY_KEY_ID"), RAZORPAYX_KEY_ID: await secret("RAZORPAYX_KEY_ID") },
-      });
+    const controls = await call<{ environment?: unknown }>(rpc, "get_app_controls", { p_platform: null, p_version: null });
+    const { data: otp, error } = await db.from("settings").select("value").eq("key", "dev_otp_for_all").maybeSingle();
+    if (error) throw new Error(`settings unreadable: ${error.message}`);
+    const findings = safetyFindings({
+      supabaseUrl,
+      environment: controls?.environment,
+      devOtpForAll: otp?.value,
+      env: Object.fromEntries(FORBIDDEN_IN_PRODUCTION.map((name) => [name, Deno.env.get(name)])),
+      razorpayKeyIds: { RAZORPAY_KEY_ID: await secret("RAZORPAY_KEY_ID"), RAZORPAYX_KEY_ID: await secret("RAZORPAYX_KEY_ID") },
     });
     if (findings.length === 0) return { checked: true, allClear: true };
-    await step.run("raise alarm", async () => {
-      const message = alarmMessage(findings);
-      await logServer("error", "inngest", message, { job: "safety-alarm", findings: findings.map((f) => f.code).join(",") });
-      await captureServerError(new Error(message), { job: "safety-alarm" }, "fatal");
-    });
+    const message = alarmMessage(findings);
+    await logServer("error", "inngest", message, { job: "safety-alarm", findings: findings.map((f) => f.code).join(",") });
+    await captureServerError(new Error(message), { job: "safety-alarm" }, "fatal");
     return { checked: true, allClear: false, findings: findings.map((f) => f.code) };
   },
 );
@@ -521,15 +516,19 @@ const moneyMoves = inngest.createFunction(
     // A cron run has no hold id; a money.move event names one hold.
     const holdId = (event?.data as Record<string, unknown> | undefined)?.hold_id;
     const fundId = (event?.data as Record<string, unknown> | undefined)?.fund_id;
-    if (typeof fundId === "string") return { captured: await step.run("capture one round", () => settleCaptures([fundId])) };
-    const one = typeof holdId === "string" ? [holdId] : null;
-    if (one) return { moved: await step.run("move one hold", () => settleHolds(one)) };
-    const expired = await step.run("expire unpaid hires", () => call<number>(rpc, "plan_b_expire_unpaid"));
-    const due = await step.run("holds waiting", () => call<string[]>(rpc, "plan_b_moves_due", { p_limit: 50 }));
-    const moved = await step.run("send moves", () => settleHolds(due ?? []));
-    const captures = await step.run("captures waiting", () => call<string[]>(rpc, "plan_b_captures_due", { p_limit: 50 }));
-    const captured = await step.run("send captures", () => settleCaptures(captures ?? []));
-    return { expired, moved, captured };
+    // One event, one thing: no step, so it costs one execution. Each move claims itself in the database, so a
+    // retry of the whole run is as safe as a retry of a step.
+    if (typeof fundId === "string") return { captured: await settleCaptures([fundId]) };
+    if (typeof holdId === "string") return { moved: await settleHolds([holdId]) };
+    // The hourly safety net: one step to look, and more only when something waits (review H10).
+    const waiting = await step.run("what waits", async () => ({
+      expired: await call<number>(rpc, "plan_b_expire_unpaid"),
+      due: (await call<string[]>(rpc, "plan_b_moves_due", { p_limit: 50 })) ?? [],
+      captures: (await call<string[]>(rpc, "plan_b_captures_due", { p_limit: 50 })) ?? [],
+    }));
+    const moved = waiting.due.length ? await step.run("send moves", () => settleHolds(waiting.due)) : {};
+    const captured = waiting.captures.length ? await step.run("send captures", () => settleCaptures(waiting.captures)) : {};
+    return { expired: waiting.expired, moved, captured };
   },
 );
 
