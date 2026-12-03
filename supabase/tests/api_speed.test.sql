@@ -10,7 +10,14 @@
 --
 -- Run with:  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/api_speed.test.sql
 
+-- private.is_admin() is true for this psql connection (session_user postgres, migration 040), so it is
+-- replaced inside this transaction by the role check alone, as column_lockdown.test.sql does.
+
 begin;
+
+create or replace function private.is_admin() returns boolean
+language sql stable security definer set search_path = 'public' as
+$$ select coalesce(private.has_role(auth.uid(), 'admin'), false) $$;
 
 create or replace function pg_temp.make_user(p_name text) returns uuid
 language plpgsql as $$
