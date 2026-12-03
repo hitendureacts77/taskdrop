@@ -545,9 +545,11 @@ export function AccessScreen() {
     stage === 'number'
       ? {
           title: 'Get help, near or far.\nOr earn.',
-          sub: desktop
-            ? 'All it takes is your mobile number. New or returning, we’ll know.'
-            : 'All it takes is your mobile number. New or returning — we’ll know.',
+          sub: !features.signInPhone
+            ? 'New or returning, we’ll know.'
+            : desktop
+              ? 'All it takes is your mobile number. New or returning, we’ll know.'
+              : 'All it takes is your mobile number. New or returning — we’ll know.',
         }
       : stage === 'whatsapp'
       ? {
@@ -749,13 +751,18 @@ export function AccessScreen() {
                     )}
                   </Pressable>
                   <RNText style={tx('500', desktop ? u(13) : 12, t.colors.muted, { marginTop: 8, textAlign: 'center' })}>No code to type</RNText>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: desktop ? u(20) : 18 }}>
-                    <View style={{ flex: 1, height: 1, backgroundColor: t.colors.line }} />
-                    <RNText style={tx('500', desktop ? u(13) : 12, t.colors.muted)}>or</RNText>
-                    <View style={{ flex: 1, height: 1, backgroundColor: t.colors.line }} />
-                  </View>
+                  {features.signInPhone ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: desktop ? u(20) : 18 }}>
+                      <View style={{ flex: 1, height: 1, backgroundColor: t.colors.line }} />
+                      <RNText style={tx('500', desktop ? u(13) : 12, t.colors.muted)}>or</RNText>
+                      <View style={{ flex: 1, height: 1, backgroundColor: t.colors.line }} />
+                    </View>
+                  ) : null}
                 </>
               ) : null}
+              {/* Text codes can be switched off (admin, Controls): then no number field and no code button. */}
+              {features.signInPhone ? (
+              <>
               {/* The number, big, on a line that fills as it is typed. On a phone the box sits low
                   (under the tall picture), so it scrolls itself above the keyboard when it gets focus. */}
               {desktop ? (
@@ -863,6 +870,8 @@ export function AccessScreen() {
                 disabled={desktop ? false : !numberReady}
                 style={desktop ? { ...mainBtn, marginTop: u(16) } : { marginTop: 26, borderRadius: 999 }}
               />
+              </>
+              ) : null}
               {consent}
 
               {/* The other two ways in, side by side and quieter. */}
