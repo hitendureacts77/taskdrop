@@ -193,7 +193,7 @@ export function mergeCrewNeeds(needs: readonly Need[], crewOf: (taskId: string) 
       ...n,
       key: 'crew-' + c,
       crewId: c,
-      lead: `${list.length} crew helpers need you`,
+      lead: `${list.length} crew workers need you`,
       hint: `Crew · ${hint}`,
       action: 'Open the crew',
     });

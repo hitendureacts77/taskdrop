@@ -51,7 +51,7 @@ test.describe("signed in as the seed poster", () => {
     await openFeedTab(page);
     await expect(showList(page)).toBeVisible();
     test.skip(await chooseArea(page).isVisible(), "this account has no area yet");
-    const pins = page.getByRole("button", { name: /Tap to see the job$/ });
+    const pins = page.getByRole("button", { name: /Tap to see the task$/ });
     await expect(pins.first()).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole("button", { name: /posted by/ })).toHaveCount(0);
   });
@@ -131,7 +131,7 @@ test.describe("signed in as the seed poster", () => {
     await page.getByLabel("Earn mode").first().click();
     // On a wide screen (this project is 1280 wide) the search is a box in the page header (D31): Enter with no
     // words opens Find work as the list with the cursor in its search box. The phone's pill opens it on a tap.
-    await page.getByLabel("Search jobs").first().click();
+    await page.getByLabel("Search tasks").first().click();
     await page.keyboard.press("Enter");
     // Home passes focusSearch (no text yet): the list shows with its search box, and the map pill to go back.
     await expect(showMap(page)).toBeVisible();

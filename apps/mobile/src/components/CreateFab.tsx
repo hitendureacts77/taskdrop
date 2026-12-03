@@ -55,7 +55,7 @@ export function CreateFab({ bottom = 100 }: { bottom?: number }) {
         collapsable={false}
         onPress={() => go(worker ? 'listing' : 'aiPost')}
         accessibilityRole="button"
-        accessibilityLabel={worker ? 'Offer a service' : 'Post a request'}
+        accessibilityLabel={worker ? 'Offer a service' : 'Post a task'}
         hitSlop={6}
         style={({ pressed }) => ({
           width: 62,

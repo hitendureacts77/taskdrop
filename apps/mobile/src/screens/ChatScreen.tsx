@@ -686,7 +686,7 @@ export function ChatScreen() {
               {chat?.state === 'closed' && messages.length === 0 ? (
                 <RNText style={tx('500', 13, t.colors.muted, { textAlign: 'center', lineHeight: 19, marginTop: 32, paddingHorizontal: 24 })}>
                   {chat.reason === 'not_locked' || chat.reason === 'not_participant'
-                    ? (chat.message ?? 'Chat opens once this task is locked with a helper.')
+                    ? (chat.message ?? 'Chat opens once this task is locked with a worker.')
                     : 'No messages.\nChats are deleted 2 days after a task ends.'}
                 </RNText>
               ) : null}
@@ -830,7 +830,7 @@ export function ChatScreen() {
         )}
       </KeyboardAvoidingView>
 
-      <BottomSheet visible={attachOpen} onClose={() => setAttachOpen(false)} title="Send a photo" subtitle="Show the job, a part, or the finished work.">
+      <BottomSheet visible={attachOpen} onClose={() => setAttachOpen(false)} title="Send a photo" subtitle="Show the task, a part, or the finished work.">
         <MenuRow icon="eye" label="Take a photo" sub="Use the camera" onPress={() => void sendPhoto('camera')} />
         <MenuRow icon="copy" label="Choose from gallery" sub="Pick a photo you already have" onPress={() => void sendPhoto('library')} />
       </BottomSheet>

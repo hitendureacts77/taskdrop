@@ -66,7 +66,7 @@ test('a campaign bought now ends the chosen days later', () => {
 test('surface bars skip zeros, sort big first and show each place as a share', () => {
   const bars = surfaceBars({ list: 10, map: 40, home: 0, other: 99, alert: 50 });
   assert.deepEqual(bars.map((b) => [b.label, b.count, b.pct]), [['Alert', 50, 50], ['Map', 40, 40], ['Find work', 10, 10]]);
-  assert.equal(surfaceBars({ list: 1 }, true)[0]!.label, 'Helpers');
+  assert.equal(surfaceBars({ list: 1 }, true)[0]!.label, 'Workers');
   assert.deepEqual(surfaceBars({}), []);
 });
 

@@ -247,7 +247,7 @@ function PromoteBody() {
           <RNText style={tx('800', 17, t.colors.ink, { letterSpacing: -0.3 })}>How bidding works</RNText>
           {[
             service
-              ? 'When a customer nearby opens the helpers list or searches, every promoted service that suits them enters a quick auction.'
+              ? 'When a customer nearby opens the workers list or searches, every promoted service that suits them enters a quick auction.'
               : 'When a worker nearby opens Find work, every promoted task that suits them enters a quick auction.',
             `Bigger budget and a nearer ${post} give a higher score. The ${PROMOTE_DEFAULTS.TOP_SLOTS} best go on top.`,
             `You pay just enough to beat the next ${post}, never more than your bid, and at least ${moneyText(PROMOTE_DEFAULTS.FLOOR_MINOR)} a show.`,

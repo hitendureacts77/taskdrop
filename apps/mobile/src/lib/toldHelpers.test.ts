@@ -18,11 +18,11 @@ test('a full list is "at least"', () => {
   const list = Array.from({ length: TOLD_LIMIT }, () => h(['Plumbing']));
   const r = countToldHelpers(list, 'Plumbing');
   assert.equal(r.atLeast, true);
-  assert.match(toldLine(r, 'Kondapur', 'Plumbing'), /^100\+ helpers near Kondapur who do plumbing/);
+  assert.match(toldLine(r, 'Kondapur', 'Plumbing'), /^100\+ workers near Kondapur who do plumbing/);
 });
 
 test('wording: one, many, zero', () => {
-  assert.match(toldLine({ count: 1, atLeast: false }, 'Kondapur', 'Plumbing'), /^1 helper near Kondapur who do plumbing can already see your task.$/);
-  assert.match(toldLine({ count: 12, atLeast: false }, null, null), /^12 helpers near you can already see/);
-  assert.match(toldLine({ count: 0, atLeast: false }, 'Kondapur', 'Plumbing'), /^No helpers near Kondapur who do plumbing yet\. Sharing/);
+  assert.match(toldLine({ count: 1, atLeast: false }, 'Kondapur', 'Plumbing'), /^1 worker near Kondapur who do plumbing can already see your task.$/);
+  assert.match(toldLine({ count: 12, atLeast: false }, null, null), /^12 workers near you can already see/);
+  assert.match(toldLine({ count: 0, atLeast: false }, 'Kondapur', 'Plumbing'), /^No workers near Kondapur who do plumbing yet\. Sharing/);
 });

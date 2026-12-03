@@ -75,7 +75,7 @@ export type Brief = {
 
 // ------------------------------------------------------------- templates ----
 
-export type TemplateTag = 'Errands' | 'Quick jobs' | 'Creative' | 'Tech' | 'Study' | 'Work' | 'Advice';
+export type TemplateTag = 'Errands' | 'Quick tasks' | 'Creative' | 'Tech' | 'Study' | 'Work' | 'Advice';
 
 export type Template = {
   key: string;
@@ -88,11 +88,11 @@ export type Template = {
   hot?: boolean;
 };
 
-export const TEMPLATE_TAGS: TemplateTag[] = ['Errands', 'Quick jobs', 'Creative', 'Tech', 'Study', 'Work', 'Advice'];
+export const TEMPLATE_TAGS: TemplateTag[] = ['Errands', 'Quick tasks', 'Creative', 'Tech', 'Study', 'Work', 'Advice'];
 
 /** Starting points for a post. Each one opens the composer pre-filled. */
 export const TEMPLATES: Template[] = [
-  { key: 'ask-people', title: 'Get opinions', sub: 'Honest answers from real people', tag: 'Quick jobs', icon: 'users', prompt: 'Ask 10 people which of these two options they prefer and why: ' },
+  { key: 'ask-people', title: 'Get opinions', sub: 'Honest answers from real people', tag: 'Quick tasks', icon: 'users', prompt: 'Ask 10 people which of these two options they prefer and why: ' },
   { key: 'find-quotes', title: 'Price check', sub: 'Who has it and what they charge', tag: 'Errands', icon: 'search', prompt: 'Find 3 shops near me that sell ' },
   { key: 'offload', title: 'Hand off a task', sub: 'A finished piece of your work', tag: 'Work', icon: 'briefcase', prompt: 'I need someone to finish this piece of work for me: ' },
   { key: 'edit-reel', title: 'Reel editing', sub: 'Your footage, cut with music', tag: 'Creative', icon: 'play', prompt: 'Edit my raw footage into a 30-second reel with music and captions', hot: true },
@@ -108,10 +108,10 @@ export const TEMPLATES: Template[] = [
   { key: 'exam-prep', title: 'Revision plan', sub: 'A plan for what to revise first', tag: 'Study', icon: 'list', prompt: 'Make me a revision plan for my exam on ' },
   { key: 'portfolio', title: 'Portfolio website', sub: 'A one-page site with your work', tag: 'Tech', icon: 'compass', prompt: 'Build a one-page portfolio website for my work as a ' },
   { key: 'shops-near', title: 'Repair shops nearby', sub: 'Which shops, the price, a number', tag: 'Errands', icon: 'pin', prompt: 'Find shops near me that repair ', hot: true },
-  { key: 'local-help', title: 'Local helpers', sub: 'Three people, with rates', tag: 'Errands', icon: 'users', prompt: 'Find me 3 reliable ' },
+  { key: 'local-help', title: 'Local workers', sub: 'Three people, with rates', tag: 'Errands', icon: 'users', prompt: 'Find me 3 reliable ' },
   { key: 'area', title: 'Civic complaint', sub: 'Photos of it done, and the ticket', tag: 'Errands', icon: 'flag', prompt: 'Report the broken streetlight on my road to the municipality and share the complaint number' },
-  { key: 'signups', title: 'Real signups', sub: 'Real signups, with proof', tag: 'Quick jobs', icon: 'check', prompt: 'Get 20 real people to sign up for ' },
-  { key: 'check-this', title: 'On-the-spot check', sub: 'Confirmed answers, and who said so', tag: 'Quick jobs', icon: 'eye', prompt: 'Visit this place and check whether ' },
+  { key: 'signups', title: 'Real signups', sub: 'Real signups, with proof', tag: 'Quick tasks', icon: 'check', prompt: 'Get 20 real people to sign up for ' },
+  { key: 'check-this', title: 'On-the-spot check', sub: 'Confirmed answers, and who said so', tag: 'Quick tasks', icon: 'eye', prompt: 'Visit this place and check whether ' },
 ];
 
 /** "What can we help you with?" -- situations, shuffled on the explore page. */
@@ -266,8 +266,8 @@ const SIZE: Ask = {
 // Questions that fit any kind of task. They are asked when a request has already
 // answered the topic's own, so no one is left with a single question.
 const JOB_SIZE: Ask = {
-  question: 'How big is the job?',
-  label: 'Job size',
+  question: 'How big is the task?',
+  label: 'Task size',
   options: [x('Small, under an hour', 0.7), 'Medium, a few hours', x('Large, most of a day or more', 1.8)],
   skipIf: /\b\d+ ?(hours?|hrs?|days?)\b/,
 };
@@ -458,7 +458,7 @@ const TOPICS: Topic[] = [
     strong: /\b(paint|painting|painter|repaint|wall putty|putty|texture|waterproofing|damp wall|wall stain)\b/,
     asks: [
       { question: 'What needs painting?', label: 'Area', options: [x('One wall', 0.4), x('One room', 1), x('Full flat', 3.5), x('Doors, grills or furniture', 0.6), x('Outside walls', 3)], skipIf: /\b(wall|walls|room|bedroom|flat|house|home|door|doors|grill|grills|furniture|outside|exterior)\b/ },
-      { question: 'Who buys the paint?', label: 'Paint', options: ['Painter buys it (add to the quote)', 'I’ll buy it', 'Discuss first'] },
+      { question: 'Who buys the paint?', label: 'Paint', options: ['Painter buys it (add to the price)', 'I’ll buy it', 'Discuss first'] },
       { question: 'Any wall repairs first?', label: 'Prep', options: ['No, walls are fine', x('Some cracks or putty', 1.3), x('Damp or seepage', 1.6)] },
       WHERE_HOME,
     ],
@@ -1408,8 +1408,8 @@ function writePost(prompt: string, answers: Answer[], style: WritingStyle): Brie
 
   const facts = picked.map((a) => `${factLabel(a.question)}: ${a.answer}`);
   const context: string[] = [];
-  if (urgent) context.push('Needed urgently — please quote only if you can start soon');
-  if (regular) context.push('This is a regular job, not a one-off');
+  if (urgent) context.push('Needed urgently — please send an offer only if you can start soon');
+  if (regular) context.push('This is a regular task, not a one-off');
   const trust = careBullets(topic.care);
 
   let bullets: string[];

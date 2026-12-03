@@ -198,7 +198,7 @@ function CardBody({ promotionId, service, onPromoteAgain }: { promotionId: strin
           <RNText style={tx('800', 15, t.colors.ink)}>No top shows yet</RNText>
           <RNText style={tx('400', 12, t.colors.muted, { textAlign: 'center', lineHeight: 17 })}>
             {service
-              ? 'Your service joins the next auction when a customer nearby opens the helpers list. The first shows usually come within 15 minutes.'
+              ? 'Your service joins the next auction when a customer nearby opens the workers list. The first shows usually come within 15 minutes.'
               : 'Your task joins the next auction when a worker nearby opens Find work. The first shows usually come within 15 minutes.'}
           </RNText>
           {!service && alertedText(r.alerted) ? (
@@ -237,7 +237,7 @@ function CardBody({ promotionId, service, onPromoteAgain }: { promotionId: strin
         <View style={{ marginTop: 6 }}>
           {priceLine}
           {!service && cost !== null ? kv('Cost per offer', moneyText(cost)) : null}
-          {service && cost !== null ? kv('Cost per request', moneyText(cost)) : null}
+          {service && cost !== null ? kv('Cost per task', moneyText(cost)) : null}
         </View>
       ) : null}
 

@@ -285,7 +285,7 @@ export function ListingEditScreen() {
                   placeholder="e.g. 500"
                   left={<RNText style={tx('700', 15, t.colors.muted)}>₹</RNText>}
                   error={priceNum > 0 && priceNum < 50 ? 'At least ₹50, or leave it empty' : null}
-                  hint="Leave empty and people will ask you for a quote."
+                  hint="Leave empty and people will ask you for a price."
                 />
               </View>
             </>

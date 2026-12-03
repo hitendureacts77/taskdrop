@@ -175,7 +175,7 @@ export function DropFilters({ filters, count, onChange }: { filters: MapFilters;
         <Pressy
           key={o.key}
           onPress={() => onChange(o.next)}
-          label={`${o.label}, shows ${o.n} ${o.n === 1 ? 'job' : 'jobs'}`}
+          label={`${o.label}, shows ${o.n} ${o.n === 1 ? 'task' : 'tasks'}`}
           style={{
             height: 40,
             paddingHorizontal: 16,
@@ -364,15 +364,15 @@ export function FiltersPanel({
               </RNText>
             ) : null}
           </Section>
-          <Section title="How they hire" hint="Pick one, both, or neither for all jobs">
+          <Section title="How they hire" hint="Pick one, both, or neither for all tasks">
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              <Toggle icon="bolt" title="Auto-hire" sub="The first good offer gets the job" on={f.auto} onPress={() => set({ auto: !f.auto })} />
+              <Toggle icon="bolt" title="Auto-hire" sub="The first good offer gets the task" on={f.auto} onPress={() => set({ auto: !f.auto })} />
               <Toggle icon="gavel" title="Open to counter offers" sub="Send your own price" on={f.offers} onPress={() => set({ offers: !f.offers })} />
             </View>
           </Section>
           <Section title="When">
             <View style={{ flexDirection: 'row' }}>
-              <Toggle icon="clock" title="Due in 24 hours" sub="Urgent jobs and ones due by tomorrow" on={f.dueSoon} onPress={() => set({ dueSoon: !f.dueSoon })} />
+              <Toggle icon="clock" title="Due in 24 hours" sub="Urgent tasks and ones due by tomorrow" on={f.dueSoon} onPress={() => set({ dueSoon: !f.dueSoon })} />
             </View>
           </Section>
           <Section title="Show first">

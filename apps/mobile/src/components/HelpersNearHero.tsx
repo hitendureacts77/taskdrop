@@ -40,13 +40,13 @@ export function HelpersNearHero() {
     body = (
       <Pressy
         onPress={() => setPickPlace(true)}
-        label="Set your area to see helpers near you"
+        label="Set your area to see workers near you"
         style={[cardSurface(t), { paddingVertical: 14, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }]}
       >
         <Icon name="pin" size={18} color={t.colors.accentDeep} />
         <View style={{ flex: 1 }}>
           <RNText style={tx('800', 14, t.colors.ink)}>Set your area</RNText>
-          <RNText style={tx('500', 12.5, t.colors.muted, { marginTop: 1 })} numberOfLines={1}>See helpers near you</RNText>
+          <RNText style={tx('500', 12.5, t.colors.muted, { marginTop: 1 })} numberOfLines={1}>See workers near you</RNText>
         </View>
         <Icon name="chevronRight" size={16} color={t.colors.muted} />
       </Pressy>
@@ -64,7 +64,7 @@ export function HelpersNearHero() {
         testID="home-helpers-map"
         map={<JobsMap me={area} pins={pins} selectedId={null} onSelect={openMap} height={STRIP_HEIGHT} ringKm={NEAR_KM} tone="people" bare />}
         kicker={'NEAR ' + (name || 'YOU').toUpperCase()}
-        title={n === 0 ? `No helpers within ${NEAR_KM} km yet` : `${peopleCountText(n)} ${n === 1 ? 'helper' : 'helpers'} within ${NEAR_KM} km`}
+        title={n === 0 ? `No workers within ${NEAR_KM} km yet` : `${peopleCountText(n)} ${n === 1 ? 'worker' : 'workers'} within ${NEAR_KM} km`}
         sub={
           n === 0
             ? 'Post a task: people online can still send offers'

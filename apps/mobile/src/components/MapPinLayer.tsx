@@ -64,8 +64,8 @@ export const CALLOUT_W = 300;
 /** Short text for the legend and screen readers, by tone. */
 export function mapWords(tone: MapTone) {
   return tone === 'people'
-    ? { area: 'Helper area', privacy: 'Pins sit in their area, never at a home. Tap to see who', one: 'helper', many: 'helpers', legend: 'Tap a group to see everyone' }
-    : { area: 'Job area', privacy: 'Pins show the area, never the exact spot', one: 'job', many: 'jobs', legend: 'Each pin is the biggest offer in that area' };
+    ? { area: 'Worker area', privacy: 'Pins sit in their area, never at a home. Tap to see who', one: 'worker', many: 'workers', legend: 'Tap a group to see everyone' }
+    : { area: 'Task area', privacy: 'Pins show the area, never the exact spot', one: 'task', many: 'tasks', legend: 'Each pin is the biggest offer in that area' };
 }
 
 /** What a screen reader says for a helper's pin: the service, never the name. */
@@ -77,7 +77,7 @@ export function helperSays(pin: JobPin): string {
 
 /** What a screen reader says for a task's pin: the service and price, never the poster (task 1.21 row A). */
 export function jobSays(pin: JobPin): string {
-  return `${pin.what ? pin.what + ', ' : ''}${pin.label}, ${pin.area ?? 'nearby'} area. Tap to see the job`;
+  return `${pin.what ? pin.what + ', ' : ''}${pin.label}, ${pin.area ?? 'nearby'} area. Tap to see the task`;
 }
 
 /**

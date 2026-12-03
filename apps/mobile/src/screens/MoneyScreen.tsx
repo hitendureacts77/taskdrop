@@ -269,7 +269,7 @@ export function MoneyScreen() {
 
   // ---- Phone: the big card ----
   const cardTap = worker
-    ? { onPress: () => go('analytics'), label: 'Opens My earnings and jobs' }
+    ? { onPress: () => go('analytics'), label: 'Opens My earnings and tasks' }
     : { onPress: () => go('myTasks'), label: 'Opens My tasks' };
   const hero = (
     <WalletHero radius={24} padding={20} onPress={cardTap.onPress} label={cardTap.label}>
@@ -386,7 +386,7 @@ export function MoneyScreen() {
         <RNText style={tx('400', 13, t.colors.muted, { marginTop: 14, lineHeight: 20 })}>
           {rows.length === 0
             ? worker
-              ? 'Finish a job and your earnings show up here.'
+              ? 'Finish a task and your earnings show up here.'
               : 'Hire someone and what you pay shows up here.'
             : 'Nothing of this kind yet.'}
         </RNText>

@@ -66,7 +66,7 @@ test('an offer on a request the customer cancelled is not "chose another worker"
   const bid = (status: string, locked = false) =>
     ({ task_id: 't1', price_minor: 50000, is_locked: locked, tasks: task(status) }) as unknown as Parameters<typeof workerBidRow>[0];
   assert.equal(workerBidRow(bid('CANCELLED')).state, 'CLOSED');
-  assert.match(workerBidRow(bid('CANCELLED')).meta, /closed this request/);
+  assert.match(workerBidRow(bid('CANCELLED')).meta, /closed this task/);
   assert.equal(workerBidRow(bid('LOCKED')).state, 'NOT SELECTED');
   assert.equal(workerBidRow(bid('OPEN')).state, 'PENDING');
   assert.equal(workerBidRow(bid('COMPLETED', true)).state, 'OFFER ACCEPTED');

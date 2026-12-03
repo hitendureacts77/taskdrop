@@ -161,7 +161,7 @@ export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, 
   ) : (
     <PersonRow
       face={<QuietFace icon="user" />}
-      name={<PersonName>{active || pending ? 'Customer shown when the job starts' : row.meta || 'Closed'}</PersonName>}
+      name={<PersonName>{active || pending ? 'Customer shown when the task starts' : row.meta || 'Closed'}</PersonName>}
       sub={pending && sentAt ? <PersonSub>{`Sent ${timeAgo(sentAt)}`}</PersonSub> : undefined}
       money={money}
     />
@@ -190,7 +190,7 @@ export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, 
           ) : button ? (
             <ActionButton big kind={button.kind === 'quiet' ? 'outline' : 'primary'} label={button.label} onPress={onOpen} a11y={`${button.label}: ${row.title}`} />
           ) : (
-            <ActionButton big kind="outline" label="Open job" onPress={onOpen} a11y={`Open job: ${row.title}`} />
+            <ActionButton big kind="outline" label="Open task" onPress={onOpen} a11y={`Open task: ${row.title}`} />
           )}
         </CardAct>
       </Pressy>

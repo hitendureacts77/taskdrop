@@ -42,7 +42,7 @@ export function ProofPhotosSection({ workerId }: { workerId: string }) {
   return (
     <>
       <RNText style={tx('800', 15, t.colors.ink, { marginTop: 20 })}>Before and after</RNText>
-      <RNText style={tx('400', 12, t.colors.muted, { marginTop: 4 })}>From finished jobs, shared with the customer’s OK</RNText>
+      <RNText style={tx('400', 12, t.colors.muted, { marginTop: 4 })}>From finished tasks, shared with the customer’s OK</RNText>
       {jobs.map((j) => {
         const before = j.files.find((f) => f.label === 'before');
         const after = j.files.find((f) => f.label === 'after');

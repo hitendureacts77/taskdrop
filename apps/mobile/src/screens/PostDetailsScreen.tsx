@@ -37,7 +37,7 @@ import { KeyboardSafe } from '../components/KeyboardSafe';
  */
 const HINTS = {
   poster: [
-    { title: 'What needs doing?', details: 'What is the job, and anything a worker should know before making an offer.' },
+    { title: 'What needs doing?', details: 'What is the task, and anything a worker should know before making an offer.' },
     { title: 'What should they find or buy?', details: 'Make, size, condition, budget — whatever narrows it down.' },
     { title: 'What do you need checked?', details: 'Where, when, and what you want them to report back.' },
   ],
@@ -88,7 +88,7 @@ function LocationPreview({
       <Pressable
         onPress={onEdit}
         accessibilityRole="button"
-        accessibilityLabel="Set the location for this request"
+        accessibilityLabel="Set the location for this task"
         style={({ pressed }) => ({
           marginTop: 11,
           padding: 16,
@@ -191,7 +191,7 @@ export function PostDetailsScreen() {
     if (busy) return;
     const finalTitle = title.trim();
     if (!finalTitle) {
-      flash('Give your request a title');
+      flash('Give your task a title');
       return;
     }
     if (price === null || price <= 0) {
@@ -238,7 +238,7 @@ export function PostDetailsScreen() {
         locLng: coords.lng,
       });
       celebrate(
-        promoteOn ? 'Published · nudge your placement' : worker ? 'Service published' : 'Request posted',
+        promoteOn ? 'Published · nudge your placement' : worker ? 'Service published' : 'Task posted',
       );
       // "Will boost right after publishing" means this post: without its id the Promote page opened the
       // list of past promotions instead.
@@ -254,11 +254,11 @@ export function PostDetailsScreen() {
   publishRef.current = () => publish();
 
   // Desktop: the back link and a title go to the page header (BackButton is not drawn there); nothing on a phone.
-  const desktopHeader = useDesktopHeaderPortal({ title: worker ? 'Publish a service' : 'Post a request', onBack: back });
+  const desktopHeader = useDesktopHeaderPortal({ title: worker ? 'Publish a service' : 'Post a task', onBack: back });
   // The phone gaps above each block; on a desktop the FormSection titles space the blocks.
   const gap = (phone: number) => (desktop ? 0 : phone);
 
-  const publishLabel = promoteOn ? 'Publish & promote' : worker ? 'Publish service' : 'Post request';
+  const publishLabel = promoteOn ? 'Publish & promote' : worker ? 'Publish service' : 'Post task';
 
   // Desktop aside: the post as the other side will see it, filled in as the form is. It only echoes this screen's state.
   const area = coords.lat != null ? roughPlace(location) : null;

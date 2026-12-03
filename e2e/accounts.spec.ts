@@ -122,7 +122,7 @@ test("a new phone number is asked its birth date, signs up, sets a username and 
   must(await call("deleteMyAccount", { confirm: "DELETE MY ACCOUNT" }), "delete the e2e account");
 });
 
-/** A guest writes a remote request and presses "Post my request", which opens the "Make your account" pop-up. */
+/** A guest writes a remote request and presses "Post my task", which opens the "Make your account" pop-up. */
 async function postAsGuest(page: Page, title: string) {
   await page.goto("/");
   await continueAsGuest(page);
@@ -142,7 +142,7 @@ async function postAsGuest(page: Page, title: string) {
   // Remote needs no place; then straight to Review.
   await page.getByText("Remote / online", { exact: true }).first().click();
   await page.getByRole("button", { name: "Review and post", exact: true }).click();
-  await page.getByRole("button", { name: "Post my request", exact: true }).click();
+  await page.getByRole("button", { name: "Post my task", exact: true }).click();
   await page.getByRole("button", { name: "Create account", exact: true }).click();
 }
 

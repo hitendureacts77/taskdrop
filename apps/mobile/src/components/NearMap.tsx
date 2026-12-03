@@ -705,7 +705,7 @@ export function NearMap({
   };
 
   const fromHome = mode === 'jobs' && filters.work === 'remote';
-  const title = mode === 'jobs' ? (fromHome ? 'Remote work' : 'Work near you') : 'Helpers near you';
+  const title = mode === 'jobs' ? (fromHome ? 'Remote work' : 'Work near you') : 'Workers near you';
   const within = fromHome ? 'from anywhere' : `within ${radius} km`;
   const sub = loading ? 'Looking around…' : `${placeName} · ${within}${mode === 'people' && live > 0 ? ` · ${live} active now` : ''}`;
   // Jobs: the one shared line ("62 jobs within 10 km · 20 remote"), the same as the Find work list and card (B170).
@@ -714,17 +714,17 @@ export function NearMap({
       ? withNowTail(jobsSummary(nearJobs.length, homeCount, radius, filters.work, mapCaps), countNow(nearJobs))
       : `${count} ${count === 1 ? words.one : words.many}`;
   const withinTail = mode === 'jobs' ? '' : ` · ${within}`;
-  const pillText = busy ? 'Looking around…' : fromHome ? 'Remote jobs are in the list, not on the map' : mapPillText(total, mode === 'jobs' ? nearJobs.length : count, radius, words);
+  const pillText = busy ? 'Looking around…' : fromHome ? 'Remote tasks are in the list, not on the map' : mapPillText(total, mode === 'jobs' ? nearJobs.length : count, radius, words);
   const nextReach = KM_STEPS.find((k) => k > radius) ?? null;
 
   // What the map shows: Jobs or Helpers. Only drawn when the parent handles the change (the tab), not on the route.
   const layerOptions: { value: NearMapLayer; label: string; locked?: boolean; lockedHint?: string }[] = [
     poster
-      ? { value: 'jobs', label: 'Jobs', locked: true, lockedHint: 'Locked. Opens a switch to Earn mode' }
-      : { value: 'jobs', label: 'Jobs' },
+      ? { value: 'jobs', label: 'Tasks', locked: true, lockedHint: 'Locked. Opens a switch to Earn mode' }
+      : { value: 'jobs', label: 'Tasks' },
     poster
-      ? { value: 'people', label: 'Helpers' }
-      : { value: 'people', label: 'Helpers', locked: true, lockedHint: 'Locked. Opens a switch to Hire mode' },
+      ? { value: 'people', label: 'Workers' }
+      : { value: 'people', label: 'Workers', locked: true, lockedHint: 'Locked. Opens a switch to Hire mode' },
   ];
   // A locked option opens the switch sheet instead of changing the layer.
   const pickLayer = (l: NearMapLayer) => {
@@ -788,7 +788,7 @@ export function NearMap({
     const o = offerOf(near);
     const top = topLabel(listPeople.map((w) => offerOf(w).what));
     return {
-      label: 'NEAREST HELPER',
+      label: 'NEAREST WORKER',
       // The service leads, not the distance or a price (owner, 1 Dec 2026): the price shows on the helper's sheet.
       value: o.what,
       title: `${kmValue(near.km)} from you`,
@@ -824,8 +824,8 @@ export function NearMap({
     ? `Couldn’t load ${words.many}. Check your connection and try again.`
     : fromHome
     ? jobFilters
-      ? 'No remote jobs match these filters yet.'
-      : 'No remote jobs right now. Check back soon.'
+      ? 'No remote tasks match these filters yet.'
+      : 'No remote tasks right now. Check back soon.'
     : total > 0
       ? `No ${words.many} within ${radius} km of ${placeName} yet. ${total} more on the map further out.`
       : filtered
@@ -905,7 +905,7 @@ export function NearMap({
   const tabRow =
     mode === 'jobs' ? (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingBottom: 8, borderBottomWidth: 1, borderColor: t.colors.line }}>
-        {tabButton('jobs', count > 0 ? `Jobs · ${count}` : 'Jobs')}
+        {tabButton('jobs', count > 0 ? `Tasks · ${count}` : 'Tasks')}
         {fromHome ? null : tabButton('areas', 'Best-paying areas')}
       </View>
     ) : null;
@@ -953,7 +953,7 @@ export function NearMap({
   );
 
   const privacyText =
-    mode === 'people' ? words.privacy : 'Each pin is where the work is, shown by area, never the exact spot. Remote jobs have no pin: they are in the list.';
+    mode === 'people' ? words.privacy : 'Each pin is where the work is, shown by area, never the exact spot. Remote tasks have no pin: they are in the list.';
 
   const map = (fill: { top: number; bottom: number; left?: number }) => (
     <JobsMap
@@ -1110,10 +1110,10 @@ export function NearMap({
         ? failed
           ? `Couldn’t load ${words.many}`
           : fromHome
-          ? 'No remote jobs right now'
+          ? 'No remote tasks right now'
           : `No ${words.many} within ${radius} km yet`
         : countWords;
-  const peekSub = hero ? (serviceFirst ? `Nearest helper · ${hero.title}` : hero.title) : loading ? '' : 'Swipe up for the list';
+  const peekSub = hero ? (serviceFirst ? `Nearest worker · ${hero.title}` : hero.title) : loading ? '' : 'Swipe up for the list';
   const here = pickedJob && step ? { title: `${areaName(pickedJob.loc_label)} area`, sub: `${step.here} ${step.here === 1 ? words.one : words.many} here · ${farText(pickedJob.km)} from you` } : null;
 
   return (

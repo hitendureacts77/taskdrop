@@ -358,13 +358,13 @@ export function EscrowScreen() {
           </View>
           <RNText style={tx('800', 20, t.colors.ink, { marginTop: 40, letterSpacing: -0.4 })}>Nothing to pay for yet</RNText>
           <RNText style={tx('400', 14, t.colors.muted, { marginTop: 10, lineHeight: 21 })}>
-            You pay once you choose an offer. Open the request and pick the offer you want.
+            You pay once you choose an offer. Open the task and pick the offer you want.
           </RNText>
           <Pressy
             onPress={() => go('orders')}
             style={{ marginTop: 22, backgroundColor: t.colors.btn, borderRadius: 999, paddingVertical: 15, alignItems: 'center' }}
           >
-            <RNText style={tx('700', 15, t.colors.onAccent)}>Go to my requests</RNText>
+            <RNText style={tx('700', 15, t.colors.onAccent)}>Go to my tasks</RNText>
           </Pressy>
         </View>
       </Screen>

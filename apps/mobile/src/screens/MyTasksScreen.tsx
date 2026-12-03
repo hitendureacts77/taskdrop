@@ -346,7 +346,7 @@ function MyPosted() {
     setNeeds(!needs);
   };
 
-  const portal = useDesktopHeaderPortal({ title: 'My tasks', right: <HeaderButton label="Post a request" onPress={() => go('aiPost')} /> });
+  const portal = useDesktopHeaderPortal({ title: 'My tasks', right: <HeaderButton label="Post a task" onPress={() => go('aiPost')} /> });
 
   const guestNote = guest ? (
     <View style={{ paddingHorizontal: px }}>
@@ -753,7 +753,7 @@ function MyPosted() {
 
 // "Closed", not "Done": it also holds offers the customer did not pick, which are not completed jobs.
 const WORKER_TABS = ['Active', 'Offers', 'Closed', 'Saved', 'My services'] as const;
-const WORKER_NOUN = ['active jobs', 'offers waiting', 'closed'] as const;
+const WORKER_NOUN = ['active tasks', 'offers waiting', 'closed'] as const;
 
 function MyWork() {
   const t = useTheme();
@@ -877,7 +877,7 @@ function MyWork() {
   const editQuote = async (taskId?: string) => {
     if (!taskId) return;
     const task = await getTask(taskId).catch(() => null);
-    if (!task) return flash('That request is no longer available');
+    if (!task) return flash('That task is no longer available');
     setBidTask(task);
   };
   const openWorkRow = (row: ViewRow) =>
@@ -923,8 +923,8 @@ function MyWork() {
     <View style={{ paddingHorizontal: px }}>
       <GuestAccountCard
         icon="briefcase"
-        heading="Your jobs need an account"
-        body="Offers you send, jobs you win and what you earn show up here once your account is made."
+        heading="Your tasks need an account"
+        body="Offers you send, tasks you win and what you earn show up here once your account is made."
       />
       <RNText style={tx('800', 15, t.colors.ink, { marginTop: 8 })}>Saved on this phone</RNText>
     </View>
@@ -1099,8 +1099,8 @@ function MyWork() {
             <View style={{ marginBottom: 16 }}>
               <GuestAccountCard
                 icon="briefcase"
-                heading="Your jobs need an account"
-                body="Offers you send, jobs you win and what you earn show up here once your account is made."
+                heading="Your tasks need an account"
+                body="Offers you send, tasks you win and what you earn show up here once your account is made."
               />
             </View>
           ) : null}

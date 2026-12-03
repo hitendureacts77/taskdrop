@@ -40,7 +40,7 @@ test("the account menu opens the walkthrough: five real Hire screens with the ma
     expect(Math.abs(box!.width / box!.height - 488 / 835)).toBeLessThan(0.01);
     if (n < 4) await page.getByRole("button", { name: "Next step", exact: true }).click();
   }
-  await expect(page.getByRole("button", { name: "Post a request", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Post a task", exact: true })).toBeVisible();
   await page.keyboard.press("ArrowLeft");
   await expect(heading(page, "Approve, and they are paid")).toBeVisible();
   await page.getByRole("button", { name: "Step 2: Offers come to you" }).click();
@@ -131,7 +131,7 @@ test("the picture fits the screen whole, above the caption, and each step says w
   const title = "See who is near you";
   await page.getByRole("button", { name: `Step 5: ${title}` }).click();
   await expect(heading(page, title)).toBeVisible();
-  await expect(page.getByText("See helpers and services around you at a glance.", { exact: true })).toBeVisible();
+  await expect(page.getByText("See workers and services around you at a glance.", { exact: true })).toBeVisible();
   const vp = page.viewportSize()!;
   const shot = (await page.getByLabel(`TaskDrop screen: ${title}`).boundingBox())!;
   const head = (await heading(page, title).boundingBox())!;

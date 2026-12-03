@@ -233,14 +233,14 @@ export function ActiveScreen() {
             }}
           />
         ) : (
-          <EmptyState icon="briefcase" title="This job isn’t available" body="Open it again from My Work or My Tasks." />
+          <EmptyState icon="briefcase" title="This task isn’t available" body="Open it again from My Work or My Tasks." />
         )}
       </Screen>
     );
   }
 
   const other = worker ? detail.poster : detail.worker;
-  const otherName = startedAt ? (other?.display_name ?? (worker ? 'The customer' : 'The worker')) : 'Shown when the job starts';
+  const otherName = startedAt ? (other?.display_name ?? (worker ? 'The customer' : 'The worker')) : 'Shown when the task starts';
   const escrowMinor = detail.assignment?.escrow_minor ?? task.locked_minor ?? 0;
   // The worker sees their own earnings (price less the commission), not the poster's held total (round 7, W3-2).
   const earnsMinor = workerEarnsMinor(escrowMinor, fees, task.locked_minor);
@@ -485,7 +485,7 @@ export function ActiveScreen() {
       tone: 'accent',
       icon: 'lock',
       title: 'Payment held safely',
-      body: `Due ${dueText}. ${worker ? 'The customer’s' : 'The worker’s'} name and contacts show when the job starts.`,
+      body: `Due ${dueText}. ${worker ? 'The customer’s' : 'The worker’s'} name and contacts show when the task starts.`,
     };
   })();
 
@@ -762,13 +762,13 @@ export function ActiveScreen() {
     <Pressable
       onPress={() => go('crew', { crewId: task.crew_id, member: true })}
       accessibilityRole="button"
-      accessibilityLabel="Crew job: see who else is on it"
+      accessibilityLabel="Crew task: see who else is on it"
       style={[card, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}
     >
       <Icon name="users" size={18} color={t.colors.accentDeep} />
       <View style={{ flex: 1 }}>
         <RNText style={tx('800', 14, t.colors.ink)}>
-          Crew job · helper {task.crew_slot} of {task.crew_size}
+          Crew task · worker {task.crew_slot} of {task.crew_size}
         </RNText>
         <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })}>See who else is on it, and the crew chat</RNText>
       </View>
@@ -790,21 +790,21 @@ export function ActiveScreen() {
       {detail.address ? (
         <SectionCard caption="Where">
           <RNText style={tx('700', 14, t.colors.ink, { marginTop: 4 })}>{detail.address}</RNText>
-          <RNText style={tx('400', 11, t.colors.muted, { marginTop: 2 })}>Shared only with the person on this job</RNText>
+          <RNText style={tx('400', 11, t.colors.muted, { marginTop: 2 })}>Shared only with the person on this task</RNText>
         </SectionCard>
       ) : null}
       {timeOnJob && doneAt ? (
-        <SectionCard caption="Time on job">
+        <SectionCard caption="Time on task">
           <RNText style={tx('700', 14, t.colors.ink, { marginTop: 4 })}>{timeOnJob}</RNText>
         </SectionCard>
       ) : null}
     </>
   ) : (
-    <SectionCard caption="Job details">
+    <SectionCard caption="Task details">
       <View style={{ marginTop: 4 }}>
         <DetailRow icon="calendar" value={dueText} sub="Deadline · set by you" />
-        {detail.address ? <DetailRow icon="pin" value={detail.address} sub="Shared only with the person on this job" /> : null}
-        {timeOnJob ? <DetailRow icon={doneAt ? 'check' : 'clock'} value={timeOnJob} sub="Time on job" /> : null}
+        {detail.address ? <DetailRow icon="pin" value={detail.address} sub="Shared only with the person on this task" /> : null}
+        {timeOnJob ? <DetailRow icon={doneAt ? 'check' : 'clock'} value={timeOnJob} sub="Time on task" /> : null}
       </View>
     </SectionCard>
   );

@@ -747,8 +747,8 @@ export function HomeScreen() {
     center:
       desktop && searching ? (
         <HeaderSearch
-          placeholder={worker ? 'Search jobs: data entry, logo, tutoring…' : 'Search helpers and services'}
-          label={worker ? 'Search jobs' : 'Search helpers and services'}
+          placeholder={worker ? 'Search tasks: data entry, logo, tutoring…' : 'Search workers and services'}
+          label={worker ? 'Search tasks' : 'Search workers and services'}
           initial={searchQ ?? ''}
           onSubmit={(q) => (q ? go('home', { q }) : go('search'))}
         />
@@ -954,7 +954,7 @@ export function HomeScreen() {
                         ? 'Try a broader search, or clear the filters.'
                         : worker
                           ? 'Pull down to refresh, or check back soon.'
-                          : 'Workers’ services show up here. Meanwhile, post a request and workers will send offers.'}
+                          : 'Workers’ services show up here. Meanwhile, post a task and workers will send offers.'}
                   </RNText>
                   <Pressy
                     onPress={() =>
@@ -975,7 +975,7 @@ export function HomeScreen() {
                           ? 'Clear filters'
                           : worker
                             ? 'Find work'
-                            : 'Post a request'}
+                            : 'Post a task'}
                     </RNText>
                   </Pressy>
                 </View>
@@ -991,7 +991,7 @@ export function HomeScreen() {
                someone else's requests. */
               <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16 }}>
                 <RNText style={tx('800', 19, t.colors.ink, { letterSpacing: -0.38, marginTop: 10 })}>
-                  Emergency requests
+                  Emergency tasks
                 </RNText>
                 <Grid>
                 {urgentRows.map((row) => (

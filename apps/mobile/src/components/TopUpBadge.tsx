@@ -13,7 +13,7 @@ export function TopUpBadge({ pct, compact = false }: { pct: number | null | unde
   if (!pct) return null;
   return (
     <View
-      accessibilityLabel={`Topped up ${pct} percent by the poster`}
+      accessibilityLabel={`Topped up ${pct} percent by the customer`}
       style={{
         flexDirection: 'row',
         alignItems: 'center',

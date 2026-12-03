@@ -78,13 +78,13 @@ export function JobsNearHero({ onOpenMap, hideSetArea }: { onOpenMap?: () => voi
     body = (
       <Pressy
         onPress={() => setPickPlace(true)}
-        label="Set your area to see jobs and prices near you"
+        label="Set your area to see tasks and prices near you"
         style={[cardSurface(t), { paddingVertical: 14, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }]}
       >
         <Icon name="pin" size={18} color={t.colors.accentDeep} />
         <View style={{ flex: 1 }}>
           <RNText style={tx('800', 14, t.colors.ink)}>Set your area</RNText>
-          <RNText style={tx('500', 12.5, t.colors.muted, { marginTop: 1 })} numberOfLines={1}>See jobs and prices near you</RNText>
+          <RNText style={tx('500', 12.5, t.colors.muted, { marginTop: 1 })} numberOfLines={1}>See tasks and prices near you</RNText>
         </View>
         <Icon name="chevronRight" size={16} color={t.colors.muted} />
       </Pressy>
@@ -112,7 +112,7 @@ export function JobsNearHero({ onOpenMap, hideSetArea }: { onOpenMap?: () => voi
           />
         }
         kicker={'NEAR ' + (name ?? 'YOU').toUpperCase()}
-        title={rows.length === 0 ? `No jobs within ${radius} km` : jobsSummary(rows.length, 0, radius, 'local', { near: full })}
+        title={rows.length === 0 ? `No tasks within ${radius} km` : jobsSummary(rows.length, 0, radius, 'local', { near: full })}
         titleLabel={`Change the distance, now ${radius} km`}
         onTitle={nextRadius}
         sub={rows.length > 0 ? `Top pay ${rupees(best / 100)}${nearestText ? ` · nearest ${nearestText} away` : ''}` : 'Tap the distance to widen it, or try remote work'}

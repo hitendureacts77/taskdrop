@@ -108,7 +108,7 @@ export function HomeNeedsNow({
   const where = side === 'hire' ? 'My tasks' : 'My work';
   return (
     <View testID="home-needs-now" style={{ marginHorizontal: inset ? -20 : 0 }}>
-      <NeedsNow items={items.slice(0, ON_HOME)} onPick={onPick} desktop={false} side={side} title={side === 'earn' ? 'Your jobs' : undefined} />
+      <NeedsNow items={items.slice(0, ON_HOME)} onPick={onPick} desktop={false} side={side} title={side === 'earn' ? 'Your tasks' : undefined} />
       <Pressable
         onPress={() => go('myTasks')}
         accessibilityRole="button"

@@ -34,7 +34,7 @@ export function countToldHelpers(helpers: Helper[], category: string | null | un
 export function toldLine(told: ToldHelpers, area: string | null, category: string | null | undefined): string {
   const where = area ? ` near ${area}` : ' near you';
   const what = category && category.trim() ? ` who do ${category.trim().toLowerCase()}` : '';
-  if (told.count === 0) return `No helpers${where}${what} yet. Sharing your task can bring some in.`;
+  if (told.count === 0) return `No workers${where}${what} yet. Sharing your task can bring some in.`;
   const n = told.atLeast ? `${told.count}+` : String(told.count);
-  return `${n} ${told.count === 1 && !told.atLeast ? 'helper' : 'helpers'}${where}${what} can already see your task.`;
+  return `${n} ${told.count === 1 && !told.atLeast ? 'worker' : 'workers'}${where}${what} can already see your task.`;
 }

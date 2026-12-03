@@ -148,7 +148,7 @@ export function workerBidRow(bid: Bid & { tasks: Task | null }): ViewRow {
       meta: bid.is_locked
         ? 'The customer accepted this offer'
         : cancelled
-          ? 'The customer closed this request'
+          ? 'The customer closed this task'
           : 'The customer chose another worker',
       act: null,
     };
@@ -200,11 +200,11 @@ export function workerAssignmentRow(a: Assignment & { tasks: Task | null }, offe
   // A cancelled job sets the hire to 'refunded' too (cancel_task), so the task's own status is read first:
   // "Another worker started first" was shown for a job the customer cancelled (sweep 2 Dec).
   if (task?.status === 'CANCELLED')
-    return { ...base, bucket: 3, state: 'CANCELLED', tone: 'neutral', meta: 'This job was cancelled. Any pay for your time shows in Wallet.', act: null };
+    return { ...base, bucket: 3, state: 'CANCELLED', tone: 'neutral', meta: 'This task was cancelled. Any pay for your time shows in Wallet.', act: null };
   if (a.status === 'refunded') {
     // Taken off a job that went back to offers (the worker stepped back, or the customer dropped an unpaid hire).
     if (task?.status === 'OPEN')
-      return { ...base, bucket: 3, state: 'NO LONGER HIRED', tone: 'neutral', meta: 'This job went back to offers', act: null };
+      return { ...base, bucket: 3, state: 'NO LONGER HIRED', tone: 'neutral', meta: 'This task went back to offers', act: null };
     return { ...base, bucket: 3, state: 'NOT SELECTED', tone: 'neutral', meta: 'Another worker started first', act: null };
   }
   if (a.status === 'released' || task?.status === 'COMPLETED' || task?.status === 'AUTO_COMPLETED')
@@ -222,7 +222,7 @@ export function workerAssignmentRow(a: Assignment & { tasks: Task | null }, offe
   // rather than letting someone swipe into a refusal.
   if (!task?.funded_at)
     return { ...base, bucket: 1, state: 'WAITING ON PAYMENT', tone: 'gold', meta: 'The customer has not paid yet', act: null };
-  return { ...base, bucket: 1, state: 'ACCEPTED · SWIPE TO START', tone: 'accent', meta: 'Paid · first to start gets the job', act: 'start' };
+  return { ...base, bucket: 1, state: 'ACCEPTED · SWIPE TO START', tone: 'accent', meta: 'Paid · first to start gets the task', act: 'start' };
 }
 
 /** Statuses where the live tracker, not the overview, is what the poster needs. */

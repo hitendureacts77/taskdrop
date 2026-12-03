@@ -470,10 +470,10 @@ export function TaskManageScreen() {
         </View>
         <RNText style={tx('500', 13, t.colors.text, { marginTop: 6, lineHeight: 19 })}>
           {task.loc_lat == null
-            ? 'This task is remote, so helpers anywhere can already see it.'
+            ? 'This task is remote, so workers anywhere can already see it.'
             : told
               ? toldLine(told, (roughPlace(task.loc_label) ?? '').split(',')[0] || null, task.category)
-              : 'Helpers nearby can already see your task.'}
+              : 'Workers nearby can already see your task.'}
         </RNText>
         <RNText style={tx('500', 13, t.colors.text, { marginTop: 6, lineHeight: 19 })}>
           You will get a notification as soon as an offer comes in. Nothing else to do.
@@ -519,7 +519,7 @@ export function TaskManageScreen() {
             <RNText style={tx('800', 15, t.colors.goldInk, { flex: 1 })}>Your date passed: still open</RNText>
           </View>
           <RNText style={tx('500', 13, t.colors.goldInk, { marginTop: 6, lineHeight: 19 })}>
-            {`Nobody was picked${lapsedAt ? ` by ${formatDeadline(new Date(lapsedAt))}` : ''}, so the task now has no fixed date. Helpers can still offer and say when they can finish.`}
+            {`Nobody was picked${lapsedAt ? ` by ${formatDeadline(new Date(lapsedAt))}` : ''}, so the task now has no fixed date. Workers can still offer and say when they can finish.`}
           </RNText>
           <View style={{ flexDirection: 'row', marginTop: 12 }}>
             <PrimaryButton label="Set a new date" tone="quiet" onPress={() => setDateOpen(true)} />

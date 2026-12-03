@@ -47,7 +47,7 @@ export function DetailSheetScreen() {
 
   const who = row.who ?? (worker ? 'Customer 9014' : 'Worker 3315');
   const rating = row.rating ?? (worker ? '4.8' : '4.9');
-  const whoMeta = row.whoMeta ?? (worker ? '31 requests posted · 3.2 km away' : '61 jobs done · 4 km away');
+  const whoMeta = row.whoMeta ?? (worker ? '31 tasks posted · 3.2 km away' : '61 tasks done · 4 km away');
   const title = row.title ?? (worker ? 'Vintage 35mm film camera' : 'Bespoke carpentry and joinery');
   const body =
     row.body ??

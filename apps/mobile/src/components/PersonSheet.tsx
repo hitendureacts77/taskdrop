@@ -153,7 +153,7 @@ export function PersonSheet({
               </View>
             ) : reviews.length === 0 ? (
               <RNText style={tx('400', 13, t.colors.muted, { paddingVertical: 14, lineHeight: 19 })}>
-                Nothing written yet. Reviews appear here once a job with them is finished.
+                Nothing written yet. Reviews appear here once a task with them is finished.
               </RNText>
             ) : (
               reviews.map((r) => (

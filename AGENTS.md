@@ -48,6 +48,7 @@ Run `npm run check` before calling anything done. Run `npm run test:db` for any 
 ## Product rules (keep in code, copy and design)
 
 - **Keep every existing feature**, including remote tasks. Redesign changes look and motion only.
+- **Words on screen, one per thing** (review I17): **task** (not job, request or order), **offer** (not quote or bid), **worker** for the person doing the work (not helper or tasker), **customer** for the person who posted (not poster or hirer). Legal pages keep their own defined terms. `apps/mobile/src/lib/wording.test.ts` checks this.
 - **No "go live" switch.** Presence is automatic: "Active now" (heartbeat every minute), "Active today", or time since last seen.
 - One account does both. A mode switch flips Hire and Earn; "My Tasks" becomes "My Work", "Explore" becomes "Find work".
 - Money (constants live in `packages/rules`, never hard-code): poster pays the offer + 3% service fee, held until approval; worker pays admin-set commission (currently 10%); cancelling after work starts costs the poster a 5% fine; poster has 3 days to approve or report, otherwise auto-complete; under Plan B the worker's share is released to their bank or UPI on approval; there is no stored balance, no top-up and no withdraw.

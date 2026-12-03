@@ -555,7 +555,7 @@ export function AccountScreen() {
                 <RNText style={tx('800', 15, t.colors.ink)}>Spending</RNText>
                 {(
                   [
-                    ['My spending and requests', 'analytics'],
+                    ['My spending and tasks', 'analytics'],
                     ['Spending insights', 'spending'],
                   ] as const
                 ).map(([label, screen], i) => (

@@ -327,7 +327,7 @@ function ExploreHeader({ title = true }: { title?: boolean }) {
 function FindWorkHeader({ search, onMap }: { search: React.ReactNode; onMap: () => void }) {
   const portal = useDesktopHeaderPortal({
     title: 'Find work',
-    subtitle: 'Every open job, near you and online',
+    subtitle: 'Every open task, near you and online',
     center: search,
     right: <ViewSwitch onMap={onMap} />,
   });
@@ -431,7 +431,7 @@ function ExploreIdeas({ onMap }: { onMap: () => void }) {
   return (
     <Screen padded={false}>
       <ExploreHeader title={false} />
-      <TabTitle title="Explore" live="Ideas, helpers and tasks near you" action={<ViewSwitch onMap={onMap} />} />
+      <TabTitle title="Explore" live="Ideas, workers and tasks near you" action={<ViewSwitch onMap={onMap} />} />
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
         {/* The hero: who can help near you, and what tasks round here pay. */}
         <View style={{ paddingHorizontal: 20, paddingTop: 10 }}>
@@ -1049,7 +1049,7 @@ function FindWork({
     />
   );
   // On a desktop the page header already says "Find work" (and the title row is not drawn there).
-  const titleRow = <TabTitle title="Find work" live="Every open job, near you and online" action={<ViewSwitch onMap={onMap} />} />;
+  const titleRow = <TabTitle title="Find work" live="Every open task, near you and online" action={<ViewSwitch onMap={onMap} />} />;
   const searchBox = (
     <SearchBox
       value={q}
@@ -1068,7 +1068,7 @@ function FindWork({
       : at
         ? // The same words and numbers as the map and the card above (B170).
           `${jobsSummary(shown.filter((j) => j.loc_lat != null).length, shown.filter((j) => j.loc_lat == null).length, filters.km, filters.work, caps)}${filters.work !== 'remote' ? ` · ${place.label.split(',')[0]}` : ''}${query ? ` for “${query}”` : ''}`
-        : `${shown.length}${caps.near ? '+' : ''} ${filters.work === 'remote' ? 'remote ' : ''}${shown.length === 1 && !caps.near ? 'job' : 'jobs'}${query ? ` for “${query}”` : ''}`;
+        : `${shown.length}${caps.near ? '+' : ''} ${filters.work === 'remote' ? 'remote ' : ''}${shown.length === 1 && !caps.near ? 'task' : 'tasks'}${query ? ` for “${query}”` : ''}`;
   const clearAllButton =
     narrowed || query !== '' ? (
       <Pressable onPress={clearAll} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear all filters">
@@ -1078,7 +1078,7 @@ function FindWork({
   const areaNote =
     filters.work === 'local' && !at ? (
       <RNText style={tx('400', 12, t.colors.muted, { marginTop: 6 })}>
-        Set your area on the map to see jobs within {filters.km} km.
+        Set your area on the map to see tasks within {filters.km} km.
       </RNText>
     ) : null;
   const plainLoading = [0, 1, 2].map((i) => <Shimmer key={i} height={120} style={{ marginTop: 12 }} />);
@@ -1178,7 +1178,7 @@ function FindWork({
           jobs
           place={{ ...place, onChange: () => (setFiltersOpen(false), place.onChange()), onUseMine: () => (setFiltersOpen(false), place.onUseMine()) }}
           count={countFor}
-          words={{ one: 'job', many: 'jobs' }}
+          words={{ one: 'task', many: 'tasks' }}
           onApply={applyFilters}
         />
       </BottomSheet>
@@ -1219,7 +1219,7 @@ function FindWork({
             {tab === 0 && aiRow ? <View style={{ marginBottom: 16 }}>{aiRow}</View> : null}
             <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap', marginBottom: 16 }}>
               <View style={{ flex: 1, minWidth: 280 }}>
-                <UnderTabs tabs={['Jobs', 'Busy now', 'How it works']} active={tab} onPick={setTab} />
+                <UnderTabs tabs={['Tasks', 'Busy now', 'How it works']} active={tab} onPick={setTab} />
               </View>
               {tab === 0 ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
@@ -1262,7 +1262,7 @@ function FindWork({
                 <View style={{ borderTopWidth: 1, borderTopColor: t.colors.line, paddingVertical: 14, paddingHorizontal: 20 }}>
                   <RNText style={tx('500', 13, t.colors.muted)}>
                     Showing all {shown.length}
-                    {caps.near ? '+' : ''} {shown.length === 1 && !caps.near ? 'job' : 'jobs'}
+                    {caps.near ? '+' : ''} {shown.length === 1 && !caps.near ? 'task' : 'tasks'}
                   </RNText>
                 </View>
               </View>
@@ -1296,7 +1296,7 @@ function FindWork({
         {looksLike || understoodRows ? <View style={{ paddingHorizontal: 20 }}>{looksLike ?? understoodRows}</View> : null}
         {aiRow ? <View style={{ paddingHorizontal: 20, marginTop: 10 }}>{aiRow}</View> : null}
         <View style={{ marginTop: 16 }}>
-          <UnderlineTabs tabs={['Jobs', 'Busy now', 'How it works']} active={tab} onPick={setTab} />
+          <UnderlineTabs tabs={['Tasks', 'Busy now', 'How it works']} active={tab} onPick={setTab} />
         </View>
         <View style={{ paddingHorizontal: 20, paddingTop: 16 }}>
           {tab === 2 ? (

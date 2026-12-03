@@ -109,7 +109,7 @@ export const EXPLAINERS: Record<ExplainerKey, Explainer> = {
       {
         scene: 'paid',
         title: 'Get the reward.',
-        body: 'If the customer picks your find, you are paid the reward like any job, after the usual commission. If not, nothing is lost.',
+        body: 'If the customer picks your find, you are paid the reward like any task, after the usual commission. If not, nothing is lost.',
       },
     ],
     whoForTitle: 'WHO IT IS FOR',
@@ -124,7 +124,7 @@ export const EXPLAINERS: Record<ExplainerKey, Explainer> = {
   },
   bigDay: {
     title: 'What is Plan a big day?',
-    subtitle: 'One date in, a whole plan out. A helper for each part of your day.',
+    subtitle: 'One date in, a whole plan out. A worker for each part of your day.',
     steps: [
       {
         scene: 'describe',
@@ -134,19 +134,19 @@ export const EXPLAINERS: Record<ExplainerKey, Explainer> = {
       {
         scene: 'quotes',
         title: 'Get a ready plan.',
-        body: 'TaskDrop lists the jobs around that day, like packing help the day before and cleaning after. Tick the ones you want and change any line.',
+        body: 'TaskDrop lists the tasks around that day, like packing help the day before and cleaning after. Tick the ones you want and change any line.',
       },
       {
         scene: 'escrow',
-        title: 'Post each job when you are ready.',
+        title: 'Post each task when you are ready.',
         body: 'Each line becomes a normal task. You set the price, compare offers and your money is held safely until you approve the work.',
       },
     ],
     whoForTitle: 'WHO IT IS FOR',
     whoFor: [
-      'A big day with many small jobs: shifting house, a wedding, a festival, a birthday',
+      'A big day with many small tasks: shifting house, a wedding, a festival, a birthday',
       'You do not want to forget anything or plan it all in your head',
-      'You want different helpers for different jobs, near you or online',
+      'You want different workers for different tasks, near you or online',
     ],
     examplesTitle: 'EXAMPLES (tap to start with it)',
     examples: [

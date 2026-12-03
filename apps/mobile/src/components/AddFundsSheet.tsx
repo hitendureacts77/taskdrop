@@ -205,7 +205,7 @@ export function AddFundsSheet({
                 Add money
               </RNText>
               <RNText style={tx('400', 13, t.colors.muted, { marginTop: 5, lineHeight: 19 })}>
-                {reason ?? 'Goes into your TaskDrop wallet. You can use it to pay for jobs, or withdraw it again.'}
+                {reason ?? 'Goes into your TaskDrop wallet. You can use it to pay for tasks, or withdraw it again.'}
               </RNText>
 
               <View

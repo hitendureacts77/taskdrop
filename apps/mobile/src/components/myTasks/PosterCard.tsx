@@ -125,7 +125,7 @@ export function PosterCard(p: PosterCardProps) {
     <PersonRow
       face={<QuietFace icon="users" />}
       name={<PersonName>{offers > 0 ? `${offers} ${offers === 1 ? 'offer' : 'offers'}` : 'No offers yet'}</PersonName>}
-      sub={<PersonSub>{offers > 0 ? (fresh ? `${fresh} · compare and pick one` : 'Compare and pick one') : 'Helpers nearby and online can see it'}</PersonSub>}
+      sub={<PersonSub>{offers > 0 ? (fresh ? `${fresh} · compare and pick one` : 'Compare and pick one') : 'Workers nearby and online can see it'}</PersonSub>}
       money={<MoneyBlock price={rupees(task.benchmark_minor / 100)} sub="your price" />}
     />
   );

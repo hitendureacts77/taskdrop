@@ -61,9 +61,9 @@ test('the general questions never repeat a question and still move the price', (
   const qs = askQuestions('Fix the leaking kitchen tap at my home').map((q) => q.question);
   assert.equal(new Set(qs).size, qs.length);
   const base = askBrief('Fix the leaking kitchen tap at my home', [], 'friendly');
-  const big = askBrief('Fix the leaking kitchen tap at my home', [{ question: 'How big is the job?', answer: 'Large, most of a day or more' }], 'friendly');
-  assert.ok(big.budgetMinInr > base.budgetMinInr, 'a bigger job costs more');
-  assert.ok(big.bullets.some((b) => /^Job size: Large/.test(b)), 'the answer shows in the post');
+  const big = askBrief('Fix the leaking kitchen tap at my home', [{ question: 'How big is the task?', answer: 'Large, most of a day or more' }], 'friendly');
+  assert.ok(big.budgetMinInr > base.budgetMinInr, 'a bigger task costs more');
+  assert.ok(big.bullets.some((b) => /^Task size: Large/.test(b)), 'the answer shows in the post');
 });
 
 test('the written title is a whole title, not cut at "and…" (plan 1.9 bug 8)', () => {

@@ -65,7 +65,7 @@ export function initialsOf(name: string | null | undefined): string {
 /** The skill a helper leads with, as people say it ("deep_cleaning" -> "Deep cleaning"). */
 export function mainSkill(skills: string[] | null | undefined): string {
   const first = (skills ?? [])[0];
-  if (!first) return 'Helper';
+  if (!first) return 'Worker';
   const words = first.replace(/[_-]+/g, ' ').trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }

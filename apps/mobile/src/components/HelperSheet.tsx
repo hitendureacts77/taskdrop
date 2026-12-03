@@ -57,7 +57,7 @@ export function HelperSheet({ worker: w, onClose }: { worker: NearbyWorker; onCl
     };
   }, [w.id, listed]);
 
-  const name = w.display_name || w.username || 'Helper';
+  const name = w.display_name || w.username || 'Worker';
   const first = firstName(name);
   const rating = ratingOf(w);
   const skill = mainSkill(w.skills);

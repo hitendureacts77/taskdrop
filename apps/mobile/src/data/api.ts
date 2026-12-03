@@ -711,7 +711,7 @@ export const isOfferChanged = (e: unknown) =>
 /** The message to show for a changed offer: which part changed. */
 export const offerChangedMessage = (e: unknown) =>
   e instanceof ApiError && e.code === 'OFFER_DUE_CHANGED'
-    ? 'The helper changed their finish time. Please look again.'
+    ? 'The worker changed their finish time. Please look again.'
     : 'The offer changed. Please review the new price.';
 export const payTaskFromWallet = (taskId: string) => act<Task>('payTaskFromWallet', { taskId });
 export const startTask = (taskId: string) => act<Task>('startTask', { taskId });

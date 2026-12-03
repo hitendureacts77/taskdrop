@@ -12,8 +12,8 @@ test('togglePick adds, removes and stops at five', () => {
 
 test('the invite button says how many', () => {
   assert.equal(inviteButtonLabel(0), 'Tick the offers to invite');
-  assert.equal(inviteButtonLabel(1), 'Invite 1 helper');
-  assert.equal(inviteButtonLabel(3), 'Invite 3 helpers');
+  assert.equal(inviteButtonLabel(1), 'Invite 1 worker');
+  assert.equal(inviteButtonLabel(3), 'Invite 3 workers');
 });
 
 test('only open invites can be cancelled', () => {
@@ -24,7 +24,7 @@ test('only open invites can be cancelled', () => {
 
 test('round headlines use plain words', () => {
   assert.equal(roundHeadline('captured', 'Asha'), 'Asha accepted');
-  assert.equal(roundHeadline('capture_asked'), 'A helper accepted');
+  assert.equal(roundHeadline('capture_asked'), 'A worker accepted');
   assert.equal(roundHeadline('lapsed'), 'Nothing was taken.');
   assert.equal(roundIsOpen('authorized'), true);
   assert.equal(roundIsOpen('captured'), false);

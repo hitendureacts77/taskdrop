@@ -182,7 +182,7 @@ export function StreaksScreen() {
               ))}
             </View>
             <RNText style={tx('400', 12, t.colors.text, { marginTop: 10, lineHeight: 17 })}>
-              A job counts when you mark it done before its deadline. A late one starts the count again.
+              A task counts when you mark it done before its deadline. A late one starts the count again.
             </RNText>
           </View>
         </FadeIn>

@@ -26,29 +26,29 @@ export function SafeOnTaskDrop({ worker }: { worker: boolean }) {
         {
           icon: 'lock',
           title: 'The money is held before you start',
-          body: 'When a poster hires you, they pay first and TaskDrop holds it for the job. No chasing anyone for payment.',
+          body: 'When a customer hires you, they pay first and TaskDrop holds it for the task. No chasing anyone for payment.',
         },
         {
           icon: 'check',
           title: 'Paid when the work is approved',
-          body: `Your share is released to you when the poster approves. If they say nothing for ${DAYS} days, the job completes and you are paid.`,
+          body: `Your share is released to you when the customer approves. If they say nothing for ${DAYS} days, the task completes and you are paid.`,
         },
         {
           icon: 'star',
-          title: 'Big jobs, paid in milestones',
-          body: 'A long job can be split into parts, so you are paid as each part is approved, not only at the end.',
+          title: 'Big tasks, paid in milestones',
+          body: 'A long task can be split into parts, so you are paid as each part is approved, not only at the end.',
         },
       ]
     : [
         {
           icon: 'lock',
           title: 'Your money is held until you approve',
-          body: 'You pay when you pick someone, and TaskDrop holds it. The helper is paid only when you approve the work.',
+          body: 'You pay when you pick someone, and TaskDrop holds it. The worker is paid only when you approve the work.',
         },
         {
           icon: 'star',
-          title: 'Pay big jobs in milestones',
-          body: 'Split a long job into parts and approve each one as it is done.',
+          title: 'Pay big tasks in milestones',
+          body: 'Split a long task into parts and approve each one as it is done.',
         },
         {
           icon: 'check',
@@ -57,7 +57,7 @@ export function SafeOnTaskDrop({ worker }: { worker: boolean }) {
         },
       ];
   const offline = worker
-    ? 'A deal made outside TaskDrop has no held payment, no milestones and no one to help if the poster does not pay. Keep the chat and the payment here.'
+    ? 'A deal made outside TaskDrop has no held payment, no milestones and no one to help if the customer does not pay. Keep the chat and the payment here.'
     : 'Paying someone outside TaskDrop means no held money, no milestones and no one to help if the work is not done. Keep the chat and the payment here.';
 
   return (

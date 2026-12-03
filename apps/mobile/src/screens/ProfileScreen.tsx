@@ -89,7 +89,7 @@ function profileProgress(
     {
       ok: !!(worker ? p.worker_bio : p.bio)?.trim(),
       label: 'Write a line about you',
-      hint: worker ? 'Customers read this before they pick you.' : 'Helpers read this before they send an offer.',
+      hint: worker ? 'Customers read this before they pick you.' : 'Workers read this before they send an offer.',
     },
     ...(worker ? [{ ok: (p.skills ?? []).length > 0, label: 'Add your skills', hint: 'So the right tasks find you.' }] : []),
   ];
@@ -146,7 +146,7 @@ export function ProfileScreen() {
   // not on the profile, where it would be in front of them every visit: it
   // lives under Account & settings → App, for whoever goes looking.
   const memberRows: MenuRow[] = worker
-    ? [{ icon: 'trending' as IconName, label: 'My earnings and jobs', go: 'analytics' as ScreenName }, ...WORKER_ROWS]
+    ? [{ icon: 'trending' as IconName, label: 'My earnings and tasks', go: 'analytics' as ScreenName }, ...WORKER_ROWS]
     : POSTER_ROWS;
   // Rows the account drawer had that no other tab carries: the bank or UPI accounts and How TaskDrop works (decision 2, task 1.19).
   const accountRows: MenuRow[] = [
@@ -221,10 +221,10 @@ export function ProfileScreen() {
   const ratingLine = guest
     ? 'Looking around'
     : hasRating
-      ? '★ ' + Number(ratingAvg ?? 0).toFixed(1) + (worker ? ' as a helper' : ' as a poster')
+      ? '★ ' + Number(ratingAvg ?? 0).toFixed(1) + (worker ? ' as a worker' : ' as a customer')
       : worker
-        ? 'New helper · no reviews yet'
-        : 'New poster · no reviews yet';
+        ? 'New worker · no reviews yet'
+        : 'New customer · no reviews yet';
   const doneLine =
     !guest && hasRating
       ? ratingCount + (ratingCount === 1 ? ' review' : ' reviews')
@@ -365,7 +365,7 @@ export function ProfileScreen() {
             })}
           </View>
           <RNText style={tx('400', 12, t.colors.muted, { marginTop: 9, lineHeight: 18 })}>
-            {worker ? 'You browse tasks and send offers.' : 'You post requests and pick a worker.'}
+            {worker ? 'You browse tasks and send offers.' : 'You post tasks and pick a worker.'}
           </RNText>
         </>
   );
@@ -551,8 +551,8 @@ export function ProfileScreen() {
           {!guest && reviews !== null && reviews.length === 0 && (
             <RNText style={tx('400', 13, t.colors.muted, { marginTop: 12, lineHeight: 19.5 })}>
               {worker
-                ? 'No reviews as a worker yet. Finish a job and the customer’s review shows up here.'
-                : 'No reviews as a poster yet. Post a request and the worker’s review shows up here.'}
+                ? 'No reviews as a worker yet. Finish a task and the customer’s review shows up here.'
+                : 'No reviews as a customer yet. Post a task and the worker’s review shows up here.'}
             </RNText>
           )}
           {(reviews ?? []).map((r, i) => (
