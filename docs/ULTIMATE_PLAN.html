@@ -6154,7 +6154,7 @@ Thanks for reading!</pre><button type="button" class="copy">Copy</button></div>
 <p>To start building say "approve AI helper".</p>
 </details>
 <details id="tF-19" data-short="Chat payment check (built)">
-<summary>[CLAUDE] <b>F.19</b> Payment-dodge and scam check in chat: code rules first, AI second opinion <small>· built on staging · Done 3 Dec 2026 · free (cost zero) · waiting for your look in a chat and in admin Reports</small></summary>
+<summary>[CLAUDE] <b>F.19</b> Payment-dodge and scam check in chat: code rules first, AI second opinion <small>· live on staging and phones · Done 3 Dec 2026 · free (cost zero) · checked live 3 Dec · waiting for your look in a chat and in admin Reports</small></summary>
 <p><strong>Built on 3 Dec 2026</strong> (you picked it from the AI ideas and said "handle it in code first, then add AI detection as an extra layer"). Migration 314.</p>
 <ul>
 <li><strong>Layer 1, rules in code (always on, free, instant).</strong> One list of phrases (English, Hindi and Telugu in English letters) catches "pay me directly", "cash only", "send to my GPay", UPI ids such as <code>name@okaxis</code>, "cancel on the app and I'll come", "save the commission", "app ke bahar", "seedha paisa bhej do", "direct ga pay cheyandi", even spaced out ("c a s h"). The same rules run in the app and on the server (<code>supabase/functions/_shared/offPlatform.ts</code>, app copy <code>apps/mobile/src/lib/offPlatform.ts</code>, a test keeps them equal).</li>
@@ -6163,15 +6163,17 @@ Thanks for reading!</pre><button type="button" class="copy">Copy</button></div>
 <li><strong>Layer 2, AI (extra protection, staff only).</strong> In the background, after the message is saved, the AI is asked (a) about every message the rules caught: it writes "AI agrees" or "AI doubts" on the report, and (b) about messages the rules missed that talk about money: it files a report only when it is fairly sure. People never see the AI's verdict. Phone numbers, emails and links are hidden before the text goes out, and no name or id is sent.</li>
 <li><strong>Cost zero.</strong> Same free key and day total as F.18. Its own caps: 200 AI chat checks a day for the app, 20 per person; the posting helper keeps its share. Admin → Settings → App switches has "Check chats for payments outside TaskDrop (AI second opinion)" and the daily number. The rules keep working when the AI is off.</li>
 </ul>
-<p><strong>Left, waiting on you:</strong></p>
+<p><strong>Merged and live 3 Dec:</strong> user PR 796 (merge 0a6c226b), admin PR 113, migration 314 applied on staging, api and Inngest deployed. <strong>Checked live on staging:</strong> a test person sent "Pay me directly on GPay, we can save the commission" on a fake task: the report was filed within a second with "AI agrees (high): User explicitly asks for GPay payment to avoid app commission". A money message the rules missed reached the AI; no second report (one a day per person and task).</p>
+<p><strong>Decided by Claude (you said "take your own decision", 3 Dec):</strong></p>
 <ol start="1">
-<li>Try it on taskdrop.in: in a chat, type "pay me directly on GPay" (you get the warning; the other side sees the note), then open admin → Reports.</li>
-<li>Privacy: chat text (with contacts hidden) now goes to Google's free tier for the AI look. Fine on staging (fake data). Before production: say "add the AI privacy line", or "use Groq for chat checks" (no training on text).</li>
-<li>Phones get it with the next app update (OTA): say "send to phones".</li>
+<li><strong>Phones: sent.</strong> Android update (OTA) on the staging channel for the TaskDrop Staging app, update group f25b09be, from 0a6c226b, runtime 0ef216b2 (the 3dec-decisions APK); the update server hands it to that build; Sentry map uploaded. Open the app, close it, open it again. Not checked on the phone.</li>
+<li><strong>Privacy: stays as it is on staging</strong> (fake data, contacts and UPI names hidden). <strong>Production has no AI key</strong>, so no chat text leaves there today. Before an AI key is ever added to production, the chat check moves to Groq (free, does not train on text) and the AI privacy line goes into the lawyer brief (S.3) with the F.18 one. Until then production runs the rules only.</li>
+<li><strong>Chat clean-up pause: accepted.</strong> While a chat-check report is open, that task's chat is kept until staff close the report, the same as a person's report.</li>
 </ol>
+<p><strong>Left, waiting on you:</strong> try it on taskdrop.in (type "pay me directly on GPay" in a chat), then open admin → Reports: two test reports from 3 Dec are there to look at.</p>
 </details>
 <details id="tF-20" data-short="Morning brief (built)">
-<summary>[CLAUDE] <b>F.20</b> Morning brief in admin: numbers and "needs a look" by rules, a short AI note on top <small>· built on staging · Done 3 Dec 2026 · free (cost zero) · waiting for your look tomorrow at 9:00</small></summary>
+<summary>[CLAUDE] <b>F.20</b> Morning brief in admin: numbers and "needs a look" by rules, a short AI note on top <small>· live on staging · Done 3 Dec 2026 · free (cost zero) · waiting for your look tomorrow at 9:00</small></summary>
 <p><strong>Built on 3 Dec 2026</strong> (you picked it from the AI ideas). Migration 314 and the Inngest job <code>morning-brief-note</code>.</p>
 <ul>
 <li><strong>Layer 1, rules (09:00 India time, every day).</strong> The old daily digest is now the <strong>Morning brief</strong>: yesterday's numbers, plus a "Needs a look" list made by rules: paid tasks not started after 2 days, tasks past their due time, open disputes, chat messages flagged by F.19, 5 or more reports waiting, failed background jobs, and a signup jump (3 times the usual, 10 or more). When nothing needs a look it says so.</li>
@@ -6936,6 +6938,7 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
 <hr>
 <h2 id="changelog">Changelog</h2>
 <ul>
+<li><strong>2026-12-03 (F.19 and F.20 merged and live · Done 3 Dec, PRs 796, admin 113, migration 314, OTA f25b09be):</strong> [x] you said "take your own decision and merge them". Both PRs merged after green checks; migration 314 is on staging; a live test on staging filed a chat report with the AI agreeing. Decided: phones get the update now (sent, staging channel); production stays rules-only until the chat check moves to Groq and the privacy line goes through the lawyer brief; the chat clean-up pause while a report is open is accepted.</li>
 <li><strong>2026-12-03 (WhatsApp production prep · S.6):</strong> [x] production webhook token stored and Meta app "TaskDrop" created. You are getting a new SIM. The release waits for green browser tests.</li>
 <li><strong>2026-12-03 (AI ideas: chat payment check F.19 and morning brief F.20 · Done 3 Dec, migration 314):</strong> [x] you asked for AI ideas, picked the payment-dodge check in chat and the morning brief, and said "handle it in code first, then add AI as an extra layer". <strong>Built:</strong> F.19: rules in the app and the server warn the sender, put a note under the message for the other person and file it in admin Reports; the AI then agrees or doubts on each one and catches money messages the rules missed (staff only, 200 a day, 20 per person). F.20: the 09:00 digest is now the Morning brief with a "Needs a look" list by rules, and an AI note (3 sentences, numbers checked) at 09:10. Free key, cost zero, admin switches for both. Waiting for your look, the privacy choice before production, and "send to phones".</li>
 <li><strong>2026-12-03 (WhatsApp number · S.6):</strong> you picked your personal number; keeping WhatsApp on it needs Tech Provider approval from Meta. Waiting for your final pick.</li>
