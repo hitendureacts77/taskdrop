@@ -12,7 +12,7 @@ The 111 findings of `FULL_APP_REVIEW_2026-11-30.md` that had no ticked box in `.
 | No change needed | 6 |
 | Cannot tell from code | 2 |
 
-**Later on 3 Dec:** A3 and A15 were built and A2 partly built; their rows and the counts above show that.
+**Later on 3 Dec:** A3 and A15 were built and A2 partly built; their rows and the counts above show that. B5, F5 and I5 were also built that day by another session (PRs 795, 793, 792); their rows and the counts here do not show that.
 
 ## A: First run and the Hire path
 
