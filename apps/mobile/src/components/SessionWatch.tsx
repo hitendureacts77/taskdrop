@@ -62,4 +62,11 @@ export function SessionWatch() {
     };
   }, [userId, setMode]);
 
+  useEffect(() => {
+    if (!notice) return;
+    flash(notice);
+    clearNotice();
+  }, [notice, flash, clearNotice]);
 
+  return null;
+}
