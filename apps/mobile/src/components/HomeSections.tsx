@@ -91,6 +91,7 @@ import { HomeNeedsNow, usePosterNeedPick, usePosterNeeds, useWorkerNeedPick, use
 import { NeedsNow } from './myTasks/NeedsNow';
 import { nowFirst } from '../lib/nowTask';
 import { NowSheet } from './NowSheet';
+import type { IdeaKind } from '../lib/onlyOnTaskDrop';
 
 /**
  * Loads one of Home's sections when Home is in view and has not loaded for this focus tick: when it
@@ -374,13 +375,15 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
     <OnlyOnTaskDrop
       onHunt={() => go('aiPost', { prompt: 'Find me ', hunt: true })}
       onBigDay={() => go('bigDay')}
-      onPrompt={postLike}
+      // Each says which Only on TaskDrop kind it is, so the server can mark the post (Unique, option 2).
+      onPrompt={(prompt, idea) => go('aiPost', { prompt, idea })}
     />
   );
 
   const ideas = (
     <IdeasToPost
-      onPick={(x) => go('aiPost', x.when ? { prompt: x.prompt, when: x.when } : { prompt: x.prompt })}
+      // A poster idea (D29) is an Only on TaskDrop kind; a template or an everyday errand is not.
+      onPick={(x) => go('aiPost', { prompt: x.prompt, ...(x.when ? { when: x.when } : null), ...(x.kind === 'idea' ? { idea: 'idea' } : null) })}
       // Explore's list opens on Ideas, which holds every template and idea.
       onSeeAll={() => go('explore', { focusSearch: Date.now() })}
     />
@@ -1360,7 +1363,7 @@ function OnlyOnTaskDrop({
 }: {
   onHunt: () => void;
   onBigDay: () => void;
-  onPrompt: (prompt: string) => void;
+  onPrompt: (prompt: string, idea: IdeaKind) => void;
 }) {
   const t = useTheme();
   const { desktop } = useLayout();
@@ -1373,9 +1376,9 @@ function OnlyOnTaskDrop({
   const items: { icon: IconName; title: string; bg: string; ink: string; isNew?: boolean; onPress: () => void }[] = [
     { icon: 'search', title: 'Find it\nfor me', bg: t.colors.accentSoft, ink: t.colors.accentDeep, isNew: true, onPress: onHunt },
     { icon: 'calendarCheck', title: 'Plan a\nbig day', bg: t.colors.btn, ink: t.colors.onBtn, onPress: onBigDay },
-    { icon: 'users', title: 'Many\nhands', bg: t.colors.hero, ink: onHero.text, onPress: () => onPrompt('I need a few people together to ') },
-    { icon: 'chat', title: 'Get\nopinions', bg: t.colors.signalFill, ink: onHero.text, onPress: () => onPrompt(opinions?.prompt ?? 'Ask people which they prefer: ') },
-    { icon: 'tag', title: 'Price\ncheck', bg: t.colors.btn, ink: t.colors.onBtn, onPress: () => onPrompt(prices?.prompt ?? 'Find 3 shops near me that sell ') },
+    { icon: 'users', title: 'Many\nhands', bg: t.colors.hero, ink: onHero.text, onPress: () => onPrompt('I need a few people together to ', 'many_hands') },
+    { icon: 'chat', title: 'Get\nopinions', bg: t.colors.signalFill, ink: onHero.text, onPress: () => onPrompt(opinions?.prompt ?? 'Ask people which they prefer: ', 'opinions') },
+    { icon: 'tag', title: 'Price\ncheck', bg: t.colors.btn, ink: t.colors.onBtn, onPress: () => onPrompt(prices?.prompt ?? 'Find 3 shops near me that sell ', 'price_check') },
   ];
   return (
     <View testID="home-only-on-taskdrop" style={[cardSurface(t, 20), { marginTop: 28, padding: 16 }]}>

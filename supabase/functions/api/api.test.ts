@@ -3171,6 +3171,29 @@ await t("listMyBids keeps a task's money fields only where the caller's own offe
   assert.deepEqual(SECRET_TASK.filter((k) => k in lost.tasks), []);
 });
 
+await t("migration 321: Unique is a kind, not a flag: idea passes through for a request, 'unique' becomes 'none'", async () => {
+  const task = { pillar: "x", title: "Which of these two sofas?", benchmarkMinor: 25000, timeLimitMinutes: 120 };
+  const f = fake(() => ({ data: [{ id: "t1" }], error: null }));
+  assert.ok((await runOp("createTask", { ...task, idea: "opinions", flag: "unique" }, ctx(f))).ok);
+  const row = inserted(f.calls.find((c) => c.table === "tasks" && steps(c, "insert").length > 0)!);
+  assert.equal(row.idea_kind, "opinions");
+  assert.equal(row.flag, "none", "an older app's Unique is no longer a flag");
+  assert.equal("only_on_taskdrop" in row, false, "the badge is the database's to work out");
+  const urgent = fake(() => ({ data: [{ id: "t1" }], error: null }));
+  assert.ok((await runOp("createTask", { ...task, idea: "price_check", flag: "urgent" }, ctx(urgent))).ok);
+  const urgentRow = inserted(urgent.calls.find((c) => c.table === "tasks" && steps(c, "insert").length > 0)!);
+  assert.equal(urgentRow.flag, "urgent", "the badge sits beside Urgent");
+  assert.equal(urgentRow.idea_kind, "price_check");
+  const plain = fake(() => ({ data: [{ id: "t1" }], error: null }));
+  assert.ok((await runOp("createTask", task, ctx(plain))).ok);
+  assert.equal("idea_kind" in inserted(plain.calls.find((c) => c.table === "tasks" && steps(c, "insert").length > 0)!), false);
+  const service = fake(() => ({ data: [{ id: "t1" }], error: null }));
+  assert.ok((await runOp("createTask", { ...task, kind: "service", idea: "opinions" }, ctx(service))).ok);
+  assert.equal("idea_kind" in inserted(service.calls.find((c) => c.table === "tasks" && steps(c, "insert").length > 0)!), false, "a listing is never one");
+  const bad = await runOp("createTask", { ...task, idea: "anything" }, ctx(fake()));
+  assert.ok(!bad.ok && bad.error.code === "BAD_ARGS");
+});
+
 // ---------------------------------------------------------------- City Hunt --
 
 await t("hunt: createTask passes the Hunt choice through, and only when it is set", async () => {

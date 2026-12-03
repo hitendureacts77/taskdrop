@@ -2304,6 +2304,8 @@ export type Database = {
           hunt_needs: string[] | null
           hunt_until: string | null
           hunt_window: string | null
+          idea_kind: string | null
+          only_on_taskdrop: boolean | null
           updated_at: string
           wallet_refunded_at: string | null
           work_done_at: string | null
@@ -2364,6 +2366,8 @@ export type Database = {
           hunt_needs?: string[] | null
           hunt_until?: string | null
           hunt_window?: string | null
+          idea_kind?: string | null
+          only_on_taskdrop?: never
           updated_at?: string
           wallet_refunded_at?: string | null
           work_done_at?: string | null
@@ -2424,6 +2428,8 @@ export type Database = {
           hunt_needs?: string[] | null
           hunt_until?: string | null
           hunt_window?: string | null
+          idea_kind?: string | null
+          only_on_taskdrop?: never
           updated_at?: string
           wallet_refunded_at?: string | null
           work_done_at?: string | null

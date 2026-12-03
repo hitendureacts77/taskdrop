@@ -15,6 +15,7 @@ import { PRICE_UNIT_CHOICES, cleanQty, countShort, isCounted, perShort, postedPr
 import { listTemplates, type PostTemplate } from '../lib/postTemplatesStore';
 import { markBigDayPosted } from '../lib/bigDayStore';
 import { bigDayParam } from '../lib/bigDays';
+import { ideaKindOf } from '../lib/onlyOnTaskDrop';
 import { GUEST_DRAFTS_OWNER, isNeedsAccount, needAccount } from '../lib/guest';
 import { useReducedMotion } from '../lib/motion';
 import { FadeIn, HitArea, Pressy, tx } from '../components/primitives';
@@ -957,6 +958,9 @@ export function AiPostScreen() {
         photosPublic: (opts.wantPhotos && opts.photosPublic) || undefined,
         huntWindow: opts.hunt?.window,
         huntNeeds: opts.hunt ? needsFor(opts.hunt.needs, remote) : undefined,
+        // The Only on TaskDrop kind it started from (Unique, option 2): a big-day line, or the Home tile or idea that
+        // opened the composer. The server marks the badge from it (a City Hunt is marked from the Hunt itself).
+        idea: bigDayParam(params.bigDay) ? 'big_day' : ideaKindOf(params.idea),
       });
       if (draftId && draftOwner) void removeDraft(draftOwner, draftId);
       // Posted from a big-day plan (screens/BigDayScreen): the plan's line remembers this task.

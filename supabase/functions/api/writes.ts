@@ -91,6 +91,14 @@ function posterOptions(ctx: Ctx, a: Args): Record<string, unknown> {
   return Object.fromEntries(Object.entries(options).filter(([, v]) => v !== null && v !== false));
 }
 
+/** The Only on TaskDrop kinds a request can start from (the same list as migration 321's check). */
+export const IDEA_KINDS = ["big_day", "many_hands", "opinions", "price_check", "idea"] as const;
+
+/** The flag keeps urgent or emergency only; 'unique' became a kind (migration 321). */
+export function uniqueIsNotAFlag(flag: string): string {
+  return flag === "unique" ? "none" : flag;
+}
+
 /** How long a Hunt runs, and what a find can be asked to show (the same lists as migration 158). */
 export const HUNT_WINDOWS = ["2h", "today", "3d"] as const;
 export const HUNT_NEEDS = ["photo", "place", "pin", "price"] as const;
@@ -477,7 +485,8 @@ export const WRITE_OPS: Record<string, Op> = {
         : priceMinor(a, "benchmarkMinor", PRICE_LIMITS.MIN_MINOR, PRICE_LIMITS.MAX_MINOR),
       time_limit_minutes: int(a, "timeLimitMinutes", 0, 10_000_000),
       // 'emergency' (migration 267) is what the red Emergency sheet posts; only a request can be one.
-      flag: oneOf(a, "flag", a.kind === "service" ? ["none", "urgent", "unique"] : ["none", "urgent", "unique", "emergency"], "none"),
+      // 'unique' is no longer a flag (migration 321, Unique option 2): an older app may still send it, and gets 'none'.
+      flag: uniqueIsNotAFlag(oneOf(a, "flag", a.kind === "service" ? ["none", "urgent", "unique"] : ["none", "urgent", "unique", "emergency"], "none")),
       media_kind: media?.kind ?? null,
       media_path: media?.path ?? null,
       media_seconds: seconds,
@@ -500,6 +509,9 @@ export const WRITE_OPS: Record<string, Op> = {
       // The options the poster switched on (migration 134). The database sets the
       // time windows itself and refuses any combination it does not accept.
       ...posterOptions(ctx, a),
+      // The Only on TaskDrop kind it started from (migration 321): a request only. The badge itself is worked out
+      // by the database (tasks.only_on_taskdrop), so the app never sets it.
+      ...(a.idea == null || a.kind === "service" ? {} : { idea_kind: oneOf(a, "idea", IDEA_KINDS) }),
     };
     // The unit is one of the four, the count is in range, and the total is exactly the rate times the count.
     const unitProblem = priceUnitProblem({ unit: row.price_unit, qty: row.price_qty, rateMinor: a.priceRateMinor, totalMinor: row.benchmark_minor });

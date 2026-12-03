@@ -60,6 +60,7 @@ export const TASK_PUBLIC = [
   "cleared_at", "funded_at", "category", "skills", "difficulty", "assignment_mode", "due_at", "milestones", "kind",
   "topup_pct", "flash_until", "live_answer", "crew_id", "crew_size", "crew_slot", "repeat_every", "repeated_from",
   "preferred_until", "want_photos", "photos_public", "hunt_until", "hunt_window", "hunt_needs", "price_unit", "price_qty",
+  "idea_kind", "only_on_taskdrop",
 ] as const;
 
 export const TASK_COLUMNS = [...TASK_PUBLIC, ...TASK_PARTIES_ONLY] as const;
