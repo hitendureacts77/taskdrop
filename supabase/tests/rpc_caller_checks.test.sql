@@ -94,7 +94,9 @@ begin
        'assert_not_money_blind', 'setting_num', 'ad_ectr', 'is_crew_member', 'user_working_task',
        'can_read_task_message', 'can_send_task_message',
        -- tasks_read (297): the caller''s own sets, worked out once per query
-       'my_bid_task_ids', 'my_assigned_task_ids', 'my_blocked_people', 'hidden_task_ids'
+       'my_bid_task_ids', 'my_assigned_task_ids', 'my_blocked_people', 'hidden_task_ids',
+       -- task-media owner delete / replace rules (306): a file in use stays
+       'task_media_in_use'
      ]);
   if cardinality(leaked) > 0 then
     raise exception 'T7: private SECURITY DEFINER functions the app roles can execute: %', leaked;
