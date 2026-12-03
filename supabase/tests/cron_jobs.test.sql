@@ -11,7 +11,7 @@
 --   5. A watched job past its max_gap is reported once as STALE by the watchdog; cron_health lists
 --      it and says `report` once, then not again within the hour.
 --   6. A once-a-day job run twice on one India date: ok, then skipped.
---   7. job-watchdog runs green through the wrapper and is scheduled every 5 minutes.
+--   7. job-watchdog runs green through the wrapper and is scheduled every 10 minutes.
 --   8. The private functions are closed to anon, authenticated and service_role; cron_health is
 --      closed to anon and authenticated and open to service_role.
 --   9. Every scheduled pg_cron job of ours calls the wrapper with a statement_timeout, and every
@@ -163,9 +163,9 @@ begin
     raise exception 'FAIL: job-watchdog did not run green: %', v_out;
   end if;
   if not exists (select 1 from cron.job
-                  where jobname = 'job-watchdog' and schedule = '*/5 * * * *'
+                  where jobname = 'job-watchdog' and schedule = '4-59/10 * * * *'
                     and command like '%select private.run_cron_job(''job-watchdog'')%') then
-    raise exception 'FAIL: job-watchdog is not scheduled every 5 minutes through the wrapper';
+    raise exception 'FAIL: job-watchdog is not scheduled every 10 minutes through the wrapper';
   end if;
 end $$;
 
@@ -226,16 +226,16 @@ begin
   for r in
     select * from (values
       -- PR 2 (migration 199)
-      ('housekeeping',             'housekeeping',     '17 * * * *'),
-      ('outbox-prune',             'outbox-prune',     '45 22 * * *'),
-      ('outbox-prune-catchup',     'outbox-prune',     '45 23 * * *'),
+      ('housekeeping',             'housekeeping',     '19 * * * *'),
+      ('outbox-prune',             'outbox-prune',     '49 22 * * *'),
+      ('outbox-prune-catchup',     'outbox-prune',     '49 23 * * *'),
       ('user-sync-repair',         'user-sync-repair', '40 21 * * *'),
       ('user-sync-repair-catchup', 'user-sync-repair', '40 22 * * *'),
       ('crm-rules',                'crm-rules',        '0 */3 * * *'),
       ('overdue-tasks',            'overdue-tasks',    '1-59/10 * * * *'),
       -- PR 3 (migration 200)
       ('task-reminders',           'task-reminders',    '2-59/15 * * * *'),
-      ('sms-pumping-watch',        'sms-pumping-watch', '8-59/15 * * * *'),
+      ('sms-pumping-watch',        'sms-pumping-watch', '8,26,38,56 * * * *'),
       ('daily-digest',             'daily-digest',      '30 3 * * *'),
       ('daily-digest-catchup',     'daily-digest',      '30 4 * * *'),
       ('public-snapshots',         'public-snapshots',  '3-59/10 * * * *'),
@@ -400,8 +400,8 @@ declare
 begin
   for r in
     select * from (values
-      ('auto-complete-due',         '*/15 * * * *', interval '45 minutes'),
-      ('settle-cleared-often',      '*/5 * * * *',  interval '15 minutes'),
+      ('auto-complete-due',         '12-59/15 * * * *', interval '45 minutes'),
+      ('settle-cleared-often',      '29 * * * *',   interval '3 hours'),
       ('settle-finished-campaigns', '7 * * * *',    interval '2 hours')
     ) as t(job, schedule, max_gap)
   loop
@@ -461,6 +461,109 @@ begin
   end if;
   if not exists (select 1 from public.admin_alerts where kind = 'job_failed' and data ->> 'job' = 'settle-cleared-often') then
     raise exception 'FAIL: a failing money sweep left no team alert';
+  end if;
+end $$;
+
+-- ---- 15. one start a minute (migration 319) -----------------------------------------------
+-- Each start opens a connection and pg_cron gives up after 10 s ("job startup timeout"), so no two jobs share a
+-- minute. The minute field is expanded here: a number, a list, or a-b/n and */n.
+do $$
+declare
+  v_clash text;
+begin
+  with jobs as (
+    select jobname, split_part(schedule, ' ', 1) as f, split_part(schedule, ' ', 2) as h
+      from cron.job where command like '%run_cron_job%'
+  ), parts as (
+    select jobname, h, unnest(string_to_array(f, ',')) as p from jobs
+  ), minutes as (
+    select jobname, h, m
+      from parts, lateral (
+        select generate_series(
+          case when split_part(p, '/', 1) = '*' then 0 else split_part(split_part(p, '/', 1), '-', 1)::int end,
+          case when p like '%/%' then 59 else split_part(p, '-', 1)::int end,
+          case when p like '%/%' then split_part(p, '/', 2)::int else 1 end) as m) g
+  )
+  -- Two jobs clash when they share a minute and their hour fields can meet: either runs every hour (or every few
+  -- hours), or both name the same hour.
+  select string_agg(a.jobname || ' and ' || b.jobname || ' at :' || a.m, ', ') into v_clash
+    from minutes a join minutes b on a.m = b.m and a.jobname < b.jobname
+   where a.h = b.h or a.h like '*%' or b.h like '*%';
+  if v_clash is not null then
+    raise exception 'FAIL: pg_cron jobs start in the same minute: %', v_clash;
+  end if;
+end $$;
+
+-- ---- 16. a stall is one report (migration 319) -------------------------------------------
+do $$
+declare
+  v_out jsonb;
+  v_job record;
+  v_n   integer := 0;
+begin
+  delete from cron.job_run_details where status = 'failed';
+  delete from public.admin_alerts where kind = 'job_failed';
+
+  -- Two jobs that never started: left alone.
+  for v_job in select jobid, command from cron.job where jobname in ('housekeeping', 'crm-rules') loop
+    insert into cron.job_run_details (jobid, runid, database, username, command, status, return_message, start_time)
+    values (v_job.jobid, 9000000 + v_job.jobid, current_database(), current_user, v_job.command, 'failed',
+            'job startup timeout', now() - interval '1 minute');
+  end loop;
+  v_out := private.run_job_watchdog();
+  if exists (select 1 from public.admin_alerts where kind = 'job_failed' and data ->> 'sqlstate' = 'CRON') then
+    raise exception 'FAIL: one or two unstarted runs were reported: %', v_out;
+  end if;
+
+  -- A third: one report for the stall, none per job. A real failure is still reported for its own job.
+  for v_job in select jobid, command from cron.job where jobname = 'overdue-tasks' loop
+    insert into cron.job_run_details (jobid, runid, database, username, command, status, return_message, start_time)
+    values (v_job.jobid, 9000000 + v_job.jobid, current_database(), current_user, v_job.command, 'failed',
+            'job startup timeout', now() - interval '1 minute');
+  end loop;
+  for v_job in select jobid, command from cron.job where jobname = 'task-reminders' loop
+    insert into cron.job_run_details (jobid, runid, database, username, command, status, return_message, start_time)
+    values (v_job.jobid, 9000000 + v_job.jobid, current_database(), current_user, v_job.command, 'failed',
+            'connection to server was lost', now() - interval '1 minute');
+  end loop;
+  v_out := private.run_job_watchdog();
+  v_out := private.run_job_watchdog();
+  select count(*) into v_n from public.admin_alerts where kind = 'job_failed' and data ->> 'sqlstate' = 'CRON';
+  if v_n <> 2
+     or not exists (select 1 from public.admin_alerts where kind = 'job_failed' and data ->> 'job' = 'pg-cron-startup'
+                     and title = 'Timed jobs could not start')
+     or not exists (select 1 from public.admin_alerts where kind = 'job_failed' and data ->> 'job' = 'task-reminders') then
+    raise exception 'FAIL: a stall was not reported once beside the real failure (% reports): %', v_n, v_out;
+  end if;
+end $$;
+
+-- ---- 17. the Inngest pace warning (migration 319) ----------------------------------------
+do $$
+begin
+  delete from public.admin_alerts where kind = 'inngest_runs';
+  delete from private.outbox where created_at > now() - interval '7 days';
+  -- Timers alone: 230 a day, well under 70% of 50,000.
+  if private.inngest_month_estimate() <> 6900 then
+    raise exception 'FAIL: the idle estimate is not 230 a day: %', private.inngest_month_estimate();
+  end if;
+  if private.warn_inngest_runs() then
+    raise exception 'FAIL: an idle month raised the runs warning';
+  end if;
+  -- 7,000 pushes in a week add 30,000 a month.
+  insert into private.outbox (kind, data) select 'notification.created', '{}'::jsonb from generate_series(1, 7000);
+  insert into private.outbox (kind, data) select 'user.updated', '{}'::jsonb from generate_series(1, 700);
+  if private.inngest_month_estimate() <> 36900 then
+    raise exception 'FAIL: pushes were not counted once each: %', private.inngest_month_estimate();
+  end if;
+  if not private.warn_inngest_runs() or private.warn_inngest_runs() then
+    raise exception 'FAIL: the runs warning was not raised exactly once';
+  end if;
+  if (select count(*) from public.admin_alerts where kind = 'inngest_runs') <> 1 then
+    raise exception 'FAIL: the runs warning left no single team alert';
+  end if;
+  if has_function_privilege('service_role', 'private.warn_inngest_runs(integer)', 'execute')
+     or has_function_privilege('authenticated', 'private.inngest_month_estimate()', 'execute') then
+    raise exception 'FAIL: the pace functions are callable from outside';
   end if;
 end $$;
 
