@@ -1,17 +1,21 @@
-import { useEffect, useMemo, useState } from 'react';
-import { View, Text as RNText, ScrollView, Pressable, TextInput } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text as RNText, FlatList, Pressable, TextInput } from 'react-native';
 import { Screen, cardSurface } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { EmptyState, LoadFailed, Shimmer, TopBar, timeAgo } from '../components/kit';
-import { FadeIn, tx } from '../components/primitives';
+import { tx } from '../components/primitives';
+import { RowEnter } from '../components/RowEnter';
 import { useTheme, ring } from '../providers/ThemeProvider';
-import { ScreenScope, useFocusTick, useNav, type NavParams } from '../providers/NavProvider';
+import { ScreenScope, useFocusTick, useNav, useScreenActive, type NavParams } from '../providers/NavProvider';
 import { useLayout } from '../lib/layout';
 import { ChatPaneContext, ChatScreen } from './ChatScreen';
-import { listThreads, type Thread } from '../data/extras';
+import { listThreads, subscribeToChatPings, type Thread } from '../data/extras';
 import { useAuth } from '../providers/AuthProvider';
 import { GuestScreen } from '../components/GuestBits';
 import { reportError } from '../lib/errors';
+
+/** Several messages close together cost one re-read. */
+const CHAT_COALESCE_MS = 600;
 
 /**
  * Messages: every task conversation this person is in, newest first. A
@@ -40,6 +44,29 @@ export function InboxScreen() {
   }, [askedId]);
   // Bumped by "Try again" to run the load once more.
   const [retry, setRetry] = useState(0);
+  // Goes up when a new chat message is pinged, so the list updates by itself (review B13).
+  const [chatPing, setChatPing] = useState(0);
+  useEffect(() => {
+    if (guest) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const off = subscribeToChatPings(() => {
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = null;
+        setChatPing((n) => n + 1);
+      }, CHAT_COALESCE_MS);
+    });
+    return () => {
+      off();
+      if (timer) clearTimeout(timer);
+    };
+  }, [guest]);
+  // Out of view the list keeps the number it last saw and reads once when it is in front again.
+  const active = useScreenActive();
+  const seenChat = useRef(chatPing);
+  if (active) seenChat.current = chatPing;
+  const chatTick = seenChat.current;
+  const rowsShown = useRef(new Set<string>());
 
   useEffect(() => {
     if (guest) return;
@@ -60,7 +87,7 @@ export function InboxScreen() {
     return () => {
       alive = false;
     };
-  }, [guest, focusTick, retry]);
+  }, [guest, focusTick, retry, chatTick]);
 
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -113,25 +140,43 @@ export function InboxScreen() {
           style={tx('400', 14, t.colors.ink, { flex: 1, paddingVertical: 11 })}
         />
       </View>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: split ? 8 : 20, paddingBottom: split ? 12 : 24 }}>
-        {shown === null ? (
-          [0, 1, 2].map((i) => <Shimmer key={i} height={64} style={{ marginTop: 12 }} />)
-        ) : shown.length === 0 && failed && (threads?.length ?? 0) === 0 ? (
-          <LoadFailed onRetry={() => setRetry((n) => n + 1)} />
-        ) : shown.length === 0 && q.trim() ? (
-          <EmptyState icon="search" title={`No matches for “${q.trim()}”`} body="Try a different word, or clear the search." />
-        ) : shown.length === 0 ? (
-          <EmptyState
-            icon="chat"
-            title="No messages yet"
-            body="A conversation opens here as soon as you hire someone, or someone hires you."
-          />
-        ) : (
-          shown.map((th, i) => (
-            <FadeIn key={th.taskId} duration={280} delay={Math.min(i, 8) * 30}>
+      {/* Only the rows near the screen are drawn (review C9). */}
+      <FlatList
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingHorizontal: split ? 8 : 20, paddingBottom: split ? 12 : 24 }}
+        data={shown ?? []}
+        keyExtractor={(th) => th.taskId}
+        extraData={open?.taskId}
+        initialNumToRender={12}
+        windowSize={11}
+        ListEmptyComponent={
+          shown === null ? (
+            <>
+              {[0, 1, 2].map((i) => <Shimmer key={i} height={64} style={{ marginTop: 12 }} />)}
+            </>
+          ) : failed && (threads?.length ?? 0) === 0 ? (
+            <LoadFailed onRetry={() => setRetry((n) => n + 1)} />
+          ) : q.trim() ? (
+            <EmptyState icon="search" title={`No matches for “${q.trim()}”`} body="Try a different word, or clear the search." />
+          ) : (
+            <EmptyState
+              icon="chat"
+              title="No messages yet"
+              body="A conversation opens here as soon as you hire someone, or someone hires you."
+            />
+          )
+        }
+        renderItem={({ item: th, index: i }) => {
+          const last =
+            th.chat?.state === 'closed'
+              ? 'Chat closed' + (th.lastBody ? ' · ' + th.lastBody : '')
+              : th.lastBody ? (th.lastFromMe ? 'You: ' : '') + th.lastBody : 'No messages yet · say hello';
+          return (
+            <RowEnter id={th.taskId} index={i} shown={rowsShown}>
               <Pressable
                 onPress={() => (split ? setOpenId(th.taskId) : go('chat', { taskId: th.taskId, title: th.title }))}
                 accessibilityRole="button"
+                accessibilityLabel={`${th.title}. ${last}. ${timeAgo(th.lastAt)}`}
                 accessibilityState={split ? { selected: open?.taskId === th.taskId } : undefined}
                 style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
                   flexDirection: 'row',
@@ -160,16 +205,14 @@ export function InboxScreen() {
                     style={tx(th.lastBody ? '400' : '600', 12, th.lastBody ? t.colors.muted : t.colors.accentDeep, { marginTop: 3 })}
                     numberOfLines={1}
                   >
-                    {th.chat?.state === 'closed'
-                      ? 'Chat closed' + (th.lastBody ? ' · ' + th.lastBody : '')
-                      : th.lastBody ? (th.lastFromMe ? 'You: ' : '') + th.lastBody : 'No messages yet · say hello'}
+                    {last}
                   </RNText>
                 </View>
               </Pressable>
-            </FadeIn>
-          ))
-        )}
-      </ScrollView>
+            </RowEnter>
+          );
+        }}
+      />
     </>
   );
 

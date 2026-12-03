@@ -10,7 +10,7 @@
 // APP_VARIANT (variant.cjs, plan task 5.0a) decides which TaskDrop this is: today's app (not set),
 // the staging app, or production. checkVariant() stops a build that mixes the two copies, and runs
 // everywhere this file is read: builds, updates, web exports and `expo start`.
-const { applyVariant, checkVariant, sentryProject } = require('./variant.cjs');
+const { applyVariant, checkVariant, resolveVariant, sentryProject } = require('./variant.cjs');
 
 const SENTRY = {
   url: 'https://sentry.io/',
@@ -79,5 +79,9 @@ module.exports = ({ config }) => {
   if (googleServicesFile && process.env.EAS_BUILD_PLATFORM !== 'ios') plugins.push('@react-native-firebase/app');
   // Android home-screen widgets (src/widgets, docs/design/home-widgets). The plugin only edits the Android project.
   plugins.push(['react-native-android-widget', HOME_WIDGETS]);
+  // Smaller release APK (review C16), for the production app. The staging and beta builds are left as they are:
+  // any change to their native settings changes the update fingerprint, so installed apps would stop getting
+  // updates until a new APK. SHRINK_RESOURCES=1 turns it on for a trial build.
+  if (resolveVariant(process.env) === 'production' || process.env.SHRINK_RESOURCES === '1') plugins.push('./plugins/withShrinkResources.js');
   return applyVariant({ ...config, android, plugins }, process.env);
 };

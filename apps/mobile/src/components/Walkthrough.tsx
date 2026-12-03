@@ -73,13 +73,6 @@ function useWalk(startSide: WalkSide) {
   const paused = !playing || hover || hold;
   const key = `${side}:${i}`;
 
-  useEffect(() => {
-    const id = progress.addListener(({ value }) => {
-      at.current = value;
-    });
-    return () => progress.removeListener(id);
-  }, [progress]);
-
   // Announce the step to screen readers (not the very first one).
   const first = useRef(true);
   useEffect(() => {
@@ -102,12 +95,18 @@ function useWalk(startSide: WalkSide) {
       toValue: 1,
       duration: Math.max(0, (1 - at.current) * WALK_AUTOPLAY_MS),
       easing: Easing.linear,
-      useNativeDriver: false,
+      // A transform on the native side: this runs for the whole step (review C11).
+      useNativeDriver: Platform.OS !== 'web',
     });
+    const from = Date.now();
     anim.start(({ finished }) => {
       if (finished && i < walkStepLast(side)) setI((n) => walkStepClamp(n, 1, side));
     });
-    return () => anim.stop();
+    return () => {
+      anim.stop();
+      // The fill is linear, so the part already played is the time played (read again when it resumes).
+      at.current = Math.min(1, at.current + (Date.now() - from) / WALK_AUTOPLAY_MS);
+    };
   }, [key, paused, progress, i, side]);
 
   const step = useCallback((d: number) => setI((n) => walkStepClamp(n, d, side)), [side]);
@@ -154,7 +153,6 @@ function SidePill({ on, label, short, onPress, compact }: { on: boolean; label: 
 /** One bar per screen; finished steps are full, the current one fills as it plays. */
 function Segments({ i, count, progress, reduced, height = 4 }: { i: number; count: number; progress: Animated.Value; reduced: boolean; height?: number }) {
   const t = useTheme();
-  const fill = progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
   return (
     <View style={{ flexDirection: 'row', gap: 6 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {Array.from({ length: count }, (_, n) => n).map((n) => (
@@ -165,7 +163,7 @@ function Segments({ i, count, progress, reduced, height = 4 }: { i: number; coun
             reduced ? (
               <View style={{ width: '100%', height: '100%', backgroundColor: t.colors.accent }} />
             ) : (
-              <Animated.View style={{ width: fill, height: '100%', backgroundColor: t.colors.accent }} />
+              <Animated.View style={{ width: '100%', height: '100%', backgroundColor: t.colors.accent, transformOrigin: 'left', transform: [{ scaleX: progress }] }} />
             )
           ) : null}
         </View>

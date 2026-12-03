@@ -120,7 +120,15 @@ export async function markChatRead(taskId: string): Promise<void> {
  */
 export function subscribeToPings(_userId: string, onPing: () => void): () => void {
   return subscribeLive((ping) => {
-    if (ping.kind === 'notification' && ping.id) onPing();
+    // Also after the channel came back from a drop: a ping may have been missed (review C18).
+    if ((ping.kind === 'notification' && ping.id) || (ping.kind === 'resync' && ping.again)) onPing();
+  });
+}
+
+/** A new chat message in any of this person's tasks (the Inbox re-reads its list, review B13). */
+export function subscribeToChatPings(onPing: () => void): () => void {
+  return subscribeLive((ping) => {
+    if (ping.kind === 'message') onPing();
   });
 }
 
@@ -128,8 +136,9 @@ export function subscribeToPings(_userId: string, onPing: () => void): () => voi
  * New notifications for this user, live. Returns an unsubscribe function. On
  * each ping the row is fetched from the server.
  */
-export function subscribeToNotifications(_userId: string, onInsert: (n: Notification) => void): () => void {
+export function subscribeToNotifications(_userId: string, onInsert: (n: Notification) => void, onMissed?: () => void): () => void {
   return subscribeLive((ping) => {
+    if (ping.kind === 'resync' && ping.again) return onMissed?.();
     if (ping.kind !== 'notification' || !ping.id) return;
     void ask<Notification | null>('getNotification', { id: ping.id }, null)
       .then((n) => {

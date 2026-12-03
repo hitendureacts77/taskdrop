@@ -3,7 +3,9 @@ import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import { apiFailureKind, setErrorReporter, type RawError } from './errors';
 import { scrubEvent, scrubText, scrubValue } from './scrub';
+import { cleanTapCrumb } from './tapCrumbs';
 import { sentryRelease } from './sentryRelease';
+import { PROFILE_RATE, replayRates } from './sentryRates';
 import { analyticsAllowed, subscribeConsent } from './consent';
 import { afterFirstPaint, getSentry, loadSentry, type SentrySdk } from './sentrySdk';
 
@@ -31,17 +33,6 @@ const DSN = process.env.EXPO_PUBLIC_SENTRY_DSN ?? '';
 
 /** Turn on in release builds that have a DSN. Development just logs. */
 const ENABLED = !__DEV__ && DSN.length > 0;
-
-/**
- * Share of sessions recorded as a replay. 5% by default; a build can set
- * EXPO_PUBLIC_SENTRY_REPLAY_RATE (0 to 1) to change it. The preview build sets 1,
- * so a replay shows up at once while testing. Anything else falls back to 5%.
- */
-function replaySessionRate(): number {
-  const raw = process.env.EXPO_PUBLIC_SENTRY_REPLAY_RATE;
-  const n = raw ? Number(raw) : NaN;
-  return Number.isFinite(n) && n >= 0 && n <= 1 ? n : 0.05;
-}
 
 /**
  * Which Sentry environment events belong to. A page served from this computer (local runs and the
@@ -115,7 +106,8 @@ function runInit(Sentry: SentrySdk): void {
       // Then everything that is left is scrubbed of keys, phone numbers and emails (lib/scrub.ts).
       beforeSend: (event) => (event.exception?.values?.some((v) => v.type === 'AbortError') ? null : scrubEvent(event)),
       beforeSendTransaction: (event) => scrubEvent(event),
-      beforeBreadcrumb: (crumb) => scrubEvent(crumb),
+      // Tap lines lose the tapped thing's screen-reader name first (lib/tapCrumbs.ts).
+      beforeBreadcrumb: (crumb) => scrubEvent(cleanTapCrumb(crumb)),
       release: running.release,
       sendDefaultPii: false,
       // About 10% of sessions are traced for performance; errors are never sampled.
@@ -125,14 +117,13 @@ function runInit(Sentry: SentrySdk): void {
       enableLogs: true,
       // Counters written with `count` below, under Sentry > Explore > Metrics.
       enableMetrics: true,
-      // Of the traced sessions, half also record where the time went (phones only).
-      profilesSampleRate: 0.5,
-      // Session replay: 5% of sessions (see replaySessionRate), and every
-      // session that hits an error. Everything on screen is masked (text,
+      // A few of the traced sessions also record where the time went (phones only).
+      profilesSampleRate: PROFILE_RATE,
+      // Session replay: a small share of sessions, and errors in a fifth of
+      // them (lib/sentryRates.ts). Everything on screen is masked (text,
       // pictures, icons), so a replay shows the layout and the taps, never a
       // name, address or amount. Phones only; the web build has no replay.
-      replaysSessionSampleRate: replaySessionRate(),
-      replaysOnErrorSampleRate: 1.0,
+      ...replayRates(process.env.EXPO_PUBLIC_SENTRY_REPLAY_RATE, process.env.EXPO_PUBLIC_SENTRY_ERROR_REPLAY_RATE, Math.random()),
       integrations:
         Platform.OS === 'web'
           ? []

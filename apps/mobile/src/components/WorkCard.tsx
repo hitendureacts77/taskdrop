@@ -1,5 +1,5 @@
 import { memo, useState, type ReactNode } from 'react';
-import { View, Text as RNText, Pressable } from 'react-native';
+import { View, Text as RNText, Platform, Pressable } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import type { TaskWithPoster } from '../data/api';
 import { Icon, type IconName } from './Icon';
@@ -152,6 +152,9 @@ export const WorkCard = memo(function WorkCard({
   const meta = [place, 'by ' + poster, rating ? '★ ' + rating : '', presence.label].filter(Boolean).join(' · ');
   const takeHome = takeHomeLine(task.benchmark_minor, commission, formatINR);
   const unit = unitLine(task);
+  // The card as a screen reader names it on a phone (review B17). Not on the web: the card holds its own buttons,
+  // so it is not one itself, and a name on a plain div is not allowed there.
+  const cardName = Platform.OS === 'web' ? undefined : [task.title, rupees(task.benchmark_minor / 100), place, left].filter(Boolean).join(', ');
 
   const accept = (radius: number) =>
     onAccept ? (
@@ -182,6 +185,7 @@ export const WorkCard = memo(function WorkCard({
     return (
       <Pressy
         containsControls
+        label={cardName}
         onPress={onOpen}
         scaleTo={1}
         style={{
@@ -256,6 +260,7 @@ export const WorkCard = memo(function WorkCard({
     <FadeIn duration={360} delay={Math.min(index, 6) * 60} translateY={8} style={{ marginTop: 12 }}>
       <Pressy
         containsControls
+        label={cardName}
         onPress={onOpen}
         scaleTo={0.985}
         style={[

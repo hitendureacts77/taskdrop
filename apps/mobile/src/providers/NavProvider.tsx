@@ -284,6 +284,11 @@ export function useFocusTick(): number {
   return useContext(FocusCtx) + useSeenSyncVersion(useContext(ActiveCtx));
 }
 
+/** Whether this screen is the one in front (a tab kept alive behind another is not). */
+export function useScreenActive(): boolean {
+  return useContext(ActiveCtx);
+}
+
 export function useNav() {
   const c = useContext(Ctx);
   if (!c) throw new Error('useNav must be used inside NavProvider');

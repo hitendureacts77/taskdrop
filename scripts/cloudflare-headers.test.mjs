@@ -125,3 +125,17 @@ test('wrangler: both Workers run the link-preview Worker first only for task and
     assert.ok(APP_ROUTES.includes('/task/*') && APP_ROUTES.includes('/profile/*'));
   }
 });
+
+test('review D16: the map worker is cached for a day, and pages name the files to preload', () => {
+  const preload = [
+    { href: '/_expo/static/js/web/entry-abc.js', as: 'script' },
+    { href: '/assets/node_modules/@expo-google-fonts/a b.ttf', as: 'font', type: 'font/ttf', crossorigin: true },
+  ];
+  const blocks = renderHeadersFile(vercel, 'staging', preload).trim().split('\n\n');
+  const of = (path) => blocks.find((b) => b.startsWith(`${path}\n`)) ?? '';
+  assert.match(of('/map/*'), /Cache-Control: public, max-age=86400, stale-while-revalidate=604800/);
+  const link = 'Link: </_expo/static/js/web/entry-abc.js>; rel=preload; as=script, </assets/node_modules/@expo-google-fonts/a%20b.ttf>; rel=preload; as=font; type=font/ttf; crossorigin';
+  for (const path of ['/', '/index.html', APP_ROUTES[0]]) assert.ok(of(path).includes(link), path);
+  assert.ok(!of('/*').includes('Link:') && !of('/_expo/static/*').includes('Link:'));
+  assert.ok(!renderHeadersFile(vercel, 'staging').includes('Link:'));
+});

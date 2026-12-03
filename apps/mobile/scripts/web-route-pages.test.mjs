@@ -1,11 +1,11 @@
 // Tests for the per-address pages of the website (plan 3.6, T13 points 5, 6 and 8).
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { existsSync } from 'node:fs';
-import { APP_ROUTES, indexingScript, NOT_FOUND_PAGE, pageHtml, ROUTE_PAGES, run, SHARE_IMAGE, withFirstFrame } from './web-route-pages.mjs';
+import { APP_ROUTES, indexingScript, NOT_FOUND_PAGE, pageHtml, preloadList, ROUTE_PAGES, run, SHARE_IMAGE, withFirstFrame, withPreloads } from './web-route-pages.mjs';
 import { namedOrigin, run as guard } from './web-env-guard.mjs';
 import { APP_ROUTE_PATTERNS, isKnownPath, KNOWN_PATHS, NOT_FOUND_TITLE, SITE_TITLE, titleForScreen } from '../src/navigation/webAddress.ts';
 
@@ -193,4 +193,27 @@ test('index.html script: "/" is canonical, an app screen is noindex', () => {
   assert.deepEqual(at('/'), [{ tag: 'link', rel: 'canonical', href: `${SITE}/` }]);
   assert.deepEqual(at('/', '?page=privacy'), []);
   for (const p of ['/wallet', '/task/abc', '/profile/abc']) assert.deepEqual(at(p), [{ tag: 'meta', name: 'robots', content: 'noindex' }], p);
+});
+
+test('review D16: the page preloads its script and the two main font weights, once', () => {
+  const dist = mkdtempSync(join(tmpdir(), 'td-preload-'));
+  try {
+    const hash = 'a'.repeat(32);
+    const fonts = join(dist, 'assets', 'fonts');
+    mkdirSync(fonts, { recursive: true });
+    for (const name of ['PlusJakartaSans_400Regular', 'PlusJakartaSans_500Medium', 'PlusJakartaSans_700Bold']) writeFileSync(join(fonts, `${name}.${hash}.ttf`), '');
+    const index = '<html><head></head><body><div id="root"></div><script src="/_expo/static/js/web/entry-abc.js" defer></script></body></html>';
+    const list = preloadList(dist, index);
+    assert.deepEqual(list.map((p) => p.href), [
+      '/_expo/static/js/web/entry-abc.js',
+      `/assets/fonts/PlusJakartaSans_400Regular.${hash}.ttf`,
+      `/assets/fonts/PlusJakartaSans_700Bold.${hash}.ttf`,
+    ]);
+    const html = withPreloads(index, list);
+    assert.equal(html.match(/rel="preload"/g).length, 3);
+    assert.match(html, /as="font" type="font\/ttf" crossorigin>/);
+    assert.equal(withPreloads(html, list), html);
+  } finally {
+    rmSync(dist, { recursive: true, force: true });
+  }
 });

@@ -79,6 +79,12 @@ export function useFocusTick(): number {
   return (scope?.focus ?? 0) + useSeenSyncVersion(scope ? scope.active : true);
 }
 
+/** Whether this screen is the one in front (a tab kept alive behind another is not). */
+export function useScreenActive(): boolean {
+  const scope = useContext(ScopeCtx);
+  return scope ? scope.active : true;
+}
+
 export function useNav() {
   const router = useRouter();
   const pathname = usePathname();

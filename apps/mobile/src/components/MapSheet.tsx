@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Animated, PanResponder, Platform, Pressable, View, type ViewInstance } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { useReducedMotion } from '../lib/motion';
@@ -8,6 +8,10 @@ const FLICK = 40;
 const FLICK_SPEED = 0.5;
 /** One wheel turn moves the sheet once; more turns inside this time are ignored. */
 const WHEEL_PAUSE_MS = 600;
+/** Room above the pulled-up sheet for its shadow. */
+const SHADOW_ROOM = 32;
+/** react-native-web has no native animation side. */
+const NATIVE = Platform.OS !== 'web';
 
 /**
  * The phone map's one bottom sheet (plans D14, D24). It rests low as a slim bar so the map
@@ -37,15 +41,24 @@ export function MapSheet({
 }) {
   const t = useTheme();
   const reduced = useReducedMotion();
-  const height = useRef(new Animated.Value(up ? high : low)).current;
+  // The sheet keeps one height (the pulled-up one) and is pushed down by this much. Moving it is a transform,
+  // run on the native side, so it stays smooth while the app is busy loading pins (review C11).
+  const rest = (isUp: boolean) => (isUp ? 0 : high - low);
+  const offset = useRef(new Animated.Value(rest(up))).current;
 
-  const settle = (to: number) => {
-    if (reduced) Animated.timing(height, { toValue: to, duration: 120, useNativeDriver: false }).start();
-    else Animated.spring(height, { toValue: to, damping: 22, stiffness: 220, mass: 0.9, useNativeDriver: false }).start();
+  const settle = (isUp: boolean) => {
+    const to = rest(isUp);
+    if (reduced) Animated.timing(offset, { toValue: to, duration: 120, useNativeDriver: NATIVE }).start();
+    else Animated.spring(offset, { toValue: to, damping: 22, stiffness: 220, mass: 0.9, useNativeDriver: NATIVE }).start();
   };
-  useEffect(() => {
-    settle(up ? high : low);
-    // `settle` only reads `reduced`, which is listed.
+  // Opening and folding slide. A change of size alone (a rotated screen) puts the sheet straight at its place,
+  // so it never jumps and springs back.
+  const wasUp = useRef(up);
+  useLayoutEffect(() => {
+    if (wasUp.current === up) offset.setValue(rest(up));
+    else settle(up);
+    wasUp.current = up;
+    // `rest` and `settle` read only these.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [up, low, high, reduced]);
 
@@ -63,18 +76,18 @@ export function MapSheet({
         onPanResponderMove: (_e, g) => {
           const s = state.current;
           const from = s.up ? s.high : s.low;
-          height.setValue(Math.min(s.high, Math.max(s.low, from - g.dy)));
+          offset.setValue(s.high - Math.min(s.high, Math.max(s.low, from - g.dy)));
         },
         onPanResponderRelease: (_e, g) => {
           const s = state.current;
           const toUp = s.up ? !(g.dy > FLICK || g.vy > FLICK_SPEED) : g.dy < -FLICK || g.vy < -FLICK_SPEED;
           if (toUp !== s.up) s.onChange(toUp);
           // Same state: spring back to where it rests.
-          else s.settle(s.up ? s.high : s.low);
+          else s.settle(s.up);
         },
         onPanResponderTerminate: () => {
           const s = state.current;
-          s.settle(s.up ? s.high : s.low);
+          s.settle(s.up);
         },
       });
     })(),
@@ -116,13 +129,28 @@ export function MapSheet({
   );
 
   return (
-    <Animated.View
+    // The window the sheet slides in: whatever is pushed below the screen is cut off here, so it never draws over
+    // a bar under the map. Taller than the sheet by the room its shadow needs; touches above the sheet pass to the map.
+    <View
+      // The prop, not the style: react-native-web ignores 'box-none' in an inline style, and the window would
+      // then swallow every tap above the sheet.
+      pointerEvents="box-none"
       style={{
         position: 'absolute',
         left: 0,
         right: 0,
         bottom: 0,
-        height: Animated.add(height, bottomInset),
+        height: high + bottomInset + SHADOW_ROOM,
+        overflow: 'hidden',
+        justifyContent: 'flex-end',
+        // Android draws by elevation: the window stands where the sheet itself did.
+        elevation: 12,
+      }}
+    >
+    <Animated.View
+      style={{
+        height: high + bottomInset,
+        transform: [{ translateY: offset }],
         borderTopLeftRadius: 28,
         borderTopRightRadius: 28,
         backgroundColor: t.colors.surface,
@@ -156,5 +184,6 @@ export function MapSheet({
         )}
       </View>
     </Animated.View>
+    </View>
   );
 }
