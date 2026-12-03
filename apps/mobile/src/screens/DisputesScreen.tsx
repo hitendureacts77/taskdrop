@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, Text as RNText, ScrollView, Pressable } from 'react-native';
 import { Screen, cardSurface } from '../components/ui';
-import { Badge, EmptyState, Shimmer, StatTile, TopBar, rupees, timeAgo } from '../components/kit';
+import { Badge, EmptyState, LoadFailed, Shimmer, StatTile, TopBar, rupees, timeAgo } from '../components/kit';
 import { tx } from '../components/primitives';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
@@ -25,8 +25,12 @@ export function DisputesScreen() {
   const [rows, setRows] = useState<Task[] | null>(null);
   const [reasons, setReasons] = useState<Map<string, { reason: string; mine: boolean }>>(new Map());
 
+  const [failed, setFailed] = useState(false);
+  const [tick, setTick] = useState(0);
+
   useEffect(() => {
     let alive = true;
+    setFailed(false);
     listMyDisputes()
       .then(async (r) => {
         if (!alive) return;
@@ -34,11 +38,12 @@ export function DisputesScreen() {
         const found = await listDisputeReasons(r.map((x) => x.id)).catch(() => new Map());
         if (alive) setReasons(found);
       })
-      .catch(() => alive && setRows([]));
+      // A failed load is not "no complaints": say so and let them try again.
+      .catch(() => alive && setFailed(true));
     return () => {
       alive = false;
     };
-  }, []);
+  }, [tick]);
 
   const asPoster = (rows ?? []).filter((x) => x.poster_id === userId).length;
 
@@ -71,7 +76,9 @@ export function DisputesScreen() {
           <StatTile icon="gavel" label="Active" value={rows ? String(rows.length) : '–'} tone="signal" />
           <StatTile icon="list" label="On my posts" value={rows ? String(asPoster) : '–'} tone="gold" />
         </View>
-        {rows === null ? (
+        {failed && rows === null ? (
+          <LoadFailed title="Couldn’t load your complaints" onRetry={() => setTick((n) => n + 1)} style={{ marginTop: 14 }} />
+        ) : rows === null ? (
           <Shimmer height={80} style={{ marginTop: 14 }} />
         ) : rows.length === 0 ? (
           <EmptyState icon="shield" title="No complaints" body="If something goes wrong on a task, report a problem from the task page. It will show up here." />
