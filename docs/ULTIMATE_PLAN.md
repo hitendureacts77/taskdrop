@@ -232,6 +232,7 @@ Launch day is about **two weeks after the last of these three clocks finishes** 
 - [ ] **2.22 (d)** Google sign-in screen branding, with `admin@taskdrop.in` as the support email (15 minutes, needs (b) first)
 - [ ] **2.23 step 3** Spaceship: transfer lock ON, two-step sign-in ON (5 minutes)
 - [ ] **Decision 53** Say yes or no to the custom domain for production
+- [ ] **2.22 (e), checked 3 Dec:** waiting for your choice on how Google's screen can say TaskDrop instead of `...supabase.co`. Google shows the name only after brand verification, and every domain in the app must be proven yours, which `supabase.co` cannot be (our reading of Google's rules, not tried). Free way: sign in from `taskdrop.in` (website first; the Android app needs a new build). Paid way: Supabase custom domain (needs a paid plan), no code
 
 **Still to do: Claude's**
 
