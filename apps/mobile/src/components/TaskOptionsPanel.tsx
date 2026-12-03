@@ -67,8 +67,8 @@ export function TaskOptionsPanel({ task, onChanged }: { task: Task; onChanged: (
         {task.crew_id && task.crew_size
           ? line(
               'users',
-              `Crew · helper ${task.crew_slot} of ${task.crew_size}`,
-              'Each helper is hired and paid on their own. One chat for the whole crew.',
+              `Crew · worker ${task.crew_slot} of ${task.crew_size}`,
+              'Each worker is hired and paid on their own. One chat for the whole crew.',
               <Pressable onPress={() => go('crew', { crewId: task.crew_id, member: true })} accessibilityRole="button" hitSlop={8}>
                 <RNText style={tx('700', 13, t.colors.accentDeep)}>See crew</RNText>
               </Pressable>,
@@ -79,7 +79,7 @@ export function TaskOptionsPanel({ task, onChanged }: { task: Task; onChanged: (
           ? line(
               'camera',
               'Before-and-after photos',
-              task.photos_public ? 'Asked for. The helper may show them on their profile' : 'Asked for, with the proof of work',
+              task.photos_public ? 'Asked for. The worker may show them on their profile' : 'Asked for, with the proof of work',
             )
           : null}
         {task.repeated_from ? line('repeat', 'Posted again by itself', 'From the same task last time') : null}
@@ -187,7 +187,7 @@ function FlashCountdown({ msLeft }: { msLeft: number }) {
         </View>
         <RNText style={tx('800', 16, t.colors.ink, { marginTop: 4 })}>Finding someone now</RNText>
         <RNText style={tx('400', 12, t.colors.text, { marginTop: 3, lineHeight: 17 })}>
-          Helpers nearby were told. The first one to accept at your price gets it.
+          Workers nearby were told. The first one to accept at your price gets it.
         </RNText>
       </View>
     </View>

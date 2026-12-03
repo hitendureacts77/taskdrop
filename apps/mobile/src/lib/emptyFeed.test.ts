@@ -4,7 +4,7 @@ import { emptyFeedNext } from './emptyFeed.ts';
 
 test('I14: a quiet area offers a wider search when one is possible', () => {
   const n = emptyFeedNext({ km: 10, widerKm: 25, located: true });
-  assert.equal(n.title, 'No open jobs near you yet');
+  assert.equal(n.title, 'No open tasks near you yet');
   assert.deepEqual(n.action, { label: 'Look within 25 km', km: 25 });
   assert.doesNotMatch(n.title + n.body, /match these filters/);
 });

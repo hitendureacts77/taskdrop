@@ -19,7 +19,7 @@ import { tx } from './primitives';
 
 const ROWS: { icon: IconName; title: string; sub: string }[] = [
   { icon: 'bell', title: 'Alerts the second someone replies', sub: 'Offers and messages, even with the app closed' },
-  { icon: 'pin', title: 'The live map of helpers near you', sub: 'Smooth on your phone' },
+  { icon: 'pin', title: 'The live map of workers near you', sub: 'Smooth on your phone' },
   { icon: 'bolt', title: 'Opens in one tap', sub: 'Stay signed in, no typing the address' },
 ];
 

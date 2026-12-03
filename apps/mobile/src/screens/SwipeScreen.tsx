@@ -227,7 +227,7 @@ export function SwipeScreen() {
               accessible
               accessibilityRole="button"
               accessibilityLabel="Swipe to start"
-              accessibilityHint="Double-tap to start the job"
+              accessibilityHint="Double-tap to start the task"
               accessibilityActions={[{ name: 'activate' }]}
               onAccessibilityAction={() => startNow()}
               style={{
@@ -288,7 +288,7 @@ export function SwipeScreen() {
               disabled={started}
               accessibilityRole="button"
               accessibilityLabel="Start the task"
-              accessibilityHint="Starts the job now, the same as sliding the handle across"
+              accessibilityHint="Starts the task now, the same as sliding the handle across"
               accessibilityState={{ disabled: started, busy: started }}
               style={({ pressed }) => ({
                 marginTop: 12,

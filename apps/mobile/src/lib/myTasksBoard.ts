@@ -275,7 +275,7 @@ export function posterNeeds(
           taskId: task.id,
           lead: `Your date${lapsedDay(task) ? ` (${lapsedDay(task)})` : ''} passed: still open`,
           rest: task.title,
-          hint: 'No fixed date now. Helpers can still offer',
+          hint: 'No fixed date now. Workers can still offer',
           tone: 'gold',
           action: 'Set a new date',
           primary: false,
@@ -355,9 +355,9 @@ export function workerHomeNeeds<R extends BoardRow>(
       accepted.push({ key: 'accepted-' + row.taskId, kind: 'accepted', taskId: row.taskId, lead: 'Offer accepted', rest: row.title, hint: 'The customer has not paid yet. Don’t start until it says Paid.', tone: 'gold', action: 'Open My work', primary: false });
     } else if (row.state === 'WORK DONE · WAITING FOR CUSTOMER') {
       if (x.statusOf(row.taskId) === 'REVISION_REQUESTED') {
-        changes.push({ key: 'changes-' + row.taskId, kind: 'finish', taskId: row.taskId, lead: 'Changes asked', rest: row.title, hint: 'Open the job to see them', tone: 'gold', action: 'Open job', primary: true });
+        changes.push({ key: 'changes-' + row.taskId, kind: 'finish', taskId: row.taskId, lead: 'Changes asked', rest: row.title, hint: 'Open the task to see them', tone: 'gold', action: 'Open task', primary: true });
       } else {
-        waiting.push({ key: 'waiting-' + row.taskId, kind: 'waiting', taskId: row.taskId, lead: `Waiting for approval: ${x.earnsOf(row)}`, rest: row.title, hint: 'Sent. This is what you get when it is approved.', tone: 'accent', action: 'Open job', primary: false });
+        waiting.push({ key: 'waiting-' + row.taskId, kind: 'waiting', taskId: row.taskId, lead: `Waiting for approval: ${x.earnsOf(row)}`, rest: row.title, hint: 'Sent. This is what you get when it is approved.', tone: 'accent', action: 'Open task', primary: false });
       }
     }
   }
@@ -420,14 +420,14 @@ export function workerNextStep(
 ): (NextStep & { timer?: boolean }) | null {
   switch (row.state) {
     case 'ACCEPTED · SWIPE TO START':
-      return { tone: 'accent', text: 'Paid. The first helper to start gets the job.' };
+      return { tone: 'accent', text: 'Paid. The first worker to start gets the task.' };
     case 'WAITING ON PAYMENT':
       return { tone: 'signal', text: 'The customer has not paid yet. Don’t start until it says Paid.' };
     case 'ACTIVE · TIMER RUNNING':
       if (task?.status === 'OVERDUE') return { tone: 'signal', text: 'Past the agreed time. Finish and send proof.' };
       return { tone: 'gold', timer: true, text: task?.due_at ? ` · due ${dueShort(task.due_at, now)}` : '' };
     case 'WORK DONE · WAITING FOR CUSTOMER':
-      if (task?.status === 'REVISION_REQUESTED') return { tone: 'gold', text: 'The customer asked for changes. Open the job to see them.' };
+      if (task?.status === 'REVISION_REQUESTED') return { tone: 'gold', text: 'The customer asked for changes. Open the task to see them.' };
       return {
         tone: 'gold',
         text: task?.auto_complete_at
@@ -447,7 +447,7 @@ export function workerButton(state: string): { label: string; kind: 'swipe' | 'p
     case 'ACTIVE · TIMER RUNNING':
       return { label: 'Finish and send proof', kind: 'primary' };
     case 'WORK DONE · WAITING FOR CUSTOMER':
-      return { label: 'Open job', kind: 'quiet' };
+      return { label: 'Open task', kind: 'quiet' };
     case 'PENDING':
       return { label: 'Edit offer', kind: 'quiet' };
     default:
@@ -616,7 +616,7 @@ export function workerPill(state: string, taskStatus?: string | null): { label: 
 export function datePassedNote(task: Pick<BoardTask, 'due_at' | 'due_lapsed_at'>, offers: number): string {
   const day = lapsedDay(task);
   const base = `Your date${day ? ` (${day})` : ''} passed, so it is open with no fixed date.`;
-  return offers > 0 ? `${base} Each offer says when the helper can finish.` : `${base} Helpers can still offer.`;
+  return offers > 0 ? `${base} Each offer says when the worker can finish.` : `${base} Workers can still offer.`;
 }
 
 /** "You rated ★5": a finished task I already reviewed (one review per task, migration 284). */
@@ -640,7 +640,7 @@ export function posterActions(
   const tab = posterTabOf(task.status);
   if (tab === 3) return [{ key: 'again', label: 'Post again', kind: 'outline' }];
   if (tab === 2) {
-    const follow: PosterAct = x.canNotify ? { key: 'notify', label: 'Notify helper', kind: 'outline' } : { key: 'again', label: 'Post again', kind: 'outline' };
+    const follow: PosterAct = x.canNotify ? { key: 'notify', label: 'Notify worker', kind: 'outline' } : { key: 'again', label: 'Post again', kind: 'outline' };
     if (x.myRating == null) return [{ key: 'review', label: 'Leave a review', kind: 'primary' }, follow];
     return [{ ...follow, kind: 'primary' }, { key: 'rated', label: ratedLabel(x.myRating), kind: 'quiet' }];
   }
@@ -679,7 +679,7 @@ export function hiredPersonLine(x: {
   const stars = w && w.worker_rating_count > 0 ? `★ ${Number(w.worker_rating_avg).toFixed(1)} (${w.worker_rating_count})` : w ? 'No ratings yet' : null;
   if (w) return { name: w.display_name, sub: x.done ? stars : [stars, x.presence].filter(Boolean).join(' · ') || null, known: true };
   if (w === null) return { name: x.hired === false ? 'Worker not found' : 'Worker account deleted', sub: null, known: true };
-  return { name: x.done ? 'Your helper' : 'Hired', sub: null, known: false };
+  return { name: x.done ? 'Your worker' : 'Hired', sub: null, known: false };
 }
 
 /** Who a closed post's row names: closing after hiring is not "before anyone was hired". */

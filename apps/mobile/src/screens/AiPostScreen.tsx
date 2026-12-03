@@ -466,7 +466,7 @@ export function AiPostScreen() {
         // Same page session (phone sign-in): posted when the sign-in signal arrives. After a
         // reload or Google's round trip the signal is gone, so it waits on Review for the tap.
         if (fromMemory) resumeArmed.current = true;
-        else flash('Signed in. Your request is ready to post.');
+        else flash('Signed in. Your task is ready to post.');
       } else {
         applySnapshot(s, s.phase);
         if (!sameEntry) flash('Picked up where you left off');
@@ -1231,7 +1231,7 @@ export function AiPostScreen() {
                 </View>
               </View>
               <RNText style={tx('400', 13, t.colors.text, { marginTop: 10, lineHeight: 19 })}>
-                Post it as a Live answer. The first helper nearby who accepts goes there and sends a live photo with a short
+                Post it as a Live answer. The first worker nearby who accepts goes there and sends a live photo with a short
                 reply. You approve it before they are paid.
               </RNText>
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
@@ -1350,7 +1350,7 @@ export function AiPostScreen() {
           'A few details',
           brief
             ? 'Changing an answer rewrites your post with it.'
-            : 'Tap what fits — it helps workers price the job. Skip any you’re not sure about.',
+            : 'Tap what fits — it helps workers price the task. Skip any you’re not sure about.',
         )}
         <View style={{ gap: 12, marginTop: 20 }}>
           {shownQuestions.map((q, i) => {
@@ -1631,7 +1631,7 @@ export function AiPostScreen() {
           accessibilityRole="button"
         >
           <Icon name="list" size={15} color={t.colors.accentDeep} />
-          <RNText style={tx('700', 13, t.colors.accentDeep)}>{split ? 'Remove steps' : 'Split the job into steps'}</RNText>
+          <RNText style={tx('700', 13, t.colors.accentDeep)}>{split ? 'Remove steps' : 'Split the task into steps'}</RNText>
         </Pressable>
         {split ? (
           <View style={{ marginTop: 10 }}>
@@ -1665,8 +1665,8 @@ export function AiPostScreen() {
   if (phase === 'providers') {
     body = (
       <>
-        {heading('Where, and how to hire', 'Most jobs are near home. Change it if this one isn’t.')}
-        {label('WHERE IS THE JOB?')}
+        {heading('Where, and how to hire', 'Most tasks are near home. Change it if this one isn’t.')}
+        {label('WHERE IS THE TASK?')}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           {choice('place', !remote, () => setRemote(false), 'pin', 'At a place', 'Someone comes to you, or goes there')}
           {choice('remote', remote, () => setRemote(true), 'compass', 'Remote / online', 'Can be done from anywhere')}
@@ -1694,7 +1694,7 @@ export function AiPostScreen() {
                 <RNText style={tx('700', 10.5, t.colors.accentDeep, { letterSpacing: 1.1, marginBottom: 2 })}>HOME</RNText>
               ) : null}
               <RNText style={tx('500', 14, place ? t.colors.ink : t.colors.muted)} numberOfLines={2}>
-                {place?.label ?? 'Set where the job is'}
+                {place?.label ?? 'Set where the task is'}
               </RNText>
             </View>
             <RNText style={tx('700', 13, t.colors.accentDeep)}>{place ? 'Change' : 'Set'}</RNText>
@@ -1916,7 +1916,7 @@ export function AiPostScreen() {
         ) : null}
         {crewSize > 1 ? (
           <RNText style={tx('600', 12, t.colors.accentDeep, { marginTop: 8, marginLeft: 4 })}>
-            {crewSize} helpers, {rupees(crewShareMinor(price * 100, crewSize) / 100)} each. Each one is hired and held for separately.
+            {crewSize} workers, {rupees(crewShareMinor(price * 100, crewSize) / 100)} each. Each one is hired and held for separately.
           </RNText>
         ) : null}
 
@@ -1992,7 +1992,7 @@ export function AiPostScreen() {
                           : `Continue with ${optionsSummary(opts).length} option${optionsSummary(opts).length === 1 ? '' : 's'}`,
                       onPress: () => advance('options'),
                     }
-                  : { label: 'Post my request', onPress: () => void post(), busy: posting, disabled: noPlace };
+                  : { label: 'Post my task', onPress: () => void post(), busy: posting, disabled: noPlace };
 
   // A shortcut past the rest, once the price is fine and the place is set. Not when going back to change a step:
   // the button then says "Save and review" itself.
@@ -2009,7 +2009,7 @@ export function AiPostScreen() {
 
   // Desktop: the title, the step count and Close go to the page header; nothing is drawn there on a phone.
   const desktopHeader = useDesktopHeaderPortal({
-    title: composing ? 'New task' : 'Post a request',
+    title: composing ? 'New task' : 'Post a task',
     subtitle: composing ? undefined : `Step ${stepNo} of ${steps.length}`,
     right: <IconButton icon="close" label="Close" onPress={leave} />,
   });
@@ -2173,7 +2173,7 @@ export function AiPostScreen() {
       <View style={{ paddingTop: 8, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: t.colors.line }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 }}>
           <IconButton icon="close" label="Close" onPress={leave} />
-          <RNText style={tx('800', 17, t.colors.ink, { flex: 1, letterSpacing: -0.3 })}>{composing ? 'New task' : 'Post a request'}</RNText>
+          <RNText style={tx('800', 17, t.colors.ink, { flex: 1, letterSpacing: -0.3 })}>{composing ? 'New task' : 'Post a task'}</RNText>
           {composing ? (
             nextButton
           ) : (
@@ -2282,7 +2282,7 @@ export function AiPostScreen() {
 
       <SafetyCardSheet
         visible={safetyOpen}
-        doneLabel="Got it, post my request"
+        doneLabel="Got it, post my task"
         onClose={() => setSafetyOpen(false)}
         onDone={() => {
           setSafetyOpen(false);

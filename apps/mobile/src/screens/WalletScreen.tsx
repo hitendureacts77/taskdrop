@@ -58,15 +58,15 @@ function maskDigits(text: string): string {
 function releaseLine(status: string | undefined): string {
   switch (status) {
     case 'LOCKED':
-      return 'Waiting for the helper to start';
+      return 'Waiting for the worker to start';
     case 'WORK_DONE':
       return 'Check the work, then release';
     case 'REVISION_REQUESTED':
-      return 'Waiting for the helper to fix it';
+      return 'Waiting for the worker to fix it';
     case 'DISPUTED':
       return 'Held until the problem is sorted';
     default:
-      return 'Goes to the helper when you approve';
+      return 'Goes to the worker when you approve';
   }
 }
 
@@ -634,7 +634,7 @@ function WalletBody({ insights = false }: { insights?: boolean } = {}) {
             <RNText style={tx('400', 13, t.colors.muted, { marginTop: 14, lineHeight: 20 })}>
               {mine.length === 0
                 ? worker
-                  ? 'Finish a job and your earnings show up here.'
+                  ? 'Finish a task and your earnings show up here.'
                   : 'Hire someone and what you pay shows up here.'
                 : 'Nothing of this kind in this period.'}
             </RNText>

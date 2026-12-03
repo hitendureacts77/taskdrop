@@ -134,7 +134,7 @@ export function SideNav({ rail = false }: { rail?: boolean }) {
       collapsable={false}
       onPress={() => go(worker ? 'listing' : 'aiPost')}
       accessibilityRole="button"
-      accessibilityLabel={worker ? 'Offer a service' : 'Post a request'}
+      accessibilityLabel={worker ? 'Offer a service' : 'Post a task'}
       style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => ({
         flexDirection: 'row',
         alignItems: 'center',
@@ -160,7 +160,7 @@ export function SideNav({ rail = false }: { rail?: boolean }) {
       })}
     >
       <Icon name="plus" size={18} color={t.colors.onBtn} strokeWidth={2.4} />
-      {rail ? null : <RNText style={tx('700', 14, t.colors.onBtn)}>{worker ? 'Offer a service' : 'Post a request'}</RNText>}
+      {rail ? null : <RNText style={tx('700', 14, t.colors.onBtn)}>{worker ? 'Offer a service' : 'Post a task'}</RNText>}
     </Pressable>
   );
 

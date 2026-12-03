@@ -54,7 +54,7 @@ export function HoldLine({ taskId }: { taskId: string }) {
         >
           <RNText style={tx('700', 14, t.colors.accentDeep)}>You're hired.</RNText>
           <RNText style={tx('400', 13, t.colors.accentDeep, { marginTop: 4, lineHeight: 19 })}>
-            Add your UPI or bank so the poster can pay and you can start.
+            Add your UPI or bank so the customer can pay and you can start.
           </RNText>
           <Pressy
             onPress={() => setGetPaid(true)}

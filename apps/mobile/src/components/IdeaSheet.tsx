@@ -100,7 +100,7 @@ export function IdeaSheet({
         value={title}
         onChangeText={setTitle}
         maxLength={120}
-        placeholder="e.g. Let me save a favourite helper"
+        placeholder="e.g. Let me save a favourite worker"
       />
       {similar.length ? (
         <View style={{ marginTop: 10 }}>

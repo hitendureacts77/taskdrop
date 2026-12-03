@@ -76,7 +76,7 @@ export type AccountReason = 'post' | 'publish' | 'offer' | 'hire' | 'chat' | 'mo
 
 /** The pop-up's headline and line for each reason (design D15, "The last tap"). */
 export const ACCOUNT_COPY: Record<AccountReason, { title: string; body: string }> = {
-  post: { title: 'Your request is ready. One step left.', body: 'Make your account to post it. Takes a minute: your number, date of birth and a code.' },
+  post: { title: 'Your task is ready. One step left.', body: 'Make your account to post it. Takes a minute: your number, date of birth and a code.' },
   publish: { title: 'Your service is ready. One step left.', body: 'Make your account to publish it. Takes a minute: your number, date of birth and a code.' },
   offer: { title: 'Your offer is ready. One step left.', body: 'Make your account to send it. Takes a minute: your number, date of birth and a code.' },
   hire: { title: 'Make your account to hire.', body: 'Your money is held safely until you approve the work.' },

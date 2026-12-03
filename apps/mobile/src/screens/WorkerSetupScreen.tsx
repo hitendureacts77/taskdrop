@@ -190,7 +190,7 @@ function Setup() {
                   <Icon name="pin" size={17} color={t.colors.accentDeep} />
                 )}
                 <RNText style={tx('400', 14, place ? t.colors.ink : t.colors.muted, { flex: 1 })} numberOfLines={2}>
-                  {place?.label ?? 'Your area, for jobs near you'}
+                  {place?.label ?? 'Your area, for tasks near you'}
                 </RNText>
                 <RNText style={tx('700', 13, t.colors.accentDeep)}>{place ? 'Change' : 'Set'}</RNText>
               </Pressable>

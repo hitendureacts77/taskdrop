@@ -425,11 +425,11 @@ function TaskDetailBody() {
   // Whether the worker's profile could not be read at all once the task was: a removed worker, so the page says so.
   const workerGone = isService && person !== null && prof === null && (live !== null || gone);
 
-  const recordLabel = isService ? 'Jobs done' : 'Requests posted';
+  const recordLabel = isService ? 'Tasks done' : 'Tasks posted';
   const requests = person?.requestsPosted ?? null;
   const posterRecord =
     other && requests !== null
-      ? requests + (requests === 1 ? ' request posted' : ' requests posted') + (other.ratingCount > 0 ? ' · ★ ' + other.rating.toFixed(1) : ' · no reviews yet')
+      ? requests + (requests === 1 ? ' task posted' : ' tasks posted') + (other.ratingCount > 0 ? ' · ★ ' + other.rating.toFixed(1) : ' · no reviews yet')
       : null;
   const serviceRows = serviceFactRows({
     priceMinor: detail.amountMinor,
@@ -447,7 +447,7 @@ function TaskDetailBody() {
     lastSeenLabel: other ? presenceOf(other.lastSeen).label : null,
   });
   // The jobs line is the worker's record in the header sheet and the desktop card.
-  const recordValue = isService ? (serviceRows.find((r) => r.label === 'Jobs done')?.value ?? null) : posterRecord;
+  const recordValue = isService ? (serviceRows.find((r) => r.label === 'Tasks done')?.value ?? null) : posterRecord;
 
   // Never claim "nearby" when neither side has shared a location: the row is then left out, not "Not shared".
   const distanceValue: string | null =
@@ -899,11 +899,11 @@ function TaskDetailBody() {
           /* Hire mode on someone's request: it is their ask, not a service. Offers are sent from Earn mode. */
           <Card style={offerGap}>
             <RNText style={tx('700', 11, t.colors.muted, { marginBottom: 10, letterSpacing: 1.2 })}>
-              {otherId && otherId === userId ? 'YOUR REQUEST' : 'SEND AN OFFER'}
+              {otherId && otherId === userId ? 'YOUR TASK' : 'SEND AN OFFER'}
             </RNText>
             <RNText style={tx('600', 15, t.colors.ink, { lineHeight: 22 })}>
               {otherId && otherId === userId
-                ? 'This is your own request.'
+                ? 'This is your own task.'
                 : `${displayName} is asking for help with this. Switch to Earn to send an offer.`}
             </RNText>
           </Card>

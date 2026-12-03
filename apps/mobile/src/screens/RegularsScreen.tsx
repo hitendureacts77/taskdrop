@@ -45,7 +45,7 @@ export function RegularsScreen() {
         danger
         busy={busy}
         title={`Remove ${removing?.profile.display_name ?? ''} from regulars?`}
-        message="They leave this list and won't get your one-tap task alerts. If you hire them again for a finished job, they come back."
+        message="They leave this list and won't get your one-tap task alerts. If you hire them again for a finished task, they come back."
         confirmLabel="Remove"
         onCancel={() => !busy && setRemoving(null)}
         onConfirm={() => void confirmRemove()}
@@ -220,7 +220,7 @@ export function RegularsScreen() {
           <EmptyState
             icon="heart"
             title="No regulars yet"
-            body="Everyone you hire for a finished job shows up here, so you can tell them about your next task."
+            body="Everyone you hire for a finished task shows up here, so you can tell them about your next task."
             actionLabel="Post a task"
             onAction={() => go('aiPost')}
           />

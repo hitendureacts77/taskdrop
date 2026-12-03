@@ -370,7 +370,7 @@ export function PublishedTable({
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 12, borderTopWidth: 1, borderTopColor: t.colors.line }}>
         <Icon name="lock" size={13} color={t.colors.muted} />
         <RNText style={tx('500', 12, t.colors.muted, { flex: 1 })}>
-          Chat opens after you hire. Before that, helpers send offers and you can answer questions on the task.
+          Chat opens after you hire. Before that, workers send offers and you can answer questions on the task.
         </RNText>
       </View>
     </View>
@@ -505,7 +505,7 @@ export function OnTheGoCard() {
     <RailCard title="On the go" link="Open My Work" onLink={() => go('myTasks')}>
       {rows === null ? null : rows.length === 0 ? (
         <RNText style={tx('500', 12.5, t.colors.muted, { paddingHorizontal: 16, paddingVertical: 12 })}>
-          Nothing on the go yet. Jobs you apply for show here.
+          Nothing on the go yet. Tasks you apply for show here.
         </RNText>
       ) : (
         rows.map((row, i) => (
@@ -540,7 +540,7 @@ export function EarnHowCard() {
         </RNText>
       </View>
       <RNText style={tx('500', 12.5, t.colors.muted, { lineHeight: 18 })}>
-        Step by step, from finding a job to getting paid.
+        Step by step, from finding a task to getting paid.
       </RNText>
       <Pressable onPress={() => go('intro', { replay: true, side: 'earn' })} accessibilityRole="button" hitSlop={6}>
         <RNText style={tx('700', 13, t.colors.accentDeep)}>See the steps ›</RNText>

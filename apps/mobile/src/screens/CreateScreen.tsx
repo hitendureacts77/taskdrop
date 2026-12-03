@@ -38,7 +38,7 @@ export function CreateScreen() {
     title: worker ? 'What do you offer?' : 'What do you need?',
     subtitle: worker
       ? 'Pick a category. Customers find your service through it.'
-      : 'Pick a category. It decides who sees your request first.',
+      : 'Pick a category. It decides who sees your task first.',
     onBack: back,
   });
 
@@ -123,7 +123,7 @@ export function CreateScreen() {
         <RNText style={tx('400', 14, t.colors.muted, { marginTop: 8, lineHeight: 21 })}>
           {worker
             ? 'Pick a category. Customers find your service through it.'
-            : 'Pick a category. It decides who sees your request first.'}
+            : 'Pick a category. It decides who sees your task first.'}
         </RNText>
 
         <View style={{ marginTop: 24 }}>

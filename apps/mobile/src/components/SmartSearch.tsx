@@ -263,7 +263,7 @@ export function SearchEmpty({
     const w = fallbacks.wider;
     rows.push({ key: 'wider', label: `Search within ${w.km || WIDER_KM} km`, right: countLabel(w.count, role), onPress: () => onWider(w.km || WIDER_KM) });
   }
-  if (role === 'earn' && onRemote) rows.push({ key: 'remote', label: 'Show remote jobs too', right: '→', onPress: onRemote });
+  if (role === 'earn' && onRemote) rows.push({ key: 'remote', label: 'Show remote tasks too', right: '→', onPress: onRemote });
   if (fallbacks?.related) {
     const r = fallbacks.related;
     rows.push({ key: 'related', label: closeMatchesLabel(r.labels), right: countLabel(r.count, role), onPress: () => onRelated(r.q) });

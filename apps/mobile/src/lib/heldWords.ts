@@ -36,5 +36,5 @@ export function takeHomeLine(priceMinor: number, commission: number, money: (min
 
 /** The poster's release question: it names what is held, not who gets all of it. */
 export function releaseMessage(heldText: string): string {
-  return `${heldText} is held for this job. Releasing it pays the worker (less TaskDrop's commission) and it cannot be taken back. Only do this if the work is done to your satisfaction. If something is wrong, ask for changes or report a problem instead.`;
+  return `${heldText} is held for this task. Releasing it pays the worker (less TaskDrop's commission) and it cannot be taken back. Only do this if the work is done to your satisfaction. If something is wrong, ask for changes or report a problem instead.`;
 }

@@ -40,15 +40,15 @@ export const WALK_STEPS: Record<WalkSide, readonly WalkStep[]> = {
     { shot: 'h4', title: 'Your money is held safely', purpose: 'Your money stays safe until the work is done.', body: 'You pay when you choose. It stays held until you approve the work.' },
     { shot: 'h5', title: 'Approve, and they are paid', purpose: 'Pay only for work you are happy with.', body: 'Check the work, then tap Approve. Not right? Ask for changes or report a problem.' },
     // The map is the last screen on both sides (owner, 28 Nov): second, it broke the story of posting a request.
-    { shot: 'h2', title: 'See who is near you', purpose: 'See helpers and services around you at a glance.', body: 'Helpers around you show on the map. You can also get help online, from anywhere.' },
+    { shot: 'h2', title: 'See who is near you', purpose: 'See workers and services around you at a glance.', body: 'Workers around you show on the map. You can also get help online, from anywhere.' },
   ],
   earn: [
-    { shot: 'e1', title: 'Find work near you or online', purpose: 'Browse open jobs near you, or work online.', body: 'Every open job nearby and remote, with the price shown.' },
+    { shot: 'e1', title: 'Find work near you or online', purpose: 'Browse open tasks near you, or work online.', body: 'Every open task nearby and remote, with the price shown.' },
     { shot: 'e2', title: 'Send your price', purpose: 'You decide what your work is worth.', body: 'Accept the posted price or send your own. Ask a question first if you need to.' },
     { shot: 'e3', title: 'The money is held before you start', purpose: 'Start work knowing the money is already there.', body: 'The customer paid when they chose you. You see exactly what you earn.' },
     { shot: 'e4', title: 'Finish and send proof', purpose: 'Show the customer the work is done.', body: 'Say what you did, add photos, then tap Mark work done.' },
     { shot: 'e5', title: 'Get paid to your bank or UPI', purpose: 'Your earnings reach you safely.', body: 'Add your bank or UPI once. Your share is paid out when the customer approves.' },
-    { shot: 'e6', title: 'See work on the map', purpose: 'Spot the tasks around you at a glance.', body: 'Open jobs near you show on the map with their price. Tap one to see the task.' },
+    { shot: 'e6', title: 'See work on the map', purpose: 'Spot the tasks around you at a glance.', body: 'Open tasks near you show on the map with their price. Tap one to see the task.' },
   ],
 };
 
@@ -62,9 +62,9 @@ export const WALK_COPY = {
   introHire: 'Ask for anything. Someone gets it done for you.',
   introEarn: 'Do tasks near you or online, and get paid.',
   doneTitle: 'You’re set',
-  doneHire: 'Post your first request. See this again any time in Profile.',
-  doneEarn: 'Find your first job. See this again any time in Profile.',
-  goHire: 'Post a request',
+  doneHire: 'Post your first task. See this again any time in Profile.',
+  doneEarn: 'Find your first task. See this again any time in Profile.',
+  goHire: 'Post a task',
   goEarn: 'Find work',
   videoAgain: 'Watch the video again',
   menuLabel: 'How TaskDrop works',

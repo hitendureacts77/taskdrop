@@ -29,12 +29,12 @@ export function badgesFor(s: Streaks): Badge[] {
   return [
     badge('early', 'Early bird', s.earlyStarts, 1, 'Started before 8 am', 'early start'),
     badge('five', 'Five stars', s.fiveStars, 5, 'Five 5-star reviews', '5-star review', 'gold'),
-    badge('ten', 'First 10', s.jobsDone, 10, '10 jobs done', 'job'),
-    badge('ontime', `On time x${STREAK_GOAL}`, s.onTimeStreak, STREAK_GOAL, `${STREAK_GOAL} on time in a row`, 'on-time job'),
-    badge('crew', 'Crew member', s.crewJobs, 1, 'Worked in a crew', 'crew job'),
+    badge('ten', 'First 10', s.jobsDone, 10, '10 tasks done', 'task'),
+    badge('ontime', `On time x${STREAK_GOAL}`, s.onTimeStreak, STREAK_GOAL, `${STREAK_GOAL} on time in a row`, 'on-time task'),
+    badge('crew', 'Crew member', s.crewJobs, 1, 'Worked in a crew', 'crew task'),
     badge('live', 'Eyes on the ground', s.liveAnswers, 5, '5 live answers', 'live answer'),
-    badge('photos', 'Proof pro', s.photoJobs, 5, '5 jobs with photos', 'photo job'),
-    badge('fifty', '50 jobs', s.jobsDone, 50, '50 jobs done', 'job', 'gold'),
+    badge('photos', 'Proof pro', s.photoJobs, 5, '5 tasks with photos', 'photo task'),
+    badge('fifty', '50 tasks', s.jobsDone, 50, '50 tasks done', 'task', 'gold'),
   ];
 }
 

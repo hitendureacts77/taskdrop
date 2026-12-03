@@ -200,7 +200,7 @@ export function ConfirmScreen() {
   const note = (
     <Card style={{ backgroundColor: t.colors.accentSoft, borderColor: t.colors.accentBorder, marginBottom: desktop ? 0 : t.spacing.xl }}>
       <Text variant="body" style={{ color: t.colors.accentDeep }}>
-        Releasing pays the worker and closes this order. If something is not right, send it back
+        Releasing pays the worker and closes this task. If something is not right, send it back
         for changes before you release.
       </Text>
     </Card>

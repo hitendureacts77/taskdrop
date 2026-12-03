@@ -179,7 +179,7 @@ const TAB_ONLY_TITLES: Record<string, string> = {
   myQuotes: 'My offers',
   confirm: 'Confirm the work',
   escrow: 'Lock the price',
-  invites: 'Invite helpers',
+  invites: 'Invite workers',
   swipe: 'Start the work',
   active: 'Task in progress',
   review: 'Ratings and review',

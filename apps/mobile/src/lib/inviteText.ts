@@ -16,7 +16,7 @@ export function togglePick(picked: readonly string[], bidId: string, max = MAX_I
 /** The button under the offers: how many helpers will be invited. */
 export function inviteButtonLabel(count: number): string {
   if (count <= 0) return 'Tick the offers to invite';
-  return count === 1 ? 'Invite 1 helper' : `Invite ${count} helpers`;
+  return count === 1 ? 'Invite 1 worker' : `Invite ${count} workers`;
 }
 
 /** An invite the poster can still take back. */
@@ -53,7 +53,7 @@ export function roundHeadline(status: InviteRoundStatus, winner?: string | null)
       return 'Invites sent. The first to accept gets the task.';
     case 'capture_asked':
     case 'captured':
-      return `${winner || 'A helper'} accepted`;
+      return `${winner || 'A worker'} accepted`;
     case 'cancelled':
     case 'lapsed':
       return 'Nothing was taken.';
@@ -66,7 +66,7 @@ export function roundHeadline(status: InviteRoundStatus, winner?: string | null)
 export function roundNote(status: InviteRoundStatus): string {
   switch (status) {
     case 'awaiting_payment':
-      return 'The money is only held, not taken, until someone accepts. If a cheaper helper accepts, you get the difference back.';
+      return 'The money is only held, not taken, until someone accepts. If a cheaper worker accepts, you get the difference back.';
     case 'authorized':
       return 'Your money is only held. It is taken when someone accepts, and released back if nobody does.';
     case 'capture_asked':

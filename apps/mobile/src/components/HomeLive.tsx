@@ -278,7 +278,7 @@ export function LiveSheet({
         {pulse && (pulse.doneToday > 0 || pulse.activeNow > 0) ? (
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {stat(pulse.doneToday, 'done near you today')}
-            {stat(pulse.activeNow, helpersWithin ? `active now, of ${peopleCountText(helpersWithin.n)} ${helpersWithin.n === 1 ? 'helper' : 'helpers'} within ${helpersWithin.km} km` : pulse.activeNow === 1 ? 'helper active now' : 'helpers active now', true)}
+            {stat(pulse.activeNow, helpersWithin ? `active now, of ${peopleCountText(helpersWithin.n)} ${helpersWithin.n === 1 ? 'worker' : 'workers'} within ${helpersWithin.km} km` : pulse.activeNow === 1 ? 'worker active now' : 'workers active now', true)}
           </View>
         ) : null}
 
@@ -347,7 +347,7 @@ export function LiveSheet({
 
         {rows.length === 0 && trending.length === 0 ? (
           <RNText style={tx('500', 13, t.colors.muted, { marginTop: 8, lineHeight: 19 })}>
-            Nothing new around here yet. Post what you need and helpers nearby and online see it.
+            Nothing new around here yet. Post what you need and workers nearby and online see it.
           </RNText>
         ) : null}
         <View style={{ height: 12 }} />

@@ -97,6 +97,18 @@ test('the one AI rewrite stays used through the round trip, and an older snapsho
   assert.equal(validateSnapshot({ ...snap(), aiUsed: 'yes' }), null);
 });
 
+test('answers saved before the rewording still match their questions', () => {
+  const old = snap({
+    questions: [{ question: 'How big is the job?', label: 'Job size', options: ['Medium, a few hours'] }],
+    answers: [{ question: 'How big is the job?', answer: 'Medium, a few hours' }],
+    writtenFrom: JSON.stringify(['paint', [{ question: 'Who buys the paint?', answer: 'Painter buys it (add to the quote)' }]]),
+  });
+  const read = validateSnapshot(JSON.stringify(old));
+  assert.equal(read?.questions[0].question, 'How big is the task?');
+  assert.equal(read?.answers[0].question, 'How big is the task?');
+  assert.match(read?.writtenFrom ?? '', /\(add to the price\)/);
+});
+
 test('a wrong version or a bad shape is refused', () => {
   assert.equal(validateSnapshot({ ...snap(), v: 2 }), null);
   assert.equal(validateSnapshot(null), null);

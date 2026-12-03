@@ -72,13 +72,13 @@ export function reachWords({
   money?: (n: number) => string;
 }) {
   const bestLabel = `Top pay within ${radius} km`;
-  const nearestLabel = 'Nearest job';
+  const nearestLabel = 'Nearest task';
   let pitch = '';
   if (best && nearest) {
     pitch =
       best.id === nearest.id
-        ? `A ${money(best.rupees)} job is ${far(best.km)} away, the best within ${radius} km.`
-        : `The nearest job is ${far(nearest.km)} away. The best offer within ${radius} km is ${money(best.rupees)}.`;
+        ? `A ${money(best.rupees)} task is ${far(best.km)} away, the best within ${radius} km.`
+        : `The nearest task is ${far(nearest.km)} away. The best offer within ${radius} km is ${money(best.rupees)}.`;
   }
   return { bestLabel, nearestLabel, pitch };
 }

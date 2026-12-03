@@ -215,7 +215,7 @@ export function AnalyticsScreen() {
         <BackButton onBack={back} />
 
         <RNText style={tx('800', 24, t.colors.ink, { letterSpacing: -0.72, marginTop: 14 })}>
-          {worker ? 'My earnings and jobs' : 'My spending and requests'}
+          {worker ? 'My earnings and tasks' : 'My spending and tasks'}
         </RNText>
 
         {/* The person's own numbers, first, because they are the ones they
@@ -252,8 +252,8 @@ export function AnalyticsScreen() {
                 ? [
                     { label: 'Offers sent', value: String(mine.quotesPlaced) },
                     { label: 'Offers won', value: String(mine.quotesWon) },
-                    { label: 'Jobs in hand', value: String(mine.jobsLive) },
-                    { label: 'Jobs finished', value: String(mine.jobsDone) },
+                    { label: 'Tasks in hand', value: String(mine.jobsLive) },
+                    { label: 'Tasks finished', value: String(mine.jobsDone) },
                     // Under pay per task only someone who really withdrew from the old wallet still sees it.
                     ...(oldWallet || mine.withdrawnMinor > 0 ? [{ label: 'Withdrawn', value: formatINR(mine.withdrawnMinor) }] : []),
                     {
@@ -262,7 +262,7 @@ export function AnalyticsScreen() {
                     },
                   ]
                 : [
-                    { label: 'Requests posted', value: String(mine.posted) },
+                    { label: 'Tasks posted', value: String(mine.posted) },
                     { label: 'Still open', value: String(mine.open) },
                     { label: 'Being worked on', value: String(mine.live) },
                     { label: 'Finished', value: String(mine.completed) },
@@ -426,7 +426,7 @@ export function AnalyticsScreen() {
                 </RNText>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
                   <Stat
-                    label="REQUESTS POSTED"
+                    label="TASKS POSTED"
                     value={String(stats.tasksPosted)}
                     sub={`${stats.tasksOpen} still open`}
                     t={t}

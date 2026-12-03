@@ -340,7 +340,7 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
       </BottomSheet>
       <SafetyCardSheet
         visible={safetyOpen}
-        doneLabel="Got it, post my request"
+        doneLabel="Got it, post my task"
         onClose={() => setSafetyOpen(false)}
         onDone={() => {
           setSafetyOpen(false);

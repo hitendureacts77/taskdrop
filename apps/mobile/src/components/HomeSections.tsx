@@ -277,8 +277,8 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
     left: desktop ? areaBar(true) : undefined,
     center: desktop ? (
       <HeaderSearch
-        placeholder="Search helpers and services"
-        label="Search helpers and services"
+        placeholder="Search workers and services"
+        label="Search workers and services"
         onSubmit={(q) => (q ? go('home', { q }) : go('search'))}
       />
     ) : undefined,
@@ -945,13 +945,13 @@ function EarnTop() {
 
   const areaName = place ? pickedPlaceName(place.label) : null;
   // The same words as the Find work card ("114 jobs within 10 km"), from the same read and filters.
-  const pillText = place && near !== null ? (near.length === 0 ? 'No jobs near you yet' : jobsSummary(near.filter((r) => matchesJob(r, jobFilters)).length, 0, radius, 'local', { near: capped(near.length, FIND_WORK_LIMIT) })) : null;
+  const pillText = place && near !== null ? (near.length === 0 ? 'No tasks near you yet' : jobsSummary(near.filter((r) => matchesJob(r, jobFilters)).length, 0, radius, 'local', { near: capped(near.length, FIND_WORK_LIMIT) })) : null;
 
   const areaBar = (inHeader: boolean) => (
     <AreaBar
       label={place?.label ?? null}
       pending={!placeKnown}
-      sub={(a, n) => (a && a !== n ? `${a} · jobs near you` : a ? 'Showing jobs near you' : 'To show jobs near you')}
+      sub={(a, n) => (a && a !== n ? `${a} · tasks near you` : a ? 'Showing tasks near you' : 'To show tasks near you')}
       onPress={() => setPickPlace(true)}
       flush={inHeader}
       inHeader={inHeader}
@@ -965,8 +965,8 @@ function EarnTop() {
     left: desktop ? areaBar(true) : undefined,
     center: desktop ? (
       <HeaderSearch
-        placeholder="Search jobs: data entry, logo, tutoring…"
-        label="Search jobs"
+        placeholder="Search tasks: data entry, logo, tutoring…"
+        label="Search tasks"
         onSubmit={(q) => go('explore', q ? { q } : { focusSearch: Date.now() })}
       />
     ) : undefined,
@@ -977,7 +977,7 @@ function EarnTop() {
   const levelCard = (
     <HeroCard radius={desktop ? 16 : 24} padding={18} watermark={false} ringSize={200}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <RNText style={tx('700', 12, onHero.text, { flex: 1 })}>Find your next job</RNText>
+        <RNText style={tx('700', 12, onHero.text, { flex: 1 })}>Find your next task</RNText>
         {/* D22 H2: "How TaskDrop works" is the ? in the card's corner, as on the Hire side. */}
         <HowButton onPress={() => go('intro', { replay: true, side: 'earn' })} size={28} />
       </View>
@@ -999,7 +999,7 @@ function EarnTop() {
           </View>
           <RNText style={tx('500', 12, onHero.text, { marginTop: 8 })}>
             {level.next
-              ? `${level.jobsToGo} job${level.jobsToGo === 1 ? '' : 's'}${level.ratingShort ? ` + ★ ${level.next.rating}` : ''} to ${level.next.name}`
+              ? `${level.jobsToGo} task${level.jobsToGo === 1 ? '' : 's'}${level.ratingShort ? ` + ★ ${level.next.rating}` : ''} to ${level.next.name}`
               : 'Highest level'}
           </RNText>
         </View>
@@ -1014,7 +1014,7 @@ function EarnTop() {
         <Pressable
           onPress={() => go('explore', { focusSearch: Date.now() })}
           accessibilityRole="search"
-          accessibilityLabel="Search jobs"
+          accessibilityLabel="Search tasks"
           style={({ pressed }) => ({
             flexDirection: 'row',
             alignItems: 'center',
@@ -1032,7 +1032,7 @@ function EarnTop() {
         >
           <Icon name="search" size={17} color={t.colors.muted} />
           <RNText style={tx('400', 14, t.colors.muted, { flex: 1, paddingVertical: 8 })} numberOfLines={1}>
-            Search jobs: data entry, logo, tutoring…
+            Search tasks: data entry, logo, tutoring…
           </RNText>
           <View style={{ width: 38, height: 38, borderRadius: 999, backgroundColor: t.colors.btn, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="search" size={17} color={t.colors.onBtn} strokeWidth={2} />
@@ -1066,7 +1066,7 @@ function EarnTop() {
       <View style={{ flex: 1 }}>
         <RNText style={tx('700', 14, t.colors.accentDeep)}>Set your area</RNText>
         <RNText style={tx('400', 12, t.colors.accentDeep, { marginTop: 2 })}>
-          We’ll show jobs close to where you are
+          We’ll show tasks close to where you are
         </RNText>
       </View>
       <Icon name="chevronRight" size={16} color={t.colors.accentDeep} />
@@ -1093,7 +1093,7 @@ function EarnTop() {
   // today. Each chip shows its own list, so no job is lost; the radius sits inside Near you.
   const jobsForYou = (
     <View testID="home-jobs-for-you">
-      <SectionTitle title="Jobs for you" icon="star" action="Edit skills" onAction={() => go('profileEdit', { tab: 'skills' })} style={{ marginTop: 32 }} />
+      <SectionTitle title="Tasks for you" icon="star" action="Edit skills" onAction={() => go('profileEdit', { tab: 'skills' })} style={{ marginTop: 32 }} />
       <ChipRow>
         {JOB_CHIPS.map((c) => (
           <Chip
@@ -1109,7 +1109,7 @@ function EarnTop() {
       <ChipFade chip={chip}>
         {chip === 'you' ? (
           <>
-            {line(guest ? 'Open jobs on TaskDrop right now' : skills && skills.length ? skills.slice(0, 3).join(' · ') : 'Add skills to your profile for sharper matches')}
+            {line(guest ? 'Open tasks on TaskDrop right now' : skills && skills.length ? skills.slice(0, 3).join(' · ') : 'Add skills to your profile for sharper matches')}
             {jobList('you', recs, plain('Nothing open right now. Check back soon.'))}
           </>
         ) : chip === 'near' ? (
@@ -1125,7 +1125,7 @@ function EarnTop() {
                 'near',
                 near,
                 <>
-                  <RNText style={tx('700', 14, t.colors.ink)}>No jobs within {radius} km yet</RNText>
+                  <RNText style={tx('700', 14, t.colors.ink)}>No tasks within {radius} km yet</RNText>
                   <RNText style={tx('400', 12, t.colors.muted, { marginTop: 4 })}>
                     {radius < 50 ? 'Widen the radius, or try Remote.' : 'Try Remote, or another area.'}
                   </RNText>
@@ -1138,7 +1138,7 @@ function EarnTop() {
         ) : chip === 'remote' ? (
           <>
             {line('Work you can do from your phone or laptop')}
-            {jobList('remote', remote, plain('No remote jobs open right now.'))}
+            {jobList('remote', remote, plain('No remote tasks open right now.'))}
           </>
         ) : (
           <>
@@ -1169,7 +1169,7 @@ function EarnTop() {
         accessibilityRole="button"
       >
         <HitArea x={8} y={12} />
-        <RNText style={tx('700', 13, t.colors.accentDeep)}>See every open job ›</RNText>
+        <RNText style={tx('700', 13, t.colors.accentDeep)}>See every open task ›</RNText>
       </Pressable>
 
       {/* Owner, 28 Nov: "Help improve TaskDrop" at the bottom of the page, as on Hire Home. */}
@@ -1215,7 +1215,7 @@ function EarnTop() {
         <DesktopColumns
           main={
             <>
-              <NeedsNow items={workerNeeds.items} onPick={pickNeed} desktop side="earn" title="Your jobs" />
+              <NeedsNow items={workerNeeds.items} onPick={pickNeed} desktop side="earn" title="Your tasks" />
               {sections}
             </>
           }
@@ -1311,7 +1311,7 @@ function nextStep(task: Task, offers: number): PublishedStep {
         : { line: 'Waiting for offers', button: 'Open', tone: 'muted' };
     case 'LOCKED':
       return task.funded_at
-        ? { line: 'Helper about to start', button: 'Open', tone: 'muted' }
+        ? { line: 'Worker about to start', button: 'Open', tone: 'muted' }
         : { line: 'Pay to start', button: 'Pay', tone: 'accent' };
     case 'TASK_STARTED':
       return { line: 'Work underway', button: 'Track', tone: 'muted' };

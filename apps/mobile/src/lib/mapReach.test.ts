@@ -37,7 +37,7 @@ test('reach words say the radius and under 1 km', () => {
   assert.match(w.pitch, /under 1 km/);
   assert.match(w.pitch, /within 5 km is ₹1,200/);
   const same = reachWords({ radius: 10, best: { id: 'a', rupees: 1200, km: 0.4 }, nearest: { id: 'a', rupees: 1200, km: 0.4 } });
-  assert.match(same.pitch, /₹1,200 job is under 1 km away, the best within 10 km/);
+  assert.match(same.pitch, /₹1,200 task is under 1 km away, the best within 10 km/);
   assert.equal(reachWords({ radius: 5, best: null, nearest: null }).pitch, '');
 });
 

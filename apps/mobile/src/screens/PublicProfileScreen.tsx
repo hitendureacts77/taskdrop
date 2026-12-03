@@ -257,7 +257,7 @@ function PublicProfileBody() {
         <View style={{ flexDirection: 'row', marginHorizontal: mx, marginTop: 12, ...cardSurface(t, 18), paddingVertical: 14 }}>
           {(asWorker
             ? [
-                ['Jobs done', String(stats?.jobsDone ?? '–')],
+                ['Tasks done', String(stats?.jobsDone ?? '–')],
                 ['Rating', rating.count > 0 ? `★ ${rating.avg.toFixed(1)}` : 'New'],
                 ['Reviews', String(rating.count)],
               ]

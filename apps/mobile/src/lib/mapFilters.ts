@@ -196,7 +196,7 @@ export function dropOptions(f: MapFilters): { key: string; label: string; next: 
   if (f.offers) out.push({ key: 'offers', label: 'Drop Open to offers', next: { ...f, offers: false } });
   if (f.dueSoon) out.push({ key: 'due', label: 'Any due date', next: { ...f, dueSoon: false } });
   if (hasPrice(f)) out.push({ key: 'price', label: 'Any price', next: { ...f, minPay: 0, maxPay: 0 } });
-  if (f.work !== 'all') out.push({ key: 'work', label: f.work === 'local' ? 'Add remote jobs' : 'Add nearby jobs', next: { ...f, work: 'all' } });
+  if (f.work !== 'all') out.push({ key: 'work', label: f.work === 'local' ? 'Add remote tasks' : 'Add nearby tasks', next: { ...f, work: 'all' } });
   const wider = KM_STEPS.find((k) => k > f.km);
   if (wider && f.work !== 'remote') out.push({ key: 'km', label: `Widen to ${wider} km`, next: { ...f, km: wider } });
   return out;
@@ -227,7 +227,7 @@ export function jobsSummary(
   capped: { near?: boolean; home?: boolean } = {},
 ): string {
   const num = (c: number, more?: boolean) => `${c}${more ? '+' : ''}`;
-  const n = (c: number, more?: boolean) => `${num(c, more)} ${c === 1 && !more ? 'job' : 'jobs'}`;
+  const n = (c: number, more?: boolean) => `${num(c, more)} ${c === 1 && !more ? 'task' : 'tasks'}`;
   if (work === 'remote') return `${n(homeCount, capped.home)} you can do remotely`;
   if (work === 'local') return `${n(nearCount, capped.near)} within ${km} km`;
   return homeCount > 0

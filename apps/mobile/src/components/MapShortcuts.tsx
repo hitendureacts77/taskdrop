@@ -30,8 +30,8 @@ export function MapShortcuts({ worker }: { worker: boolean }) {
         {
           key: 'jobs',
           icon: 'pin',
-          label: 'Jobs near you',
-          hint: 'Open the map on jobs near you',
+          label: 'Tasks near you',
+          hint: 'Open the map on tasks near you',
           open: () => {
             // The remote filter shows no pins around you, so a chip that says "near you" clears it first.
             if (filters.work === 'remote') setJobFilters({ ...filters, work: 'all' });
@@ -51,7 +51,7 @@ export function MapShortcuts({ worker }: { worker: boolean }) {
         { key: 'full', icon: 'map', label: 'Full map', hint: 'Open the full map', open: () => go('explore') },
       ]
     : [
-        { key: 'helpers', icon: 'users', label: 'Helpers near you', hint: 'Open the map on helpers near you', open: () => openMap('people') },
+        { key: 'helpers', icon: 'users', label: 'Workers near you', hint: 'Open the map on workers near you', open: () => openMap('people') },
         { key: 'full', icon: 'map', label: 'Full map', hint: 'Open the full map', open: () => go('explore') },
       ];
 

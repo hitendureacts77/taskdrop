@@ -185,7 +185,7 @@ export function BidSheet({
       if (pitch.trim().length < 10) return flash('Tell the customer a little about why you');
       keepFields.current = true;
       return needAccount('offer', () =>
-        alive.current ? submitRef.current() : flash('Your account is ready. Open the job again to send your offer.'),
+        alive.current ? submitRef.current() : flash('Your account is ready. Open the task again to send your offer.'),
       );
     }
     if (!userId) return flash('Sign in to send an offer');
@@ -269,7 +269,7 @@ export function BidSheet({
         subtitle={task.title}
         footer={
           <PrimaryButton
-            label={existing ? 'Save changes' : auto ? 'Take this job' : countering ? 'Send a counteroffer' : 'Send offer'}
+            label={existing ? 'Save changes' : auto ? 'Take this task' : countering ? 'Send a counteroffer' : 'Send offer'}
             onPress={() => void submit()}
             busy={busy}
             disabled={!ready}
@@ -313,7 +313,7 @@ export function BidSheet({
               placeholder={`E.g. ${budget}`}
               left={<RNText style={tx('700', 15, t.colors.muted)}>₹</RNText>}
               error={priceError}
-              hint="Offer what the job is worth to you. A price different from the budget is sent as a counteroffer."
+              hint="Offer what the task is worth to you. A price different from the budget is sent as a counteroffer."
               editable={!blocked}
             />
             {takeHome && !blocked ? (
@@ -329,7 +329,7 @@ export function BidSheet({
               onChangeText={onPitch}
               multiline
               maxLength={800}
-              placeholder="Your experience with jobs like this, and how you’ll do it"
+              placeholder="Your experience with tasks like this, and how you’ll do it"
               editable={!blocked}
             />
             {masked ? (
@@ -373,7 +373,7 @@ export function BidSheet({
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 14, backgroundColor: t.colors.accentSoft, borderRadius: 10, padding: 12 }}>
                 <Icon name="bolt" size={16} color={t.colors.accentDeep} />
                 <RNText style={tx('500', 12, t.colors.accentDeep, { flex: 1, lineHeight: 17 })}>
-                  This task is auto-hire: a price at or under {rupees(budget)} can get you the job straight away.
+                  This task is auto-hire: a price at or under {rupees(budget)} can get you the task straight away.
                 </RNText>
               </View>
             ) : null}

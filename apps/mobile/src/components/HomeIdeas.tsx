@@ -194,7 +194,7 @@ const EARN_IDEAS: (PosterIdea & { search: string })[] = [
 ];
 
 /** D32: the last card opens Edit skills. No price, so none is shown. */
-const ADD_SKILL: PosterIdea = { icon: 'star', title: 'Add a skill', problem: 'Tell us what you can do and see jobs that match.', price: '', prompt: '' };
+const ADD_SKILL: PosterIdea = { icon: 'star', title: 'Add a skill', problem: 'Tell us what you can do and see tasks that match.', price: '', prompt: '' };
 
 /**
  * "Ways to earn" (Earn Home, task 1.19 F): a rail of the kinds of work people post, each leading to Find work searched
@@ -205,7 +205,7 @@ export function WaysToEarn({ onSearch, onAddSkill }: { onSearch: (q: string) => 
   const { desktop, tablet } = useLayout();
   const cards = [
     ...EARN_IDEAS.map((x) => (
-      <IdeaCard key={x.title} idea={x} onPress={() => onSearch(x.search)} priceLabel="People often pay" cta="Find jobs like this" />
+      <IdeaCard key={x.title} idea={x} onPress={() => onSearch(x.search)} priceLabel="People often pay" cta="Find tasks like this" />
     )),
     <IdeaCard key="add-skill" testID="home-add-skill" idea={ADD_SKILL} onPress={onAddSkill} hidePrice cta="Add to my skills" dashed />,
   ];

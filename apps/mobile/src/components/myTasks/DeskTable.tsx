@@ -390,7 +390,7 @@ export function WorkerDeskRow({
         </View>
       </View>
     ) : (
-      <RNText style={tx('400', 12.5, t.colors.muted)}>Shown when the job starts</RNText>
+      <RNText style={tx('400', 12.5, t.colors.muted)}>Shown when the task starts</RNText>
     )
   ) : pending ? (
     <RNText style={tx('400', 12.5, t.colors.muted)}>Waiting for the customer</RNText>
@@ -412,7 +412,7 @@ export function WorkerDeskRow({
   const action = button ? (
     <ActionButton row kind={button.kind === 'quiet' || !first ? 'outline' : 'primary'} label={button.label} onPress={onOpen} a11y={`${button.label}: ${row.title}`} />
   ) : (
-    <ActionButton row kind="outline" label="Open job" onPress={onOpen} a11y={`Open job: ${row.title}`} />
+    <ActionButton row kind="outline" label="Open task" onPress={onOpen} a11y={`Open task: ${row.title}`} />
   );
 
   return (

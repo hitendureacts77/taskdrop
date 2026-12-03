@@ -50,9 +50,9 @@ export function LearnedSkills({ desk, refreshKey }: { desk: boolean; refreshKey?
 
   return (
     <View style={desk ? { ...cardSurface(t, 18), padding: 20 } : { marginTop: 28 }}>
-      <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 1.2 })}>FROM YOUR JOBS</RNText>
+      <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 1.2 })}>FROM YOUR TASKS</RNText>
       <RNText style={tx('400', 12, t.colors.muted, { marginTop: 6, lineHeight: 17 })}>
-        Learned from the jobs you finished, so matching work finds you. Your own skills stay as you set them.
+        Learned from the tasks you finished, so matching work finds you. Your own skills stay as you set them.
       </RNText>
       {shown.length > 0 && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>

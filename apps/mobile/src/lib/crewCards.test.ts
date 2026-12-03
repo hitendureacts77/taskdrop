@@ -84,7 +84,7 @@ test('crew: two helpers needing the poster become one "Needs you now" row', () =
   const crewOf = (id: string) => (id.startsWith('c') ? 'crew-1' : null);
   const out = mergeCrewNeeds([need('c1', 'review', 'Review the work'), need('a', 'choose', '2 offers'), need('c2', 'pay', 'Pay ₹500')], crewOf);
   assert.deepEqual(out.map((n) => n.key), ['crew-crew-1', 'choose-a']);
-  assert.equal(out[0]!.lead, '2 crew helpers need you');
+  assert.equal(out[0]!.lead, '2 crew workers need you');
   assert.equal(out[0]!.hint, 'Crew · 1 to review · 1 to pay');
   assert.equal(out[0]!.crewId, 'crew-1');
   assert.equal(out[1]!.crewId, undefined);

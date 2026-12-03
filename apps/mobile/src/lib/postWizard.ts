@@ -152,6 +152,13 @@ function readOpts(v: unknown): PosterOptions | null {
   };
 }
 
+/** Questions and options reworded in review I17, so a post half-made before that keeps its answers. */
+const REWORDED: [string, string][] = [
+  ['How big is the job?', 'How big is the task?'],
+  ['(add to the quote)', '(add to the price)'],
+];
+const reword = (text: string) => REWORDED.reduce((t, [was, now]) => t.split(was).join(now), text);
+
 /** A stored snapshot back as a typed one, or null when it is not one this version wrote. */
 export function validateSnapshot(raw: unknown): WizardSnapshot | null {
   let v = raw;
@@ -205,6 +212,9 @@ export function validateSnapshot(raw: unknown): WizardSnapshot | null {
   if (!ok) return null;
   return {
     ...(v as unknown as WizardSnapshot),
+    questions: (v.questions as QuickQuestion[]).map((q) => ({ ...q, question: reword(q.question), options: q.options.map(reword) })),
+    answers: (v.answers as Answer[]).map((a) => ({ ...a, question: reword(a.question), answer: reword(a.answer) })),
+    writtenFrom: v.writtenFrom === null ? null : reword(v.writtenFrom as string),
     placeSource: (v.placeSource as WizardSnapshot['placeSource']) ?? null,
     priceUnit: (v.priceUnit as PriceUnit | undefined) ?? 'task',
     priceQty: v.priceUnit === undefined || v.priceUnit === 'task' ? null : ((v.priceQty as number | null | undefined) ?? null),
@@ -263,7 +273,7 @@ export function placeMissing(remote: boolean, place: { lat: number | null; lng: 
 }
 
 /** The plain words shown while a place is still missing. */
-export const PLACE_MISSING_LINE = 'Set where the job is, or switch to Remote / online.';
+export const PLACE_MISSING_LINE = 'Set where the task is, or switch to Remote / online.';
 
 /** The longest request the composer takes. A voice transcript or an idea chip can push past it (B92). */
 export const PROMPT_MAX = 1500;

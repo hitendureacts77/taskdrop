@@ -20,10 +20,10 @@ test('a service\'s rate reads "From ₹450", and none reads nothing', () => {
 });
 
 test('jobs done carries the worker\'s own record, never a request count', () => {
-  assert.equal(jobsDoneText(12, 4.8, 9), '12 jobs · ★ 4.8 (9)');
-  assert.equal(jobsDoneText(1, 0, 0), '1 job · no reviews yet');
-  assert.equal(jobsDoneText(3, 4.5, 0), '3 jobs · no reviews yet');
-  assert.equal(jobsDoneText(0, 0, 0), 'No jobs yet');
+  assert.equal(jobsDoneText(12, 4.8, 9), '12 tasks · ★ 4.8 (9)');
+  assert.equal(jobsDoneText(1, 0, 0), '1 task · no reviews yet');
+  assert.equal(jobsDoneText(3, 4.5, 0), '3 tasks · no reviews yet');
+  assert.equal(jobsDoneText(0, 0, 0), 'No tasks yet');
   assert.equal(jobsDoneText(null, 4.8, 9), null);
 });
 
@@ -52,8 +52,8 @@ const base = {
 
 test('a service page lists jobs, delivery, area, distance and last seen, in that order', () => {
   const rows = serviceFactRows(base);
-  assert.deepEqual(rows.map((r) => r.label), ['Jobs done', 'Delivers in', 'Area', 'Distance', 'Last seen']);
-  assert.equal(rows[0]!.value, '4 jobs · ★ 4.8 (3)');
+  assert.deepEqual(rows.map((r) => r.label), ['Tasks done', 'Delivers in', 'Area', 'Distance', 'Last seen']);
+  assert.equal(rows[0]!.value, '4 tasks · ★ 4.8 (3)');
   assert.equal(rows[1]!.value, '~2 days');
   assert.equal(rows[2]!.value, 'Madhapur, Hyderabad');
   assert.equal(rows[4]!.value, 'Active now');
@@ -68,7 +68,7 @@ test('the place is never in the jobs row, and there is no "Complete by" or "Not 
 
 test('a remote service says so and has no distance', () => {
   const rows = serviceFactRows({ ...base, remote: true, area: null, distance: '1.5 km' });
-  assert.deepEqual(rows.map((r) => r.label), ['Jobs done', 'Delivers in', 'Where', 'Last seen']);
+  assert.deepEqual(rows.map((r) => r.label), ['Tasks done', 'Delivers in', 'Where', 'Last seen']);
   assert.equal(rows[2]!.value, 'Remote / online');
 });
 

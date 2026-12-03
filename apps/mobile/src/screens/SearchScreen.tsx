@@ -319,8 +319,8 @@ function EarnSearch() {
           jobs
           place={{ label, mine: !picked, onChange: () => setPicking(true), onUseMine: () => setPicked(null) }}
           count={count}
-          words={{ one: 'job', many: 'jobs' }}
-          pending={failed ? 'Show jobs' : rows === null ? 'Searching…' : null}
+          words={{ one: 'task', many: 'tasks' }}
+          pending={failed ? 'Show tasks' : rows === null ? 'Searching…' : null}
           onDraft={(f) => {
             draft.current = f;
             setKm(f.km);

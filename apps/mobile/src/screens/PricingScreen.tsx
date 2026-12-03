@@ -43,12 +43,12 @@ export function PricingScreen() {
         {
           icon: 'wallet',
           title: `${pct(fees.commission)} when you earn`,
-          body: 'Taken from the job’s price when the customer releases payment. Making offers is always free.',
+          body: 'Taken from the task’s price when the customer releases payment. Making offers is always free.',
           highlight: worker,
         },
         {
           icon: 'lock',
-          title: 'Safe payment on every job',
+          title: 'Safe payment on every task',
           body: oldWallet
             ? 'The customer’s money is held safely until they approve the work, then released to the worker.'
             : 'Razorpay holds the customer’s money until they approve the work, then the worker’s share is released.',
@@ -68,7 +68,7 @@ export function PricingScreen() {
           icon: 'close',
           title: `${pct(fees.cancelFine ?? 0.05)} if you cancel after work starts`,
           body: `Paid to the worker for the time they already put in; ${
-            oldWallet ? 'the rest of the job’s price comes back to you' : 'the rest of what was paid goes back to the card or UPI it came from'
+            oldWallet ? 'the rest of the task’s price comes back to you' : 'the rest of what was paid goes back to the card or UPI it came from'
           }. Cancelling before work starts costs nothing.`,
         },
       ]

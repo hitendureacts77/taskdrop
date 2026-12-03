@@ -104,14 +104,14 @@ export function MyQuotesScreen() {
           Work for you
         </Text>
         <Text color="muted" variant="body" style={{ marginTop: 8, lineHeight: 21, marginBottom: 4 }}>
-          Open requests that match your skills or the jobs you've finished, and you haven't sent an offer for yet.
+          Open tasks that match your skills or the tasks you've finished, and you haven't sent an offer for yet.
         </Text>
 
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 16 }} showsVerticalScrollIndicator={false}>
           {!loading && rows.length === 0 && (
             <Text color="muted" variant="body" style={{ marginTop: 24, lineHeight: 21 }}>
               Nothing open matches your skills right now. Add more skills in your
-              profile, or browse all jobs.
+              profile, or browse all tasks.
             </Text>
           )}
 
@@ -208,7 +208,7 @@ export function MyQuotesScreen() {
             The customer picks an offer; the customer pays before you start.
           </Text>
           <Button
-            label={current ? `Quote on this · ${formatINR(current.benchmark_minor)}` : 'Nothing to make an offer on'}
+            label={current ? `Offer on this · ${formatINR(current.benchmark_minor)}` : 'Nothing to make an offer on'}
             onPress={openIt}
             style={{ minWidth: 260, paddingHorizontal: 24 }}
           />
@@ -216,7 +216,7 @@ export function MyQuotesScreen() {
       ) : (
         <View style={{ paddingTop: 14, paddingBottom: 24 }}>
           <Button
-            label={current ? `Quote on this · ${formatINR(current.benchmark_minor)}` : 'Nothing to make an offer on'}
+            label={current ? `Offer on this · ${formatINR(current.benchmark_minor)}` : 'Nothing to make an offer on'}
             onPress={openIt}
           />
           <Text color="muted" variant="caption" style={{ textAlign: 'center', marginTop: 10, lineHeight: 18 }}>

@@ -188,8 +188,8 @@ export function InvitesScreen() {
   const mode = payButtonMode({ busy, waiting, stale });
   const header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-      <BackButton onBack={back} title="Invite helpers" />
-      {systemHeader ? null : <RNText style={tx('700', 17, t.colors.ink)}>Invite helpers</RNText>}
+      <BackButton onBack={back} title="Invite workers" />
+      {systemHeader ? null : <RNText style={tx('700', 17, t.colors.ink)}>Invite workers</RNText>}
     </View>
   );
 
@@ -200,13 +200,13 @@ export function InvitesScreen() {
           {header}
           <RNText style={tx('800', 20, t.colors.ink, { marginTop: 40, letterSpacing: -0.4 })}>No invites yet</RNText>
           <RNText style={tx('400', 14, t.colors.muted, { marginTop: 10, lineHeight: 21 })}>
-            Open your request, tick up to 5 offers and invite them. The first to accept gets the task.
+            Open your task, tick up to 5 offers and invite them. The first to accept gets the task.
           </RNText>
           <Pressy
             onPress={() => (taskId ? go('taskManage', { taskId, tab: 'offers' }) : go('orders'))}
             style={{ marginTop: 22, backgroundColor: t.colors.btn, borderRadius: 999, paddingVertical: 15, alignItems: 'center' }}
           >
-            <RNText style={tx('700', 15, t.colors.onAccent)}>{taskId ? 'See the offers' : 'Go to my requests'}</RNText>
+            <RNText style={tx('700', 15, t.colors.onAccent)}>{taskId ? 'See the offers' : 'Go to my tasks'}</RNText>
           </Pressy>
         </View>
       </Screen>
@@ -240,7 +240,7 @@ export function InvitesScreen() {
     <View style={{ marginTop: 22 }}>
       {r.status === 'awaiting_payment' ? (
         <>
-          <RNText style={tx('400', 13, t.colors.muted)}>{title ?? 'Your request'}</RNText>
+          <RNText style={tx('400', 13, t.colors.muted)}>{title ?? 'Your task'}</RNText>
           <RNText style={tx('800', 28, t.colors.ink, { letterSpacing: -0.8, marginTop: 6, lineHeight: 34, fontVariant: ['tabular-nums'] })}>
             Pay {formatINR(r.amount_minor)} to send the invites
           </RNText>

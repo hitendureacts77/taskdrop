@@ -19,7 +19,7 @@ const none = {
 test('a new helper has no badges, and each says what is left', () => {
   const b = badgesFor(none);
   assert.equal(b.filter((x) => x.earned).length, 0);
-  assert.equal(b.find((x) => x.key === 'ten')!.hint, '10 more jobs');
+  assert.equal(b.find((x) => x.key === 'ten')!.hint, '10 more tasks');
   assert.equal(b.find((x) => x.key === 'early')!.hint, '1 more early start');
 });
 
