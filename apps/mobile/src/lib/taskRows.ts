@@ -172,14 +172,15 @@ export function workerBidRow(bid: Bid & { tasks: Task | null }): ViewRow {
  * the customer's fee, so a ₹100 offer read ₹103 (sweep 2 Dec).
  */
 export function workerRows(
-  assignments: (Assignment & { tasks: Task | null })[],
-  bids: (Bid & { tasks: Task | null })[],
+  assignments: (Assignment & { tasks: Task | null; bids?: { price_minor: number } | null })[],
+  bids: (Bid & { tasks: Task | null; hired?: boolean })[],
 ): ViewRow[] {
   const assigned = new Set(assignments.map((a) => a.task_id));
   const offered = new Map(bids.map((b) => [b.id, b.price_minor]));
   return [
-    ...assignments.map((a) => workerAssignmentRow(a, offered.get(a.bid_id))),
-    ...bids.filter((b) => !assigned.has(b.task_id)).map(workerBidRow),
+    // A paged hire brings its own offer price, and a paged offer says when a hire not yet loaded covers it.
+    ...assignments.map((a) => workerAssignmentRow(a, offered.get(a.bid_id) ?? a.bids?.price_minor)),
+    ...bids.filter((b) => !assigned.has(b.task_id) && !b.hired).map(workerBidRow),
   ];
 }
 

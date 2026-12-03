@@ -24,7 +24,7 @@ export const API_GROUPS = {
     "listOpenTasks", "listMyTasks", "searchTasks", "searchTasksWithPosters", "searchSuggest", "searchFallbacks", "attachPosters", "getTask", "getTaskDetail",
     "getPosterStats", "recommendedTasks", "remoteTasks", "tasksNear", "urgentTasks", "nearbyPulse", "countNeedsAttention",
     "taskContactPhone", "createTask", "updateListing", "removeListing", "cancelTask", "setRepeat", "setTaskDue", "raiseTopUp",
-    "listSavedTaskIds", "listSavedTasks", "setSaved", "homeFeed", "listWithPosters",
+    "listSavedTaskIds", "listSavedTasks", "setSaved", "homeFeed", "listWithPosters", "myPastCounts",
   ],
   questions: ["listTaskQuestions", "askTaskQuestion", "answerTaskQuestion"],
   bids: ["listMyBids", "listBidsForTask", "countBidsByTask", "myBidTaskIds", "getMyBid", "canQuoteOn", "placeBid", "updateBid", "lockBid", "dropUnpaidHire",

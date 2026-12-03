@@ -13,6 +13,7 @@ import { chatStateFrom, readChatStates } from "./chat.ts";
 import { type Understanding, fitOf, nearConcepts, nearLine, rankedSearch, refreshCatalogSynonyms, relevantOnly, suggestConcepts, understand, whyLine } from "./search.ts";
 import { findContactIssue } from "../_shared/contacts.ts";
 import { embedText, toVectorLiteral } from "../_shared/meaning.ts";
+import { LIST_CAP, LIVE_HIRE, PAST_HIRE, PAST_TASK, myPastCounts, pageRange, partOf, wholeCrews } from "./lists.ts";
 import { posterNeedCount, workerNeedCount, type NeedBid, type NeedJob, type NeedTask } from "./needs.ts";
 import {
   ASSIGNMENT_SELECT, BID_SELECT, CREW_MESSAGE_SELECT, MESSAGE_SELECT, PROFILE_OWNER_SELECT, PROFILE_PUBLIC_SELECT, PROOF_SELECT,
@@ -431,29 +432,57 @@ export const READ_OPS: Record<string, Op> = {
   listOpenTasks: async (ctx, a) =>
     rows(await openTasksQuery(ctx, kindArg(a)).order("created_at", { ascending: false }).limit(limit(a))),
 
-  listMyTasks: async (ctx, a) =>
-    rows(
-      await ctx.db.from("tasks").select(TASK_PARTY_SELECT).eq("poster_id", ctx.userId).eq("kind", kindArg(a))
-        .order("created_at", { ascending: false }).limit(MY_LIST_MAX),
-    ),
+  // The three "My" lists take an optional `part` ("active", or "past" a page at a time): see lists.ts (F17).
+  listMyTasks: async (ctx, a) => {
+    const kind = kindArg(a);
+    const part = partOf(a);
+    const mine = () => ctx.db.from("tasks").select(TASK_PARTY_SELECT).eq("poster_id", ctx.userId).eq("kind", kind);
+    if (part === "all") return rows(await mine().order("created_at", { ascending: false }).limit(MY_LIST_MAX));
+    const list = part === "active"
+      ? mine().not("status", "in", `(${PAST_TASK.join(",")})`).order("created_at", { ascending: false }).limit(LIST_CAP)
+      : mine().in("status", [...PAST_TASK]).order("created_at", { ascending: false }).order("id", { ascending: false })
+        .range(...pageRange(a));
+    return wholeCrews(rows<Task>(await list), (ids) => mine().in("crew_id", ids));
+  },
 
-  listMyBids: async (ctx) => {
-    const list = rows<Row & { id: string; tasks: Task | null }>(
-      await ctx.db.from("bids").select(`${BID_SELECT}, ${TASKS_PARTY_EMBED}`).eq("worker_id", ctx.userId)
-        .order("created_at", { ascending: false }).limit(MY_LIST_MAX),
+  listMyBids: async (ctx, a) => {
+    const part = partOf(a);
+    // With a part the embed is an inner join, so the rows can be filtered by the task's state.
+    const embed = part === "all" ? TASKS_PARTY_EMBED : `tasks!inner(${TASK_PARTY_SELECT})`;
+    let query = ctx.db.from("bids").select(`${BID_SELECT}, ${embed}`).eq("worker_id", ctx.userId);
+    // Active: offers still waiting. Past: offers on tasks that stopped taking them and that no accept came of.
+    if (part === "active") query = query.eq("tasks.status", "OPEN");
+    if (part === "past") query = query.neq("tasks.status", "OPEN").eq("is_locked", false);
+    const ordered = query.order("created_at", { ascending: false });
+    const list = rows<Row & { id: string; task_id: string; tasks: Task | null }>(
+      await (part === "past" ? ordered.order("id", { ascending: false }).range(...pageRange(a)) : ordered.limit(MY_LIST_MAX)),
     );
+    // A past offer whose task I was hired on is shown by the hire, which may be on a page not loaded yet: say so.
+    const hired = part === "past" && list.length
+      ? new Set(rows<{ task_id: string }>(
+        await ctx.db.from("assignments").select("task_id").eq("worker_id", ctx.userId).in("task_id", list.map((b) => b.task_id)),
+      ).map((r) => r.task_id))
+      : null;
     // Only an accepted offer makes the bidder a party to the task; for the rest the money fields are dropped.
     return list.map((b) => ({
       ...b,
+      ...(hired ? { hired: hired.has(b.task_id) } : {}),
       tasks: b.tasks && b.tasks.poster_id !== ctx.userId && b.tasks.locked_bid_id !== b.id ? redactTask(b.tasks) : b.tasks,
     }));
   },
 
-  listMyAssignments: async (ctx) =>
-    rows(
-      await ctx.db.from("assignments").select(`${ASSIGNMENT_SELECT}, ${TASKS_PARTY_EMBED}`).eq("worker_id", ctx.userId)
-        .order("created_at", { ascending: false }).limit(MY_LIST_MAX),
-    ),
+  listMyAssignments: async (ctx, a) => {
+    const part = partOf(a);
+    // With a part, the worker's own offer price comes along: its offer row may not be on a loaded page.
+    const select = `${ASSIGNMENT_SELECT}, ${TASKS_PARTY_EMBED}${part === "all" ? "" : ", bids(price_minor)"}`;
+    let query = ctx.db.from("assignments").select(select).eq("worker_id", ctx.userId);
+    if (part === "active") query = query.in("status", [...LIVE_HIRE]);
+    if (part === "past") query = query.in("status", [...PAST_HIRE]);
+    const ordered = query.order("created_at", { ascending: false });
+    return rows(await (part === "past" ? ordered.order("id", { ascending: false }).range(...pageRange(a)) : ordered.limit(MY_LIST_MAX)));
+  },
+
+  myPastCounts,
 
   /** Incoming quotes on a task, cheapest first, each with the worker's profile. */
   listBidsForTask: async (ctx, a) => {
@@ -829,8 +858,16 @@ export const READ_OPS: Record<string, Op> = {
    * offered on (taken by someone else, cancelled, done), which then showed with a live "Edit offer" button the
    * server refuses; an ended hunt is left out the same way as in the feed (B86).
    */
-  listSavedTasks: async (ctx) => {
+  listSavedTasks: async (ctx, a) => {
     const now = Date.parse(nowIso(ctx));
+    // Paged (F17): the same rule in the query, so a page is full of tasks that will be shown.
+    if (a.limit != null || a.offset != null) {
+      return rows<{ tasks: Row | null }>(
+        await ctx.db.from("saved_tasks").select(`task_id, created_at, tasks!inner(${TASK_PUBLIC_SELECT})`).eq("user_id", ctx.userId)
+          .eq("tasks.status", "OPEN").or("hunt_until.is.null,hunt_until.gt." + nowIso(ctx), { referencedTable: "tasks" })
+          .order("created_at", { ascending: false }).order("task_id").range(...pageRange(a)),
+      ).map((r) => r.tasks).filter((t): t is Row => t != null);
+    }
     return rows<{ tasks: Row | null }>(
       await ctx.db.from("saved_tasks").select(`task_id, created_at, ${TASKS_PUBLIC_EMBED}`).eq("user_id", ctx.userId)
         .order("created_at", { ascending: false }),

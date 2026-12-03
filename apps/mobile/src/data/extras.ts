@@ -145,7 +145,7 @@ export async function listSavedTaskIds(): Promise<Set<string>> {
   return new Set(await ask<string[]>('listSavedTaskIds', {}, []));
 }
 
-export const listSavedTasks = () => ask<Task[]>('listSavedTasks', {}, []);
+export const listSavedTasks = (page?: { limit?: number; offset?: number }) => ask<Task[]>('listSavedTasks', { ...page }, []);
 
 export async function setSaved(taskId: string, saved: boolean): Promise<void> {
   await act('setSaved', { taskId, saved }, 'Sign in to save tasks');
