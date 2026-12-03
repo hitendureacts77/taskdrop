@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { test, expect, type APIRequestContext, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { ANON_KEY, ASHA, RAVI, SUPABASE_URL, accessToken, apiAs, closeStagingCard, must, tidyE2eTasks } from "./helpers";
 
@@ -10,6 +11,10 @@ import { ANON_KEY, ASHA, RAVI, SUPABASE_URL, accessToken, apiAs, closeStagingCar
  * poster's approval, and the Money screen. Set-up steps (post, offer, start, proof) use the api; cancels and the
  * dispute use the api too, and the screens are asked what they show afterwards.
  * Admin resolution of a dispute is not covered here (no seed admin).
+ *
+ * With STAGING_RAZORPAY_WEBHOOK_SECRET (the TEST account's webhook secret, a repository secret in CI) test d pays
+ * through the `money-webhook` function with a signed message, the way Razorpay would; without it, d uses the
+ * simulated test payment.
  */
 
 type Call = ReturnType<typeof apiAs>;
@@ -26,6 +31,7 @@ type Hold = {
 
 const PRICE = 10_000; // ₹100
 const FINE_PCT = 0.05;
+const WEBHOOK_SECRET = process.env.STAGING_RAZORPAY_WEBHOOK_SECRET ?? "";
 
 let request: APIRequestContext;
 let poster: Call;
@@ -109,6 +115,39 @@ async function payHold(taskId: string) {
   expect(out.error, `checkout: ${String(out.error)}`).toBeUndefined();
   const synced = await money(posterToken, { action: "sync", taskId, simulate: true });
   expect(synced.status, `sync: ${JSON.stringify(synced)}`).toBe("held");
+}
+
+/** A "payment captured" message to the money webhook, signed the way Razorpay signs it (or wrongly, with `key`). */
+async function webhookPaid(orderId: string, paymentId: string, amountMinor: number, key = WEBHOOK_SECRET) {
+  const raw = JSON.stringify({ event: "payment.captured", payload: { payment: { entity: { id: paymentId, order_id: orderId, amount: amountMinor, status: "captured" } } } });
+  const res = await request.post(`${SUPABASE_URL}/functions/v1/money-webhook`, {
+    headers: { "Content-Type": "application/json", "x-razorpay-signature": createHmac("sha256", key).update(raw).digest("hex"), "x-razorpay-event-id": `evt_e2e_${paymentId}` },
+    data: raw,
+  });
+  return res.status();
+}
+
+/**
+ * The webhook path on a real hire: a forged message changes nothing, the signed one holds the money, and the same
+ * message again does nothing more. The order id is the simulated provider's (`sim_order_<hold>`).
+ */
+async function payByWebhook(job: { taskId: string }) {
+  const out = await money(posterToken, { action: "checkout", taskId: job.taskId, returnUrl: `${SUPABASE_URL}/` });
+  expect(out.error, `checkout: ${String(out.error)}`).toBeUndefined();
+  const orderId = `sim_order_${String(out.holdId)}`;
+  const paymentId = `pay_e2e_${String(out.holdId).replace(/-/g, "").slice(0, 20)}`;
+  const charged = Number(out.chargedMinor);
+
+  expect(await webhookPaid(orderId, paymentId, charged, "not-the-secret")).toBe(401);
+  expect((await hold(poster, job.taskId))?.status).toBe("awaiting_payment");
+
+  expect(await webhookPaid(orderId, paymentId, charged)).toBe(200);
+  expect((await hold(poster, job.taskId))?.status).toBe("held");
+
+  // Razorpay sends a message again until it is answered: the second time must not pay or tell anyone twice.
+  expect(await webhookPaid(orderId, paymentId, charged)).toBe(200);
+  expect((await hold(poster, job.taskId))?.status).toBe("held");
+  expect((await notesFor(poster, job.taskId)).filter((n) => n.kind === "payment_held")).toHaveLength(1);
 }
 
 async function paidAndHired(title: string) {
@@ -244,8 +283,16 @@ test("b+c. hire, pay on the Plan B sheet, held, start, proof, done, approve, rel
   await expect(wpage.getByText("Sent to your bank or UPI").first()).toBeVisible({ timeout: 30_000 });
 });
 
-test("d. cancel before the work starts: full refund", async () => {
-  const job = await paidAndHired("planb cancel before start");
+test("d. paid through the Razorpay webhook, cancel before the work starts: full refund", async () => {
+  let job: Awaited<ReturnType<typeof offeredJob>>;
+  if (WEBHOOK_SECRET) {
+    job = await offeredJob("planb cancel before start");
+    must(await poster("lockBid", { bidId: job.bidId }), "lockBid");
+    await payByWebhook(job);
+  } else {
+    test.info().annotations.push({ type: "webhook-not-tested", description: "STAGING_RAZORPAY_WEBHOOK_SECRET is not set" });
+    job = await paidAndHired("planb cancel before start");
+  }
   must(await poster("cancelTask", { taskId: job.taskId, reason: "End-to-end test: cancel before start." }), "cancelTask");
   const h = await holdReaches(poster, job.taskId, ["refunded"], posterToken);
   expect(h.refund_minor).toBe(h.charged_minor);

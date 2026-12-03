@@ -1,0 +1,56 @@
+name: Browser smoke (pull requests)
+
+# Review H6: pull requests ran no browser test. This runs the tests tagged @smoke in e2e/ (signed-out and guest
+# screens: the front door, the legal pages, the guest map, the first-visit walkthrough) on the pull request's own web
+# build, in a few minutes. They only read, as a guest, so they take no turn in the queue of the full suite
+# (e2e.yml, which moves the seed accounts' fake money and still runs on every merge).
+#
+# The build talks to the TEST project as it is deployed now, so a pull request that needs a new backend is only
+# fully tested after the merge. A fork has no repository variables, so it is skipped.
+
+on:
+  pull_request:
+    branches: [redesigned-2.0]
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/**'
+      - 'e2e/**'
+      - 'playwright.config.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/e2e-smoke.yml'
+      - '.github/actions/web-e2e-setup/**'
+
+# A newer push to the same pull request replaces the run still going.
+concurrency:
+  group: e2e-smoke-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Browser smoke
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/web-e2e-setup
+
+      # --no-deps: no sign-in setup, these tests start signed out.
+      - run: npx playwright test --project=web-desktop --no-deps --grep @smoke
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7

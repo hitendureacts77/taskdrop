@@ -265,7 +265,13 @@ export async function stabilise(
   );
   if (!RECORD) await page.addInitScript(NORMALISE);
   profilePatch = overrides.profile;
-  await page.route(() => true, handle);
+  // A test can end (or the page go away) while a live call is still being answered: Playwright then throws "Response
+  // has been disposed" out of the handler and fails a test that had passed (run 47053123637). Only that is ignored.
+  await page.route(() => true, (route) =>
+    handle(route).catch((e: unknown) => {
+      if (!/disposed|has been closed|Target closed/i.test(String(e))) throw e;
+    }),
+  );
 }
 
 /** Fonts loaded, no request in flight, entrance motion over. */

@@ -24,7 +24,7 @@ async function answerOp(page: Page, op: string, data: unknown) {
   });
 }
 
-test.describe("signed out", () => {
+test.describe("signed out", { tag: "@smoke" }, () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test("the front door asks for a mobile number and offers Google and username", async ({ page }) => {
