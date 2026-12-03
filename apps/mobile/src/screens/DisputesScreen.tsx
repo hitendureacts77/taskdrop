@@ -62,7 +62,7 @@ export function DisputesScreen() {
           {reasons.get(task.id)!.reason}
         </RNText>
       ) : null}
-      <Pressable onPress={() => go('contact', { taskId: task.id, taskTitle: task.title, topic: 'task' })} style={{ marginTop: 10 }} accessibilityRole="button">
+      <Pressable onPress={() => go('contact', { taskId: task.id, taskTitle: task.title, topic: 'task' })} style={{ marginTop: 10 }} accessibilityRole="button" accessibilityLabel={`Add details for the team about ${task.title}`}>
         <RNText style={tx('700', 13, t.colors.accentDeep)}>Add details for the team ›</RNText>
       </Pressable>
     </>

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
-import { View, Text as RNText, ScrollView, Pressable, RefreshControl } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { View, Text as RNText, FlatList, Pressable, RefreshControl } from 'react-native';
 import { Screen } from '../components/ui';
 import { Icon, type IconName } from '../components/Icon';
 import { EmptyState, LoadFailed, Shimmer, TopBar, UnderlineTabs, timeAgo } from '../components/kit';
-import { FadeIn, tx } from '../components/primitives';
+import { tx } from '../components/primitives';
+import { RowEnter } from '../components/RowEnter';
 import { useTheme } from '../providers/ThemeProvider';
 import { FEED_MAX, useLayout } from '../lib/layout';
 import { CONTENT_INSET } from '../navigation/DesktopPage';
@@ -70,6 +71,7 @@ export function NotificationsScreen() {
   const [opening, setOpening] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
+  const rowsShown = useRef(new Set<string>());
 
   const load = useCallback(async () => {
     // The same window the bell counts (lib/unread.ts), so "Unread (N)" here equals the badge (W3-12).
@@ -98,11 +100,16 @@ export function NotificationsScreen() {
 
   useEffect(() => {
     if (!userId) return;
-    return subscribeToNotifications(userId, (n) => {
-      void notificationSides([n]).then((m) => setSides((cur) => new Map([...cur, ...m])));
-      setAll((cur) => mergeById(cur ?? [], [n], (x) => x.created_at, 'newestFirst'));
-    });
-  }, [userId]);
+    return subscribeToNotifications(
+      userId,
+      (n) => {
+        void notificationSides([n]).then((m) => setSides((cur) => new Map([...cur, ...m])));
+        setAll((cur) => mergeById(cur ?? [], [n], (x) => x.created_at, 'newestFirst'));
+      },
+      // The connection came back after a drop: read the list again (what is on screen stays if that fails).
+      () => void load().catch(() => {}),
+    );
+  }, [userId, load]);
 
   // Only this side's alerts (and the ones that belong to both).
   const rows = all === null ? null : all.filter((n) => onSide(n.id, sides, mode));
@@ -164,6 +171,8 @@ export function NotificationsScreen() {
     ) : undefined;
   const sideNote = mode === 'worker' ? 'Alerts about work you sent an offer for or are doing' : 'Alerts about the tasks you posted';
   const refreshControl = <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.colors.accent} />;
+
+  const rowLabel = (n: Notification) => [n.read_at ? null : 'Unread', n.title, n.body, timeAgo(n.created_at)].filter(Boolean).join('. ');
 
   // What every alert shows: its icon, title, text and age, and the dot while it is unread.
   const rowInner = (n: Notification) => (
@@ -228,11 +237,18 @@ export function NotificationsScreen() {
     return (
       <Screen padded={false}>
         <TopBar title="Notifications" subtitle={sideNote} onBack={back} right={desktopMarkAll} />
-        <ScrollView
+        {/* Only the rows near the screen are drawn (review C9). The one card is made of its rows: each carries the
+            card's sides, the first and last its corners. */}
+        <FlatList
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingTop: 8, paddingBottom: 28, paddingHorizontal: CONTENT_INSET }}
           refreshControl={refreshControl}
-        >
+          data={stateBlock ? [] : shown}
+          keyExtractor={(n) => n.id}
+          extraData={opening}
+          initialNumToRender={16}
+          windowSize={11}
+          ListHeaderComponent={
           <View style={{ width: '100%', maxWidth: FEED_MAX, alignSelf: 'center' }}>
             <View
               accessibilityRole="tablist"
@@ -267,60 +283,69 @@ export function NotificationsScreen() {
                 );
               })}
             </View>
-            {stateBlock ?? (
+            {stateBlock}
+          </View>
+          }
+          renderItem={({ item: n, index: i }) => (
+            <View style={{ width: '100%', maxWidth: FEED_MAX, alignSelf: 'center' }}>
               <View
                 style={{
                   backgroundColor: t.colors.surface,
-                  borderWidth: 1,
                   borderColor: t.colors.line,
-                  borderRadius: t.radius.lg,
+                  borderLeftWidth: 1,
+                  borderRightWidth: 1,
+                  borderTopWidth: i === 0 ? 1 : 0,
+                  borderBottomWidth: i === shown.length - 1 ? 1 : 0,
+                  borderTopLeftRadius: i === 0 ? t.radius.lg : 0,
+                  borderTopRightRadius: i === 0 ? t.radius.lg : 0,
+                  borderBottomLeftRadius: i === shown.length - 1 ? t.radius.lg : 0,
+                  borderBottomRightRadius: i === shown.length - 1 ? t.radius.lg : 0,
                   overflow: 'hidden',
                 }}
               >
-                {shown.map((n, i) => (
-                  <FadeIn key={n.id} duration={280} delay={Math.min(i, 8) * 30}>
-                    <Pressable
-                      onPress={() => void open(n)}
-                      accessibilityRole="button"
-                      style={({ pressed }) => ({
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: 12,
-                        height: u(52),
-                        paddingHorizontal: 16,
-                        borderTopWidth: i === 0 ? 0 : 1,
-                        borderTopColor: t.colors.line,
-                        // A very light tint: the soft accent at about 55% over the card (tokens are 6-digit hex).
-                        backgroundColor: n.read_at ? t.colors.surface : `${t.colors.accentSoft}8C`,
-                        opacity: pressed || opening === n.id ? 0.6 : 1,
-                      })}
-                    >
-                      <View style={{ width: 34, height: 34, borderRadius: 999, backgroundColor: t.colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
-                        <Icon name={ICON[n.kind] ?? 'bell'} size={16} color={t.colors.accentDeep} strokeWidth={2} />
-                      </View>
-                      <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                        <RNText style={tx(n.read_at ? '600' : '800', 14, t.colors.ink, { flexShrink: 0, maxWidth: '45%' })} numberOfLines={1}>
-                          {n.title}
-                        </RNText>
-                        {n.body ? (
-                          <RNText style={tx('400', 13, t.colors.muted, { flex: 1, minWidth: 0 })} numberOfLines={1}>
-                            {n.body}
-                          </RNText>
-                        ) : (
-                          <View style={{ flex: 1 }} />
-                        )}
-                      </View>
-                      <RNText style={tx('400', 12, t.colors.muted, { width: u(110), textAlign: 'right' })} numberOfLines={1}>
-                        {timeAgo(n.created_at)}
+                <RowEnter id={n.id} index={i} shown={rowsShown}>
+                  <Pressable
+                    onPress={() => void open(n)}
+                    accessibilityRole="button"
+                    accessibilityLabel={rowLabel(n)}
+                    style={({ pressed }) => ({
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 12,
+                      height: u(52),
+                      paddingHorizontal: 16,
+                      borderTopWidth: i === 0 ? 0 : 1,
+                      borderTopColor: t.colors.line,
+                      // A very light tint: the soft accent at about 55% over the card (tokens are 6-digit hex).
+                      backgroundColor: n.read_at ? t.colors.surface : `${t.colors.accentSoft}8C`,
+                      opacity: pressed || opening === n.id ? 0.6 : 1,
+                    })}
+                  >
+                    <View style={{ width: 34, height: 34, borderRadius: 999, backgroundColor: t.colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon name={ICON[n.kind] ?? 'bell'} size={16} color={t.colors.accentDeep} strokeWidth={2} />
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                      <RNText style={tx(n.read_at ? '600' : '800', 14, t.colors.ink, { flexShrink: 0, maxWidth: '45%' })} numberOfLines={1}>
+                        {n.title}
                       </RNText>
-                      <View style={{ width: 8, height: 8, marginLeft: u(18) - 12, borderRadius: 999, backgroundColor: n.read_at ? 'transparent' : t.colors.accent }} />
-                    </Pressable>
-                  </FadeIn>
-                ))}
+                      {n.body ? (
+                        <RNText style={tx('400', 13, t.colors.muted, { flex: 1, minWidth: 0 })} numberOfLines={1}>
+                          {n.body}
+                        </RNText>
+                      ) : (
+                        <View style={{ flex: 1 }} />
+                      )}
+                    </View>
+                    <RNText style={tx('400', 12, t.colors.muted, { width: u(110), textAlign: 'right' })} numberOfLines={1}>
+                      {timeAgo(n.created_at)}
+                    </RNText>
+                    <View style={{ width: 8, height: 8, marginLeft: u(18) - 12, borderRadius: 999, backgroundColor: n.read_at ? 'transparent' : t.colors.accent }} />
+                  </Pressable>
+                </RowEnter>
               </View>
-            )}
-          </View>
-        </ScrollView>
+            </View>
+          )}
+        />
       </Screen>
     );
   }
@@ -330,34 +355,39 @@ export function NotificationsScreen() {
       <TopBar title="Notifications" onBack={back} right={markAllButton} />
       <RNText style={tx('500', 12, t.colors.muted, { paddingHorizontal: 20, marginBottom: 6 })}>{sideNote}</RNText>
       <UnderlineTabs tabs={[`Unread (${unread.length})`, 'All']} active={tab} onPick={setTab} />
-      <ScrollView
+      <FlatList
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
         refreshControl={refreshControl}
-      >
-        {stateBlock ??
-          shown.map((n, i) => (
-            <FadeIn key={n.id} duration={280} delay={Math.min(i, 8) * 30}>
-              <Pressable
-                onPress={() => void open(n)}
-                accessibilityRole="button"
-                style={({ pressed }) => ({
-                  flexDirection: 'row',
-                  gap: 12,
-                  marginTop: 10,
-                  padding: 13,
-                  borderRadius: 14,
-                  borderWidth: 1,
-                  borderColor: n.read_at ? t.colors.line : t.colors.accentBorder,
-                  backgroundColor: n.read_at ? t.colors.surface : t.colors.accentSoft,
-                  opacity: pressed || opening === n.id ? 0.6 : 1,
-                })}
-              >
-                {rowInner(n)}
-              </Pressable>
-            </FadeIn>
-          ))}
-      </ScrollView>
+        data={stateBlock ? [] : shown}
+        keyExtractor={(n) => n.id}
+        extraData={opening}
+        initialNumToRender={10}
+        windowSize={11}
+        ListHeaderComponent={stateBlock ? <>{stateBlock}</> : undefined}
+        renderItem={({ item: n, index: i }) => (
+          <RowEnter id={n.id} index={i} shown={rowsShown}>
+            <Pressable
+              onPress={() => void open(n)}
+              accessibilityRole="button"
+              accessibilityLabel={rowLabel(n)}
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                gap: 12,
+                marginTop: 10,
+                padding: 13,
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: n.read_at ? t.colors.line : t.colors.accentBorder,
+                backgroundColor: n.read_at ? t.colors.surface : t.colors.accentSoft,
+                opacity: pressed || opening === n.id ? 0.6 : 1,
+              })}
+            >
+              {rowInner(n)}
+            </Pressable>
+          </RowEnter>
+        )}
+      />
     </Screen>
   );
 }

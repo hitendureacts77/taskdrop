@@ -48,7 +48,7 @@ type AppState = {
 type AppStateCtx = AppState & {
   flash: (msg: string) => void;
   celebrate: (msg?: string) => void;
-  roll: (key: 'balance' | 'escrow' | 'clearing', target: number) => void;
+  setMoney: (key: 'balance' | 'escrow' | 'clearing', target: number) => void;
   setOpenTask: (t: TaskCtx | null) => void;
   startTask: (title: string) => void;
   setDone: (title: string, level: number) => void;
@@ -59,7 +59,7 @@ type AppStateCtx = AppState & {
 
 type Actions = Pick<
   AppStateCtx,
-  'flash' | 'celebrate' | 'roll' | 'setOpenTask' | 'startTask' | 'setDone' | 'addBid'
+  'flash' | 'celebrate' | 'setMoney' | 'setOpenTask' | 'startTask' | 'setDone' | 'addBid'
 >;
 
 const ActionsCtx = createContext<Actions | null>(null);
@@ -87,7 +87,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const [fx, setFx] = useState<{ toast: string | null; burst: boolean }>({ toast: null, burst: false });
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const burstTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const rollTimers = useRef<Record<string, ReturnType<typeof setInterval>>>({});
 
   const flash = useCallback((msg: string) => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -109,22 +108,10 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     [flash],
   );
 
-  const roll = useCallback((key: 'balance' | 'escrow' | 'clearing', target: number) => {
-    if (rollTimers.current[key]) clearInterval(rollTimers.current[key]);
-    const steps = 24;
-    let i = 0;
-    setS((p) => {
-      const from = p[key];
-      rollTimers.current[key] = setInterval(() => {
-        i += 1;
-        const t = i / steps;
-        const eased = 1 - Math.pow(1 - t, 3);
-        const val = Math.round(from + (target - from) * eased);
-        setS((q) => ({ ...q, [key]: i >= steps ? target : val }));
-        if (i >= steps) clearInterval(rollTimers.current[key]!);
-      }, 22);
-      return p;
-    });
+  // One update, not an animation: counting up here redrew every screen that reads this state 24 times in half a
+  // second, and no screen drew the in-between numbers (review C14).
+  const setMoney = useCallback((key: 'balance' | 'escrow' | 'clearing', target: number) => {
+    setS((p) => (p[key] === target ? p : { ...p, [key]: target }));
   }, []);
 
   const setOpenTask = useCallback((t: TaskCtx | null) => setS((p) => ({ ...p, openTask: t })), []);
@@ -147,11 +134,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   const doneOf = useCallback((title: string) => s.doneMap[title] ?? 0, [s.doneMap]);
   const startedOf = useCallback((title: string) => !!s.startMap[title], [s.startMap]);
 
-  // Three contexts, so a toast or a rolling balance does not re-render every
+  // Three contexts, so a toast or a money change does not re-render every
   // screen: most components only call flash/celebrate, which never change.
   const actions = useMemo<Actions>(
-    () => ({ flash, celebrate, roll, setOpenTask, startTask, setDone, addBid }),
-    [flash, celebrate, roll, setOpenTask, startTask, setDone, addBid],
+    () => ({ flash, celebrate, setMoney, setOpenTask, startTask, setDone, addBid }),
+    [flash, celebrate, setMoney, setOpenTask, startTask, setDone, addBid],
   );
   const state = useMemo(() => ({ ...s, doneOf, startedOf }), [s, doneOf, startedOf]);
 

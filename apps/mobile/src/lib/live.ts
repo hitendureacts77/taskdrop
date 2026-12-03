@@ -2,6 +2,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { reportError } from './errors';
 import { noteChange } from './freshness';
+import { retrier } from './liveRetry';
 
 /**
  * Live "something changed" pings on this person's own private channel.
@@ -14,6 +15,8 @@ import { noteChange } from './freshness';
  *
  * 'resync' is not from the server: it fires each time the channel (re)joins,
  * so a listener can catch up on anything sent while it was not connected.
+ * `again` says it had been connected before, so something may have been missed.
+ * A channel that fails is opened afresh after a growing wait (lib/liveRetry.ts).
  *
  * One channel per person, shared by every listener: the header, the bell and
  * an open chat all listen at once.
@@ -21,7 +24,7 @@ import { noteChange } from './freshness';
 export type Ping =
   | { kind: 'message'; taskId: string; id?: undefined; message?: unknown }
   | { kind: 'notification'; id: string; taskId?: undefined }
-  | { kind: 'resync'; id?: undefined; taskId?: undefined };
+  | { kind: 'resync'; again?: boolean; id?: undefined; taskId?: undefined };
 
 type Listener = (ping: Ping) => void;
 
@@ -29,6 +32,19 @@ const listeners = new Set<Listener>();
 let channel: RealtimeChannel | null = null;
 let channelFor: string | null = null;
 let opening: Promise<void> | null = null;
+/** The person whose channel has been connected at least once. */
+let joinedFor: string | null = null;
+
+const retry = retrier(() => {
+  const broken = channel;
+  // supabase-js may have rejoined it while we waited.
+  if (listeners.size === 0 || (broken && broken.state === 'joined')) return;
+  channel = null;
+  channelFor = null;
+  void (broken ? supabase.removeChannel(broken) : Promise.resolve())
+    .catch((e) => reportError(e, 'live'))
+    .then(ensureOpen);
+});
 
 function emit(ping: Ping): void {
   for (const fn of [...listeners]) {
@@ -50,9 +66,9 @@ async function open(): Promise<void> {
   // The last listener may have left while this waited (its close() found no channel yet): do not join for nobody.
   if (listeners.size === 0) return;
   channelFor = uid;
-  let joined = false;
-  channel = supabase
-    .channel(`user:${uid}`, { config: { private: true } })
+  const next = supabase.channel(`user:${uid}`, { config: { private: true } });
+  channel = next;
+  next
     .on('broadcast', { event: 'ping' }, ({ payload }) => {
       const ping = payload as Ping;
       if (ping?.kind === 'resync') return; // only this file makes those
@@ -61,15 +77,24 @@ async function open(): Promise<void> {
       emit(ping);
     })
     .subscribe((status) => {
-      if (status !== 'SUBSCRIBED') return;
+      // A channel already replaced or closed on purpose says nothing about the live one.
+      if (channel !== next) return;
+      if (status !== 'SUBSCRIBED') {
+        retry.failed(); // CHANNEL_ERROR, TIMED_OUT or CLOSED
+        return;
+      }
+      retry.reset();
       // A rejoin after a drop may have missed pings: nothing read before it may be reused either.
-      if (joined) noteChange();
-      joined = true;
-      emit({ kind: 'resync' });
+      const again = joinedFor === uid;
+      if (again) noteChange();
+      joinedFor = uid;
+      emit({ kind: 'resync', again });
     });
 }
 
 async function close(): Promise<void> {
+  retry.reset();
+  joinedFor = null;
   if (!channel) return;
   const c = channel;
   channel = null;

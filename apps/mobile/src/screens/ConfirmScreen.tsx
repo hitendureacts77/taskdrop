@@ -54,7 +54,7 @@ export function ConfirmScreen() {
   const t = useTheme();
   const { desktop } = useLayout();
   const { params, go } = useNav();
-  const { openTask, escrow, roll, setDone, celebrate, flash } = useApp();
+  const { openTask, escrow, setMoney, setDone, celebrate, flash } = useApp();
 
   const title = typeof params.title === 'string' ? params.title : (openTask?.title ?? null);
 
@@ -130,7 +130,7 @@ export function ConfirmScreen() {
   const handleConfirm = async () => {
     if (busy) return;
     // Without a real task there is nothing to release. It used to skip the
-    // server call and still roll the escrow and celebrate "Escrow released",
+    // server call and still lower the escrow and celebrate "Escrow released",
     // which is a success message for something that never happened.
     if (!taskId) return;
     if (!canRelease) return;
@@ -138,7 +138,7 @@ export function ConfirmScreen() {
     try {
       // The commission split happens in Postgres. Paying the worker never adds to the poster's balance; only the held escrow goes down.
       await confirmReleaseOnServer(taskId);
-      roll('escrow', Math.max(0, escrow - (escrowMinor ?? 0)));
+      setMoney('escrow', Math.max(0, escrow - (escrowMinor ?? 0)));
       if (title) setDone(title, 2);
       // Not the worker's net — that figure is our commission made visible.
       celebrate('Payment released');

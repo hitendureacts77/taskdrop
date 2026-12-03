@@ -144,6 +144,7 @@ export function CrewScreen() {
               <Pressable
                 onPress={() => openSlot(s)}
                 accessibilityRole="button"
+                accessibilityLabel={[s.worker_id ? (s.worker_name ?? 'A helper') : 'Waiting for a helper', `Helper ${s.slot} of ${s.size}`, rupees(s.price_minor / 100), member ? slotStateLabel(s.status) : null].filter(Boolean).join(', ')}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 }}
               >
                 {s.worker_id ? (
