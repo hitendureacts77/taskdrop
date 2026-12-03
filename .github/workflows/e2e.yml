@@ -10,8 +10,10 @@ name: End-to-end (test project)
 # redesigned-2.0 is the default and only working branch (21 Nov 2026), so "Run workflow" works from the
 # Actions tab and every merged pull request runs this suite.
 #
-# It stores no secret: the two values below are the app's PUBLIC url and anon key, set once as
-# repository *variables* (Settings, Secrets and variables, Actions, Variables), never as secrets.
+# The two values below are the app's PUBLIC url and anon key, set once as repository *variables* (Settings,
+# Secrets and variables, Actions, Variables). The one optional secret is STAGING_RAZORPAY_WEBHOOK_SECRET (the TEST
+# account's webhook secret, given only to the test step). Failure traces are public and hold the signed message,
+# so it must be a long random value and never the live one.
 # The tests refuse to run against any project but wjxvingpfbfvkfqhrguj (e2e/helpers.ts).
 
 on:

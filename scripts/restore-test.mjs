@@ -42,10 +42,15 @@ export function copyCounter() {
   };
 }
 
-/** The TABLE DATA entries pg_restore says it failed on. Names only. */
-export function failedTables(stderr) {
+/**
+ * The tables pg_restore says it failed on. Names only. Its error gives the entry's number but not the schema
+ * ("from TOC entry 4021; ... TABLE DATA sessions owner"), so `pg_restore --list` gives the full name.
+ */
+export function failedTables(stderr, list) {
+  const names = new Map();
+  for (const m of list.matchAll(/^(\d+); \d+ \d+ TABLE DATA (\S+) (\S+)/gm)) names.set(m[1], `${m[2]}.${m[3]}`);
   const failed = new Set();
-  for (const m of stderr.matchAll(/from TOC entry [^\n]*?; \d+ \d+ TABLE DATA (\S+) (\S+)/g)) failed.add(`${m[1]}.${m[2]}`);
+  for (const m of stderr.matchAll(/from TOC entry (\d+); \d+ \d+ TABLE DATA/g)) failed.add(names.get(m[1]) ?? `entry ${m[1]}`);
   return [...failed].sort();
 }
 
@@ -93,6 +98,15 @@ async function main() {
     const missing = [...wanted.keys()].filter((t) => !have.has(t));
     for (const t of missing) (mustRestore(t) && wanted.get(t) > 0 ? problems : warnings).push(`${t}: in the copy, not built by the code`);
 
+    // Real people's rows are about to be loaded into a database built with the app's timed jobs and its web calls
+    // (push notifications): switch both off first, so nothing can run on the data or reach anyone. The workflow also
+    // cuts the database off from the network.
+    if ((await db.query("select to_regclass('cron.job') is not null as yes")).rows[0].yes) {
+      await db.query('select cron.unschedule(jobid) from cron.job');
+      if ((await db.query('select count(*) as n from cron.job')).rows[0].n !== '0') throw new Error('the timed jobs could not be removed');
+    }
+    await db.query('drop extension if exists pg_net cascade');
+
     // The migrations put their own seed rows in; the copy's rows replace them.
     const targets = [...wanted.keys()].filter((t) => have.has(t));
     await db.query("set session_replication_role = 'replica'");
@@ -105,7 +119,11 @@ async function main() {
       maxBuffer: 256 * 1024 * 1024,
     });
     if (list.status !== 0 || run.error) throw new Error('pg_restore did not run');
-    for (const t of failedTables(run.stderr ?? '')) (mustRestore(t) && !missing.includes(t) ? problems : warnings).push(`${t}: pg_restore reported an error`);
+    for (const t of failedTables(run.stderr ?? '', list.stdout)) {
+      // An entry the list cannot name counts as a failure: better to look than to pass.
+      const serious = t.startsWith('entry ') || (mustRestore(t) && !missing.includes(t));
+      (serious ? problems : warnings).push(`${t}: pg_restore reported an error`);
+    }
 
     for (const t of targets) {
       const got = Number((await db.query(`select count(*) as n from ${quoted(t)}`)).rows[0].n);

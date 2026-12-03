@@ -46,7 +46,8 @@ jobs:
 
       - uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
         with:
-          version: latest
+          # A fixed version: this job holds the production backup's passphrase.
+          version: '3.5.0'
 
       - name: install the Postgres 17 client
         run: |
@@ -59,6 +60,11 @@ jobs:
 
       - name: start a throwaway database built from the code
         run: supabase db start > /dev/null 2>&1 || { sleep 10; supabase stop --no-backup || true; supabase db start; }
+
+      # Real data is coming: nothing inside the database container may reach the internet (the script also removes
+      # the timed jobs and the web-call extension).
+      - name: cut the database off from the network
+        run: sudo iptables -I DOCKER-USER -o "$(ip route show default | awk '{print $5; exit}')" -j DROP
 
       - name: fetch and open the newest copy
         env:
