@@ -63,18 +63,26 @@ test("a new phone number is asked its birth date, signs up, sets a username and 
   await fillBirthDate(page, "15", "6", "1995");
   await typeTestCode(page);
 
-  // First-run setup: username, intent, skills, about you (with the optional referral code at its end).
-  await page.getByPlaceholder("yourname").fill(username);
-  await expect(page.getByText("✓ Available")).toBeVisible();
-  await page.getByText("Continue", { exact: true }).click();
-  await page.getByText("Continue", { exact: true }).click(); // intent
-  await page.getByText("Continue", { exact: true }).click(); // skills
-  // About you: a new sign-up with no area gets the map picker first; keep the pin where it opens.
-  await page.getByRole("button", { name: "Confirm this location" }).click();
+  // First-run setup in two steps (review fix I15/A3). 1 of 2, About you: name, a username made from the name (free), and a
+  // referral code only behind the "Add it" link. The birth date was taken at sign-up, so it shows as saved.
+  await expect(page.getByText("About you").first()).toBeVisible(); // the phone also shows "1 of 2" over a 2-part bar
   await page.getByPlaceholder("Your name").fill("E2E Newcomer");
+  await expect(page.getByPlaceholder("yourname")).toHaveValue("e2e_newcomer");
+  await expect(page.getByPlaceholder("E.g. 7F3A9C21")).toHaveCount(0);
+  await page.getByPlaceholder("yourname").fill(username);
+  await expect(page.getByText("Free", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Add a referral code" }).click();
   await expect(page.getByPlaceholder("E.g. 7F3A9C21")).toBeVisible();
   await page.getByText("Continue", { exact: true }).click();
+  // 2 of 2 (phone), What brings you to TaskDrop?: Both is picked; skills are optional chips inside this step.
+  
+  await expect(page.getByText("What brings you to TaskDrop?").first()).toBeVisible();
+  await page.getByText("Start using TaskDrop", { exact: true }).click();
   await expectSignedIn(page); // and closes "How staging works", which a new account is shown
+  // Setup no longer opens the full-screen story (A4): a small card under the hero offers it, and its X closes it for good.
+  await expect(page.getByText("New here? How TaskDrop works")).toBeVisible();
+  await page.getByRole("button", { name: "Close the How TaskDrop works card" }).click();
+  await expect(page.getByText("New here? How TaskDrop works")).toHaveCount(0);
 
   // Set a password: Settings → Sign-in.
   await page.getByText("Settings", { exact: true }).first().click();
