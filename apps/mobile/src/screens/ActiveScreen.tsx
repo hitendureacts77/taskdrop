@@ -31,9 +31,9 @@ import { useAuth } from '../providers/AuthProvider';
 import { useActions } from '../providers/AppStateProvider';
 import {
   confirmRelease,
-  getProof,
   getTaskDetail,
   getTaskHold,
+  listProofs,
   markWorkDone,
   requestRevision,
   submitProof,
@@ -57,7 +57,7 @@ import { useFees } from '../lib/useFees';
 import { useLayout } from '../lib/layout';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { afterWorkNote, earningsNote, jobOnWallet } from '../lib/moneyText';
-import { proofStillNeeded } from '../lib/proofNeeds';
+import { newProofNeeded, proofStillNeeded, proofsBefore } from '../lib/proofNeeds';
 import { isWorkerSide, proofKey } from '../lib/jobSide';
 import { Ticking } from '../components/Ticking';
 
@@ -113,6 +113,8 @@ export function ActiveScreen() {
   // True when the load itself failed (offline, server hiccup), as opposed to a job that is really gone.
   const [failed, setFailed] = useState(false);
   const [proof, setProof] = useState<Proof | null>(null);
+  // Every proof sent on the job, newest first: after "Ask for changes" the earlier ones stay in view (310).
+  const [proofs, setProofs] = useState<Proof[]>([]);
   const [proofUrls, setProofUrls] = useState<Record<string, string>>({});
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
@@ -132,12 +134,13 @@ export function ActiveScreen() {
 
   const load = useCallback(async () => {
     if (!taskId) return setDetail(null);
-    const [d, p, h] = await Promise.all([getTaskDetail(taskId), getProof(taskId), getTaskHold(taskId).catch(() => undefined)]);
+    const [d, list, h] = await Promise.all([getTaskDetail(taskId), listProofs(taskId), getTaskHold(taskId).catch(() => undefined)]);
     setDetail(d);
     setHold(h);
-    setProof(p);
+    setProof(list[0] ?? null);
+    setProofs(list);
     setFailed(false);
-    const paths = (p?.files ?? []).filter((f) => f.kind !== 'file').map((f) => f.path);
+    const paths = [...new Set(list.flatMap((p) => p.files).filter((f) => f.kind !== 'file').map((f) => f.path))];
     if (paths.length) setProofUrls(await signedMediaUrls(paths));
   }, [taskId]);
 
@@ -312,14 +315,23 @@ export function ActiveScreen() {
     if (url) void Linking.openURL(url);
   };
 
-  // What is still missing before the job can be marked done; said under the button.
-  const stillNeeded = proofStillNeeded({
-    wantPhotos: Boolean(task.want_photos),
-    liveAnswer: Boolean(task.live_answer),
-    files,
-    summary,
-    uploading,
-  });
+  // What is still missing before the job can be marked done; said under the button. After "Ask for changes",
+  // something new as well: a photo or words the earlier proof did not have (the server checks the same, 310).
+  const stillNeeded =
+    proofStillNeeded({
+      wantPhotos: Boolean(task.want_photos),
+      liveAnswer: Boolean(task.live_answer),
+      files,
+      summary,
+      uploading,
+    }) ??
+    newProofNeeded({
+      status,
+      revisionRequestedAt: task.revision_requested_at,
+      proofs,
+      summary: maskContacts(summary).text,
+      files,
+    });
 
   const finishWork = async () => {
     if (!userId || sendingRef.current) return;
@@ -592,6 +604,30 @@ export function ActiveScreen() {
       <View style={card}>{reviewActions}</View>
     ) : null;
 
+  // Proof sent before changes were asked: under the current proof once the work is in again, or all of it while
+  // the changes are being made. Both sides keep it as the job's history. A job never sent back has none.
+  const rr = task.revision_requested_at;
+  const history = !rr ? [] : proofShown ? proofsBefore(proofs.slice(1), rr) : status === 'REVISION_REQUESTED' ? proofsBefore(proofs, rr) : [];
+  const historyCard = history.length ? (
+    <View style={card}>
+      <Caption>{history.length === 1 ? 'Earlier proof' : `Earlier proof · ${history.length}`}</Caption>
+      {worker && status === 'REVISION_REQUESTED' ? (
+        <RNText style={tx('600', 12, t.colors.muted, { marginTop: 6, lineHeight: 18 })}>
+          The customer asked for changes. Add a new photo or note showing the changes before you mark it done again.
+        </RNText>
+      ) : null}
+      {history.slice(0, 5).map((p, i) => (
+        <View key={p.id} style={i > 0 ? { marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: t.colors.line } : { marginTop: 10 }}>
+          <RNText style={tx('400', 13, t.colors.ink, { lineHeight: 19 })} numberOfLines={6}>
+            {p.summary}
+          </RNText>
+          {p.files.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{p.files.map((f) => fileTile(f))}</View> : null}
+          <RNText style={tx('400', 11, t.colors.muted, { marginTop: 8 })}>Sent {when(p.created_at)}</RNText>
+        </View>
+      ))}
+    </View>
+  ) : null;
+
   // The worker's proof, being written, and the one button that sends it.
   const proofForm =
     worker && running && startedAt ? (
@@ -826,6 +862,7 @@ export function ActiveScreen() {
               {personCard}
               {bannerView}
               {worker ? (proofCard ?? proofForm) : proofCard}
+              {historyCard}
               {progressCard}
               {crewCard}
               {bottomReport}
@@ -856,10 +893,12 @@ export function ActiveScreen() {
           <>
             {moneyCard}
             {proofCard ?? proofForm}
+            {historyCard}
           </>
         ) : (
           <>
             {proofCard}
+            {historyCard}
             {moneyCard}
           </>
         )}

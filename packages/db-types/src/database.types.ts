@@ -2261,6 +2261,7 @@ export type Database = {
           difficulty: string | null
           due_at: string | null
           due_lapsed_at: string | null
+          revision_requested_at: string | null
           flag: Database["public"]["Enums"]["task_flag"]
           funded_at: string | null
           funded_credits_minor: number
@@ -2320,6 +2321,7 @@ export type Database = {
           difficulty?: string | null
           due_at?: string | null
           due_lapsed_at?: string | null
+          revision_requested_at?: string | null
           flag?: Database["public"]["Enums"]["task_flag"]
           funded_at?: string | null
           funded_credits_minor?: number
@@ -2379,6 +2381,7 @@ export type Database = {
           difficulty?: string | null
           due_at?: string | null
           due_lapsed_at?: string | null
+          revision_requested_at?: string | null
           flag?: Database["public"]["Enums"]["task_flag"]
           funded_at?: string | null
           funded_credits_minor?: number

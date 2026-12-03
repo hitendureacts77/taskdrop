@@ -52,7 +52,7 @@ import {
 } from '../data/api';
 import { listSavedTasks, listSavedTaskIds, setSaved } from '../data/extras';
 import { openPostedTask, openRow, workerRows, type ViewRow } from '../lib/taskRows';
-import { closedLine, customerShown, isHired, posterNeeds, posterTabOf, workerNeeds, type Need } from '../lib/myTasksBoard';
+import { closedLine, customerShown, isHired, posterNeeds, workerNeeds, type Need } from '../lib/myTasksBoard';
 import { ListingCard } from '../components/ListingCard';
 import { AlertsCard } from '../components/AlertsCard';
 import { taskToFeedRow } from '../lib/openTask';
@@ -63,6 +63,8 @@ import { CONTENT_INSET } from '../navigation/DesktopPage';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
 import { NeedsNow } from '../components/myTasks/NeedsNow';
 import { PosterCard } from '../components/myTasks/PosterCard';
+import { CrewPostCard } from '../components/myTasks/CrewPostCard';
+import { groupPosts, mergeCrewNeeds, unitTab, unitTasks, type PostUnit } from '../lib/crewCards';
 import { NotifyHelperSheet, type NotifyHelper } from '../components/NotifyHelperSheet';
 import { WorkerCard } from '../components/myTasks/WorkerCard';
 import { DeskTiles } from '../components/myTasks/DeskTiles';
@@ -210,20 +212,26 @@ function MyPosted() {
     setRefreshing(false);
   };
 
-  const needCount = (tasks ?? []).filter((x) => x.status === 'OPEN' && (quotes.get(x.id) ?? 0) === 0).length;
-  const counts = POSTER_TABS.map((_, i) => (tasks ?? []).filter((x) => posterTabOf(x.status) === i).length);
+  // One card per post: a crew's slots (one task row per helper) fold into one card (lib/crewCards, owner 3 Dec).
+  const units = useMemo(() => (tasks ? groupPosts(tasks, (id) => quotes.get(id) ?? 0) : null), [tasks, quotes]);
+  const needsProvider = (u: PostUnit<Task>) => unitTasks(u).some((x) => x.status === 'OPEN' && (quotes.get(x.id) ?? 0) === 0);
+  const needCount = (units ?? []).filter(needsProvider).length;
+  const counts = POSTER_TABS.map((_, i) => (units ?? []).filter((u) => unitTab(u) === i).length);
 
   const shown = useMemo(() => {
-    if (!tasks) return null;
+    if (!units) return null;
     const needle = q.trim().toLowerCase();
-    return tasks.filter((x) => {
+    return units.filter((u) => {
       if (needs) {
-        if (!(x.status === 'OPEN' && (quotes.get(x.id) ?? 0) === 0)) return false;
-      } else if (posterTabOf(x.status) !== tab) return false;
+        if (!needsProvider(u)) return false;
+      } else if (unitTab(u) !== tab) return false;
       if (!needle) return true;
+      const x = u.kind === 'crew' ? u.lead : u.task;
       return [x.title, x.description, x.category ?? ''].join(' ').toLowerCase().includes(needle);
     });
-  }, [tasks, tab, q, needs, quotes]);
+    // needsProvider only reads quotes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [units, tab, q, needs, quotes]);
 
   // A new tab, filter or search starts the desktop table from its first page.
   useEffect(() => setLimit(DESK_PAGE), [tab, needs, q]);
@@ -295,17 +303,21 @@ function MyPosted() {
     () =>
       guest || !tasks
         ? []
-        : posterNeeds(tasks, {
-            offersOf: (id) => quotes.get(id) ?? 0,
-            nameOf: (id) => people.get(id)?.worker?.display_name ?? null,
-            payText: (x) => payTextOf(x as Task),
-            now: Date.now(),
-          }),
+        : mergeCrewNeeds(
+            posterNeeds(tasks, {
+              offersOf: (id) => quotes.get(id) ?? 0,
+              nameOf: (id) => people.get(id)?.worker?.display_name ?? null,
+              payText: (x) => payTextOf(x as Task),
+              now: Date.now(),
+            }),
+            (id) => tasks.find((x) => x.id === id)?.crew_id,
+          ),
     // payTextOf only reads the fee rate.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [tasks, quotes, people, guest, fees.posterFee],
   );
   const onNeed = (n: Need) => {
+    if (n.crewId) return go('crew', { crewId: n.crewId, member: true });
     const task = (tasks ?? []).find((x) => x.id === n.taskId);
     if (!task) return;
     if (n.kind === 'repost') return setDateFor(task);
@@ -517,6 +529,15 @@ function MyPosted() {
     onReview: () => review(task),
   });
 
+  // A crew's one card: tapping opens the crew page, where each helper's own job (and its actions) is listed.
+  const crewProps = (unit: Extract<PostUnit<Task>, { kind: 'crew' }>) => ({
+    title: unit.lead.title,
+    slots: unit.tasks,
+    summary: unit.summary,
+    priceMinor: unit.lead.locked_minor ?? unit.lead.benchmark_minor,
+    onOpen: () => go('crew', { crewId: unit.crewId, member: true }),
+  });
+
   const results = (
     <View style={{ paddingHorizontal: px, paddingTop: 4, minHeight: 320 }}>
       {shown === null ? (
@@ -525,18 +546,22 @@ function MyPosted() {
         empty
       ) : (
         <Grid>
-          {shown.map((task, i) => (
-            <PosterCard
-              key={task.id}
-              {...cardProps(task)}
-              index={i}
-              payText={payTextOf(task)}
-              heldText={heldTextOf(task)}
-              closedText={closedTextOf(task)}
-              onClose={() => setKeepIt(task)}
-              onChat={() => go('chat', { taskId: task.id, title: task.title })}
-            />
-          ))}
+          {shown.map((unit, i) => {
+            if (unit.kind === 'crew') return <CrewPostCard key={unit.key} {...crewProps(unit)} index={i} />;
+            const task = unit.task;
+            return (
+              <PosterCard
+                key={task.id}
+                {...cardProps(task)}
+                index={i}
+                payText={payTextOf(task)}
+                heldText={heldTextOf(task)}
+                closedText={closedTextOf(task)}
+                onClose={() => setKeepIt(task)}
+                onChat={() => go('chat', { taskId: task.id, title: task.title })}
+              />
+            );
+          })}
         </Grid>
       )}
     </View>
@@ -567,7 +592,15 @@ function MyPosted() {
       ) : empty ? (
         <View style={{ padding: 20 }}>{empty}</View>
       ) : (
-        shown.slice(0, limit).map((task, i) => <PosterDeskRow key={task.id} first={i === 0} {...cardProps(task)} heldText={heldTextOf(task)} />)
+        shown.slice(0, limit).map((unit, i) =>
+          unit.kind === 'crew' ? (
+            <View key={unit.key} style={i === 0 ? undefined : { borderTopWidth: 1, borderTopColor: t.colors.line }}>
+              <CrewPostCard {...crewProps(unit)} flat />
+            </View>
+          ) : (
+            <PosterDeskRow key={unit.task.id} first={i === 0} {...cardProps(unit.task)} heldText={heldTextOf(unit.task)} />
+          ),
+        )
       )}
     </DeskTableCard>
   );

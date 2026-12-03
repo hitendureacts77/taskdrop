@@ -204,6 +204,8 @@ export type Need = {
   action: string;
   /** The filled button (the one thing to do); the others are outlined. */
   primary: boolean;
+  /** A crew post's row (lib/crewCards mergeCrewNeeds): a tap opens the crew page, where each helper is listed. */
+  crewId?: string;
 };
 
 /**

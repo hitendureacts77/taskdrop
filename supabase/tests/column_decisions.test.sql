@@ -38,7 +38,7 @@ declare
   v_tasks_parties text[] := array[
     'funded_minor', 'funded_credits_minor', 'funded_via', 'funding_payment_id',
     'locked_minor', 'locked_bid_id', 'payout_mode', 'wallet_refunded_at', 'preferred_worker_id',
-    'due_lapsed_at'];
+    'due_lapsed_at', 'revision_requested_at'];
   -- Tables whose rows people other than the owner can read, as parties of a task, thread or crew (every column
   -- parties only), or public by design (reviews). One decided list each.
   v_other jsonb := jsonb_build_object(

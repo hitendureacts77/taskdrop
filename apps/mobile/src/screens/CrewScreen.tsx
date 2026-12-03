@@ -11,6 +11,8 @@ import { useActions } from '../providers/AppStateProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { crewOverview, listCrewMessages, sendCrewMessage, type CrewMessage, type CrewSlot } from '../data/api';
 import { reportError } from '../lib/errors';
+import { openPostedTask } from '../lib/taskRows';
+import { slotStateLabel } from '../lib/crewCards';
 
 /** How often the crew chat looks for new messages while it is open. */
 const REFRESH_MS = 15_000;
@@ -84,6 +86,13 @@ export function CrewScreen() {
   const totalMinor = slots.reduce((sum, s) => sum + s.price_minor, 0);
   // The poster and the people hired open this from their own task (member: true); names only reach members too.
   const member = params.member === true || slots.some((s) => s.worker_name !== null);
+  // The poster (a member hired on no slot) and a helper on their own slot open the job itself, where its actions
+  // are (review, pay, chat): the crew's one card on My tasks lands here (owner 3 Dec). Others see the post.
+  const poster = member && !slots.some((s) => s.worker_id === userId);
+  const openSlot = (s: CrewSlot) =>
+    poster || s.worker_id === userId
+      ? openPostedTask({ id: s.task_id, status: s.status, title: s.title, locked_minor: null, benchmark_minor: s.price_minor }, go)
+      : go('taskManage', { taskId: s.task_id, title: s.title });
   const nameOf = (sender: string) =>
     sender === userId ? 'You' : (slots.find((s) => s.worker_id === sender)?.worker_name ?? 'Customer');
 
@@ -133,7 +142,7 @@ export function CrewScreen() {
           {slots.map((s, i) => (
             <FadeIn key={s.task_id} translateY={8} delay={i * 50}>
               <Pressable
-                onPress={() => go('taskManage', { taskId: s.task_id, title: s.title })}
+                onPress={() => openSlot(s)}
                 accessibilityRole="button"
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 }}
               >
@@ -161,6 +170,7 @@ export function CrewScreen() {
                   </RNText>
                   <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })}>
                     Helper {s.slot} of {s.size} · {rupees(s.price_minor / 100)}
+                    {member ? ` · ${slotStateLabel(s.status)}` : ''}
                   </RNText>
                 </View>
                 <Icon name="chevronRight" size={16} color={t.colors.muted} />
