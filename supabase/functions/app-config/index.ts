@@ -7,6 +7,7 @@ import {
 import { gatewayHeaders } from "../_shared/gateway.ts";
 import { captureServerError } from "../_shared/monitoring.ts";
 import { withCors } from "../_shared/cors.ts";
+import { etagOf, sameTag } from "../_shared/etag.ts";
 
 /**
  * What the admin panel has switched for the app that is asking.
@@ -23,7 +24,8 @@ import { withCors } from "../_shared/cors.ts";
  * "update the app" must show on the sign-in screen too), and nothing here is
  * secret. The merge of the "all" row and the platform's own row happens in SQL
  * (get_app_controls). The answer is kept about a minute, here and by the
- * caller. If the switches cannot be read the answer is "everything on": an
+ * caller or a shared cache, and carries an ETag so asking again with
+ * If-None-Match is answered 304 with no body (F19). If the switches cannot be read the answer is "everything on": an
  * outage of the switches must not become an outage of the app.
  *
  * The api function enforces the same switches on every call, so hiding a
@@ -33,8 +35,9 @@ import { withCors } from "../_shared/cors.ts";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region, " +
-    PLATFORM_HEADER + ", " + VERSION_HEADER,
+    PLATFORM_HEADER + ", " + VERSION_HEADER + ", if-none-match",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Expose-Headers": "etag",
 };
 
 const reply = (body: unknown, cache: string, status = 200) =>
@@ -44,7 +47,24 @@ const reply = (body: unknown, cache: string, status = 200) =>
     headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": cache, Vary: PLATFORM_HEADER + ", " + VERSION_HEADER },
   });
 
+/** The answer with its ETag; 304 and no body when the caller already has exactly this one. */
+async function tagged(req: Request, body: unknown): Promise<Response> {
+  const res = reply(body, SHARED);
+  const tag = await etagOf(JSON.stringify(body));
+  if (sameTag(req.headers.get("If-None-Match"), tag)) {
+    const headers = new Headers(res.headers);
+    headers.set("ETag", tag);
+    headers.delete("Content-Type");
+    return new Response(null, { status: 304, headers });
+  }
+  res.headers.set("ETag", tag);
+  return res;
+}
+
 const cache = new ControlsCache(CONFIG_TTL_SECONDS * 1000);
+
+/** Fresh for a minute, for the caller and for a shared cache; then one more answer may be old while it is re-read. */
+const SHARED = `public, max-age=${CONFIG_TTL_SECONDS}, s-maxage=${CONFIG_TTL_SECONDS}, stale-while-revalidate=${CONFIG_TTL_SECONDS * 2}`;
 
 function clientOf(req: Request): Client {
   const url = new URL(req.url);
@@ -91,5 +111,6 @@ Deno.serve(withCors(async (req: Request) => {
   });
 
   if (!controls) return reply({ ...OPEN_CONFIG, platform: client.platform, appVersion: client.appVersion }, "no-store");
-  return reply(publicConfig(controls, client), `public, max-age=${CONFIG_TTL_SECONDS}`);
+  const config = publicConfig(controls, client);
+  return req.method === "GET" ? await tagged(req, config) : reply(config, SHARED);
 }));

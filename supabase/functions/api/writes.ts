@@ -8,7 +8,7 @@ import { catalogArgs, catalogCall, catalogContactRefusal, catalogKind, catalogRe
 import { roughPlace } from "../_shared/place.ts";
 import { MEDIA, OFFER_LIMITS, PRICE_LIMITS, PROFILE_LIMITS, PROOF_LIMITS, TOP_UP_PCTS, priceUnitProblem } from "../_shared/rules.ts";
 import { contactIssueMessage, findContactIssue, maskContacts, nameCarriesContact, profileIssueMessage } from "../_shared/contacts.ts";
-import { PROFILE_OWNER_SELECT } from "./columns.ts";
+import { BID_SELECT, PROFILE_OWNER_SELECT, PROOF_SELECT, TASK_PARTY_SELECT } from "./columns.ts";
 
 /**
  * Everything that changes something. The caller's id always comes from their
@@ -533,7 +533,7 @@ export const WRITE_OPS: Record<string, Op> = {
       const short = need - Number(wallet?.balance_minor ?? 0);
       if (short > 0) throw new OpError("Not enough money in your wallet", "WALLET_SHORT", String(short));
     }
-    const madeRows = rows(await db.from("tasks").insert(slots.length === 1 ? row : slots).select());
+    const madeRows = rows(await db.from("tasks").insert(slots.length === 1 ? row : slots).select(TASK_PARTY_SELECT));
     if (place.address) {
       for (const m of madeRows) await keepAddress(ctx, (m as { id?: unknown }).id, place.address);
     }
@@ -565,7 +565,7 @@ export const WRITE_OPS: Record<string, Op> = {
         })
         .eq("id", uuid(a, "id"))
         .eq("kind", "service")
-        .select(),
+        .select(TASK_PARTY_SELECT),
     )[0];
     if (!row) throw new OpError("This service can no longer be edited", "NOT_FOUND");
     await keepAddress(ctx, (row as { id?: unknown }).id, place.address);
@@ -588,7 +588,7 @@ export const WRITE_OPS: Record<string, Op> = {
           // The worker's own finish date (plan 1.19 J, migration 216). Old builds send none.
           ...(a.proposedDueAt != null ? { proposed_due_at: dueAtOrNull(a, "proposedDueAt") } : {}),
         })
-        .select(),
+        .select(BID_SELECT),
       quoteRefusal,
     )[0] ?? null;
   },
@@ -608,7 +608,7 @@ export const WRITE_OPS: Record<string, Op> = {
         })
         .eq("id", uuid(a, "bidId"))
         .eq("is_locked", false)
-        .select(),
+        .select(BID_SELECT),
       quoteRefusal,
     )[0];
     if (!row) throw new OpError("This offer was already accepted, so it can no longer be changed", "LOCKED");
@@ -644,7 +644,7 @@ export const WRITE_OPS: Record<string, Op> = {
       await db
         .from("task_proofs")
         .insert({ task_id: uuid(a, "taskId"), worker_id: userId, summary: str(a, "summary", PROOF_LIMITS.SUMMARY_MAX, 0), files })
-        .select(),
+        .select(PROOF_SELECT),
     )[0] ?? null;
   },
 
