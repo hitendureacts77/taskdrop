@@ -88,29 +88,30 @@ export function workTrackSteps(task: TrackTask, hiredAt: string | null | undefin
   }));
 }
 
-/** One plain line: what is happening now and what the customer does next. */
+/**
+ * One plain line: only what the rest of the task page does not already say (owner, 4 Dec 2026: each fact once a
+ * screen). The status chip, the steps above ("Paid and held", "Work started", "Approved and paid"), the deadline
+ * line and the bottom button ("Pay ₹X now", "Review the work and release") are not repeated. Empty when nothing
+ * is left to add, and the box is then left out.
+ */
 export function workNowLine(task: TrackTask, name: string, x: { autoDays: number }): string {
   // "the worker" when the name is unknown: capitalised where it starts a sentence.
   const Name = name ? name.charAt(0).toUpperCase() + name.slice(1) : name;
   switch (task.status) {
     case 'LOCKED':
-      return task.funded_at
-        ? `Your money is held safely. Waiting for ${name} to start. Phone numbers are shared once the work starts.`
-        : `${Name} is picked. Pay to start: nobody starts until your money is held.`;
+      return task.funded_at ? 'Phone numbers are shared once the work starts.' : 'Nobody starts until your money is held.';
     case 'TASK_STARTED':
-      return `${Name} is working on it. You will get a notification when the work is sent.`;
+      return 'You will get a notification when the work is sent.';
     case 'OVERDUE':
-      return `Past the agreed time and the work is not sent yet. Message ${name} to check in, or get help from the task menu.`;
+      return `Message ${name} to check in, or get help from the task menu.`;
     case 'WORK_DONE':
       return task.auto_complete_at
-        ? `${Name} sent the work. Check it, then approve or ask for changes. If you do neither by ${dayTime(new Date(task.auto_complete_at))}, it is approved automatically and ${name} is paid.`
-        : `${Name} sent the work. Check it, then approve or ask for changes. If you do neither within ${x.autoDays} days, it is approved automatically and ${name} is paid.`;
+        ? `If you do not approve or ask for changes by ${dayTime(new Date(task.auto_complete_at))}, it is approved automatically and ${name} is paid.`
+        : `If you do not approve or ask for changes within ${x.autoDays} days, it is approved automatically and ${name} is paid.`;
     case 'REVISION_REQUESTED':
-      return `You asked for changes. ${name} will send the work again.`;
-    case 'COMPLETED':
-      return `You approved the work. The payment was released to ${name}.`;
+      return `${Name} will send the work again.`;
     case 'AUTO_COMPLETED':
-      return `Approved automatically after the ${x.autoDays}-day check window. The payment was released to ${name}.`;
+      return `Approved automatically after the ${x.autoDays}-day check window.`;
     default:
       return '';
   }

@@ -86,7 +86,7 @@ import { isHunt } from '../lib/hunt';
 import { paymentLine, showAssignmentChip } from '../lib/taskStatusText';
 import { HireConfirm } from '../components/HireMoneyFlow';
 import { ReportCard, WorkTracker, type ReportInfo } from '../components/TaskProgressCards';
-import { orderTimeline, showsWorkTracker, type TimelineStage } from '../lib/taskProgress';
+import { orderTimeline, showsWorkTracker, workDeadline, type TimelineStage } from '../lib/taskProgress';
 import { listDisputeReasons } from '../data/extras';
 import { listProofs, type Proof } from '../data/api';
 
@@ -309,9 +309,15 @@ export function TaskManageScreen() {
   // City Hunt (D19): while it is open the page is the Hunt's finds, not offers.
   const hunting = isHunt(task) && task.status === 'OPEN';
 
+  // Which card leads Overview (V07): the report card for a task that is or was reported, else the work tracker.
+  const reportShown = task.status === 'DISPUTED' || Boolean(report && REPORT_STATUSES.includes(task.status));
+  const trackShown = !reportShown && Boolean(assignment) && showsWorkTracker(task.status);
+
   // Oldest first, top to bottom, in life-cycle order (owner, 4 Dec 2026, V06): lib/taskProgress orderTimeline.
+  // Said once a screen: with the work tracker on the page it is the one timeline (it starts at "Task created"), and
+  // this card is left out; the report card is the only place that says a problem was reported and what is held.
   const events: Event[] = orderTimeline<Event>([
-    { at: task.created_at, title: 'Task created', body: `“${task.title}” was posted`, icon: 'plus', stage: 'created' },
+    { at: task.created_at, title: 'Task created', icon: 'plus', stage: 'created' },
     ...bids.map((b): Event => ({
       at: b.created_at,
       title: `Offer received · ${rupees(b.price_minor / 100)}`,
@@ -320,17 +326,19 @@ export function TaskManageScreen() {
       stage: 'offer',
     })),
     ...(assignment ? [{ at: assignment.created_at, title: 'Offer accepted', body: worker?.display_name ? `${worker.display_name} was picked` : undefined, icon: 'check', stage: 'accepted' } as Event] : []),
-    ...(task.funded_at ? [{ at: task.funded_at, title: 'Payment held safely', body: formatINR(escrow) + ' held safely', icon: 'lock', stage: 'paid' } as Event] : []),
+    ...(task.funded_at ? [{ at: task.funded_at, title: 'Payment held safely', body: reportShown ? undefined : formatINR(escrow), icon: 'lock', stage: 'paid' } as Event] : []),
     ...(task.started_at ? [{ at: task.started_at, title: 'Work started', icon: 'play', stage: 'started' } as Event] : []),
     ...(task.work_done_at ? [{ at: task.work_done_at, title: 'Work submitted', body: task.status === 'WORK_DONE' ? 'Review it and release the payment' : undefined, icon: 'flag', stage: 'submitted' } as Event] : []),
-    // Reported: when it was reported if known, else the last change; kept after a decision too.
-    ...(task.status === 'DISPUTED' || report
-      ? [{ at: report?.at ?? task.updated_at, title: 'Problem reported', body: task.status === 'DISPUTED' ? 'TaskDrop’s team is looking at it' : 'TaskDrop’s team decided it', icon: 'gavel', stage: 'reported' } as Event]
-      : []),
     // A closed task also carries completed_at; only an approved one paid anybody.
-    ...(task.completed_at && (task.status === 'COMPLETED' || task.status === 'AUTO_COMPLETED') ? [{ at: task.completed_at, title: 'Completed', body: 'Payment released to the worker', icon: 'trophy', stage: 'end' } as Event] : []),
+    ...(task.completed_at && (task.status === 'COMPLETED' || task.status === 'AUTO_COMPLETED') ? [{ at: task.completed_at, title: 'Completed', body: reportShown ? undefined : 'Payment released to the worker', icon: 'trophy', stage: 'end' } as Event] : []),
     ...(task.status === 'CANCELLED' ? [{ at: task.updated_at, title: 'Task closed', icon: 'close', stage: 'end' } as Event] : []),
   ]);
+  // What happened before the hire, shown at the top of the work tracker.
+  const firstOffer = events.find((e) => e.stage === 'offer');
+  const beforeHire = [
+    { label: 'Task created', at: task.created_at },
+    ...(firstOffer ? [{ label: bids.length === 1 ? '1 offer received' : `${bids.length} offers received`, at: firstOffer.at }] : []),
+  ];
 
   // The fine rate the server has now (the admin can change it), else the built-in one.
   const cancelPct = fees.cancelFine ?? FEES.POST_START_CANCEL_PENALTY_PCT;
@@ -350,14 +358,17 @@ export function TaskManageScreen() {
 
   const primary: { label: string; onPress: () => void } | null =
     row.act === 'compare'
-      ? { label: bids.length === 1 ? 'Review the offer' : bids.length ? `Compare ${bids.length} offers` : 'Waiting for offers', onPress: () => openRow(row, { go, flash, setOpenTask, startedOf }) }
+      ? // No offers: no button (the notice above says it is waiting). The count is on the tab, not repeated here.
+        bids.length === 0
+        ? null
+        : { label: bids.length === 1 ? 'Review the offer' : 'Compare offers', onPress: () => openRow(row, { go, flash, setOpenTask, startedOf }) }
       : row.act === 'pay'
         ? { label: `Pay ${formatINR(escrow)} now`, onPress: () => openRow(row, { go, flash, setOpenTask, startedOf }) }
         : row.act === 'confirm'
           ? { label: 'Review the work and release', onPress: () => openRow(row, { go, flash, setOpenTask, startedOf }) }
           : row.act === 'active'
             ? // The progress is on this page now (Work progress card); this opens the live work page with the proof.
-              { label: 'Open the work page', onPress: () => openRow(row, { go, flash, setOpenTask, startedOf }) }
+              { label: task.status === 'WORK_DONE' ? 'Review the work' : 'Open the work page', onPress: () => openRow(row, { go, flash, setOpenTask, startedOf }) }
             : row.act === 'review'
               ? {
                   // Once rated, the button reads the review back (read-only); there is no second review.
@@ -555,7 +566,7 @@ export function TaskManageScreen() {
   // top of Overview, so "See the report" and "Track work" land with them in view.
   const workerFirst = worker?.display_name?.trim() || 'the worker';
   const reportCard =
-    task.status === 'DISPUTED' || (report && REPORT_STATUSES.includes(task.status)) ? (
+    reportShown ? (
       <ReportCard
         role="poster"
         status={task.status}
@@ -569,9 +580,11 @@ export function TaskManageScreen() {
       />
     ) : null;
   const tracker =
-    !reportCard && assignment && showsWorkTracker(task.status) ? (
-      <WorkTracker task={task} hiredAt={assignment.created_at} workerName={workerFirst} style={{ marginTop: 12 }} />
+    trackShown && assignment ? (
+      <WorkTracker task={task} hiredAt={assignment.created_at} workerName={workerFirst} before={beforeHire} style={{ marginTop: 12 }} />
     ) : null;
+  // The tracker's deadline line ("Submit by …") replaces the Closes by row below.
+  const trackDeadline = tracker ? workDeadline(task, Date.now()) : null;
   const hasNotices = Boolean(reportCard || tracker || (!twoPane && toldCard) || datePassed);
   const overview = (
     <>
@@ -580,7 +593,8 @@ export function TaskManageScreen() {
       {reportCard}
       {tracker}
       {twoPane ? null : toldCard}
-      <HoldLine taskId={task.id} />
+      {/* With a progress or report card on the page, where the money is is said there; only a stuck hold is added. */}
+      <HoldLine taskId={task.id} onlyStuck={Boolean(reportCard || tracker)} />
       <TaskPromotionResults taskId={task.id} />
       {datePassed ? (
         <View style={{ ...card, backgroundColor: t.colors.goldSoft, borderColor: t.colors.goldSoft }}>
@@ -637,6 +651,7 @@ export function TaskManageScreen() {
 
       <TaskQuestions taskId={task.id} role="answer" style={{ padding: 15, marginTop: 12 }} />
 
+      {trackShown ? null : (
       <View style={card}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Icon name="trending" size={16} color={t.colors.accentDeep} />
@@ -662,22 +677,23 @@ export function TaskManageScreen() {
           </FadeIn>
         ))}
       </View>
+      )}
 
       <View style={card}>
         <RNText style={tx('800', 15, t.colors.ink, { marginBottom: 4 })}>Task details</RNText>
-        {detailRow('Offers', String(bids.length))}
+        {/* While open, the offers count is on the tab and the way of choosing is the chip under the title. */}
+        {task.status === 'OPEN' || trackShown ? null : detailRow('Offers', String(bids.length))}
         {detailRow('Budget', rupees(task.benchmark_minor / 100))}
         {task.locked_minor ? detailRow('Accepted offer', rupees(task.locked_minor / 100)) : null}
-        {detailRow(
-          'Your payment',
-          paymentLine(task, !!assignment, formatINR(escrow)),
-        )}
-        {task.due_at
+        {/* An open report shows the money held in its own Money row. */}
+        {task.status === 'DISPUTED' && task.funded_at ? null : detailRow('Your payment', paymentLine(task, !!assignment, formatINR(escrow), Boolean(tracker)))}
+        {/* No countdown once the work is sent, reported or the task has ended. */}
+        {trackDeadline || reportShown || ['WORK_DONE', 'COMPLETED', 'AUTO_COMPLETED', 'CANCELLED'].includes(task.status) ? null : task.due_at
           ? detailRow('Closes by', formatDeadline(new Date(task.due_at)) + (left ? ` · ${left}` : ''))
           : detailRow('Closes by', 'No fixed date · open task')}
         {detailRow('Category', categoryLabel(task))}
         {task.difficulty ? detailRow('Difficulty', task.difficulty.charAt(0).toUpperCase() + task.difficulty.slice(1)) : null}
-        {detailRow('Assignment', task.assignment_mode === 'auto' ? 'Auto-hire' : 'See offers')}
+        {task.status === 'OPEN' ? null : detailRow('Assignment', task.assignment_mode === 'auto' ? 'Auto-hire' : 'See offers')}
         {detailRow('Location', detail?.address ?? task.loc_label ?? 'Not set')}
         {(task.skills ?? []).length > 0 ? (
           <View style={{ marginTop: 8 }}>
@@ -724,10 +740,10 @@ export function TaskManageScreen() {
     <>
       {worker ? (
         <View style={card}>
-          <RNText style={tx('600', 11, t.colors.muted, { letterSpacing: 1.2 })}>WORKER</RNText>
+          {/* No "WORKER" caption: the tab (or the column heading) over this card is already called Worker. */}
           <Pressable
             onPress={() => go('publicProfile', { userId: worker.id })}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
             accessibilityRole="button"
           >
             <View style={{ width: 42, height: 42, borderRadius: 999, backgroundColor: t.colors.purpleFill, alignItems: 'center', justifyContent: 'center' }}>
@@ -756,10 +772,9 @@ export function TaskManageScreen() {
 
       {task.status === 'OPEN' ? (
         bids.length === 0 ? (
-          <>
-          {toldCard}
-          <EmptyState icon="users" title="No offers yet" body="You’ll get a notification when an offer comes in." />
-        </>
+          // The waiting notice already says a notification comes with the first offer; the empty state is only for
+          // a task without that notice (a service listing).
+          toldCard ?? <EmptyState icon="users" title="No offers yet" body="You’ll get a notification when an offer comes in." />
         ) : (
           <>
             {invitesCard}
@@ -802,9 +817,8 @@ export function TaskManageScreen() {
               </View>
             ) : null}
             <RNText style={tx('400', 12, t.colors.muted, { marginTop: 14, lineHeight: 17 })}>
-              {bids.length === 1
-                ? 'One worker has sent an offer. Select it now, or wait for more.'
-                : `${bids.length} workers have sent offers. Filter them, then select the one you want.`}
+              {/* How many is on the tab ("Worker offers (3)"); this line only says what to do. */}
+              {bids.length === 1 ? 'Select it now, or wait for more.' : 'Filter them, then select the one you want.'}
             </RNText>
             {/* Desktop: the filters wrap inside the column instead of scrolling sideways (the last one was cut off). */}
             <ScrollView
@@ -1066,7 +1080,6 @@ export function TaskManageScreen() {
           <PrimaryButton
             label={primary.label}
             onPress={primary.onPress}
-            disabled={row.act === 'compare' && bids.length === 0}
             style={desktop ? { minWidth: 260, paddingHorizontal: 32 } : undefined}
           />
         </View>

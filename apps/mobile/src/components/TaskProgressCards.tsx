@@ -86,7 +86,7 @@ function CardHead({ icon, title, tone = 'accent' }: { icon: IconName; title: str
 }
 
 /** The "what's happening now" box under a stepper. */
-function NowBox({ text, tone = 'accent' }: { text: string; tone?: 'accent' | 'signal' | 'gold' }) {
+function NowBox({ text, tone = 'accent', title = 'WHAT’S HAPPENING NOW' }: { text: string; tone?: 'accent' | 'signal' | 'gold'; title?: string }) {
   const t = useTheme();
   const look =
     tone === 'signal'
@@ -96,30 +96,32 @@ function NowBox({ text, tone = 'accent' }: { text: string; tone?: 'accent' | 'si
         : { bg: t.colors.accentSoft, fg: t.colors.accentDeep };
   return (
     <View accessibilityLiveRegion="polite" style={{ marginTop: 14, backgroundColor: look.bg, borderRadius: 12, padding: 12 }}>
-      <RNText style={tx('700', 11, look.fg, { letterSpacing: 0.4, marginBottom: 3 })}>WHAT’S HAPPENING NOW</RNText>
+      <RNText style={tx('700', 11, look.fg, { letterSpacing: 0.4, marginBottom: 3 })}>{title}</RNText>
       <RNText style={tx('500', 13, look.fg, { lineHeight: 19 })}>{text}</RNText>
     </View>
   );
 }
 
 /**
- * The work tracker on the customer's task page: Hired -> Paid and held -> Work started -> Work sent -> Approved
- * and paid, each with its date, one plain "what's happening now" line and the deadline. The page's own buttons
+ * The work tracker on the customer's task page: what happened before the hire (`before`: task created, offers),
+ * then Hired -> Paid and held -> Work started -> Work sent -> Approved and paid, each with its date, one plain "what's happening now" line and the deadline. The page's own buttons
  * (pay, review the work, open the live work page) stay where they are.
  */
 export function WorkTracker({
   task,
   hiredAt,
   workerName,
+  before = [],
   style,
 }: {
   task: TrackTask;
   hiredAt: string | null | undefined;
   workerName: string;
+  before?: { label: string; at: string | null }[];
   style?: object;
 }) {
   const t = useTheme();
-  const steps = workTrackSteps(task, hiredAt);
+  const steps = [...before.map((b) => ({ ...b, state: 'done' as const })), ...workTrackSteps(task, hiredAt)];
   const deadline = workDeadline(task, Date.now());
   const line = workNowLine(task, workerName, { autoDays: TIMING.REVIEW_WINDOW_DAYS });
   const tone = task.status === 'OVERDUE' ? 'signal' : task.status === 'WORK_DONE' || (task.status === 'LOCKED' && !task.funded_at) ? 'gold' : 'accent';
@@ -168,7 +170,7 @@ export function ReportCard({
   heldText: string | null;
   /** Where the customer's money goes back to. */
   refundTo: 'source' | 'wallet';
-  /** The latest proof of work sent, if any. */
+  /** The latest proof of work sent; null when none was sent; undefined when the page shows the proof itself. */
   proof?: { summary: string; files: number; at: string } | null;
   onAddInfo: () => void;
   onOpenProof?: () => void;
@@ -182,17 +184,21 @@ export function ReportCard({
   // Only a payment-company hold can be split (migration 255); the old wallet path cannot.
   const split = refundTo === 'source' ? ', or it is split between you' : '';
   const dest = refundTo === 'source' ? 'the card or UPI you paid with' : 'your wallet';
+  // Said once a screen (owner, 4 Dec 2026): the stepper says TaskDrop is reviewing or has decided and the Money row
+  // says it is held, so this box only adds what can come of it. On the worker's page the banner above says how the
+  // task ended ("Approved and paid"), so a decided report there adds only what the banner does not say.
+  const Other = otherName ? otherName.charAt(0).toUpperCase() + otherName.slice(1) : otherName;
   const next = open
     ? poster
-      ? `Your money stays held. TaskDrop’s team looks at what you and ${otherName} sent, then decides: ${otherName} is paid, or you get your money back${split}. You will get a notification with the decision.`
-      : `The money stays held. TaskDrop’s team looks at what you and the customer sent, then decides: you are paid, or the customer gets the money back${split}. You will get a notification with the decision.`
-    : outcome === 'worker'
-      ? poster
-        ? `TaskDrop has decided: ${otherName} was paid all or part of the price, and any part for you goes back to ${dest}. The decision and the reasons were sent to you as a notification.`
-        : 'TaskDrop has decided: you were paid all or part of the price. The decision and the reasons were sent to you as a notification.'
-      : poster
-        ? `TaskDrop has decided: you get your money back, to ${dest}. The decision and the reasons were sent to you as a notification.`
-        : 'TaskDrop has decided: the customer gets the money back, so this task is not paid. The decision and the reasons were sent to you as a notification.';
+      ? `${Other} is paid, or you get your money back${split}. You will get a notification with the decision.`
+      : `You are paid, or the customer gets the money back${split}. You will get a notification with the decision.`
+    : !poster
+      ? outcome === 'worker'
+        ? 'The decision and the reasons were sent to you as a notification.'
+        : 'The customer gets the money back, so this task is not paid. The reasons were sent to you as a notification.'
+      : outcome === 'worker'
+        ? `${Other} was paid all or part of the price, and any part for you goes back to ${dest}. The reasons were sent to you as a notification.`
+        : `You get your money back, to ${dest}. The reasons were sent to you as a notification.`;
 
   const row = (label: string, value: ReactNode) => (
     <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: t.colors.line }}>
@@ -203,7 +209,8 @@ export function ReportCard({
 
   return (
     <View style={[{ ...cardSurface(t, 18), padding: 16, borderColor: open ? t.colors.signal : t.colors.line, borderWidth: open ? 1.5 : 1 }, style]}>
-      <CardHead icon="gavel" title={open ? 'Problem reported' : 'Report decided'} tone={open ? 'signal' : 'accent'} />
+      {/* Not "Problem reported": the status chip (customer) or the card's first row already says it. */}
+      <CardHead icon="gavel" title={open ? 'Report details' : 'Report decided'} tone={open ? 'signal' : 'accent'} />
 
       {report === undefined ? (
         <RNText style={tx('500', 13, t.colors.muted)}>Loading the report…</RNText>
@@ -221,7 +228,9 @@ export function ReportCard({
             </View>,
           )}
           {row('Reason', report.reason?.trim() ? `“${report.reason.trim()}”` : 'No reason was written')}
-          {proof
+          {proof === undefined
+            ? null
+            : proof
             ? row(
                 'Proof of work',
                 <View>
@@ -239,14 +248,14 @@ export function ReportCard({
                 </View>,
               )
             : row('Proof of work', 'None sent before the report')}
-          {open && heldText ? row('Money', `${heldText} held until TaskDrop decides`) : null}
+          {open && heldText ? row('Money', `${heldText} held`) : null}
         </View>
       )}
 
       <View style={{ marginTop: 16 }}>
         <Stepper steps={reportSteps(outcome)} />
       </View>
-      <NowBox text={next} tone={open ? 'signal' : 'accent'} />
+      <NowBox text={next} tone={open ? 'signal' : 'accent'} title={open ? 'WHAT CAN HAPPEN NEXT' : 'THE RESULT'} />
 
       {open ? (
         <Pressable

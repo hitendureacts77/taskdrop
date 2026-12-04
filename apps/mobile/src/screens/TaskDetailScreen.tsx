@@ -434,10 +434,8 @@ function TaskDetailBody() {
 
   const recordLabel = isService ? 'Tasks done' : 'Tasks posted';
   const requests = person?.requestsPosted ?? null;
-  const posterRecord =
-    other && requests !== null
-      ? requests + (requests === 1 ? ' task posted' : ' tasks posted') + (other.ratingCount > 0 ? ' · ★ ' + other.rating.toFixed(1) : ' · no reviews yet')
-      : null;
+  // For the person sheet, which shows the rating (or "No reviews yet") itself.
+  const posterRecord = other && requests !== null ? requests + (requests === 1 ? ' task posted' : ' tasks posted') : null;
   const serviceRows = serviceFactRows({
     priceMinor: detail.amountMinor,
     minutes: live?.minutes ?? detail.minutes ?? null,
@@ -454,7 +452,12 @@ function TaskDetailBody() {
     lastSeenLabel: other ? presenceOf(other.lastSeen).label : null,
   });
   // The jobs line is the worker's record in the header sheet and the desktop card.
-  const recordValue = isService ? (serviceRows.find((r) => r.label === 'Tasks done')?.value ?? null) : posterRecord;
+  // Under the "Tasks posted" label the row is only the number (the rating is beside the name above).
+  const recordValue = isService
+    ? (serviceRows.find((r) => r.label === 'Tasks done')?.value ?? null)
+    : posterRecord && other
+      ? `${requests}${other.ratingCount > 0 ? '' : ' · no reviews yet'}`
+      : null;
 
   // Never claim "nearby" when neither side has shared a location: the row is then left out, not "Not shared".
   const distanceValue: string | null =
@@ -485,7 +488,8 @@ function TaskDetailBody() {
     ? serviceRows
     : [
         ...(recordValue ? [{ label: recordLabel, value: recordValue }] : []),
-        ...(distanceValue ? [{ label: 'Distance', value: distanceValue }] : []),
+        // The emergency card already says how far it is.
+        ...(distanceValue && !isNow ? [{ label: 'Distance', value: distanceValue }] : []),
       ];
 
   // Asking for the posted price is an offer; asking for a different one is a
@@ -785,7 +789,8 @@ function TaskDetailBody() {
   const delivers = deliveryIn(live?.minutes ?? detail.minutes ?? null);
   const secondStat = isService ? (delivers ? { label: 'DELIVERS IN', value: delivers } : null) : shownBy ? { label: 'COMPLETE BY', value: shownBy } : null;
 
-  const priceRow = (
+  // An emergency task's red card already has the price and "Needed by", so the row is left out there.
+  const priceRow = isNow ? null : (
         <View
           style={{
             flexDirection: 'row',
@@ -813,10 +818,6 @@ function TaskDetailBody() {
         </View>
   );
 
-  // A worker on a task with no fixed date gives their own finish date in the offer (plan 1.19 J).
-  const finishNote = worker && !isService && noDate ? (
-    <RNText style={tx('500', 13, t.colors.muted, { marginTop: 10, lineHeight: 18 })}>Say in your offer when you can finish it.</RNText>
-  ) : null;
   const optionsRow = detail.options?.length ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
             {detail.options.map((o) => (
@@ -890,15 +891,17 @@ function TaskDetailBody() {
              reasons — closed, already sent an offer — each leave the person
              somewhere different to go next. */
           <Card style={offerGap}>
-            <RNText style={tx('600', 13, t.colors.muted, { marginBottom: 8 })}>
-              {verdict.code === 'duplicate' ? (myOffer?.is_locked ? 'OFFER ACCEPTED' : 'OFFER SENT') : 'CLOSED FOR OFFERS'}
-            </RNText>
+            {/* Closed or accepted: the sentence below says it, so no caption over it. */}
+            {verdict.code === 'duplicate' && !myOffer?.is_locked ? (
+              <RNText style={tx('600', 13, t.colors.muted, { marginBottom: 8 })}>OFFER SENT</RNText>
+            ) : null}
             <RNText style={tx('600', 15, t.colors.ink, { lineHeight: 22 })}>
               {verdict.code === 'duplicate'
                 ? myOffer?.is_locked
                   ? OFFER_COPY.accepted.note
                   : myOffer
-                    ? `Your offer: ${formatINR(myOffer.price_minor)}. You can change the price, message, hours or date until the customer picks someone.`
+                    ? // Your price is your own row ("You") in Offers on this task when that list is on the page.
+                      `${offersBoard ? '' : `Your offer: ${formatINR(myOffer.price_minor)}. `}You can change the price, message, hours or date until the customer picks someone.`
                     : verdict.reason
                 : verdict.reason}
             </RNText>
@@ -1038,12 +1041,8 @@ function TaskDetailBody() {
               ))}
             </View>
           ) : null}
-          {worker && !counterMode ? (
-            <View style={{ alignItems: 'center' }}>
-              <RNText style={tx('800', 34, t.colors.ink, { letterSpacing: -0.8 })}>{formatINR(detail.amountMinor)}</RNText>
-              <RNText style={tx('500', 12, t.colors.muted, { marginTop: 2 })}>The posted price</RNText>
-            </View>
-          ) : (
+          {/* Accepting the posted price: the "Accept" choice above already names it. */}
+          {worker && !counterMode ? null : (
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Pressable
               onPress={() => setQuote((q) => Math.max(MIN_QUOTE_MINOR, q - QUOTE_STEP_MINOR))}
@@ -1133,7 +1132,8 @@ function TaskDetailBody() {
               ) : null}
             </View>
           ) : (
-            worker && realId ? (
+            // With the offers list on the page, the line over the button says who sees what: not twice.
+            worker && realId && !offersBoard ? (
               <RNText style={tx('400', 13, t.colors.muted, { marginTop: 14, textAlign: 'center' })}>
                 Quick. The customer sees your price and your profile.
               </RNText>
@@ -1166,9 +1166,7 @@ function TaskDetailBody() {
             style={{ marginTop: t.spacing.lg }}
           />
           <RNText style={tx('500', 12, t.colors.muted, { marginTop: 10, textAlign: 'center' })}>
-            {countering
-              ? 'Not happy with the price? Name your own. You can send one offer per task and edit it later.'
-              : 'One offer per task. You can edit it later. Phone numbers stay hidden until the work starts.'}
+            One offer per task. You can edit it later.
           </RNText>
         </Card>
         );
@@ -1220,7 +1218,7 @@ function TaskDetailBody() {
         onClose={() => setShowPerson(false)}
         userId={otherId}
         name={displayName}
-        meta={[recordValue, displayMeta].filter(Boolean).join(' · ') || displayMeta}
+        meta={[isService ? recordValue : posterRecord, displayMeta].filter(Boolean).join(' · ') || displayMeta}
         rating={other?.rating ?? 0}
         ratingCount={other?.ratingCount ?? 0}
         // A worker is looking at whoever posted the task, and vice versa.
@@ -1235,7 +1233,6 @@ function TaskDetailBody() {
       <View style={deskCard}>
         {titleBlock}
         {optionsRow}
-        {finishNote}
       </View>
       <View style={{ ...deskCard, paddingVertical: 8 }}>{detailRowsBlock}</View>
       {questionsBlock}
@@ -1244,7 +1241,7 @@ function TaskDetailBody() {
   );
   const deskRight = (top: number) => (
     <View style={{ paddingTop: top, gap: 16 }}>
-      <View style={{ ...deskCard, paddingVertical: 0 }}>{priceRow}</View>
+      {priceRow ? <View style={{ ...deskCard, paddingVertical: 0 }}>{priceRow}</View> : null}
       {inviteCard}
       {offerPanel}
       <View style={{ ...deskCard, padding: 18 }}>{posterCard}</View>
@@ -1255,8 +1252,8 @@ function TaskDetailBody() {
   if (gone) return <TaskUnavailable />;
 
   if (split) {
-    // An open task with no date (plan 1.19 K), or whose date passed (J): say so instead of a countdown.
-    const timeLeftText = noDate ? 'No fixed date' : timeLeft(live?.dueAt);
+    // No countdown for an open task with no date (plan 1.19 K) or whose date passed (J): COMPLETE BY below says so.
+    const timeLeftText = noDate ? null : timeLeft(live?.dueAt);
     const remote = live ? live.lat === null : false;
     const posted = timeAgo(live?.createdAt);
     const chip = (key: string, icon: 'globe' | 'clock', label: string, tone: 'accent' | 'gold' | 'plain') => (
@@ -1299,8 +1296,9 @@ function TaskDetailBody() {
                 {live?.only ? <OnlyOnTaskDropPill style={{ marginTop: 8 }} /> : null}
                 <RNText accessibilityRole="header" style={tx('800', 30, t.colors.ink, { letterSpacing: -0.8, marginTop: 6, lineHeight: 36 })}>{detail.title}</RNText>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
-                  {remote ? chip('remote', 'globe', 'Remote / online', 'accent') : null}
-                  {timeLeftText && !huntTask ? chip('left', 'clock', timeLeftText === 'overdue' ? 'Overdue' : timeLeftText, noDate || timeLeftText === 'overdue' ? 'plain' : 'gold') : null}
+                  {/* A request's DISTANCE below already says remote. */}
+                  {remote && isService ? chip('remote', 'globe', 'Remote / online', 'accent') : null}
+                  {timeLeftText && !huntTask ? chip('left', 'clock', timeLeftText === 'overdue' ? 'Overdue' : timeLeftText, timeLeftText === 'overdue' ? 'plain' : 'gold') : null}
                   {posted ? chip('posted', 'clock', `Posted ${posted}`, 'plain') : null}
                 </View>
                 <View style={{ flexDirection: 'row', marginTop: 20, borderWidth: 1, borderColor: t.colors.line, borderRadius: 12, overflow: 'hidden' }}>
@@ -1317,7 +1315,6 @@ function TaskDetailBody() {
                   ))}
                 </View>
                 {optionsRow}
-                {finishNote}
                 {body ? (
                   <View style={{ marginTop: 22 }}>
                     <RNText style={tx('800', 15, t.colors.ink, { marginBottom: 8 })}>{isService ? 'About this service' : 'What they need'}</RNText>
@@ -1380,7 +1377,6 @@ function TaskDetailBody() {
         {titleBlock}
         {priceRow}
         {optionsRow}
-        {finishNote}
         {detailBlock}
         {inviteCard}
         {offerPanel}

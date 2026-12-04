@@ -48,8 +48,8 @@ export function MoneyFlowSteps({ name, planB, fineNote }: MoneyFlowProps) {
     {
       title: `You pay TaskDrop, not ${who}`,
       body: planB
-        ? `Your money is held safely by Razorpay, our payment partner. ${Who} does not get it yet.`
-        : `It is taken from your wallet and held for this task. ${Who} does not get it yet.`,
+        ? 'Your money is held safely by Razorpay, our payment partner.'
+        : 'It is taken from your wallet and held for this task.',
     },
     { title: `${Who} does the work`, body: 'Phone numbers are shared once the work starts.' },
     {
@@ -57,7 +57,7 @@ export function MoneyFlowSteps({ name, planB, fineNote }: MoneyFlowProps) {
       body: `Only then is ${who} paid. If you neither approve nor report a problem within ${days} days of the work being sent, it is approved automatically.`,
     },
     {
-      title: 'Not going ahead? You get it back',
+      title: 'Not going ahead?',
       // One short line per case (before the start, after it, work not right), so it reads at a glance.
       body: `${fineNote.replace('. Once ', '.\nOnce ')}\nIf the work is not right, report a problem: the money stays held until TaskDrop decides.`,
     },
@@ -177,12 +177,9 @@ export function HireConfirm({
             <RNText accessibilityRole="header" style={tx('800', 21, t.colors.ink, { letterSpacing: -0.4 })}>
               Hire {first}?
             </RNText>
-            <RNText style={tx('400', 13, t.colors.muted, { marginTop: 4, lineHeight: 19 })}>
-              {planB ? 'You pay by UPI or card now. TaskDrop keeps it safe until the work is done.' : 'Paid from your TaskDrop wallet now and kept safe until the work is done.'}
-            </RNText>
-
+            {/* No subtitle and a plain "Total": the four steps below say once how the money is held. */}
             <View style={{ marginTop: 16, backgroundColor: t.colors.surface2, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12 }}>
-              <FeeBreakdown offerMinor={priceMinor} feeRate={feeRate} heldMinor={total} note={false} />
+              <FeeBreakdown offerMinor={priceMinor} feeRate={feeRate} heldMinor={total} note={false} totalLabel="Total" />
             </View>
 
             <RNText style={tx('800', 14, t.colors.ink, { marginTop: 20, marginBottom: 12 })}>How paying works</RNText>

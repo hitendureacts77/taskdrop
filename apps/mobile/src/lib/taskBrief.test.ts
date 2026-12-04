@@ -74,6 +74,12 @@ const REPAIR = /What’s the problem|Can it be ridden or driven|What’s wrong w
 const SUBJECTS: { say: string; category: string; asks: RegExp; never?: RegExp }[] = [
   // cleaning, of many different things
   { say: 'I want someone to clean my vehicles', category: 'Home Services', asks: /Which vehicle\?.*How many vehicles\?.*What kind of wash\?.*water and cleaning supplies/, never: new RegExp(`${HOUSE.source}|${REPAIR.source}`) },
+  ...['clean my two-wheeler', 'clean my 4 wheeler', 'wash my auto rickshaw', 'wash my auto', 'clean my truck', 'wash our tempo'].map((say) => ({
+    say,
+    category: 'Home Services',
+    asks: /What kind of wash\?/,
+    never: /Which vehicle|How dirty|How big is the place/,
+  })),
   { say: 'Vehicle cleaning', category: 'Home Services', asks: /What kind of wash\?/, never: new RegExp(`${HOUSE.source}|${REPAIR.source}`) },
   { say: 'car wash at home', category: 'Home Services', asks: /What kind of wash\?/, never: /Which vehicle|What’s the problem/ },
   { say: 'wash my bike every sunday', category: 'Home Services', asks: /What kind of wash\?/, never: /Which vehicle|What’s the problem/ },
@@ -176,4 +182,10 @@ test('the written title is a whole title, not cut at "and…" (plan 1.9 bug 8)',
   assert.ok(!/…$/.test(long), long);
   assert.ok(!/\s(and|with|to|on|a)$/i.test(long), long);
   assert.equal(titleFrom('Paint my bedroom walls, the colour is light blue, and also fix the cracks near the window frame please'), 'Paint my bedroom walls, the colour is light blue');
+});
+
+test('"I need my bike washed" is titled by what to do', () => {
+  assert.equal(titleFrom('I need my bike washed'), 'Wash my bike');
+  assert.equal(titleFrom('Please I want our water tank cleaned today'), 'Clean our water tank today');
+  assert.equal(titleFrom('I need my fan fixed'), 'Fix my fan');
 });

@@ -372,10 +372,8 @@ export function EscrowScreen() {
 
   const amountBlock = (
     <>
-      <RNText style={tx('400', 13, t.colors.muted, { marginTop: desktop ? 20 : 24 })}>
-        {planB ? 'Held by Razorpay until you approve' : 'Locked in the task until it is done'}
-      </RNText>
-      <RNText style={tx('700', 15, t.colors.ink, { marginTop: 6 })} numberOfLines={2}>
+      {/* How the money is held is said once, by the steps under "How paying works" (owner, 4 Dec 2026). */}
+      <RNText style={tx('700', 15, t.colors.ink, { marginTop: desktop ? 20 : 24 })} numberOfLines={2}>
         {title}
       </RNText>
       <RNText style={tx('800', 44, t.colors.ink, { letterSpacing: -1.76, lineHeight: 46.2, marginTop: 5 })}>
@@ -392,6 +390,7 @@ export function EscrowScreen() {
         feeMinor={feeMinor}
         heldMinor={totalMinor}
         note={false}
+        totalLabel="Total"
         extra={by ? [{ label: 'Complete by', value: by }] : undefined}
       />
     </View>
@@ -403,10 +402,7 @@ export function EscrowScreen() {
       <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: t.colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name="lock" size={18} color={t.colors.accentDeep} />
       </View>
-      <View style={{ flex: 1 }}>
-        <RNText style={tx('700', 14, t.colors.ink)}>Pay with UPI, card or netbanking</RNText>
-        <RNText style={tx('400', 13, t.colors.muted, { marginTop: 3 })}>Held by Razorpay until you approve the work.</RNText>
-      </View>
+      <RNText style={tx('700', 14, t.colors.ink, { flex: 1 })}>Pay with UPI, card or netbanking</RNText>
     </View>
   ) : (
     <View
@@ -556,7 +552,6 @@ export function EscrowScreen() {
       </RNText>
     </Pressy>
   ));
-  const phoneNumbersNote = 'Phone numbers are shared once the work starts.';
 
   // A7: while waiting, a way back into the same payment; after two minutes, say what is happening.
   const linkStyle = { paddingVertical: 8, paddingHorizontal: 6, alignItems: 'center' as const };
@@ -662,7 +657,7 @@ export function EscrowScreen() {
       <Screen padded={false}>
         <FormPage
           aside={lockNote}
-          actions={<ActionBar hint={phoneNumbersNote}>{payButton}</ActionBar>}
+          actions={<ActionBar>{payButton}</ActionBar>}
         >
           <FormSection first>
             {backRow}
@@ -695,8 +690,8 @@ export function EscrowScreen() {
 
       <KeyboardSafe style={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 24 }}>
         {payButton}
+        {/* "Phone numbers are shared once the work starts" is step 2 of How paying works, not said again here. */}
         {payStatus}
-        <RNText style={tx('400', 12, t.colors.muted, { textAlign: 'center', marginTop: 10 })}>{phoneNumbersNote}</RNText>
       </KeyboardSafe>
 
       {addFunds}

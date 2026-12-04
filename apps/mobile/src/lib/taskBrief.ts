@@ -197,6 +197,11 @@ const x = (label: string, cost: number): Opt => ({ label, cost });
 
 // -------------------------------------------------------------- language ----
 
+/** A vehicle named in the request, with the words India uses ("two-wheeler", "auto", "tempo"). A bare "auto"
+ *  counts only as "my auto", so "auto-pay" is not a vehicle. */
+const NAMED_VEHICLE =
+  "car|bike|motorcycle|motorbike|scooter|activa|bullet|bicycle|cycle|e-bike|ebike|suv|jeep|sedan|hatchback|(?:two|three|four|2|3|4)[- ]?wheeler|(?:auto[- ]?)?rickshaw|(?:my|our) auto(?!-| (?:pay|debit|renew|reply|save|correct))|truck|lorry|van|tempo|tractor";
+
 /** Hinglish and spelling variants, mapped onto the words the topics use. */
 const SYNONYMS: [RegExp, string][] = [
   [/\bscooty\b/g, 'scooter'],
@@ -315,7 +320,7 @@ const TOPICS: Topic[] = [
     subject: /\b(bike|motorcycle|motorbike|scooter|activa|bullet|car|cycle|bicycle|e-bike|ebike|vehicle)\b/,
     weak: /\b(mechanic|repair|fix|service|servicing|start(ing)? problem|won't start|not starting|noise|oil change)\b/,
     asks: [
-      { question: 'What type of vehicle is it?', label: 'Vehicle', options: ['Motorcycle', 'Scooter', 'Car', x('Bicycle', 0.5), 'E-bike or e-scooter'], skipIf: /\b(motorcycle|motorbike|bike|scooter|activa|car|cycle|bicycle|e-bike|ebike)\b/ },
+      { question: 'What type of vehicle is it?', label: 'Vehicle', options: ['Motorcycle', 'Scooter', 'Car', x('Bicycle', 0.5), 'E-bike or e-scooter'], skipIf: new RegExp(`\\b(${NAMED_VEHICLE})\\b`) },
       { question: 'What’s the problem?', label: 'Problem', options: ['Won’t start', x('Puncture or tyre', 0.5), 'Strange noise or vibration', 'Brakes or clutch', x('Dent, scratch or paint', 1.5), x('General service', 1.2), 'Not sure — needs a look'], skipIf: /\b(puncture|flat tyre|won't start|not starting|brake|clutch|noise|servicing|service|dent|dents|scratch|scratches|paint|painting)\b/ },
       { question: 'Can it be ridden or driven?', label: 'Condition', options: ['Yes, it runs', x('No, it needs a mechanic to come', 1.3), x('Needs towing', 2)] },
       { question: 'Where is it right now?', label: 'Location', options: ['At my home', 'At my office', x('Stuck on the road', 1.3), 'Can bring it to a garage'], skipIf: PLACE },
@@ -468,7 +473,7 @@ const TOPICS: Topic[] = [
     noun: 'vehicle cleaning',
     strong: /$^/,
     asks: [
-      { question: 'Which vehicle?', label: 'Vehicle', options: ['Car', x('SUV or big car', 1.3), x('Bike or scooter', 0.5), x('Bicycle', 0.3)], skipIf: /\b(car|bike|motorcycle|motorbike|scooter|activa|bullet|bicycle|cycle|suv|jeep|sedan|hatchback)\b/ },
+      { question: 'Which vehicle?', label: 'Vehicle', options: ['Car', x('SUV or big car', 1.3), x('Bike or scooter', 0.5), x('Bicycle', 0.3)], skipIf: new RegExp(`\\b(${NAMED_VEHICLE})\\b`) },
       { question: 'How many vehicles?', label: 'Quantity', options: [x('Just one', 1), x('2', 1.8), x('3 or more', 2.6)], skipIf: /\b(\d+|one|two|three|four|five|both)\s+(car|bike|vehicle|scooter|motorcycle|motorbike|bicycle|cycle|suv)\b/ },
       { question: 'What kind of wash?', label: 'Wash', options: [x('Outside wash', 0.7), 'Inside and outside', x('Full detailing or polish', 2.5), x('Daily dusting and wipe', 0.4)], skipIf: /\b(detailing|polish|polishing|interior|exterior|dusting|wipe)\b/ },
       { question: 'Who brings water and cleaning supplies?', label: 'Supplies', options: ['Worker brings everything', 'Water is here, worker brings the rest', 'I have everything'] },
@@ -574,7 +579,7 @@ const TOPICS: Topic[] = [
     key: 'moving',
     category: 'Home Services',
     noun: 'help with moving',
-    strong: /\b(shift|shifting|move house|moving house|relocate|relocation|packers|movers|packing|unpacking|loading|unloading|tempo|mini truck)\b/,
+    strong: /\b(shift|shifting|move house|moving house|relocate|relocation|packers|movers|packing|unpacking|loading|unloading|(?<!\b(?:my|our) )tempo|mini truck)\b/,
     weak: /\b(move|moving|heavy|lift)\b/,
     asks: [
       { question: 'What are you moving?', label: 'Moving', options: [x('A few items', 0.5), x('1 BHK', 1), x('2 BHK', 1.6), x('3 BHK or more', 2.4), x('Office', 2)], skipIf: /\b\d ?bhk\b/ },
@@ -1303,7 +1308,7 @@ const REPAIR_WORDS = /\b(repair|repairing|mend|mending)\b/;
 const TRANSLATE_ACT = /\b(translate|translation|translator)\b/;
 
 const SUBJECT = {
-  vehicle: /\b(vehicle|car|bike|motorcycle|motorbike|scooter|activa|bullet|bicycle|cycle|e-bike|ebike|suv|jeep|sedan|hatchback)\b/,
+  vehicle: new RegExp(`\\b(vehicle|${NAMED_VEHICLE})\\b`),
   tank: /\b(water tank|overhead tank|sump|syntex|(roof|terrace|plastic|concrete|underground|loft|water) tank)\b/,
   pet: /\b(dog|cat|pet)\b/,
   clothes: /\b(clothes|laundry|uniform|saree|sari|shirt|bedsheet|blanket|towel)\b/,
@@ -1470,9 +1475,16 @@ export function titleFrom(prompt: string): string {
     .replace(/\s+(please|pls|plz|asap|urgently|urgent)[.!?]*$/i, '')
     .replace(/\s+(chahiye|chahie|karna hai|karni hai|karwana hai|karwani hai|karwana|karwani|hai)[.!?]*$/i, '')
     .replace(/[.!?,\s]+$/, '');
+  // "my bike washed" (left over from "I need my bike washed") -> "Wash my bike".
+  s = s.replace(
+    /^(my|our) ((?:[\w'-]+ ){0,2}[\w'-]+) (washed|cleaned|fixed|repaired|painted|ironed|serviced)\b/i,
+    (_all, whose: string, thing: string, done: string) => `${DO_IT[done.toLowerCase()]!} ${whose.toLowerCase()} ${thing}`,
+  );
   if (s.length < 4) s = prompt.trim();
   return capitalise(s.length > TITLE_MAX ? shortTitle(s) : s);
 }
+
+const DO_IT: Record<string, string> = { washed: 'wash', cleaned: 'clean', fixed: 'fix', repaired: 'repair', painted: 'paint', ironed: 'iron', serviced: 'service' };
 
 /** The title box on step 3 holds 80 characters on two lines. */
 const TITLE_MAX = 80;

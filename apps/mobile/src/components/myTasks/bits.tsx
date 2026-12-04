@@ -373,6 +373,8 @@ export function ThinTrack({ stages, stage }: { stages: readonly string[]; stage:
 /** The date line: a clock, then plain and bold parts. */
 export function WhenLine({ bits, children }: { bits: Bit[]; children?: React.ReactNode }) {
   const t = useTheme();
+  // Nothing to add (the pill already says it): no empty clock line.
+  if (bits.length === 0 && !children) return null;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 }}>
       <Icon name="clock" size={14} color={t.colors.muted} />

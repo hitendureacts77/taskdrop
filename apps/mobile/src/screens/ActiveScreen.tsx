@@ -6,7 +6,6 @@ import { TIMING } from '@taskdrop/rules';
 import { Screen, formatINR, cardSurface } from '../components/ui';
 import { FeeBreakdown } from '../components/FeeBreakdown';
 import { Icon } from '../components/Icon';
-import { lengthHint } from '../lib/fieldHint';
 import { BackButton, ConfirmDialog, EmptyState, Field, LoadFailed, systemHeader } from '../components/kit';
 import { reportError } from '../lib/errors';
 import { ReportProblemSheet } from '../components/ReportProblemSheet';
@@ -63,7 +62,7 @@ import { newProofNeeded, proofStillNeeded, proofsBefore } from '../lib/proofNeed
 import { isWorkerSide, proofKey } from '../lib/jobSide';
 import { Ticking } from '../components/Ticking';
 import { clockBig, clockSentence, jobClock, jobDeadline, whenText, type JobClock } from '../lib/jobClock';
-import { jobPaid, showWorkerFee, workerHeldNote } from '../lib/workerMoney';
+import { jobPaid, showWorkerFee } from '../lib/workerMoney';
 import { ReportCard, type ReportInfo } from '../components/TaskProgressCards';
 import { listDisputeReasons } from '../data/extras';
 
@@ -276,8 +275,6 @@ export function ActiveScreen() {
   // Paid: the task says so, or its Plan B hold does (the hold knows first). One answer for every line on the page,
   // so it never says "not paid yet" beside "Paid and held by Razorpay" (V09).
   const funded = jobPaid(Boolean(task.funded_at), hold);
-  // The status line of the worker's money card; null when the hold's own line (HoldLine) says it.
-  const heldNote = workerHeldNote(funded, planB ? hold : null);
   // Wallet words only for a job whose money goes through the old wallet; the server decides where it goes.
   const onWallet = jobOnWallet(money?.flow ?? null, hold, Boolean(task.funded_at));
   // Time left, or time past the deadline, in days / hours / minutes; still once the work is done (V10). The same
@@ -294,7 +291,7 @@ export function ActiveScreen() {
     { label: 'Work started · contacts shared', at: task.started_at, reached: Boolean(task.started_at) },
     { label: 'Work done · proof sent', at: task.work_done_at, reached: Boolean(task.work_done_at) },
     {
-      label: status === 'AUTO_COMPLETED' ? 'Released automatically' : 'Approved · payment released',
+      label: status === 'AUTO_COMPLETED' ? 'Released automatically' : 'Approved',
       at: task.completed_at,
       reached: finished,
     },
@@ -465,9 +462,12 @@ export function ActiveScreen() {
         tone: 'accent',
         icon: 'check',
         title: status === 'AUTO_COMPLETED' ? 'Released automatically' : 'Approved and paid',
+        // Said once a screen: the title already says released automatically, and on Plan B the hold line in the
+        // money card says where the earnings went.
         body:
-          (status === 'AUTO_COMPLETED' ? 'Released automatically after the review window. ' : '') +
-          (worker ? earningsNote(onWallet) : 'Thanks for using TaskDrop.'),
+          [status === 'AUTO_COMPLETED' ? 'After the review window.' : '', worker ? (planB ? '' : earningsNote(onWallet)) : 'Thanks for using TaskDrop.']
+            .filter(Boolean)
+            .join(' ') || undefined,
       };
     if (status === 'WORK_DONE') {
       if (worker)
@@ -489,7 +489,7 @@ export function ActiveScreen() {
       };
     }
     if (running && startedAt) {
-      // "1d 23h 4m left · submit by Sun, 6 Dec, 9:03 am" or "Overdue by 15d 23h 47m · was due …" (V10).
+      // "1d 23h 4m left · submit by Sun, 6 Dec, 9:03 am" or "Was due … · 15d 23h 47m ago" (V10).
       const clock = <Ticking text={(at) => clockSentence(clockAt(at))} />;
       if (worker) {
         const c = clockAt(now);
@@ -515,14 +515,11 @@ export function ActiveScreen() {
     }
     if (!funded)
       return worker
-        ? { tone: 'gold', icon: 'clock', title: 'Waiting on payment', body: 'The customer has not paid yet.' }
+        ? { tone: 'gold', icon: 'clock', title: 'Waiting on payment' }
         : { tone: 'signal', icon: 'card', title: 'Waiting for your payment', body: 'Pay so the worker can start.' };
-    return {
-      tone: 'accent',
-      icon: 'lock',
-      title: 'Payment held safely',
-      body: `Due ${dueText}. ${worker ? 'The customer’s' : 'The worker’s'} name and contacts show when the task starts.`,
-    };
+    // Paid, not started. Not "Payment held safely" (the Progress step says it), not the due date (the Deadline card
+    // has it) and not that the name shows when the task starts (the person card says it).
+    return { tone: 'accent', icon: 'lock', title: worker ? 'Ready to start' : 'Waiting for the worker to start' };
   })();
 
   // The page header row on phones and tablets (the system header carries it on the apps, the page header on a desktop).
@@ -579,16 +576,19 @@ export function ActiveScreen() {
         status={status ?? 'DISPUTED'}
         report={report}
         otherName={other?.display_name?.trim() || 'the customer'}
-        heldText={funded ? formatINR(earnsMinor) : null}
+        // The money card below already shows what the worker earns and that it is on hold.
+        heldText={null}
         refundTo={planB || (task.funded_via ?? 'wallet') !== 'wallet' ? 'source' : 'wallet'}
-        proof={proof ? { summary: proof.summary, files: Array.isArray(proof.files) ? proof.files.length : 0, at: proof.created_at } : null}
+        // The full Proof of work card is further down once the work was sent: then the report card has no proof row.
+        proof={proof && (doneAt || finished) ? undefined : proof ? { summary: proof.summary, files: Array.isArray(proof.files) ? proof.files.length : 0, at: proof.created_at } : null}
         onAddInfo={() => go('contact', { taskId: task.id, taskTitle: task.title, topic: 'task' })}
         style={{ marginTop: 12 }}
       />
     ) : null;
+  // An open report: the report card replaces the banner, which said the same (reported, TaskDrop reviewing, on hold).
   const bannerView = (
     <>
-      <StatusBanner {...banner} />
+      {disputed && reportCard ? null : <StatusBanner {...banner} />}
       {reportCard}
     </>
   );
@@ -666,11 +666,6 @@ export function ActiveScreen() {
   const historyCard = history.length ? (
     <View style={card}>
       <Caption>{history.length === 1 ? 'Earlier proof' : `Earlier proof · ${history.length}`}</Caption>
-      {worker && status === 'REVISION_REQUESTED' ? (
-        <RNText style={tx('600', 12, t.colors.muted, { marginTop: 6, lineHeight: 18 })}>
-          The customer asked for changes. Add a new photo or note showing the changes before you mark it done again.
-        </RNText>
-      ) : null}
       {history.slice(0, 5).map((p, i) => (
         <View key={p.id} style={i > 0 ? { marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: t.colors.line } : { marginTop: 10 }}>
           <RNText style={tx('400', 13, t.colors.ink, { lineHeight: 19 })} numberOfLines={6}>
@@ -702,13 +697,12 @@ export function ActiveScreen() {
             multiline
             maxLength={2000}
             minHeight={90}
-            hint={lengthHint(summary, 10, 'what you did') ?? undefined}
             placeholder="E.g. Wrote all 30 captions with hashtags, shared as a Google Doc; changed 3 after your notes."
             style={{ marginTop: 12 }}
           />
           {task.want_photos ? (
             <>
-              <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 1.2, marginTop: 16 })}>BEFORE AND AFTER · ASKED FOR</RNText>
+              <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 1.2, marginTop: 16 })}>BEFORE AND AFTER</RNText>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
                 {(['before', 'after'] as const).map((l) => {
                   const have = files.find((f) => f.label === l);
@@ -759,29 +753,20 @@ export function ActiveScreen() {
     ) : null;
 
   // The money, the Upwork escrow way: the price, the fee, what is held and what has been released.
-  const moneyNote = disputed ? (
-    <MoneyNote tone="signal" icon="flag">On hold until TaskDrop decides.</MoneyNote>
-  ) : cancelled ? (
-    <MoneyNote tone="neutral" icon="close">This task was cancelled.</MoneyNote>
-  ) : finished ? (
-    worker ? <MoneyNote icon="check">{earningsNote(onWallet)}</MoneyNote> : null
-  ) : worker ? (
-    // One status line: the card's own only when no Plan B hold line says it (V09).
-    heldNote === 'unpaid' ? (
-      <MoneyNote tone="neutral" icon="clock">The customer has not paid yet.</MoneyNote>
-    ) : heldNote === 'held' ? (
-      <MoneyNote>Held safely until the customer approves</MoneyNote>
-    ) : null
-  ) : !funded ? null : (
-    <MoneyNote>TaskDrop holds it until you approve.</MoneyNote>
-  );
+  // Only an open report adds a line. Cancelled or finished is the banner's, not paid yet is the banner's, paid and
+  // held is the Progress step's.
+  const moneyNote = disputed ? <MoneyNote tone="signal" icon="flag">On hold until TaskDrop decides.</MoneyNote> : null;
   // The TaskDrop fee line only once the job is completed (V09, owner: "it is already in the terms"); until then
   // only what the worker earns. The fee was shown before the offer was sent ("You get ₹X after the N% fee").
   const feeShown = showWorkerFee(status);
-  const moneyCard = worker ? (
+  // A cancelled task earns the worker nothing from the price, so no "You earn" card; only what the hold says.
+  const moneyCard = worker && cancelled ? (
+    taskId ? <HoldLine taskId={taskId} /> : null
+  ) : worker ? (
     <View style={card}>
-      <Caption>Your earnings</Caption>
-      <View style={{ marginTop: 6 }}>
+      {/* A caption only over the breakdown; over the one "You earn" row it said the same thing twice. */}
+      {feeShown ? <Caption>Your earnings</Caption> : null}
+      <View style={{ marginTop: feeShown ? 6 : 0 }}>
         {feeShown ? (
           <>
             <MoneyRow label="Offer" value={formatINR(offerMinor)} />
@@ -792,13 +777,17 @@ export function ActiveScreen() {
         <MoneyRow label={feeShown ? 'You earned' : 'You earn'} value={formatINR(earnsMinor)} strong big color={t.colors.accentDeep} />
       </View>
       {moneyNote}
-      {taskId ? <HoldLine taskId={taskId} /> : null}
+      {/* Not paid yet: the banner says it. On hold: the note above says it. Paid and held: the Progress step says it. */}
+      {taskId ? <HoldLine taskId={taskId} onlyStuck={disputed || !funded || hold?.status === 'held'} /> : null}
     </View>
   ) : (
     <View style={card}>
       <Caption>Payment</Caption>
       <View style={{ marginTop: 6 }}>
+        {/* Paid and held is the Progress step's: the last row is then just the total. */}
         <FeeBreakdown
+          offerLabel="Accepted offer"
+          totalLabel={funded && !finished && !cancelled ? 'Total' : undefined}
           offerMinor={offerMinor}
           feeRate={fees.posterFee}
           feeMinor={Math.max(0, escrowMinor - offerMinor)}
@@ -809,7 +798,8 @@ export function ActiveScreen() {
         {cancelled ? null : <MoneyRow label="Released" value={formatINR(finished ? escrowMinor : 0)} />}
       </View>
       {moneyNote}
-      {taskId ? <HoldLine taskId={taskId} /> : null}
+      {/* The Progress step says it is held; the hold line adds only a later state. */}
+      {taskId ? <HoldLine taskId={taskId} onlyStuck={hold?.status === 'held'} /> : null}
     </View>
   );
 
@@ -845,10 +835,13 @@ export function ActiveScreen() {
   // The exact address: only the customer and the person hired can read it (the database decides).
   const detailsCards = worker ? (
     <>
-      <SectionCard caption="Deadline">
-        <RNText style={tx('800', 14, t.colors.ink, { marginTop: 4 })}>{dueText}</RNText>
-        <RNText style={tx('400', 11, t.colors.muted, { marginTop: 2 })}>Set by the customer</RNText>
-      </SectionCard>
+      {/* While the work runs, the banner's clock says "Submit by …" / "Was due …"; the date is not repeated here. */}
+      {running && startedAt && clockDeadline !== null ? null : (
+        <SectionCard caption="Deadline">
+          <RNText style={tx('800', 14, t.colors.ink, { marginTop: 4 })}>{dueText}</RNText>
+          <RNText style={tx('400', 11, t.colors.muted, { marginTop: 2 })}>Set by the customer</RNText>
+        </SectionCard>
+      )}
       {detail.address ? (
         <SectionCard caption="Where">
           <RNText style={tx('700', 14, t.colors.ink, { marginTop: 4 })}>{detail.address}</RNText>
@@ -864,7 +857,8 @@ export function ActiveScreen() {
   ) : (
     <SectionCard caption="Task details">
       <View style={{ marginTop: 4 }}>
-        <DetailRow icon="calendar" value={dueText} sub="Deadline · set by you" />
+        {/* While the work runs, the banner's clock already says the deadline. */}
+        {running && startedAt && clockDeadline !== null ? null : <DetailRow icon="calendar" value={dueText} sub="Deadline · set by you" />}
         {detail.address ? <DetailRow icon="pin" value={detail.address} sub="Shared only with the person on this task" /> : null}
         {timeOnJob ? <DetailRow icon={doneAt ? 'check' : 'clock'} value={timeOnJob} sub="Time on task" /> : null}
       </View>
@@ -873,7 +867,8 @@ export function ActiveScreen() {
 
   // What happens after the worker sends the work, in the live rule numbers.
   const whatNext =
-    worker && !finished && !cancelled && !disputed ? (
+    // Not once the work is sent: the banner then says when it is released automatically.
+    worker && !finished && !cancelled && !disputed && status !== 'WORK_DONE' ? (
       <SectionCard caption="What happens next">
         <RNText style={tx('400', 13, t.colors.text, { marginTop: 6, lineHeight: 20 })}>
           {afterWorkNote(onWallet, TIMING.REVIEW_WINDOW_DAYS, fees.clearingDays)}

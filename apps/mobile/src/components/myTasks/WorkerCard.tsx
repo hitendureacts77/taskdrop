@@ -101,15 +101,20 @@ export function workerDateBits(row: ViewRow, task: Task | null, now: number, sen
     case 'WAITING ON PAYMENT':
       return task?.due_at ? [{ t: 'Due ' }, { t: dueShort(task.due_at, now), b: true }] : [{ t: row.meta }];
     case 'ACTIVE · TIMER RUNNING': {
-      // "Submit by Sun, 6 Dec, 9:03 am · 1d 23h left" or "Overdue by 3d · was due …": the same deadline and words
+      // "Submit by Sun, 6 Dec, 9:03 am · 1d 23h left" or "Was due … · 3d ago": the same deadline and words
       // as the job page (lib/jobClock.ts, V10). Never a line that starts with a dot.
       const startedAt = task?.started_at ? new Date(task.started_at).getTime() : null;
       return clockBits(jobClock({ deadline: jobDeadline(task), startedAt, now }));
     }
     case 'WORK DONE · WAITING FOR CUSTOMER':
+      // Changes asked: it is the worker's turn, and the hint says so.
+      if (task?.status === 'REVISION_REQUESTED') return [];
       return task?.auto_complete_at
         ? [{ t: 'Completes by itself ' }, { t: dayDate(task.auto_complete_at), b: true }]
         : [{ t: 'Waiting for the customer' }];
+    case 'IN REVIEW · TASKDROP TEAM':
+      // The pill says TaskDrop's team is reviewing it; the line says only what happened.
+      return [{ t: 'A problem was reported' }];
     case 'DONE · PAID':
       return task?.completed_at ? [{ t: 'Finished ' }, { t: dayMonth(task.completed_at), b: true }] : [{ t: row.meta }];
     default:
@@ -137,11 +142,16 @@ export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, 
   const area = areaOf(task);
   const pill = workerPill(row.state, task?.status);
 
+  // The money block already says what was earned, so the hint keeps only when it clears.
+  const clears = row.state === 'DONE · PAID' ? earnedLine(earn, task, now).split(' · ')[1] : undefined;
+  // Work sent: the date line says when it completes by itself, or that it waits for the customer.
+  const sent = row.state === 'WORK DONE · WAITING FOR CUSTOMER' && task?.status !== 'REVISION_REQUESTED';
+
   const hint: CardHint | null = pending
     ? { tone: 'mut', text: 'Waiting for the customer' }
-    : row.state === 'DONE · PAID' && earnedLine(earn, task, now).includes('clears')
-      ? { tone: 'mut', text: earnedLine(earn, task, now) }
-      : next && !next.timer
+    : clears
+      ? { tone: 'mut', text: clears.charAt(0).toUpperCase() + clears.slice(1) }
+      : next && !next.timer && !sent
         ? { tone: next.tone === 'accent' ? 'acc' : next.tone === 'signal' && row.state !== 'WAITING ON PAYMENT' ? 'coral' : 'mut', text: next.text }
         : null;
 
@@ -151,7 +161,8 @@ export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, 
     ) : pending ? (
       <MoneyBlock price={formatINR(earn)} sub={`you earn, after ${pct} fee`} />
     ) : active ? (
-      <MoneyBlock price={formatINR(earn)} sub={task?.funded_at ? 'held until approval' : 'not paid yet'} held={!!task?.funded_at} />
+      // Not paid yet is the pill's ("Waiting for payment"); the money says only what is held.
+      <MoneyBlock price={formatINR(earn)} sub={task?.funded_at ? 'held until approval' : undefined} held={!!task?.funded_at} />
     ) : (
       <MoneyBlock price={row.priceLabel} sub="your offer" />
     );
@@ -169,7 +180,6 @@ export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, 
     <PersonRow
       face={<QuietFace icon="user" />}
       name={<PersonName>{active || pending ? 'Customer shown when the task starts' : row.meta || 'Closed'}</PersonName>}
-      sub={pending && sentAt ? <PersonSub>{`Sent ${timeAgo(sentAt)}`}</PersonSub> : undefined}
       money={money}
     />
   );
@@ -183,7 +193,8 @@ export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, 
         </RNText>
         {person}
         {stage > 0 ? <ThinTrack stages={WORKER_STAGES} stage={stage} /> : null}
-        <WhenLine bits={workerDateBits(row, task, now, sentAt)} />
+        {/* A closed row with no customer is named by what happened; the date line would say it again. */}
+        <WhenLine bits={closed && !customerName && row.state !== 'DONE · PAID' ? [] : workerDateBits(row, task, now, sentAt)} />
         {hint ? <HintLine hint={hint} /> : null}
         <CardAct>
           {button?.kind === 'swipe' ? (

@@ -18,6 +18,8 @@ export function FeeBreakdown({
   heldValue,
   note = true,
   extra,
+  totalLabel = 'Held until you approve',
+  offerLabel = 'Offer you pick',
 }: {
   offerMinor: number;
   /** The live poster fee rate (0.03 = 3%). */
@@ -31,6 +33,10 @@ export function FeeBreakdown({
   note?: boolean;
   /** Extra rows between the fee and the held row (e.g. "Complete by"). */
   extra?: { label: string; value: string }[];
+  /** The last row's label: "Total" where the same screen already explains how the money is held. */
+  totalLabel?: string;
+  /** The first row's label: "Accepted offer" once someone is hired. */
+  offerLabel?: string;
 }) {
   const t = useTheme();
   const fee = feeMinor ?? posterServiceFee(offerMinor, feeRate);
@@ -42,14 +48,14 @@ export function FeeBreakdown({
     </View>
   );
   return (
-    <View accessible accessibilityLabel={`Offer ${formatINR(offerMinor)}. Service fee ${formatINR(fee)}. Held until you approve ${heldValue ?? formatINR(held)}.`}>
+    <View accessible accessibilityLabel={`Offer ${formatINR(offerMinor)}. Service fee ${formatINR(fee)}. ${totalLabel} ${heldValue ?? formatINR(held)}.`}>
       <View style={{ marginTop: -6 }}>
-        {row('Offer you pick', formatINR(offerMinor))}
+        {row(offerLabel, formatINR(offerMinor))}
         {row(`Service fee (${pctWords(feeRate)})`, formatINR(fee))}
         {(extra ?? []).map((r) => row(r.label, r.value))}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: t.colors.line }}>
-        <RNText style={tx('800', 14, t.colors.ink, { flex: 1 })}>Held until you approve</RNText>
+        <RNText style={tx('800', 14, t.colors.ink, { flex: 1 })}>{totalLabel}</RNText>
         <RNText style={tx('800', 15, t.colors.ink)}>{heldValue ?? formatINR(held)}</RNText>
       </View>
       {note ? (

@@ -204,10 +204,6 @@ export function DetailSheetScreen() {
                 {formatINR(asked)}
               </RNText>
             </View>
-            <View style={{ flex: 1, paddingVertical: 14 }}>
-              {label('RATING')}
-              <RNText style={tx('700', 20, t.colors.goldInk, { marginTop: 4 })}>★ {rating}</RNText>
-            </View>
           </View>
 
           {worker ? label('YOUR OFFER', { marginTop: 20 }) : null}

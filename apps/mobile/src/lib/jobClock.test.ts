@@ -61,7 +61,7 @@ test('the job page: time left with the submit-by date, overdue with the old date
   const late = jobClock({ deadline: DUE, startedAt: DUE - DAY, now: DUE + 15 * DAY + 23 * HOUR + 47 * MIN });
   assert.equal(late.kind, 'overdue');
   assert.equal(clockBig(late), '15d 23h 47m');
-  assert.equal(clockLine(late), 'Overdue by 15d 23h 47m · was due Sun, 6 Dec, 9:03 am');
+  assert.equal(clockLine(late), 'Was due Sun, 6 Dec, 9:03 am · 15d 23h 47m ago');
 
   const open = jobClock({ deadline: null, startedAt: DUE, now: DUE + 2 * DAY + 4 * HOUR + 10 * MIN });
   assert.equal(open.kind, 'working');
@@ -82,9 +82,9 @@ test('the card and the page say the same thing for the same task (they used to s
   const now = DUE + 383 * HOUR + 47 * MIN;
   const task = { due_at: new Date(DUE).toISOString(), started_at: new Date(started).toISOString(), time_limit_minutes: 120 };
   const c = jobClock({ deadline: jobDeadline(task), startedAt: started, now });
-  assert.equal(clockLine(c), 'Overdue by 15d 23h 47m · was due Sun, 6 Dec, 9:03 am');
+  assert.equal(clockLine(c), 'Was due Sun, 6 Dec, 9:03 am · 15d 23h 47m ago');
   const bits = clockBits(c);
-  assert.equal(bits.map((b) => b.t).join(''), 'Overdue by 15d 23h · was due Sun, 6 Dec, 9:03 am');
+  assert.equal(bits.map((b) => b.t).join(''), 'Was due Sun, 6 Dec, 9:03 am · 15d 23h ago');
   // No piece starts with a stray dot.
   assert.doesNotMatch(bits[0].t, /^\s*·/);
   const ahead = clockBits(jobClock({ deadline: DUE, startedAt: started, now: DUE - (DAY + 23 * HOUR + 30 * MIN) }));

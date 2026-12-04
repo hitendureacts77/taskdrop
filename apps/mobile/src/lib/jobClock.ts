@@ -5,9 +5,9 @@
  * since the work started) for the same task. Both now ask this one pure formatter, from the same deadline:
  *
  *   job page   "1d 23h 4m"  + "Submit by Sun, 6 Dec, 9:03 am"
- *              "Overdue by 15d 23h 47m · was due Sun, 6 Dec, 9:03 am"
+ *              "Was due Sun, 6 Dec, 9:03 am · 15d 23h 47m ago"   (the chip or label says "Overdue")
  *              "Working for 2d 4h"                      (no deadline at all)
- *   card       "Submit by Sun, 6 Dec, 9:03 am · 1d 23h left"   /   "overdue by 3d"
+ *   card       "Submit by Sun, 6 Dec, 9:03 am · 1d 23h left"   /   "Was due … · 3d ago"
  *
  * Seconds show only in the last hour. No React Native imports, so it is tested from Node.
  */
@@ -88,10 +88,11 @@ export function clockBig(c: JobClock): string {
   return c.kind === 'none' ? '' : spanText(c.ms, c.kind === 'left');
 }
 
-/** The line under it: "Submit by …", "Overdue by … · was due …", "Working for …". */
+/** The line under it: "Submit by …", "Was due … · 3d 4h ago", "Working for …". */
 export function clockLine(c: JobClock): string {
   if (c.kind === 'left') return `Submit by ${whenText(c.due)}`;
-  if (c.kind === 'overdue') return `Overdue by ${spanText(c.ms)} · was due ${whenText(c.due)}`;
+  // No "Overdue" word: the status chip, or the "OVERDUE BY" label over the big number, already says it.
+  if (c.kind === 'overdue') return `Was due ${whenText(c.due)} · ${spanText(c.ms)} ago`;
   if (c.kind === 'working') return `Working for ${shortSpan(c.ms)}`;
   return '';
 }
@@ -105,7 +106,7 @@ export function clockSentence(c: JobClock): string {
 /** The My Work card's date line, as bold/plain pieces: "Submit by Sun, 6 Dec, 9:03 am · 1d 23h left". */
 export function clockBits(c: JobClock): { t: string; b?: boolean }[] {
   if (c.kind === 'left') return [{ t: 'Submit by ' }, { t: whenText(c.due), b: true }, { t: ' · ' }, { t: `${shortSpan(c.ms)} left`, b: true }];
-  if (c.kind === 'overdue') return [{ t: 'Overdue by ' }, { t: shortSpan(c.ms), b: true }, { t: ` · was due ${whenText(c.due)}` }];
+  if (c.kind === 'overdue') return [{ t: 'Was due ' }, { t: whenText(c.due), b: true }, { t: ' · ' }, { t: `${shortSpan(c.ms)} ago`, b: true }];
   if (c.kind === 'working') return [{ t: 'Working for ' }, { t: shortSpan(c.ms), b: true }];
   return [];
 }

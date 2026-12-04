@@ -404,8 +404,9 @@ export function WorkerDeskRow({
   const price = (
     <Two
       top={row.priceLabel}
-      sub={active ? (task?.funded_at ? `You earn ${formatINR(earn)}` : 'Not paid yet') : pending ? `You’d earn ${formatINR(earn)}` : null}
-      subInk={active && !task?.funded_at ? t.colors.signalDeep : t.colors.accentDeep}
+      // Not paid yet is the pill's ("Waiting for payment").
+      sub={active ? `You earn ${formatINR(earn)}` : pending ? `You’d earn ${formatINR(earn)}` : null}
+      subInk={t.colors.accentDeep}
       icon={active && task?.funded_at ? 'lock' : undefined}
     />
   );
@@ -428,7 +429,8 @@ export function WorkerDeskRow({
         <HugPill key="s" label={pill.label} tone={pill.tone} />,
         person,
         price,
-        <DateText key="d" bits={workerDateBits(row, task, now, sentAt)} />,
+        // A closed row's Customer column already says what happened.
+        <DateText key="d" bits={row.bucket === 3 && row.state !== 'DONE · PAID' ? [] : workerDateBits(row, task, now, sentAt)} />,
         action,
       ]}
     />

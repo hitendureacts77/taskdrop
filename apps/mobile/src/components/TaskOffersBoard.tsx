@@ -15,7 +15,7 @@ const FIRST = 5;
 /**
  * "Offers on this task (N)": what other workers are offering on an open task (owner video notes, 4 Dec 2026,
  * V08b), like the customer's list of offers but read-only: name, rating, price, when it was sent and the time
- * it needs, cheapest first, your own marked "Your offer". The server (migration 324) decides who may see it
+ * it needs, cheapest first, your own row reading "You". The server (migration 324) decides who may see it
  * and sends only those fields: never anyone's message, contacts or place. Draws nothing when the read fails.
  */
 export function TaskOffersBoard({ taskId, refreshKey = 0, style }: { taskId: string; refreshKey?: number; style?: ViewStyle }) {
@@ -48,11 +48,11 @@ export function TaskOffersCard({ board, style }: { board: TaskOfferBoard | undef
   return (
     <View testID="task-offers-board" style={[cardSurface(t, 18), { padding: 16 }, style]}>
       <RNText accessibilityRole="header" style={tx('800', 15, t.colors.ink)}>
-        {board ? `Offers on this task (${total})` : 'Offers on this task'}
+        {total > 0 ? `Offers on this task (${total})` : 'Offers on this task'}
       </RNText>
-      <RNText style={tx('400', 12, t.colors.muted, { marginTop: 3, lineHeight: 17 })}>
-        What other workers are offering, lowest price first. Their messages go only to the customer.
-      </RNText>
+      {/* Said once a screen: no "(0)" or order line over "No offers yet", and who sees the messages is said
+          next to the offer box, not again here. */}
+      {offers.length > 0 ? <RNText style={tx('400', 12, t.colors.muted, { marginTop: 3, lineHeight: 17 })}>Lowest price first.</RNText> : null}
 
       {board === undefined ? (
         <ActivityIndicator color={t.colors.muted} style={{ marginTop: 14, alignSelf: 'flex-start' }} />
@@ -104,14 +104,8 @@ function OfferRow({ offer, first }: { offer: TaskOfferPeek; first: boolean }) {
     >
       <PersonFace role="worker" name={offer.mine ? 'You' : name} size={36} />
       <View style={{ flex: 1, minWidth: 0 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <RNText style={tx('700', 14, t.colors.ink, { flexShrink: 1 })} numberOfLines={1}>{name}</RNText>
-          {offer.mine ? (
-            <View style={{ borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: t.colors.btn }}>
-              <RNText style={tx('800', 10.5, t.colors.onBtn)}>Your offer</RNText>
-            </View>
-          ) : null}
-        </View>
+        {/* Your own row reads "You" on a tinted row; a "Your offer" badge beside it said it twice. */}
+        <RNText style={tx('700', 14, t.colors.ink)} numberOfLines={1}>{name}</RNText>
         <RNText style={tx('600', 11.5, rated ? t.colors.goldInk : t.colors.muted, { marginTop: 2 })}>{rating}</RNText>
         <RNText style={tx('400', 11.5, t.colors.muted, { marginTop: 2 })} numberOfLines={1}>
           {`Offered ${timeAgo(offer.created_at)} · done in ~${hoursLabel(offer.time_limit_minutes)}`}

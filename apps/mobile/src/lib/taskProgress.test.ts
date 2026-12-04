@@ -72,7 +72,8 @@ test('V07: the deadline says what is left, or how late, in days/hours/minutes', 
   assert.match(soon!.text, /^Submit by .+ · 2d 4h left$/);
   const late = workDeadline({ status: 'OVERDUE', due_at: '2026-12-01T08:00:00Z' }, now);
   assert.ok(late && late.late);
-  assert.match(late!.text, /^Overdue by 3d 1h · was due /);
+  // The "Overdue" status chip says it is late; the line says when it was due and how long ago.
+  assert.match(late!.text, /^Was due .+ · 3d 1h ago$/);
   assert.equal(workDeadline({ status: 'WORK_DONE', due_at: '2026-12-06T13:00:00Z' }, now), null);
   assert.equal(workDeadline({ status: 'TASK_STARTED', due_at: null }, now), null);
 });
@@ -95,8 +96,17 @@ test('dayTime reads like "Sun, 6 Dec, 9:03 am"', () => {
 test('the now line names the automatic approval only where the server does it', () => {
   const line = workNowLine({ status: 'WORK_DONE', auto_complete_at: '2026-12-07T10:00:00Z' }, 'Harsha', { autoDays: 3 });
   assert.match(line, /approved automatically and Harsha is paid/);
-  assert.match(workNowLine({ status: 'LOCKED' }, 'Harsha', { autoDays: 3 }), /Pay to start/);
-  assert.match(workNowLine({ status: 'LOCKED', funded_at: 'x' }, 'Harsha', { autoDays: 3 }), /held safely/);
+  assert.match(workNowLine({ status: 'LOCKED' }, 'Harsha', { autoDays: 3 }), /until your money is held/);
+  assert.match(workNowLine({ status: 'LOCKED', funded_at: 'x' }, 'Harsha', { autoDays: 3 }), /Phone numbers/);
+});
+
+test('the now line never repeats the steps, the status chip or the button (said once a screen)', () => {
+  // "Paid and held", "Work started", "Work sent", "Approved and paid" are steps; "Overdue" is the chip.
+  for (const status of ['LOCKED', 'TASK_STARTED', 'OVERDUE', 'WORK_DONE', 'REVISION_REQUESTED', 'COMPLETED', 'AUTO_COMPLETED']) {
+    const line = workNowLine({ status, funded_at: 'x', auto_complete_at: '2026-12-07T10:00:00Z' }, 'Harsha', { autoDays: 3 });
+    assert.doesNotMatch(line, /held safely|is working on it|sent the work|past the agreed time|released to|You asked for changes/i, status);
+  }
+  assert.equal(workNowLine({ status: 'COMPLETED' }, 'Harsha', { autoDays: 3 }), '');
 });
 
 test('V07: the report card reads the decision from the status', () => {
