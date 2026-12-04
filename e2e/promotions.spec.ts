@@ -99,6 +99,7 @@ test("nothing to promote says so and offers to post a task", async ({ page }) =>
   await mockPromotable(page, [], true);
   await openPromotions(page);
   await expect(page.getByText("Nothing to promote right now")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Post a task" })).toBeVisible();
+  // The screen's own button: on a computer the side menu has a "Post a task" button too (29d601ff).
+  await expect(page.locator("#td-main").getByRole("button", { name: "Post a task" })).toBeVisible();
   await shot(page, "after-empty");
 });

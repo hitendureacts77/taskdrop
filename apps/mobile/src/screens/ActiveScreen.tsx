@@ -6,7 +6,7 @@ import { TIMING } from '@taskdrop/rules';
 import { Screen, formatINR, cardSurface } from '../components/ui';
 import { FeeBreakdown } from '../components/FeeBreakdown';
 import { Icon } from '../components/Icon';
-import { BackButton, ConfirmDialog, EmptyState, Field, LoadFailed, systemHeader } from '../components/kit';
+import { BackButton, ConfirmDialog, EmptyState, Field, LoadFailed, Shimmer, systemHeader } from '../components/kit';
 import { reportError } from '../lib/errors';
 import { ReportProblemSheet } from '../components/ReportProblemSheet';
 import { HelpWithTask } from '../components/HelpWithTask';
@@ -228,13 +228,28 @@ export function ActiveScreen() {
       </Pressable>
     ) : null;
   // Desktop web: the back link, the job's title and Details go into the page header (undefined elsewhere).
-  const desktopHeader = useDesktopHeaderPortal({ title: task?.title || undefined, onBack: back, right: detailsButton ?? undefined });
+  // The list that opened the job already said its title: shown at once, not after the job is read.
+  const knownTitle = typeof params.title === 'string' ? params.title : '';
+  const desktopHeader = useDesktopHeaderPortal({ title: task?.title || knownTitle || undefined, onBack: back, right: detailsButton ?? undefined });
 
   if (detail === undefined) {
+    // The page's outline (the other person, where the job stands, the money) under the known title, never a lone
+    // spinner. A failed read ends in the Retry card below.
     return (
       <Screen padded={false}>
-        {desktopHeader}
-        <ActivityIndicator color={t.colors.accent} style={{ marginTop: 80 }} />
+        {desktopHeader !== undefined ? (
+          desktopHeader
+        ) : (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingTop: 10 }}>
+            <BackButton onBack={back} title={knownTitle} />
+            {systemHeader ? null : <RNText style={tx('700', 17, t.colors.ink, { flex: 1 })} numberOfLines={1}>{knownTitle}</RNText>}
+          </View>
+        )}
+        <View style={{ paddingHorizontal: 20, paddingTop: 12, gap: 12 }} accessibilityLabel="Loading the task">
+          <Shimmer height={72} />
+          <Shimmer height={96} />
+          <Shimmer height={150} />
+        </View>
       </Screen>
     );
   }

@@ -6,6 +6,7 @@ import { useMode } from './ModeProvider';
 import type { NavOptions, NavParams, ScreenName } from './navTypes';
 import { finishesForm, FORM_SCREENS, OPEN_TO_ALL, OUTSIDE_APP, pathForStack, routeFromAddress, type WebRoute } from '../navigation/webAddress';
 import { WebHistory, type HistoryHost } from '../navigation/webHistory';
+import { GoneEntries } from '../lib/goneEntries';
 import { getTask } from '../data/api';
 import { roughPlace } from '../lib/place';
 import { readTaskLink } from '../lib/taskLink';
@@ -76,7 +77,11 @@ export function NavProvider({
     hist.current.start(stackRef.current);
   }
 
+  // History entries from before a finished form started over: browser Back or Forward never shows them again.
+  const gone = useRef(new GoneEntries<Entry>());
+
   const commit = useCallback((next: Entry[], how: 'push' | 'replace' | 'none') => {
+    gone.current.made(next);
     stackRef.current = next;
     setStackState(next);
     if (how !== 'none') hist.current?.[how](next);
@@ -135,7 +140,8 @@ export function NavProvider({
       const r = h.onPop(ev.state);
       if (r === 'ignore') return;
       if (r !== 'unknown') {
-        commit([...r.stack], 'none');
+        const instead = gone.current.instead(r.stack);
+        commit([...(instead ?? r.stack)], instead ? 'replace' : 'none');
         return;
       }
       // An entry from before a reload, or from before signing out: rebuilt from its address.
@@ -186,6 +192,7 @@ export function NavProvider({
       const next: Entry[] = [{ screen, params }];
       if (outside(screen)) {
         // Signing out or starting over: Back must not bring back a signed-in screen as it was.
+        gone.current.clear();
         commit(next, 'replace');
         hist.current?.forget();
       } else if (outside(from)) {
@@ -196,6 +203,9 @@ export function NavProvider({
         if (w && w.screen !== screen) openRoute(w, next, 'push');
       } else if (!opts?.tab && (FORM_SCREENS.includes(from) || finishesForm(from, screen))) {
         // A form that has finished and starts over somewhere (posted: My tasks): Back never lands on the emptied form.
+        // Paid: nor on the pages that led to it (the old Compare offers page). Only payment, so that after sending
+        // an offer or saving a form, Back still reaches pages that are not out of date.
+        if (from === 'escrow') gone.current.startOver(next);
         commit(next, 'replace');
       } else {
         // A tab or Home from the menu: a step of its own, so browser Back returns to where they were.

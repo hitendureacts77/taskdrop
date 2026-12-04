@@ -2612,7 +2612,13 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 
 **Installed on your phone (4 Dec):** the first install opened but still showed the old screens: the app file carried a 30 November date, so an older downloaded update won over it. Rebuilt with today's date and installed again; Home shows the new version and the app opens without a crash. The build script now sets the date every time. The signed-in screens behind Home were not checked on the phone (you were on a call, so I stopped).
 
-**Known red check:** the end-to-end run on the merge has 3 failures (Promotions "nothing to promote", and Explore at two small sideways screen sizes). The run before this merge reported the same three (one passed on retry), so they are older than these changes and still open.
+**Older problems fixed (4 Dec, you said "yes, fix them"):**
+- The Android app read your saved sign-in from secure storage again and again before every request. It now reads it once. This was behind the slow task page and the profile that stayed loading; the speed-up is not yet measured on a phone.
+- After paying, Back goes to My Tasks, not the old pay screen or the old open task (website browser Back too).
+- "Open task" on cancelled, unpaid and not-selected cards now opens a page.
+- Three end-to-end tests that were already red: one out-of-date test, and a real zoom bug on the map on very short wide screens.
+
+**Still open:** on an 800 × 360 screen the Find work title and bottom bar cover the whole map (a layout choice).
 
 **Left, waiting on you:** try the points above on your phone.
 </details>

@@ -9,6 +9,11 @@ test('a wider reach never zooms in further', () => {
   assert.ok(z5 > z10 && z10 > z25, `${z5} ${z10} ${z25}`);
 });
 
+test('a map with no uncovered room still fits the area, not the whole country', () => {
+  for (const px of [-80, 0, 40]) assert.equal(zoomToFit(10, 17.4, px), zoomToFit(10, 17.4, 160));
+  assert.ok(zoomToFit(10, 17.4, -80) > 9);
+});
+
 test('the zoom stays within the range the map allows', () => {
   for (const km of [0.05, 1, 5, 25, 20000]) {
     for (const lat of [0, 17.4, 60, 89]) {

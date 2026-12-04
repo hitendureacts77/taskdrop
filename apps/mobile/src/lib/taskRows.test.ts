@@ -15,7 +15,7 @@ export async function resolve(spec, ctx, next) {
 }`),
   import.meta.url,
 );
-const { workerAssignmentRow, workerBidRow, workerRows } = await import('./taskRows.ts');
+const { openRow, posterRow, workerAssignmentRow, workerBidRow, workerRows } = await import('./taskRows.ts');
 
 type Row = Parameters<typeof workerAssignmentRow>[0];
 const task = (status: string, extra: Record<string, unknown> = {}) =>
@@ -28,7 +28,8 @@ test('a job the customer cancelled reads Cancelled, not "another worker started 
     const r = workerAssignmentRow(hire(before, 'CANCELLED'));
     assert.equal(r.state, 'CANCELLED');
     assert.equal(r.bucket, 3);
-    assert.equal(r.act, null);
+    // The task page says it was cancelled (it used to open nothing).
+    assert.equal(r.act, 'active');
     assert.doesNotMatch(r.meta, /another worker/i);
   }
 });
@@ -80,4 +81,34 @@ test('a job that went back to offers shows the worker’s own offer, not the hol
   assert.equal(rows[0].priceMinor, 10000);
   // A live hire keeps the task's locked price.
   assert.equal(workerAssignmentRow(hire('started', 'TASK_STARTED')).priceMinor, 50000);
+});
+
+test('every row opens something: no "Open task" that does nothing (recordings, 4 Dec 2026)', () => {
+  const bid = (status: string, locked = false) =>
+    ({ task_id: 't1', price_minor: 50000, is_locked: locked, tasks: task(status) }) as unknown as Parameters<typeof workerBidRow>[0];
+  const posted = (status: string) =>
+    task(status, { id: 't1', benchmark_minor: 50000 }) as unknown as Parameters<typeof posterRow>[0];
+  const rows = [
+    workerAssignmentRow(hire('refunded', 'CANCELLED')),
+    workerAssignmentRow(hire('refunded', 'OPEN')),
+    workerAssignmentRow(hire('refunded', 'TASK_STARTED')),
+    workerAssignmentRow(hire('assigned', 'LOCKED', { funded_at: null })),
+    ...['OPEN', 'CANCELLED', 'LOCKED'].map((s) => workerBidRow(bid(s))),
+    workerBidRow(bid('COMPLETED', true)),
+    ...['LOCKED', 'CANCELLED', 'DISPUTED'].map((s) => posterRow(posted(s))),
+  ];
+  for (const row of rows) {
+    const went: [string, Record<string, unknown> | undefined][] = [];
+    openRow(row, {
+      go: (screen, params) => went.push([screen, params]),
+      flash: () => assert.fail(`${row.state} only showed a message`),
+      setOpenTask: () => {},
+      startedOf: () => false,
+    });
+    assert.equal(went.length, 1, row.state);
+    assert.equal(went[0]![1]?.taskId, 't1', row.state);
+  }
+  // A worker who is not on the task gets its public page, not the work page.
+  assert.equal(workerAssignmentRow(hire('refunded', 'OPEN')).act, 'view');
+  assert.equal(workerBidRow(bid('CANCELLED')).act, 'view');
 });
