@@ -23,7 +23,7 @@ import { FEES, planBSplit, posterEscrowCharge } from '@taskdrop/rules';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { paymentReturnUrl } from '../lib/links';
 import { claimCheckoutWindow, dropCheckoutWindow, fillCheckoutWindow, spendAutoPayToken, takeHandedCheckoutWindow } from '../lib/checkoutWindow';
-import { canTapPay, payButtonMode, payOutcome, payWaitExpired, type PayOutcome } from '../lib/payStep';
+import { canTapPay, openPaidTask, payButtonMode, payOutcome, payWaitExpired, type PayOutcome } from '../lib/payStep';
 import { PaymentSheet } from '../components/PaymentSheet';
 import { hireFineNote } from '../lib/closeTaskText';
 import { MoneyFlowSteps, firstName } from '../components/HireMoneyFlow';
@@ -71,7 +71,7 @@ function ShieldCheck({ color }: { color: string }) {
 export function EscrowScreen() {
   const t = useTheme();
   const { desktop } = useLayout();
-  const { params, go, back } = useNav();
+  const { params, go, back, reset } = useNav();
   const focusTick = useFocusTick();
   const { celebrate, flash } = useApp();
   const [busy, setBusy] = useState(false);
@@ -146,7 +146,13 @@ export function EscrowScreen() {
     if (!modeLoaded || !planB || !taskId) return;
     let alive = true;
     void getTaskHold(taskId)
-      .then((h) => alive && h && setPayeeWait(waitingOnWorkerPayee(h)))
+      .then((h) => {
+        if (!alive || !h) return;
+        setPayeeWait(waitingOnWorkerPayee(h));
+        // Back on this screen after the money landed or the hire ended: no live Pay button.
+        const outcome = payOutcome(h.status);
+        if (outcome !== 'open') setEnded(outcome);
+      })
       .catch(() => {});
     return () => {
       alive = false;
@@ -192,7 +198,7 @@ export function EscrowScreen() {
     try {
       await payTaskFromWallet(taskId);
       celebrate(`${formatINR(totalMinor)} paid from your wallet`);
-      go('taskManage', { taskId });
+      openPaidTask({ reset, go }, taskId);
     } catch (e) {
       if (e instanceof WalletShortError) setShortBy(e.shortMinor);
       else flash(e instanceof Error ? e.message : 'Could not pay for this task');
@@ -210,7 +216,7 @@ export function EscrowScreen() {
     setTestPay(false);
     dropCheckoutWindow(winRef.current);
     celebrate(`Paid and held. ${who ?? 'The worker'} can start.`);
-    go('taskManage', { taskId });
+    openPaidTask({ reset, go }, taskId);
   };
 
   /** What a payment check said: paid, still open, or one of the end states (stop waiting, show why). */
@@ -500,7 +506,11 @@ export function EscrowScreen() {
       <RNText style={tx('700', 15, t.colors.accentDeep)}>{endedText[ended].title}</RNText>
       <RNText style={tx('400', 13, t.colors.accentDeep, { marginTop: 6, lineHeight: 19.5 })}>{endedText[ended].body}</RNText>
       <Pressy
-        onPress={() => taskId && go('taskManage', { taskId })}
+        onPress={() => {
+          if (!taskId) return;
+          if (ended === 'held') openPaidTask({ reset, go }, taskId);
+          else go('taskManage', { taskId });
+        }}
         scaleTo={0.97}
         style={{ marginTop: 12, borderRadius: 999, borderWidth: 1, borderColor: t.colors.accentBorder, paddingVertical: 12, alignItems: 'center' }}
       >

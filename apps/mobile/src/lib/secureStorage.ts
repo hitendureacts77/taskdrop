@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { inOrder } from './inOrder';
+import { rememberedStore } from './rememberedStore';
 
 /**
  * Storage for the Supabase session (access + refresh token).
@@ -58,10 +59,12 @@ async function secureSet(key: string, value: string): Promise<void> {
 }
 
 // Every call waits its turn (inOrder): a read must not land between secureSet's remove and its writes.
+// Reads are then served from memory after the first (rememberedStore): supabase-js reads the session twice per
+// server call, and each SecureStore read is several Keystore decrypts in a queue (seconds of spinner on Android).
 const queued = inOrder();
 
 export const sessionStorage = isNative
-  ? {
+  ? rememberedStore({
       getItem: (key: string): Promise<string | null> =>
         queued(async () => {
           const secure = await secureGet(key);
@@ -81,5 +84,5 @@ export const sessionStorage = isNative
           await secureRemove(key);
           await AsyncStorage.removeItem(key);
         }),
-    }
+    })
   : AsyncStorage;

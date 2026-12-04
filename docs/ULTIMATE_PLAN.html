@@ -2742,7 +2742,14 @@ Typical tickets are small, around ₹150 to ₹1,000 per task. All users are 18+
 <p><strong>Not seen yet:</strong> the new screens on your phone, signed in (they were checked in a browser with sample data), and the AI button on its new step.</p>
 <p><strong>Merged and built (4 Dec):</strong> PR 841 merged after the online checks passed. A staging app file with these changes is saved as <code>apk/taskdrop-staging-4dec-video-2efa9edc.apk</code>. The automatic app update that should follow a merge did not run: Expo says the free plan's CI minutes are used up until 1 January 2027, so nothing was sent to testers (it failed on the last three merges).</p>
 <p><strong>Installed on your phone (4 Dec):</strong> the first install opened but still showed the old screens: the app file carried a 30 November date, so an older downloaded update won over it. Rebuilt with today's date and installed again; Home shows the new version and the app opens without a crash. The build script now sets the date every time. The signed-in screens behind Home were not checked on the phone (you were on a call, so I stopped).</p>
-<p><strong>Known red check:</strong> the end-to-end run on the merge has 3 failures (Promotions "nothing to promote", and Explore at two small sideways screen sizes). The run before this merge reported the same three (one passed on retry), so they are older than these changes and still open.</p>
+<p><strong>Older problems fixed (4 Dec, you said "yes, fix them"):</strong></p>
+<ul>
+<li>The Android app read your saved sign-in from secure storage again and again before every request. It now reads it once. This was behind the slow task page and the profile that stayed loading; the speed-up is not yet measured on a phone.</li>
+<li>After paying, Back goes to My Tasks, not the old pay screen or the old open task (website browser Back too).</li>
+<li>"Open task" on cancelled, unpaid and not-selected cards now opens a page.</li>
+<li>Three end-to-end tests that were already red: one out-of-date test, and a real zoom bug on the map on very short wide screens.</li>
+</ul>
+<p><strong>Still open:</strong> on an 800 × 360 screen the Find work title and bottom bar cover the whole map (a layout choice).</p>
 <p><strong>Left, waiting on you:</strong> try the points above on your phone.</p>
 </details>
 <blockquote class="gate" id="gate-1"><strong>GATE 1: do not start Step 3 until all of these are true</strong> (Step 2 can start at the same time as Step 1)</blockquote>

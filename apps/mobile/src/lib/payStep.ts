@@ -57,6 +57,18 @@ export function listView<T>(rows: readonly T[] | null, failed: boolean): ListVie
 }
 
 /**
+ * After a payment: the task as it is now, with My Tasks under it. Pushing the task on top of the pay screen left
+ * the pay screen and the still-open task page below, and Back landed on them (recordings, 4 Dec 2026).
+ */
+export function openPaidTask(
+  nav: { reset: (screen: 'myTasks') => void; go: (screen: 'taskManage', params: { taskId: string }) => void },
+  taskId: string,
+): void {
+  nav.reset('myTasks');
+  nav.go('taskManage', { taskId });
+}
+
+/**
  * A6: the toast after choosing an offer. Under Plan B nobody is hired until the money is held,
  * so the toast must not say "is hired" before the payment succeeds.
  */

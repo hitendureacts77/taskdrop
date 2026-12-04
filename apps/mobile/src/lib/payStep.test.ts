@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canTapPay, listView, offerChosenToast, PAY_WAIT_MS, payButtonMode, payOutcome, payWaitExpired, releaseReady } from './payStep.ts';
+import { canTapPay, listView, offerChosenToast, openPaidTask, PAY_WAIT_MS, payButtonMode, payOutcome, payWaitExpired, releaseReady } from './payStep.ts';
 
 test('A7: Pay is not tappable while the payment page is open or starting', () => {
   assert.equal(canTapPay(payButtonMode({ busy: true, waiting: false, stale: false })), false);
@@ -51,4 +51,14 @@ test('poster sweep: the Pay screen understands every hold state, not only held',
   assert.equal(payOutcome('refunded'), 'refunding');
   assert.equal(payOutcome('amount_mismatch'), 'checking');
   assert.equal(payOutcome('awaiting_payment'), 'open');
+});
+
+test('after a payment nothing from before it is left for Back (recordings, 4 Dec 2026)', () => {
+  // Both navigators: reset starts over at that screen, go puts one on top.
+  let stack = ['home', 'taskManage', 'compare', 'escrow'];
+  openPaidTask(
+    { reset: (screen) => void (stack = [screen]), go: (screen, params) => void stack.push(`${screen}:${params.taskId}`) },
+    't1',
+  );
+  assert.deepEqual(stack, ['myTasks', 'taskManage:t1']);
 });

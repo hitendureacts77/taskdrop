@@ -253,6 +253,19 @@ test("b+c. hire, pay on the Plan B sheet, held, start, proof, done, approve, rel
   expect(held?.status).toBe("held");
   expect(held?.charged_minor).toBe(Math.round(PRICE * 1.03));
 
+  // Browser Back after paying goes to My Tasks, and no further Back brings back the pay screen or the old Compare
+  // offers page of the paid task (recordings, 4 Dec 2026).
+  await page.goBack();
+  await expect(page).toHaveTitle("My tasks · TaskDrop");
+  for (let i = 0; i < 4 && new URL(page.url()).pathname !== "/"; i += 1) {
+    await page.goBack();
+    await page.waitForTimeout(1_000); // the app answers popstate after goBack returns
+    await expect(page).toHaveTitle(/^(My tasks|Home) · TaskDrop$/);
+    await expect(page.getByText(/^Choose this offer ·/).filter({ visible: true })).toHaveCount(0);
+    await expect(page.getByText("How paying works").filter({ visible: true })).toHaveCount(0);
+    await expect(page.getByText("Test payment (staging)").filter({ visible: true })).toHaveCount(0);
+  }
+
   // The worker does the work (api), the poster approves on the screen.
   must(await worker("startTask", { taskId: job.taskId }), "startTask");
   must(await worker("submitProof", { taskId: job.taskId, summary: "Finished. Photos in the chat.", files: [] }), "submitProof");
