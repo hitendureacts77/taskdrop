@@ -7,7 +7,7 @@ import { useAuth } from '../providers/AuthProvider';
 import { countNeedsAttention } from '../data/api';
 import { linkTo } from '../lib/webLink';
 import { pathForEntry } from '../navigation/webAddress';
-import { RAIL_WIDTH, SIDEBAR_WIDTH, useLayout } from '../lib/layout';
+import { RAIL_WIDTH, SIDEBAR_WIDTH } from '../lib/layout';
 import { Icon, type IconName } from './Icon';
 import { ModeSwitch } from './ModeSwitch';
 import { GuestSignInPill } from './GuestBits';
@@ -29,9 +29,6 @@ export function SideNav({ rail = false }: { rail?: boolean }) {
   const { mode } = useMode();
   const { userId, guest } = useAuth();
   const worker = mode === 'worker';
-  // The page is drawn at a zoom (lib/layout scale): design sizes are screen pixels, so divide by it.
-  const { scale } = useLayout();
-
   const [waiting, setWaiting] = useState(0);
   useEffect(() => {
     if (!userId) {
@@ -79,9 +76,9 @@ export function SideNav({ rail = false }: { rail?: boolean }) {
           alignItems: 'center',
           justifyContent: rail ? 'center' : 'flex-start',
           gap: 12,
-          height: 44,
+          height: rail ? 44 : 40,
           paddingHorizontal: rail ? 0 : 12,
-          borderRadius: 12,
+          borderRadius: rail ? 12 : 10,
           backgroundColor: on ? t.colors.accentSoft : hovered || pressed ? t.colors.surface2 : 'transparent',
         })}
       >
@@ -108,7 +105,7 @@ export function SideNav({ rail = false }: { rail?: boolean }) {
         </View>
         {rail ? null : (
           <>
-            <RNText style={tx(on ? '700' : '600', 14, on ? t.colors.accentDeep : t.colors.text, { flex: 1 })}>{it.label}</RNText>
+            <RNText style={tx(on ? '700' : '500', 15, on ? t.colors.accentDeep : t.colors.text, { flex: 1 })}>{it.label}</RNText>
             {it.badge ? (
               <View
                 style={{
@@ -121,7 +118,7 @@ export function SideNav({ rail = false }: { rail?: boolean }) {
                   justifyContent: 'center',
                 }}
               >
-                <RNText style={tx('800', 11, t.colors.goldInk)}>{it.badge > 9 ? '9+' : it.badge}</RNText>
+                <RNText style={tx('700', 12, t.colors.goldInk)}>{it.badge > 9 ? '9+' : it.badge}</RNText>
               </View>
             ) : null}
           </>
@@ -141,12 +138,11 @@ export function SideNav({ rail = false }: { rail?: boolean }) {
         alignItems: 'center',
         justifyContent: 'center',
         gap: 8,
-        // Full desktop menu (not the tablet rail): a 40 px rectangle, radius 10, no glow (design D2). The 8 px it
-        // gives up is kept as bottom margin so the menu rows below do not move.
-        height: rail ? 48 : 40 / scale,
+        // Full desktop menu (not the tablet rail): a 44 px rectangle, radius 12, no glow (task 1.27).
+        height: rail ? 48 : 44,
         width: rail ? 48 : undefined,
         alignSelf: rail ? 'center' : 'stretch',
-        borderRadius: rail ? 14 : 10,
+        borderRadius: rail ? 14 : 12,
         backgroundColor: t.colors.btn,
         opacity: hovered ? 0.93 : 1,
         ...(rail
@@ -156,12 +152,12 @@ export function SideNav({ rail = false }: { rail?: boolean }) {
               shadowRadius: 12,
               shadowOffset: { width: 0, height: 8 },
             }
-          : { marginBottom: 48 - 40 / scale }),
+          : null),
         transform: [{ scale: pressed ? 0.97 : hovered ? 1.01 : 1 }],
       })}
     >
       <Icon name="plus" size={18} color={t.colors.onBtn} strokeWidth={2.4} />
-      {rail ? null : <RNText style={tx('700', 14, t.colors.onBtn)}>{worker ? 'Offer a service' : 'Post a task'}</RNText>}
+      {rail ? null : <RNText style={tx('700', 15, t.colors.onBtn)}>{worker ? 'Offer a service' : 'Post a task'}</RNText>}
     </Pressable>
   );
 
@@ -176,14 +172,14 @@ export function SideNav({ rail = false }: { rail?: boolean }) {
       }}
     >
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: rail ? 10 : 18, paddingVertical: rail ? 18 : 24, flexGrow: 1, gap: rail ? 14 : 18 }}
+        contentContainerStyle={{ paddingHorizontal: rail ? 10 : 16, paddingVertical: rail ? 18 : 24, flexGrow: 1, gap: rail ? 14 : 16 }}
         showsVerticalScrollIndicator={false}
       >
         <Pressable
           {...linkTo('/', () => reset('home', {}, { tab: true }))}
           accessibilityRole="link"
           accessibilityLabel="TaskDrop home"
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: rail ? 0 : 6, alignSelf: rail ? 'center' : 'flex-start' }}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: rail ? 0 : 12, alignSelf: rail ? 'center' : 'flex-start' }}
         >
           <Drop size={rail ? 30 : 28} fill={t.colors.accent} tick={t.isDark ? t.colors.bg : '#FFFFFF'} />
           {rail ? null : (
@@ -206,10 +202,10 @@ export function SideNav({ rail = false }: { rail?: boolean }) {
 
         {guest && !rail ? <GuestSignInPill full /> : null}
 
-        <View style={{ gap: 4 }}>{main.map(item)}</View>
+        <View style={{ gap: rail ? 4 : 2 }}>{main.map(item)}</View>
 
         <View style={{ flex: 1, minHeight: 12 }} />
-        <View style={{ borderTopWidth: 1, borderTopColor: t.colors.line, paddingTop: 12, gap: 4 }}>{lower.map(item)}</View>
+        <View style={{ borderTopWidth: 1, borderTopColor: t.colors.line, paddingTop: 12, gap: rail ? 4 : 2 }}>{lower.map(item)}</View>
         {/* A QR to the Android app (web only; nothing on phones or Apple devices). */}
         {/* D15: Install TaskDrop, only when the browser offers it (never on Android phones or in the apps). */}
         {rail ? null : <InstallCard side style={{ marginTop: 12 }} />}

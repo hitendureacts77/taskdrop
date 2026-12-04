@@ -137,6 +137,8 @@ export function HelpScreen() {
       <FormPage
         scrollProps={{ style: { flex: 1 }, contentContainerStyle: { paddingHorizontal: 20, paddingBottom: 28 }, keyboardShouldPersistTaps: 'handled' }}
         aside={links}
+        // Wider than a form: this is a list to read, with conversations side by side.
+        formWidth={640}
         actions={
           desktop ? (
             <>

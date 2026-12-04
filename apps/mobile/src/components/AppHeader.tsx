@@ -155,8 +155,9 @@ export function HeaderTools({ tight = false }: { tight?: boolean }) {
     };
   }, [userId]);
 
-  const btn = tight ? 36 : 40;
-  const av = tight ? 34 : 36;
+  // Desktop header controls are 44 tall (task 1.27).
+  const btn = onDesktop ? 44 : tight ? 36 : 40;
+  const av = onDesktop ? 40 : tight ? 34 : 36;
 
   return (
     <>

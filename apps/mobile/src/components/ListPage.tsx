@@ -6,7 +6,7 @@ import { Pill } from './kit';
 import { tx } from './primitives';
 
 /** The widest the desktop list page gets (docs/design/desktop-web/PLAN.md, 4.2 c). */
-export const LIST_MAX = 1760; // the same as FEED_MAX in lib/layout.ts
+export const LIST_MAX = 1200; // the same as FEED_MAX in lib/layout.ts
 /** The desktop filter column, left of the grid. */
 export const FILTER_WIDTH = 240;
 
@@ -214,7 +214,7 @@ export function SegmentedTabs<K extends string>({
                   backgroundColor: t.colors.surface2,
                 }}
               >
-                <Text style={tx('700', 11, t.colors.muted, { fontVariant: ['tabular-nums'] })}>
+                <Text style={tx('700', 12, t.colors.muted, { fontVariant: ['tabular-nums'] })}>
                   {tab.count}
                 </Text>
               </View>

@@ -63,17 +63,17 @@ export const POSTER_COLUMNS: Column[] = [
   { label: 'OFFERS', width: 156, mid: 112, narrow: 110, dropBelow: 700 },
   { label: 'BUDGET', width: 130, mid: 104, narrow: 100 },
   { label: 'DATE', flex: 1, minWidth: 180, dropBelow: 1090 },
-  // Wide enough for the longest set (Leave a review + Book again + the menu); on a laptop (mid) and narrower a second button wraps under the first.
-  { label: '', width: 290, mid: 210, narrow: 170 },
+  // Wide enough for the longest set (Leave a review + Book again + the menu); mid holds Open task + Top up + the menu, narrower wraps.
+  { label: '', width: 290, mid: 260, narrow: 170 },
 ];
 
 export const WORKER_COLUMNS: Column[] = [
   { label: 'TASK', flex: 1.05, minWidth: 150 },
-  { label: 'STATUS', width: 156, mid: 146, narrow: 130 },
+  { label: 'STATUS', width: 200, mid: 190, narrow: 140 },
   { label: 'CUSTOMER', width: 170, mid: 140, narrow: 130, dropBelow: 700 },
   { label: 'PRICE', width: 130, mid: 104, narrow: 100 },
   { label: 'DATE', flex: 1, minWidth: 180, dropBelow: 1090 },
-  { label: '', width: 290, mid: 210, narrow: 170 },
+  { label: '', width: 170, mid: 150, narrow: 140 },
 ];
 
 // The actions column (no label) never shrinks, so its buttons and the menu are always whole. The other fixed columns
@@ -179,7 +179,7 @@ function Row({ columns, cells, onPress, label }: { columns: Column[]; cells: Rea
 function HugPill({ label, tone }: { label: string; tone: Parameters<typeof StatusPill>[0]['tone'] }) {
   return (
     <View style={{ alignItems: 'flex-start' }}>
-      <StatusPill label={label} tone={tone} />
+      <StatusPill wrap label={label} tone={tone} />
     </View>
   );
 }

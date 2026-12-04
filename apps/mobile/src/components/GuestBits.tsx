@@ -27,9 +27,10 @@ export function GuestSignInPill({ full = false }: { full?: boolean }) {
         alignSelf: full ? 'stretch' : 'auto',
         alignItems: 'center',
         justifyContent: 'center',
-        height: 38,
+        // `full` is the desktop side menu: the same box as the menu items (task 1.27).
+        height: full ? 40 : 38,
         paddingHorizontal: 18,
-        borderRadius: 999,
+        borderRadius: full ? 10 : 999,
         backgroundColor: t.colors.accentSoft,
         transform: [{ scale: pressed ? 0.96 : 1 }],
       })}

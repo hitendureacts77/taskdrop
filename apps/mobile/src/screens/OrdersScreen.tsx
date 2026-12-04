@@ -79,14 +79,16 @@ function OrderCard({
   // shortens with "...", the price keeps its width. The phone card is unchanged.
   const { desktop } = useLayout();
   return (
-    <FadeIn duration={360} delay={index * 70} translateY={10} style={{ marginTop: 12 }}>
+    // Desktop: cards in one grid row are the same height (task 1.27).
+    <FadeIn duration={360} delay={index * 70} translateY={10} style={{ marginTop: 12, ...(desktop ? { flex: 1 } : null) }}>
       <Pressy
         containsControls
         onPress={onOpen}
         scaleTo={0.985}
         style={{
-          ...cardSurface(t, 18),
-          padding: 15,
+          ...cardSurface(t, desktop ? 16 : 18),
+          padding: desktop ? 16 : 15,
+          ...(desktop ? { flex: 1 } : null),
         }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

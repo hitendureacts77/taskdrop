@@ -32,10 +32,11 @@ export const KEEP_ALIVE: ScreenName[] = ['home', 'explore', 'myTasks', 'wallet',
 
 // Desktop web: which screens get the signed-out frame is in ./frame.ts (PRE_AUTH, PUBLIC).
 // Desktop column classes (lib/layout.ts, docs/design/desktop-fit/PLAN.md Q1).
-// Feeds and lists: as wide as the window allows, up to FEED_MAX. workerSetup is here for its FormPage card (720) + aside (320).
+// Feeds and lists: up to FEED_MAX. workerSetup is here for its FormPage panel + aside (320).
 const WIDE: ScreenName[] = ['home', 'explore', 'myTasks', 'orders', 'saved', 'wallet', 'spending', 'inbox', 'taskManage', 'help', 'notifications', 'workerSetup'];
-// Forms on FormPage (card 720 + aside 320): the same wide column. Kept apart from WIDE so each form package lists its own.
-const WIDE_FORMS: ScreenName[] = ['listing', 'confirm', 'escrow', 'invites', 'aiPost', 'postDetails', 'create'];
+// Forms on FormPage (a panel + aside 320, the form centred inside): the same column, so the page title lines up
+// with the panel. Every FormPage screen is listed.
+const WIDE_FORMS: ScreenName[] = ['listing', 'confirm', 'escrow', 'invites', 'aiPost', 'postDetails', 'create', 'profileEdit', 'review', 'withdraw', 'contact'];
 // One list or one page of text: up to READ_MAX.
 const READ: ScreenName[] = ['search', 'chat', 'copyright', 'terms', 'privacy', 'support', 'ideas', 'ideaDetail', 'helpArticle'];
 // Screens that fill everything beside the menu: a full map has no reading column.

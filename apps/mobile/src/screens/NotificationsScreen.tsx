@@ -185,9 +185,13 @@ export function NotificationsScreen() {
       accessibilityRole="button"
       accessibilityLabel="Notification settings"
       testID="notification-settings"
-      style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+      // Desktop: framed like the bell and messages buttons beside it (task 1.27).
+      style={({ pressed }) => ({
+        opacity: pressed ? 0.6 : 1,
+        ...(desktop ? { width: 44, height: 44, borderRadius: 12, borderWidth: 1, borderColor: t.colors.line, backgroundColor: t.colors.surface, alignItems: 'center' as const, justifyContent: 'center' as const } : null),
+      })}
     >
-      <Icon name="settings" size={18} color={t.colors.ink} />
+      <Icon name="settings" size={desktop ? 20 : 18} color={t.colors.ink} />
     </Pressable>
   );
   const markAllButton = (
@@ -259,7 +263,7 @@ export function NotificationsScreen() {
   );
 
   if (desktop) {
-    // Desktop: "Mark all read" is a 32 px outlined rectangle; the tabs are underline tabs; the list is one card of
+    // Desktop: "Mark all read" is a 40 px outlined rectangle; the tabs are underline tabs; the list is one card of
     // single-line 52 px rows (icon, bold title, grey sentence cut with "...", time column, dot).
     const u = (n: number) => n / scale;
     const desktopMarkAll =
@@ -268,8 +272,8 @@ export function NotificationsScreen() {
           onPress={() => void markAll()}
           accessibilityRole="button"
           style={{
-            height: u(32),
-            paddingHorizontal: u(14),
+            height: 40,
+            paddingHorizontal: 16,
             borderRadius: 10,
             borderWidth: 1,
             borderColor: t.colors.accentBorder,

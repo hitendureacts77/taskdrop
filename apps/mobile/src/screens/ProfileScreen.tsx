@@ -115,7 +115,7 @@ export function ProfileScreen() {
   const padX = split ? 0 : 20;
   // Desktop web (docs/design/desktop-web/PLAN.md, package 10): every block sits on a card (surface, 1px line, radius 18),
   // 16 apart. Under 1024, and in the apps, desk is false and nothing below changes.
-  const deskCard = desk ? ({ ...cardSurface(t, 18), padding: 20 } as const) : null;
+  const deskCard = desk ? ({ ...cardSurface(t, 16), padding: 20 } as const) : null;
   const { pref, setPref } = useThemeControls();
   const { go, reset } = useNav();
   const { mode } = useMode();
@@ -248,7 +248,7 @@ export function ProfileScreen() {
     <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 1.2, ...extra })}>{text}</RNText>
   );
 
-  // Band header: you as others see you. A card with four round corners when it sits in a pane.
+  // Band header: you as others see you. A card with four round corners when it sits in a pane or on desktop.
   const hero = (
         <View
           style={{
@@ -257,7 +257,7 @@ export function ProfileScreen() {
             paddingBottom: 22,
             borderBottomLeftRadius: 28,
             borderBottomRightRadius: 28,
-            ...(split || desk ? { borderRadius: 28 } : null),
+            ...(split || desk ? { borderRadius: 16 } : null),
             ...(desk && !split ? { marginHorizontal: 20, marginTop: 12 } : null),
             overflow: 'hidden',
           }}
@@ -698,6 +698,7 @@ export function ProfileScreen() {
         />
       )}
       <TwoPane
+        inset={CONTENT_INSET}
         width={Math.round(Math.min(480, Math.max(380, contentWidth('feed') * 0.34)))}
         left={
           <>
@@ -716,7 +717,7 @@ export function ProfileScreen() {
           </>
         }
         right={
-          <View style={{ maxWidth: desk ? undefined : 720, marginRight: desk ? CONTENT_INSET : 0, ...stack }}>
+          <View style={{ maxWidth: desk ? undefined : 720, ...stack }}>
             {menuCard}
             {links}
           </View>
