@@ -22,9 +22,9 @@ export type LegalBlock = string | { list: string[] };
 export type LegalSection = { heading: string; body: LegalBlock[] };
 export type LegalDoc = { title: string; updated: string; intro: string; sections: LegalSection[] };
 
-const UPDATED = '3 December 2026';
+const UPDATED = '4 December 2026';
 // Both documents changed together on 25 November 2026 (chat window: chats are deleted 2 days after a job ends).
-const TERMS_UPDATED = '25 November 2026';
+const TERMS_UPDATED = '4 December 2026';
 const who = company.entity;
 // "Acme Pvt Ltd runs TaskDrop", or just "TaskDrop" until the entity is set.
 const named = who !== 'TaskDrop';
@@ -195,10 +195,10 @@ export const TERMS: LegalDoc = {
       body: [
         {
           list: [
-            'Fees. What TaskDrop charges is on the How fees work page, which always shows the current figures: a fee added to the price when you hire, a commission taken from the price when you earn, and a fee on cancellations after work has started. Posting and making offers are free.',
-            'Payment is held. When a customer accepts an offer, they pay the price plus the hiring fee, through Razorpay or from their TaskDrop wallet. TaskDrop holds the money until the job is approved.',
+            'Fees. What TaskDrop charges is on the How fees work page, which always shows the current figures: a Service fee added to the price when you hire, a TaskDrop fee taken from the price when you earn, and a fee on cancellations after work has started. Posting and making offers are free.',
+            'Payment is held. When a customer accepts an offer, they pay the price plus the Service fee, through Razorpay or from their TaskDrop wallet. TaskDrop holds the money until the job is approved.',
             'Approval. When the worker marks the job done, the customer approves it or asks for changes within the review period shown on the job. If they do neither, the payment is released to the worker automatically.',
-            'Earnings. Released earnings, less the commission, become available after the clearing period shown on How fees work.',
+            'Earnings. Released earnings, less the TaskDrop fee, become available after the clearing period shown on How fees work.',
             'Your wallet. Money you add, money you earn and refunds all sit in one balance. You can spend it on jobs or withdraw it to a UPI ID or bank account you have saved, above the minimum shown in the app, with no withdrawal fee. Before your first withdrawal we ask for your full name as on your PAN card, and your PAN. Withdrawals are sent through RazorpayX. We may hold, delay or refuse a withdrawal that looks like fraud or that the law requires us to stop, and adding money and withdrawing can be paused for a while.',
             'Cancelling. If a job is cancelled before work starts, the customer gets their money back the way the app shows when cancelling. If the customer cancels after the worker has started, the worker is paid the cancellation fee for the time they put in, and the rest is refunded.',
             'Chat. The chat for a job opens once the job is locked with a helper and closes 2 days after the job is finished. Its messages and photos are then deleted, unless a dispute or a report is still open, in which case they are kept until it is decided.',
