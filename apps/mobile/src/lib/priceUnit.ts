@@ -17,6 +17,11 @@ export const PRICE_UNIT_CHOICES: { key: PriceUnit; label: string }[] = [
   { key: 'month', label: 'Per month' },
 ];
 
+/** The drop-down shows labels (owner video, 4 Dec 2026: "this should be a drop down"); back to the unit.
+ *  Anything unknown is the whole task, the default. */
+export const priceUnitLabel = (u: PriceUnit): string => PRICE_UNIT_CHOICES.find((c) => c.key === u)?.label ?? PRICE_UNIT_CHOICES[0]!.label;
+export const priceUnitFromLabel = (label: string): PriceUnit => PRICE_UNIT_CHOICES.find((c) => c.label === label)?.key ?? 'task';
+
 const SHORT: Record<CountedUnit, [string, string]> = { hour: ['hr', 'hrs'], day: ['day', 'days'], month: ['month', 'months'] };
 const LONG: Record<CountedUnit, [string, string]> = { hour: ['hour', 'hours'], day: ['day', 'days'], month: ['month', 'months'] };
 

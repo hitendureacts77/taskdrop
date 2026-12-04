@@ -9,6 +9,7 @@ import {
   posterDateBits,
   posterHint,
   lapsedDay,
+  needsBesides,
   openDatePassed,
   posterNeeds,
   posterNextStep,
@@ -233,4 +234,14 @@ test('a post that switched to no fixed date still reads as a passed date (plan 1
   assert.equal(openDatePassed({ status: 'OPEN', due_at: '2026-11-26T09:00:00Z', due_lapsed_at: null }, now), false);
   assert.equal(openDatePassed({ status: 'LOCKED', due_at: null, due_lapsed_at: '2026-11-22T12:30:00Z' }, now), false);
   assert.equal(lapsedDay({ due_at: null, due_lapsed_at: '2026-11-22T12:30:00Z' }), '22 Nov');
+});
+
+test('the box leaves out the task whose card is the only one under it', () => {
+  const rows = [
+    { key: 'a', taskId: 't1' },
+    { key: 'offers' },
+  ] as Parameters<typeof needsBesides>[0];
+  assert.deepEqual(needsBesides(rows, 't1').map((n) => n.key), ['offers']);
+  assert.deepEqual(needsBesides(rows, 't2').map((n) => n.key), ['a', 'offers']);
+  assert.deepEqual(needsBesides(rows, undefined).map((n) => n.key), ['a', 'offers']);
 });

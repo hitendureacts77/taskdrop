@@ -26,6 +26,7 @@ import { claimCheckoutWindow, dropCheckoutWindow, fillCheckoutWindow, spendAutoP
 import { canTapPay, payButtonMode, payOutcome, payWaitExpired, type PayOutcome } from '../lib/payStep';
 import { PaymentSheet } from '../components/PaymentSheet';
 import { hireFineNote } from '../lib/closeTaskText';
+import { MoneyFlowSteps, firstName } from '../components/HireMoneyFlow';
 import { isWaitingForPayee, waitingOnWorkerPayee, JUST_ADDED_PAYEE } from '../lib/moneyText';
 import { useFees } from '../lib/useFees';
 import { Pressy, tx } from '../components/primitives';
@@ -371,10 +372,8 @@ export function EscrowScreen() {
 
   const amountBlock = (
     <>
-      <RNText style={tx('400', 13, t.colors.muted, { marginTop: desktop ? 20 : 24 })}>
-        {planB ? 'Held by Razorpay until you approve' : 'Locked in the task until it is done'}
-      </RNText>
-      <RNText style={tx('700', 15, t.colors.ink, { marginTop: 6 })} numberOfLines={2}>
+      {/* How the money is held is said once, by the steps under "How paying works" (owner, 4 Dec 2026). */}
+      <RNText style={tx('700', 15, t.colors.ink, { marginTop: desktop ? 20 : 24 })} numberOfLines={2}>
         {title}
       </RNText>
       <RNText style={tx('800', 44, t.colors.ink, { letterSpacing: -1.76, lineHeight: 46.2, marginTop: 5 })}>
@@ -391,6 +390,7 @@ export function EscrowScreen() {
         feeMinor={feeMinor}
         heldMinor={totalMinor}
         note={false}
+        totalLabel="Total"
         extra={by ? [{ label: 'Complete by', value: by }] : undefined}
       />
     </View>
@@ -402,10 +402,7 @@ export function EscrowScreen() {
       <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: t.colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name="lock" size={18} color={t.colors.accentDeep} />
       </View>
-      <View style={{ flex: 1 }}>
-        <RNText style={tx('700', 14, t.colors.ink)}>Pay with UPI, card or netbanking</RNText>
-        <RNText style={tx('400', 13, t.colors.muted, { marginTop: 3 })}>Held by Razorpay until you approve the work.</RNText>
-      </View>
+      <RNText style={tx('700', 14, t.colors.ink, { flex: 1 })}>Pay with UPI, card or netbanking</RNText>
     </View>
   ) : (
     <View
@@ -436,27 +433,21 @@ export function EscrowScreen() {
     </View>
   );
 
+  // How the money works, as the same four steps the hire dialog shows (owner, 4 Dec 2026, V05): one shared
+  // component instead of the old green paragraph.
   const lockNote = (
-    <View
-      style={{
-        marginTop: desktop ? 0 : 14,
-        backgroundColor: t.colors.accentSoft,
-        borderWidth: 1,
-        borderColor: t.colors.accentBorder,
-        borderRadius: 12,
-        paddingVertical: 14,
-        paddingHorizontal: 16,
-        flexDirection: 'row',
-        gap: 12,
-      }}
-    >
-      <ShieldCheck color={t.colors.accent} />
-      <RNText style={tx('400', 13, t.colors.accentDeep, { lineHeight: 19.5, flex: 1 })}>
-        {planB
-          ? 'Razorpay holds the money for this task. The worker is paid only when you approve the work.'
-          : 'The money stays locked in this task and cannot be withdrawn. The worker is paid only when you approve the work.'}{' '}
-        {hireFineNote({ fineMinor: Math.round((lockedMinor ?? 0) * cancelPct), finePct: Math.round(cancelPct * 100), money: formatINR })}
-      </RNText>
+    <View style={{ marginTop: desktop ? 0 : 16 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+        <ShieldCheck color={t.colors.accent} />
+        <RNText accessibilityRole="header" style={tx('800', 14, t.colors.accentDeep)}>
+          How paying works
+        </RNText>
+      </View>
+      <MoneyFlowSteps
+        name={firstName(who)}
+        planB={planB}
+        fineNote={hireFineNote({ fineMinor: Math.round((lockedMinor ?? 0) * cancelPct), finePct: Math.round(cancelPct * 100), money: formatINR })}
+      />
     </View>
   );
 
@@ -561,7 +552,6 @@ export function EscrowScreen() {
       </RNText>
     </Pressy>
   ));
-  const phoneNumbersNote = 'Phone numbers are shared once the work starts.';
 
   // A7: while waiting, a way back into the same payment; after two minutes, say what is happening.
   const linkStyle = { paddingVertical: 8, paddingHorizontal: 6, alignItems: 'center' as const };
@@ -667,7 +657,7 @@ export function EscrowScreen() {
       <Screen padded={false}>
         <FormPage
           aside={lockNote}
-          actions={<ActionBar hint={phoneNumbersNote}>{payButton}</ActionBar>}
+          actions={<ActionBar>{payButton}</ActionBar>}
         >
           <FormSection first>
             {backRow}
@@ -700,8 +690,8 @@ export function EscrowScreen() {
 
       <KeyboardSafe style={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 24 }}>
         {payButton}
+        {/* "Phone numbers are shared once the work starts" is step 2 of How paying works, not said again here. */}
         {payStatus}
-        <RNText style={tx('400', 12, t.colors.muted, { textAlign: 'center', marginTop: 10 })}>{phoneNumbersNote}</RNText>
       </KeyboardSafe>
 
       {addFunds}

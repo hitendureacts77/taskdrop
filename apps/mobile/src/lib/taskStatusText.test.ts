@@ -22,6 +22,8 @@ test('payment line says paid once finished (B155)', () => {
   assert.equal(paymentLine({ status: 'AUTO_COMPLETED', funded_at: 'x' }, true, '₹5,047'), '₹5,047 paid');
   assert.equal(paymentLine({ status: 'COMPLETED', funded_at: 'x' }, true, '₹5,047'), '₹5,047 paid');
   assert.equal(paymentLine({ status: 'TASK_STARTED', funded_at: 'x' }, true, '₹950'), '₹950 held');
+  // The work tracker already says "Paid and held": only the amount.
+  assert.equal(paymentLine({ status: 'TASK_STARTED', funded_at: 'x' }, true, '₹950', true), '₹950');
   assert.equal(paymentLine({ status: 'CANCELLED', funded_at: 'x' }, true, '₹950'), '₹950 refunded');
   assert.equal(paymentLine({ status: 'LOCKED', funded_at: null }, true, '₹950'), '₹950 due');
   assert.equal(paymentLine({ status: 'OPEN', funded_at: null }, false, '₹0'), 'Paid when you accept an offer');

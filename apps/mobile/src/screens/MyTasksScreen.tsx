@@ -57,7 +57,7 @@ import { mergeById, nearEnd } from '../lib/pagedPast';
 import { chunk } from '../lib/chunk';
 import { usePaged } from '../lib/usePaged';
 import { openPostedTask, openRow, workerRows, type ViewRow } from '../lib/taskRows';
-import { closedLine, customerShown, isHired, posterNeeds, posterTabOf, workerNeeds, type Need } from '../lib/myTasksBoard';
+import { closedLine, customerShown, isHired, needsBesides, posterNeeds, posterTabOf, workerNeeds, type Need } from '../lib/myTasksBoard';
 import { ListingCard } from '../components/ListingCard';
 import { AlertsCard } from '../components/AlertsCard';
 import { taskToFeedRow } from '../lib/openTask';
@@ -450,7 +450,9 @@ function MyPosted() {
     />
   );
 
-  const needsCard = <NeedsNow items={needItems} onPick={onNeed} desktop={desktop} side="hire" />;
+  // The only card in the list below is not said again in the box over it.
+  const onlyUnit = shown?.length === 1 ? shown[0] : undefined;
+  const needsCard = <NeedsNow items={needsBesides(needItems, onlyUnit?.kind === 'solo' ? onlyUnit.task.id : undefined)} onPick={onNeed} desktop={desktop} side="hire" />;
 
   const alerts = <AlertsCard show={(tasks?.length ?? 0) > 0} side="hire" />;
 
@@ -1081,7 +1083,8 @@ function MyWork() {
     />
   );
 
-  const needsCard = <NeedsNow items={needItems} onPick={onNeed} desktop={desktop} side="earn" />;
+  // The only card in the list below is not said again in the box over it (Saved and My services are other lists).
+  const needsCard = <NeedsNow items={needsBesides(needItems, tab < 3 && list.length === 1 ? list[0]!.taskId : undefined)} onPick={onNeed} desktop={desktop} side="earn" />;
 
   const savedCard = (task: TaskWithPoster, i: number) => (
     <WorkCard

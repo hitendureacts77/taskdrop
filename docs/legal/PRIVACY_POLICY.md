@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated 19 October 2026._
+_Last updated 4 December 2026._
 
 [LEGAL ENTITY NAME] runs TaskDrop, an app where people post jobs they need done and others offer to do them, in person nearby or online from anywhere. This policy explains what we collect, why, who it goes to, and the choices you have. It covers the TaskDrop apps and the TaskDrop website.
 
@@ -16,7 +16,7 @@ _Last updated 19 October 2026._
 - Activity: when you were last active (shown to others as “Active now” or “Away”), tasks you saved, views and taps on promoted posts, who referred you, and people you blocked or reported.
 - Device and connection: the kind of device (web, Android or iPhone), the app version, the operating system version, and a random install ID that tells one installation of the app from another. A push-notification token if you allow notifications. Your IP address, when you ask for a sign-in code or try a password, so we can stop abuse. Like any online service, the companies that host TaskDrop see your IP address when your phone or browser connects.
 - Crash reports: if crash reporting is on, a report holds the error, the part of the app it happened in, your platform and the app version, and nothing about your account. On phones it can also record how you move through the app, with all text, pictures and icons hidden, so a name, address, amount or message is never in it.
-- On the web, the TaskDrop site keeps your sign-in in your browser’s storage so you stay signed in. On phones it is kept in the phone’s secure storage. We do not use advertising cookies or trackers.
+- On the web, the TaskDrop site keeps your sign-in in your browser’s storage so you stay signed in. On phones it is kept in the phone’s secure storage. We do not use advertising cookies or trackers. On the website we ask before turning on crash reports; you can change this any time in Settings.
 
 ## 2. How we use it
 
@@ -30,21 +30,21 @@ We do not sell your personal data, and we do not use outside advertising network
 
 ## 3. Who sees it
 
-Other people on TaskDrop see your public profile: name, username, photo, bio, skills, languages, rough area, ratings and reviews, how many jobs you have done, and your open posts. Your reviews are public. Once work on a job starts, the customer and the hired worker can see each other’s phone number and the job’s exact address.
+Other people on TaskDrop see your public profile: name, username, photo, bio, skills, languages, rough area, ratings and reviews, how many jobs you have done, and your open posts. Your reviews are public. When you send an offer on an open job, other signed-in workers can see your name, rating, price, when you sent it and the time you need; your message goes only to the customer. Once work on a job starts, the customer and the hired worker can see each other’s phone number and the job’s exact address.
 
-Companies that run parts of TaskDrop for us, each receiving only what its job needs. Some of them may process data outside India.
+Companies that run parts of TaskDrop for us, each receiving only what its job needs. Some of them may process data outside India. Indian law allows this; where a company is outside India it is bound by contract to protect your data.
 
-- Supabase: our database, sign-in and storage of videos and documents, on servers in Mumbai, India.
-- ImageKit: stores your photos and delivers them to the people allowed to see them, through short-lived private links.
-- Vercel: hosts the TaskDrop website and the screens our team uses.
-- Razorpay and RazorpayX: payments, refunds and payouts. They also collect what they need to verify payments and payouts, under their own privacy policies.
-- MSG91: sends your sign-in codes by text.
-- Google: Google sign-in, if you use it; place search through Google Places, which your device contacts directly with the words you type; the map on Android; and voice typing on the web, which uses your browser’s speech service (Google’s, in Chrome).
+- Supabase: our database, sign-in and storage of videos and documents, kept in Mumbai, India.
+- ImageKit: stores your photos and delivers them to the people allowed to see them, through short-lived private links. It processes and keeps them in India (Mumbai).
+- Vercel: hosts the TaskDrop website and the screens our team uses. The website is served from servers near you; any server code runs in Mumbai, India.
+- Razorpay and RazorpayX: payments, refunds and payouts. They also collect what they need to verify payments and payouts, under their own privacy policies. Kept in India.
+- MSG91: sends your sign-in codes by text. Kept in India.
+- Google: Google sign-in, if you use it; place search through Google Places, which your device contacts directly with the words you type; the map on Android; and voice typing on the web, which uses your browser’s speech service (Google’s, in Chrome). Google also checks that requests come from the real TaskDrop app and website (Firebase App Check). Kept on Google’s servers, which may be outside India.
 - Apple: Sign in with Apple, if you use it, and the map on iPhone.
-- OpenStreetMap (Nominatim and map tiles): place search when Google Places is not used, turning a map pin into an address, and the map pictures on the web. It receives the words you search or the pin’s position, and, for map pictures, your device’s IP address.
-- Expo: delivers push notifications to your phone.
-- Sentry: crash reports, error logs and usage counts (for example, tasks posted), so we can find and fix problems. It is used only if monitoring is on.
-- Inngest, which runs our background jobs and alerts our team (for example about a new help request). It receives names and amounts, never phone numbers, email addresses, bank details or UPI IDs.
+- OpenStreetMap (Nominatim and map tiles): place search when Google Places is not used, turning a map pin into an address, and the map pictures on the web. It receives the words you search or the pin’s position, and, for map pictures, your device’s IP address. Kept in Europe.
+- Expo: delivers push notifications to your phone and sends app updates. Kept in the United States.
+- Sentry: crash reports, error logs and usage counts (for example, tasks posted), so we can find and fix problems. It is used only if monitoring is on, and on the website only if you allow it. Kept in the United States today, moving to the European Union (Frankfurt, Germany) before launch; it never receives your name, phone number or address.
+- Inngest, which runs our background jobs and alerts our team (for example about a new help request). Kept in the United States; it receives only account numbers (ids) and amounts, never your name, phone number or address, and never email addresses, bank details or UPI IDs.
 
 Our staff can see account and job details when they handle help requests, reports, disputes, payouts and takedowns. They keep private notes and tags on accounts to do this work. Their actions on accounts and money are recorded in an audit log, and sensitive money actions need a second sign-in step.
 
@@ -53,6 +53,8 @@ We share information with the police, courts or regulators only when the law req
 ## 4. How long we keep it
 
 We keep your information while your account is open. Payment, refund and payout records are kept for as long as Indian tax and accounting law requires, even after an account closes.
+
+Chat messages and chat photos for a job are kept only while the job is under way and for 2 days after it is finished, then they are deleted automatically. If there is a dispute or a report about the job, they are kept until it is decided and deleted 2 days after that. The job itself, its proof of work, reviews, payments and any dispute decision are kept.
 
 Some records are short-lived: sign-in codes expire after 10 minutes and expired ones are cleared daily; the count of codes sent to an IP address is cleared after a day; password attempts (the username and IP address) are kept for 30 days; in-app notifications for 90 days; our internal alert log and our team’s live activity feed for 30 days.
 
@@ -64,7 +66,7 @@ You can delete your account once nothing is still in progress: no money in the w
 
 ## 5. Your rights
 
-Under India’s Digital Personal Data Protection Act, 2023, you can ask us for a summary of the personal data we hold about you, have it corrected or completed, have it erased, withdraw your consent, and nominate someone to act for you if you die or cannot act yourself. You can delete your account yourself in the app (see above) and change your profile details under Account & settings. To do any of the others, email [SUPPORT / PRIVACY EMAIL] or write to us through Help & support in the app. We will delete what we are not required by law to keep.
+Under India’s Digital Personal Data Protection Act, 2023, you can ask us for a summary of the personal data we hold about you, have it corrected or completed, have it erased, withdraw your consent, and nominate someone to act for you if you die or cannot act yourself. You can delete your account yourself in the app (see above) and change your profile details under Account & settings. To do any of the others, email admin@taskdrop.in or write to us through Help & support in the app. We will delete what we are not required by law to keep.
 
 You can also turn off location, camera, photos and notifications at any time in your phone’s settings.
 
@@ -81,7 +83,7 @@ Your data travels encrypted. Photos and videos are stored privately and shown th
 If you have a concern about how we handle your data, contact our Grievance Officer. We acknowledge complaints within 24 hours and aim to resolve them within 15 days.
 
 - Grievance Officer: [GRIEVANCE OFFICER NAME]
-- Email: [GRIEVANCE OFFICER EMAIL]
+- Email: admin@taskdrop.in
 - Post: [REGISTERED ADDRESS]
 
 If you are not satisfied with our answer, you can complain to the Data Protection Board of India.

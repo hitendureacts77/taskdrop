@@ -47,7 +47,9 @@ import { OfferTimingPicker } from '../components/OfferTimingPicker';
 import { WorkerInviteCard } from '../components/WorkerInviteCard';
 import { initialTiming, timingFields, type OfferTiming } from '../lib/offerTiming';
 import { roughPlace } from '../lib/place';
-import { AvatarPresence, PresenceLabel } from '../components/PresenceDot';
+import { PresenceLabel } from '../components/PresenceDot';
+import { PersonFace } from '../components/JobPageParts';
+import { TaskOffersBoard } from '../components/TaskOffersBoard';
 import { HuntFinderPanel } from '../components/Hunt';
 import { isHunt } from '../lib/hunt';
 import { OFFER_COPY, isDuplicateOfferError } from '../lib/offerState';
@@ -432,10 +434,8 @@ function TaskDetailBody() {
 
   const recordLabel = isService ? 'Tasks done' : 'Tasks posted';
   const requests = person?.requestsPosted ?? null;
-  const posterRecord =
-    other && requests !== null
-      ? requests + (requests === 1 ? ' task posted' : ' tasks posted') + (other.ratingCount > 0 ? ' · ★ ' + other.rating.toFixed(1) : ' · no reviews yet')
-      : null;
+  // For the person sheet, which shows the rating (or "No reviews yet") itself.
+  const posterRecord = other && requests !== null ? requests + (requests === 1 ? ' task posted' : ' tasks posted') : null;
   const serviceRows = serviceFactRows({
     priceMinor: detail.amountMinor,
     minutes: live?.minutes ?? detail.minutes ?? null,
@@ -452,7 +452,12 @@ function TaskDetailBody() {
     lastSeenLabel: other ? presenceOf(other.lastSeen).label : null,
   });
   // The jobs line is the worker's record in the header sheet and the desktop card.
-  const recordValue = isService ? (serviceRows.find((r) => r.label === 'Tasks done')?.value ?? null) : posterRecord;
+  // Under the "Tasks posted" label the row is only the number (the rating is beside the name above).
+  const recordValue = isService
+    ? (serviceRows.find((r) => r.label === 'Tasks done')?.value ?? null)
+    : posterRecord && other
+      ? `${requests}${other.ratingCount > 0 ? '' : ' · no reviews yet'}`
+      : null;
 
   // Never claim "nearby" when neither side has shared a location: the row is then left out, not "Not shared".
   const distanceValue: string | null =
@@ -483,7 +488,8 @@ function TaskDetailBody() {
     ? serviceRows
     : [
         ...(recordValue ? [{ label: recordLabel, value: recordValue }] : []),
-        ...(distanceValue ? [{ label: 'Distance', value: distanceValue }] : []),
+        // The emergency card already says how far it is.
+        ...(distanceValue && !isNow ? [{ label: 'Distance', value: distanceValue }] : []),
       ];
 
   // Asking for the posted price is an offer; asking for a different one is a
@@ -510,6 +516,8 @@ function TaskDetailBody() {
   const [bidTask, setBidTask] = useState<Task | null>(null);
   // Both offer forms end here: the same "Offer sent" sheet (review B6).
   const [sentOffer, setSentOffer] = useState<OfferSent | null>(null);
+  // Bumped when this worker sends or edits their offer, so "Offers on this task" shows it straight away.
+  const [offersKey, setOffersKey] = useState(0);
   const openBid = async () => {
     if (!realId) return;
     const task = await getTask(realId).catch(() => null);
@@ -544,6 +552,7 @@ function TaskDetailBody() {
           ...(timed.proposedDueAt ? { proposedDueAt: timed.proposedDueAt } : null),
         });
         noteMyOffer(userId, realId);
+        setOffersKey((k) => k + 1);
         setSentOffer({ priceMinor: quote, poster: displayName, counter: countering, autoHire: bid.autoHire });
       } catch (e) {
         // placeBid already turns a policy refusal into a sentence. Whatever it
@@ -681,19 +690,14 @@ function TaskDetailBody() {
             borderBottomColor: t.colors.line,
           }}
         >
-          <View
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 999,
-              backgroundColor: t.colors.btn,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <RNText style={tx('800', 17, t.colors.onBtn)}>{(displayName || '?').trim().charAt(0).toUpperCase()}</RNText>
-            {other ? <AvatarPresence lastSeen={other.lastSeen} ring={desk ? t.colors.surface : t.colors.bg} /> : null}
-          </View>
+          {/* The customer's face is jade and a worker's royal blue, whatever mode you are in (V08a, "two palettes"). */}
+          <PersonFace
+            role={isService ? 'worker' : 'poster'}
+            look="solid"
+            name={displayName}
+            lastSeen={other ? other.lastSeen : undefined}
+            ring={desk ? t.colors.surface : t.colors.bg}
+          />
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
               <RNText style={tx('700', 15, t.colors.ink)}>{displayName}</RNText>
@@ -785,7 +789,8 @@ function TaskDetailBody() {
   const delivers = deliveryIn(live?.minutes ?? detail.minutes ?? null);
   const secondStat = isService ? (delivers ? { label: 'DELIVERS IN', value: delivers } : null) : shownBy ? { label: 'COMPLETE BY', value: shownBy } : null;
 
-  const priceRow = (
+  // An emergency task's red card already has the price and "Needed by", so the row is left out there.
+  const priceRow = isNow ? null : (
         <View
           style={{
             flexDirection: 'row',
@@ -813,10 +818,6 @@ function TaskDetailBody() {
         </View>
   );
 
-  // A worker on a task with no fixed date gives their own finish date in the offer (plan 1.19 J).
-  const finishNote = worker && !isService && noDate ? (
-    <RNText style={tx('500', 13, t.colors.muted, { marginTop: 10, lineHeight: 18 })}>Say in your offer when you can finish it.</RNText>
-  ) : null;
   const optionsRow = detail.options?.length ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
             {detail.options.map((o) => (
@@ -861,6 +862,14 @@ function TaskDetailBody() {
         </>
   );
 
+  // What other workers are offering on this open request, before and after sending your own (V08b). Workers
+  // only, signed in, never on a service, a City Hunt or your own task; the server decides the rest (migration 324).
+  const offersBoard =
+    worker && !guest && userId && realId && !isService && !huntTask && live?.kind === 'request' && live.open && otherId !== userId ? (
+      // On a phone it follows the offer card, whose own bottom margin is the gap above it.
+      <TaskOffersBoard taskId={realId} refreshKey={offersKey} style={split ? { marginTop: 16 } : desk ? undefined : { marginBottom: t.spacing.xl }} />
+    ) : null;
+
   // Two panes: the offer card sits at the top of the right column, with the poster card under it. Desktop's one
   // column of cards spaces them itself.
   const offerGap = split
@@ -882,15 +891,17 @@ function TaskDetailBody() {
              reasons — closed, already sent an offer — each leave the person
              somewhere different to go next. */
           <Card style={offerGap}>
-            <RNText style={tx('600', 13, t.colors.muted, { marginBottom: 8 })}>
-              {verdict.code === 'duplicate' ? (myOffer?.is_locked ? 'OFFER ACCEPTED' : 'OFFER SENT') : 'CLOSED FOR OFFERS'}
-            </RNText>
+            {/* Closed or accepted: the sentence below says it, so no caption over it. */}
+            {verdict.code === 'duplicate' && !myOffer?.is_locked ? (
+              <RNText style={tx('600', 13, t.colors.muted, { marginBottom: 8 })}>OFFER SENT</RNText>
+            ) : null}
             <RNText style={tx('600', 15, t.colors.ink, { lineHeight: 22 })}>
               {verdict.code === 'duplicate'
                 ? myOffer?.is_locked
                   ? OFFER_COPY.accepted.note
                   : myOffer
-                    ? `Your offer: ${formatINR(myOffer.price_minor)}. You can change the price, message, hours or date until the customer picks someone.`
+                    ? // Your price is your own row ("You") in Offers on this task when that list is on the page.
+                      `${offersBoard ? '' : `Your offer: ${formatINR(myOffer.price_minor)}. `}You can change the price, message, hours or date until the customer picks someone.`
                     : verdict.reason
                 : verdict.reason}
             </RNText>
@@ -1030,12 +1041,8 @@ function TaskDetailBody() {
               ))}
             </View>
           ) : null}
-          {worker && !counterMode ? (
-            <View style={{ alignItems: 'center' }}>
-              <RNText style={tx('800', 34, t.colors.ink, { letterSpacing: -0.8 })}>{formatINR(detail.amountMinor)}</RNText>
-              <RNText style={tx('500', 12, t.colors.muted, { marginTop: 2 })}>The posted price</RNText>
-            </View>
-          ) : (
+          {/* Accepting the posted price: the "Accept" choice above already names it. */}
+          {worker && !counterMode ? null : (
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Pressable
               onPress={() => setQuote((q) => Math.max(MIN_QUOTE_MINOR, q - QUOTE_STEP_MINOR))}
@@ -1125,7 +1132,8 @@ function TaskDetailBody() {
               ) : null}
             </View>
           ) : (
-            worker && realId ? (
+            // With the offers list on the page, the line over the button says who sees what: not twice.
+            worker && realId && !offersBoard ? (
               <RNText style={tx('400', 13, t.colors.muted, { marginTop: 14, textAlign: 'center' })}>
                 Quick. The customer sees your price and your profile.
               </RNText>
@@ -1145,6 +1153,12 @@ function TaskDetailBody() {
             </View>
           ) : null}
 
+          {worker && realId ? (
+            /* Other workers see the offers on an open task (V08b, migration 324): say what they see before it is sent. */
+            <RNText style={tx('500', 12, t.colors.muted, { marginTop: t.spacing.lg, textAlign: 'center', lineHeight: 17 })}>
+              Other workers can see your name, rating and price. Your message goes only to the customer.
+            </RNText>
+          ) : null}
           <Button
             label={busy ? 'Sending…' : cta}
             disabled={busy || proposalShort || proposalIssue !== null || (worker && underMin)}
@@ -1152,9 +1166,7 @@ function TaskDetailBody() {
             style={{ marginTop: t.spacing.lg }}
           />
           <RNText style={tx('500', 12, t.colors.muted, { marginTop: 10, textAlign: 'center' })}>
-            {countering
-              ? 'Not happy with the price? Name your own. You can send one offer per task and edit it later.'
-              : 'One offer per task. You can edit it later. Phone numbers stay hidden until the work starts.'}
+            One offer per task. You can edit it later.
           </RNText>
         </Card>
         );
@@ -1169,6 +1181,7 @@ function TaskDetailBody() {
         onPlaced={(info) => {
           // An edit changes the price: refresh the "Your offer" card so it never shows the old one.
           if (realId && userId) void getMyBid(realId, userId).then((b) => b && setMyOffer(b)).catch(() => {});
+          setOffersKey((k) => k + 1);
           if (info?.created) setSentOffer({ priceMinor: info.priceMinor, poster: displayName, counter: info.counter, autoHire: info.autoHire });
           else go('myTasks');
         }}
@@ -1205,7 +1218,7 @@ function TaskDetailBody() {
         onClose={() => setShowPerson(false)}
         userId={otherId}
         name={displayName}
-        meta={[recordValue, displayMeta].filter(Boolean).join(' · ') || displayMeta}
+        meta={[isService ? recordValue : posterRecord, displayMeta].filter(Boolean).join(' · ') || displayMeta}
         rating={other?.rating ?? 0}
         ratingCount={other?.ratingCount ?? 0}
         // A worker is looking at whoever posted the task, and vice versa.
@@ -1220,15 +1233,15 @@ function TaskDetailBody() {
       <View style={deskCard}>
         {titleBlock}
         {optionsRow}
-        {finishNote}
       </View>
       <View style={{ ...deskCard, paddingVertical: 8 }}>{detailRowsBlock}</View>
       {questionsBlock}
+      {offersBoard}
     </View>
   );
   const deskRight = (top: number) => (
     <View style={{ paddingTop: top, gap: 16 }}>
-      <View style={{ ...deskCard, paddingVertical: 0 }}>{priceRow}</View>
+      {priceRow ? <View style={{ ...deskCard, paddingVertical: 0 }}>{priceRow}</View> : null}
       {inviteCard}
       {offerPanel}
       <View style={{ ...deskCard, padding: 18 }}>{posterCard}</View>
@@ -1239,8 +1252,8 @@ function TaskDetailBody() {
   if (gone) return <TaskUnavailable />;
 
   if (split) {
-    // An open task with no date (plan 1.19 K), or whose date passed (J): say so instead of a countdown.
-    const timeLeftText = noDate ? 'No fixed date' : timeLeft(live?.dueAt);
+    // No countdown for an open task with no date (plan 1.19 K) or whose date passed (J): COMPLETE BY below says so.
+    const timeLeftText = noDate ? null : timeLeft(live?.dueAt);
     const remote = live ? live.lat === null : false;
     const posted = timeAgo(live?.createdAt);
     const chip = (key: string, icon: 'globe' | 'clock', label: string, tone: 'accent' | 'gold' | 'plain') => (
@@ -1283,8 +1296,9 @@ function TaskDetailBody() {
                 {live?.only ? <OnlyOnTaskDropPill style={{ marginTop: 8 }} /> : null}
                 <RNText accessibilityRole="header" style={tx('800', 30, t.colors.ink, { letterSpacing: -0.8, marginTop: 6, lineHeight: 36 })}>{detail.title}</RNText>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
-                  {remote ? chip('remote', 'globe', 'Remote / online', 'accent') : null}
-                  {timeLeftText && !huntTask ? chip('left', 'clock', timeLeftText === 'overdue' ? 'Overdue' : timeLeftText, noDate || timeLeftText === 'overdue' ? 'plain' : 'gold') : null}
+                  {/* A request's DISTANCE below already says remote. */}
+                  {remote && isService ? chip('remote', 'globe', 'Remote / online', 'accent') : null}
+                  {timeLeftText && !huntTask ? chip('left', 'clock', timeLeftText === 'overdue' ? 'Overdue' : timeLeftText, timeLeftText === 'overdue' ? 'plain' : 'gold') : null}
                   {posted ? chip('posted', 'clock', `Posted ${posted}`, 'plain') : null}
                 </View>
                 <View style={{ flexDirection: 'row', marginTop: 20, borderWidth: 1, borderColor: t.colors.line, borderRadius: 12, overflow: 'hidden' }}>
@@ -1301,7 +1315,6 @@ function TaskDetailBody() {
                   ))}
                 </View>
                 {optionsRow}
-                {finishNote}
                 {body ? (
                   <View style={{ marginTop: 22 }}>
                     <RNText style={tx('800', 15, t.colors.ink, { marginBottom: 8 })}>{isService ? 'About this service' : 'What they need'}</RNText>
@@ -1315,6 +1328,7 @@ function TaskDetailBody() {
                 </View>
               </View>
               {worker && !isService && realId && !verdict ? <TaskQuestions taskId={realId} role="ask" posterName={other?.name} style={{ marginTop: 16 }} /> : null}
+              {offersBoard}
             </FadeIn>
           }
           right={
@@ -1363,10 +1377,10 @@ function TaskDetailBody() {
         {titleBlock}
         {priceRow}
         {optionsRow}
-        {finishNote}
         {detailBlock}
         {inviteCard}
         {offerPanel}
+        {offersBoard}
       </FadeIn>
       {sheets}
     </Screen>

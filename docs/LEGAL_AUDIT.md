@@ -59,6 +59,7 @@ will run at launch. Rows marked **not live yet** are built but not switched on.
 | One account does both hiring and earning. | `AGENTS.md` product rules |
 | Workers are independent; no background checks. Badges only mark phone/email confirmed; "ID · coming soon". | `screens/AccountScreen.tsx:186-188` |
 | Exact address and contacts unlock when work starts; only the area shows before. | `AGENTS.md`; `074_private_locations.sql:1-15`; `058_task_contact_phone.sql` |
+| On an open job, other signed-in workers see each offer's name, rating, price, sent time and time needed; never its message, ids, contacts or place (Privacy "Who sees it", 4 Dec 2026). | `324_task_offer_board.sql`; `functions/api/reads.ts` (`listTaskOffers`); `components/TaskOffersBoard.tsx` |
 
 ### B. Accounts and authentication
 | Fact | Evidence |

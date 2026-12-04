@@ -3,7 +3,8 @@ import { View, Text as RNText } from 'react-native';
 import { cardSurface } from './ui';
 import { Icon, type IconName } from './Icon';
 import { tx } from './primitives';
-import { useTheme } from '../providers/ThemeProvider';
+import { PersonTheme, useTheme } from '../providers/ThemeProvider';
+import { AvatarPresence } from './PresenceDot';
 
 /**
  * The pieces of a job page laid out like an Upwork contract page (D31 v11, boards Active and WorkActive):
@@ -20,12 +21,15 @@ export function StatusBanner({
   title,
   body,
   timer,
+  timerLabel,
 }: {
   tone: BannerTone;
   icon?: IconName;
   title?: string;
   body?: React.ReactNode;
   timer?: React.ReactNode;
+  /** A small caption over the big clock: "TIME LEFT", "OVERDUE BY", "WORKING FOR" (V10). */
+  timerLabel?: string;
 }) {
   const t = useTheme();
   const c = t.colors;
@@ -38,7 +42,8 @@ export function StatusBanner({
         accessibilityRole="summary"
         style={{ marginTop: 12, backgroundColor: bg, borderColor: border, borderWidth: 1, borderRadius: 18, paddingVertical: 18, paddingHorizontal: 16, alignItems: 'center' }}
       >
-        <RNText style={tx('800', 40, ink, { letterSpacing: -1, fontVariant: ['tabular-nums'] })}>{timer}</RNText>
+        {timerLabel ? <RNText style={tx('700', 11, ink, { letterSpacing: 1.2, marginBottom: 2 })}>{timerLabel}</RNText> : null}
+        <RNText style={tx('800', 36, ink, { letterSpacing: -0.8, fontVariant: ['tabular-nums'], textAlign: 'center' })}>{timer}</RNText>
         {title ? <RNText style={tx('600', 13, ink, { marginTop: 4, textAlign: 'center' })}>{title}</RNText> : null}
         {body ? <RNText style={tx('400', 12, ink, { marginTop: 4, textAlign: 'center', lineHeight: 18 })}>{body}</RNText> : null}
       </View>
@@ -150,6 +155,58 @@ export function DetailRow({ icon, value, sub }: { icon: IconName; value: React.R
         <RNText style={tx('700', 14, t.colors.ink)}>{value}</RNText>
         <RNText style={tx('400', 11, t.colors.muted, { marginTop: 2 })}>{sub}</RNText>
       </View>
+    </View>
+  );
+}
+
+/**
+ * A person's round face (their initial) in THEIR side's colour, whatever mode the screen is in (V08a, owner rule
+ * "two palettes"): a customer is jade, a worker royal blue. A worker looking at a job sees the customer in green;
+ * everything of their own stays blue. `solid` is the filled disc, `soft` the tinted one.
+ */
+export function PersonFace({
+  role,
+  name,
+  size = 44,
+  lastSeen,
+  ring,
+  look = 'soft',
+}: {
+  role: 'poster' | 'worker';
+  name: string | null | undefined;
+  size?: number;
+  lastSeen?: string | null;
+  /** The colour around the presence dot (the card behind the face); no dot without it. */
+  ring?: string;
+  look?: 'solid' | 'soft';
+}) {
+  return (
+    <PersonTheme role={role}>
+      <FaceDisc name={name} size={size} lastSeen={lastSeen} ring={ring} look={look} />
+    </PersonTheme>
+  );
+}
+
+function FaceDisc({ name, size, lastSeen, ring, look }: { name: string | null | undefined; size: number; lastSeen?: string | null; ring?: string; look: 'solid' | 'soft' }) {
+  const t = useTheme();
+  const solid = look === 'solid';
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: 999,
+        backgroundColor: solid ? t.colors.btn : t.colors.accentSoft,
+        borderWidth: solid ? 0 : 1,
+        borderColor: t.colors.accentBorder,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <RNText style={tx('800', Math.round(size * 0.38), solid ? t.colors.onBtn : t.colors.accentDeep)}>
+        {(name || '?').trim().charAt(0).toUpperCase() || '?'}
+      </RNText>
+      {ring && lastSeen !== undefined ? <AvatarPresence lastSeen={lastSeen} ring={ring} /> : null}
     </View>
   );
 }

@@ -2717,6 +2717,30 @@ Typical tickets are small, around ₹150 to ₹1,000 per task. All users are 18+
 </table></div>
 <p><strong>Checked:</strong> web export on localhost at phone (390×844) and desktop (1440×900) for every row; combined branch typecheck clean and 1,278 unit tests pass. <strong>Not checked yet:</strong> the Android phone (needs an OTA, your OK) and the live link preview (Vercel's daily build limit).</p>
 </details>
+<details id="t1-26" data-short="Your 4 Dec video notes">
+<summary>[CLAUDE] <b>1.26</b> Your 4 Dec video notes: ten phone recordings, 13 fixes <small>· added 4 Dec · fixes to existing screens (workers seeing other offers is the one new thing, you asked for it) · built and checked 4 Dec · Done 4 Dec 2026 · taskdrop.in updates with the merge · waiting for your OK to send the phone update, then your look</small></summary>
+<p><strong>What you said (4 Dec):</strong> ten screen recordings of the staging app on your phone, spoken over. All 13 points below are built.</p>
+<ol start="1">
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>Progress bar</strong> fills only what has happened (no half bars); "Offers" reads "Offers received".</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>Follow-up questions match what you typed</strong> (cleaning vehicles asks about the vehicle, not 1 BHK), with a table of 42 sample requests as a test.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>"Price is for"</strong> is a drop-down; Whole task is the default.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>"Enhance my post with AI"</strong> sits on the "Your post" step, not on Review (this replaces your 2 Dec choice).</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>Task page:</strong> notices are set apart from "Your task"; the description card is redesigned.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>Hiring pop-up and pay screen:</strong> four numbered steps (you pay TaskDrop, not the worker; Razorpay holds it; work; you approve; refund and fine rules). The word "escrow" is not used.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>Activity timeline</strong> runs from "Task created" downwards.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>"See the report"</strong> shows who reported, the reason, the proof, the money held and where the decision stands (both sides).</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>"Track work"</strong> shows a step chart with dates, what is happening now and the submit-by time.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>Customer's face is jade</strong> on the worker's screens.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>Workers see the other offers</strong> on an open task: name, rating, price, time needed. Never the message or contacts (migration 324; one sentence added to the Privacy Policy).</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>TaskDrop fee line</strong> is hidden on the worker's job until it is completed; "You get ₹X after the fee" stays before they send an offer.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>Timer</strong> in days, hours and minutes with "Submit by &lt;date, time&gt;", the same on every screen.</span></label></li>
+</ol>
+<p>Also fixed: a job page could say "not paid yet" and "Paid and held" at once.</p>
+<p><strong>Second check (4 Dec, Opus 5.5, from the videos alone):</strong> 17 of 22 requests done as asked. Fixed after it: Indian vehicle words ("two-wheeler", "auto", "tempo", "truck") now get vehicle questions; "I need my bike washed" is titled "Wash my bike"; step 4 of the hiring pop-up no longer promises all of it back. For point 5, the waiting card is set apart from the description where it is; if you meant move it to "Worker offers", say so.</p>
+<p><strong>Said once a screen (your note, 4 Dec):</strong> repeats removed on the task page, hiring pop-up, pay screen, report card, job page, open task, offers list and My Tasks / My Work cards. On a hired task, "Work progress" is now the one timeline, starting at "Task created". A second pass on the real screens removed seven more (the "Needs you now" box over a single card, the deadline and "held" said twice, the countdown after the work was sent, "Review the work" on the button).</p>
+<p><strong>Not seen yet:</strong> the new screens on your phone, signed in (they were checked in a browser with sample data), and the AI button on its new step.</p>
+<p><strong>Left, waiting on you:</strong> try the points above on your phone (you asked for the new build to be installed over USB once this is merged).</p>
+</details>
 <blockquote class="gate" id="gate-1"><strong>GATE 1: do not start Step 3 until all of these are true</strong> (Step 2 can start at the same time as Step 1)</blockquote>
 <ul>
 <li>[-] Every decision has an answer (1.1). <strong>Future scope (your decision, 1 Nov 2026):</strong> no gate waits on it; each open decision is answered when the task that needs it comes up.</li>

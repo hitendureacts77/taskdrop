@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PRICE_LIMITS, priceUnitProblem, unitTotalMinor } from '@taskdrop/rules';
-import { cleanQty, countShort, postedPrice, unitLine, unitSum } from './priceUnit.ts';
+import { PRICE_UNIT_CHOICES, cleanQty, countShort, postedPrice, priceUnitFromLabel, priceUnitLabel, unitLine, unitSum } from './priceUnit.ts';
 
 test('the posted price is the rate times the count; a whole task is the amount, as before', () => {
   assert.deepEqual(postedPrice({ unit: 'task', rate: 600, qty: null, topUpPct: 0 }), { rate: 600, total: 600 });
@@ -66,4 +66,15 @@ test('the Budget sum line', () => {
   assert.equal(unitSum('month', 15000, 1), '₹15,000 / month × 1 month = ₹15,000');
   assert.equal(unitSum('task', 600, null), null);
   assert.equal(unitSum('hour', 200, null), null);
+});
+
+test('"Price is for" is a drop-down of labels that starts on the whole task (owner video, 4 Dec 2026)', () => {
+  assert.equal(PRICE_UNIT_CHOICES[0]!.key, 'task', 'the first choice, and so the default, is the whole task');
+  assert.deepEqual(PRICE_UNIT_CHOICES.map((c) => c.label), ['Whole task', 'Per hour', 'Per day', 'Per month']);
+  for (const c of PRICE_UNIT_CHOICES) {
+    assert.equal(priceUnitFromLabel(priceUnitLabel(c.key)), c.key, c.label);
+  }
+  // The web <select> has an empty "Choose" row: picking it (or anything unknown) is the whole task.
+  assert.equal(priceUnitFromLabel(''), 'task');
+  assert.equal(priceUnitFromLabel('Per fortnight'), 'task');
 });

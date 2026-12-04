@@ -176,6 +176,9 @@ type Topic = {
   noun: string;
   /** Matched against the normalised request. */
   strong: RegExp;
+  /** The things the work is done to ("car", "fridge"): they count 2, so a task that names a thing AND a
+   *  different service ("translate my car documents") goes to the service, not to a repair of the thing. */
+  subject?: RegExp;
   weak?: RegExp;
   asks: Ask[];
   bullets: string[];
@@ -186,11 +189,18 @@ type Topic = {
   onSite: boolean;
   /** Work with people or animals in your care: adds trust lines to the post. */
   care?: 'child' | 'elder' | 'pet' | 'home';
+  /** More than the usual four questions, when every one is about the task itself. */
+  maxAsks?: number;
 };
 
 const x = (label: string, cost: number): Opt => ({ label, cost });
 
 // -------------------------------------------------------------- language ----
+
+/** A vehicle named in the request, with the words India uses ("two-wheeler", "auto", "tempo"). A bare "auto"
+ *  counts only as "my auto", so "auto-pay" is not a vehicle. */
+const NAMED_VEHICLE =
+  "car|bike|motorcycle|motorbike|scooter|activa|bullet|bicycle|cycle|e-bike|ebike|suv|jeep|sedan|hatchback|(?:two|three|four|2|3|4)[- ]?wheeler|(?:auto[- ]?)?rickshaw|(?:my|our) auto(?!-| (?:pay|debit|renew|reply|save|correct))|truck|lorry|van|tempo|tractor";
 
 /** Hinglish and spelling variants, mapped onto the words the topics use. */
 const SYNONYMS: [RegExp, string][] = [
@@ -306,11 +316,12 @@ const TOPICS: Topic[] = [
     key: 'vehicle',
     category: 'Repairs & Maintenance',
     noun: 'vehicle repair',
-    strong: /\b(bike|motorcycle|motorbike|scooter|activa|bullet|car|cycle|bicycle|e-bike|ebike|vehicle|puncture|flat tyre|tyre|tire|battery dead|engine|clutch|brake|chain|silencer|self start|kick start|servicing of my (bike|car|scooter))\b/,
+    strong: /\b(puncture|flat tyre|tyre|tire|battery dead|engine|clutch|brake|chain|silencer|self start|kick start|servicing of my (bike|car|scooter))\b/,
+    subject: /\b(bike|motorcycle|motorbike|scooter|activa|bullet|car|cycle|bicycle|e-bike|ebike|vehicle)\b/,
     weak: /\b(mechanic|repair|fix|service|servicing|start(ing)? problem|won't start|not starting|noise|oil change)\b/,
     asks: [
-      { question: 'What type of vehicle is it?', label: 'Vehicle', options: ['Motorcycle', 'Scooter', 'Car', x('Bicycle', 0.5), 'E-bike or e-scooter'], skipIf: /\b(motorcycle|motorbike|bike|scooter|activa|car|cycle|bicycle|e-bike|ebike)\b/ },
-      { question: 'What’s the problem?', label: 'Problem', options: ['Won’t start', x('Puncture or tyre', 0.5), 'Strange noise or vibration', 'Brakes or clutch', x('General service', 1.2), 'Not sure — needs a look'], skipIf: /\b(puncture|flat tyre|won't start|not starting|brake|clutch|noise|servicing|service)\b/ },
+      { question: 'What type of vehicle is it?', label: 'Vehicle', options: ['Motorcycle', 'Scooter', 'Car', x('Bicycle', 0.5), 'E-bike or e-scooter'], skipIf: new RegExp(`\\b(${NAMED_VEHICLE})\\b`) },
+      { question: 'What’s the problem?', label: 'Problem', options: ['Won’t start', x('Puncture or tyre', 0.5), 'Strange noise or vibration', 'Brakes or clutch', x('Dent, scratch or paint', 1.5), x('General service', 1.2), 'Not sure — needs a look'], skipIf: /\b(puncture|flat tyre|won't start|not starting|brake|clutch|noise|servicing|service|dent|dents|scratch|scratches|paint|painting)\b/ },
       { question: 'Can it be ridden or driven?', label: 'Condition', options: ['Yes, it runs', x('No, it needs a mechanic to come', 1.3), x('Needs towing', 2)] },
       { question: 'Where is it right now?', label: 'Location', options: ['At my home', 'At my office', x('Stuck on the road', 1.3), 'Can bring it to a garage'], skipIf: PLACE },
     ],
@@ -380,11 +391,12 @@ const TOPICS: Topic[] = [
     key: 'appliance',
     category: 'Repairs & Maintenance',
     noun: 'appliance repair',
-    strong: /\b(fridge|washing machine|microwave|oven|geyser|water heater|water purifier|ro|chimney|mixer|grinder|induction|gas stove|stove|tv|television|dishwasher|cooler)\b/,
+    strong: /$^/,
+    subject: /\b(fridge|washing machine|microwave|oven|geyser|water heater|water purifier|ro|chimney|mixer|grinder|induction|gas stove|stove|tv|television|dishwasher|cooler)\b/,
     weak: /\b(repair|fix|not working|broken|service)\b/,
     asks: [
       { question: 'Which appliance is it?', label: 'Appliance', options: ['Fridge', 'Washing machine', 'Geyser', 'Water purifier (RO)', 'TV', 'Microwave or chimney'], skipIf: /\b(fridge|washing machine|microwave|oven|geyser|water heater|purifier|ro|chimney|mixer|grinder|induction|stove|tv|television|dishwasher|cooler)\b/ },
-      { question: 'What’s wrong with it?', label: 'Problem', options: ['Not switching on', 'Not working properly', 'Making noise', 'Leaking water', x('Regular service', 0.8)] },
+      { question: 'What’s wrong with it?', label: 'Problem', options: ['Not switching on', 'Not working properly', 'Making noise', 'Leaking water', x('Regular service', 0.8)], skipIf: /\b(clean|cleaning|wash|washing|servicing|service)\b(?! machine)/ },
       { question: 'How old is it?', label: 'Age', options: ['Under 2 years', '2–5 years', 'Over 5 years'] },
       WHERE_HOME,
     ],
@@ -400,12 +412,13 @@ const TOPICS: Topic[] = [
     category: 'Repairs & Maintenance',
     noun: 'phone or laptop repair',
     // A bare "phone" is not enough ("phone run", "phone number", "over the phone"): it takes a repair word beside it.
-    strong: /\b(laptop|tablet|ipad|(phone|smartphone) (repair|screen|battery|charger|charging|display|speaker|camera|water damage|software|unlock|hangs?|not (working|charging|switching on|turning on|starting)|is (dead|hanging|slow|broken|cracked|not working))|(repair|fix|replace|service) (my |the |a |our )?(old )?(phone|smartphone)|screen (broken|cracked)|cracked screen|display broken|battery (draining|drain)|charging port|not charging|hanging|slow laptop|virus|data recovery|printer)\b/,
+    subject: /\b(laptop|tablet|ipad|printer)\b/,
+    strong: /\b((phone|smartphone) (repair|screen|battery|charger|charging|display|speaker|camera|water damage|software|unlock|hangs?|not (working|charging|switching on|turning on|starting)|is (dead|hanging|slow|broken|cracked|not working))|(repair|fix|replace|service) (my |the |a |our )?(old )?(phone|smartphone)|screen (broken|cracked)|cracked screen|display broken|battery (draining|drain)|charging port|not charging|hanging|slow laptop|virus|data recovery)\b/,
     weak: /\b(repair|fix|broken|replace)\b/,
     asks: [
       { question: 'Which device is it?', label: 'Device', options: ['Phone', 'Laptop or PC', 'Tablet', 'Printer'], skipIf: /\b(phone|laptop|tablet|ipad|printer)\b/ },
-      { question: 'What’s the problem?', label: 'Problem', options: [x('Broken screen', 2), x('Battery or charging', 1.2), x('Slow or hanging', 0.8), x('Water damage', 1.8), x('Software or virus', 0.8), x('Data recovery', 2)] },
-      { question: 'Should it be fixed at your place?', label: 'Service', options: ['Come to me', 'I can drop it at a shop', 'Pick up and drop back'] },
+      { question: 'What’s the problem?', label: 'Problem', options: [x('Broken screen', 2), x('Battery or charging', 1.2), x('Slow or hanging', 0.8), x('Water damage', 1.8), x('Software or virus', 0.8), x('Data recovery', 2), x('Cleaning or dust inside', 0.6)], skipIf: /\b(clean|cleaning|dust|dusting)\b/ },
+      { question: 'Should it be done at your place?', label: 'Service', options: ['Come to me', 'I can drop it at a shop', 'Pick up and drop back'] },
     ],
     bullets: ['Check the device and confirm the cost before repairing', 'Don’t access personal data beyond what the repair needs', 'Use good-quality replacement parts', 'Show it working before handing it back'],
     skills: ['device_repair', 'troubleshooting'],
@@ -451,6 +464,82 @@ const TOPICS: Topic[] = [
     onSite: true,
     care: 'home',
   },
+  // Cleaning of a thing rather than a place (owner video, 4 Dec 2026: "clean my vehicles" was asked about
+  // house size). These four are picked by what is being cleaned (see `subjectTopic`), never by a bare word,
+  // so their own `strong` never matches.
+  {
+    key: 'vehiclewash',
+    category: 'Home Services',
+    noun: 'vehicle cleaning',
+    strong: /$^/,
+    asks: [
+      { question: 'Which vehicle?', label: 'Vehicle', options: ['Car', x('SUV or big car', 1.3), x('Bike or scooter', 0.5), x('Bicycle', 0.3)], skipIf: new RegExp(`\\b(${NAMED_VEHICLE})\\b`) },
+      { question: 'How many vehicles?', label: 'Quantity', options: [x('Just one', 1), x('2', 1.8), x('3 or more', 2.6)], skipIf: /\b(\d+|one|two|three|four|five|both)\s+(car|bike|vehicle|scooter|motorcycle|motorbike|bicycle|cycle|suv)\b/ },
+      { question: 'What kind of wash?', label: 'Wash', options: [x('Outside wash', 0.7), 'Inside and outside', x('Full detailing or polish', 2.5), x('Daily dusting and wipe', 0.4)], skipIf: /\b(detailing|polish|polishing|interior|exterior|dusting|wipe)\b/ },
+      { question: 'Who brings water and cleaning supplies?', label: 'Supplies', options: ['Worker brings everything', 'Water is here, worker brings the rest', 'I have everything'] },
+      { question: 'Where is the vehicle?', label: 'Location', options: ['At my home parking', 'At my office or society parking', 'I can bring it to the worker'], skipIf: PLACE },
+    ],
+    bullets: ['Confirm the wash type and price before starting', 'Use vehicle-safe shampoo and clean microfibre cloths', 'No harsh chemicals on the paint; take care with mirrors and lights', 'Share before-and-after photos'],
+    skills: ['vehicle_cleaning', 'cleaning'],
+    budget: [200, 800],
+    difficulty: 'easy',
+    onSite: true,
+    maxAsks: 5,
+  },
+  {
+    key: 'tankclean',
+    category: 'Home Services',
+    noun: 'water tank cleaning',
+    strong: /$^/,
+    asks: [
+      { question: 'What kind of tank?', label: 'Tank', options: ['Overhead plastic tank', x('Concrete tank on the roof', 1.4), x('Underground sump', 1.6)], skipIf: /\b(sump|underground|plastic|concrete|syntex)\b/ },
+      { question: 'How big is the tank?', label: 'Size', options: [x('Up to 1,000 litres', 0.8), 'About 1,000–2,000 litres', x('Over 2,000 litres', 1.6), 'Not sure'], skipIf: /\b\d[\d,]* ?(l|ltr|litres?|liters?)\b/ },
+      { question: 'How many tanks?', label: 'Quantity', options: [x('Just one', 1), x('2', 1.8), x('3 or more', 2.5)], skipIf: /\b(\d+|two|three|both)\s+(water )?tanks?\b/ },
+      { question: 'When was it last cleaned?', label: 'Last cleaned', options: ['Within a year', x('Over a year ago', 1.2), x('Not sure', 1.2)] },
+    ],
+    bullets: ['Empty the tank and scrub the walls and floor', 'Remove the sludge and rinse well', 'Disinfect safely and rinse before refilling', 'Share before-and-after photos'],
+    skills: ['tank_cleaning', 'cleaning'],
+    budget: [500, 1500],
+    difficulty: 'medium',
+    onSite: true,
+    care: 'home',
+  },
+  {
+    key: 'upholstery',
+    category: 'Home Services',
+    noun: 'sofa or carpet cleaning',
+    strong: /$^/,
+    asks: [
+      { question: 'What needs cleaning?', label: 'Item', options: ['Sofa', 'Carpet or rug', 'Mattress', 'Curtains', 'Chairs'], skipIf: /\b(sofa|couch|carpet|rug|mattress|curtain|chair|recliner)\b/ },
+      { question: 'How much is there?', label: 'Quantity', options: [x('1–3 seats or one piece', 0.7), 'A 5-seater or two pieces', x('More than that', 1.6)] },
+      { question: 'Any stains or smell?', label: 'Condition', options: ['Just dusty', x('Some stains', 1.2), x('Heavy stains or pet smell', 1.5)] },
+      WHERE_HOME,
+    ],
+    bullets: ['Vacuum before shampooing', 'Test the cleaner on a hidden spot first', 'Leave it to dry well, not soaking wet', 'Share before-and-after photos'],
+    skills: ['cleaning', 'home_service'],
+    budget: [500, 2000],
+    difficulty: 'easy',
+    onSite: true,
+    care: 'home',
+  },
+  {
+    key: 'itemclean',
+    category: 'Home Services',
+    noun: 'cleaning help',
+    strong: /$^/,
+    // Any thing at all (shoes, a bag, an aquarium): so only questions that fit every thing.
+    asks: [
+      { question: 'How many items?', label: 'Quantity', options: [x('Just one', 1), x('2–5', 1.8), x('More than 5', 3)], skipIf: /\b((\d+|two|three|four|five|six|ten) (?!(am|pm|days?|hours?|hrs?|mins?|minutes?|weeks?)\b)[a-z]+|pairs? of|both)\b/ },
+      { question: 'How dirty is it?', label: 'Condition', options: [x('Just needs a clean', 0.8), 'Quite dirty', x('Tough stains or very dirty', 1.4)] },
+      { question: 'Does it need special care?', label: 'Care', options: ['No, it is sturdy', x('Yes, it is delicate', 1.2), 'Not sure, check first'] },
+      { question: 'Pick-up and drop?', label: 'Pick-up', options: ['Yes, pick up and drop back', 'I’ll drop it off', 'Clean it at my place'] },
+    ],
+    bullets: ['Check the item and confirm the method before cleaning', 'Use cleaning products safe for the material', 'Take care with delicate parts', 'Share before-and-after photos'],
+    skills: ['cleaning'],
+    budget: [200, 800],
+    difficulty: 'easy',
+    onSite: false,
+  },
   {
     key: 'painting',
     category: 'Home Services',
@@ -490,7 +579,7 @@ const TOPICS: Topic[] = [
     key: 'moving',
     category: 'Home Services',
     noun: 'help with moving',
-    strong: /\b(shift|shifting|move house|moving house|relocate|relocation|packers|movers|packing|unpacking|loading|unloading|tempo|mini truck)\b/,
+    strong: /\b(shift|shifting|move house|moving house|relocate|relocation|packers|movers|packing|unpacking|loading|unloading|(?<!\b(?:my|our) )tempo|mini truck)\b/,
     weak: /\b(move|moving|heavy|lift)\b/,
     asks: [
       { question: 'What are you moving?', label: 'Moving', options: [x('A few items', 0.5), x('1 BHK', 1), x('2 BHK', 1.6), x('3 BHK or more', 2.4), x('Office', 2)], skipIf: /\b\d ?bhk\b/ },
@@ -594,7 +683,7 @@ const TOPICS: Topic[] = [
     noun: 'pet care',
     strong: /\b(dog|cat|pet|pets|dog walk|dog walker|walk my dog|pet sitter|pet sitting|pet grooming|grooming|feed my (dog|cat)|vet visit|kennel)\b/,
     asks: [
-      { question: 'What does your pet need?', label: 'Service', options: ['Walks', x('Feeding while I’m away', 1), x('Pet sitting', 1.5), x('Grooming or bath', 1.4), x('Vet visit', 1.2)], skipIf: /\b(walk|walker|groom|grooming|vet|sitting|sitter|feed)\b/ },
+      { question: 'What does your pet need?', label: 'Service', options: ['Walks', x('Feeding while I’m away', 1), x('Pet sitting', 1.5), x('Grooming or bath', 1.4), x('Vet visit', 1.2)], skipIf: /\b(walk|walker|groom|grooming|vet|sitting|sitter|feed|bath|bathe|wash|clean|cleaning)\b/ },
       { question: 'Which pet?', label: 'Pet', options: ['Small dog', 'Large dog', 'Cat', 'More than one pet'], skipIf: /\b(cat|small dog|large dog|big dog)\b/ },
       { question: 'How long each time?', label: 'Duration', options: [x('30 minutes', 0.7), x('1 hour', 1), x('A few hours', 2), x('Overnight', 3.5)] },
       { question: 'How often?', label: 'Frequency', options: ['Just once', 'Every day', 'A few days a week', 'While I’m travelling'], skipIf: REGULAR },
@@ -957,7 +1046,7 @@ const TOPICS: Topic[] = [
     key: 'coach',
     category: 'Tutoring & Education',
     noun: 'a coach',
-    strong: /\b(yoga|gym|fitness|personal trainer|workout|zumba|dance|dancing|guitar|piano|keyboard|singing|music lessons?|swimming|cricket coach|chess|drawing class|painting class|art class|driving lessons?|learn to drive)\b/,
+    strong: /\b(yoga|gym|fitness|personal trainer|workout|zumba|dance|dancing|guitar|piano|keyboard (lessons?|class|classes)|play (the )?keyboard|singing|music lessons?|swimming|cricket coach|chess|drawing class|painting class|art class|driving lessons?|learn to drive)\b/,
     asks: [
       { question: 'What would you like to learn?', label: 'Skill', options: ['Yoga or fitness', 'Dance', 'Music or an instrument', 'Sport', 'Art', 'Driving'], skipIf: /\b(yoga|gym|fitness|workout|zumba|dance|guitar|piano|keyboard|singing|music|swimming|cricket|chess|drawing|art|driving|drive)\b/ },
       { question: 'What’s your level?', label: 'Level', options: ['Complete beginner', 'Some experience', 'Advanced'] },
@@ -1167,13 +1256,163 @@ function countMatches(re: RegExp | undefined, text: string): number {
   return new Set(text.match(g) ?? []).size;
 }
 
-/** The best topic for the request: strong words count 3, supporting words 1. */
-function topicFor(text: string): Topic {
+/** Words that only look plural ("glass", "physics", "news"): never cut to a singular. */
+const NOT_PLURAL = new Set([
+  'news', 'gas', 'bus', 'yes', 'this', 'his', 'has', 'was', 'does', 'its', 'always', 'series', 'species', 'physics', 'maths',
+  'mathematics', 'economics', 'politics', 'statistics', 'electronics', 'clothes', 'jeans', 'pants', 'trousers', 'shorts',
+  'scissors', 'glasses', 'goggles', 'canvas', 'means', 'lens', 'tennis', 'diabetes', 'christmas', 'towards', 'sometimes',
+  'ones', 'perhaps', 'kids', 'ads', 'nails', 'abs', 'aids', 'arms', 'goods', 'thanks', 'whereas',
+]);
+
+/** "vehicles" -> "vehicle", "batteries" -> "battery", "boxes" -> "box". */
+function singularWord(w: string): string {
+  if (w.length < 4 || NOT_PLURAL.has(w) || /(ss|us|is)$/.test(w)) return w;
+  if (/ies$/.test(w)) return w.slice(0, -3) + 'y';
+  if (/(sh|ch|x|z|ss)es$/.test(w)) return w.slice(0, -2);
+  if (/s$/.test(w)) return w.slice(0, -1);
+  return w;
+}
+
+/**
+ * The request read two ways: as typed (normalised) and with every plural cut to its singular. The topics list
+ * one form of each word, and a word boundary does not stretch to a plural: "clean my vehicles" never matched
+ * `vehicle` and was asked about the size of a house (owner video, 4 Dec 2026). A pattern counts when it is
+ * met in either reading, so "ants" and "ant", "two cars" and "car" are all heard.
+ */
+type Reading = { t: string; s: string };
+function read(text: string): Reading {
   const t = normalise(text);
+  return { t, s: t.replace(/[a-z]+/g, singularWord) };
+}
+const says = (re: RegExp, r: Reading) => re.test(r.t) || re.test(r.s);
+
+// ---------------------------------------------------- subject + action ----
+//
+// A request is an action done to a subject: "clean" + "my vehicles", "repair" + "my door". Counting words
+// alone let the subject pick the topic whatever the action ("vehicle cleaning" became vehicle REPAIR) or let
+// the action pick it whatever the subject ("clean my vehicles" became HOUSE cleaning). So when the request
+// says both an action and a subject we know, that pair picks the topic, before any counting.
+
+const CLEAN_ACT = /\b(clean|cleans|cleaned|cleaning|cleaner|wash|washed|washing|wipe|wiping|polish|polishing|detailing|shampoo|shampooing|scrub|scrubbing|sanitise|sanitize|sanitising|sanitizing|disinfect|bathe|bathing)\b/;
+/** Things whose names only look like an action: "wash basin", "washing machine", "service centre". */
+const NOT_AN_ACTION = /\b(wash ?basins?|washing machines?|wash ?rooms?|dish ?washers?|service (centre|center|station)|repair (shop|centre|center)|customer service)\b/g;
+const REPAIR_ACT = /\b(repair|repairing|fix|fixing|mend|mending|broken|not working|stopped working|damaged|jammed|loose|replace|replacing|servicing|service|not (cooling|heating|starting|switching on|turning on|spinning|draining)|won't start|leaking|making noise)\b/;
+/** A trip or a hand-over: the vehicle or device in it is carried, not repaired. */
+const TRIP_ACT = /\b(deliver|delivery|pick ?up|drop (it|off|back|me|at|to)|courier|collect|bring|driver|drive|taxi|cab|airport)\b/;
+const CARRY_ACT = /\b(move|moving|shift|shifting|carry|carrying|relocate)\b/;
+const TEACH_ACT = /\b(teach|teacher|tutor|lessons?|class|classes|learn|learning|coach|coaching|trainer|instructor|training)\b/;
+const PAINT_ACT = /\b(paint|painting|repaint|dent|dents|scratch|scratches)\b/;
+/** Words that still say "repair" when no topic fits ("fix" or "broken" alone do not: "fix a meeting",
+ *  "report the broken streetlight"). */
+const REPAIR_WORDS = /\b(repair|repairing|mend|mending)\b/;
+const TRANSLATE_ACT = /\b(translate|translation|translator)\b/;
+
+const SUBJECT = {
+  vehicle: new RegExp(`\\b(vehicle|${NAMED_VEHICLE})\\b`),
+  tank: /\b(water tank|overhead tank|sump|syntex|(roof|terrace|plastic|concrete|underground|loft|water) tank)\b/,
+  pet: /\b(dog|cat|pet)\b/,
+  clothes: /\b(clothes|laundry|uniform|saree|sari|shirt|bedsheet|blanket|towel)\b/,
+  upholstery: /\b(sofa|couch|carpet|rug|mattress|curtain|chair|recliner|upholstery)\b/,
+  drain: /\b(drain|pipe|sewer|sewage|gutter|blocked|clog|clogged|manhole|chamber)\b/,
+  device: /\b(laptop|phone|computer|keyboard|tablet|ipad|printer|monitor)\b/,
+  ac: /\b(ac|air ?conditioner)\b/,
+  appliance: /\b(fridge|washing machine|microwave|oven|geyser|water heater|water purifier|ro|chimney|mixer|grinder|stove|tv|television|dishwasher|cooler)\b/,
+  /** Places, and the parts of a home cleaned with it. */
+  place: /\b(\d ?bhk|\d ?rk|home|house|flat|apartment|room|bedroom|kitchen|bathroom|toilet|washroom|office|shop|store|floor|tile|balcony|terrace|hall|villa|pg|hostel|window|fan|godown|warehouse|building|stair|staircase|premise|clinic|restaurant|cafe|school|society|garage|cobweb|dish|utensil|vessel|bartan)\b/,
+  plumbing: /\b(tap|pipe|toilet|flush|sink|basin|drain|shower|commode|water tank|motor pump|water pump)\b/,
+  electrical: /\b(fan|light|bulb|tube ?light|switch|switchboard|socket|plug|wiring|wire|mcb|fuse|inverter|ups|doorbell|door bell)\b/,
+  woodwork: /\b(door|window|lock|latch|hinge|handle|cupboard|wardrobe|almirah|drawer|bed|cot|table|chair|sofa|furniture|shelf|cabinet)\b/,
+  heavy: /\b(sofa|bed|fridge|furniture|almirah|cupboard|wardrobe|table|box|washing machine|tv|cot|mattress|heavy)\b/,
+};
+
+/** The thing named right after a cleaning word: "clean my old shoes" -> "shoe". */
+const CLEAN_OBJECT = /\b(?:clean|wash|polish|shampoo|scrub|sanitise|sanitize|disinfect)(?: up)?((?: (?:my|the|our|a|an|all|some|these|those|this|that|his|her|their|\d+|one|two|three|four|five|old|new|dirty|whole|entire|full|small|big|large|few|white|black|leather))*) ([a-z]+)/;
+const CLEANING_OF = /\b(?:cleaning|washing|polishing) of((?: (?:my|the|our|a|an|all|some|these|those|this|that|\d+|old|new|dirty|whole|entire))*) ([a-z]+)/;
+const THING_CLEANING = /\b([a-z]+) (?:cleaning|wash|washing|polishing)\b/;
+/** Words in those spots that are not a thing: "clean it", "deep cleaning", "diwali cleaning". */
+const NOT_A_THING = new Set([
+  'it', 'them', 'this', 'that', 'everything', 'all', 'up', 'out', 'and', 'or', 'for', 'once', 'properly', 'thoroughly',
+  'regularly', 'daily', 'weekly', 'monthly', 'today', 'tomorrow', 'tonight', 'now', 'asap', 'urgently', 'urgent', 'please',
+  'well', 'fully', 'also', 'too', 'with', 'in', 'at', 'on', 'before', 'after', 'by', 'every', 'someone', 'somebody', 'help',
+  'service', 'person', 'lady', 'man', 'maid', 'deep', 'regular', 'proper', 'general', 'basic', 'quick', 'thorough',
+  'complete', 'professional', 'need', 'want', 'do', 'get', 'i', 'we', 'to', 'of', 'the', 'my', 'our', 'a', 'an', 'some',
+  'place', 'area', 'space', 'diwali', 'festival', 'festive', 'pre', 'post', 'party', 'move', 'spring', 'weekend',
+  'required', 'wanted', 'construction', 'renovation', 'tenancy', 'shifting', 'event', 'function', 'wedding', 'full',
+  'cleaning', 'washing', 'is', 'are', 'be', 'can', 'will', 'should', 'must', 'just', 'only', 'very', 'really',
+]);
+
+function cleanedThing(r: Reading): string | null {
+  const m = CLEAN_OBJECT.exec(r.s) ?? CLEANING_OF.exec(r.s);
+  const word = m ? m[2]! : (THING_CLEANING.exec(r.s)?.[1] ?? null);
+  return word && !NOT_A_THING.has(word) && !SUBJECT.place.test(` ${word} `) ? word : null;
+}
+
+const topicByKey = (key: string) => TOPICS.find((x) => x.key === key)!;
+
+/** The topic the action and its subject pick together, or null to let the words be counted. */
+function subjectTopic(r0: Reading): Ruled | null {
+  const r: Reading = { t: r0.t.replace(NOT_AN_ACTION, ' '), s: r0.s.replace(NOT_AN_ACTION, ' ') };
+  const has = (re: RegExp) => says(re, r0);
+  const pick = (key: string, family: readonly string[]): Ruled => ({ topic: topicByKey(key), family });
+  if (says(CLEAN_ACT, r)) {
+    if (has(SUBJECT.tank) && !has(/\b(fish tank|aquarium)\b/)) return pick('tankclean', CLEAN_FAMILY);
+    if (has(SUBJECT.drain)) return pick('plumbing', CLEAN_FAMILY);
+    if (has(SUBJECT.vehicle)) return pick('vehiclewash', CLEAN_FAMILY);
+    if (has(SUBJECT.pet)) return pick('pet', CLEAN_FAMILY);
+    if (has(SUBJECT.ac)) return pick('ac', CLEAN_FAMILY);
+    if (has(SUBJECT.appliance)) return pick('appliance', CLEAN_FAMILY);
+    if (has(SUBJECT.device)) return pick('device', CLEAN_FAMILY);
+    if (has(SUBJECT.clothes)) return pick('laundry', CLEAN_FAMILY);
+    if (has(SUBJECT.upholstery)) return pick('upholstery', CLEAN_FAMILY);
+    if (has(SUBJECT.place)) return pick('cleaning', CLEAN_FAMILY);
+    // Some other thing ("clean my shoes", "aquarium cleaning"): questions about a thing, never about a house.
+    // Only over house cleaning or nothing: "plumber to clean the blocked drain" stays plumbing.
+    if (cleanedThing(r)) return pick('itemclean', ['cleaning']);
+    return null;
+  }
+  // Translating is the work whatever the text is about ("translate my product descriptions", "my car papers").
+  if (says(TRANSLATE_ACT, r)) return pick('translate', ['writing', 'translate', 'vehicle', 'govtform', 'dataentry', 'resume']);
+  if (says(PAINT_ACT, r) && has(SUBJECT.vehicle)) return pick('vehicle', ['vehicle', 'painting']);
+  if (says(CARRY_ACT, r) && has(SUBJECT.heavy)) return pick('moving', ['moving', 'appliance', 'carpentry', 'ac']);
+  if (says(TEACH_ACT, r) && says(topicByKey('coach').strong, r)) return pick('coach', ['tutor', 'coach']);
+  if (says(REPAIR_ACT, r) && !says(TRIP_ACT, r)) {
+    if (has(SUBJECT.vehicle)) return pick('vehicle', REPAIR_FAMILY);
+    if (has(SUBJECT.ac)) return pick('ac', REPAIR_FAMILY);
+    if (has(SUBJECT.appliance)) return pick('appliance', REPAIR_FAMILY);
+    if (has(SUBJECT.device)) return pick('device', REPAIR_FAMILY);
+    if (has(SUBJECT.plumbing)) return pick('plumbing', REPAIR_FAMILY);
+    if (has(SUBJECT.electrical)) return pick('electrical', REPAIR_FAMILY);
+    if (has(SUBJECT.woodwork)) return pick('carpentry', REPAIR_FAMILY);
+  }
+  return null;
+}
+
+/**
+ * The topics a pair may choose between. The pair settles which of these look-alikes it is ("vehicle" vs
+ * "cleaning" for "vehicle cleaning"), but never overrides a different kind of task the words clearly name:
+ * "paint my bedroom walls and fix the cracks near the window" stays painting, not a window repair.
+ */
+type Ruled = { topic: Topic; family: readonly string[] };
+const CLEAN_FAMILY = ['cleaning', 'vehicle', 'vehiclewash', 'tankclean', 'upholstery', 'itemclean', 'plumbing', 'pet', 'ac', 'appliance', 'device', 'laundry', 'carpentry'];
+const REPAIR_FAMILY = ['vehicle', 'ac', 'appliance', 'device', 'plumbing', 'electrical', 'carpentry', 'techhelp'];
+
+/** The best topic for the request: strong words count 3 and supporting words 1, in whichever reading (as
+ *  typed, or singular) scores more; then the action and its subject settle look-alikes. */
+function topicFor(text: string): Topic {
+  const r = read(text);
+  const counted = topicByCount(r);
+  const ruled = subjectTopic(r);
+  return ruled && (counted === FALLBACK || ruled.family.includes(counted.key)) ? ruled.topic : counted;
+}
+
+function topicByCount(r: Reading): Topic {
   let best: Topic = FALLBACK;
   let bestScore = 0;
   for (const topic of TOPICS) {
-    const score = countMatches(topic.strong, t) * 3 + countMatches(topic.weak, t);
+    const score = Math.max(
+      countMatches(topic.strong, r.t) * 3 + countMatches(topic.subject, r.t) * 2 + countMatches(topic.weak, r.t),
+      countMatches(topic.strong, r.s) * 3 + countMatches(topic.subject, r.s) * 2 + countMatches(topic.weak, r.s),
+    );
     if (score > bestScore) {
       best = topic;
       bestScore = score;
@@ -1197,19 +1436,19 @@ const MIN_ASKS = 3;
 
 function questionsFor(prompt: string): Ask[] {
   const topic = topicFor(prompt);
-  const t = normalise(prompt);
-  const asks = topic.asks.filter((a) => !a.skipIf || !a.skipIf.test(t));
+  const r = read(prompt);
+  const asks = topic.asks.filter((a) => !a.skipIf || !says(a.skipIf, r));
   const hasWhere = asks.some((a) => a.label === 'Location' || a.label === 'Venue');
-  if (topic.onSite && !hasWhere && !PLACE.test(t) && asks.length < 4 && !topic.asks.some((a) => a.label === 'Location')) {
+  if (topic.onSite && !hasWhere && !PLACE.test(r.t) && asks.length < 4 && !topic.asks.some((a) => a.label === 'Location')) {
     asks.push(WHERE_HOME);
   }
   // A request that already says most of it still gets a few questions: the general ones fill the gap.
   for (const general of topic.onSite ? GENERAL_ON_SITE : GENERAL_ONLINE) {
     if (asks.length >= MIN_ASKS) break;
-    if (general.skipIf?.test(t) || asks.some((a) => a.label === general.label)) continue;
+    if ((general.skipIf && says(general.skipIf, r)) || asks.some((a) => a.label === general.label)) continue;
     asks.push(general);
   }
-  return asks.slice(0, 4);
+  return asks.slice(0, topic.maxAsks ?? 4);
 }
 
 // ------------------------------------------------------------------ title ----
@@ -1236,9 +1475,16 @@ export function titleFrom(prompt: string): string {
     .replace(/\s+(please|pls|plz|asap|urgently|urgent)[.!?]*$/i, '')
     .replace(/\s+(chahiye|chahie|karna hai|karni hai|karwana hai|karwani hai|karwana|karwani|hai)[.!?]*$/i, '')
     .replace(/[.!?,\s]+$/, '');
+  // "my bike washed" (left over from "I need my bike washed") -> "Wash my bike".
+  s = s.replace(
+    /^(my|our) ((?:[\w'-]+ ){0,2}[\w'-]+) (washed|cleaned|fixed|repaired|painted|ironed|serviced)\b/i,
+    (_all, whose: string, thing: string, done: string) => `${DO_IT[done.toLowerCase()]!} ${whose.toLowerCase()} ${thing}`,
+  );
   if (s.length < 4) s = prompt.trim();
   return capitalise(s.length > TITLE_MAX ? shortTitle(s) : s);
 }
+
+const DO_IT: Record<string, string> = { washed: 'wash', cleaned: 'clean', fixed: 'fix', repaired: 'repair', painted: 'paint', ironed: 'iron', serviced: 'service' };
 
 /** The title box on step 3 holds 80 characters on two lines. */
 const TITLE_MAX = 80;
@@ -1434,7 +1680,9 @@ function writePost(prompt: string, answers: Answer[], style: WritingStyle): Brie
 
   const category =
     topic === FALLBACK
-      ? (FALLBACK_CATEGORY[picked.find((a) => a.question === FALLBACK.asks[0]!.question)?.answer ?? ''] ?? 'Other')
+      ? (FALLBACK_CATEGORY[picked.find((a) => a.question === FALLBACK.asks[0]!.question)?.answer ?? ''] ??
+        // "Repair my watch": no topic for watches, but it is still a repair.
+        (REPAIR_WORDS.test(t) ? 'Repairs & Maintenance' : 'Other'))
       : topic.category;
 
   return {

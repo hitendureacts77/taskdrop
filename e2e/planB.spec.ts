@@ -231,10 +231,10 @@ test("b+c. hire, pay on the Plan B sheet, held, start, proof, done, approve, rel
   // Hire through the screens: My Tasks -> the task -> the offer -> Choose this offer -> pay.
   await page.getByText("My Tasks", { exact: true }).first().click();
   await page.getByText(job.title, { exact: true }).filter({ visible: true }).first().click();
-  await page.getByText(/Review the offer|Compare 1 offers?/).filter({ visible: true }).first().click();
+  await page.getByText(/Review the offer|Compare offers/).filter({ visible: true }).first().click();
   await page.getByText(/^Choose this offer ·/).filter({ visible: true }).first().click();
-  await expect(page.getByText("Held by Razorpay until you approve").first()).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText("Held until you approve", { exact: true })).toBeVisible();
+  await expect(page.getByText("How paying works").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Your money is held safely by Razorpay, our payment partner.").first()).toBeVisible();
   // Hire-and-pay is one confirm (review A6): the payment opens by itself; tap Pay only if it did not.
   const sheet = page.getByText("Test payment (staging)");
   if (!(await sheet.isVisible().catch(() => false))) {
@@ -247,8 +247,8 @@ test("b+c. hire, pay on the Plan B sheet, held, start, proof, done, approve, rel
   await expect(page.getByText("Test payment (staging)")).toBeVisible({ timeout: 30_000 });
   await page.getByText(/\(test\)$/).click();
 
-  // The task screen shows the hold line.
-  await expect(page.getByText("Paid and held by Razorpay")).toBeVisible({ timeout: 30_000 });
+  // The task screen says where the money is once, as the work tracker's "Paid and held" step, now done.
+  await expect(page.getByLabel(/^Paid and held, done/).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
   const held = await hold(poster, job.taskId);
   expect(held?.status).toBe("held");
   expect(held?.charged_minor).toBe(Math.round(PRICE * 1.03));
@@ -266,7 +266,7 @@ test("b+c. hire, pay on the Plan B sheet, held, start, proof, done, approve, rel
   // On a computer the row opens the review itself. Where a row button comes first, it can still say "Track the
   // work" (the list is kept from the first visit); every way leads to a release button.
   const release = page.getByText(/^(Confirm and release payment|Approve and release payment)$/).filter({ visible: true }).first();
-  const rowButton = page.getByText(/^(Review the work and release|Track the work)$/).filter({ visible: true }).first();
+  const rowButton = page.getByText(/^(Review the work and release|Track the work|Open the work page|Review the work)$/).filter({ visible: true }).first();
   await expect(release.or(rowButton).first()).toBeVisible();
   if (await rowButton.isVisible()) await rowButton.click();
   await release.click();

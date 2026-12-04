@@ -3251,6 +3251,24 @@ await t("hunt: the operations call their SQL functions with checked arguments", 
   assert.equal(rateBucket("huntFinds"), "read");
 });
 
+await t("V08b: listTaskOffers asks only the safe SQL function, as the caller, and is never a guest read", async () => {
+  const f = fake(() => ({ data: { total: 0, offers: [] }, error: null }));
+  const r = await runOp("listTaskOffers", { taskId: TASK }, ctx(f));
+  assert.ok(r.ok);
+  assert.deepEqual(r.ok && r.data, { total: 0, offers: [] });
+  // One call, to the migration 324 function: the bids table itself is never read by this op.
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.calls[0].rpc, "task_offer_board");
+  assert.deepEqual(f.calls[0].args, { p_task: TASK });
+  assert.equal(f.calls.some((c) => c.table === "bids"), false);
+  // A bad id never reaches the database.
+  const bad = fake();
+  assert.equal((await runOp("listTaskOffers", { taskId: "x" }, ctx(bad))).ok, false);
+  assert.equal(bad.calls.length, 0);
+  assert.equal(rateBucket("listTaskOffers"), "read");
+  assert.equal(isGuestOp("listTaskOffers"), false);
+});
+
 await t("hunt: a find's photo must be the finder's own, and a pin needs both coordinates", async () => {
   const send = { taskId: TASK, placeName: "Apollo Pharmacy", lat: 17.45, lng: 78.36 };
   const f = fake(() => ({ data: { id: "find" }, error: null }));

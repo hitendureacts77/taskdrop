@@ -493,6 +493,13 @@ export const READ_OPS: Record<string, Op> = {
     return bids.map((b) => ({ ...b, profiles: people.get(b.worker_id) ?? null }));
   },
 
+  /**
+   * The offers on an open task as any signed-in worker may see them (migration 324, V08b): { total, offers }, each
+   * offer only its price, when it was sent, the time it needs, the worker's name and rating, and `mine`. Never the
+   * message, ids, contacts or place; the SQL function decides who may see what (blocks, hidden, head start, Hunt).
+   */
+  listTaskOffers: rpcOp("task_offer_board", (a) => ({ p_task: uuid(a, "taskId") })),
+
   /** How many quotes each of these tasks has: { [taskId]: count }. */
   countBidsByTask: async (ctx, a) => {
     const ids = uuids(a, "taskIds");
@@ -889,16 +896,19 @@ export const READ_OPS: Record<string, Op> = {
     return [...rows<Task>(mine), ...asWorker].filter((t) => (seen.has(t.id) ? false : (seen.add(t.id), true)));
   },
 
-  /** What was said when each task was reported: { [taskId]: { reason, mine } }, newest report wins. */
+  /**
+   * What was said when each task was reported: { [taskId]: { reason, mine, at } }, newest report wins. `at` (when
+   * it was reported) was added for the report card on the task page (4 Dec 2026); older apps ignore it.
+   */
   listDisputeReasons: async (ctx, a) => {
     const ids = uuids(a, "taskIds");
-    const out: Record<string, { reason: string; mine: boolean }> = {};
+    const out: Record<string, { reason: string; mine: boolean; at: string | null }> = {};
     if (ids.length === 0) return out;
     const res = await ctx.db.from("task_disputes").select("task_id, reason, opened_by, created_at").in("task_id", ids)
       .order("created_at", { ascending: false });
     if (res.error) return out;
-    for (const r of (res.data ?? []) as { task_id: string; reason: string; opened_by: string | null }[]) {
-      if (!out[r.task_id]) out[r.task_id] = { reason: r.reason, mine: r.opened_by === ctx.userId };
+    for (const r of (res.data ?? []) as { task_id: string; reason: string; opened_by: string | null; created_at: string | null }[]) {
+      if (!out[r.task_id]) out[r.task_id] = { reason: r.reason, mine: r.opened_by === ctx.userId, at: r.created_at ?? null };
     }
     return out;
   },

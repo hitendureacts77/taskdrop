@@ -33,7 +33,7 @@ endpoint (`/api/wallet/listOpenTasks`, `/api/tasks/noSuchOp`) answers **404 UNKN
 |---|---|---|
 | `/api/tasks/…` | `listOpenTasks`, `listMyTasks`, `searchTasks`, `searchTasksWithPosters`, `attachPosters`, `getTask`, `getTaskDetail`, `getPosterStats`, `recommendedTasks`, `remoteTasks`, `tasksNear`, `urgentTasks`, `nearbyPulse`, `countNeedsAttention`, `taskContactPhone`, `listSavedTaskIds`, `listSavedTasks`, `myPastCounts` | `createTask`, `updateListing`, `removeListing`, `cancelTask`, `setRepeat`, `setTaskDue`, `raiseTopUp`, `setSaved` |
 | `/api/questions/…` | `listTaskQuestions` | `askTaskQuestion`, `answerTaskQuestion` |
-| `/api/bids/…` | `listMyBids`, `listBidsForTask`, `countBidsByTask`, `myBidTaskIds`, `getMyBid`, `canQuoteOn` | `placeBid`, `updateBid`, `lockBid` |
+| `/api/bids/…` | `listMyBids`, `listBidsForTask`, `listTaskOffers` (the offers on an open task as a worker may see them: price, time, name, rating, never the message; migration 324), `countBidsByTask`, `myBidTaskIds`, `getMyBid`, `canQuoteOn` | `placeBid`, `updateBid`, `lockBid` |
 | `/api/jobs/…` | `listMyAssignments`, `getProof` | `startTask`, `markWorkDone`, `submitProof`, `requestRevision`, `confirmRelease` |
 | `/api/disputes/…` | `listMyDisputes`, `listDisputeReasons` | `openDispute` |
 | `/api/profile/…` | `getProfile`, `isAdmin`, `usernameAvailable`, `ageStatus`, `myStats`, `myStreaks`, `myRegulars` | `updateProfile`, `updateProfileExtras`, `recordBirthDate`, `setWeeklyGoal` |

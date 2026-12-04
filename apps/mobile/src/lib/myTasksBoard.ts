@@ -77,9 +77,13 @@ export function isHired(status: string): boolean {
   return posterTabOf(status) === 1 || posterTabOf(status) === 2;
 }
 
-export const POSTER_STAGES = ['Posted', 'Offers', 'Hired', 'Working', 'Done'] as const;
+export const POSTER_STAGES = ['Posted', 'Offers received', 'Hired', 'Working', 'Done'] as const;
 
-/** How far along the 5-step track a task is (1-5); 0 for closed tasks, which show no track. */
+/**
+ * How far along the 5-step track a task is (1-5); 0 for closed tasks, which show no track. Only steps that have
+ * happened count (owner, 4 Dec 2026): an open task waiting for offers is at "Posted" only; "Offers received"
+ * fills once at least one offer came in.
+ */
 export function posterStage(status: string, offers: number): number {
   switch (status) {
     case 'OPEN':
@@ -286,6 +290,11 @@ export function posterNeeds(
   return [...review, ...pay, ...choose, ...repost];
 }
 
+/** The box over a single card would only repeat it: that task's row is left out. */
+export function needsBesides(items: Need[], onlyCardTaskId: string | undefined): Need[] {
+  return onlyCardTaskId ? items.filter((n) => n.taskId !== onlyCardTaskId) : items;
+}
+
 /** The fields of a worker's row (lib/taskRows ViewRow) these words read. */
 export type BoardRow = { taskId?: string; state: string; title: string; act: string | null; meta: string };
 
@@ -420,11 +429,14 @@ export function workerNextStep(
 ): (NextStep & { timer?: boolean }) | null {
   switch (row.state) {
     case 'ACCEPTED · SWIPE TO START':
-      return { tone: 'accent', text: 'Paid. The first worker to start gets the task.' };
+      // Not "Paid.": the money on the card says "held until approval".
+      return { tone: 'accent', text: 'The first worker to start gets the task.' };
     case 'WAITING ON PAYMENT':
-      return { tone: 'signal', text: 'The customer has not paid yet. Don’t start until it says Paid.' };
+      // Not "The customer has not paid yet": the pill says Waiting for payment.
+      return { tone: 'signal', text: 'Don’t start until it says Paid.' };
     case 'ACTIVE · TIMER RUNNING':
-      if (task?.status === 'OVERDUE') return { tone: 'signal', text: 'Past the agreed time. Finish and send proof.' };
+      // Overdue: the pill says Overdue, the date line when it was due, the button Finish and send proof; no hint.
+      if (task?.status === 'OVERDUE') return { tone: 'signal', timer: true, text: '' };
       return { tone: 'gold', timer: true, text: task?.due_at ? ` · due ${dueShort(task.due_at, now)}` : '' };
     case 'WORK DONE · WAITING FOR CUSTOMER':
       if (task?.status === 'REVISION_REQUESTED') return { tone: 'gold', text: 'The customer asked for changes. Open the task to see them.' };
@@ -539,10 +551,11 @@ export function posterDateBits(task: BoardTask, now: number, postedAgo = ''): Bi
     case 'COMPLETED':
     case 'AUTO_COMPLETED':
       return task.completed_at ? [{ t: 'Finished ' }, { t: dayMonth(task.completed_at), b: true }] : [{ t: 'Finished' }];
+    // The pill says Overdue or Problem reported; the line adds only the date it was due (else nothing).
     case 'OVERDUE':
-      return [{ t: 'Past the agreed time' }];
+      return due ? [{ t: 'Was due ' }, { t: due, b: true }] : [];
     case 'DISPUTED':
-      return [{ t: 'Problem reported' }];
+      return [];
     case 'LOCKED':
     case 'TASK_STARTED':
     case 'REVISION_REQUESTED': {
@@ -571,7 +584,7 @@ export function posterHint(task: BoardTask, x: { offers: number; name: string | 
     case 'REVISION_REQUESTED':
       return { tone: 'mut', text: `You asked for changes. ${who} is fixing it.` };
     case 'OVERDUE':
-      return { tone: 'coral', text: `Past the agreed time. ${who} is still on it.` };
+      return { tone: 'coral', text: `${who} is still on it.` };
     case 'DISPUTED':
       return { tone: 'coral', text: 'Money stays held until TaskDrop decides.' };
     default:

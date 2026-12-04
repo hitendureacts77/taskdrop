@@ -2581,6 +2581,35 @@ done 1.18
 **Checked:** web export on localhost at phone (390×844) and desktop (1440×900) for every row; combined branch typecheck clean and 1,278 unit tests pass. **Not checked yet:** the Android phone (needs an OTA, your OK) and the live link preview (Vercel's daily build limit).
 
 </details>
+<details id="t1-26" data-short="Your 4 Dec video notes">
+<summary>[CLAUDE] <b>1.26</b> Your 4 Dec video notes: ten phone recordings, 13 fixes <small>· added 4 Dec · fixes to existing screens (workers seeing other offers is the one new thing, you asked for it) · built and checked 4 Dec · Done 4 Dec 2026 · taskdrop.in updates with the merge · waiting for your OK to send the phone update, then your look</small></summary>
+
+**What you said (4 Dec):** ten screen recordings of the staging app on your phone, spoken over. All 13 points below are built.
+
+1. [x] **Progress bar** fills only what has happened (no half bars); "Offers" reads "Offers received".
+2. [x] **Follow-up questions match what you typed** (cleaning vehicles asks about the vehicle, not 1 BHK), with a table of 42 sample requests as a test.
+3. [x] **"Price is for"** is a drop-down; Whole task is the default.
+4. [x] **"Enhance my post with AI"** sits on the "Your post" step, not on Review (this replaces your 2 Dec choice).
+5. [x] **Task page:** notices are set apart from "Your task"; the description card is redesigned.
+6. [x] **Hiring pop-up and pay screen:** four numbered steps (you pay TaskDrop, not the worker; Razorpay holds it; work; you approve; refund and fine rules). The word "escrow" is not used.
+7. [x] **Activity timeline** runs from "Task created" downwards.
+8. [x] **"See the report"** shows who reported, the reason, the proof, the money held and where the decision stands (both sides).
+9. [x] **"Track work"** shows a step chart with dates, what is happening now and the submit-by time.
+10. [x] **Customer's face is jade** on the worker's screens.
+11. [x] **Workers see the other offers** on an open task: name, rating, price, time needed. Never the message or contacts (migration 324; one sentence added to the Privacy Policy).
+12. [x] **TaskDrop fee line** is hidden on the worker's job until it is completed; "You get ₹X after the fee" stays before they send an offer.
+13. [x] **Timer** in days, hours and minutes with "Submit by <date, time>", the same on every screen.
+
+Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
+
+**Second check (4 Dec, Opus 5.5, from the videos alone):** 17 of 22 requests done as asked. Fixed after it: Indian vehicle words ("two-wheeler", "auto", "tempo", "truck") now get vehicle questions; "I need my bike washed" is titled "Wash my bike"; step 4 of the hiring pop-up no longer promises all of it back. For point 5, the waiting card is set apart from the description where it is; if you meant move it to "Worker offers", say so.
+
+**Said once a screen (your note, 4 Dec):** repeats removed on the task page, hiring pop-up, pay screen, report card, job page, open task, offers list and My Tasks / My Work cards. On a hired task, "Work progress" is now the one timeline, starting at "Task created". A second pass on the real screens removed seven more (the "Needs you now" box over a single card, the deadline and "held" said twice, the countdown after the work was sent, "Review the work" on the button).
+
+**Not seen yet:** the new screens on your phone, signed in (they were checked in a browser with sample data), and the AI button on its new step.
+
+**Left, waiting on you:** try the points above on your phone (you asked for the new build to be installed over USB once this is merged).
+</details>
 
 > **GATE 1: do not start Step 3 until all of these are true** (Step 2 can start at the same time as Step 1)
 

@@ -21,10 +21,12 @@ export function paymentLine(
   task: { status: string; funded_at?: string | null },
   hasAssignment: boolean,
   amount: string,
+  /** The work tracker on the page already says "Paid and held": only the amount then. */
+  heldSaid = false,
 ): string {
   if (task.status === 'COMPLETED' || task.status === 'AUTO_COMPLETED') return `${amount} paid`;
   if (task.status === 'CANCELLED' && task.funded_at) return `${amount} refunded`;
-  if (task.funded_at) return `${amount} held`;
+  if (task.funded_at) return heldSaid ? amount : `${amount} held`;
   return hasAssignment ? `${amount} due` : 'Paid when you accept an offer';
 }
 
