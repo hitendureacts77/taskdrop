@@ -2582,7 +2582,7 @@ done 1.18
 
 </details>
 <details id="t1-26" data-short="Your 4 Dec video notes">
-<summary>[CLAUDE] <b>1.26</b> Your 4 Dec video notes: ten phone recordings, 13 fixes <small>· added 4 Dec · fixes to existing screens (workers seeing other offers is the one new thing, you asked for it) · built and checked 4 Dec · Done 4 Dec 2026 · taskdrop.in updates with the merge · waiting for your OK to send the phone update, then your look</small></summary>
+<summary>[CLAUDE] <b>1.26</b> Your 4 Dec video notes: ten phone recordings, 13 fixes <small>· added 4 Dec · fixes to existing screens (workers seeing other offers is the one new thing, you asked for it) · built and checked 4 Dec · Done 4 Dec 2026 · taskdrop.in updates with the merge · new app installed on your phone 4 Dec · waiting for your look</small></summary>
 
 **What you said (4 Dec):** ten screen recordings of the staging app on your phone, spoken over. All 13 points below are built.
 
@@ -2608,7 +2608,13 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 
 **Not seen yet:** the new screens on your phone, signed in (they were checked in a browser with sample data), and the AI button on its new step.
 
-**Left, waiting on you:** try the points above on your phone (you asked for the new build to be installed over USB once this is merged).
+**Merged and built (4 Dec):** PR 841 merged after the online checks passed. A staging app file with these changes is saved as `apk/taskdrop-staging-4dec-video-2efa9edc.apk`. The automatic app update that should follow a merge did not run: Expo says the free plan's CI minutes are used up until 1 January 2027, so nothing was sent to testers (it failed on the last three merges).
+
+**Installed on your phone (4 Dec):** the first install opened but still showed the old screens: the app file carried a 30 November date, so an older downloaded update won over it. Rebuilt with today's date and installed again; Home shows the new version and the app opens without a crash. The build script now sets the date every time. The signed-in screens behind Home were not checked on the phone (you were on a call, so I stopped).
+
+**Known red check:** the end-to-end run on the merge has 3 failures (Promotions "nothing to promote", and Explore at two small sideways screen sizes). The run before this merge reported the same three (one passed on retry), so they are older than these changes and still open.
+
+**Left, waiting on you:** try the points above on your phone.
 </details>
 
 > **GATE 1: do not start Step 3 until all of these are true** (Step 2 can start at the same time as Step 1)
