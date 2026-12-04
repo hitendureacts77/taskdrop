@@ -2581,6 +2581,31 @@ done 1.18
 **Checked:** web export on localhost at phone (390×844) and desktop (1440×900) for every row; combined branch typecheck clean and 1,278 unit tests pass. **Not checked yet:** the Android phone (needs an OTA, your OK) and the live link preview (Vercel's daily build limit).
 
 </details>
+<details id="t1-26" data-short="Your 4 Dec video notes">
+<summary>[CLAUDE] <b>1.26</b> Your 4 Dec video notes: ten phone recordings, 13 fixes <small>· added 4 Dec · fixes to existing screens (workers seeing other offers is the one new thing, you asked for it) · built and checked 4 Dec · Done 4 Dec 2026 · taskdrop.in updates with the merge · waiting for your OK to send the phone update, then your look</small></summary>
+
+**What you said (4 Dec):** ten screen recordings of the staging app on your phone, spoken over. All 13 points below are built.
+
+1. [x] **Progress bar** fills only what has happened (no half bars); "Offers" reads "Offers received".
+2. [x] **Follow-up questions match what you typed** (cleaning vehicles asks about the vehicle, not 1 BHK), with a table of 42 sample requests as a test.
+3. [x] **"Price is for"** is a drop-down; Whole task is the default.
+4. [x] **"Enhance my post with AI"** sits on the "Your post" step, not on Review (this replaces your 2 Dec choice).
+5. [x] **Task page:** notices are set apart from "Your task"; the description card is redesigned.
+6. [x] **Hiring pop-up and pay screen:** four numbered steps (you pay TaskDrop, not the worker; Razorpay holds it; work; you approve; refund and fine rules). The word "escrow" is not used.
+7. [x] **Activity timeline** runs from "Task created" downwards.
+8. [x] **"See the report"** shows who reported, the reason, the proof, the money held and where the decision stands (both sides).
+9. [x] **"Track work"** shows a step chart with dates, what is happening now and the submit-by time.
+10. [x] **Customer's face is jade** on the worker's screens.
+11. [x] **Workers see the other offers** on an open task: name, rating, price, time needed. Never the message or contacts (migration 324; one sentence added to the Privacy Policy).
+12. [x] **TaskDrop fee line** is hidden on the worker's job until it is completed; "You get ₹X after the fee" stays before they send an offer.
+13. [x] **Timer** in days, hours and minutes with "Submit by <date, time>", the same on every screen.
+
+Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
+
+**Not seen yet:** the new screens on your phone, signed in (they were checked in a browser with sample data), and the AI button on its new step.
+
+**Left, waiting on you:** say "send the update" for the phone app; then try the points above.
+</details>
 
 > **GATE 1: do not start Step 3 until all of these are true** (Step 2 can start at the same time as Step 1)
 

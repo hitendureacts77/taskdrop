@@ -19,6 +19,7 @@ import {
   DetailRow,
   MoneyNote,
   MoneyRow,
+  PersonFace,
   ProgressList,
   SectionCard,
   StatusBanner,
@@ -61,6 +62,13 @@ import { afterWorkNote, earningsNote, jobOnWallet } from '../lib/moneyText';
 import { newProofNeeded, proofStillNeeded, proofsBefore } from '../lib/proofNeeds';
 import { isWorkerSide, proofKey } from '../lib/jobSide';
 import { Ticking } from '../components/Ticking';
+import { clockBig, clockSentence, jobClock, jobDeadline, whenText, type JobClock } from '../lib/jobClock';
+import { jobPaid, showWorkerFee, workerHeldNote } from '../lib/workerMoney';
+import { ReportCard, type ReportInfo } from '../components/TaskProgressCards';
+import { listDisputeReasons } from '../data/extras';
+
+/** Statuses that may carry a report: open now, or decided (the task then ends approved or closed). */
+const WORKER_REPORT_STATUSES = ['DISPUTED', 'COMPLETED', 'AUTO_COMPLETED', 'CANCELLED'];
 
 /** "2h 14m", "3d 4h", "45m", "40s". */
 function span(ms: number): string {
@@ -72,12 +80,6 @@ function span(ms: number): string {
   if (h > 0) return `${h}h ${m}m`;
   if (m > 0) return `${m}m`;
   return `${s % 60}s`;
-}
-
-function hms(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`;
 }
 
 /** "Tue, 25 Nov, 5:25 pm". */
@@ -105,7 +107,7 @@ export function ActiveScreen() {
   const { flash, celebrate } = useActions();
   const { twoPane: split, contentWidth } = useLayout();
   const fees = useFees();
-  const { mode: money } = useMoneyMode();
+  const { mode: money, planB } = useMoneyMode();
   const taskId = typeof params.taskId === 'string' ? params.taskId : null;
 
   const [detail, setDetail] = useState<TaskDetail | null | undefined>(undefined);
@@ -186,6 +188,27 @@ export function ActiveScreen() {
     return () => clearTimeout(id);
   }, [running, dueMs]);
 
+  // The report card on the worker's side too (V07): read what was reported for a task that is, or may have been,
+  // reported. undefined while loading, null when there is no report row.
+  const reportFor = task && status && WORKER_REPORT_STATUSES.includes(status) && worker ? task.id : null;
+  const [report, setReport] = useState<ReportInfo | null | undefined>(undefined);
+  useEffect(() => {
+    setReport(undefined);
+    if (!reportFor) return;
+    let live = true;
+    listDisputeReasons([reportFor])
+      .then((m) => {
+        if (live) setReport(m.get(reportFor) ?? null);
+      })
+      .catch((e) => {
+        reportError(e, 'active.report');
+        if (live) setReport(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [reportFor, status]);
+
   const clockNow = doneAt ?? now;
   const remaining = deadline - clockNow;
 
@@ -250,14 +273,20 @@ export function ActiveScreen() {
   const finished = status === 'COMPLETED' || status === 'AUTO_COMPLETED';
   const cancelled = status === 'CANCELLED';
   const disputed = status === 'DISPUTED';
-  const funded = Boolean(task.funded_at);
+  // Paid: the task says so, or its Plan B hold does (the hold knows first). One answer for every line on the page,
+  // so it never says "not paid yet" beside "Paid and held by Razorpay" (V09).
+  const funded = jobPaid(Boolean(task.funded_at), hold);
+  // The status line of the worker's money card; null when the hold's own line (HoldLine) says it.
+  const heldNote = workerHeldNote(funded, planB ? hold : null);
   // Wallet words only for a job whose money goes through the old wallet; the server decides where it goes.
-  const onWallet = jobOnWallet(money?.flow ?? null, hold, funded);
-  const overdue = !doneAt && remaining < 0;
+  const onWallet = jobOnWallet(money?.flow ?? null, hold, Boolean(task.funded_at));
+  // Time left, or time past the deadline, in days / hours / minutes; still once the work is done (V10). The same
+  // formatter and deadline as the My Work card (lib/jobClock.ts), so the two never disagree.
+  const clockDeadline = jobDeadline(task);
+  const overdue = !doneAt && clockDeadline !== null && remaining < 0;
   const late = running && (status === 'OVERDUE' || overdue);
   const dueText = when(new Date(deadline).toISOString());
-  // Time left, or time past the deadline; still once the work is done.
-  const countdown = (at: number) => hms(Math.abs(deadline - (doneAt ?? at)));
+  const clockAt = (at: number): JobClock => jobClock({ deadline: clockDeadline, startedAt, now: at, doneAt });
 
   const steps = [
     { label: 'Offer accepted', at: detail?.assignment?.created_at ?? task.funded_at ?? null, reached: Boolean(task.locked_bid_id) },
@@ -427,7 +456,7 @@ export function ActiveScreen() {
   // -------------------------------------------------------------- view -----
 
   // Where the job stands, one banner per state (the words the lists use, lib/taskRows.ts).
-  const banner = ((): { tone: BannerTone; icon?: IconName; title: string; body?: React.ReactNode; timer?: React.ReactNode } => {
+  const banner = ((): { tone: BannerTone; icon?: IconName; title: string; body?: React.ReactNode; timer?: React.ReactNode; timerLabel?: string } => {
     if (disputed)
       return { tone: 'signal', icon: 'flag', title: 'A problem was reported', body: 'TaskDrop is reviewing it and the payment stays on hold until it is decided.' };
     if (cancelled) return { tone: 'neutral', icon: 'close', title: 'This task was cancelled' };
@@ -460,22 +489,28 @@ export function ActiveScreen() {
       };
     }
     if (running && startedAt) {
-      const clock = <Ticking text={(at) => `${countdown(at)} ${late ? 'past the deadline' : 'left'}`} />;
-      if (worker)
+      // "1d 23h 4m left · submit by Sun, 6 Dec, 9:03 am" or "Overdue by 15d 23h 47m · was due …" (V10).
+      const clock = <Ticking text={(at) => clockSentence(clockAt(at))} />;
+      if (worker) {
+        const c = clockAt(now);
+        const changes = status === 'REVISION_REQUESTED' ? 'Changes asked for · ' : '';
         return {
           tone: late ? 'signal' : 'accent',
-          timer: <Ticking text={countdown} />,
-          title: late
-            ? `Past the deadline · was due ${dueText}`
-            : `${status === 'REVISION_REQUESTED' ? 'Changes asked for · timer' : 'Timer'} running · due ${dueText}`,
+          timerLabel: c.kind === 'overdue' ? 'OVERDUE BY' : c.kind === 'working' ? 'WORKING FOR' : 'TIME LEFT',
+          timer: <Ticking text={(at) => clockBig(clockAt(at))} />,
+          title:
+            c.kind === 'overdue' || c.kind === 'left'
+              ? `${changes}${c.kind === 'overdue' ? 'Was due' : 'Submit by'} ${whenText(c.due)}`
+              : `${changes}No fixed deadline`,
         };
+      }
       if (status === 'REVISION_REQUESTED')
-        return { tone: late ? 'signal' : 'accent', icon: 'repeat', title: 'Sent back for changes', body: <>The timer runs again: {clock}, due {dueText}. You’ll be notified when they send the work.</> };
+        return { tone: late ? 'signal' : 'accent', icon: 'repeat', title: 'Sent back for changes', body: <>The clock runs again: {clock}. You’ll be notified when they send the work.</> };
       return {
         tone: late ? 'signal' : 'accent',
         icon: 'clock',
         title: late ? 'Past the deadline' : 'Work is underway',
-        body: <>{clock} · due {dueText}. The worker is on it. You’ll be notified when they send the work.</>,
+        body: <>{clock}. The worker is on it. You’ll be notified when they send the work.</>,
       };
     }
     if (!funded)
@@ -510,10 +545,9 @@ export function ActiveScreen() {
   const rating = other && startedAt ? (worker ? { avg: other.poster_rating_avg, n: other.poster_rating_count } : { avg: other.worker_rating_avg, n: other.worker_rating_count }) : null;
   const personCard = (
     <View style={{ ...card, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      {/* The other person in their own side's colour (V08a): the customer jade on the worker's page, the worker blue on the customer's. */}
       <View>
-        <View style={{ width: 44, height: 44, borderRadius: 999, backgroundColor: worker ? t.colors.accentSoft : t.colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
-          <RNText style={tx('800', 16, worker ? t.colors.accentDeep : t.colors.ink)}>{(startedAt ? (other?.display_name ?? '?') : '?').charAt(0).toUpperCase()}</RNText>
-        </View>
+        <PersonFace role={worker ? 'poster' : 'worker'} name={startedAt ? (other?.display_name ?? '?') : '?'} />
         {other ? <AvatarPresence lastSeen={other.last_seen_at} ring={t.colors.surface} /> : null}
       </View>
       <View style={{ flex: 1 }}>
@@ -537,7 +571,27 @@ export function ActiveScreen() {
     </View>
   );
 
-  const bannerView = <StatusBanner {...banner} />;
+  // The report card under the banner (V07, the same card the customer sees): open now, or decided with a report row.
+  const reportCard =
+    worker && (disputed || (report && WORKER_REPORT_STATUSES.includes(status ?? ''))) ? (
+      <ReportCard
+        role="worker"
+        status={status ?? 'DISPUTED'}
+        report={report}
+        otherName={other?.display_name?.trim() || 'the customer'}
+        heldText={funded ? formatINR(earnsMinor) : null}
+        refundTo={planB || (task.funded_via ?? 'wallet') !== 'wallet' ? 'source' : 'wallet'}
+        proof={proof ? { summary: proof.summary, files: Array.isArray(proof.files) ? proof.files.length : 0, at: proof.created_at } : null}
+        onAddInfo={() => go('contact', { taskId: task.id, taskTitle: task.title, topic: 'task' })}
+        style={{ marginTop: 12 }}
+      />
+    ) : null;
+  const bannerView = (
+    <>
+      <StatusBanner {...banner} />
+      {reportCard}
+    </>
+  );
 
   // Either side can raise a problem while the job is under way; it freezes the payment for the team to decide.
   // A job the poster's worker has only just started (no proof yet) is the poster's to cancel, not report (open_dispute, 148).
@@ -711,19 +765,31 @@ export function ActiveScreen() {
     <MoneyNote tone="neutral" icon="close">This task was cancelled.</MoneyNote>
   ) : finished ? (
     worker ? <MoneyNote icon="check">{earningsNote(onWallet)}</MoneyNote> : null
-  ) : !funded ? (
-    worker ? <MoneyNote tone="neutral" icon="clock">The customer has not paid yet.</MoneyNote> : null
-  ) : (
-    <MoneyNote>{worker ? 'Held safely until the customer approves' : 'TaskDrop holds it until you approve.'}</MoneyNote>
+  ) : worker ? (
+    // One status line: the card's own only when no Plan B hold line says it (V09).
+    heldNote === 'unpaid' ? (
+      <MoneyNote tone="neutral" icon="clock">The customer has not paid yet.</MoneyNote>
+    ) : heldNote === 'held' ? (
+      <MoneyNote>Held safely until the customer approves</MoneyNote>
+    ) : null
+  ) : !funded ? null : (
+    <MoneyNote>TaskDrop holds it until you approve.</MoneyNote>
   );
+  // The TaskDrop fee line only once the job is completed (V09, owner: "it is already in the terms"); until then
+  // only what the worker earns. The fee was shown before the offer was sent ("You get ₹X after the N% fee").
+  const feeShown = showWorkerFee(status);
   const moneyCard = worker ? (
     <View style={card}>
       <Caption>Your earnings</Caption>
       <View style={{ marginTop: 6 }}>
-        <MoneyRow label="Offer" value={formatINR(offerMinor)} />
-        <MoneyRow label={`TaskDrop fee (${pctWords(fees.commission)})`} value={`−${formatINR(Math.max(0, offerMinor - earnsMinor))}`} />
-        <View style={{ height: 1, backgroundColor: t.colors.line, marginVertical: 6 }} />
-        <MoneyRow label="You earn" value={formatINR(earnsMinor)} strong big color={t.colors.accentDeep} />
+        {feeShown ? (
+          <>
+            <MoneyRow label="Offer" value={formatINR(offerMinor)} />
+            <MoneyRow label={`TaskDrop fee (${pctWords(fees.commission)})`} value={`−${formatINR(Math.max(0, offerMinor - earnsMinor))}`} />
+            <View style={{ height: 1, backgroundColor: t.colors.line, marginVertical: 6 }} />
+          </>
+        ) : null}
+        <MoneyRow label={feeShown ? 'You earned' : 'You earn'} value={formatINR(earnsMinor)} strong big color={t.colors.accentDeep} />
       </View>
       {moneyNote}
       {taskId ? <HoldLine taskId={taskId} /> : null}

@@ -133,6 +133,26 @@ export const myPastCounts = <S extends 'poster' | 'worker'>(side: S) =>
 export const listBidsForTask = (taskId: string) =>
   act<(Bid & { profiles: Profile | null })[]>('listBidsForTask', { taskId });
 
+/**
+ * One offer on an open task, as any signed-in worker may see it (migration 324, V08b): no message, no ids, no
+ * contacts. `mine` marks the caller's own offer.
+ */
+export type TaskOfferPeek = {
+  price_minor: number;
+  created_at: string;
+  time_limit_minutes: number;
+  mine: boolean;
+  display_name: string | null;
+  worker_rating_avg: number | null;
+  worker_rating_count: number | null;
+};
+/** `total` counts every offer the caller may see; `offers` is the cheapest 30 (plus the caller's own). */
+export type TaskOfferBoard = { total: number; offers: TaskOfferPeek[] };
+export const listTaskOffers = async (taskId: string): Promise<TaskOfferBoard> => {
+  const r = await act<TaskOfferBoard | null>('listTaskOffers', { taskId });
+  return { total: Number(r?.total ?? 0), offers: Array.isArray(r?.offers) ? r!.offers : [] };
+};
+
 export async function countBidsByTask(taskIds: string[]): Promise<Map<string, number>> {
   if (taskIds.length === 0) return new Map();
   return toMap(await act<Record<string, number>>('countBidsByTask', { taskIds }));

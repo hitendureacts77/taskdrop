@@ -1,5 +1,6 @@
 import { View, Text as RNText, Pressable } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
+import { useNav } from '../../providers/NavProvider';
 import { cardSurface, formatINR } from '../ui';
 import { Icon } from '../Icon';
 import { rupees, timeAgo } from '../kit';
@@ -266,6 +267,7 @@ export function PosterDeskRow({
   myRating?: number | null;
 }) {
   const t = useTheme();
+  const { go } = useNav();
   const now = Date.now();
   const open = task.status === 'OPEN';
   const done = task.status === 'COMPLETED' || task.status === 'AUTO_COMPLETED';
@@ -319,7 +321,8 @@ export function PosterDeskRow({
     open: onOpen,
     pay: onOpen,
     reviewWork: onOpen,
-    track: onOpen,
+    // Track work opens the task page, whose Work progress card leads (owner, 4 Dec 2026, V07).
+    track: () => go('taskManage', { taskId: task.id }),
     newDate: onNewDate,
     topUp: onTopUp,
     again: onAgain,
@@ -383,7 +386,7 @@ export function WorkerDeskRow({
   const person = active ? (
     shown && customer?.display_name ? (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Face name={customer.display_name} lastSeen={customer.last_seen_at} size={28} />
+        <Face role="poster" name={customer.display_name} lastSeen={customer.last_seen_at} size={28} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <RNText numberOfLines={1} style={tx('700', 13, t.colors.ink)}>{customer.display_name}</RNText>
           {areaOf(task) ? <RNText numberOfLines={1} style={tx('500', 11.5, t.colors.muted)}>{areaOf(task)}</RNText> : null}
@@ -425,7 +428,7 @@ export function WorkerDeskRow({
         <HugPill key="s" label={pill.label} tone={pill.tone} />,
         person,
         price,
-        <DateText key="d" bits={workerDateBits(row, task, now, sentAt)} prefix={row.state === 'ACTIVE · TIMER RUNNING' && task?.status !== 'OVERDUE' ? 'Timer running' : undefined} />,
+        <DateText key="d" bits={workerDateBits(row, task, now, sentAt)} />,
         action,
       ]}
     />

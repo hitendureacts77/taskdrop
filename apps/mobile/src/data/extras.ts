@@ -443,9 +443,12 @@ export const listThreads = () => ask<Thread[]>('listThreads', {}, []);
 
 export const listMyDisputes = () => ask<Task[]>('listMyDisputes', {}, []);
 
-export async function listDisputeReasons(taskIds: string[]): Promise<Map<string, { reason: string; mine: boolean }>> {
+/** `at`: when it was reported (servers from 4 Dec 2026 on; older ones leave it out). */
+export type DisputeReason = { reason: string; mine: boolean; at?: string | null };
+
+export async function listDisputeReasons(taskIds: string[]): Promise<Map<string, DisputeReason>> {
   if (taskIds.length === 0) return new Map();
-  return new Map(Object.entries(await quietly<Record<string, { reason: string; mine: boolean }>>('listDisputeReasons', { taskIds }, {})));
+  return new Map(Object.entries(await quietly<Record<string, DisputeReason>>('listDisputeReasons', { taskIds }, {})));
 }
 
 // ------------------------------------------------------ profile & presence --

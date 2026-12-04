@@ -1,5 +1,5 @@
 import { View, Text as RNText, Pressable } from 'react-native';
-import { useTheme } from '../../providers/ThemeProvider';
+import { PersonTheme, useTheme } from '../../providers/ThemeProvider';
 import { Icon, type IconName } from '../Icon';
 import { HitArea, tx } from '../primitives';
 import { useLayout } from '../../lib/layout';
@@ -84,11 +84,22 @@ export function NextStepBox({ tone, label, children }: { tone: BoxTone; label?: 
 }
 
 /** A round initial for a person (no photo is loaded in these lists). */
-export function Initial({ name, size = 36 }: { name: string | null | undefined; size?: number }) {
+export function Initial({ name, size = 36, tinted = false }: { name: string | null | undefined; size?: number; tinted?: boolean }) {
   const t = useTheme();
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: t.colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
-      <RNText style={tx('800', size * 0.4, t.colors.ink)}>{(name || '?').charAt(0).toUpperCase()}</RNText>
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: tinted ? t.colors.accentSoft : t.colors.surface2,
+        borderWidth: tinted ? 1 : 0,
+        borderColor: t.colors.accentBorder,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <RNText style={tx('800', size * 0.4, tinted ? t.colors.accentDeep : t.colors.ink)}>{(name || '?').charAt(0).toUpperCase()}</RNText>
     </View>
   );
 }
@@ -272,12 +283,29 @@ export function StatusPill({ label, tone }: { label: string; tone: PillTone }) {
 }
 
 /** A person's round initial with the green dot when they are active now. */
-export function Face({ name, lastSeen, size = 36 }: { name: string | null | undefined; lastSeen?: string | null; size?: number }) {
+export function Face({
+  name,
+  lastSeen,
+  size = 36,
+  role,
+}: {
+  name: string | null | undefined;
+  lastSeen?: string | null;
+  size?: number;
+  /** Tint the face in that side's palette (V08a, owner rule "two palettes": a customer jade, a worker blue). */
+  role?: 'poster' | 'worker';
+}) {
   const t = useTheme();
   const online = presenceOf(lastSeen).online;
   return (
     <View style={{ width: size, height: size }}>
-      <Initial name={name} size={size} />
+      {role ? (
+        <PersonTheme role={role}>
+          <Initial name={name} size={size} tinted />
+        </PersonTheme>
+      ) : (
+        <Initial name={name} size={size} />
+      )}
       {online ? (
         <View
           accessibilityLabel="Active now"
@@ -314,21 +342,26 @@ export function MoneyBlock({ price, sub, held = false }: { price: string; sub?: 
   );
 }
 
-/** The thin 5-step track: steps reached filled, the next one half filled, the five names underneath. */
+/**
+ * The thin 5-step track: only the steps that have happened are filled, never a part-filled next step (owner,
+ * 4 Dec 2026). Each name sits under its own segment and may wrap to two lines ("Offers received" at 360 px).
+ */
 export function ThinTrack({ stages, stage }: { stages: readonly string[]; stage: number }) {
   const t = useTheme();
   return (
     <View accessible accessibilityLabel={stage > 0 ? `Step ${stage} of ${stages.length}: ${stages[stage - 1]}` : 'Closed'} style={{ marginTop: 12 }}>
       <View style={{ flexDirection: 'row', gap: 4 }}>
         {stages.map((s, k) => (
-          <View key={s} style={{ flex: 1, height: 4, borderRadius: 2, overflow: 'hidden', flexDirection: 'row', backgroundColor: t.colors.line }}>
-            {k < stage ? <View style={{ flex: 1, backgroundColor: t.colors.accent }} /> : k === stage ? <View style={{ width: '50%', backgroundColor: t.colors.accent }} /> : null}
-          </View>
+          <View key={s} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: k < stage ? t.colors.accent : t.colors.line }} />
         ))}
       </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
+      <View style={{ flexDirection: 'row', gap: 4, marginTop: 4 }}>
         {stages.map((s, k) => (
-          <RNText key={s} numberOfLines={1} style={tx(k === stage - 1 ? '800' : '700', 10, k === stage - 1 ? t.colors.ink : t.colors.muted, { letterSpacing: 0.2 })}>
+          <RNText
+            key={s}
+            numberOfLines={2}
+            style={tx(k === stage - 1 ? '800' : '700', 10, k === stage - 1 ? t.colors.ink : t.colors.muted, { flex: 1, letterSpacing: 0.2, lineHeight: 13 })}
+          >
             {s}
           </RNText>
         ))}

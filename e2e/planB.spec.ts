@@ -266,7 +266,7 @@ test("b+c. hire, pay on the Plan B sheet, held, start, proof, done, approve, rel
   // On a computer the row opens the review itself. Where a row button comes first, it can still say "Track the
   // work" (the list is kept from the first visit); every way leads to a release button.
   const release = page.getByText(/^(Confirm and release payment|Approve and release payment)$/).filter({ visible: true }).first();
-  const rowButton = page.getByText(/^(Review the work and release|Track the work)$/).filter({ visible: true }).first();
+  const rowButton = page.getByText(/^(Review the work and release|Track the work|Open the work page)$/).filter({ visible: true }).first();
   await expect(release.or(rowButton).first()).toBeVisible();
   if (await rowButton.isVisible()) await rowButton.click();
   await release.click();

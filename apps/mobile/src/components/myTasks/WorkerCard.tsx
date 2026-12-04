@@ -17,7 +17,6 @@ import {
   dayDate,
   dayMonth,
   dueShort,
-  elapsed,
   whereLine,
   workerButton,
   workerNextStep,
@@ -27,6 +26,7 @@ import {
   type CardHint,
 } from '../../lib/myTasksBoard';
 import type { Profile, Task } from '../../data/api';
+import { clockBits, jobClock, jobDeadline } from '../../lib/jobClock';
 import {
   ActionButton,
   CardAct,
@@ -63,14 +63,18 @@ export function earnedLine(earnMinor: number, task: Task | null, now: number): s
   return `${formatINR(earnMinor)} earned`;
 }
 
-/** The running clock in the date line of a job under way. */
-function Timer({ since, color }: { since: string; color: string }) {
+/**
+ * The time now, redrawn every half minute while `on`: a job under way says "1d 23h left" in its date line, which
+ * moves by the minute (it used to tick "407:46:14" every second, V10).
+ */
+function useMinuteNow(on: boolean): number {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
+    if (!on) return;
+    const id = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(id);
-  }, []);
-  return <RNText style={tx('800', 12, color, { fontVariant: ['tabular-nums'] })}>{elapsed(since, now)}</RNText>;
+  }, [on]);
+  return now;
 }
 
 export type WorkerCardProps = {
@@ -96,8 +100,12 @@ export function workerDateBits(row: ViewRow, task: Task | null, now: number, sen
     case 'ACCEPTED · SWIPE TO START':
     case 'WAITING ON PAYMENT':
       return task?.due_at ? [{ t: 'Due ' }, { t: dueShort(task.due_at, now), b: true }] : [{ t: row.meta }];
-    case 'ACTIVE · TIMER RUNNING':
-      return task?.due_at ? [{ t: ' · due ' }, { t: dueShort(task.due_at, now), b: true }] : [];
+    case 'ACTIVE · TIMER RUNNING': {
+      // "Submit by Sun, 6 Dec, 9:03 am · 1d 23h left" or "Overdue by 3d · was due …": the same deadline and words
+      // as the job page (lib/jobClock.ts, V10). Never a line that starts with a dot.
+      const startedAt = task?.started_at ? new Date(task.started_at).getTime() : null;
+      return clockBits(jobClock({ deadline: jobDeadline(task), startedAt, now }));
+    }
     case 'WORK DONE · WAITING FOR CUSTOMER':
       return task?.auto_complete_at
         ? [{ t: 'Completes by itself ' }, { t: dayDate(task.auto_complete_at), b: true }]
@@ -116,7 +124,7 @@ export function workerDateBits(row: ViewRow, task: Task | null, now: number, sen
  */
 export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, onChat }: WorkerCardProps) {
   const t = useTheme();
-  const now = Date.now();
+  const now = useMinuteNow(row.state === 'ACTIVE · TIMER RUNNING');
   const stage = workerStage(row.state);
   const button = workerButton(row.state);
   const pending = row.state === 'PENDING';
@@ -128,7 +136,6 @@ export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, 
   const shown = customerShown(task);
   const area = areaOf(task);
   const pill = workerPill(row.state, task?.status);
-  const timing = active && row.state === 'ACTIVE · TIMER RUNNING' && task?.status !== 'OVERDUE';
 
   const hint: CardHint | null = pending
     ? { tone: 'mut', text: 'Waiting for the customer' }
@@ -152,7 +159,7 @@ export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, 
   const customerName = shown && customer?.display_name ? customer.display_name : null;
   const person = customerName ? (
     <PersonRow
-      face={<Face name={customerName} lastSeen={customer?.last_seen_at} />}
+      face={<Face role="poster" name={customerName} lastSeen={customer?.last_seen_at} />}
       name={<PersonName>{customerName}</PersonName>}
       sub={<PersonSub>{[presenceOf(customer?.last_seen_at).label, area].filter(Boolean).join(' · ')}</PersonSub>}
       extra={active ? <ChatButton onPress={onChat} /> : null}
@@ -176,13 +183,7 @@ export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, 
         </RNText>
         {person}
         {stage > 0 ? <ThinTrack stages={WORKER_STAGES} stage={stage} /> : null}
-        <WhenLine bits={workerDateBits(row, task, now, sentAt)}>
-          {timing ? (
-            <>
-              Timer running {task?.started_at ? <Timer since={task.started_at} color={t.colors.ink} /> : null}
-            </>
-          ) : null}
-        </WhenLine>
+        <WhenLine bits={workerDateBits(row, task, now, sentAt)} />
         {hint ? <HintLine hint={hint} /> : null}
         <CardAct>
           {button?.kind === 'swipe' ? (

@@ -73,65 +73,52 @@ export function TaskDescription({
     return <RNText style={tx('400', body, t.colors.muted)}>No description</RNText>;
   }
 
+  // Owner, 4 Dec 2026: the grid of grey boxes read as clutter. Now three calm parts, each under a small
+  // sentence-case heading: the summary as plain text, the facts as label/value rows on hairlines, and a
+  // plain checklist. Shared by the customer's task page, the worker's task page and the offer screens.
+  const heading = (label: string) => (
+    <RNText accessibilityRole="header" style={tx('700', 12.5, t.colors.muted, { marginBottom: 6 })}>
+      {label}
+    </RNText>
+  );
   return (
-    <View style={{ gap: 14 }}>
+    <View style={{ gap: 18 }}>
       {showSummary ? (
-        <RNText style={tx('400', body + 1, t.colors.ink, { lineHeight: (body + 1) * 1.5 })}>{d.summary}</RNText>
+        <RNText style={tx('400', body + 1, t.colors.ink, { lineHeight: Math.round((body + 1) * 1.5) })}>{d.summary}</RNText>
       ) : null}
 
       {d.facts.length > 0 ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {d.facts.map((f) => (
-            <View
-              key={f.label + f.value}
-              style={{
-                flexGrow: 1,
-                flexBasis: '45%',
-                backgroundColor: t.colors.surface2,
-                borderRadius: 12,
-                paddingHorizontal: 12,
-                paddingVertical: 10,
-              }}
-            >
-              <RNText style={tx('600', 10, t.colors.muted, { letterSpacing: 1.1 })} numberOfLines={1}>
-                {f.label.toUpperCase()}
-              </RNText>
-              <RNText style={tx('700', 13, t.colors.ink, { marginTop: 3, lineHeight: 18 })}>{f.value}</RNText>
-            </View>
-          ))}
+        <View>
+          {heading('Details')}
+          <View style={{ borderTopWidth: 1, borderTopColor: t.colors.line }}>
+            {d.facts.map((f) => (
+              <View
+                key={f.label + f.value}
+                accessible
+                accessibilityLabel={`${f.label}: ${f.value}`}
+                style={{ flexDirection: 'row', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.colors.line }}
+              >
+                <RNText style={tx('500', body - 0.5, t.colors.muted, { width: '36%', lineHeight: Math.round(body * 1.45) })}>{f.label}</RNText>
+                <RNText style={tx('700', body, t.colors.ink, { flex: 1, lineHeight: Math.round(body * 1.45) })}>{f.value}</RNText>
+              </View>
+            ))}
+          </View>
         </View>
       ) : null}
 
       {d.steps.length > 0 ? (
         <View>
-          <RNText style={tx('600', 10, t.colors.accentDeep, { letterSpacing: 1.3, marginBottom: 4 })}>WHAT’S EXPECTED</RNText>
-          {d.steps.map((s, i) => (
-            <View
-              key={s + i}
-              style={{
-                flexDirection: 'row',
-                gap: 10,
-                paddingVertical: 8,
-                borderTopWidth: i === 0 ? 0 : 1,
-                borderTopColor: t.colors.line,
-              }}
-            >
-              <View
-                style={{
-                  width: 20,
-                  height: 20,
-                  borderRadius: 999,
-                  backgroundColor: t.colors.accentSoft,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginTop: 1,
-                }}
-              >
-                <Icon name="check" size={11} color={t.colors.accentDeep} strokeWidth={2.6} />
+          {heading('What’s expected')}
+          <View style={{ gap: 10, marginTop: 2 }}>
+            {d.steps.map((s, i) => (
+              <View key={s + i} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
+                <View style={{ height: Math.round(body * 1.45), justifyContent: 'center' }}>
+                  <Icon name="check" size={14} color={t.colors.accentDeep} strokeWidth={2.4} />
+                </View>
+                <RNText style={tx('500', body, t.colors.text, { flex: 1, lineHeight: Math.round(body * 1.45) })}>{s}</RNText>
               </View>
-              <RNText style={tx('500', body, t.colors.text, { flex: 1, lineHeight: body * 1.45 })}>{s}</RNText>
-            </View>
-          ))}
+            ))}
+          </View>
         </View>
       ) : null}
     </View>

@@ -47,7 +47,9 @@ import { OfferTimingPicker } from '../components/OfferTimingPicker';
 import { WorkerInviteCard } from '../components/WorkerInviteCard';
 import { initialTiming, timingFields, type OfferTiming } from '../lib/offerTiming';
 import { roughPlace } from '../lib/place';
-import { AvatarPresence, PresenceLabel } from '../components/PresenceDot';
+import { PresenceLabel } from '../components/PresenceDot';
+import { PersonFace } from '../components/JobPageParts';
+import { TaskOffersBoard } from '../components/TaskOffersBoard';
 import { HuntFinderPanel } from '../components/Hunt';
 import { isHunt } from '../lib/hunt';
 import { OFFER_COPY, isDuplicateOfferError } from '../lib/offerState';
@@ -510,6 +512,8 @@ function TaskDetailBody() {
   const [bidTask, setBidTask] = useState<Task | null>(null);
   // Both offer forms end here: the same "Offer sent" sheet (review B6).
   const [sentOffer, setSentOffer] = useState<OfferSent | null>(null);
+  // Bumped when this worker sends or edits their offer, so "Offers on this task" shows it straight away.
+  const [offersKey, setOffersKey] = useState(0);
   const openBid = async () => {
     if (!realId) return;
     const task = await getTask(realId).catch(() => null);
@@ -544,6 +548,7 @@ function TaskDetailBody() {
           ...(timed.proposedDueAt ? { proposedDueAt: timed.proposedDueAt } : null),
         });
         noteMyOffer(userId, realId);
+        setOffersKey((k) => k + 1);
         setSentOffer({ priceMinor: quote, poster: displayName, counter: countering, autoHire: bid.autoHire });
       } catch (e) {
         // placeBid already turns a policy refusal into a sentence. Whatever it
@@ -681,19 +686,14 @@ function TaskDetailBody() {
             borderBottomColor: t.colors.line,
           }}
         >
-          <View
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 999,
-              backgroundColor: t.colors.btn,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <RNText style={tx('800', 17, t.colors.onBtn)}>{(displayName || '?').trim().charAt(0).toUpperCase()}</RNText>
-            {other ? <AvatarPresence lastSeen={other.lastSeen} ring={desk ? t.colors.surface : t.colors.bg} /> : null}
-          </View>
+          {/* The customer's face is jade and a worker's royal blue, whatever mode you are in (V08a, "two palettes"). */}
+          <PersonFace
+            role={isService ? 'worker' : 'poster'}
+            look="solid"
+            name={displayName}
+            lastSeen={other ? other.lastSeen : undefined}
+            ring={desk ? t.colors.surface : t.colors.bg}
+          />
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
               <RNText style={tx('700', 15, t.colors.ink)}>{displayName}</RNText>
@@ -860,6 +860,14 @@ function TaskDetailBody() {
         {questionsBlock}
         </>
   );
+
+  // What other workers are offering on this open request, before and after sending your own (V08b). Workers
+  // only, signed in, never on a service, a City Hunt or your own task; the server decides the rest (migration 324).
+  const offersBoard =
+    worker && !guest && userId && realId && !isService && !huntTask && live?.kind === 'request' && live.open && otherId !== userId ? (
+      // On a phone it follows the offer card, whose own bottom margin is the gap above it.
+      <TaskOffersBoard taskId={realId} refreshKey={offersKey} style={split ? { marginTop: 16 } : desk ? undefined : { marginBottom: t.spacing.xl }} />
+    ) : null;
 
   // Two panes: the offer card sits at the top of the right column, with the poster card under it. Desktop's one
   // column of cards spaces them itself.
@@ -1145,6 +1153,12 @@ function TaskDetailBody() {
             </View>
           ) : null}
 
+          {worker && realId ? (
+            /* Other workers see the offers on an open task (V08b, migration 324): say what they see before it is sent. */
+            <RNText style={tx('500', 12, t.colors.muted, { marginTop: t.spacing.lg, textAlign: 'center', lineHeight: 17 })}>
+              Other workers can see your name, rating and price. Your message goes only to the customer.
+            </RNText>
+          ) : null}
           <Button
             label={busy ? 'Sending…' : cta}
             disabled={busy || proposalShort || proposalIssue !== null || (worker && underMin)}
@@ -1169,6 +1183,7 @@ function TaskDetailBody() {
         onPlaced={(info) => {
           // An edit changes the price: refresh the "Your offer" card so it never shows the old one.
           if (realId && userId) void getMyBid(realId, userId).then((b) => b && setMyOffer(b)).catch(() => {});
+          setOffersKey((k) => k + 1);
           if (info?.created) setSentOffer({ priceMinor: info.priceMinor, poster: displayName, counter: info.counter, autoHire: info.autoHire });
           else go('myTasks');
         }}
@@ -1224,6 +1239,7 @@ function TaskDetailBody() {
       </View>
       <View style={{ ...deskCard, paddingVertical: 8 }}>{detailRowsBlock}</View>
       {questionsBlock}
+      {offersBoard}
     </View>
   );
   const deskRight = (top: number) => (
@@ -1315,6 +1331,7 @@ function TaskDetailBody() {
                 </View>
               </View>
               {worker && !isService && realId && !verdict ? <TaskQuestions taskId={realId} role="ask" posterName={other?.name} style={{ marginTop: 16 }} /> : null}
+              {offersBoard}
             </FadeIn>
           }
           right={
@@ -1367,6 +1384,7 @@ function TaskDetailBody() {
         {detailBlock}
         {inviteCard}
         {offerPanel}
+        {offersBoard}
       </FadeIn>
       {sheets}
     </Screen>

@@ -345,6 +345,10 @@ export function BidSheet({
               placeholder="Your experience with tasks like this, and how you’ll do it"
               editable={!blocked}
             />
+            {/* Other workers see the offers on an open task (V08b, migration 324): never this note. */}
+            <RNText style={tx('500', 12, t.colors.muted, { marginTop: 6, lineHeight: 17 })}>
+              Other workers can see your name, rating and price. Your message goes only to the customer.
+            </RNText>
             {masked ? (
               <View style={{ flexDirection: 'row', gap: 6, marginTop: 8, alignItems: 'flex-start' }}>
                 <Icon name="shield" size={14} color={t.colors.goldInk} />

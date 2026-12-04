@@ -26,6 +26,7 @@ import { claimCheckoutWindow, dropCheckoutWindow, fillCheckoutWindow, spendAutoP
 import { canTapPay, payButtonMode, payOutcome, payWaitExpired, type PayOutcome } from '../lib/payStep';
 import { PaymentSheet } from '../components/PaymentSheet';
 import { hireFineNote } from '../lib/closeTaskText';
+import { MoneyFlowSteps, firstName } from '../components/HireMoneyFlow';
 import { isWaitingForPayee, waitingOnWorkerPayee, JUST_ADDED_PAYEE } from '../lib/moneyText';
 import { useFees } from '../lib/useFees';
 import { Pressy, tx } from '../components/primitives';
@@ -436,27 +437,21 @@ export function EscrowScreen() {
     </View>
   );
 
+  // How the money works, as the same four steps the hire dialog shows (owner, 4 Dec 2026, V05): one shared
+  // component instead of the old green paragraph.
   const lockNote = (
-    <View
-      style={{
-        marginTop: desktop ? 0 : 14,
-        backgroundColor: t.colors.accentSoft,
-        borderWidth: 1,
-        borderColor: t.colors.accentBorder,
-        borderRadius: 12,
-        paddingVertical: 14,
-        paddingHorizontal: 16,
-        flexDirection: 'row',
-        gap: 12,
-      }}
-    >
-      <ShieldCheck color={t.colors.accent} />
-      <RNText style={tx('400', 13, t.colors.accentDeep, { lineHeight: 19.5, flex: 1 })}>
-        {planB
-          ? 'Razorpay holds the money for this task. The worker is paid only when you approve the work.'
-          : 'The money stays locked in this task and cannot be withdrawn. The worker is paid only when you approve the work.'}{' '}
-        {hireFineNote({ fineMinor: Math.round((lockedMinor ?? 0) * cancelPct), finePct: Math.round(cancelPct * 100), money: formatINR })}
-      </RNText>
+    <View style={{ marginTop: desktop ? 0 : 16 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+        <ShieldCheck color={t.colors.accent} />
+        <RNText accessibilityRole="header" style={tx('800', 14, t.colors.accentDeep)}>
+          How paying works
+        </RNText>
+      </View>
+      <MoneyFlowSteps
+        name={firstName(who)}
+        planB={planB}
+        fineNote={hireFineNote({ fineMinor: Math.round((lockedMinor ?? 0) * cancelPct), finePct: Math.round(cancelPct * 100), money: formatINR })}
+      />
     </View>
   );
 

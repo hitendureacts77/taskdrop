@@ -1,0 +1,108 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  dayTime,
+  orderTimeline,
+  reportOutcome,
+  reportSteps,
+  workDeadline,
+  workNowLine,
+  workTrackSteps,
+  type TimelineItem,
+} from './taskProgress.ts';
+
+test('V06: the timeline runs top to bottom in life-cycle order, even when seeded times are out of order', () => {
+  type E = TimelineItem & { title: string };
+  const events: E[] = [
+    { title: 'Work submitted', stage: 'submitted', at: '2026-11-20T10:00:00Z' },
+    { title: 'Payment held', stage: 'paid', at: '2026-11-25T10:00:00Z' },
+    // Seeded data: the task "created" after its offers.
+    { title: 'Task created', stage: 'created', at: '2026-11-30T10:00:00Z' },
+    { title: 'Offer B', stage: 'offer', at: '2026-11-22T10:00:00Z' },
+    { title: 'Offer A', stage: 'offer', at: '2026-11-21T10:00:00Z' },
+    { title: 'Offer accepted', stage: 'accepted', at: '2026-11-19T10:00:00Z' },
+    { title: 'Work started', stage: 'started', at: null },
+    { title: 'Problem reported', stage: 'reported', at: '2026-11-18T10:00:00Z' },
+  ];
+  assert.deepEqual(
+    orderTimeline(events).map((e) => e.title),
+    ['Task created', 'Offer A', 'Offer B', 'Offer accepted', 'Payment held', 'Work started', 'Work submitted', 'Problem reported'],
+  );
+});
+
+test('V06: offers keep their time order; equal times keep the given order', () => {
+  const a = { stage: 'offer' as const, at: '2026-11-21T10:00:00Z', id: 1 };
+  const b = { stage: 'offer' as const, at: '2026-11-21T10:00:00Z', id: 2 };
+  const c = { stage: 'offer' as const, at: '2026-11-20T10:00:00Z', id: 3 };
+  assert.deepEqual(orderTimeline([a, b, c]).map((x) => x.id), [3, 1, 2]);
+});
+
+test('V07: the tracker fills only what happened, the next step is "now"', () => {
+  const hired = '2026-12-01T10:00:00Z';
+  const states = (s: ReturnType<typeof workTrackSteps>) => s.map((x) => x.state);
+  assert.deepEqual(states(workTrackSteps({ status: 'LOCKED' }, hired)), ['done', 'now', 'next', 'next', 'next']);
+  assert.deepEqual(states(workTrackSteps({ status: 'LOCKED', funded_at: hired }, hired)), ['done', 'done', 'now', 'next', 'next']);
+  assert.deepEqual(
+    states(workTrackSteps({ status: 'TASK_STARTED', funded_at: hired, started_at: hired }, hired)),
+    ['done', 'done', 'done', 'now', 'next'],
+  );
+  assert.deepEqual(
+    states(workTrackSteps({ status: 'WORK_DONE', funded_at: hired, started_at: hired, work_done_at: hired }, hired)),
+    ['done', 'done', 'done', 'done', 'now'],
+  );
+  // Asked for changes: the work is being redone, so "Work sent" is in progress again.
+  assert.deepEqual(
+    states(workTrackSteps({ status: 'REVISION_REQUESTED', funded_at: hired, started_at: hired, work_done_at: hired }, hired)),
+    ['done', 'done', 'done', 'now', 'next'],
+  );
+  const done = workTrackSteps({ status: 'COMPLETED', funded_at: hired, started_at: hired, work_done_at: hired, completed_at: hired }, hired);
+  assert.deepEqual(states(done), ['done', 'done', 'done', 'done', 'done']);
+  assert.equal(done[4]!.at, hired);
+});
+
+test('V07: an old row without a start date still shows the later steps as done', () => {
+  const s = workTrackSteps({ status: 'WORK_DONE', funded_at: 'x', work_done_at: '2026-12-01T10:00:00Z' }, null);
+  assert.deepEqual(s.map((x) => x.state), ['done', 'done', 'done', 'done', 'now']);
+});
+
+test('V07: the deadline says what is left, or how late, in days/hours/minutes', () => {
+  const now = Date.parse('2026-12-04T09:00:00Z');
+  const soon = workDeadline({ status: 'TASK_STARTED', due_at: '2026-12-06T13:00:00Z' }, now);
+  assert.ok(soon && !soon.late);
+  assert.match(soon!.text, /^Submit by .+ · 2d 4h left$/);
+  const late = workDeadline({ status: 'OVERDUE', due_at: '2026-12-01T08:00:00Z' }, now);
+  assert.ok(late && late.late);
+  assert.match(late!.text, /^Overdue by 3d 1h · was due /);
+  assert.equal(workDeadline({ status: 'WORK_DONE', due_at: '2026-12-06T13:00:00Z' }, now), null);
+  assert.equal(workDeadline({ status: 'TASK_STARTED', due_at: null }, now), null);
+});
+
+test('V10: the tracker deadline matches the worker card (no date: start plus the agreed hours)', () => {
+  const now = Date.parse('2026-12-04T09:00:00Z');
+  const started = '2026-12-04T08:00:00Z';
+  const d = workDeadline({ status: 'TASK_STARTED', due_at: null, started_at: started, time_limit_minutes: 180 }, now);
+  assert.ok(d && !d.late);
+  assert.match(d!.text, /^Submit by .+ · 2h left$/);
+  assert.equal(workDeadline({ status: 'LOCKED', due_at: null, started_at: null, time_limit_minutes: 180 }, now), null);
+});
+
+test('dayTime reads like "Sun, 6 Dec, 9:03 am"', () => {
+  assert.equal(dayTime(new Date(2026, 11, 6, 9, 3)), 'Sun, 6 Dec, 9:03 am');
+  assert.equal(dayTime(new Date(2026, 11, 6, 12, 0)), 'Sun, 6 Dec, 12:00 pm');
+  assert.equal(dayTime(new Date(2026, 11, 6, 0, 5)), 'Sun, 6 Dec, 12:05 am');
+});
+
+test('the now line names the automatic approval only where the server does it', () => {
+  const line = workNowLine({ status: 'WORK_DONE', auto_complete_at: '2026-12-07T10:00:00Z' }, 'Harsha', { autoDays: 3 });
+  assert.match(line, /approved automatically and Harsha is paid/);
+  assert.match(workNowLine({ status: 'LOCKED' }, 'Harsha', { autoDays: 3 }), /Pay to start/);
+  assert.match(workNowLine({ status: 'LOCKED', funded_at: 'x' }, 'Harsha', { autoDays: 3 }), /held safely/);
+});
+
+test('V07: the report card reads the decision from the status', () => {
+  assert.equal(reportOutcome('DISPUTED'), 'open');
+  assert.equal(reportOutcome('COMPLETED'), 'worker');
+  assert.equal(reportOutcome('CANCELLED'), 'customer');
+  assert.deepEqual(reportSteps('open').map((s) => s.state), ['done', 'now', 'next']);
+  assert.deepEqual(reportSteps('worker').map((s) => s.state), ['done', 'done', 'done']);
+});

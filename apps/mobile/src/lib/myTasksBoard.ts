@@ -77,9 +77,13 @@ export function isHired(status: string): boolean {
   return posterTabOf(status) === 1 || posterTabOf(status) === 2;
 }
 
-export const POSTER_STAGES = ['Posted', 'Offers', 'Hired', 'Working', 'Done'] as const;
+export const POSTER_STAGES = ['Posted', 'Offers received', 'Hired', 'Working', 'Done'] as const;
 
-/** How far along the 5-step track a task is (1-5); 0 for closed tasks, which show no track. */
+/**
+ * How far along the 5-step track a task is (1-5); 0 for closed tasks, which show no track. Only steps that have
+ * happened count (owner, 4 Dec 2026): an open task waiting for offers is at "Posted" only; "Offers received"
+ * fills once at least one offer came in.
+ */
 export function posterStage(status: string, offers: number): number {
   switch (status) {
     case 'OPEN':

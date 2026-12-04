@@ -13,7 +13,8 @@ import { DateTimeSheet, formatDeadline } from '../components/DateTimeSheet';
 import { Field, IconButton, PrimaryButton, rupees } from '../components/kit';
 import { listDrafts, markDraftAiUsed, removeDraft, saveDraft } from '../lib/drafts';
 import { enhanceOutcome, keptAiCarries, offerEnhance } from '../lib/postAiOnce';
-import { PRICE_UNIT_CHOICES, cleanQty, countShort, isCounted, perShort, postedPrice, qtyMax, unitSum, type PriceUnit } from '../lib/priceUnit';
+import { PRICE_UNIT_CHOICES, cleanQty, countShort, isCounted, perShort, postedPrice, priceUnitFromLabel, priceUnitLabel, qtyMax, unitSum, type PriceUnit } from '../lib/priceUnit';
+import { SelectField } from '../components/SelectField';
 import { listTemplates, type PostTemplate } from '../lib/postTemplatesStore';
 import { markBigDayPosted } from '../lib/bigDayStore';
 import { bigDayParam } from '../lib/bigDays';
@@ -93,7 +94,7 @@ import {
  *
  *   Ask       the request in a sentence, typed or spoken
  *   Details   the quick questions for it, all on one page, answered together
- *   Post      the written post: title, description, category, tone, a photo
+ *   Post      the written post: title, description, "Enhance my post with AI", category, tone, a photo
  *   When      the deadline, each choice showing the actual date and time
  *   Budget    the amount, with a meter against what jobs like it usually cost
  *   Place     where the job is, and whether to compare offers or auto-hire
@@ -610,6 +611,8 @@ export function AiPostScreen() {
   /** Forward from `from` -- or, when an earlier step was being changed, straight back to where they were. */
   const advance = (from: Phase) => {
     // Place and Extras are steps of their own again (owner, 28 Nov: keep all eight steps).
+    // Going on from "Your post" while the AI still writes keeps the text as it is: nothing changes behind them.
+    cancelEnhance();
     setPhase(ORDER[Math.max(at(from) + 1, reached)] ?? 'review');
   };
 
@@ -663,8 +666,9 @@ export function AiPostScreen() {
     const before = { title, description, category };
     const id = ++aiReq.current;
     setAiBusy(true);
-    // On Review (owner, 2 Dec 2026), in place: no scroll and no skeleton, so nothing moves under a finger, and
-    // Post stays on. The post shows as it is, dimmed, until the answer comes.
+    // On step 3, "Your post" (owner video, 4 Dec 2026; it was on Review before), in place: no scroll and no
+    // skeleton, so nothing moves under a finger. The title and description show as they are, dimmed, until the
+    // answer comes and lands in those same fields.
     const answers = liveAnswers();
     void aiWritePost({ prompt: prompt.trim() || title.trim(), answers, style, draft: { title, description } }).then((r) => {
       // Posted, an Edit tapped, or the screen closed meanwhile: the answer is dropped and nothing is used up.
@@ -1442,19 +1446,109 @@ export function AiPostScreen() {
     );
   }
 
+  // "Enhanced with AI": shown on the post itself, on step 3 and on Review.
+  const aiBadge =
+    byAi && !aiBusy ? (
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          alignSelf: 'flex-start',
+          gap: 6,
+          marginBottom: 10,
+          paddingVertical: 4,
+          paddingHorizontal: 10,
+          borderRadius: 999,
+          backgroundColor: t.colors.aiSoft,
+        }}
+      >
+        <Icon name="sparkle" size={12} color={t.colors.aiInk} strokeWidth={2} />
+        <RNText style={tx('700', 11, t.colors.aiInk)}>Enhanced with AI</RNText>
+      </View>
+    ) : null;
+
+  // "Enhance my post with AI" sits on step 3, "Your post", right under the title and description it rewrites
+  // (owner video, 4 Dec 2026: "I want my enhanced post here itself so that he can understand. I don't want it to
+  // be at the last." This replaces the 2 Dec 2026 place on Review). One button, one rewrite per post; the button
+  // and its waiting line take the same room, so nothing below moves.
+  const aiControls = (
+    <>
+      {hydrated && (aiBusy || offerEnhance({ signedIn: !!userId, used: aiUsed, busy: aiBusy, unavailable: aiGone || aiUsedUp })) ? (
+        <View style={{ marginTop: 12 }}>
+          {aiBusy ? (
+            <View
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}
+              accessibilityLabel="Enhancing your post"
+              accessibilityLiveRegion="polite"
+            >
+              <ActivityIndicator size="small" color={t.colors.aiInk} />
+              <RNText style={tx('700', 13, t.colors.aiInk)}>Enhancing your post…</RNText>
+            </View>
+          ) : (
+            <Pressy
+              onPress={enhance}
+              label="Enhance my post with AI"
+              style={{
+                alignSelf: 'flex-start',
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 6,
+                minHeight: 44,
+                paddingHorizontal: 16,
+                borderRadius: 999,
+                backgroundColor: t.colors.aiSoft,
+              }}
+            >
+              <Icon name="sparkle" size={15} color={t.colors.aiInk} strokeWidth={2} />
+              <RNText style={tx('700', 13, t.colors.aiInk)}>Enhance my post with AI</RNText>
+            </Pressy>
+          )}
+          <RNText style={tx('400', 12, t.colors.muted, { marginTop: 6 })}>
+            {aiBusy
+              ? 'A few seconds at most. Typing or going on keeps your text as it is.'
+              : 'Optional, once per post. AI tidies the wording and keeps every detail and your category.'}
+          </RNText>
+        </View>
+      ) : null}
+      {aiUsed && !aiBusy ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 }}>
+          <RNText style={tx('400', 12, t.colors.muted)} accessibilityLiveRegion="polite">
+            AI was used on this post.
+          </RNText>
+          {byAi && beforeAi ? (
+            <Pressy onPress={backToMyText} label="Back to my text" style={{ minHeight: 44, justifyContent: 'center' }}>
+              <RNText style={tx('700', 13, t.colors.accentDeep)}>Back to my text</RNText>
+            </Pressy>
+          ) : null}
+        </View>
+      ) : null}
+      {aiUsedUp ? (
+        <RNText style={tx('400', 12, t.colors.muted, { marginTop: 12 })} accessibilityLiveRegion="polite">
+          You have used today's AI help.
+        </RNText>
+      ) : null}
+    </>
+  );
+
   if (phase === 'brief') {
     body = (
       <>
         {heading('Your post', 'We wrote it from what you told us. Change anything — this is what workers will read.')}
         <View style={{ marginTop: 20 }}>
           {card(
-            <>
+            // While the AI writes, the fields stay where they are, only dimmed: nothing moves under a finger, and
+            // typing in them keeps the person's own words (the AI's answer is then dropped, nothing used up).
+            <View style={{ opacity: aiBusy ? 0.45 : 1 }}>
+              {aiBadge}
               <Field
                 label="Title"
                 value={title}
                 // Two lines that grow, so a long title shows from its first
                 // word; Enter closes the keyboard instead of adding a line.
-                onChangeText={(v) => setTitle(v.replace(/\s*\n+\s*/g, ' '))}
+                onChangeText={(v) => {
+                  cancelEnhance();
+                  setTitle(v.replace(/\s*\n+\s*/g, ' '));
+                }}
                 multiline
                 minHeight={40}
                 submitBehavior="blurAndSubmit"
@@ -1465,16 +1559,20 @@ export function AiPostScreen() {
               <Field
                 label="Description"
                 value={description}
-                onChangeText={setDescription}
+                onChangeText={(v) => {
+                  cancelEnhance();
+                  setDescription(v);
+                }}
                 multiline
                 minHeight={150}
                 style={{ marginTop: 14 }}
                 maxLength={1500}
                 error={descIssue ? contactIssueMessage(descIssue) : null}
               />
-            </>,
+            </View>,
           )}
         </View>
+        {aiControls}
         {label('CATEGORY')}
         <CategoryPicker value={category} onChange={setCategory} />
         {SHOW_TONE && !similar ? (
@@ -1488,7 +1586,6 @@ export function AiPostScreen() {
         ) : null}
         {label('PHOTO OR VIDEO · OPTIONAL')}
         <MediaAttach value={media} onChange={setMedia} />
-        {/* "Enhance my post with AI" is on Review, the last step (owner, 2 Dec 2026). */}
       </>
     );
   }
@@ -1563,18 +1660,21 @@ export function AiPostScreen() {
     body = (
       <>
         {heading('What will you pay?', 'Your price. TaskDrop holds it until you approve the work.')}
-        {/* For the whole task, or a rate per hour, day or month times how many (owner, 2 Dec 2026). */}
-        {label('PRICE IS FOR')}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }} accessibilityRole="radiogroup">
-          {PRICE_UNIT_CHOICES.map((u) =>
-            chip(u.label, priceUnit === u.key, () => {
-              if (u.key === priceUnit) return;
-              setPriceUnit(u.key);
-              // A count typed for days may be too many months: kept only while it still fits.
-              setPriceQty((q) => (isCounted(u.key) && q !== null ? Math.min(q, qtyMax(u.key)) : null));
-            }),
-          )}
-        </View>
+        {/* For the whole task, or a rate per hour, day or month times how many (owner, 2 Dec 2026). A drop-down that
+            starts on "Whole task" (owner video, 4 Dec 2026), not four chips. */}
+        <SelectField
+          label="Price is for"
+          style={{ marginTop: 18 }}
+          value={priceUnitLabel(priceUnit)}
+          options={PRICE_UNIT_CHOICES.map((u) => u.label)}
+          onChange={(picked) => {
+            const unit = priceUnitFromLabel(picked);
+            if (unit === priceUnit) return;
+            setPriceUnit(unit);
+            // A count typed for days may be too many months: kept only while it still fits.
+            setPriceQty((q) => (isCounted(unit) && q !== null ? Math.min(q, qtyMax(unit)) : null));
+          }}
+        />
         <View style={{ marginTop: 14 }}>
           {card(
             // The whole card opens the keypad: on Android a tap just off the digits did nothing (owner video, 2 Dec).
@@ -1824,29 +1924,10 @@ export function AiPostScreen() {
             </Pressable>
           </View>
           <View style={{ padding: 16 }}>
-            {byAi && !aiBusy ? (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  alignSelf: 'flex-start',
-                  gap: 6,
-                  marginBottom: 10,
-                  paddingVertical: 4,
-                  paddingHorizontal: 10,
-                  borderRadius: 999,
-                  backgroundColor: t.colors.aiSoft,
-                }}
-              >
-                <Icon name="sparkle" size={12} color={t.colors.aiInk} strokeWidth={2} />
-                <RNText style={tx('700', 11, t.colors.aiInk)}>Enhanced with AI</RNText>
-              </View>
-            ) : null}
-            {/* While the AI writes, the post stays where it is, only dimmed: nothing moves under a finger. */}
-            <View style={{ opacity: aiBusy ? 0.45 : 1 }}>
-              <RNText style={tx('800', 18, t.colors.ink, { letterSpacing: -0.3, marginBottom: 12 })}>{title.trim()}</RNText>
-              <TaskDescription text={description} title={title} size="sm" />
-            </View>
+            {/* The rewrite itself is asked for on step 3; Review shows the post as it now stands, with its badge. */}
+            {aiBadge}
+            <RNText style={tx('800', 18, t.colors.ink, { letterSpacing: -0.3, marginBottom: 12 })}>{title.trim()}</RNText>
+            <TaskDescription text={description} title={title} size="sm" />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 14 }}>
               <View style={{ backgroundColor: t.colors.surface2, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 }}>
                 <RNText style={tx('600', 11, t.colors.text)}>{category}</RNText>
@@ -1859,63 +1940,6 @@ export function AiPostScreen() {
             </View>
           </View>
         </View>
-
-        {/* "Enhance my post with AI" sits here, on Review (owner, 2 Dec 2026): one button, one rewrite per post.
-            The button and its waiting line take the same room, so nothing below moves. */}
-        {hydrated && (aiBusy || offerEnhance({ signedIn: !!userId, used: aiUsed, busy: aiBusy, unavailable: aiGone || aiUsedUp })) ? (
-          <View style={{ marginTop: 12 }}>
-            {aiBusy ? (
-              <View
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}
-                accessibilityLabel="Enhancing your post"
-                accessibilityLiveRegion="polite"
-              >
-                <ActivityIndicator size="small" color={t.colors.aiInk} />
-                <RNText style={tx('700', 13, t.colors.aiInk)}>Enhancing your post…</RNText>
-              </View>
-            ) : (
-              <Pressy
-                onPress={enhance}
-                label="Enhance my post with AI"
-                style={{
-                  alignSelf: 'flex-start',
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 6,
-                  minHeight: 44,
-                  paddingHorizontal: 16,
-                  borderRadius: 999,
-                  backgroundColor: t.colors.aiSoft,
-                }}
-              >
-                <Icon name="sparkle" size={15} color={t.colors.aiInk} strokeWidth={2} />
-                <RNText style={tx('700', 13, t.colors.aiInk)}>Enhance my post with AI</RNText>
-              </Pressy>
-            )}
-            <RNText style={tx('400', 12, t.colors.muted, { marginTop: 6 })}>
-              {aiBusy
-                ? 'A few seconds at most. You can post now; your text stays as it is.'
-                : 'Optional, once per post. AI tidies the wording and keeps every detail and your category.'}
-            </RNText>
-          </View>
-        ) : null}
-        {aiUsed && !aiBusy ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 }}>
-            <RNText style={tx('400', 12, t.colors.muted)} accessibilityLiveRegion="polite">
-              AI was used on this post.
-            </RNText>
-            {byAi && beforeAi ? (
-              <Pressy onPress={backToMyText} label="Back to my text" style={{ minHeight: 44, justifyContent: 'center' }}>
-                <RNText style={tx('700', 13, t.colors.accentDeep)}>Back to my text</RNText>
-              </Pressy>
-            ) : null}
-          </View>
-        ) : null}
-        {aiUsedUp ? (
-          <RNText style={tx('400', 12, t.colors.muted, { marginTop: 12 })} accessibilityLiveRegion="polite">
-            You have used today's AI help.
-          </RNText>
-        ) : null}
 
         <View style={{ marginTop: 12, ...cardSurface(t, 20), paddingHorizontal: 16, paddingVertical: 4 }}>
           {row('clock', 'Close this task by', openEnded ? 'No fixed date · open task' : `${whenKey === 'custom' ? 'A date you picked' : whenLabel} · ${formatDeadline(due)}`, 'when')}
