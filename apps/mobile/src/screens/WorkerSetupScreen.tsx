@@ -180,7 +180,8 @@ function Setup() {
               <Pressable
                 onPress={() => setShowLoc(true)}
                 accessibilityRole="button"
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: gap(8), padding: 14, borderRadius: 14, borderWidth: 1.5, borderColor: t.colors.line, backgroundColor: t.colors.surface }}
+                // Desktop (task 1.27): the same height and text size as the Language box beside it.
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: gap(8), ...(desktop ? { minHeight: 52, paddingHorizontal: 14, paddingVertical: 8 } : { padding: 14 }), borderRadius: 14, borderWidth: 1.5, borderColor: t.colors.line, backgroundColor: t.colors.surface }}
               >
                 {desktop ? (
                   <View style={{ flexShrink: 0 }}>
@@ -189,7 +190,7 @@ function Setup() {
                 ) : (
                   <Icon name="pin" size={17} color={t.colors.accentDeep} />
                 )}
-                <RNText style={tx('400', 14, place ? t.colors.ink : t.colors.muted, { flex: 1 })} numberOfLines={2}>
+                <RNText style={tx('400', desktop ? 15 : 14, place ? t.colors.ink : t.colors.muted, { flex: 1 })} numberOfLines={2}>
                   {place?.label ?? 'Your area, for tasks near you'}
                 </RNText>
                 <RNText style={tx('700', 13, t.colors.accentDeep)}>{place ? 'Change' : 'Set'}</RNText>

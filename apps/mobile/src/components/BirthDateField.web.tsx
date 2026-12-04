@@ -3,6 +3,7 @@ import { View, Text as RNText } from 'react-native';
 import { ageOn, parseBirthDate } from '@taskdrop/rules';
 import { tx } from './primitives';
 import { useTheme } from '../providers/ThemeProvider';
+import { useLayout } from '../lib/layout';
 import { birthDateProblem, clampDay, daysInMonth, days, months, years, type BirthDateItem, type BirthDateParts } from '../lib/birthDate';
 import { fontFamilyFor } from '../theme';
 
@@ -30,6 +31,9 @@ export function BirthDateField({
   autoFocus?: boolean;
 }) {
   const t = useTheme();
+  // Desktop (task 1.27): plain labels above 48 px boxes on the form's white, no tinted tray (the phone keeps it).
+  const { desktop, scale } = useLayout();
+  const u = (n: number) => n / scale;
   const dayRef = useRef<HTMLSelectElement>(null);
   const [monthList] = useState(months);
   const [yearList] = useState(() => years());
@@ -48,9 +52,9 @@ export function BirthDateField({
   const selectStyle = (chosen: boolean): CSSProperties => ({
     width: '100%',
     minWidth: 0,
-    height: 52,
+    height: desktop ? u(48) : 52,
     padding: '0 12px',
-    borderRadius: 14,
+    borderRadius: desktop ? u(12) : 14,
     border: `1.5px solid ${t.colors.line}`,
     backgroundColor: t.colors.surface,
     color: chosen ? t.colors.ink : t.colors.muted,
@@ -73,7 +77,11 @@ export function BirthDateField({
     ref?: React.Ref<HTMLSelectElement>,
   ) => (
     <View style={{ flex }}>
-      <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 1.2, textAlign: 'center', height: 24 })}>{name.toUpperCase()}</RNText>
+      {desktop ? (
+        <RNText style={tx('600', u(13), t.colors.ink, { marginBottom: u(8) })}>{name}</RNText>
+      ) : (
+        <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 1.2, textAlign: 'center', height: 24 })}>{name.toUpperCase()}</RNText>
+      )}
       <select
         ref={ref}
         aria-label={`Birth ${name.toLowerCase()}`}
@@ -95,31 +103,39 @@ export function BirthDateField({
   return (
     <View>
       <View
-        style={{
-          borderRadius: 26,
-          backgroundColor: t.colors.surface2,
-          paddingHorizontal: 18,
-          paddingTop: 12,
-          paddingBottom: 18,
-        }}
+        style={
+          desktop
+            ? undefined
+            : {
+                borderRadius: 26,
+                backgroundColor: t.colors.surface2,
+                paddingHorizontal: 18,
+                paddingTop: 12,
+                paddingBottom: 18,
+              }
+        }
       >
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', gap: desktop ? u(12) : 8 }}>
           {field('Day', dayList, value.day, (day) => onChange({ ...value, day }), 1, dayRef)}
           {field('Month', monthList, value.month, (month) => onChange({ ...value, month, day: clampDay(value.day, month, value.year) }), 1.6)}
           {field('Year', yearList, value.year, (year) => onChange({ ...value, year, day: clampDay(value.day, value.month, year) }), 1.2)}
         </View>
       </View>
-      <View style={{ alignItems: 'center', marginTop: 14 }}>
+      <View style={{ alignItems: desktop ? 'flex-start' : 'center', marginTop: desktop ? u(8) : 14 }}>
         <View
-          style={{
-            height: 30,
-            borderRadius: 999,
-            paddingHorizontal: 12,
-            justifyContent: 'center',
-            backgroundColor: birth ? t.colors.accentSoft : t.colors.surface2,
-          }}
+          style={
+            desktop
+              ? undefined
+              : {
+                  height: 30,
+                  borderRadius: 999,
+                  paddingHorizontal: 12,
+                  justifyContent: 'center',
+                  backgroundColor: birth ? t.colors.accentSoft : t.colors.surface2,
+                }
+          }
         >
-          <RNText style={tx('600', 13, birth ? t.colors.accentDeep : t.colors.muted)} accessibilityLiveRegion="polite">
+          <RNText style={tx('600', desktop ? u(13) : 13, birth ? t.colors.accentDeep : t.colors.muted)} accessibilityLiveRegion="polite">
             {line}
           </RNText>
         </View>

@@ -7,6 +7,7 @@ import { PrimaryButton } from './kit';
 import { tx } from './primitives';
 import { BirthDateField, EMPTY_BIRTH_DATE, type BirthDateParts } from './BirthDateField';
 import { DesktopAuthFrame } from './DesktopAuthFrame';
+import { DesktopSetupPanel, useDeskMainButton, useDeskPx } from './DesktopSetupPanel';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav, type ScreenName } from '../providers/NavProvider';
 import { useAuth } from '../providers/AuthProvider';
@@ -130,6 +131,9 @@ function AgeCheck({
   const [dob, setDob] = useState<BirthDateParts>(EMPTY_BIRTH_DATE);
   const [busy, setBusy] = useState(false);
   const birth = parseBirthDate(dob.day, dob.month, dob.year);
+  const { desktop } = useLayout();
+  const u = useDeskPx();
+  const deskBtn = useDeskMainButton();
 
   const submit = async () => {
     if (!birth) return flash('Enter a real date of birth');
@@ -145,6 +149,33 @@ function AgeCheck({
       setBusy(false);
     }
   };
+
+  // Desktop (task 1.27): the frame's plain 440 px column, centred, one 48 px Continue, Sign out as a text button.
+  if (desktop) {
+    return (
+      <Screen padded={false}>
+        <DesktopSetupPanel
+          bare
+          actions={
+            <>
+              <PrimaryButton label="Continue" onPress={() => void submit()} busy={busy} disabled={!birth} style={deskBtn} />
+              <Pressable onPress={onSignOut} accessibilityRole="button" style={{ height: u(44), alignItems: 'center', justifyContent: 'center' }}>
+                <RNText style={tx('700', u(15), t.colors.muted)}>Sign out</RNText>
+              </Pressable>
+            </>
+          }
+        >
+          <RNText accessibilityRole="header" style={tx('800', u(32), t.colors.ink, { letterSpacing: -u(0.7), lineHeight: u(38) })}>When were you born?</RNText>
+          <RNText style={tx('400', u(15), t.colors.muted, { marginTop: u(8), lineHeight: u(22) })}>
+            We ask everyone on TaskDrop, once. It stays private and is never shown on your profile.
+          </RNText>
+          <View style={{ marginTop: u(24) }}>
+            <BirthDateField value={dob} onChange={setDob} onSubmit={() => void submit()} autoFocus />
+          </View>
+        </DesktopSetupPanel>
+      </Screen>
+    );
+  }
 
   return (
     <Screen padded={false}>
@@ -201,16 +232,20 @@ export function AgeLocked({
 }) {
   const t = useTheme();
   const [busy, setBusy] = useState(false);
+  // Desktop (task 1.27): the 32 px title and the 48 px button of the sign-in column.
+  const { desktop } = useLayout();
+  const u = useDeskPx();
+  const deskBtn = useDeskMainButton();
   return (
     <Screen padded={false}>
-      <View style={{ flex: 1, padding: 22, justifyContent: 'center' }}>
+      <View style={{ flex: 1, padding: 22, justifyContent: 'center', ...(desktop ? { width: '100%', maxWidth: u(440) + 44, alignSelf: 'center' } : null) }}>
         <View
           style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: t.colors.signalSoft, alignItems: 'center', justifyContent: 'center' }}
         >
           <Icon name="shield" size={24} color={t.colors.signalDeep} />
         </View>
-        <RNText style={tx('800', 28, t.colors.ink, { letterSpacing: -1, lineHeight: 33, marginTop: 18 })}>
-          TaskDrop is for{'\n'}adults only.
+        <RNText style={tx('800', desktop ? u(32) : 28, t.colors.ink, { letterSpacing: -1, lineHeight: desktop ? u(38) : 33, marginTop: 18 })}>
+          {desktop ? 'TaskDrop is for adults only.' : 'TaskDrop is for\nadults only.'}
         </RNText>
         <RNText style={tx('400', 14, t.colors.muted, { marginTop: 12, lineHeight: 21 })}>
           You need to be {MIN_SIGNUP_AGE} or older to use TaskDrop.
@@ -227,7 +262,7 @@ export function AgeLocked({
             }
           }}
           tone="quiet"
-          style={{ marginTop: 28, borderRadius: 999 }}
+          style={desktop ? { ...deskBtn, marginTop: u(28) } : { marginTop: 28, borderRadius: 999 }}
         />
         <Pressable
           onPress={() => void onSupport()}

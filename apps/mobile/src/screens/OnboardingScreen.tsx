@@ -24,8 +24,8 @@ import { UsernameField, useUsernameCheck } from '../components/UsernameField';
 import { cleanUsername } from '../lib/username';
 import { isPlaceholderName, neighbourName } from '../lib/placeholderName';
 import { SkillPicker } from '../components/SkillPicker';
-import { ActionBar, ActionBarContext, FormPage } from '../components/FormPage';
-import { StepList } from '../components/StepList';
+import { ActionBar, FormPage } from '../components/FormPage';
+import { DesktopSetupPanel, useDeskMainButton } from '../components/DesktopSetupPanel';
 import { useLayout } from '../lib/layout';
 
 // "Why you earn" is no longer asked here (owner, 28 Nov: nice, but not needed first): it is an optional question in
@@ -44,6 +44,9 @@ const INTENT = 1;
 export function OnboardingScreen() {
   const t = useTheme();
   const { desktop } = useLayout();
+  // Desktop (task 1.27): one 48 px main button, full width at the foot of the 440 px panel.
+  const deskBtn = useDeskMainButton();
+  const mainStyle = desktop ? deskBtn : undefined;
   const { reset, back, go, params } = useNav();
   const { setMode } = useMode();
   const { flash, celebrate } = useActions();
@@ -215,6 +218,10 @@ export function OnboardingScreen() {
 
   const bigCard = (icon: IconName, title: string, sub: string, key: Intent) => {
     const on = intent === key;
+    // Earn is always the royal blue, Hire (and Both) the jade (owner, 11 Nov).
+    const tone = key === 'earn'
+      ? { edge: t.colors.purple, soft: t.colors.purpleSoft, deep: t.colors.purpleDeep }
+      : { edge: t.colors.accent, soft: t.colors.accentSoft, deep: t.colors.accentDeep };
     return (
       <Pressable
         key={title}
@@ -229,18 +236,18 @@ export function OnboardingScreen() {
           marginTop: 10,
           borderRadius: 18,
           borderWidth: 1.5,
-          borderColor: on ? t.colors.accent : t.colors.line,
-          backgroundColor: on ? t.colors.accentSoft : t.colors.surface,
+          borderColor: on ? tone.edge : t.colors.line,
+          backgroundColor: on ? tone.soft : t.colors.surface,
         }}
       >
-        <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: on ? t.colors.surface : t.colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={icon} size={20} color={t.colors.accentDeep} />
+        <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: on ? t.colors.surface : tone.soft, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={icon} size={20} color={tone.deep} />
         </View>
         <View style={{ flex: 1 }}>
           <RNText style={tx('800', 15, t.colors.ink)}>{title}</RNText>
           <RNText style={tx('400', 12.5, t.colors.muted, { marginTop: 3, lineHeight: 17 })}>{sub}</RNText>
         </View>
-        {on ? <Icon name="check" size={18} color={t.colors.accentDeep} strokeWidth={2.4} /> : null}
+        {on ? <Icon name="check" size={18} color={tone.deep} strokeWidth={2.4} /> : null}
       </Pressable>
     );
   };
@@ -303,6 +310,7 @@ export function OnboardingScreen() {
         busy={busy}
         disabled={!name.trim() || !check.ok || check.free === false || (dobNeeded && !birth)}
         onPress={() => void run(saveAbout)}
+        style={mainStyle}
       />
     );
   }
@@ -327,7 +335,7 @@ export function OnboardingScreen() {
         ) : null}
       </>
     );
-    footer = <PrimaryButton label="Start using TaskDrop" busy={busy} onPress={() => void finish()} />;
+    footer = <PrimaryButton label="Start using TaskDrop" busy={busy} onPress={() => void finish()} style={mainStyle} />;
   }
 
   // The quick finish: only the username, in its own plain view.
@@ -347,6 +355,7 @@ export function OnboardingScreen() {
         busy={busy}
         disabled={!check.ok || check.free === false}
         onPress={() => void saveUsernameAndFinish()}
+        style={mainStyle}
       />
     );
   }
@@ -362,50 +371,45 @@ export function OnboardingScreen() {
           <RNText style={tx('400', 14, t.colors.muted, { marginTop: 8, lineHeight: 21 })}>Check your connection and try again.</RNText>
         </>
       );
-    footer = quickView === 'retry' ? <PrimaryButton label="Try again" onPress={() => void openQuick()} /> : null;
+    footer = quickView === 'retry' ? <PrimaryButton label="Try again" onPress={() => void openQuick()} style={mainStyle} /> : null;
   }
 
-  // Desktop: Back sits at the left of the action bar and the aside lists both steps, so the phone's
-  // "1 of 2" row and bar are not drawn.
   const showBack = !quick && step > 0;
-  const aside = quick ? undefined : (
-    <StepList steps={STEPS.map((label, i) => ({ label, state: i < step ? 'done' : i === step ? 'current' : 'next' }))} />
-  );
+
+  // Desktop (task 1.27): one 440 px column on a card, centred, with "Step 1 of 2", Back and the bar at its top.
+  if (desktop) {
+    return (
+      <Screen padded={false}>
+        <DesktopSetupPanel step={quick ? undefined : stepNo} total={quick ? undefined : total} onBack={showBack ? prev : undefined} actions={footer}>
+          {body}
+        </DesktopSetupPanel>
+      </Screen>
+    );
+  }
 
   return (
     <Screen padded={false}>
-      {desktop ? null : (
-        <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            {showBack ? <IconButton icon="back" label="Back" onPress={prev} /> : null}
-            <RNText style={tx('600', 13, t.colors.muted, { flex: 1 })}>
-              {quick ? (quickView === 'ask' ? 'Username' : '') : `${stepNo} of ${total}`}
-            </RNText>
-          </View>
-          {quick ? null : (
-            <View style={{ flexDirection: 'row', gap: 6, marginTop: 12 }} accessibilityRole="progressbar" accessibilityLabel={`Step ${stepNo} of ${total}`}>
-              {STEPS.map((label, i) => (
-                <View key={label} style={{ flex: 1, height: 5, borderRadius: 5, backgroundColor: i <= step ? t.colors.accentDeep : t.colors.surface2 }} />
-              ))}
-            </View>
-          )}
+      <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          {showBack ? <IconButton icon="back" label="Back" onPress={prev} /> : null}
+          <RNText style={tx('600', 13, t.colors.muted, { flex: 1 })}>
+            {quick ? (quickView === 'ask' ? 'Username' : '') : `${stepNo} of ${total}`}
+          </RNText>
         </View>
-      )}
+        {quick ? null : (
+          <View style={{ flexDirection: 'row', gap: 6, marginTop: 12 }} accessibilityRole="progressbar" accessibilityLabel={`Step ${stepNo} of ${total}`}>
+            {STEPS.map((label, i) => (
+              <View key={label} style={{ flex: 1, height: 5, borderRadius: 5, backgroundColor: i <= step ? t.colors.accentDeep : t.colors.surface2 }} />
+            ))}
+          </View>
+        )}
+      </View>
       <FormPage
         phoneActions="pinned"
         scrollProps={{ style: { flex: 1 }, contentContainerStyle: { paddingHorizontal: 20, paddingTop: 22, paddingBottom: 20 }, keyboardShouldPersistTaps: 'handled' }}
-        aside={aside}
         actions={
-          <ActionBar
-            hint={
-              desktop && showBack ? (
-                <ActionBarContext.Provider value={true}>
-                  <PrimaryButton label="Back" tone="quiet" onPress={prev} style={{ alignSelf: 'flex-start' }} />
-                </ActionBarContext.Provider>
-              ) : undefined
-            }
-          >
-            <View style={desktop ? undefined : { paddingHorizontal: 20, paddingBottom: 16 }}>{footer}</View>
+          <ActionBar>
+            <View style={{ paddingHorizontal: 20, paddingBottom: 16 }}>{footer}</View>
           </ActionBar>
         }
       >

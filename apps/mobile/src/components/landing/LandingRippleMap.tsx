@@ -135,6 +135,11 @@ export function LandingRippleMap() {
   const area = Math.max(150, box.w - offersW - 28 - 76); // pins stay left of the offer stack
   const cardW = Math.max(180, Math.min(236, box.w - offersW - 28 - 24));
   const band = 8;
+  // Nothing may overlap (task 1.27): the helper pins need a band above and below the card, and each offer its own
+  // row. In a short box the pins step aside and the stack shows as many offers as fit.
+  const showPins = box.h >= 210;
+  const offerRow = (compact ? 44 : 50) + 8;
+  const offerCount = Math.max(1, Math.min(OFFERS.length, Math.floor((box.h - 28 + 8) / offerRow)));
   return (
     <View style={{ flex: 1, minHeight: 0 }}>
       <View
@@ -159,9 +164,9 @@ export function LandingRippleMap() {
         <View style={{ position: 'absolute', left: -20, right: -20, top: '38%', height: 10, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.1)', transform: [{ rotate: '-12deg' }] }} />
         <View style={{ position: 'absolute', top: -30, bottom: -30, left: '62%', width: 10, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.1)', transform: [{ rotate: '-12deg' }] }} />
 
-        {PINS.map((p) => (
-          <Pin key={p.ini} p={p} reduced={reduced} band={band} small={small} area={area} />
-        ))}
+        {showPins
+          ? PINS.map((p) => <Pin key={p.ini} p={p} reduced={reduced} band={band} small={small} area={area} />)
+          : null}
 
         {/* the task card, with rings spreading from it */}
         <View
@@ -198,7 +203,7 @@ export function LandingRippleMap() {
         </View>
 
         <View style={{ position: 'absolute', right: 14, top: 14, width: offersW, gap: 8, zIndex: 4 }}>
-          {OFFERS.map((o) => (
+          {OFFERS.slice(0, offerCount).map((o) => (
             <Offer key={o.ini} o={o} reduced={reduced} compact={compact} />
           ))}
         </View>

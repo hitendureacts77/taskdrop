@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BackHandler, Text as RNText, View } from 'react-native';
+import { BackHandler, Pressable, Text as RNText, View } from 'react-native';
 import { Screen } from '../components/ui';
 import { PrimaryButton } from '../components/kit';
 import { tx } from '../components/primitives';
@@ -13,6 +13,7 @@ import { updateProfileExtras } from '../data/extras';
 import { runPendingAfterSignIn } from '../lib/guest';
 import { markUsernameSet } from '../components/UsernameGate';
 import { useLayout } from '../lib/layout';
+import { DesktopSetupPanel, useDeskMainButton, useDeskPx } from '../components/DesktopSetupPanel';
 
 /**
  * Plan 1.18 (decision 51): a signed-in account with no username sees only this page until it picks one. It cannot
@@ -22,6 +23,8 @@ import { useLayout } from '../lib/layout';
 export function PickUsernameScreen() {
   const t = useTheme();
   const { desktop } = useLayout();
+  const u = useDeskPx();
+  const deskBtn = useDeskMainButton();
   const { back, reset, screen } = useNav();
   // Read when the timer fires: by then Back may have put the screen underneath in front of this one.
   const screenRef = useRef(screen);
@@ -65,6 +68,36 @@ export function PickUsernameScreen() {
       setBusy(false);
     }
   };
+
+  // Desktop (task 1.27): the plain 440 px column of the signed-out frame, the field, one 48 px Continue and
+  // Sign out as a quiet text button under it.
+  if (desktop) {
+    return (
+      <Screen padded={false}>
+        <DesktopSetupPanel
+          bare
+          actions={
+            <>
+              <PrimaryButton
+                label="Continue"
+                busy={busy}
+                disabled={!check.ok || check.free === false || saved}
+                onPress={() => void save()}
+                style={deskBtn}
+              />
+              <Pressable onPress={() => void signOut()} accessibilityRole="button" accessibilityLabel="Sign out" style={{ height: u(44), alignItems: 'center', justifyContent: 'center' }}>
+                <RNText style={tx('700', u(15), t.colors.muted)}>Sign out</RNText>
+              </Pressable>
+            </>
+          }
+        >
+          <RNText accessibilityRole="header" style={tx('800', u(32), t.colors.ink, { letterSpacing: -u(0.7), lineHeight: u(38) })}>Pick a username</RNText>
+          <RNText style={tx('400', u(15), t.colors.muted, { marginTop: u(8), lineHeight: u(22) })}>This is how people find you on TaskDrop.</RNText>
+          <UsernameField value={username} onChangeText={setUsername} check={check} style={{ marginTop: u(24) }} />
+        </DesktopSetupPanel>
+      </Screen>
+    );
+  }
 
   return (
     <Screen padded={false}>

@@ -54,9 +54,12 @@ export const liveStripShows = (v: Loaded | null) => liveCells(v?.counts ?? null)
 
 /** One number that counts up from 0 once (700 ms); with reduced motion it is simply there. */
 function CountUp({ cell, reduced, size }: { cell: LiveCell; reduced: boolean; size: number }) {
-  const [shownValue, setShownValue] = useState(reduced ? cell.value : 0);
+  // A tab opened in the background runs no animation frames, so the count would sit at 0 until it is looked at
+  // (task 1.27 audit: "0 open tasks · ₹0 top pay today"). There, and with reduced motion, the number is simply there.
+  const still = reduced || (typeof document !== 'undefined' && document.visibilityState === 'hidden');
+  const [shownValue, setShownValue] = useState(still ? cell.value : 0);
   useEffect(() => {
-    if (reduced) {
+    if (still) {
       setShownValue(cell.value);
       return;
     }
@@ -68,7 +71,7 @@ function CountUp({ cell, reduced, size }: { cell: LiveCell; reduced: boolean; si
       anim.stop();
       v.removeListener(id);
     };
-  }, [cell.value, reduced]);
+  }, [cell.value, still]);
   return <RNText style={tx('800', size, onHero.text, { fontVariant: ['tabular-nums'], letterSpacing: -0.3 })}>{liveNumber(shownValue, cell.money)}</RNText>;
 }
 
@@ -96,7 +99,7 @@ function LiveDot({ reduced }: { reduced: boolean }) {
  * The strip itself, on the green hero (phone) or the brand half (desktop). Renders nothing until there is at least
  * one real number. `data` comes from useLiveCounts, so the page can size the hero for it.
  */
-export function LiveStrip({ data, desk = false, style }: { data: Loaded | null; desk?: boolean; style?: StyleProp<ViewStyle> }) {
+export function LiveStrip({ data, desk = false, slim = false, style }: { data: Loaded | null; desk?: boolean; slim?: boolean; style?: StyleProp<ViewStyle> }) {
   const reduced = useReducedMotion();
   const cells = liveCells(data?.counts ?? null);
   // Re-read the "updated" line each minute while it shows.
@@ -110,6 +113,28 @@ export function LiveStrip({ data, desk = false, style }: { data: Loaded | null; 
   const title = liveTitle(data.counts, data.label, data.near);
   const small = desk ? 13 : 12;
   const big = desk ? 22 : 18;
+  // Desktop on a short window (task 1.27): the title and the numbers on one row, so the picture below keeps its room.
+  if (slim) {
+    return (
+      <View
+        testID="live-strip"
+        accessibilityRole="summary"
+        accessibilityLabel={`${title}. ${cells.map((c) => `${liveNumber(c.value, c.money)} ${c.label}`).join(', ')}.`}
+        style={[{ flexDirection: 'row', alignItems: 'center', gap: 14, alignSelf: 'flex-start', backgroundColor: 'rgba(0,0,0,0.26)', borderRadius: 12, paddingVertical: 8, paddingHorizontal: 14 }, style]}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <LiveDot reduced={reduced} />
+          <RNText numberOfLines={1} style={tx('700', small, onHero.text)}>{title}</RNText>
+        </View>
+        {cells.map((c) => (
+          <View key={c.key} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5 }}>
+            <CountUp cell={c} reduced={reduced} size={small + 3} />
+            <RNText numberOfLines={1} style={tx('500', small - 1, 'rgba(255,255,255,0.9)')}>{c.label}</RNText>
+          </View>
+        ))}
+      </View>
+    );
+  }
   return (
     <View
       testID="live-strip"
