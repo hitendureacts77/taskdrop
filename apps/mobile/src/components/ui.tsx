@@ -14,7 +14,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '../providers/ThemeProvider';
-import { fontFamilyFor, type Theme } from '../theme';
+import { desktopRadius, desktopUi, fontFamilyFor, type Theme } from '../theme';
+import { desktopButtonBox, hoverLighten, isDesktopWeb, type ButtonSize } from './primitives';
 import { useLayout } from '../lib/layout';
 import { NativeHeaderCtx } from '../navigation/nativeHeader';
 import { useTopInsetEdges } from './topInsetUsed';
@@ -33,6 +34,17 @@ function usePressScale(to = 0.96) {
   const onPressOut = () =>
     Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 30, bounciness: 6 }).start();
   return { scale, onPressIn, onPressOut };
+}
+
+/** Whether the mouse is over the control, on desktop web only (phones have no hover). */
+function useDesktopHover() {
+  const { desktop } = useLayout();
+  const [over, setOver] = React.useState(false);
+  return {
+    desktop,
+    hovered: desktop && over,
+    hoverProps: desktop ? { onHoverIn: () => setOver(true), onHoverOut: () => setOver(false) } : null,
+  };
 }
 
 /** Which edges Screen pads for the status bar: none under a system header, which already clears it. */
@@ -195,6 +207,18 @@ export function ScreenList<T>({
 }
 
 type TextVariant = keyof Theme['typography'];
+
+/** What each variant is on desktop web (the six sizes of the standard). */
+const DESKTOP_TEXT: Record<TextVariant, { fontSize: number; fontWeight: '400' | '600' | '700' | '800'; letterSpacing?: number }> = {
+  display: desktopUi.type.pageTitle,
+  h1: desktopUi.type.section,
+  h2: desktopUi.type.cardTitle,
+  h3: { fontSize: desktopUi.type.body.fontSize, fontWeight: '700' },
+  body: desktopUi.type.body,
+  label: desktopUi.type.label,
+  caption: desktopUi.type.label,
+  mono: desktopUi.type.label,
+};
 export function Text({
   children,
   variant = 'body',
@@ -209,7 +233,8 @@ export function Text({
   numberOfLines?: number;
 }) {
   const t = useTheme();
-  const base = t.typography[variant];
+  const { desktop } = useLayout();
+  const base = desktop ? DESKTOP_TEXT[variant] : t.typography[variant];
   const defaultColor: keyof Theme['colors'] =
     variant === 'display' || variant.startsWith('h') ? 'ink' : 'text';
   return (
@@ -231,13 +256,15 @@ export function Text({
  * drop shadow in light; border only in dark, where shadows read as smudges.
  */
 export function cardSurface(t: Theme, radius: number = t.radius.lg): ViewStyle {
+  // Desktop web (task 1.27): one card, a 1 px edge and no shadow, corners from the desktop set.
+  const desktop = isDesktopWeb();
   return {
     backgroundColor: t.colors.surface,
     borderColor: t.colors.line,
     borderWidth: 1,
-    borderRadius: radius,
+    borderRadius: desktop ? desktopRadius(radius) : radius,
     shadowColor: t.colors.shadow,
-    shadowOpacity: t.isDark ? 0 : 0.05,
+    shadowOpacity: desktop || t.isDark ? 0 : 0.05,
     shadowRadius: 24,
     shadowOffset: { width: 0, height: 8 },
     elevation: t.isDark ? 0 : 1,
@@ -273,13 +300,16 @@ function PressableCard({
   style?: StyleProp<ViewStyle>;
 }) {
   const { scale, onPressIn, onPressOut } = usePressScale(0.98);
+  const t = useTheme();
+  const { hovered, hoverProps } = useDesktopHover();
   return (
     <AnimatedPressable
       onPress={onPress}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
+      {...hoverProps}
       accessibilityRole="button"
-      style={[baseStyle, { transform: [{ scale }] }, style]}
+      style={[baseStyle, { transform: [{ scale }] }, hovered ? { borderColor: t.colors.accentBorder } : null, style]}
     >
       {children}
     </AnimatedPressable>
@@ -294,10 +324,14 @@ export function Button({
   style,
   disabledReason,
   onDisabledPress,
+  size = 'lg',
 }: {
   label: string;
   onPress?: () => void;
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  /** link = text only; emergency = the coral-red Emergency style. */
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'link' | 'emergency';
+  /** Desktop only: 48 tall ('lg') or 40 ('md'). */
+  size?: ButtonSize;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
   /** Why the button is off. An off primary button then keeps a readable outline, the reason sits right above it,
@@ -315,23 +349,30 @@ export function Button({
         ? t.colors.signalDeep
         : variant === 'secondary'
           ? t.colors.accentSoft
-          : 'transparent';
+          : variant === 'emergency'
+            ? t.colors.nowSoft
+            : 'transparent';
   const fg =
     variant === 'primary'
       ? t.colors.onBtn
       : variant === 'danger'
         ? t.colors.onSignal
-        : variant === 'secondary'
+        : variant === 'secondary' || variant === 'link'
           ? t.colors.accentDeep
-          : t.colors.ink;
+          : variant === 'emergency'
+            ? t.colors.nowDeep
+            : t.colors.ink;
   const off = Boolean(disabled) && variant === 'primary';
   const explained = off && Boolean(disabledReason);
   const { scale, onPressIn, onPressOut } = usePressScale(t.motion.pressScale);
+  const { desktop, hovered, hoverProps } = useDesktopHover();
+  const filled = variant === 'primary' || variant === 'danger' || variant === 'emergency';
   const button = (
     <AnimatedPressable
       onPress={explained ? onDisabledPress : onPress}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
+      {...hoverProps}
       disabled={disabled && !explained}
       accessibilityRole="button"
       accessibilityLabel={explained ? `${label}. ${disabledReason}` : label}
@@ -345,25 +386,29 @@ export function Button({
           paddingHorizontal: 22,
           alignItems: 'center',
           justifyContent: 'center',
-          borderWidth: variant === 'ghost' || explained ? 1.5 : 0,
-          borderColor: explained ? t.colors.accentBorder : t.colors.line,
+          borderWidth: variant === 'ghost' || variant === 'emergency' || explained ? 1.5 : 0,
+          borderColor: explained ? t.colors.accentBorder : variant === 'emergency' ? `${t.colors.nowDeep}66` : t.colors.line,
           opacity: disabled && !off ? 0.5 : 1,
           shadowColor: t.colors.btn,
-          shadowOpacity: variant === 'primary' && !off && !t.isDark ? 0.3 : 0,
+          shadowOpacity: !desktop && variant === 'primary' && !off && !t.isDark ? 0.3 : 0,
           shadowRadius: 14,
           shadowOffset: { width: 0, height: 8 },
           transform: [{ scale }],
         },
+        desktop ? desktopButtonBox(size) : null,
+        desktop && (variant === 'ghost' || variant === 'emergency' || explained) ? { borderWidth: 1 } : null,
+        desktop && variant === 'link' ? { paddingHorizontal: 6 } : null,
+        hovered && !disabled ? (filled ? hoverLighten : variant === 'secondary' ? { filter: 'brightness(0.97)' } as unknown as ViewStyle : { backgroundColor: t.colors.surface2 }) : null,
         style,
       ]}
     >
-      <RNText style={{ color: explained ? t.colors.accentDeep : off ? t.colors.muted : fg, fontSize: 15, fontFamily: fontFamilyFor('700') }}>{label}</RNText>
+      <RNText style={{ color: explained ? t.colors.accentDeep : off ? t.colors.muted : fg, fontSize: desktop ? desktopUi.button[size].fontSize : 15, fontFamily: fontFamilyFor('700'), textAlign: 'center' }}>{label}</RNText>
     </AnimatedPressable>
   );
   if (!explained) return button;
   return (
     <View>
-      <RNText style={{ color: t.colors.signalDeep, fontSize: 12, lineHeight: 17, textAlign: 'center', marginBottom: 8, fontFamily: fontFamilyFor('600') }} accessibilityLiveRegion="polite">
+      <RNText style={{ color: t.colors.signalDeep, fontSize: desktop ? 13 : 12, lineHeight: desktop ? 19 : 17, textAlign: 'center', marginBottom: 8, fontFamily: fontFamilyFor('600') }} accessibilityLiveRegion="polite">
         {disabledReason}
       </RNText>
       {button}
@@ -393,23 +438,28 @@ export function Chip({
   const fg = active ? (tone === 'neutral' ? t.colors.bg : toneInk) : t.colors.text;
   const border = active ? (tone === 'neutral' ? t.colors.ink : toneColor) : t.colors.line;
   const { scale, onPressIn, onPressOut } = usePressScale(0.94);
+  const { hovered, hoverProps } = useDesktopHover();
   return (
     <AnimatedPressable
       onPress={onPress}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
+      {...hoverProps}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: Boolean(active) }}
-      style={{
-        backgroundColor: bg,
-        borderRadius: t.radius.pill,
-        paddingVertical: 8,
-        paddingHorizontal: 13,
-        borderWidth: 1.5,
-        borderColor: border,
-        transform: [{ scale }],
-      }}
+      style={[
+        {
+          backgroundColor: bg,
+          borderRadius: t.radius.pill,
+          paddingVertical: 8,
+          paddingHorizontal: 13,
+          borderWidth: 1.5,
+          borderColor: border,
+          transform: [{ scale }],
+        },
+        hovered && !active ? { backgroundColor: t.colors.surface2, borderColor: t.colors.accentBorder } : null,
+      ]}
     >
       <RNText style={{ color: fg, fontSize: 13, fontFamily: fontFamilyFor(active ? '700' : '600') }}>{label}</RNText>
     </AnimatedPressable>
@@ -435,7 +485,7 @@ export function Avatar({ name, size = 40, online }: { name: string; size?: numbe
         justifyContent: 'center',
       }}
     >
-      <RNText style={{ color: t.colors.accentDeep, fontFamily: fontFamilyFor('800'), fontSize: size * 0.36 }}>
+      <RNText style={{ color: t.colors.accentDeep, fontFamily: fontFamilyFor('800'), fontSize: isDesktopWeb() ? Math.max(desktopUi.minFontSize, size * 0.36) : size * 0.36 }}>
         {initials}
       </RNText>
       {online ? (
