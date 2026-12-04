@@ -2608,7 +2608,7 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 
 **Not seen yet:** the new screens on your phone, signed in (they were checked in a browser with sample data), and the AI button on its new step.
 
-**Merged and built (4 Dec):** PR 841 merged after the online checks passed. A staging app file with these changes is saved as `apk/taskdrop-staging-4dec-video-2efa9edc.apk`.
+**Merged and built (4 Dec):** PR 841 merged after the online checks passed. A staging app file with these changes is saved as `apk/taskdrop-staging-4dec-video-2efa9edc.apk`. The automatic app update that should follow a merge did not run: Expo says the free plan's CI minutes are used up until 1 January 2027, so nothing was sent to testers (it failed on the last three merges).
 
 **Left, waiting on you:** plug in your phone and allow USB debugging so the new app can be installed (it did not show up on USB after the build), then try the points above.
 </details>
