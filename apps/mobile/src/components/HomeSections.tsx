@@ -62,7 +62,7 @@ import { useLayout } from '../lib/layout';
 import { useReducedMotion } from '../lib/motion';
 import type { IconName } from './Icon';
 import { LocationSheet, type PickedPlace } from './LocationSheet';
-import { resolveCurrentPlace } from '../lib/location';
+import { locationPermission, resolveCurrentPlace } from '../lib/location';
 import { pickedPlaceName, roughPlace } from '../lib/place';
 import { FIND_WORK_LIMIT, capped, inReachWithoutArea } from '../lib/findWorkRead';
 import { readNearJobs } from '../lib/nearReads';
@@ -144,6 +144,33 @@ const DONE = ['COMPLETED', 'AUTO_COMPLETED', 'CANCELLED'];
  * desktop the area and a search bar sit in the page header, what needs them is a short table, and the live things
  * (active now, Just posted, Busy on TaskDrop, the helpers map) sit together in the right rail.
  */
+// Asked once per app open, on whichever home shows first (Hire or Earn), guest or signed in: the OS or
+// browser location prompt, then the area is set from the answer. Waits only until the saved area has been
+// read, so it never overwrites one. A blocked permission is not asked again: the "Set your area" card stays.
+let askedLocationThisOpen = false;
+function useAskLocationOnArrival(opts: {
+  signedIn: boolean;
+  hasPlace: boolean;
+  ready: boolean;
+  onFound: (found: PickedPlace) => Promise<unknown> | unknown;
+}) {
+  const { signedIn, hasPlace, ready, onFound } = opts;
+  const onFoundRef = useRef(onFound);
+  onFoundRef.current = onFound;
+  useEffect(() => {
+    if (!signedIn || hasPlace || !ready || askedLocationThisOpen) return;
+    askedLocationThisOpen = true;
+    void (async () => {
+      const perm = await locationPermission();
+      if (!perm.granted && !perm.canAskAgain) return;
+      const found = await resolveCurrentPlace();
+      await onFoundRef.current(found);
+    })().catch(() => {
+      /* declined or unavailable: the "Set your area" card stays */
+    });
+  }, [signedIn, hasPlace, ready]);
+}
+
 function PostTop({ footer }: { footer?: React.ReactNode }) {
   const t = useTheme();
   // The wide composer gets its picture beside it (W2).
@@ -168,6 +195,8 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
   // Starts from the area already known this session (P1-13): the same one Earn Home and Explore show.
   const [place, setPlace] = useState<string | null>(() => peekArea(userId ?? (guest ? 'guest' : null))?.label ?? null);
   const [pickPlace, setPickPlace] = useState(false);
+  // True once the saved area (device for a guest, profile for a member) has been read, found or not.
+  const [areaRead, setAreaRead] = useState(false);
   const [pulse, setPulse] = useState<NearbyPulse | null>(null);
   const [askPaused, setAskPaused] = useState(false);
   const { regulars, last: lastApproved } = useRegularsHome();
@@ -203,7 +232,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
               rememberArea('guest', a);
               setPlace(a.label);
               return loadPulse({ lat: a.lat, lng: a.lng }, alive);
-            }),
+            }).catch(() => {}).finally(() => alive() && setAreaRead(true)),
             trendingCategories(5).then((r) => alive() && setTrending(r.filter((c) => c.open_count > 0))).catch(() => {}),
             listOpenTasks(30, 'request').then((r) => alive() && setPosted(r)).catch(() => {}),
           ]);
@@ -217,7 +246,8 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
             setPlace(p?.loc_label ?? null);
             return loadPulse(p?.loc_lat != null && p?.loc_lng != null ? { lat: p.loc_lat, lng: p.loc_lng } : null, alive);
           })
-          .catch(() => {}),
+          .catch(() => {})
+          .finally(() => alive() && setAreaRead(true)),
         listMyTasks(userId)
           .then(async (rows) => {
             const live = rows.filter((r) => !DONE.includes(r.status));
@@ -259,6 +289,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
       flash(e instanceof Error ? e.message : 'Could not save your area'),
     );
   };
+  useAskLocationOnArrival({ signedIn: !!userId || guest, hasPlace: !!place, ready: areaRead, onFound: choosePlace });
 
   // The card is a doorway: one tap opens the full-screen composer with the
   // keyboard already up, like starting a quick post.
@@ -872,17 +903,6 @@ function EarnTop() {
     };
   }, [listTick, place, radius, skillsKey, guest]);
 
-  const askedLocation = useRef(false);
-  useEffect(() => {
-    if ((!userId && !guest) || place || askedLocation.current || recs === null) return;
-    askedLocation.current = true;
-    void resolveCurrentPlace()
-      .then((found) => choosePlace(found))
-      .catch(() => {
-        /* declined or unavailable: the "Set your area" card stays */
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, guest, place, recs]);
 
   // Work near the worker's chosen area, re-read whenever the area or the
   // radius changes. Nearest first.
@@ -942,6 +962,7 @@ function EarnTop() {
       flash(e instanceof Error ? e.message : 'Could not save your area'),
     );
   };
+  useAskLocationOnArrival({ signedIn: !!userId || guest, hasPlace: !!place, ready: placeKnown, onFound: choosePlace });
 
   // Two per chip to start with; "Show more" opens the rest in place. On a desktop two is one full row of the main
   // column beside the rail (the page-wide column count left a lone card on a second row, 1.19 R).
