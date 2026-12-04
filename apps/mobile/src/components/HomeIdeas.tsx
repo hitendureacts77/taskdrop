@@ -33,14 +33,15 @@ export function IdeasToPost({ onPick, onSeeAll }: { onPick: (x: IdeaItem) => voi
   };
   const tiles = shown.map((x) => <IdeaTile key={x.key} item={x} onPress={() => onPick(x)} />);
   return (
-    <View testID="home-templates" style={{ marginTop: 32 }}>
+    // Desktop (task 1.27): the page's own 32 px gap sits above it, and the heading matches the other sections.
+    <View testID="home-templates" style={{ marginTop: desktop ? 0 : 32 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <RNText accessibilityRole="header" style={tx('800', 18, t.colors.ink, { letterSpacing: -0.35, flex: 1 })}>
+        <RNText accessibilityRole="header" style={tx('800', desktop ? 24 : 18, t.colors.ink, { letterSpacing: desktop ? -0.4 : -0.35, flex: 1 })}>
           Ideas to post
         </RNText>
         <Pressable onPress={onSeeAll} accessibilityRole="button" accessibilityLabel="See all ideas" hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}>
           <HitArea x={8} y={12} />
-          <RNText style={tx('700', 13, t.colors.accentDeep)}>See all ›</RNText>
+          <RNText style={tx('700', desktop ? 14 : 13, t.colors.accentDeep)}>See all ›</RNText>
         </Pressable>
       </View>
       <ChipRow>
@@ -210,16 +211,16 @@ export function WaysToEarn({ onSearch, onAddSkill }: { onSearch: (q: string) => 
     <IdeaCard key="add-skill" testID="home-add-skill" idea={ADD_SKILL} onPress={onAddSkill} hidePrice cta="Add to my skills" dashed />,
   ];
   return (
-    <View testID="home-earn-templates" style={{ marginTop: 32 }}>
+    <View testID="home-earn-templates" style={{ marginTop: desktop ? 0 : 32 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <RNText accessibilityRole="header" style={tx('800', 18, t.colors.ink, { letterSpacing: -0.35, flex: 1 })}>
+        <RNText accessibilityRole="header" style={tx('800', desktop ? 24 : 18, t.colors.ink, { letterSpacing: desktop ? -0.4 : -0.35, flex: 1 })}>
           Ways to earn
         </RNText>
         <IdeaTag plural />
       </View>
-      <View style={{ marginTop: 12 }}>
+      <View style={{ marginTop: desktop ? 16 : 12 }}>
         {desktop || tablet ? (
-          <Rail min={desktop ? 170 : 220} rows={1}>{cards}</Rail>
+          <Rail min={desktop ? 240 : 220} rows={1}>{cards}</Rail>
         ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 4 }}>
             {cards}

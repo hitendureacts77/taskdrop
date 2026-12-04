@@ -71,6 +71,11 @@ export type JobsMapProps = {
   bare?: boolean;
   /** What `me` is: a live position ("You") or a typed / saved area ("Your area", the default). */
   meKind?: 'live' | 'area';
+  /**
+   * Web map inside a scrolling page (the desktop Home hero): the wheel scrolls the page, Ctrl + scroll zooms,
+   * even with `fill`. Default: on for a card, off for a full-screen `fill` map.
+   */
+  cooperative?: boolean;
 };
 
 /**

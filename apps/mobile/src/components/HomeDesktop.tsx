@@ -14,7 +14,7 @@ import { rupees } from './kit';
 import { categoryLabel } from './WorkCard';
 import { Pressy, tx } from './primitives';
 import { cardSurface } from './ui';
-import { NewBadge } from './HomeLive';
+import { LiveDot, NewBadge } from './HomeLive';
 
 /**
  * Home on a desktop browser (D31 web boards WebHire / WebEarn): the pieces that only the wide page has -- the
@@ -23,30 +23,325 @@ import { NewBadge } from './HomeLive';
  * tablets never draw these.
  */
 
-/** The rail's width on the boards. */
-const RAIL = 300;
+// ------------------------------------------------------------ map hero ------
 
-/** The main column needs this much beside the rail; a narrower desktop window puts the rail under it. At 1440 x 900
- * the page zoom (lib/layout desktopScaleFor) leaves the main column about 614 px, and the boards keep the rail beside it. */
-const MAIN_MIN = 560;
+/**
+ * Task 1.27 (design canvas "Desktop Home"): the desktop Home opens on the live map, full column width, with the
+ * side's own panel (Hire: the composer, Earn: Find your next task) over its left part, the map's shortcuts at the
+ * top right and a small summary card at the bottom right. One type and spacing set on desktop: text 12 / 14 / 16 /
+ * 20 / 24 / 36, buttons 48 and 40 tall, cards radius 16, gaps 16 and 32. Phones and tablets never draw any of this.
+ */
+export const HOME_COLUMN_MAX = 1160;
+const HERO_H = 540;
+const HERO_INSET = 24;
+const PANEL_MAX = 440;
+const PANEL_MIN = 340;
+/** The map's own compass and zoom buttons sit in a 40 px column at the bottom right; the card keeps clear of it. */
+const CONTROLS_ROOM = 72;
 
-/** The main column and the right rail, side by side (or the rail below, on a narrow desktop window). */
-export function DesktopColumns({ main, rail }: { main: React.ReactNode; rail: React.ReactNode }) {
-  const { contentWidth } = useLayout();
-  // The column less its own 20 px inset each side, the gap and the rail.
-  if (contentWidth('feed') - 40 - 28 - RAIL < MAIN_MIN) {
-    return (
-      <View>
-        {main}
-        <View style={{ marginTop: 28, gap: 20 }}>{rail}</View>
-      </View>
-    );
-  }
+export function HomeMapHero({
+  testID,
+  map,
+  panel,
+  overlay,
+  card,
+}: {
+  testID: string;
+  /** The map, given how much of its left side the panel covers (so places centre in what is left). */
+  map: (coveredLeft: number) => React.ReactNode;
+  panel: React.ReactNode;
+  overlay?: React.ReactNode;
+  card?: React.ReactNode;
+}) {
+  const t = useTheme();
+  const [w, setW] = useState(0);
+  const panelW = w > 0 ? Math.min(PANEL_MAX, Math.max(PANEL_MIN, Math.round(w * 0.4))) : PANEL_MAX;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 28 }}>
-      <View style={{ flex: 1, minWidth: 0 }}>{main}</View>
-      <View style={{ width: RAIL, gap: 20 }}>{rail}</View>
+    <View
+      testID={testID}
+      onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}
+      style={{ height: HERO_H, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.line, backgroundColor: t.colors.surface2 }}
+    >
+      <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>{map(panelW + HERO_INSET)}</View>
+      <View
+        style={{
+          position: 'absolute',
+          left: HERO_INSET,
+          top: HERO_INSET,
+          bottom: HERO_INSET,
+          width: panelW,
+          padding: 28,
+          borderRadius: 20,
+          borderWidth: 1,
+          borderColor: t.colors.line,
+          backgroundColor: t.colors.surface,
+          shadowColor: '#000',
+          shadowOpacity: t.isDark ? 0.4 : 0.14,
+          shadowRadius: 24,
+          shadowOffset: { width: 0, height: 8 },
+        }}
+      >
+        {panel}
+      </View>
+      {overlay ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', right: HERO_INSET, top: HERO_INSET }}>
+          {overlay}
+        </View>
+      ) : null}
+      {card ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', right: CONTROLS_ROOM, bottom: HERO_INSET, width: 300 }}>
+          {card}
+        </View>
+      ) : null}
     </View>
+  );
+}
+
+/** The panel's big question or title, with the "How TaskDrop works" ? beside it. */
+export function PanelTitle({ title, onHow }: { title: string; onHow: () => void }) {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+      <RNText accessibilityRole="header" style={tx('800', 36, t.colors.ink, { flex: 1, lineHeight: 40, letterSpacing: -0.8 })}>
+        {title}
+      </RNText>
+      <Pressable
+        onPress={onHow}
+        accessibilityRole="button"
+        accessibilityLabel="How TaskDrop works"
+        style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => ({
+          width: 40,
+          height: 40,
+          borderRadius: 10,
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderWidth: 1,
+          borderColor: t.colors.line,
+          backgroundColor: hovered ? t.colors.surface2 : t.colors.surface,
+          opacity: pressed ? 0.75 : 1,
+        })}
+      >
+        <Icon name="help" size={20} color={t.colors.accentDeep} />
+      </Pressable>
+    </View>
+  );
+}
+
+/** A 48 or 40 px button on the desktop standard: primary (the side's colour) or secondary (outlined). */
+export function DeskButton({
+  label,
+  onPress,
+  kind = 'primary',
+  size = 48,
+  icon,
+  testID,
+  a11y,
+  flex,
+}: {
+  label: string;
+  onPress: () => void;
+  kind?: 'primary' | 'secondary' | 'emergency';
+  size?: 48 | 40;
+  icon?: IconName;
+  testID?: string;
+  a11y?: string;
+  flex?: boolean;
+}) {
+  const t = useTheme();
+  const fill = kind === 'primary' ? t.colors.btn : kind === 'emergency' ? t.colors.nowFill : t.colors.surface;
+  const ink = kind === 'primary' ? t.colors.onBtn : kind === 'emergency' ? t.colors.onNow : t.colors.ink;
+  return (
+    <Pressable
+      onPress={onPress}
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={a11y ?? label}
+      style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => ({
+        ...(flex ? { flex: 1 } : null),
+        height: size,
+        paddingHorizontal: size === 48 ? 20 : 16,
+        borderRadius: size === 48 ? 12 : 10,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        backgroundColor: kind === 'secondary' && hovered ? t.colors.surface2 : fill,
+        borderWidth: kind === 'secondary' ? 1 : 0,
+        borderColor: t.colors.line,
+        opacity: pressed ? 0.85 : hovered && kind !== 'secondary' ? 0.92 : 1,
+      })}
+    >
+      {icon ? <Icon name={icon} size={size === 48 ? 18 : 16} color={ink} strokeWidth={2.2} /> : null}
+      <RNText style={tx('800', size === 48 ? 16 : 14, ink)} numberOfLines={1}>
+        {label}
+      </RNText>
+    </Pressable>
+  );
+}
+
+/** The one trust line at the foot of the panel, in the side's soft colour; the same words open the safety sheet. */
+export function PanelTrust({ worker, onPress }: { worker: boolean; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      testID="home-trust-line"
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={worker ? 'Your pay is protected. Why working here is safer' : 'Your money is held until you approve. Why hiring here is safer'}
+      style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        minHeight: 48,
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: t.colors.accentBorder,
+        backgroundColor: hovered ? t.colors.surface2 : t.colors.accentSoft,
+        opacity: pressed ? 0.85 : 1,
+      })}
+    >
+      <Icon name="shield" size={18} color={t.colors.accentDeep} />
+      <RNText style={tx('600', 14, t.colors.ink, { flex: 1, lineHeight: 20 })} numberOfLines={2}>
+        {worker ? 'Your pay is protected: held before you start' : 'Your money is held until you approve'}
+      </RNText>
+      <RNText style={tx('700', 14, t.colors.accentDeep)}>{worker ? 'How ›' : 'Why it’s safer ›'}</RNText>
+    </Pressable>
+  );
+}
+
+/**
+ * The card at the map's bottom right: what is near (a live line, a count, one muted line), an optional control
+ * (Earn's distance) and one button (Open the full map, or Set your area when none is set).
+ */
+export function MapHeroCard({
+  live,
+  title,
+  sub,
+  extra,
+  action,
+  onAction,
+  onTitle,
+  titleLabel,
+}: {
+  /** "3 active now": a green live line over the title. */
+  live?: string | null;
+  title: string;
+  sub?: string | null;
+  extra?: React.ReactNode;
+  action: string;
+  onAction: () => void;
+  onTitle?: () => void;
+  titleLabel?: string;
+}) {
+  const t = useTheme();
+  const head = (
+    <RNText style={tx('800', 20, t.colors.ink, { lineHeight: 26, letterSpacing: -0.3 })} numberOfLines={2}>
+      {title}
+    </RNText>
+  );
+  return (
+    <View
+      testID="home-map-card"
+      style={{
+        padding: 20,
+        gap: 8,
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: t.colors.line,
+        backgroundColor: t.colors.surface,
+        shadowColor: '#000',
+        shadowOpacity: t.isDark ? 0.4 : 0.14,
+        shadowRadius: 20,
+        shadowOffset: { width: 0, height: 6 },
+      }}
+    >
+      {live ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <LiveDot />
+          <RNText style={tx('700', 14, t.colors.accentDeep)} numberOfLines={1}>
+            {live}
+          </RNText>
+        </View>
+      ) : null}
+      {onTitle ? (
+        <Pressable onPress={onTitle} accessibilityRole="button" accessibilityLabel={titleLabel ?? title}>
+          {head}
+        </Pressable>
+      ) : (
+        head
+      )}
+      {sub ? (
+        <RNText style={tx('500', 14, t.colors.muted, { lineHeight: 20 })} numberOfLines={2}>
+          {sub}
+        </RNText>
+      ) : null}
+      {extra}
+      <View style={{ marginTop: 8 }}>
+        <DeskButton label={action} onPress={onAction} kind="secondary" size={40} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * One of the three live tiles under the map (Hire: Just posted, Done today, Busy on TaskDrop), equal heights in
+ * one row. A tap opens the live sheet, which holds each list in full.
+ */
+export function StatTile({
+  label,
+  dot,
+  value,
+  line,
+  big = false,
+  onPress,
+  a11y,
+}: {
+  label: string;
+  dot?: boolean;
+  /** The value is the tile's news (Done today's number): drawn large. */
+  big?: boolean;
+  /** A big number (Done today) or a price on the right. */
+  value?: string | null;
+  line?: string | null;
+  onPress: () => void;
+  a11y: string;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [
+        cardSurface(t, 16),
+        {
+          flex: 1,
+          minWidth: 0,
+          minHeight: 96,
+          paddingHorizontal: 20,
+          paddingVertical: 16,
+          gap: 8,
+          justifyContent: 'center',
+          backgroundColor: hovered ? t.colors.surface2 : t.colors.surface,
+          opacity: pressed ? 0.85 : 1,
+        },
+      ]}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {dot ? <LiveDot /> : null}
+        <RNText style={tx('700', 14, dot ? t.colors.accentDeep : t.colors.muted, { flex: 1 })} numberOfLines={1}>
+          {label}
+        </RNText>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12 }}>
+        <RNText style={tx(big ? '500' : '700', big ? 14 : 16, big ? t.colors.muted : t.colors.ink, { flex: 1, lineHeight: 22 })} numberOfLines={1}>
+          {line ?? ''}
+        </RNText>
+        {value ? <RNText style={tx('800', big ? 24 : 16, t.colors.ink, { fontVariant: ['tabular-nums'] })}>{value}</RNText> : null}
+      </View>
+    </Pressable>
   );
 }
 
@@ -281,7 +576,7 @@ export function PublishedTable({
     <RNText style={tx('700', 11, t.colors.muted, { flex, letterSpacing: 0.9 })}>{label}</RNText>
   );
   return (
-    <View testID="home-needs-table" style={[cardSurface(t, 16), { marginTop: 24, overflow: 'hidden' }]}>
+    <View testID="home-needs-table" style={[cardSurface(t, 16), { overflow: 'hidden' }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 16 }}>
         <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.colors.accent }} />
         <RNText accessibilityRole="header" style={tx('800', 17, t.colors.ink, { flex: 1, letterSpacing: -0.3 })}>

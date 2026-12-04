@@ -1081,10 +1081,14 @@ export function HomeScreen() {
           // What workers offer, as gig cards in a row that pages sideways (a grid of four on a desktop, at the
           // bottom of the main column beside the rail, WebHire). "Help improve TaskDrop" follows it and holds the room
           // at the end of the page (owner, 28 Nov).
-          <View style={desktop ? { paddingTop: 32 } : { paddingHorizontal: 20, paddingTop: 30 }}>
+          // Desktop (task 1.27): the section sits in the page's 32 px rhythm, four cards a row, the same heading size as
+          // the sections above it.
+          <View style={desktop ? undefined : { paddingHorizontal: 20, paddingTop: 30 }}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-              <RNText style={tx('800', 18, t.colors.ink, { letterSpacing: -0.35, flex: 1 })}>Workers offering services near you</RNText>
-              <RNText style={tx('600', 12, t.colors.accentDeep)}>{loading ? '' : `${feed.length} offered`}</RNText>
+              <RNText accessibilityRole="header" style={tx('800', desktop ? 24 : 18, t.colors.ink, { letterSpacing: desktop ? -0.4 : -0.35, flex: 1 })}>
+                Workers offering services near you
+              </RNText>
+              <RNText style={tx('600', desktop ? 14 : 12, t.colors.accentDeep)}>{loading ? '' : `${feed.length} offered`}</RNText>
             </View>
             {loading ? (
               <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
@@ -1097,8 +1101,8 @@ export function HomeScreen() {
             ) : feed.length === 0 ? (
               <RNText style={tx('400', 13, t.colors.muted, { marginTop: 12 })}>No services listed nearby yet.</RNText>
             ) : (
-              <View style={{ marginTop: 12 }}>
-                <Rail step={250} min={desktop ? 180 : 260} rows={1}>
+              <View style={{ marginTop: desktop ? 16 : 12 }}>
+                <Rail step={250} min={desktop ? 240 : 260} rows={1}>
                   {(liveTasks ?? [])
                     .filter((task) => feed.some((row) => row.id === task.id))
                     .map((task) => (

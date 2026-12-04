@@ -66,6 +66,7 @@ function GlJobsMap({
   bare = false,
   meKind = 'area',
   onReady,
+  cooperative,
 }: JobsMapProps & { lib: MapLib | null }) {
   const t = useTheme();
   const reduce = useReducedMotion();
@@ -110,7 +111,7 @@ function GlJobsMap({
       center: [start.lng, start.lat],
       zoom: startZoom - GL_TO_TILE,
       // Inside a page the wheel scrolls the page; Ctrl + scroll or a pinch zooms the map.
-      cooperativeGestures: !fill,
+      cooperativeGestures: cooperative ?? !fill,
       interactive: !bare,
       // Two fingers lean the map back close in (3D buildings); rotation stays off.
       touchPitch: true,
