@@ -10,6 +10,8 @@ import { sceneShapes, tiltAfterZoom, type Shapes } from '../lib/mapLayers';
 import { project, unproject } from './MapPicker.tiles';
 import { tx } from './primitives';
 import { Icon } from './Icon';
+import { LocateButton } from './LocateButton';
+import { useLocateMe } from '../lib/useLocateMe';
 import { JobsMap as TileJobsMap, YouMarker, type JobsMapProps } from './JobsMap.tiles';
 import { CALLOUT_LIFT, MapPinLayer, controlsRect, type LayoutFrame, type Scene } from './MapPinLayer';
 import { sideHue } from './MapMarkers';
@@ -199,6 +201,7 @@ function GlJobsMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, fillKey]);
 
+  const locating = useLocateMe();
   const ease = (opts: Gl.EaseToOptions) => {
     if (!map) return;
     programmatic.current += 1;
@@ -246,7 +249,12 @@ function GlJobsMap({
   };
   const zoom = map ? map.getZoom() + GL_TO_TILE : startZoom;
   const blue = sideHue(t, people);
-  const you = me && map ? toScreen(me.lat, me.lng) : null;
+  // The real GPS position once "My location" found it, else the saved area.
+  const youAtPlace = locating.gps ?? me;
+  const youKind = locating.gps ? 'live' : meKind;
+  const you = youAtPlace && map ? toScreen(youAtPlace.lat, youAtPlace.lng) : null;
+  const centreNow = map ? toScreen(map.getCenter().lat, map.getCenter().lng) : null;
+  const onYou = !!locating.gps && !!you && !!centreNow && Math.abs(you.x - centreNow.x) < 8 && Math.abs(you.y - centreNow.y) < 8;
   const ringCentre = ringAt ?? me;
 
   // The layout frame: flat pixels at the zoom and middle of the last stop, and back to places.
@@ -261,10 +269,10 @@ function GlJobsMap({
       zoom: snap.zoom,
       toScreen: toScreen2,
       toPlace: (x, y) => unproject(c.x + x - snap.at.x, c.y + y - snap.at.y, snap.zoom),
-      you: me ? toScreen2(me.lat, me.lng) : null,
+      you: youAtPlace ? toScreen2(youAtPlace.lat, youAtPlace.lng) : null,
       mpp: (156543.03392 * Math.cos((snap.centre.lat * Math.PI) / 180)) / 2 ** snap.zoom,
     };
-  }, [snap, me?.lat, me?.lng]);
+  }, [snap, youAtPlace?.lat, youAtPlace?.lng]);
 
   // Ring, spread areas, heat glow and the "Approximate area" circle: map layers, fed when the layout changes.
   const ringKey = ringCentre ? `${ringCentre.lat},${ringCentre.lng},${ringKm}` : '';
@@ -322,8 +330,8 @@ function GlJobsMap({
     ease({ zoom: next, duration: 300 });
   };
   // Where the map's buttons sit, so pins step out from under them (P1-14): the full map's column at the
-  // bottom right (compass, then + and − on a mouse), or the small map's expand button at the top right.
-  const buttonsTall = (me ? 36 : 0) + (me && !COARSE ? 10 : 0) + (COARSE ? 0 : 73);
+  // bottom right (My location, then + and − on a mouse), or the small map's expand button at the top right.
+  const buttonsTall = 48 + (COARSE ? 0 : 10 + 73);
   const buttons: Rect | null = bare
     ? null
     : fill
@@ -352,12 +360,12 @@ function GlJobsMap({
           you={you}
           onGroup={intoGroup}
           controls={buttons}
-          youLive={meKind === 'live'}
+          youLive={youKind === 'live'}
           layoutAt={frame ?? undefined}
           onScene={setScene}
         />
         {/* After the pins, so it is on top, and outside the dim layer. */}
-        {you ? <YouMarker x={you.x} y={you.y} kind={meKind} color={blue} /> : null}
+        {you ? <YouMarker x={you.x} y={you.y} kind={youKind} color={blue} /> : null}
       </View>
     ) : null;
 
@@ -382,18 +390,27 @@ function GlJobsMap({
       {map && overlay ? createPortal(overlay, map.getCanvasContainer()) : null}
 
       {fill && !bare ? (
+        <>
+        <LocateButton
+          on={onYou}
+          busy={locating.busy}
+          note={locating.note}
+          blue={blue}
+          right={16}
+          bottom={16 + fill.bottom + 18 + (COARSE ? 0 : 73 + 10)}
+          onPress={async () => {
+            const at = await locating.locate((p) => {
+              moved.current = true;
+              ease({ center: [p.lng, p.lat], zoom: 14 - GL_TO_TILE });
+            });
+            if (!at && me) {
+              moved.current = false;
+              ease({ center: [me.lng, me.lat], zoom: 12 - GL_TO_TILE });
+              onMoveEndRef.current?.(me);
+            }
+          }}
+        />
         <View style={{ position: 'absolute', right: 16, bottom: 16 + fill.bottom + 18, gap: 10, alignItems: 'flex-end' }}>
-          {me
-            ? control(
-                'Back to my area',
-                () => {
-                  moved.current = false;
-                  ease({ center: [me.lng, me.lat], zoom: 12 - GL_TO_TILE });
-                  onMoveEndRef.current?.(me);
-                },
-                <Icon name="compass" size={18} color={blue} />,
-              )
-            : null}
           {/* Phones pinch; the two small buttons are for a mouse with no wheel and for keyboards (decision 36c). */}
           {COARSE ? null : (
             <View style={[{ borderRadius: 12, overflow: 'hidden' }, glass]}>
@@ -403,6 +420,7 @@ function GlJobsMap({
             </View>
           )}
         </View>
+        </>
       ) : bare ? null : onExpand ? (
         <View style={{ position: 'absolute', right: 8, top: 8 }}>{control('Open the full map', onExpand, <Icon name="expand" size={16} color={t.colors.ink} />)}</View>
       ) : null}

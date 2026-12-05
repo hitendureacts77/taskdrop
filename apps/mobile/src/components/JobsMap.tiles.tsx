@@ -4,6 +4,8 @@ import { useReducedMotion } from '../lib/motion';
 import { useTheme } from '../providers/ThemeProvider';
 import { tx } from './primitives';
 import { Icon } from './Icon';
+import { LocateButton } from './LocateButton';
+import { useLocateMe } from '../lib/useLocateMe';
 import { TILE, TILE_HEADERS, project, tileUrl, unproject } from './MapPicker.tiles';
 import { mapWords as mapWordsOf } from './MapPinLayer';
 import { metresPerPixel } from '../lib/mapCluster';
@@ -292,7 +294,18 @@ export function JobsMap({
     setZoom(z);
   };
 
-  const you = me ? toScreen(me.lat, me.lng) : null;
+  // The real GPS position once "My location" found it, else the saved area.
+  const locating = useLocateMe();
+  const youAtPlace = locating.gps ?? me;
+  const youKind = locating.gps ? 'live' : meKind;
+  const you = youAtPlace ? toScreen(youAtPlace.lat, youAtPlace.lng) : null;
+  const onYou = (() => {
+    if (!locating.gps) return false;
+    const a = project(centre.lat, centre.lng, zoom);
+    const g = clear(locating.gps, zoom);
+    const b = project(g.lat, g.lng, zoom);
+    return Math.abs(a.x - b.x) < 8 && Math.abs(a.y - b.y) < 8;
+  })();
   const ringCentre = ringAt ?? me;
   const ring = ringCentre ? toScreen(ringCentre.lat, ringCentre.lng) : null;
   const ringPx = ringCentre ? (ringKm * 1000) / metresPerPixel(ringCentre.lat, zoom) : 0;
@@ -353,13 +366,13 @@ export function JobsMap({
             top: (fill ? 16 : 8) + padTop,
             button: fill ? 44 : 36,
             gap: 6,
-            count: bare ? 0 : (onExpand ? 1 : 0) + 2 + (me ? 1 : 0),
+            count: bare ? 0 : (onExpand ? 1 : 0) + 2,
           })}
-          youLive={meKind === 'live'}
+          youLive={youKind === 'live'}
         />
 
         {/* After the pins, so it is on top, and outside the dim layer. */}
-        {you ? <YouMarker x={you.x} y={you.y} kind={meKind} color={blue} /> : null}
+        {you ? <YouMarker x={you.x} y={you.y} kind={youKind} color={blue} /> : null}
       </View>
 
       {bare ? null : (
@@ -367,8 +380,32 @@ export function JobsMap({
         {onExpand ? control('Open the full map', onExpand, <Icon name="expand" size={16} color={t.colors.ink} />) : null}
         {control('Zoom in', () => zoomTo(zoom + 1), <RNText style={tx('700', 18, t.colors.ink)}>+</RNText>)}
         {control('Zoom out', () => zoomTo(zoom - 1), <RNText style={tx('700', 18, t.colors.ink)}>−</RNText>)}
-        {me ? control('Back to my area', () => (moved.current = false, setCentre(clear(me, 12)), setZoom(12), onMoveEnd?.(me)), <Icon name="compass" size={18} color={blue} />) : null}
       </View>
+      )}
+
+      {bare ? null : (
+        <LocateButton
+          on={onYou}
+          busy={locating.busy}
+          note={locating.note}
+          blue={blue}
+          size={fill ? 48 : 40}
+          right={fill ? 16 : 8}
+          bottom={(fill ? 40 : 38) + padBottom}
+          onPress={async () => {
+            const goTo = (at: { lat: number; lng: number }, z: number) => {
+              moved.current = true;
+              setCentre(clear(at, z));
+              setZoom(z);
+            };
+            const at = await locating.locate((p) => goTo(p, 14));
+            if (!at && me) {
+              moved.current = false;
+              goTo(me, 12);
+              onMoveEnd?.(me);
+            }
+          }}
+        />
       )}
 
       {fill || bare ? null : (

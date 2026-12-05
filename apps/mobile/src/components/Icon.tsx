@@ -51,6 +51,8 @@ export type IconName =
   | 'send'
   | 'tag'
   | 'compass'
+  | 'locate'
+  | 'locateOn'
   | 'map'
   | 'briefcase'
   | 'list'
@@ -131,6 +133,8 @@ const STROKE: Partial<Record<IconName, string>> = {
   logout: 'M14 4.5h4.5v15H14M10 8l-4 4 4 4M6 12h9.5',
   send: 'M20.5 3.5 3.5 10.5l7 2.5 2.5 7 7.5-16.5ZM10.5 13l4-4',
   tag: 'M3.5 12.5V4h8.5l8.5 8.5-8.5 8.5-8.5-8.5ZM7.5 8h.01',
+  locate: 'M6 12a6 6 0 1 0 12 0 6 6 0 1 0-12 0M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M10.6 12a1.4 1.4 0 1 0 2.8 0 1.4 1.4 0 1 0-2.8 0',
+  locateOn: '',
   compass: 'M3.5 12a8.5 8.5 0 1 0 17 0 8.5 8.5 0 1 0-17 0M15.5 8.5l-2 5-5 2 2-5 5-2Z',
   map: 'M3.5 6.5 9 4.5l6 2 5.5-2v13l-5.5 2-6-2-5.5 2v-13ZM9 4.5v13M15 6.5v13',
   briefcase: 'M3.5 8h17v11h-17zM9 8V5.5h6V8M3.5 13h17',
@@ -192,6 +196,15 @@ export function Icon({
       <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
         <Circle cx={11} cy={11} r={7} stroke={color} strokeWidth={strokeWidth} />
         <Path d="m16.5 16.5 4 4" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" />
+      </Svg>
+    );
+  }
+  if (name === 'locateOn') {
+    // Centred on you: the same target with a solid centre, as in Google Maps.
+    return (
+      <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+        <Path d={STROKE.locate} stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" />
+        <Circle cx={12} cy={12} r={3.6} fill={color} />
       </Svg>
     );
   }
