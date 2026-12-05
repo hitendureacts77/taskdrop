@@ -344,10 +344,10 @@ export function ProfileScreen() {
                   }}
                   accessibilityRole="button"
                   accessibilityLabel="Share my profile"
-                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#FFFFFF', borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, opacity: pressed ? 0.85 : 1 })}
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: onHero.text, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, opacity: pressed ? 0.85 : 1 })}
                 >
-                  <Icon name="share" size={15} color={t.colors.accentDeep} />
-                  <RNText style={tx('700', 14, t.colors.accentDeep)}>Share my profile</RNText>
+                  <Icon name="share" size={15} color={onHero.letter} />
+                  <RNText style={tx('700', 14, onHero.letter)}>Share my profile</RNText>
                 </Pressable>
               ) : null}
             </View>
@@ -679,24 +679,8 @@ export function ProfileScreen() {
   return (
     <Screen padded={false}>
       <AppHeader />
-      {desk ? null : (
-        <TabTitle
-          title="Profile"
-          live={guest ? 'Looking around' : [profile?.username ? `@${profile.username}` : null, profile?.loc_label?.split(',')[0] ?? null, hasRating ? `★ ${Number(ratingAvg ?? 0).toFixed(1)}` : null].filter(Boolean).join(' · ') || null}
-          action={
-            guest ? undefined : (
-              <Pressable
-                onPress={() => go('publicProfile', { userId, role: worker ? 'worker' : 'poster' })}
-                accessibilityRole="button"
-                accessibilityLabel="See as others"
-                style={({ pressed }) => ({ borderWidth: 1.5, borderColor: t.colors.accentBorder, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 14, opacity: pressed ? 0.7 : 1 })}
-              >
-                <RNText style={tx('800', 13.5, t.colors.accentDeep)}>See as others</RNText>
-              </Pressable>
-            )
-          }
-        />
-      )}
+      {/* The card below has the rating, the city and "See as others": the title adds only your username. */}
+      {desk ? null : <TabTitle title="Profile" live={!guest && profile?.username ? `@${profile.username}` : null} />}
       <TwoPane
         inset={CONTENT_INSET}
         width={Math.round(Math.min(480, Math.max(380, contentWidth('feed') * 0.34)))}
