@@ -26,6 +26,7 @@ import { useMoneyMode } from '../lib/useMoneyMode';
 import { useFees } from '../lib/useFees';
 import { onWayLine, posterHeldLine, walletNow, workerHeldLine } from '../lib/walletNow';
 import { ledgerIncoming, ledgerLabel, ledgerSide, payeeCard, withdrawalLine, type WithdrawalTone } from '../lib/moneyText';
+import { ShowMore, useShowMore } from '../components/ShowMore';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
 import { WeekEarningsChart } from '../components/WeekEarningsChart';
 
@@ -78,6 +79,8 @@ export function MoneyScreen() {
   const [oldOpen, setOldOpen] = useState(false);
   const [txTab, setTxTab] = useState(0);
   const [txAll, setTxAll] = useState(false);
+  // Phone "Held now": three tasks, then Show more (5 at a time) / Show less (task 1.31).
+  const heldList = useShowMore(3, 5);
   // Hire (owner, 1 Dec, row H): the Wallet shows what is held now; past payments stay one tap away, folded.
   const [pastOpen, setPastOpen] = useState(false);
   // Withdrawals from the old wallet (B9): Plan B has no withdraw, but one asked for before the switch is still
@@ -435,7 +438,7 @@ export function MoneyScreen() {
       <View nativeID="walletHeldNow">
         <SectionTitle title="Held now" icon="shield" style={{ marginTop: 32 }} />
         {heldEmpty}
-        {heldTasks.map((h, i) => (
+        {heldTasks.slice(0, heldList.count).map((h, i) => (
           <SlideIn key={h.task_id} delay={Math.min(i, 8) * 50}>
             <Pressy
               onPress={() => go('taskManage', { taskId: h.task_id })}
@@ -462,6 +465,15 @@ export function MoneyScreen() {
             </Pressy>
           </SlideIn>
         ))}
+        {heldTasks.length > 3 ? (
+          <ShowMore
+            shown={Math.min(heldList.count, heldTasks.length)}
+            total={heldTasks.length}
+            step={5}
+            onMore={heldList.more}
+            onLess={heldList.count > 3 ? heldList.less : undefined}
+          />
+        ) : null}
         {heldMoreLine}
       </View>
     );

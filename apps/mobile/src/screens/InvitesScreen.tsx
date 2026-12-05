@@ -4,6 +4,7 @@ import { Screen, formatINR, cardSurface } from '../components/ui';
 import { BackButton, ConfirmDialog, LoadFailed, Shimmer, systemHeader } from '../components/kit';
 import { Icon } from '../components/Icon';
 import { Pressy, tx } from '../components/primitives';
+import { ShowMore, useShowMore } from '../components/ShowMore';
 import { PaymentSheet } from '../components/PaymentSheet';
 import { KeyboardSafe } from '../components/KeyboardSafe';
 import { useTheme } from '../providers/ThemeProvider';
@@ -26,6 +27,7 @@ const PAID_STATES = ['authorized', 'capture_asked', 'captured'];
  * accept gets the task. Every money rule is the server's; this screen shows the round and its next step.
  */
 export function InvitesScreen() {
+  const inviteList = useShowMore(5, 5);
   const t = useTheme();
   const { params, go, back } = useNav();
   const focusTick = useFocusTick();
@@ -262,7 +264,7 @@ export function InvitesScreen() {
 
   const list = r.invites.length ? (
     <View style={card}>
-      {r.invites.map((i, idx) => (
+      {r.invites.slice(0, inviteList.count).map((i, idx) => (
         <View
           key={i.worker_id}
           style={{
@@ -296,6 +298,17 @@ export function InvitesScreen() {
           ) : null}
         </View>
       ))}
+      {r.invites.length > 5 ? (
+        <View style={{ paddingHorizontal: 12, paddingBottom: 12 }}>
+          <ShowMore
+            shown={Math.min(inviteList.count, r.invites.length)}
+            total={r.invites.length}
+            step={5}
+            onMore={inviteList.more}
+            onLess={inviteList.count > 5 ? inviteList.less : undefined}
+          />
+        </View>
+      ) : null}
     </View>
   ) : null;
 

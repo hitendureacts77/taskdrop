@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { View, Text as RNText, FlatList, Pressable, RefreshControl, ScrollView } from 'react-native';
 import { Screen } from '../components/ui';
 import { Icon, type IconName } from '../components/Icon';
+import { ShowMore, useShowMore } from '../components/ShowMore';
 import { EmptyState, LoadFailed, Shimmer, TopBar, UnderlineTabs, timeAgo } from '../components/kit';
 import { tx } from '../components/primitives';
 import { RowEnter } from '../components/RowEnter';
@@ -71,6 +72,12 @@ export function NotificationsScreen() {
   const [tab, setTab] = useState(0);
   // Review fix B12: a kind chip under the tabs, and alike alerts folded into one row that opens.
   const [chip, setChip] = useState<KindChip>('all');
+  // Phone feed: eight rows, then Show more (10 at a time) / Show less (task 1.31).
+  const feed = useShowMore(8, 10);
+  useEffect(() => {
+    feed.reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, chip]);
   const [openRows, setOpenRows] = useState<ReadonlySet<string>>(new Set());
   const [all, setAll] = useState<Notification[] | null>(null);
   const [sides, setSides] = useState<Map<string, NotificationSide>>(new Map());
@@ -440,7 +447,18 @@ export function NotificationsScreen() {
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
         refreshControl={refreshControl}
-        data={stateBlock ? [] : folded}
+        data={stateBlock ? [] : folded.slice(0, feed.count)}
+        ListFooterComponent={
+          !stateBlock && folded.length > 8 ? (
+            <ShowMore
+              shown={Math.min(feed.count, folded.length)}
+              total={folded.length}
+              step={10}
+              onMore={feed.more}
+              onLess={feed.count > 8 ? feed.less : undefined}
+            />
+          ) : undefined
+        }
         keyExtractor={(r) => r.key}
         extraData={[opening, openRows]}
         initialNumToRender={10}
