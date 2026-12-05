@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find work map on a short screen: two fixes</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#F3F4F1; --surface:#fff; --line:#E2E5DF; --ink:#121417; --muted:#5F6368; --blue:#2F5BEA; --soft:#EAF0FE; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: #E9EBE6; color: var(--ink); padding: 24px; }
+  main { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 24px; letter-spacing: -.4px; margin-bottom: 6px; }
+  h2 { font-size: 17px; margin: 30px 0 4px; }
+  p, li { font-size: 14px; line-height: 1.55; color: var(--muted); }
+  ul { padding-left: 18px; margin-top: 6px; }
+  .tag { font-size: 11px; font-weight: 800; background: var(--blue); color: #fff; border-radius: 99px; padding: 3px 9px; vertical-align: 2px; margin-left: 6px; }
+  .cap { font-size: 12px; font-weight: 700; color: var(--muted); margin: 14px 0 6px; }
+  .scroll { overflow-x: auto; }
+  img.now { display: block; border: 1px solid #C9CDC5; border-radius: 12px; }
+
+  .screen { height: 360px; position: relative; overflow: hidden; background: var(--bg); border: 1px solid #C9CDC5; border-radius: 12px; display: flex; flex-direction: column; }
+  .staging { height: 24px; flex: none; background: #A8461F; color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; }
+  .top { height: 52px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: var(--bg); }
+  .logo { font-weight: 800; font-size: 18px; letter-spacing: -.5px; margin-right: 4px; }
+  .logo i { color: #0E8F72; font-style: normal; }
+  .seg { display: flex; background: #E8EAE5; border-radius: 99px; padding: 3px; gap: 2px; }
+  .seg span { font-size: 12px; font-weight: 700; color: var(--muted); border-radius: 99px; padding: 6px 11px; }
+  .seg span.on { background: var(--blue); color: #fff; }
+  .seg.view span.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .grow { flex: 1; }
+  .round { width: 36px; height: 36px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); display: grid; place-items: center; flex: none; }
+  .me { width: 36px; height: 36px; border-radius: 50%; background: var(--blue); color: #fff; font-weight: 800; font-size: 14px; display: grid; place-items: center; flex: none; }
+  svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  .map { flex: 1; position: relative; background: url(map-bg.png) center 42% / 800px 450px; }
+  .pill { position: absolute; display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,.96); border: 1px solid var(--line); border-radius: 99px; height: 34px; padding: 0 12px; font-size: 12px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.10); white-space: nowrap; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #12804A; }
+  .tools { position: absolute; display: flex; gap: 6px; }
+  .tools .round { box-shadow: 0 2px 8px rgba(0,0,0,.10); font-size: 18px; font-weight: 700; }
+
+  .nav { height: 72px; flex: none; background: var(--surface); border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(5, 1fr); }
+  .nav div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 600; color: var(--muted); }
+  .nav div b { width: 52px; height: 28px; border-radius: 99px; display: grid; place-items: center; }
+  .nav div.on { color: var(--blue); font-weight: 800; }
+  .nav div.on b { background: var(--soft); }
+
+  .bar { height: 56px; flex: none; background: var(--surface); border-radius: 18px 18px 0 0; margin-top: -14px; position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 12px 0; box-shadow: 0 -4px 14px rgba(0,0,0,.10); }
+  .grab { position: absolute; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 3px; background: #CDD1CA; }
+  .cat { width: 32px; height: 32px; border-radius: 50%; background: var(--soft); color: var(--blue); display: grid; place-items: center; flex: none; }
+  .best { flex: 1; min-width: 0; }
+  .best b, .best small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .best b { font-size: 13px; font-weight: 800; }
+  .best small { font-size: 11px; font-weight: 600; color: var(--muted); }
+  .chip { height: 32px; border-radius: 99px; border: 1px solid var(--line); display: flex; align-items: center; gap: 5px; padding: 0 11px; font-size: 12px; font-weight: 700; flex: none; background: var(--surface); }
+  .chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .all { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 800; }
+
+  .card { position: absolute; left: 10px; top: 10px; bottom: 10px; background: var(--surface); border-radius: 18px; box-shadow: 0 6px 20px rgba(0,0,0,.14); padding: 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+  .card .row { display: flex; gap: 6px; align-items: center; }
+  .card .money { background: var(--soft); border-radius: 14px; padding: 10px 12px; min-width: 0; }
+  .card .money em { font-style: normal; font-size: 10px; font-weight: 800; color: var(--blue); }
+  .card .money b { display: block; font-size: 22px; font-weight: 800; letter-spacing: -.5px; }
+  .card .money small { display: block; font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Find work map on a short screen</h1>
+  <p>A phone turned sideways, or any browser window under 500 px tall. Drawing only: nothing in the app has changed.</p>
+
+  <h2>Today: no map at all</h2>
+  <p>The app banner, two header rows and the bottom sheet use up the whole height. The map is behind the sheet.</p>
+  <div class="cap">800 × 360, today (real screenshot)</div>
+  <div class="scroll"><img class="now" src="now-800x360.png" width="800" height="360" alt="Today at 800 by 360: the sheet covers the map"></div>
+
+  <h2>Option 1: one top row and a slim bar <span class="tag">Recommended</span></h2>
+  <p>Same pieces, same order, same behaviour: swipe up or tap “See all” and the list opens as today. About 156 px of map, full width.</p>
+  <div class="cap">800 × 360</div><div class="scroll"><div data-opt="1" data-w="800"></div></div>
+  <div class="cap">640 × 360</div><div class="scroll"><div data-opt="1" data-w="640"></div></div>
+
+  <h2>Option 2: a card on the left</h2>
+  <p>Like the side panel on wider screens. The map is taller (about 212 px) but narrower, and the list opens inside the card.</p>
+  <div class="cap">800 × 360</div><div class="scroll"><div data-opt="2" data-w="800"></div></div>
+  <div class="cap">640 × 360</div><div class="scroll"><div data-opt="2" data-w="640"></div></div>
+
+  <h2>The same in both options</h2>
+  <ul>
+    <li>Only on the Find work (and Explore) <b>map</b> view, under 500 px tall. Taller screens do not change.</li>
+    <li>The “Get the Android app” banner is hidden on this one view. It stays on every other screen.</li>
+    <li>List / Map moves into the top row. The “Find work” heading goes: the bottom tab already says it.</li>
+    <li>The task count becomes a chip on the map. Locate and zoom sit in a row.</li>
+    <li>Nothing else is removed. On the Hire side the same layout is jade.</li>
+    <li>The red staging strip is only on the test site, so the real site gets 24 px more map.</li>
+  </ul>
+</main>
+
+<script>
+  const I = {
+    bell: '<svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4"/></svg>',
+    chat: '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+    home: '<svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></svg>',
+    map: '<svg viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"/></svg>',
+    work: '<svg viewBox="0 0 24 24"><path d="M6 5h12v16H6zM9 3h6v4H9zM9 11h6M9 15h6"/></svg>',
+    wallet: '<svg viewBox="0 0 24 24"><path d="M3 6h18v13H3zM3 10h18M16 14h2"/></svg>',
+    person: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" style="width:12px;height:12px"><path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3"/></svg>',
+    cap: '<svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5"/></svg>',
+    filter: '<svg viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></svg>',
+    locate: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M15 9l-2 5-4 1 2-4z"/></svg>'
+  };
+  const head = '<div class="staging">● Staging: fake money and fake data</div><div class="top"><span class="logo">taskdrop<i>.</i></span>' +
+    '<div class="seg"><span>Hire</span><span class="on">Earn</span></div><span class="grow"></span>' +
+    '<div class="seg view"><span>List</span><span class="on">Map</span></div>' +
+    '<span class="round">' + I.bell + '</span><span class="round">' + I.chat + '</span><span class="me">M</span></div>';
+  const nav = '<div class="nav">' + [['home', 'Home'], ['map', 'Find work'], ['work', 'My Work'], ['wallet', 'Wallet'], ['person', 'Profile']]
+    .map(([i, t]) => '<div class="' + (i === 'map' ? 'on' : '') + '"><b>' + I[i] + '</b>' + t + '</div>').join('') + '</div>';
+  const tools = (right, bottom) => '<div class="tools" style="right:' + right + 'px;bottom:' + bottom + 'px"><span class="round">' + I.locate +
+    '</span><span class="round">−</span><span class="round">+</span></div>';
+
+  document.querySelectorAll('[data-opt]').forEach((el) => {
+    const w = Number(el.dataset.w);
+    el.className = 'screen';
+    el.style.width = w + 'px';
+    if (el.dataset.opt === '1') {
+      el.innerHTML = head +
+        '<div class="map">' +
+          '<div class="pill" style="left:10px;top:8px"><span class="dot"></span>123 tasks within 10 km</div>' +
+          '<div class="pill" style="right:10px;top:8px">' + I.filter + '10 km</div>' +
+          tools(10, 22) +
+        '</div>' +
+        '<div class="bar"><span class="grab"></span>' +
+          '<span class="cat">' + I.cap + '</span><div class="best"><b>Top pay near you · ₹4,750</b><small>Maths tuition for class 8 (3 days a week)</small></div>' +
+          '<span class="chip on">Tasks</span><span class="chip">' + I.lock + 'Workers</span>' +
+          '<span class="chip">' + I.filter + 'Filters</span><span class="chip all">See all</span>' +
+        '</div>' + nav;
+    } else {
+      const c = w >= 800 ? 292 : 264;
+      el.innerHTML = head +
+        '<div class="map" style="background-position:' + (c / 2) + 'px 42%">' +
+          '<div class="card" style="width:' + c + 'px">' +
+            '<div class="money"><em>TOP PAY NEAR YOU</em><b>₹4,750</b><small>Maths tuition for class 8 (3 days a week)</small></div>' +
+            '<div class="row"><span class="chip on">Tasks</span><span class="chip">' + I.lock + 'Workers</span><span class="grow"></span><span class="chip">' + I.filter + 'Filters</span></div>' +
+            '<span class="chip all" style="justify-content:center;height:38px">See all 123 tasks</span>' +
+          '</div>' +
+          '<div class="pill" style="left:' + (c + 20) + 'px;top:8px"><span class="dot"></span>' + (w >= 800 ? '123 tasks within 10 km' : '123 tasks') + '</div>' +
+          '<div class="pill" style="right:10px;top:8px">' + I.filter + '10 km</div>' +
+          tools(10, 10) +
+        '</div>' + nav;
+    }
+  });
+</script>
+</body>
+</html>
