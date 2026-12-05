@@ -16,8 +16,9 @@ import { cardSurface } from './ui';
 
 /**
  * "Ideas to post" on Hire Home (task 1.19 F, decision 1): one block with chips instead of Quick templates, Idea
- * templates for you and the nine "manage your tasks" tiles. The phone shows four cards, the desktop one row of three; every
- * chip's other cards sit behind "Show N more", and "See all" opens Explore's list (Ideas), which holds them all.
+ * templates for you and the nine "manage your tasks" tiles. The phone shows two cards (task 1.29), a tablet four, the
+ * desktop one row of three; every chip's other cards sit behind "Show more ideas" ("Show N more" on wide screens), and
+ * "See all" opens Explore's list (Ideas), which holds them all.
  */
 export function IdeasToPost({ onPick, onSeeAll }: { onPick: (x: IdeaItem) => void; onSeeAll: () => void }) {
   const t = useTheme();
@@ -25,8 +26,9 @@ export function IdeasToPost({ onPick, onSeeAll }: { onPick: (x: IdeaItem) => voi
   const [chip, setChip] = useState(FOR_YOU);
   const [open, setOpen] = useState(false);
   const all = ideasIn(chip, homeTemplates(TEMPLATES));
-  // Desktop: one row (three cards); the rest wait behind Show more (task 1.19 R).
-  const first = desktop ? 3 : 4;
+  // Desktop: one row (three cards); the rest wait behind Show more (task 1.19 R). Phone: one row of two (task 1.29).
+  const phone = !desktop && !tablet;
+  const first = desktop ? 3 : tablet ? 4 : 2;
   const { shown, extra } = firstOf(all, first, open);
   const pick = (c: string) => {
     setChip(c);
@@ -81,7 +83,7 @@ export function IdeasToPost({ onPick, onSeeAll }: { onPick: (x: IdeaItem) => voi
                 opacity: pressed ? 0.7 : 1,
               })}
             >
-              <RNText style={tx('700', 12.5, t.colors.accentDeep)}>{open ? 'Show less' : `Show ${extra} more`}</RNText>
+              <RNText style={tx('700', 12.5, t.colors.accentDeep)}>{open ? 'Show less' : phone ? 'Show more ideas' : `Show ${extra} more`}</RNText>
             </Pressable>
           ) : null}
         </View>

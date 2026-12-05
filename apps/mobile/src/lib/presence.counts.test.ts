@@ -1,10 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { helpersLiveText, peopleCounts, shortLiveText } from './presence.ts';
+import { helpersLiveText, peopleCounts, shortLiveText, workersNearShort, workersNearText } from './presence.ts';
 
 const now = Date.parse('2026-11-28T10:00:00Z');
 const online = { last_seen_at: new Date(now - 30_000).toISOString() };
 const away = { last_seen_at: new Date(now - 6 * 3600_000).toISOString() };
+
+test('the Hire Home area pill counts registered workers near you, never who is online (task 1.29 E)', () => {
+  assert.equal(workersNearText(1), '1 worker near you');
+  assert.equal(workersNearText(19), '19 workers near you');
+  assert.equal(workersNearText(50), '50+ workers near you');
+  assert.equal(workersNearText(0), 'Workers near you');
+  assert.equal(workersNearText(null), 'Workers near you');
+  for (const n of [null, 0, 1, 7, 50]) assert.doesNotMatch(workersNearText(n), /online|active/i);
+  assert.equal(workersNearShort(19), '19 workers');
+  assert.equal(workersNearShort(1), '1 worker');
+  assert.equal(workersNearShort(null), 'Workers');
+});
 
 test('one count of helpers and of those active now', () => {
   assert.deepEqual(peopleCounts([online, away, away], now), { n: 3, live: 1 });
