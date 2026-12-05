@@ -27,8 +27,8 @@ import { KeyboardSafe } from '../components/KeyboardSafe';
 import { TaskDescription } from '../components/TaskDescription';
 import { roughPlace } from '../lib/place';
 import { whenFromText } from '../lib/whenFromText';
-import { MAX_PRICE_INR, MIN_PRICE_INR, priceState } from '../lib/limits';
-import { TOP_UP_PCTS, posterEscrowCharge, posterServiceFee } from '@taskdrop/rules';
+import { MAX_PRICE_INR, MIN_PRICE_INR, maxPriceNote, priceState } from '../lib/limits';
+import { TOP_UP_PCTS, indianDigits, posterEscrowCharge, posterServiceFee } from '@taskdrop/rules';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { useActions } from '../providers/AppStateProvider';
@@ -1766,12 +1766,12 @@ export function AiPostScreen() {
                   : qtyNeeded
                     ? `Say how many ${priceUnit}s, up to ${isCounted(priceUnit) ? qtyMax(priceUnit) : ''}`
                     : budgetHigh
-                      ? `The most is ${rupees(MAX_PRICE_INR)}${counted ? ' in all' : ''}${topUpPct > 0 && baseTotal <= MAX_PRICE_INR ? ' with the top-up. Lower the top-up or the price' : ''}`
+                      ? `${maxPriceNote()}${counted ? ' in all' : ''}${topUpPct > 0 && baseTotal <= MAX_PRICE_INR ? ' with the top-up. Lower the top-up or the price' : ''}`
                       : budgetLow
                         ? `The lowest price is ${rupees(MIN_PRICE_INR)}${counted ? ' in all' : ''}`
                         : isCounted(priceUnit)
                           ? (unitSum(priceUnit, budget, priceQty) ?? '')
-                          : `From ${rupees(MIN_PRICE_INR)} up to ${rupees(MAX_PRICE_INR)}`}
+                          : `From ${rupees(MIN_PRICE_INR)} up to ₹${indianDigits(MAX_PRICE_INR)}`}
               </RNText>
             </View>,
           )}

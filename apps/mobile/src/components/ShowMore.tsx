@@ -14,6 +14,7 @@ export function ShowMore({
   total,
   step,
   onMore,
+  onLess,
   label,
   style,
 }: {
@@ -21,16 +22,19 @@ export function ShowMore({
   total: number;
   step: number;
   onMore: () => void;
+  /** When given, a "Show less" button folds an opened list back to its first rows (task 1.31 C). */
+  onLess?: () => void;
   /** Overrides "Show N more", e.g. "Show more templates". */
   label?: string;
   style?: React.ComponentProps<typeof View>['style'];
 }) {
   const t = useTheme();
   const left = Math.max(0, total - shown);
-  if (left === 0) return null;
+  if (left === 0 && !onLess) return null;
   const words = label ?? (step >= left && step > 1 ? `Show ${left} more` : `Show ${step} more`);
   return (
     <View style={[{ marginTop: 12 }, style]}>
+      {left > 0 ? (
       <Pressable
         onPress={onMore}
         accessibilityRole="button"
@@ -53,7 +57,18 @@ export function ShowMore({
           <Icon name="chevronRight" size={14} color={t.colors.accentDeep} strokeWidth={2.2} />
         </View>
       </Pressable>
-      <RNText style={tx('500', 12, t.colors.muted, { marginTop: 8, textAlign: 'center' })}>{`Showing ${shown} of ${total}`}</RNText>
+      ) : null}
+      {left > 0 ? <RNText style={tx('500', 12, t.colors.muted, { marginTop: 8, textAlign: 'center' })}>{`Showing ${shown} of ${total}`}</RNText> : null}
+      {onLess ? (
+        <Pressable
+          onPress={onLess}
+          accessibilityRole="button"
+          accessibilityLabel="Show less"
+          style={({ pressed }) => ({ marginTop: left > 0 ? 4 : 0, alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 18, opacity: pressed ? 0.7 : 1 })}
+        >
+          <RNText style={tx('700', 13.5, t.colors.accentDeep)}>Show less</RNText>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

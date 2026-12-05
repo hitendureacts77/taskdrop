@@ -29,6 +29,16 @@ test('createTaskSchema caps the price at PRICE_LIMITS.MAX_MINOR (B90)', () => {
   assert.equal(createTaskSchema.safeParse({ ...base, benchmarkMinor: 99_999_999_999 }).success, false);
 });
 
+test('1.31 E: the most is one crore; exactly ₹1,00,00,000 passes, one rupee more fails', () => {
+  assert.equal(PRICE_LIMITS.MAX_MINOR, 1_00_00_000 * 100);
+  const task = { pillar: 'services', title: 'A big job', timeLimitMinutes: 60 };
+  const bid = { taskId: '11111111-1111-4111-8111-111111111111', timeLimitMinutes: 60 };
+  assert.equal(createTaskSchema.safeParse({ ...task, benchmarkMinor: 1_00_00_000 * 100 }).success, true);
+  assert.equal(createTaskSchema.safeParse({ ...task, benchmarkMinor: 1_00_00_001 * 100 }).success, false);
+  assert.equal(createBidSchema.safeParse({ ...bid, priceMinor: 1_00_00_000 * 100 }).success, true);
+  assert.equal(createBidSchema.safeParse({ ...bid, priceMinor: 1_00_00_001 * 100 }).success, false);
+});
+
 test('createBidSchema caps the offer at PRICE_LIMITS.MAX_MINOR (B90)', () => {
   const base = { taskId: '11111111-1111-4111-8111-111111111111', timeLimitMinutes: 60 };
   assert.equal(createBidSchema.safeParse({ ...base, priceMinor: PRICE_LIMITS.MAX_MINOR }).success, true);

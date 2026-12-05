@@ -59,15 +59,25 @@ export function IdeasToPost({ onPick, onSeeAll }: { onPick: (x: IdeaItem) => voi
               {tiles}
             </MeasuredGrid>
           ) : (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-              {shown.map((x) => (
-                <View key={x.key} style={{ flexGrow: 1, flexBasis: '40%', maxWidth: '50%' }}>
+            // Phone: one sideways swipe row like Ways to earn; the next card peeks, snaps per card, no Show more (task 1.31 C).
+            <ScrollView
+              testID="home-ideas-swipe"
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              snapToInterval={IDEA_SWIPE_CARD + 10}
+              snapToAlignment="start"
+              decelerationRate="fast"
+              style={{ marginHorizontal: -20 }}
+              contentContainerStyle={{ gap: 10, paddingHorizontal: 20 }}
+            >
+              {all.map((x) => (
+                <View key={x.key} style={{ width: IDEA_SWIPE_CARD, display: 'flex' }}>
                   <IdeaTile item={x} onPress={() => onPick(x)} />
                 </View>
               ))}
-            </View>
+            </ScrollView>
           )}
-          {extra > 0 ? (
+          {extra > 0 && !phone ? (
             <Pressable
               onPress={() => setOpen((v) => !v)}
               accessibilityRole="button"
@@ -83,7 +93,7 @@ export function IdeasToPost({ onPick, onSeeAll }: { onPick: (x: IdeaItem) => voi
                 opacity: pressed ? 0.7 : 1,
               })}
             >
-              <RNText style={tx('700', 12.5, t.colors.accentDeep)}>{open ? 'Show less' : phone ? 'Show more ideas' : `Show ${extra} more`}</RNText>
+              <RNText style={tx('700', 12.5, t.colors.accentDeep)}>{open ? 'Show less' : `Show ${extra} more`}</RNText>
             </Pressable>
           ) : null}
         </View>
@@ -132,6 +142,8 @@ function IdeaTile({ item: x, onPress }: { item: IdeaItem; onPress: () => void })
 
 /** Card width in the sideways swipe rows: the next card peeks at the edge of a phone screen. */
 const SWIPE_CARD = 232;
+/** Hire's idea cards are a little narrower so the next one clearly peeks (task 1.31 C). */
+const IDEA_SWIPE_CARD = 200;
 
 /** One idea card with its price and button (Earn's Ways to earn). A component so it can read the Rail's width. */
 function IdeaCard({

@@ -2245,12 +2245,18 @@ await t("nonsense amounts, dates, places and reserved names are refused (break-i
   assert.equal((await runOp("createTask", { ...task, benchmarkMinor: 1999 }, ctx(fake()))).ok, false);
   assert.equal((await runOp("createTask", { ...task, benchmarkMinor: 2000 }, ctx(fake()))).ok, true);
   assert.equal(packageRules.PRICE_LIMITS.MIN_MINOR, serverRules.PRICE_LIMITS.MIN_MINOR, "the server's copy of the minimum matches packages/rules");
-  // B90: a ceiling too. ₹1,00,000 exactly is fine, one paisa over is refused in plain words, for tasks and for offers.
+  // B90 + 1.31 E: a ceiling of one crore. ₹1,00,00,000 exactly is fine, one rupee (or one paisa) over is refused in
+  // plain words, for tasks, offers, service prices and invite prices.
+  assert.equal(serverRules.PRICE_LIMITS.MAX_MINOR, 1_000_000_000, "the most is one crore in paise");
+  assert.equal(packageRules.MAX_PRICE_MESSAGE, serverRules.MAX_PRICE_MESSAGE, "the server says the same sentence as the app");
+  assert.equal(serverRules.MAX_PRICE_MESSAGE, "The most a task can be is ₹1,00,00,000");
   assert.equal(packageRules.PRICE_LIMITS.MAX_MINOR, serverRules.PRICE_LIMITS.MAX_MINOR, "the server's copy of the maximum matches packages/rules");
   const MAX = serverRules.PRICE_LIMITS.MAX_MINOR;
   assert.equal((await runOp("createTask", { ...task, benchmarkMinor: MAX }, ctx(fake()))).ok, true, "exactly the maximum is allowed");
   for (const [op, args] of [
     ["createTask", { ...task, benchmarkMinor: MAX + 1 }],
+    ["createTask", { ...task, benchmarkMinor: MAX + 100 }],
+    ["updateListing", { id: TASK, title: "Tutor", description: "Maths tutor", priceMinor: MAX + 100, deliveryDays: 1 }],
     ["createTask", { ...task, benchmarkMinor: 99_999_999_999 }],
     ["placeBid", { taskId: TASK, priceMinor: MAX + 1, timeLimitMinutes: 60 }],
     ["updateBid", { bidId: BID, priceMinor: MAX + 1, timeLimitMinutes: 60 }],
@@ -2258,7 +2264,7 @@ await t("nonsense amounts, dates, places and reserved names are refused (break-i
     const f = fake();
     const r = await runOp(op, args, ctx(f));
     assert.equal(r.ok, false, op);
-    if (!r.ok) assert.match(r.error.message, /most is ₹1,00,000/);
+    if (!r.ok) assert.match(r.error.message, /The most a task can be is ₹1,00,00,000/);
     assert.ok(f.calls.every((c) => c.steps.length === 0), op + " must not write anything");
   }
   // The top-up (2026-11-01): only the bar's own steps, 0 when the old app leaves it out.
@@ -2325,8 +2331,8 @@ await t("a request priced per hour, day or month: the total is the rate times th
     if (!r.ok) assert.equal(r.error.code, "BAD_ARGS", JSON.stringify(bad));
     assert.ok(g.calls.every((c) => c.steps.length === 0), JSON.stringify(bad) + " must not write anything");
   }
-  // The total's own limits still hold: ₹1,000 an hour for 200 hours is ₹2,00,000, over the most.
-  const big = await runOp("createTask", { ...task, benchmarkMinor: 20_000_000, priceUnit: "hour", priceQty: 200, priceRateMinor: 100_000 }, ctx(fake()));
+  // The total's own limits still hold: ₹1,00,000 a month for 12 months is ₹12,00,000 (fine); ₹10,00,000 a month is ₹1,20,00,000, over the most.
+  const big = await runOp("createTask", { ...task, benchmarkMinor: 1_200_000_000, priceUnit: "month", priceQty: 12, priceRateMinor: 100_000_000 }, ctx(fake()));
   assert.equal(big.ok, false);
 });
 

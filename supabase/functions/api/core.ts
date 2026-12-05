@@ -10,6 +10,7 @@ import type { Fetch as ImageKitFetch, ImageKitConfig } from "../_shared/imagekit
 import type { Standing, StandingReader } from "../_shared/standing.ts";
 import type { PublicMemo } from "./publicMemo.ts";
 import { GENERIC as GENERIC_REFUSAL, refusalCode, refusalMessage } from "../_shared/refusal.ts";
+import { indianDigits } from "../_shared/rules.ts";
 
 export type DbError = { message: string; code?: string | null; details?: string | null; hint?: string | null };
 export type DbResult = { data: unknown; error: DbError | null; count?: number | null };
@@ -272,7 +273,8 @@ export function isoOrNull(a: Args, k: string): string | null {
 export function priceMinor(a: Args, k: string, min: number, max: number = MONEY_MAX): number {
   const v = int(a, k, 0, Number.MAX_SAFE_INTEGER);
   if (v < min) throw new OpError(`The smallest amount is ₹${min / 100}.`, "BAD_ARGS");
-  if (v > max) throw new OpError(`The most is ₹${(max / 100).toLocaleString("en-IN")}.`, "BAD_ARGS");
+  // Above the top limit (₹1,00,00,000, task 1.31 E): one plain sentence, in Indian digit grouping.
+  if (v > max) throw new OpError(`The most a task can be is ₹${indianDigits(max / 100)}.`, "BAD_ARGS");
   return v;
 }
 

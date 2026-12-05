@@ -8,7 +8,7 @@ import { roughPlace } from '../lib/place';
 import { View, Text as RNText, Pressable, TextInput, type TextStyle } from 'react-native';
 import { Screen, cardSurface } from '../components/ui';
 import { AmountField } from '../components/AmountField';
-import { MAX_PRICE_INR } from '../lib/limits';
+import { MAX_PRICE_INR, maxPriceNote } from '../lib/limits';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { useMode } from '../providers/ModeProvider';
@@ -198,6 +198,10 @@ export function PostDetailsScreen() {
     }
     if (price === null || price <= 0) {
       flash(worker ? 'Set your rate' : 'Set your budget');
+      return;
+    }
+    if (price > MAX_PRICE_INR) {
+      flash(maxPriceNote());
       return;
     }
     if (!worker && !deadline) {
@@ -412,7 +416,7 @@ export function PostDetailsScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Raise the amount by ₹100"
-                onPress={() => setPrice((p) => (p ?? 0) + 100)}
+                onPress={() => setPrice((p) => Math.min(MAX_PRICE_INR, (p ?? 0) + 100))}
                 style={{
                   width: 26,
                   height: 26,
@@ -426,6 +430,9 @@ export function PostDetailsScreen() {
                 <RNText style={tx('400', 15, t.colors.ink)}>+</RNText>
               </Pressable>
             </View>
+            {price !== null && price >= MAX_PRICE_INR ? (
+              <RNText style={tx('600', 11, t.colors.muted, { marginTop: 4 })}>{maxPriceNote()}</RNText>
+            ) : null}
           </View>
 
           {!worker && (

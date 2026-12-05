@@ -350,17 +350,17 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
      quick questions, writes the post and checks it with you. Speaking a task
      is on that screen (its Speak button). */
   const hero = (
-    <HeroCard style={{ marginTop: desktop ? 0 : 10 }} radius={desktop ? 16 : undefined} padding={wideHero ? 30 : short ? 14 : 20}>
+    <HeroCard style={{ marginTop: desktop ? 0 : 10 }} radius={desktop ? 16 : undefined} padding={wideHero ? 30 : short ? 12 : 16}>
       <View style={{ flexDirection: 'row', gap: 28 }}>
         <View style={wideHero ? { flex: 7, maxWidth: 720, justifyContent: 'center' } : { flex: 1.25 }}>
           {/* D22: the question is the title; "How TaskDrop works" is the ? beside it. */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <RNText style={tx('800', wideHero ? 34 : 24, onHero.text, { letterSpacing: -0.7, flex: 1, lineHeight: wideHero ? 40 : 30 })}>
+            <RNText style={tx('800', wideHero ? 34 : 21, onHero.text, { letterSpacing: -0.7, flex: 1, lineHeight: wideHero ? 40 : 26 })}>
               What do you need done?
             </RNText>
             <HowButton onPress={() => go('intro', { replay: true, side: 'hire' })} />
           </View>
-          <RNText style={tx('500', wideHero ? 14.5 : 13, onHero.text, { marginTop: 6 })}>
+          <RNText style={tx('500', wideHero ? 14.5 : 13, onHero.text, { marginTop: 3 })}>
             Ask for anything. Someone gets it done for you.
           </RNText>
           <Pressable
@@ -372,11 +372,11 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
             accessibilityRole="button"
             accessibilityLabel="Say what you need. Opens the new task screen"
             style={({ pressed }) => ({
-              marginTop: 14,
+              marginTop: 10,
               borderRadius: 16,
               paddingHorizontal: 15,
-              paddingVertical: 12,
-              minHeight: wideHero ? 56 : 72,
+              paddingVertical: 10,
+              minHeight: wideHero ? 56 : 54,
               flexDirection: 'row',
               alignItems: wideHero ? 'center' : 'flex-start',
               gap: 10,
@@ -397,7 +397,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
               <Icon name="chevronRight" size={15} color={t.colors.onBtn} strokeWidth={2.4} />
             </View>
           </Pressable>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 12 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 8 }}>
             {/* The Emergency control (docs/design/now-button): a small red pill, first in the row. Opens the Emergency sheet. */}
             <Pressable
               onPress={() => setNowSheet({ choice: null })}
@@ -423,7 +423,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
             </Pressable>
           </View>
           {/* Decision 3: "Why hiring here is safer" is one line; the same words open in a sheet. */}
-          <TrustLine worker={false} onPress={() => setSafeOpen(true)} />
+          <View style={wideHero ? undefined : { marginTop: -4 }}><TrustLine worker={false} onPress={() => setSafeOpen(true)} /></View>
         </View>
         {wideHero ? <HeroArt size={artSize} /> : null}
       </View>

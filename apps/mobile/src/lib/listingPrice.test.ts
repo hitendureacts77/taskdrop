@@ -7,10 +7,10 @@ test('no price means "ask for a quote" and is fine', () => {
   assert.equal(listingPriceIssue(NaN), null);
 });
 
-test('the minimum is the rules minimum (₹20), the maximum ₹1,00,000', () => {
+test('the minimum is the rules minimum (₹20), the maximum one crore (1.31 E)', () => {
   assert.match(listingPriceIssue(19)!, /at least ₹20\b/);
   assert.equal(listingPriceIssue(20), null);
   assert.equal(listingPriceIssue(50), null);
-  assert.equal(listingPriceIssue(100_000), null);
-  assert.match(listingPriceIssue(100_001)!, /at most ₹1,00,000/);
+  assert.equal(listingPriceIssue(1_00_00_000), null);
+  assert.match(listingPriceIssue(1_00_00_001)!, /at most ₹1,00,00,000/);
 });
