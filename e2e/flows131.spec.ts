@@ -161,6 +161,9 @@ async function record(move: string, taskId: string, worker: Call = ravi) {
 test.setTimeout(300_000);
 
 test.beforeAll(async ({ browser, playwright }) => {
+  // About 20 tasks and a few hundred calls: run by hand (FLOW131=1), not on every push, so CI does not add to
+  // staging's load (the 5 Dec overload).
+  test.skip(!!process.env.CI && !process.env.FLOW131, "run by hand: FLOW131=1 npx playwright test e2e/flows131.spec.ts");
   test.setTimeout(180_000);
   browserRef = browser;
   request = await playwright.request.newContext();
@@ -365,9 +368,7 @@ test("10. set up the time-based moves (auto-approve, date passed, overdue)", asy
   const overdue = await post("Overdue", { timeLimitMinutes: 1 });
   await hire(overdue, await offer(ravi, overdue));
   must(await ravi("startTask", { taskId: overdue }), "startTask");
+  // The clock is moved on by hand (SQL on staging, then private.run_cron_job('auto-complete-due' / 'overdue-tasks')):
+  // with FLOW131_KEEP=1 these three stay open for that, and their ids are written here.
   writeFileSync("e2e/.auth/flows131-timed.json", JSON.stringify({ auto, lapsed, overdue }));
-  // Kept for the second run, which checks them after the clock is moved on.
-  made.splice(made.indexOf(auto), 1);
-  made.splice(made.indexOf(lapsed), 1);
-  made.splice(made.indexOf(overdue), 1);
 });
