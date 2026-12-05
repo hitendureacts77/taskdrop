@@ -6,6 +6,7 @@ import { useAuth } from '../providers/AuthProvider';
 import { loadNewHereCard, setNewHereCard } from '../lib/newHereCard';
 import { Icon } from './Icon';
 import { tx } from './primitives';
+import { desktopUi } from '../theme';
 import { useLayout } from '../lib/layout';
 
 export const NEW_HERE_COPY = {
@@ -61,8 +62,8 @@ export function HomeNewHereCard() {
         <Icon name="sparkle" size={18} color={t.colors.accentDeep} />
       </View>
       <View style={{ flex: 1 }}>
-        <RNText style={tx('800', desktop ? 16 : 14, t.colors.ink)}>{NEW_HERE_COPY.title}</RNText>
-        <RNText style={tx('400', desktop ? 14 : 12.5, t.colors.muted, { marginTop: 2 })}>{NEW_HERE_COPY.body}</RNText>
+        <RNText style={tx('800', desktop ? desktopUi.type.cardTitle.fontSize : 14, t.colors.ink)}>{NEW_HERE_COPY.title}</RNText>
+        <RNText style={tx('400', desktop ? desktopUi.type.body.fontSize : 12.5, t.colors.muted, { marginTop: 2 })}>{NEW_HERE_COPY.body}</RNText>
       </View>
       <Pressable
         onPress={() => go('intro', { replay: true })}

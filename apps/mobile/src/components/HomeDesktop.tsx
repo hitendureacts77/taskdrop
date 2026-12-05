@@ -8,11 +8,12 @@ import { huntLook, listMyAssignments, listMyBids, type Task, type TaskWithPoster
 import { workerAssignmentRow, workerBidRow, openRow, type ViewRow } from '../lib/taskRows';
 import { huntPhase, isHunt } from '../lib/hunt';
 import { roughPlace } from '../lib/place';
-import { useLayout } from '../lib/layout';
+import { FEED_MAX, useLayout } from '../lib/layout';
+import { desktopUi } from '../theme';
 import { Icon, type IconName } from './Icon';
 import { rupees } from './kit';
 import { categoryLabel } from './WorkCard';
-import { Pressy, tx } from './primitives';
+import { desktopButtonBox, Pressy, tx } from './primitives';
 import { cardSurface } from './ui';
 import { LiveDot, NewBadge } from './HomeLive';
 
@@ -28,10 +29,11 @@ import { LiveDot, NewBadge } from './HomeLive';
 /**
  * Task 1.27 (design canvas "Desktop Home"): the desktop Home opens on the live map, full column width, with the
  * side's own panel (Hire: the composer, Earn: Find your next task) over its left part, the map's shortcuts at the
- * top right and a small summary card at the bottom right. One type and spacing set on desktop: text 12 / 14 / 16 /
- * 20 / 24 / 36, buttons 48 and 40 tall, cards radius 16, gaps 16 and 32. Phones and tablets never draw any of this.
+ * top right and a small summary card at the bottom right. Sizes come from the shared desktop standard (`desktopUi`
+ * in theme.ts): its six text sizes, buttons 48 and 40, cards radius 16, the hero 24, gaps 16 and 32. The column is
+ * the feed width (FEED_MAX). Phones and tablets never draw any of this.
  */
-export const HOME_COLUMN_MAX = 1160;
+export const HOME_COLUMN_MAX = FEED_MAX;
 const HERO_H = 540;
 const HERO_INSET = 24;
 const PANEL_MAX = 440;
@@ -60,7 +62,7 @@ export function HomeMapHero({
     <View
       testID={testID}
       onLayout={(e) => setW(Math.round(e.nativeEvent.layout.width))}
-      style={{ height: HERO_H, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.line, backgroundColor: t.colors.surface2 }}
+      style={{ height: HERO_H, borderRadius: desktopUi.radius.hero, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.line, backgroundColor: t.colors.surface2 }}
     >
       <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>{map(panelW + HERO_INSET)}</View>
       <View
@@ -71,7 +73,7 @@ export function HomeMapHero({
           bottom: HERO_INSET,
           width: panelW,
           padding: 28,
-          borderRadius: 20,
+          borderRadius: desktopUi.radius.card,
           borderWidth: 1,
           borderColor: t.colors.line,
           backgroundColor: t.colors.surface,
@@ -102,7 +104,7 @@ export function PanelTitle({ title, onHow }: { title: string; onHow: () => void 
   const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
-      <RNText accessibilityRole="header" style={tx('800', 36, t.colors.ink, { flex: 1, lineHeight: 40, letterSpacing: -0.8 })}>
+      <RNText accessibilityRole="header" style={tx(desktopUi.type.pageTitle.fontWeight, desktopUi.type.pageTitle.fontSize, t.colors.ink, { flex: 1, lineHeight: 46, letterSpacing: desktopUi.type.pageTitle.letterSpacing })}>
         {title}
       </RNText>
       <Pressable
@@ -110,9 +112,9 @@ export function PanelTitle({ title, onHow }: { title: string; onHow: () => void 
         accessibilityRole="button"
         accessibilityLabel="How TaskDrop works"
         style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => ({
-          width: 40,
-          height: 40,
-          borderRadius: 10,
+          width: desktopUi.button.md.height,
+          height: desktopUi.button.md.height,
+          borderRadius: desktopUi.radius.control,
           alignItems: 'center',
           justifyContent: 'center',
           borderWidth: 1,
@@ -150,6 +152,7 @@ export function DeskButton({
   const t = useTheme();
   const fill = kind === 'primary' ? t.colors.btn : kind === 'emergency' ? t.colors.nowFill : t.colors.surface;
   const ink = kind === 'primary' ? t.colors.onBtn : kind === 'emergency' ? t.colors.onNow : t.colors.ink;
+  const box = size === 48 ? 'lg' : 'md';
   return (
     <Pressable
       onPress={onPress}
@@ -158,9 +161,8 @@ export function DeskButton({
       accessibilityLabel={a11y ?? label}
       style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => ({
         ...(flex ? { flex: 1 } : null),
-        height: size,
-        paddingHorizontal: size === 48 ? 20 : 16,
-        borderRadius: size === 48 ? 12 : 10,
+        ...desktopButtonBox(box),
+        height: desktopUi.button[box].height,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
@@ -172,7 +174,7 @@ export function DeskButton({
       })}
     >
       {icon ? <Icon name={icon} size={size === 48 ? 18 : 16} color={ink} strokeWidth={2.2} /> : null}
-      <RNText style={tx('800', size === 48 ? 16 : 14, ink)} numberOfLines={1}>
+      <RNText style={tx('800', desktopUi.button[box].fontSize, ink)} numberOfLines={1}>
         {label}
       </RNText>
     </Pressable>
@@ -195,7 +197,7 @@ export function PanelTrust({ worker, onPress }: { worker: boolean; onPress: () =
         minHeight: 48,
         paddingHorizontal: 16,
         paddingVertical: 12,
-        borderRadius: 12,
+        borderRadius: desktopUi.radius.button,
         borderWidth: 1,
         borderColor: t.colors.accentBorder,
         backgroundColor: hovered ? t.colors.surface2 : t.colors.accentSoft,
@@ -203,10 +205,10 @@ export function PanelTrust({ worker, onPress }: { worker: boolean; onPress: () =
       })}
     >
       <Icon name="shield" size={18} color={t.colors.accentDeep} />
-      <RNText style={tx('600', 14, t.colors.ink, { flex: 1, lineHeight: 20 })} numberOfLines={2}>
+      <RNText style={tx('600', desktopUi.type.body.fontSize, t.colors.ink, { flex: 1, lineHeight: 21 })} numberOfLines={2}>
         {worker ? 'Your pay is protected: held before you start' : 'Your money is held until you approve'}
       </RNText>
-      <RNText style={tx('700', 14, t.colors.accentDeep)}>{worker ? 'How ›' : 'Why it’s safer ›'}</RNText>
+      <RNText style={tx('700', desktopUi.type.body.fontSize, t.colors.accentDeep)}>{worker ? 'How ›' : 'Why it’s safer ›'}</RNText>
     </Pressable>
   );
 }
@@ -237,7 +239,7 @@ export function MapHeroCard({
 }) {
   const t = useTheme();
   const head = (
-    <RNText style={tx('800', 20, t.colors.ink, { lineHeight: 26, letterSpacing: -0.3 })} numberOfLines={2}>
+    <RNText style={tx('800', desktopUi.type.cardTitle.fontSize, t.colors.ink, { lineHeight: 24, letterSpacing: desktopUi.type.cardTitle.letterSpacing })} numberOfLines={2}>
       {title}
     </RNText>
   );
@@ -247,7 +249,7 @@ export function MapHeroCard({
       style={{
         padding: 20,
         gap: 8,
-        borderRadius: 16,
+        borderRadius: desktopUi.card.radius,
         borderWidth: 1,
         borderColor: t.colors.line,
         backgroundColor: t.colors.surface,
@@ -260,7 +262,7 @@ export function MapHeroCard({
       {live ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <LiveDot />
-          <RNText style={tx('700', 14, t.colors.accentDeep)} numberOfLines={1}>
+          <RNText style={tx('700', desktopUi.type.label.fontSize, t.colors.accentDeep)} numberOfLines={1}>
             {live}
           </RNText>
         </View>
@@ -273,7 +275,7 @@ export function MapHeroCard({
         head
       )}
       {sub ? (
-        <RNText style={tx('500', 14, t.colors.muted, { lineHeight: 20 })} numberOfLines={2}>
+        <RNText style={tx('500', desktopUi.type.body.fontSize, t.colors.muted, { lineHeight: 21 })} numberOfLines={2}>
           {sub}
         </RNText>
       ) : null}
@@ -315,7 +317,7 @@ export function StatTile({
       accessibilityRole="button"
       accessibilityLabel={a11y}
       style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [
-        cardSurface(t, 16),
+        cardSurface(t, desktopUi.card.radius),
         {
           flex: 1,
           minWidth: 0,
@@ -331,15 +333,15 @@ export function StatTile({
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {dot ? <LiveDot /> : null}
-        <RNText style={tx('700', 14, dot ? t.colors.accentDeep : t.colors.muted, { flex: 1 })} numberOfLines={1}>
+        <RNText style={tx('700', desktopUi.type.label.fontSize, dot ? t.colors.accentDeep : t.colors.muted, { flex: 1 })} numberOfLines={1}>
           {label}
         </RNText>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12 }}>
-        <RNText style={tx(big ? '500' : '700', big ? 14 : 16, big ? t.colors.muted : t.colors.ink, { flex: 1, lineHeight: 22 })} numberOfLines={1}>
+        <RNText style={tx(big ? '500' : '700', desktopUi.type.body.fontSize, big ? t.colors.muted : t.colors.ink, { flex: 1, lineHeight: 22 })} numberOfLines={1}>
           {line ?? ''}
         </RNText>
-        {value ? <RNText style={tx('800', big ? 24 : 16, t.colors.ink, { fontVariant: ['tabular-nums'] })}>{value}</RNText> : null}
+        {value ? <RNText style={tx('800', big ? desktopUi.type.section.fontSize : desktopUi.type.body.fontSize, t.colors.ink, { fontVariant: ['tabular-nums'] })}>{value}</RNText> : null}
       </View>
     </Pressable>
   );

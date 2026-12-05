@@ -5,6 +5,7 @@ import { useMyArea } from '../lib/useMyArea';
 import { setJobFilters, useJobFilters } from '../lib/jobFiltersStore';
 import { useLayout } from '../lib/layout';
 import { Icon, type IconName } from './Icon';
+import { desktopUi } from '../theme';
 import { Pressy, tx } from './primitives';
 
 type Chip = { key: string; icon: IconName; label: string; hint: string; open: () => void };
@@ -92,7 +93,7 @@ export function MapShortcuts({ worker, overlay = false }: { worker: boolean; ove
             })}
           >
             <Icon name={c.icon} size={16} color={t.colors.accentDeep} />
-            <RNText style={tx('700', 14, t.colors.ink)} numberOfLines={1}>
+            <RNText style={tx('700', desktopUi.type.label.fontSize, t.colors.ink)} numberOfLines={1}>
               {c.label}
             </RNText>
           </Pressable>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text as RNText, Pressable, Animated, Easing, Platform } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
-import { onHero } from '../theme';
+import { onHero, desktopUi } from '../theme';
 import { useFocusTick, useNav } from '../providers/NavProvider';
 import { openPostedTask } from '../lib/taskRows';
 import { groupPosts } from '../lib/crewCards';
@@ -534,7 +534,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
     const composer = (
       <View style={{ flex: 1, gap: 16 }}>
         <PanelTitle title="What do you need done?" onHow={() => go('intro', { replay: true, side: 'hire' })} />
-        <RNText style={tx('500', 16, t.colors.muted, { lineHeight: 24 })}>Ask for anything. Someone gets it done for you.</RNText>
+        <RNText style={tx('500', desktopUi.type.body.fontSize, t.colors.muted, { lineHeight: 22 })}>Ask for anything. Someone gets it done for you.</RNText>
         <Pressable
           onPress={openComposer}
           onHoverIn={() => setAskPaused(true)}
@@ -553,7 +553,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
             paddingVertical: 14,
           })}
         >
-          <RotatingExample prefix="Type it your way: " paused={askPaused} style={{ ...tx('400', 16, t.colors.muted, { lineHeight: 24 }) }} />
+          <RotatingExample prefix="Type it your way: " paused={askPaused} style={{ ...tx('400', desktopUi.type.body.fontSize, t.colors.muted, { lineHeight: 22 }) }} />
         </Pressable>
         <View style={{ flexDirection: 'row', gap: 12 }}>
           <DeskButton label="Post task" onPress={openComposer} icon="chevronRight" flex a11y="Post a task. Opens the new task screen" />
@@ -594,7 +594,6 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
               ringKm={NEAR_PEOPLE_KM}
               tone="people"
               fill={{ top: 0, bottom: 0, left }}
-              cooperative
               startZoom={myArea ? 12 : 11}
             />
           )}
@@ -1415,27 +1414,27 @@ function EarnTop() {
     const findPanel = (
       <View style={{ flex: 1, gap: 16 }}>
         <PanelTitle title="Find your next task" onHow={() => go('intro', { replay: true, side: 'earn' })} />
-        <RNText style={tx('500', 16, t.colors.muted, { lineHeight: 24 })}>Tasks near you and online, from people who need them done.</RNText>
+        <RNText style={tx('500', desktopUi.type.body.fontSize, t.colors.muted, { lineHeight: 22 })}>Tasks near you and online, from people who need them done.</RNText>
         {/* A guest has no level yet: the panel goes straight to the work. */}
         {guest ? null : (
           <View style={[cardSurface(t, 16), { padding: 16, flexDirection: 'row', alignItems: 'center', gap: 16 }]}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <RNText style={tx('800', 20, t.colors.ink, { letterSpacing: -0.3 })}>{level.name}</RNText>
+                <RNText style={tx('800', desktopUi.type.cardTitle.fontSize, t.colors.ink, { letterSpacing: desktopUi.type.cardTitle.letterSpacing })}>{level.name}</RNText>
                 {levelKnown.updating ? <UpdatingDot /> : null}
               </View>
               <View style={{ height: 6, borderRadius: 999, backgroundColor: t.colors.surface2, marginTop: 8, overflow: 'hidden' }}>
                 <GrowBar pct={Math.round(level.progress * 100)} color={t.colors.accent} track="transparent" flush />
               </View>
-              <RNText style={tx('500', 14, t.colors.muted, { marginTop: 8 })} numberOfLines={1}>
+              <RNText style={tx('500', desktopUi.type.label.fontSize, t.colors.muted, { marginTop: 8 })} numberOfLines={1}>
                 {level.next
                   ? `${level.jobsToGo} task${level.jobsToGo === 1 ? '' : 's'}${level.ratingShort ? ` + ★ ${level.next.rating}` : ''} to ${level.next.name}`
                   : 'Highest level'}
               </RNText>
             </View>
             <View style={{ alignItems: 'center', minWidth: 72 }}>
-              <RNText style={tx('800', 24, t.colors.ink, { fontVariant: ['tabular-nums'] })}>{levelKnown.value?.live ?? 0}</RNText>
-              <RNText style={tx('600', 12, t.colors.muted)}>on the go</RNText>
+              <RNText style={tx('800', desktopUi.type.section.fontSize, t.colors.ink, { fontVariant: ['tabular-nums'] })}>{levelKnown.value?.live ?? 0}</RNText>
+              <RNText style={tx('600', desktopUi.type.badge.fontSize, t.colors.muted)}>on the go</RNText>
             </View>
           </View>
         )}
@@ -1462,7 +1461,6 @@ function EarnTop() {
                   }}
                   ringKm={radius}
                   fill={{ top: 0, bottom: 0, left }}
-                  cooperative
                   startZoom={place ? 12 : 11}
                 />
               )}
@@ -1493,7 +1491,7 @@ function EarnTop() {
             accessibilityRole="button"
           >
             <HitArea x={8} y={12} />
-            <RNText style={tx('700', 14, t.colors.accentDeep)}>See every open task ›</RNText>
+            <RNText style={tx('700', desktopUi.type.label.fontSize, t.colors.accentDeep)}>See every open task ›</RNText>
           </Pressable>
           <HomeImproveCard />
         </View>
@@ -1652,8 +1650,8 @@ function OnlyOnTaskDrop({
     return (
       <View testID="home-only-on-taskdrop" style={{ gap: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <RNText accessibilityRole="header" style={tx('800', 24, t.colors.ink, { letterSpacing: -0.4 })}>Only on TaskDrop</RNText>
-          <RNText style={tx('500', 14, t.colors.muted, { flex: 1 })} numberOfLines={1}>
+          <RNText accessibilityRole="header" style={tx('800', desktopUi.type.section.fontSize, t.colors.ink, { letterSpacing: desktopUi.type.section.letterSpacing })}>Only on TaskDrop</RNText>
+          <RNText style={tx('500', desktopUi.type.body.fontSize, t.colors.muted, { flex: 1 })} numberOfLines={1}>
             Things you can post here that other apps do not do.
           </RNText>
           {/* These are kinds of posts, so they carry the Ideas tag. */}
@@ -1685,18 +1683,18 @@ function OnlyOnTaskDrop({
                 </View>
                 {x.isNew ? (
                   <View style={{ borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: t.colors.signalFill }}>
-                    <RNText style={tx('800', 12, onHero.text)}>New</RNText>
+                    <RNText style={tx('800', desktopUi.type.badge.fontSize, onHero.text)}>New</RNText>
                   </View>
                 ) : null}
               </View>
-              <RNText style={tx('700', 16, t.colors.ink, { lineHeight: 22 })} numberOfLines={1}>
+              <RNText style={tx('700', desktopUi.type.body.fontSize, t.colors.ink, { lineHeight: 22 })} numberOfLines={1}>
                 {x.title.replace('\n', ' ')}
               </RNText>
             </Pressable>
           ))}
         </View>
-        <RNText style={tx('500', 14, t.colors.muted, { lineHeight: 20 })}>
-          <RNText style={tx('700', 14, t.colors.accentDeep)}>Find it for me: </RNText>
+        <RNText style={tx('500', desktopUi.type.body.fontSize, t.colors.muted, { lineHeight: 21 })}>
+          <RNText style={tx('700', desktopUi.type.body.fontSize, t.colors.accentDeep)}>Find it for me: </RNText>
           many people look at once, you pay only the one who finds it.
         </RNText>
       </View>

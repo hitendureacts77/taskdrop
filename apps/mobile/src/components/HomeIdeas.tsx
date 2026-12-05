@@ -11,6 +11,7 @@ import { Rail, useRailItemWidth } from './Rail';
 import { IdeaTag, MeasuredGrid } from './HomeDesktop';
 import { Chip, ChipFade, ChipRow } from './HomeLive';
 import { HitArea, Pressy, tx } from './primitives';
+import { desktopUi } from '../theme';
 import { cardSurface } from './ui';
 
 /**
@@ -36,12 +37,12 @@ export function IdeasToPost({ onPick, onSeeAll }: { onPick: (x: IdeaItem) => voi
     // Desktop (task 1.27): the page's own 32 px gap sits above it, and the heading matches the other sections.
     <View testID="home-templates" style={{ marginTop: desktop ? 0 : 32 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <RNText accessibilityRole="header" style={tx('800', desktop ? 24 : 18, t.colors.ink, { letterSpacing: desktop ? -0.4 : -0.35, flex: 1 })}>
+        <RNText accessibilityRole="header" style={tx('800', desktop ? desktopUi.type.section.fontSize : 18, t.colors.ink, { letterSpacing: desktop ? -0.4 : -0.35, flex: 1 })}>
           Ideas to post
         </RNText>
         <Pressable onPress={onSeeAll} accessibilityRole="button" accessibilityLabel="See all ideas" hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}>
           <HitArea x={8} y={12} />
-          <RNText style={tx('700', desktop ? 14 : 13, t.colors.accentDeep)}>See all ›</RNText>
+          <RNText style={tx('700', desktop ? desktopUi.type.label.fontSize : 13, t.colors.accentDeep)}>See all ›</RNText>
         </Pressable>
       </View>
       <ChipRow>
@@ -213,7 +214,7 @@ export function WaysToEarn({ onSearch, onAddSkill }: { onSearch: (q: string) => 
   return (
     <View testID="home-earn-templates" style={{ marginTop: desktop ? 0 : 32 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <RNText accessibilityRole="header" style={tx('800', desktop ? 24 : 18, t.colors.ink, { letterSpacing: desktop ? -0.4 : -0.35, flex: 1 })}>
+        <RNText accessibilityRole="header" style={tx('800', desktop ? desktopUi.type.section.fontSize : 18, t.colors.ink, { letterSpacing: desktop ? -0.4 : -0.35, flex: 1 })}>
           Ways to earn
         </RNText>
         <IdeaTag plural />

@@ -19,7 +19,8 @@ test.use({
 });
 
 const PINS = Number(process.env.E2E_FAKE_PINS_COUNT || 2000);
-const glMap = (page: Page) => page.locator("[data-zoom]").first();
+// The visible map: Home keeps its own map hero mounted (hidden) behind the Explore tab.
+const glMap = (page: Page) => page.locator("[data-zoom]").filter({ visible: true }).first();
 
 test("the map stays smooth with 2,000 pins while the camera flies round", async ({ page }, info) => {
   test.skip(!process.env.E2E_FAKE_PINS_BUILD, "needs a web export built with EXPO_PUBLIC_E2E_FAKE_PINS=1; set E2E_FAKE_PINS_BUILD=1 when running");

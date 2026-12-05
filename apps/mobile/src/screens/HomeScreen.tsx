@@ -21,7 +21,7 @@ import { useMyOffers } from '../lib/useMyOffers';
 import { moveGuestSaves } from '../lib/guestSaves';
 import { useItemHandlers } from '../lib/itemHandlers';
 import { setSaved } from '../data/extras';
-import { type Theme } from '../theme';
+import { type Theme, desktopUi } from '../theme';
 import type { Enums } from '@taskdrop/db-types';
 import { FadeIn, Pressy, tx } from '../components/primitives';
 import { TaskMediaThumb } from '../components/TaskMediaThumb';
@@ -1085,10 +1085,10 @@ export function HomeScreen() {
           // the sections above it.
           <View style={desktop ? undefined : { paddingHorizontal: 20, paddingTop: 30 }}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-              <RNText accessibilityRole="header" style={tx('800', desktop ? 24 : 18, t.colors.ink, { letterSpacing: desktop ? -0.4 : -0.35, flex: 1 })}>
+              <RNText accessibilityRole="header" style={tx('800', desktop ? desktopUi.type.section.fontSize : 18, t.colors.ink, { letterSpacing: desktop ? -0.4 : -0.35, flex: 1 })}>
                 Workers offering services near you
               </RNText>
-              <RNText style={tx('600', desktop ? 14 : 12, t.colors.accentDeep)}>{loading ? '' : `${feed.length} offered`}</RNText>
+              <RNText style={tx('600', desktop ? desktopUi.type.label.fontSize : 12, t.colors.accentDeep)}>{loading ? '' : `${feed.length} offered`}</RNText>
             </View>
             {loading ? (
               <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>

@@ -178,7 +178,8 @@ test.describe("as a guest", { tag: "@smoke" }, () => {
 test.describe("D21: the map zooms like Google Maps (guest)", { tag: "@smoke" }, () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  const glMap = (page: Page) => page.locator("[data-zoom]").first();
+  // The visible map: Home keeps its own map hero mounted (hidden) behind the Explore tab.
+  const glMap = (page: Page) => page.locator("[data-zoom]").filter({ visible: true }).first();
   const zoomOf = async (page: Page) => Number(await glMap(page).getAttribute("data-zoom"));
   const openMap = async (page: Page) => {
     await page.setViewportSize({ width: 1400, height: 900 });

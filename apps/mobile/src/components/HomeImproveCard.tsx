@@ -7,6 +7,7 @@ import { Icon } from './Icon';
 import { IdeaSheet } from './IdeaSheet';
 import { HitArea, tx } from './primitives';
 import { cardSurface } from './ui';
+import { desktopUi } from '../theme';
 import { useLayout } from '../lib/layout';
 
 export const HOME_IMPROVE_COPY = {
@@ -36,10 +37,10 @@ export function HomeImproveCard() {
           <Icon name="sparkle" size={18} color={t.colors.accentDeep} />
         </View>
         <View style={{ flex: 1 }}>
-          <RNText accessibilityRole="header" style={tx('800', desktop ? 16 : 15, t.colors.ink)}>
+          <RNText accessibilityRole="header" style={tx('800', desktop ? desktopUi.type.cardTitle.fontSize : 15, t.colors.ink)}>
             {HOME_IMPROVE_COPY.title}
           </RNText>
-          <RNText style={tx('400', desktop ? 14 : 13, t.colors.muted, { marginTop: 2, lineHeight: desktop ? 20 : 18 })}>{HOME_IMPROVE_COPY.body}</RNText>
+          <RNText style={tx('400', desktop ? desktopUi.type.body.fontSize : 13, t.colors.muted, { marginTop: 2, lineHeight: desktop ? 21 : 18 })}>{HOME_IMPROVE_COPY.body}</RNText>
         </View>
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
@@ -55,11 +56,11 @@ export function HomeImproveCard() {
             transform: [{ scale: pressed ? t.motion.pressScale : 1 }],
           })}
         >
-          <RNText style={tx('800', desktop ? 14 : 13.5, t.colors.onBtn)}>{HOME_IMPROVE_COPY.suggest}</RNText>
+          <RNText style={tx('800', desktop ? desktopUi.button.md.fontSize : 13.5, t.colors.onBtn)}>{HOME_IMPROVE_COPY.suggest}</RNText>
         </Pressable>
         <Pressable onPress={() => go('ideas')} accessibilityRole="button" accessibilityLabel={HOME_IMPROVE_COPY.all}>
           <HitArea x={8} y={10} />
-          <RNText style={tx('700', desktop ? 14 : 13, t.colors.accentDeep)}>{HOME_IMPROVE_COPY.all} ›</RNText>
+          <RNText style={tx('700', desktop ? desktopUi.type.label.fontSize : 13, t.colors.accentDeep)}>{HOME_IMPROVE_COPY.all} ›</RNText>
         </Pressable>
       </View>
       <IdeaSheet visible={suggest} onClose={() => setSuggest(false)} onPosted={open} onOpenIdea={open} />
