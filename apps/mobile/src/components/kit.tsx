@@ -1162,9 +1162,28 @@ export function BackButton({
   // Desktop web: only the back link moves, into the page header; the screen keeps its own title (and its own
   // right-hand control, which the web always drew in the page).
   const desktopHeader = useDesktopHeaderPortal({ onBack });
+  const { desktop } = useLayout();
   if (systemHeader) return <NativeHeader title={title} right={right} titleView={titleView} />;
   if (desktopHeader !== undefined) return <>{desktopHeader}</>;
-  return <IconButton icon="back" label="Back" onPress={onBack} />;
+  // A desktop page with no page header keeps its boxed button.
+  if (desktop) return <IconButton icon="back" label="Back" onPress={onBack} />;
+  return <BackArrow onBack={onBack} />;
+}
+
+/** Website under desktop width: the plain arrow of the Android app's system header, not a boxed button. */
+function BackArrow({ onBack }: { onBack: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={onBack}
+      accessibilityRole="button"
+      accessibilityLabel="Back"
+      // A 48 px target that takes only 24 px of the row (and 40 of its height).
+      style={({ pressed }) => ({ width: 48, height: 48, marginHorizontal: -12, marginVertical: -4, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+    >
+      <Icon name="arrowLeft" size={24} color={t.colors.ink} strokeWidth={2} />
+    </Pressable>
+  );
 }
 
 /** Back arrow + title row for pushed (non-tab) screens. */
@@ -1182,6 +1201,7 @@ export function TopBar({
   const t = useTheme();
   // Desktop web: the back link, title, subtitle and right-hand control go into the page header instead.
   const desktopHeader = useDesktopHeaderPortal({ title, subtitle, onBack, right });
+  const { desktop } = useLayout();
   // Phones: the system header carries the back arrow, title and right-hand control; only the subtitle stays in the page.
   if (Platform.OS !== 'web') {
     return (
@@ -1197,10 +1217,16 @@ export function TopBar({
   }
   if (desktopHeader !== undefined) return <>{desktopHeader}</>;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12 }}>
-      <IconButton icon="back" label="Back" onPress={onBack} />
-      <View style={{ flex: 1 }}>
-        <RNText style={tx('800', 20, t.colors.ink, { letterSpacing: -0.5 })} numberOfLines={1}>
+    <View
+      style={
+        desktop
+          ? { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12 }
+          : { flexDirection: 'row', alignItems: 'center', gap: 20, paddingLeft: 16, paddingRight: 20, minHeight: 56, paddingVertical: 8 }
+      }
+    >
+      {desktop ? <IconButton icon="back" label="Back" onPress={onBack} /> : <BackArrow onBack={onBack} />}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <RNText style={desktop ? tx('800', 20, t.colors.ink, { letterSpacing: -0.5 }) : tx('800', 18, t.colors.ink)} numberOfLines={1}>
           {title}
         </RNText>
         {subtitle ? (

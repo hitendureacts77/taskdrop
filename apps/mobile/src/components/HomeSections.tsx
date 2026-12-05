@@ -693,48 +693,44 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
   );
 }
 
+/** How long the Just posted row holds each task. */
+const TICKER_HOLD_MS = 3500;
+
 /**
- * A news-style strip of what other people are posting right now, so a new customer sees what the app is for.
- * Titles scroll right to left at motion.tickerPxPerSec; a tap opens the live sheet with the full list. Reduced
- * motion shows the newest title still. Nothing renders until there is something real to show. (The desktop Home has
- * the Just posted tile under its map instead, task 1.27.)
+ * A news-style row of what other people are posting right now, so a new customer sees what the app is for. One
+ * task at a time, so no title is ever cut mid-word: the title ends in an ellipsis when long and the price stays
+ * whole; a tap opens the live sheet with the full list. Reduced motion shows the newest still. Nothing renders
+ * until there is something real to show. (The desktop Home has the Just posted tile under its map instead, task 1.27.)
  */
 function JustPosted({ tasks, onOpenList }: { tasks: Task[]; onOpenList: () => void }) {
   const t = useTheme();
   const reduced = useReducedMotion();
-  const [copyW, setCopyW] = useState(0);
-  const x = useRef(new Animated.Value(0)).current;
+  const [at, setAt] = useState(0);
+  const shown = useRef(new Animated.Value(1)).current;
   const rows = tasks.filter((r) => r.title.trim().length > 0);
-  const strip = rows.slice(0, 12);
-  const key = strip.map((r) => r.id).join(',');
-  const speed = t.motion.tickerPxPerSec;
+  const turns = reduced ? 1 : Math.min(rows.length, 12);
 
-  // A new list has a new width: stop, measure again, restart from the left.
+  // One task at a time: the next rises in after a short hold.
   useEffect(() => {
-    setCopyW(0);
-  }, [key]);
+    if (turns < 2) return;
+    const id = setInterval(() => setAt((i) => i + 1), TICKER_HOLD_MS);
+    return () => clearInterval(id);
+  }, [turns]);
+  const index = at % turns;
   useEffect(() => {
-    x.setValue(0);
-    if (reduced || copyW <= 0) return;
-    const loop = Animated.loop(
-      Animated.timing(x, { toValue: -copyW, duration: (copyW / speed) * 1000, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' }),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [x, reduced, copyW, speed]);
+    if (turns < 2) {
+      shown.setValue(1);
+      return;
+    }
+    shown.setValue(0);
+    const anim = Animated.timing(shown, { toValue: 1, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' });
+    anim.start();
+    return () => anim.stop();
+  }, [index, turns, shown]);
 
   if (rows.length === 0) return null;
 
-  const item = (r: Task, i: number) => (
-    <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center' }}>
-      {i > 0 ? <RNText style={tx('700', 12, t.colors.muted, { marginHorizontal: 18 })}>•</RNText> : null}
-      <RNText style={tx('600', 13, t.colors.ink)} numberOfLines={1}>
-        {r.title}
-      </RNText>
-      {r.benchmark_minor > 0 ? <RNText style={tx('700', 13, t.colors.ink)}>{` · ${rupees(r.benchmark_minor / 100)}`}</RNText> : null}
-    </View>
-  );
-  const copy = <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: 36 }}>{strip.map(item)}</View>;
+  const row = rows[index] ?? rows[0]!;
 
   return (
     <Pressable
@@ -750,19 +746,23 @@ function JustPosted({ tasks, onOpenList }: { tasks: Task[]; onOpenList: () => vo
         <LiveDot size={7} />
         <RNText style={tx('800', 12, t.colors.accentDeep)}>Just posted</RNText>
       </View>
-      <View style={{ flex: 1, overflow: 'hidden', paddingLeft: reduced ? 12 : 0 }}>
-        {reduced ? (
-          <RNText style={tx('600', 13, t.colors.ink)} numberOfLines={1}>
-            {rows[0]!.title}
-          </RNText>
-        ) : (
-          <Animated.View style={{ flexDirection: 'row', alignSelf: 'flex-start', transform: [{ translateX: x }] }}>
-            {/* Measured from the first copy only: the second is the seamless wrap-around. */}
-            <View onLayout={(e) => setCopyW(Math.round(e.nativeEvent.layout.width))}>{copy}</View>
-            <View>{copy}</View>
-          </Animated.View>
-        )}
-      </View>
+      <Animated.View
+        style={{
+          flex: 1,
+          minWidth: 0,
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingLeft: 12,
+          opacity: shown,
+          transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }],
+        }}
+      >
+        {/* The title gives way with an ellipsis; the price is always whole. */}
+        <RNText style={tx('600', 13, t.colors.ink, { flexShrink: 1, minWidth: 0 })} numberOfLines={1}>
+          {row.title}
+        </RNText>
+        {row.benchmark_minor > 0 ? <RNText style={tx('700', 13, t.colors.ink, { flexShrink: 0, paddingRight: 2 })} numberOfLines={1}>{` · ${rupees(row.benchmark_minor / 100)}`}</RNText> : null}
+      </Animated.View>
       <View style={{ paddingHorizontal: 10 }}>
         <Icon name="chevronRight" size={15} color={t.colors.muted} />
       </View>
@@ -775,8 +775,9 @@ function JustPosted({ tasks, onOpenList }: { tasks: Task[]; onOpenList: () => vo
  * to search or use your location. Both sides of the app show it -- workers to
  * find jobs near them, posters to reach workers near them. `right`: the live pill (task 1.19 F).
  */
-/** The least room the area (pin, place name, line under it) gets beside the live pill before the pill wraps. */
-const AREA_MIN = 210;
+/** The least room the area (pin, place name, line under it) gets beside the live pill before the pill wraps.
+ *  The web needs less, to keep the pill on the same row at 390 wide as the Android app does; the place name stays whole. */
+const AREA_MIN = Platform.OS === 'web' ? 155 : 210;
 
 function AreaBar({
   label,

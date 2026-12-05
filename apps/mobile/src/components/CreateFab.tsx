@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Pressable, Animated, Easing } from 'react-native';
+import { Pressable, Animated, Easing, Platform } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { useMode } from '../providers/ModeProvider';
@@ -18,7 +18,7 @@ export const FAB_HEIGHT = 48;
  * in blue on Earn. It slides out of view while the page scrolls down and comes back on scrolling up or when the
  * scrolling stops (160 ms; reduced motion: a fade). Posts a task on Hire, offers a service on Earn.
  */
-export function CreateFab({ bottom = 100 }: { bottom?: number }) {
+export function CreateFab({ bottom }: { bottom: number }) {
   const t = useTheme();
   const { go } = useNav();
   const { mode } = useMode();
@@ -69,10 +69,10 @@ export function CreateFab({ bottom = 100 }: { bottom?: number }) {
           paddingRight: 18,
           borderRadius: 999,
           backgroundColor: t.colors.btn,
-          shadowColor: t.colors.btn,
-          shadowOpacity: 0.35,
-          shadowRadius: 14,
-          shadowOffset: { width: 0, height: 10 },
+          // The Android app draws no glow under the pill, so the website does not either.
+          ...(Platform.OS === 'web'
+            ? null
+            : { shadowColor: t.colors.btn, shadowOpacity: 0.35, shadowRadius: 14, shadowOffset: { width: 0, height: 10 } }),
           transform: [{ scale: pressed ? 0.96 : 1 }],
         })}
       >

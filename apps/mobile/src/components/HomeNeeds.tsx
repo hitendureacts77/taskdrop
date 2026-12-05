@@ -14,6 +14,7 @@ import { HitArea, tx } from './primitives';
 import { formatINR } from './ui';
 import { NeedsNow } from './myTasks/NeedsNow';
 import { earnOf } from './myTasks/WorkerCard';
+import { useLayout } from '../lib/layout';
 
 /**
  * "Needs you now" on Home (task 1.19 F): the same list and rows as the top of My tasks / My work (lib/myTasksBoard,
@@ -104,6 +105,7 @@ export function HomeNeedsNow({
 }) {
   const t = useTheme();
   const { go } = useNav();
+  const { desktop } = useLayout();
   if (items.length === 0) return null;
   const where = side === 'hire' ? 'My tasks' : 'My work';
   return (
@@ -113,7 +115,8 @@ export function HomeNeedsNow({
         onPress={() => go('myTasks')}
         accessibilityRole="button"
         hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
-        style={{ alignSelf: 'flex-end', marginRight: 20, marginTop: 8 }}
+        // On the left on phones: the floating Post / Offer a service pill sits bottom right and covered it.
+        style={{ alignSelf: desktop ? 'flex-end' : 'flex-start', marginHorizontal: 20, marginTop: 8 }}
       >
         <HitArea x={8} y={10} />
         <RNText style={tx('700', 13, t.colors.accentDeep)}>

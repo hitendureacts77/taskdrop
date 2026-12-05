@@ -17,6 +17,7 @@ export type IconName =
   | 'star'
   | 'chevronRight'
   | 'back'
+  | 'arrowLeft'
   | 'plus'
   | 'minus'
   | 'play'
@@ -87,6 +88,7 @@ export type IconName =
 
 const STROKE: Partial<Record<IconName, string>> = {
   home: 'M4 10.6 12 4l8 6.6V20h-5v-6H9v6H4v-9.4Z',
+  arrowLeft: 'M19.5 12h-15M11 5.5 4.5 12l6.5 6.5',
   orders: 'M9 3.6h6v2.8H9zM6.4 5h11.2v15.4H6.4M9.6 11h5M9.6 15h5',
   wallet: 'M3.5 7.5h17v11h-17zM3.5 10.5h17M16 14h2',
   user: 'M6.3 18.8a6 6 0 0 1 11.4 0',
