@@ -51,6 +51,47 @@ function getNativeSpeech(): NativeSpeech | null {
   return nativeSpeech;
 }
 
+/**
+ * The microphone as the first-open permissions sheet sees it (lib/permissionsAsk.ts): 'unsupported' when there is no
+ * voice typing on this device, 'ask' when it has not been decided and can be asked.
+ */
+export async function micPermission(): Promise<'granted' | 'denied' | 'ask' | 'unsupported'> {
+  try {
+    if (Platform.OS === 'web') {
+      if (recognitionCtor() === null) return 'unsupported';
+      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) return 'unsupported';
+      const s = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+      return s.state === 'prompt' ? 'ask' : s.state;
+    }
+    const native = getNativeSpeech();
+    if (!native) return 'unsupported';
+    // Older builds of the module may lack the read-only call; then the sheet simply asks (no prompt if already allowed).
+    const read = (native as unknown as { getPermissionsAsync?: () => Promise<{ granted: boolean; canAskAgain?: boolean }> }).getPermissionsAsync;
+    if (typeof read !== 'function') return 'ask';
+    const p = await read.call(native);
+    if (p.granted) return 'granted';
+    return p.canAskAgain === false ? 'denied' : 'ask';
+  } catch {
+    // Web browsers without the microphone entry in the Permissions API: just ask.
+    return Platform.OS === 'web' && recognitionCtor() !== null ? 'ask' : 'unsupported';
+  }
+}
+
+/** Raise the microphone prompt now. On the web the stream is stopped at once; only the answer matters. */
+export async function askMic(): Promise<boolean> {
+  try {
+    if (Platform.OS === 'web') {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+      return true;
+    }
+    const native = getNativeSpeech();
+    return native ? (await native.requestPermissionsAsync()).granted : false;
+  } catch {
+    return false;
+  }
+}
+
 // Indian English understands the mix of English and Hindi words people
 // actually use when describing a job.
 const LANG = 'en-IN';
