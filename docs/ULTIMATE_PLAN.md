@@ -196,7 +196,7 @@ Launch day is about **two weeks after the last of these three clocks finishes** 
 
 | | You | Claude |
 |---|---|---|
-| 1 | **Book the CA** (S.2). It is the most important task in the plan: S.8 and decisions 10 and 17 wait for it | Fix the browser tests (red on 4 Dec: 3 tests), so the next production release can go (R.2) |
+| 1 | **Book the CA** (S.2). It is the most important task in the plan: S.8 and decisions 10 and 17 wait for it | Release to production once the tests on the newest code are green (R.2) |
 | 2 | Send the Plan B questions to Razorpay (S.4) and the brief to two lawyers (S.3). Decision 59 if Razorpay says no | Run the release when the tests are green and send you the Approve link (R.2) |
 | 3 | **Name your 2 or 3 launch areas** (decision 38) | Finish the design picks already made: ask box first, the tucking Post button, the guest sign-in sheet (R.2) |
 | 4 | New SIM for WhatsApp sign-in, then say "SIM ready" (S.6) | Set up WhatsApp sign-in on production (S.6) |
@@ -296,7 +296,7 @@ You asked (18 Nov) to build the design "TaskDrop Upwork for Gig Tasks D31 v11", 
 **Still to do: Claude's**
 
 - [x] Click through **Top up** in a browser on a test sign-in: done 20 Nov by `e2e/topup.spec.ts`, which now runs in the End-to-end job after every merge
-- [ ] **Browser tests are red** (4 Dec, 08:02 UTC run): "nothing to promote says so and offers to post a task" (desktop) and Explore at 800 x 360 and 640 x 360. Fix before the next production release
+- [x] **Browser tests are red** · Done 4 Dec (PR 845): the full run on `6ee4d043` passed
 
 </details>
 
@@ -428,7 +428,7 @@ The progress of the whole review is in `docs/APPLICATION_ANALYSIS_AND_IMPROVEMEN
 
 **Production and sign-in**
 
-- [ ] **Production release (wallet session):** not started. The two-person test was running on `418e6a67` and the browser tests on the newest app code (`7a91ad64`) were queued. When both are green, Claude starts the release and sends you the Approve link. Until then, do not merge app or server code and do not test on staging (docs-only merges are fine). No full browser run on the newest code has finished yet. · Checked 4 Dec: still not released since 2 Dec, and the newest browser test run is red (3 tests).
+- [ ] **Production release (wallet session):** not started. The two-person test was running on `418e6a67` and the browser tests on the newest app code (`7a91ad64`) were queued. When both are green, Claude starts the release and sends you the Approve link. Until then, do not merge app or server code and do not test on staging (docs-only merges are fine). No full browser run on the newest code has finished yet. · Checked 4 Dec: still not released since 2 Dec, and the 3 red browser tests were fixed the same day (PR 845; full run on `6ee4d043` passed).
 - [ ] **WhatsApp sign-in on production (S.6):** waiting for your new SIM, in a phone with no WhatsApp on it. Say "SIM ready". Plan note [PR 805](https://github.com/hitendureacts77/taskdrop/pull/805) is not merged.
 - [ ] **Google sign-in showing taskdrop.in (2.22 (e)):** code and settings are in, but the setting is not switched on (Vercel's daily build limit). The next successful deployment switches it on; a real sign-in is untested. Say "switch on Google sign-in". Plan note [PR 819](https://github.com/hitendureacts77/taskdrop/pull/819) is not merged.
 
@@ -442,6 +442,7 @@ The progress of the whole review is in `docs/APPLICATION_ANALYSIS_AND_IMPROVEMEN
 **Review fixes still open**
 
 - [ ] **Admin lists (E9, E12, E16, E18, E20, E21, E22, admin side of G6):** never started. Waiting for your trust of the `Taskdrop administrator` folder in the desktop app.
+- [ ] **Find work map on a short screen** (found 4 Dec): in a browser under 500 px tall (a phone turned sideways, e.g. 800 x 360) the map is only about 83 px high and the bottom sheet covers all of it. PR 845 fixed the zoom, not this, and the size tests do not check it. A layout fix, waiting for your yes
 - [ ] **Phone checks:** C11 (animations) and C16 (smaller Android build) are only partly done. Tab swiping, long scrolling, the new page-by-page lists (also not seen in a signed-in browser), and screen-reader labels (D7, D10) are not checked. PRs 820 and 822 are not published to installed apps.
 - [ ] **H11 money tests:** the live Razorpay webhook was only tested in SQL. Waiting for your GitHub secret `STAGING_RAZORPAY_WEBHOOK_SECRET` (the **test** one, never live) and, for the dispute-then-release browser test, a staging admin test account.
 - [ ] **G10 and H17:** partly done. G10 needs the bigger database (G11, yours).
@@ -7441,6 +7442,7 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 
 ## Changelog
 
+- **2026-12-04 (Browser tests green again · Done 4 Dec, PR 845):** [x] the three red tests are fixed and the full run on `6ee4d043` passed. Found while checking: on a short screen the Find work map is hidden behind the bottom sheet (noted in R.2).
 - **2026-12-04 (Plan tidy-up: out-of-date lines · Done 4 Dec):** [x] closed lines that events had overtaken (SMS safety 2.8, keyboard 1.8 you had accepted, branches already deleted, picomatch, old app update, D32 Home look, Vercel and custom-domain follow-ups). 2.16, 3.3c, 5.8, 5.8b and 5.10 are now reference cards, not open tasks. The "Do these now" table is current. Found while checking: the browser tests are red.
 - **2026-12-04 (Full app review, redesigned screens built · Done 4 Dec, PRs 826-836, admin PR 115):** [x] the redesigned screens from the 3 Dec canvas are built and merged into redesigned-2.0. **PR 826 + 834**: the "Only on TaskDrop" badge on tasks (migration 321). **PR 827**: B6, B7 and B18 (offer sent, Find work badge, failed-load state). **PR 828**: I16, A11, I7 and B21 (hire-and-pay sheet, review, Profile, Help). **PR 829**: D15, the web app can be installed and shows an offline page. **PR 830**: Home, I18/A17, I12, J3-B, J7 and D18 (ask box first, New here card, Just posted, + Post pill, streak, desktop first paint, landscape). **PR 831**: A12 and the I11 fee words on Place and Budget. **PR 832 + admin PR 115**: B12 notifications and I13 task alerts, with the settings in admin (migration 322). **PR 833**: I15/A3 setup in 2 steps, and A4. **PR 835 + 836**: A2 guest sign-in sheet, I2 live strip on sign-in, A5 (migration 323). Migrations 321, 322 and 323 are applied on staging only; production waits for the release. Check of the whole thing: migrations 321, 322 and 323 are recorded on staging; checked 4 Dec after the staging database was restarted (~02:30 UTC, about 6 hours of slowdown): the public liveCounts call answers 200 with openTasks and topPayTodayMinor; the browser specs accounts, walkthrough, planB, notifications, sizes, pwa and ui ran against staging: 127 passed, 0 failed (18 min); the screens (sign-in live strip, 2-step setup, Hire and Earn Home, Budget fee breakdown, Review sent, notification settings, Help, offline page) are covered by those specs, a hand look in the browser was not done; no fixes were needed
   - Decided 4 Dec (owner said Claude decides): (a) task-alert starting settings kept as they are (ON for workers with 1+ finished job, OFF for others; 3 a day; quiet 10 pm-8 am; no budget in the alert; 10% held back; Tips push OFF). (b) Location stays out of setup; the app asks for it where it is needed (Explore location sheet, nearby); photo, bio and languages stay in Profile. (c) Legal texts (documents.ts Terms, disputePolicy.ts) now use the app's fee words: Service fee (added when you hire) and TaskDrop fee (taken from the worker's price); still on the lawyer list. (d) Deviations accepted: no Pending tab (Offer sent opens Offers, one place for offers); review Not now reminder stays phone-only (a server job would spend Inngest runs); Earn streak = on-time streak; Unique badge blue in Earn (Earn is always royal blue); Your regulars without a rated-well filter (short list; future idea).
