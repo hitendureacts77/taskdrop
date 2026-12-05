@@ -14,7 +14,7 @@ import { Shimmer } from './kit';
 import { JobsMap, type JobPin } from './JobsMap';
 import { personPin } from './mapPins';
 import { LocationSheet } from './LocationSheet';
-import { MapStrip, STRIP_HEIGHT } from './MapStrip';
+import { MapStrip, STRIP_FILL, STRIP_HEIGHT } from './MapStrip';
 import { cardSurface } from './ui';
 import { Pressy, tx } from './primitives';
 
@@ -81,7 +81,7 @@ export function HelpersNearHero() {
     body = (
       <MapStrip
         testID="home-helpers-map"
-        map={<JobsMap me={area} pins={pins} selectedId={null} onSelect={openMap} height={STRIP_HEIGHT} ringKm={NEAR_KM} tone="people" bare onReady={() => setTilesReady(true)} />}
+        map={<JobsMap me={area} pins={pins} selectedId={null} onSelect={openMap} height={STRIP_HEIGHT} fill={STRIP_FILL} ringKm={NEAR_KM} tone="people" bare onReady={() => setTilesReady(true)} />}
         shade={!tilesReady || list === null ? name || 'Your area' : null}
         updating={known.updating}
         kicker={'NEAR ' + (name || 'YOU').toUpperCase()}

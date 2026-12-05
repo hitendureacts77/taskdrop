@@ -2540,6 +2540,8 @@ done 1.18
 - [x] Phone update: installed the staging app (build r2dec) over USB, as you asked instead of an OTA; it opens with no crash, and zoomed out the Find work map shows each group's highest price, none red · Done 2 Dec
 - [x] [opus] Map: where two price labels overlap, the bigger price now sits on top (seen on your phone: ₹3,500 half covered ₹4,500); phone map and website (PR 739) · Done 2 Dec
 - [x] [sonnet] Row K (1 Dec video): a worker's skills are learned from the jobs they finish ("Repairs ×3"), kept apart from the skills they picked, hideable when wrong, and used to match Find work; migration 293 (PR 726) · Done 3 Dec
+- [x] [sonnet] Row M (1 Dec video): Profile shows the reviews you got as a customer in Hire and as a worker in Earn, never mixed or left over after switching (PR 722) · Done 2 Dec
+- [x] [sonnet] Row L (1 Dec video): the "How TaskDrop works" map pictures are busy and colourful: Earn shows many task prices around you, Hire many worker service icons; retaken 5 Dec with today's words (task, worker) · Done 5 Dec
 - [x] [sonnet] Wallet rows H, I, J (owner video 1 Dec; PR 724, merged 2 Dec on top of PR 761): the poster's card shows only **Held safely by Razorpay** and a "Held now" list (one row per task, its title and amount, newest first) with older payments folded under "Past payments" — never a spent total; the worker's card shows **Held for you by Razorpay** next to **On its way to your bank** (approved, or released in the last 3 days); the card is livelier (count-up numbers, rows slide in). Migration 295 (my_money_ledger only adds keys) · Done 2 Dec
 - [x] admin.taskdrop.in rebuild · Done 3 Dec (rebuilt from admin PR 111)
 
@@ -2631,7 +2633,7 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 **Left, waiting on you:** try the points above. Back after paying needs one test payment by you.
 </details>
 <details id="t1-27" data-short="Professional UI pass">
-<summary>[CLAUDE] <b>1.27</b> Professional UI pass: desktop first, then phone web = APK <small>· added 4 Dec · look and layout only, every feature kept · built and merged 4-5 Dec (PRs 844, 847, 848, 849, 853, 854) · Done 5 Dec 2026 · taskdrop.in has it · staging app installed on your phone 5 Dec · waiting for your look</small></summary>
+<summary>[CLAUDE] <b>1.27</b> Professional UI pass: desktop first, then phone web = APK <small>· added 4 Dec · look and layout only, every feature kept · built and merged 4-5 Dec (PRs 844, 847, 848, 849, 853, 854, 860) · Done 5 Dec 2026 · taskdrop.in has it · staging app installed on your phone 5 Dec · waiting for your look</small></summary>
 
 **What you said (4 Dec):** location must be asked the moment someone opens the app (guest or signed in), in Chrome and in the app. The map is Home's hero but desktop hides it. Onboarding, sign-in and buttons on Chrome desktop look amateur: some parts tiny, some oversized, buttons badly framed. You want a professional website standard on desktop, and Chrome at phone width to look exactly like the APK.
 
@@ -2662,7 +2664,28 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 
 **Installed on your phone (5 Dec):** staging app built here from 5dbe0a91 (Expo's CI minutes are used up until 1 Jan), saved as `apk/taskdrop-staging-5dec-127.apk`, installed over USB; Home opens with no crash. The "All in My work" link is now clear of the floating button, but the button still overlaps the bottom corner of the Your Tasks card (small point left). Only Home was looked at on the phone.
 
+**Floating button fix (5 Dec, PR 860):** the Post / Offer a service pill shows its label when Home opens, then folds to a round + after 3 s or at the first scroll, so it no longer covers the Your Tasks card. Merged; taskdrop.in gets it with the next deploy. Installed on your phone 5 Dec 09:56 (staging app, built locally from eaa0ecb5; it opens, no crash). Same APK installed again over USB at 10:14 when you asked for the latest one (phone file matched it already; opens, no crash). Waiting for your look: the phone was locked, so the folded button on Home is not checked on the phone yet. All six 1.27 sessions checked 5 Dec: every PR merged, no work left in their folders. Still open from them: the other screens not compared with the app on the phone, and the Find work panel gap on Earn desktop.
+
 **Left, waiting on you:** look at taskdrop.in on Chrome desktop and at phone width, and at the app on your phone, and say what still looks off.
+</details>
+
+<details id="t1-28" data-short="5 Dec video notes">
+<summary>[CLAUDE] <b>1.28</b> Your 5 Dec video notes: three phone recordings, 6 changes <small>· added 5 Dec · Done 5 Dec 2026 · built in parallel and merged 5 Dec (PRs 867, 868, 869, 870, 871) · migration 325 on staging · taskdrop.in has it after the deploy · staging app installed on your phone 5 Dec · waiting for your look</small></summary>
+
+**What you said (5 Dec, three recordings):** Hire Home should not show Your regulars and Book again; the map is the hero, so put the real map inside the workers-near-you card (like desktop), right after Needs you now, with Workers near you and Full map kept. On desktop Explore and Find work, the top card should scroll away with the list like the phone sheet. A finished task needs a way to be pushed from Completed to Closed. Profile looks poor, its mode buttons are too big, and Share my profile should be in Hire too. Promotions should not list every task: the task itself gets "Promote my task", and Promotions only shows your promoted tasks, a "Promote an existing task" button that opens the task at that card, and a how-to walkthrough.
+
+**Built:**
+- [x] Hire Home (phone): Your regulars and Book again removed (still in Profile → My regulars). The map card is now a tall live map with the words in a small card over its bottom, for Hire (jade) and Earn (blue) (PR 869).
+- [x] Desktop Explore / Find work panel: the hero card, filters and tabs scroll away with the list; only the title row stays. A pin picked on the map still scrolls the list to its row (PR 868).
+- [x] My tasks: "Move to Closed" on a Completed task's ⋯ menu, and "Move back to Completed" from Closed. The task status stays COMPLETED (money and reviews untouched); a new flag files it, written only by the task's own customer through the server (migration 325, applied on staging; api op `setTaskClosed` deployed) (PR 867).
+- [x] Profile: one compact Hire / Earn switch instead of two big boxes, Share my profile in Hire too, tidier spacing, My regulars shown once (PR 871).
+- [x] Promotions: header with "Promote an existing task" (pick a task, it opens at the new "Promote my task" card and flashes it) and "How promoting works" (4 steps), then Your promotions. Every open task page has the "Promote my task" card; a promoted one says so with See results. Same for services on the Earn side (PR 870).
+
+**Checked:** `npm run check` green on every PR; the closing flag tried on staging (counts moved and back); desktop panel scroll and pin pick, Profile Hire and Earn, Promotions picker and task focus seen in the browser.
+
+**On your phone (5 Dec 12:43):** you asked for the update. Staging app built locally from 40d3d441 (JavaScript only) and installed over USB; it opens with no crash, and Share my profile shows in Hire.
+
+**Left, waiting on you:** look at taskdrop.in and the app. Only Hire Home's top and the Hire Profile were checked on the phone.
 </details>
 
 > **GATE 1: do not start Step 3 until all of these are true** (Step 2 can start at the same time as Step 1)
@@ -7483,6 +7506,7 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 ## Changelog
 
 - **2026-12-05 (No phone code on screen; Enhance with AI for guests · Done 5 Dec):** [x] the guest "Post my task" sheet and the sign-in page no longer show the number box or texted code: WhatsApp and Google only (you, 5 Dec: "We are not using any OTP features"). The admin switch stays on for staging because automated tests sign in with the on-screen code; only test browsers (or a staging link with `?phone-door=1`) see it. "Enhance my post with AI" was already live on taskdrop.in but hidden from guests; guests now see it, sign in with WhatsApp or Google on tap, and the rewrite runs by itself. Production: switch `signin_phone` off there with the S.6 release.
+- **2026-12-05 (1 Dec video rows L and M · Done 5 Dec):** [x] busy walkthrough maps retaken with today's words; Profile reviews per role (PR 722) recorded under task 1.23.
 - **2026-12-05 (Find work map on a short screen, fix drawn · design only):** two options in `docs/design/short-screen-map/index.html`; waiting for your pick. Nothing in the app changed.
 - **2026-12-04 (Browser tests green again · Done 4 Dec, PR 845):** [x] the three red tests are fixed and the full run on `6ee4d043` passed. Found while checking: on a short screen the Find work map is hidden behind the bottom sheet (noted in R.2).
 - **2026-12-04 (Plan tidy-up: out-of-date lines · Done 4 Dec):** [x] closed lines that events had overtaken (SMS safety 2.8, keyboard 1.8 you had accepted, branches already deleted, picomatch, old app update, D32 Home look, Vercel and custom-domain follow-ups). 2.16, 3.3c, 5.8, 5.8b and 5.10 are now reference cards, not open tasks. The "Do these now" table is current. Found while checking: the browser tests are red.

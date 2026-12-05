@@ -286,6 +286,8 @@ export function NearMap({
   const [tip, setTip] = useState(false);
   const reduced = useReducedMotion();
   const list = useRef<ScrollViewInstance>(null);
+  // Desktop: the hero, controls and tabs scroll with the list, so a row's place starts below them.
+  const listHeadH = useRef(0);
 
   // Android Back with a pin's card open closes the card first, then works as usual (P1-4).
   const inFrontHere = screen === hostScreen.current;
@@ -569,7 +571,7 @@ export function NearMap({
   // The panel's list follows a pin picked on the map.
   const scrollToRow = (id: string) => {
     const i = ids.indexOf(id);
-    if (i >= 0) list.current?.scrollTo({ y: Math.max(0, i * (ROW_H + ROW_GAP) - ROW_H), animated: !reduced });
+    if (i >= 0) list.current?.scrollTo({ y: Math.max(0, listHeadH.current + ROW_GAP + i * (ROW_H + ROW_GAP) - ROW_H), animated: !reduced });
   };
   const pick = (id: string | null) => {
     setPicked(id);
@@ -1047,8 +1049,6 @@ export function NearMap({
                     </View>
                   </Pressy>
                 </View>
-                {pickedHelper ? null : heroCard(false)}
-                {controls}
               </View>
 
               {pickedHelper ? (
@@ -1056,12 +1056,15 @@ export function NearMap({
                   <HelperSheet worker={pickedHelper} onClose={close} />
                 </ScrollView>
               ) : (
-                <>
-                  <View style={{ paddingHorizontal: 16 }}>{tabRow}</View>
-                  <FadeList listRef={list} contentStyle={{ padding: 8, paddingBottom: 28, gap: ROW_GAP }}>
-                    {rows}
-                  </FadeList>
-                </>
+                <FadeList listRef={list} contentStyle={{ padding: 8, paddingBottom: 28, gap: ROW_GAP }}>
+                  {/* The best offer (or nearest helper), the controls and the tabs scroll away with the list, like the phone sheet. */}
+                  <View style={{ paddingHorizontal: 8, gap: 12, paddingBottom: 8 }} onLayout={(e) => (listHeadH.current = e.nativeEvent.layout.height)}>
+                    {heroCard(false)}
+                    {controls}
+                    {tabRow}
+                  </View>
+                  {rows}
+                </FadeList>
               )}
 
               <View style={{ paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: 1, borderColor: t.colors.line }}>

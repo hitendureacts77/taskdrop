@@ -2127,6 +2127,23 @@ await t("setTaskDue: a new date or none (open task) goes to set_task_due; a past
   assert.ok(!(await runOp("setTaskDue", { taskId: "nope", dueAt: null }, ctx(fake()))).ok);
 });
 
+await t("setTaskClosed: moves a finished task to Closed or back through set_task_poster_closed; closed must be true or false", async () => {
+  const at = "2026-12-05T10:00:00Z";
+  const f = fake(() => ({ data: at, error: null }));
+  const moved = await runOp("setTaskClosed", { taskId: TASK, closed: true }, ctx(f));
+  assert.ok(moved.ok);
+  assert.equal(f.calls[0].rpc, "set_task_poster_closed");
+  assert.deepEqual(f.calls[0].args, { p_task_id: TASK, p_closed: true });
+  assert.deepEqual(moved.ok ? moved.data : null, { id: TASK, poster_closed_at: at });
+  const g = fake(() => ({ data: null, error: null }));
+  const back = await runOp("setTaskClosed", { taskId: TASK, closed: false }, ctx(g));
+  assert.ok(back.ok);
+  assert.deepEqual(g.calls[0].args, { p_task_id: TASK, p_closed: false });
+  assert.ok(!(await runOp("setTaskClosed", { taskId: TASK, closed: "yes" }, ctx(fake()))).ok);
+  assert.ok(!(await runOp("setTaskClosed", { taskId: TASK }, ctx(fake()))).ok);
+  assert.ok(!(await runOp("setTaskClosed", { taskId: "nope", closed: true }, ctx(fake()))).ok);
+});
+
 // ------------------------------------------------------------------- batch --
 
 await t("a batch runs several reads at once and answers each in order", async () => {

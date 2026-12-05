@@ -729,6 +729,16 @@ export const WRITE_OPS: Record<string, Op> = {
     return { id: taskId, due_at: dueAt };
   },
   /**
+   * Move a finished task to the Closed tab of My tasks, or back to Completed (owner video notes 5 Dec, migration
+   * 325). Only a filing flag: the status stays COMPLETED. The database checks it is the caller's own completed task.
+   */
+  setTaskClosed: async (ctx, a) => {
+    const taskId = uuid(a, "taskId");
+    if (typeof a.closed !== "boolean") throw bad("closed");
+    const at = take(await ctx.db.rpc("set_task_poster_closed", { p_task_id: taskId, p_closed: a.closed }));
+    return { id: taskId, poster_closed_at: (at as string | null) ?? null };
+  },
+  /**
    * "Top up" on an open post (D31, migration 194): raise the top-up to a bigger step. The database decides
    * everything (own open request only, upward only, new price, crew slots, the ₹1,00,000 cap). An auto-hire task
    * pays from the wallet the moment an offer arrives, so, like createTask, the wallet must cover the new amount.

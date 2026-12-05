@@ -72,6 +72,24 @@ export function posterTabOf(status: string): number {
   }
 }
 
+/** What the list tab of a task reads: its status, and whether the customer filed a finished one under Closed. */
+export type ListTabTask = { status: string; poster_closed_at?: string | null };
+
+/**
+ * The tab a task's card sits in. A completed task the customer moved to Closed (owner video notes 5 Dec, migration
+ * 325) sits under Closed; its status, and so its card, stays Completed. Everything else is posterTabOf.
+ */
+export function posterListTab(task: ListTabTask): number {
+  const tab = posterTabOf(task.status);
+  return tab === 2 && task.poster_closed_at ? 3 : tab;
+}
+
+/** "Move to Closed" (true), "Move back to Completed" (false), or neither (null) for this task's ⋯ menu. */
+export function closeMoveOf(task: ListTabTask): boolean | null {
+  if (posterTabOf(task.status) !== 2) return null;
+  return !task.poster_closed_at;
+}
+
 /** Someone was picked for it: the card shows who, the money and a next step. */
 export function isHired(status: string): boolean {
   return posterTabOf(status) === 1 || posterTabOf(status) === 2;

@@ -1366,6 +1366,12 @@ export const setRepeat = (taskId: string, every: 'week' | 'month' | null) =>
 /** A new date on an open post, or null to make it open-ended (plan 1.19 J). A crew's posts move together. */
 export const setTaskDue = (taskId: string, dueAt: string | null) =>
   act<{ id: string; due_at: string | null }>('setTaskDue', { taskId, dueAt });
+/**
+ * Move a finished task of mine to the Closed tab (closed = true) or back to Completed (false); owner video notes
+ * 5 Dec, migration 325. Its status stays COMPLETED. A crew's finished slots move together.
+ */
+export const setTaskClosed = (taskId: string, closed: boolean) =>
+  act<{ id: string; poster_closed_at: string | null }>('setTaskClosed', { taskId, closed });
 /** Raise the top-up on an open post to a bigger step (migration 194). The server works out the new price. */
 export const raiseTopUp = (taskId: string, topUpPct: number) =>
   act<{ id: string; topup_pct: number; benchmark_minor: number } | null>('raiseTopUp', { taskId, topUpPct });
