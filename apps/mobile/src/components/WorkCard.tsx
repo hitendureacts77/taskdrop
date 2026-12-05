@@ -268,8 +268,8 @@ export const WorkCard = memo(function WorkCard({
         style={[
           cardSurface(t),
           {
-            // Compact (1.31): as tall as its content, no spacer rows. The title block is fixed at 2 lines, so
-            // cards in a row stay level, and the price row (price, date, buttons) always sits inside the card.
+            // Compact (1.31): as tall as its content, no spacer rows. The title takes one or two lines (no reserved empty line), so
+            // the price row (price, date, buttons) always sits inside the card.
             gap: 6,
             // An emergency task is a red card (docs/design/now-button/NowList.dc.html).
             borderColor: now ? t.colors.nowFill : t.colors.line,
@@ -301,7 +301,7 @@ export const WorkCard = memo(function WorkCard({
             </Pressable>
           ) : null}
         </View>
-        <RNText style={tx('800', 15, cInk, { letterSpacing: -0.2, lineHeight: 19, height: 38 })} numberOfLines={2}>
+        <RNText style={tx('800', 15, cInk, { letterSpacing: -0.2, lineHeight: 19 })} numberOfLines={2}>
           {task.title}
         </RNText>
         <RNText style={tx('600', 12, cSub)} numberOfLines={1}>
