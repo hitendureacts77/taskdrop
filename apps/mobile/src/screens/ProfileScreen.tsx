@@ -152,7 +152,7 @@ export function ProfileScreen() {
   // lives under Account & settings → App, for whoever goes looking.
   const memberRows: MenuRow[] = worker
     ? [{ icon: 'trending' as IconName, label: 'My earnings and tasks', go: 'analytics' as ScreenName }, ...WORKER_ROWS]
-    : POSTER_ROWS;
+    : POSTER_ROWS.filter((r) => r.go !== 'regulars' || regulars.length === 0); // the faces row below opens the same page
   // Rows the account drawer had that no other tab carries: the bank or UPI accounts and How TaskDrop works (decision 2, task 1.19).
   const accountRows: MenuRow[] = [
     { icon: 'card' as IconName, label: 'Bank & UPI accounts', go: 'profile', act: () => setAccounts(true) },
@@ -326,7 +326,8 @@ export function ProfileScreen() {
                 <HitArea x={8} y={12} />
                 <RNText style={tx('700', 13, '#FFFFFF')}>See as others ›</RNText>
               </Pressable>
-              {worker ? (
+              {/* Both sides share the same public profile link; the words never say "hire me". */}
+              {userId ? (
                 <Pressable
                   onPress={() => {
                     const path = pathForEntry('publicProfile', { userId });
@@ -346,8 +347,8 @@ export function ProfileScreen() {
                   accessibilityLabel="Share my profile"
                   style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: onHero.text, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, opacity: pressed ? 0.85 : 1 })}
                 >
-                  <Icon name="share" size={15} color={onHero.letter} />
-                  <RNText style={tx('700', 14, onHero.letter)}>Share my profile</RNText>
+                  <Icon name="share" size={15} color={worker ? onHero.letter : onHero.letterHire} />
+                  <RNText style={tx('700', 13, worker ? onHero.letter : onHero.letterHire)}>Share my profile</RNText>
                 </Pressable>
               ) : null}
             </View>
@@ -364,7 +365,7 @@ export function ProfileScreen() {
   const modeBlockInner = (
         <>
           {sectionLabel('MODE')}
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 11 }}>
+          <View style={{ flexDirection: 'row', gap: 4, marginTop: 8, padding: 4, borderRadius: 999, backgroundColor: t.colors.surface2 }}>
             {(['poster', 'worker'] as const).map((m) => {
               const on = mode === m;
               return (
@@ -372,29 +373,26 @@ export function ProfileScreen() {
                   key={m}
                   onPress={() => void switchMode(m)}
                   accessibilityRole="button"
+                  accessibilityLabel={m === 'poster' ? 'Hire, getting things done' : 'Earn, earning money'}
                   accessibilityState={{ selected: on }}
                   style={({ pressed }) => ({
                     flex: 1,
-                    borderRadius: 18,
-                    paddingVertical: 16,
-                    paddingHorizontal: desk ? 6 : 12,
-                    backgroundColor: on ? t.colors.accentSoft : t.colors.surface,
-                    borderWidth: 2,
-                    borderColor: on ? t.colors.accent : t.colors.line,
-                    transform: [{ scale: pressed ? 0.97 : 1 }],
+                    height: 40,
+                    borderRadius: 999,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: on ? t.colors.btn : 'transparent',
+                    opacity: pressed ? 0.85 : 1,
                   })}
                 >
-                  <RNText style={tx('800', 15, on ? t.colors.accentDeep : t.colors.ink, { textAlign: 'center' })}>
-                    {m === 'poster' ? 'Getting things done' : 'Earning money'}
-                  </RNText>
-                  <RNText style={tx('700', 12, on ? t.colors.accentDeep : t.colors.muted, { textAlign: 'center', marginTop: 3 })}>
+                  <RNText style={tx('800', 14, on ? t.colors.onBtn : t.colors.muted)} numberOfLines={1}>
                     {m === 'poster' ? 'Hire' : 'Earn'}
                   </RNText>
                 </Pressable>
               );
             })}
           </View>
-          <RNText style={tx('400', 12, t.colors.muted, { marginTop: 9, lineHeight: 18 })}>
+          <RNText style={tx('400', 12, t.colors.muted, { marginTop: 8, lineHeight: 18 })}>
             {worker ? 'You browse tasks and send offers.' : 'You post tasks and pick a worker.'}
           </RNText>
         </>
@@ -404,11 +402,11 @@ export function ProfileScreen() {
   // I7: invite a friend with my referral code (the Wallet card stays too).
   const inviteCard =
     userId && !guest && profile?.referral_code ? (
-      <View style={{ ...cardSurface(t, 18), flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginTop: desk ? 0 : 16 }}>
-        <Icon name="gift" size={20} color={t.colors.accentDeep} />
+      <View style={{ ...cardSurface(t, 18), flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14, marginTop: desk ? 0 : 16 }}>
+        <Icon name="gift" size={18} color={t.colors.accentDeep} />
         <View style={{ flex: 1 }}>
           <RNText style={tx('700', 13, t.colors.ink)}>Invite a friend</RNText>
-          <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })}>Your code {profile.referral_code} · share on WhatsApp</RNText>
+          <RNText style={tx('400', 12, t.colors.muted, { marginTop: 1 })}>Your code {profile.referral_code}</RNText>
         </View>
         <Pressable
           onPress={() => {
@@ -421,15 +419,15 @@ export function ProfileScreen() {
           }}
           accessibilityRole="button"
           accessibilityLabel="Invite a friend"
-          style={({ pressed }) => ({ backgroundColor: t.colors.btn, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 16, opacity: pressed ? 0.85 : 1 })}
+          style={({ pressed }) => ({ backgroundColor: t.colors.btn, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 14, opacity: pressed ? 0.85 : 1 })}
         >
-          <RNText style={tx('700', 13, t.colors.onAccent)}>Invite</RNText>
+          <RNText style={tx('700', 12.5, t.colors.onAccent)}>Invite</RNText>
         </Pressable>
       </View>
     ) : null;
 
   const progressCard = progress && progress.next ? (
-            <View style={{ ...cardSurface(t, 18), padding: desk ? 20 : 16, marginTop: desk ? 0 : 24 }}>
+            <View style={{ ...cardSurface(t, 18), padding: desk ? 20 : 16, marginTop: desk ? 0 : 16 }}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
                 <RNText style={tx('800', 15, t.colors.ink)}>Finish your profile</RNText>
                 <RNText style={tx('700', 12, t.colors.muted)}>
@@ -475,7 +473,7 @@ export function ProfileScreen() {
   const learnedBlock = worker && !guest ? <LearnedSkills desk={desk} refreshKey={focusTick} /> : null;
 
   const regularsBlock = !worker && !guest && regulars.length > 0 ? (
-            <View style={desk ? deskCard : { marginTop: 28 }}>
+            <View style={desk ? deskCard : { marginTop: 24 }}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
                 {sectionLabel('MY REGULARS')}
                 <Pressable {...linkTo('/my-regulars', () => go('regulars'))} hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }} accessibilityRole="link">
@@ -542,7 +540,7 @@ export function ProfileScreen() {
   const half = Math.ceil(rows.length / 2);
   const menuCard = (
         <>
-          <View style={{ ...cardSurface(t, 18), marginTop: split || desk ? 0 : 28, paddingHorizontal: 14, ...(desk ? { flexDirection: 'row' as const, gap: u(40), paddingVertical: u(6) } : null) }}>
+          <View style={{ ...cardSurface(t, 18), marginTop: split || desk ? 0 : 24, paddingHorizontal: 14, ...(desk ? { flexDirection: 'row' as const, gap: u(40), paddingVertical: u(6) } : null) }}>
             {desk ? (
               <>
                 <View style={{ flex: 1, minWidth: 0 }}>{rows.slice(0, half).map((r, i) => menuRow(r, i === half - 1))}</View>
@@ -564,7 +562,7 @@ export function ProfileScreen() {
               flexDirection: 'row',
               alignItems: 'baseline',
               justifyContent: 'space-between',
-              marginTop: desk ? 0 : 28,
+              marginTop: desk ? 0 : 24,
             }}
           >
             {sectionLabel('THEME')}
@@ -602,7 +600,7 @@ export function ProfileScreen() {
 
   const reviewsBlock = (
         <>
-          {guest ? null : sectionLabel(worker ? 'WORKER REVIEWS' : 'CUSTOMER REVIEWS', { marginTop: desk ? 0 : 32 })}
+          {guest ? null : sectionLabel(worker ? 'WORKER REVIEWS' : 'CUSTOMER REVIEWS', { marginTop: desk ? 0 : 24 })}
           {!guest && reviews === null && (
             <View accessibilityLabel="Loading reviews" style={{ marginTop: 12, gap: 10 }}>
               {[0, 1].map((k) => (
@@ -650,7 +648,7 @@ export function ProfileScreen() {
 
   // Terms, Privacy and Sign out: one small line of links.
   const links = (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 18, marginTop: desk ? 0 : 32, paddingVertical: 8 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 18, marginTop: desk ? 0 : 24, paddingVertical: 8 }}>
             <Pressable {...linkTo('/terms', () => go('terms'))} hitSlop={8} accessibilityRole="link">
               <RNText style={tx('600', 12.5, t.colors.muted)}>Terms</RNText>
             </Pressable>

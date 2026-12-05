@@ -185,6 +185,8 @@ export const onHero = {
   chipHover: 'rgba(0,0,0,0.24)',
   /** Letters on white circles and white buttons on a hero: the deep Earn blue, the same in both themes. */
   letter: light.purpleDeep,
+  /** The same on the Hire (jade) side: the deep jade, the same in both themes. */
+  letterHire: light.accentDeep,
   /** Presence ("Active now") on a hero band: the band is deep in both themes, so the light green reads on both. */
   online: dark.online,
 } as const;
