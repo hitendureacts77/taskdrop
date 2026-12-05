@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text as RNText, Pressable, ScrollView } from 'react-native';
+import { View, Text as RNText, Pressable } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { workersNear, type NearbyWorker } from '../data/extras';
@@ -16,7 +16,8 @@ import { LocationSheet } from './LocationSheet';
 import { ModeLockSheet } from './ModeLockSheet';
 import { cardSurface } from './ui';
 import { Pressy, tx } from './primitives';
-import { PromotedPill, promotedBorder } from './PromotedPill';
+import { PromotedPill } from './PromotedPill';
+import { ShowMore, useShowMore } from './ShowMore';
 import { auctionIds, liftPromoted, pickPromotedItems } from '../lib/promoted';
 import { usePromotedLive } from '../lib/usePromotedLive';
 
@@ -121,12 +122,11 @@ function OfferDot({ icon, live, size }: { icon: IconName; live: boolean; size: n
  */
 function HelpersNear({ centre, onOpenMap }: { centre: { lat: number; lng: number }; onOpenMap: () => void }) {
   const t = useTheme();
-  // Helpers are the Hire side: always jade (owner rule).
-  const hire = hireColours(t.isDark);
   const [list, setList] = useState<NearbyWorker[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [picked, setPicked] = useState<string | null>(null);
+  const more = useShowMore(3);
 
   useEffect(() => {
     let alive = true;
@@ -173,52 +173,6 @@ function HelpersNear({ centre, onOpenMap }: { centre: { lat: number; lng: number
             <RNText style={tx('800', 14, t.colors.ink)}>Services nearby</RNText>
             <RNText style={tx('600', 11.5, t.colors.muted)}>active now first</RNText>
           </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8, marginHorizontal: -4 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 4 }}>
-            {strip.map((w) => {
-              const live = presenceOf(w.last_seen_at, now).online;
-              const on = w.id === picked;
-              const key = w.top_service?.id ?? w.id;
-              const promoted = promo.badged.has(key);
-              const onTop = promo.top.includes(w);
-              const o = offerOf(w);
-              return (
-                <Pressable
-                  key={w.id}
-                  onPress={() => setPicked(on ? null : w.id)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: on }}
-                  accessibilityLabel={`${promoted ? 'Promoted. ' : ''}${o.what}${o.price ? `, from ${o.price}` : o.listed ? ', ask for a price' : ''}${live ? ', active now' : ''}, ${areaName(w.loc_label)} area`}
-                  style={({ pressed }) => ({
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 8,
-                    paddingVertical: 8,
-                    paddingLeft: 8,
-                    paddingRight: 12,
-                    borderRadius: 16,
-                    borderWidth: 1.5,
-                    borderColor: on ? hire.side : t.colors.line,
-                    ...(on ? null : promotedBorder(t, 'hire', onTop)),
-                    backgroundColor: t.colors.surface,
-                    opacity: pressed ? 0.75 : 1,
-                  })}
-                >
-                  <OfferDot icon={o.icon} live={live} size={30} />
-                  <View>
-                    {promoted ? <PromotedPill side="hire" style={{ marginBottom: 3 }} /> : null}
-                    <RNText style={tx('800', 12.5, t.colors.ink, { maxWidth: 170 })} numberOfLines={1}>
-                      {o.what}
-                    </RNText>
-                    {/* The price on its own line, so a long service name never hides it. */}
-                    <RNText style={tx('400', 11, t.colors.muted, { maxWidth: 170 })} numberOfLines={1}>
-                      {o.price ? <RNText style={tx('700', 11, t.colors.muted)}>{`from ${o.price} · `}</RNText> : o.listed ? 'Ask for a price · ' : null}
-                      {areaName(w.loc_label)} · {farText(w.km)}
-                    </RNText>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
         </>
       ) : null}
 
@@ -229,42 +183,47 @@ function HelpersNear({ centre, onOpenMap }: { centre: { lat: number; lng: number
       ) : null}
 
       {list.length > 0 ? (
-        <View style={[cardSurface(t, 20), { marginTop: 12, paddingHorizontal: 14 }]}>
-          {list.slice(0, 4).map((w, i) => {
-            const o = offerOf(w);
-            const live = presenceOf(w.last_seen_at, now).online;
-            const rating = ratingOf(w);
-            return (
-              <Pressable
-                key={w.id}
-                onPress={() => setPicked(w.id === picked ? null : w.id)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: w.id === picked }}
-                accessibilityLabel={`${o.what}${o.price ? `, from ${o.price}` : o.listed ? ', ask for a price' : ''}, ${presenceOf(w.last_seen_at, now).label}, ${farText(w.km)} away. Tap to see who`}
-                style={({ pressed }) => ({
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 12,
-                  paddingVertical: 12,
-                  borderTopWidth: i === 0 ? 0 : 1,
-                  borderTopColor: t.colors.line,
-                  opacity: pressed ? 0.75 : 1,
-                })}
-              >
-                <OfferDot icon={o.icon} live={live} size={38} />
-                <View style={{ flex: 1 }}>
-                  <RNText style={tx('700', 14, t.colors.ink)} numberOfLines={1}>
-                    {o.what}
-                  </RNText>
-                  <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })} numberOfLines={1}>
-                    {[o.price ? `from ${o.price}` : o.listed ? 'Ask for a price' : 'Skill', rating ? `★ ${rating}` : 'New', `${areaName(w.loc_label)}`, farText(w.km)].join(' · ')}
-                  </RNText>
-                </View>
-                <Icon name="chevronRight" size={16} color={t.colors.muted} />
-              </Pressable>
-            );
-          })}
-        </View>
+        <>
+          <View style={[cardSurface(t, 20), { marginTop: 10, paddingHorizontal: 14 }]}>
+            {strip.slice(0, more.count).map((w, i) => {
+              const o = offerOf(w);
+              const live = presenceOf(w.last_seen_at, now).online;
+              const rating = ratingOf(w);
+              const promoted = promo.badged.has(w.top_service?.id ?? w.id);
+              return (
+                <Pressable
+                  key={w.id}
+                  onPress={() => setPicked(w.id === picked ? null : w.id)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: w.id === picked }}
+                  accessibilityLabel={`${promoted ? 'Promoted. ' : ''}${o.what}${o.price ? `, from ${o.price}` : o.listed ? ', ask for a price' : ''}, ${presenceOf(w.last_seen_at, now).label}, ${farText(w.km)} away. Tap to see who`}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 12,
+                    paddingVertical: 12,
+                    borderTopWidth: i === 0 ? 0 : 1,
+                    borderTopColor: t.colors.line,
+                    opacity: pressed ? 0.75 : 1,
+                  })}
+                >
+                  <OfferDot icon={o.icon} live={live} size={38} />
+                  <View style={{ flex: 1 }}>
+                    {promoted ? <PromotedPill side="hire" style={{ marginBottom: 3 }} /> : null}
+                    <RNText style={tx('700', 14, t.colors.ink)} numberOfLines={1}>
+                      {o.what}
+                    </RNText>
+                    <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })} numberOfLines={1}>
+                      {[o.price ? `from ${o.price}` : o.listed ? 'Ask for a price' : 'Skill', rating ? `★ ${rating}` : 'New', `${areaName(w.loc_label)}`, farText(w.km)].join(' · ')}
+                    </RNText>
+                  </View>
+                  <Icon name="chevronRight" size={16} color={t.colors.muted} />
+                </Pressable>
+              );
+            })}
+          </View>
+          <ShowMore shown={Math.min(more.count, strip.length)} total={strip.length} step={3} onMore={more.more} />
+        </>
       ) : null}
     </>
   );

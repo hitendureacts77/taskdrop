@@ -5,7 +5,8 @@ import { Screen, ScreenList, cardSurface } from '../components/ui';
 import { AppHeader } from '../components/AppHeader';
 import { TabTitle } from '../components/TabTitle';
 import { Icon } from '../components/Icon';
-import { BottomSheet, EmptyState, LoadFailed, Pill, SectionTitle, Shimmer, StateBlock, UnderlineTabs } from '../components/kit';
+import type { IconName } from '../components/Icon';
+import { BottomSheet, EmptyState, LoadFailed, SectionTitle, Shimmer, StateBlock, UnderlineTabs } from '../components/kit';
 import { Chip, ChipRow } from '../components/HomeLive';
 import { JOB_CHIPS, type JobsChip } from '../lib/homeJobs';
 import { reportError } from '../lib/errors';
@@ -18,6 +19,7 @@ import { NOW_LIST_NOTE, countNow, nowFirst } from '../lib/nowTask';
 import { SORT_PHRASES, fairRulesTasks, auctionIds, liftPromoted, pickPromotedItems } from '../lib/promoted';
 import { usePromotedLive } from '../lib/usePromotedLive';
 import { HowItWorks } from '../components/HowItWorks';
+import { ShowMore, useShowMore } from '../components/ShowMore';
 import { FadeIn, Pressy, tx } from '../components/primitives';
 import { useTheme, ring } from '../providers/ThemeProvider';
 import { useNav, useFocusTick, type NavParams, type ScreenName } from '../providers/NavProvider';
@@ -37,7 +39,7 @@ import {
 } from '../data/api';
 import { listSavedTaskIds, remoteTasks, setSaved, workForYou } from '../data/extras';
 import { listGuestSaves, setGuestSaved } from '../lib/guestSaves';
-import { IDEAS, TEMPLATES, TEMPLATE_TAGS, type TemplateTag } from '../lib/taskBrief';
+import { IDEAS, TEMPLATES } from '../lib/taskBrief';
 import { taskToFeedRow } from '../lib/openTask';
 import { useMyOffers } from '../lib/useMyOffers';
 import { useVoiceInput } from '../lib/speech';
@@ -397,12 +399,9 @@ function ExploreIdeas({ onMap }: { onMap: () => void }) {
   const { go } = useNav();
   const { flash } = useActions();
   const { userId } = useAuth();
-  const { desktop } = useLayout();
   const [tab, setTab] = useState(0);
   const [q, setQ] = useState('');
-  const [tag, setTag] = useState<TemplateTag | null>(null);
   const [past, setPast] = useState<Task[]>([]);
-  const [seed, setSeed] = useState(0);
 
   useEffect(() => {
     if (!userId) return;
@@ -417,17 +416,14 @@ function ExploreIdeas({ onMap }: { onMap: () => void }) {
 
   const voice = useVoiceInput((text) => setQ((cur) => (cur ? cur + ' ' + text : text)), flash);
 
-  const ideas = useMemo(() => {
-    const pool = [...IDEAS];
-    // A cheap seeded shuffle so "Shuffle" gives a new six every tap.
-    for (let i = pool.length - 1; i > 0; i--) {
-      const j = (i * 7 + seed * 13) % (i + 1);
-      [pool[i], pool[j]] = [pool[j]!, pool[i]!];
-    }
-    return pool.slice(0, 6);
-  }, [seed]);
-
-  const templates = tag ? TEMPLATES.filter((x) => x.tag === tag) : TEMPLATES;
+  // "People often ask for" is folded into the template list (task 1.29): the six templates first, these after.
+  const templates = useMemo(
+    () => [
+      ...TEMPLATES,
+      ...IDEAS.map((i) => ({ key: 'idea-' + i.title, title: i.title, sub: i.prompt, tag: i.tag, icon: 'sparkle' as const, prompt: i.prompt, hot: false })),
+    ],
+    [],
+  );
   const submit = () => q.trim() && go('aiPost', { prompt: q.trim() });
 
   return (
@@ -495,48 +491,22 @@ function ExploreIdeas({ onMap }: { onMap: () => void }) {
 
               <SectionTitle title="Start from a template" icon="sparkle" />
               <RNText style={tx('400', 12, t.colors.muted, { marginTop: 4 })}>Tap one, tweak the details, post</RNText>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -20 }}>
-                <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 20 }}>
-                  <Pill label="All" active={tag === null} onPress={() => setTag(null)} />
-                  {TEMPLATE_TAGS.map((x) => (
-                    <Pill key={x} label={x} active={tag === x} onPress={() => setTag(x)} />
-                  ))}
-                </View>
-              </ScrollView>
               <TemplateGrid items={templates} onPick={(prompt) => go('aiPost', { prompt })} />
 
-              <View style={{ height: 32 }} />
-              <SectionTitle title="People often ask for" icon="users" action="Shuffle" onAction={() => setSeed((s) => s + 1)} />
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
-                {ideas.map((idea, i) => (
-                  <FadeIn key={idea.title + seed} duration={300} delay={i * 40} style={{ width: desktop ? '32.5%' : '47.5%' }}>
-                    <Pressy
-                      onPress={() => go('aiPost', { prompt: idea.prompt })}
-                      scaleTo={0.98}
-                      style={{
-                        ...cardSurface(t, 18),
-                        padding: 12,
-                        minHeight: 118,
-                      }}
-                    >
-                      <RNText style={tx('700', 13, t.colors.ink)}>{idea.title}</RNText>
-                      <RNText style={tx('400', 11, t.colors.muted, { marginTop: 5, lineHeight: 16 })} numberOfLines={3}>
-                        {idea.prompt}
-                      </RNText>
-                      <View style={{ flexDirection: 'row', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-                        <RNText style={tx('600', 10, t.colors.text, { backgroundColor: t.colors.surface2, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5 })}>
-                          {idea.tag}
-                        </RNText>
-                        {idea.budget ? <RNText style={tx('700', 10, t.colors.accentDeep)}>{idea.budget}</RNText> : null}
-                      </View>
-                    </Pressy>
-                  </FadeIn>
-                ))}
-              </View>
-
-              <View style={{ height: 32 }} />
-              <SectionTitle title="How TaskDrop works" icon="help" />
-              <HowItWorks side="hire" />
+              <Pressy
+                onPress={() => go('intro', { replay: true, side: 'hire' })}
+                label="How TaskDrop works"
+                style={{ ...cardSurface(t, 18), marginTop: 20, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}
+              >
+                <View style={{ width: 34, height: 34, borderRadius: 999, backgroundColor: t.colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name="help" size={18} color={t.colors.accentDeep} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <RNText style={tx('700', 14, t.colors.ink)}>How TaskDrop works</RNText>
+                  <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })}>4 steps · 1 minute</RNText>
+                </View>
+                <Icon name="chevronRight" size={16} color={t.colors.muted} />
+              </Pressy>
             </>
           )}
         </View>
@@ -550,17 +520,15 @@ export function TemplateGrid({
   onPick,
   limit,
 }: {
-  items: typeof TEMPLATES;
+  items: { key: string; title: string; sub: string; tag: string; icon: IconName; prompt: string; hot?: boolean }[];
   onPick: (prompt: string) => void;
   limit?: number;
 }) {
   const t = useTheme();
   const { desktop } = useLayout();
-  const [open, setOpen] = useState(false);
-  // Desktop: three columns and only the first six until asked, so the page stays calm.
-  const fold = desktop && !limit;
-  const shown = limit ? items.slice(0, limit) : fold && !open ? items.slice(0, 6) : items;
-  const extra = fold ? items.length - 6 : 0;
+  // Six tiles first; each "Show more templates" opens six more (task 1.29).
+  const more = useShowMore(6);
+  const shown = limit ? items.slice(0, limit) : items.slice(0, more.count);
   return (
     <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
@@ -601,25 +569,7 @@ export function TemplateGrid({
           </FadeIn>
         ))}
       </View>
-      {extra > 0 ? (
-        <Pressable
-          onPress={() => setOpen((v) => !v)}
-          accessibilityRole="button"
-          style={({ pressed }) => ({
-            marginTop: 10,
-            alignSelf: 'center',
-            paddingVertical: 8,
-            paddingHorizontal: 16,
-            borderRadius: 999,
-            borderWidth: 1,
-            borderColor: t.colors.line,
-            backgroundColor: t.colors.surface,
-            opacity: pressed ? 0.7 : 1,
-          })}
-        >
-          <RNText style={tx('700', 12.5, t.colors.accentDeep)}>{open ? 'Show less' : `Show ${extra} more`}</RNText>
-        </Pressable>
-      ) : null}
+      {limit ? null : <ShowMore shown={Math.min(more.count, items.length)} total={items.length} step={6} label="Show more templates" onMore={more.more} />}
     </>
   );
 }
@@ -997,6 +947,14 @@ function FindWork({
   );
   // Emergency tasks are red and stay on top, above promoted ones; the order inside each group is kept.
   const ordered = useMemo(() => (shown ? nowFirst(promo ? liftPromoted(shown, promo.top) : shown) : shown), [shown, promo]);
+  // Five tasks first, five more on each tap; emergency ones are already on top of `ordered` (task 1.29).
+  const more = useShowMore(5);
+  const resetMore = more.reset;
+  useEffect(() => resetMore(), [shown, resetMore]);
+  const visible = useMemo(() => (ordered ? ordered.slice(0, more.count) : ordered), [ordered, more.count]);
+  const moreRow = ordered && ordered.length > 5 ? (
+    <ShowMore shown={Math.min(more.count, ordered.length)} total={ordered.length} step={5} onMore={more.more} />
+  ) : null;
   const hasNow = countNow(ordered ?? []) > 0;
   const nowNote = hasNow ? <RNText style={tx('600', 12, t.colors.muted, { marginTop: 2 })}>{NOW_LIST_NOTE}</RNText> : null;
   const topIds = useMemo(() => new Set((promo?.top ?? []).map((r) => r.id)), [promo]);
@@ -1331,7 +1289,7 @@ function FindWork({
               </>
             ) : (
               <View style={{ borderRadius: t.radius.lg, borderWidth: 1, borderColor: t.colors.line, backgroundColor: t.colors.surface, overflow: 'hidden' }}>
-                {(ordered ?? shown).map((task, i) => (
+                {(visible ?? shown).map((task, i) => (
                   <WorkCard
                     key={task.id}
                     row
@@ -1349,12 +1307,15 @@ function FindWork({
                     forYou={forYouNow}
                   />
                 ))}
-                <View style={{ borderTopWidth: 1, borderTopColor: t.colors.line, paddingVertical: 14, paddingHorizontal: 20 }}>
-                  <RNText style={tx('500', 13, t.colors.muted)}>
-                    Showing all {shown.length}
-                    {caps.near ? '+' : ''} {shown.length === 1 && !caps.near ? 'task' : 'tasks'}
-                  </RNText>
-                </View>
+                {moreRow ? <View style={{ paddingHorizontal: 20, paddingBottom: 6 }}>{moreRow}</View> : null}
+                {moreRow ? null : (
+                  <View style={{ borderTopWidth: 1, borderTopColor: t.colors.line, paddingVertical: 14, paddingHorizontal: 20 }}>
+                    <RNText style={tx('500', 13, t.colors.muted)}>
+                      Showing all {shown.length}
+                      {caps.near ? '+' : ''} {shown.length === 1 && !caps.near ? 'task' : 'tasks'}
+                    </RNText>
+                  </View>
+                )}
               </View>
             )}
             {tab === 0 && shown !== null && !noResults ? fairRules : null}
@@ -1369,8 +1330,15 @@ function FindWork({
     <ScreenList
       above={<ExploreHeader />}
       tint={t.colors.purple}
-      data={tab === 0 && ordered ? ordered : []}
-      footer={tab === 0 && fairRules ? <View style={{ paddingHorizontal: 20, paddingBottom: 8 }}>{fairRules}</View> : null}
+      data={tab === 0 && visible ? visible : []}
+      footer={
+        tab === 0 && (fairRules || moreRow) ? (
+          <View style={{ paddingHorizontal: 20, paddingBottom: 8 }}>
+            {moreRow}
+            {fairRules}
+          </View>
+        ) : null
+      }
       keyExtractor={(task) => task.id}
       renderItem={({ item: task, index: i }) => card(task, i)}
       onRefresh={() => void refresh()}
