@@ -56,6 +56,11 @@ export function refusalCode(err: DbRefusal): string {
 export function refusalMessage(err: DbRefusal): string {
   const raw = err.message ?? "";
   if ((err.code ?? "") === "P0001" && raw) return raw.replace(/^.*?ERROR:\s*/, "");
+  // A refusal a SQL function raised on purpose with 42501 (e.g. "You cannot send an offer on this task." when one of
+  // the two has blocked the other) is written for people: show it. A row-level security or grant failure is not.
+  if ((err.code ?? "") === "42501" && raw && !/row-level security|permission denied|violates.*policy|relation|table|column/i.test(raw)) {
+    return raw.replace(/^.*?ERROR:\s*/, "");
+  }
   switch (refusalCode({ ...err, hint: null, details: null })) {
     case "FORBIDDEN": return DENIED;
     case "DUPLICATE": return DUPLICATE;
