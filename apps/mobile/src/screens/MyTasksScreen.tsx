@@ -56,6 +56,7 @@ import {
 } from '../data/api';
 import { listSavedTasks, listSavedTaskIds, setSaved } from '../data/extras';
 import { mergeById, nearEnd } from '../lib/pagedPast';
+import { countsAlongside, noteOpen, openGuess } from '../lib/offerCountsAlongside';
 import { chunk } from '../lib/chunk';
 import { usePaged } from '../lib/usePaged';
 import { openPostedTask, openRow, workerRows, type ViewRow } from '../lib/taskRows';
@@ -188,13 +189,18 @@ function MyPosted() {
     // summary card and the tab counts can never disagree. Only the Completed and Closed figures can be
     // ahead of it, while older ones are still to be loaded.
     const seq = ++loadSeq.current;
-    const [live, past, totals] = await Promise.all([
+    const lists = Promise.all([
       listMyTasks(userId, 'request', { part: 'active' }),
       listMyTasks(userId, 'request', { part: 'past', limit: pastWanted }),
       myPastCounts('poster').catch(() => null),
     ]);
+    // The offer counts for the tasks open last time go out with the lists, in the same request; only a task
+    // opened since costs a second ask (task 1.32 C: it used to be a second round trip on every read).
+    const openIds = lists.then(([live, past]) => mergeById(live, past).filter((r) => r.status === 'OPEN').map((r) => r.id));
+    const countsP = countsAlongside(openGuess(userId), openIds, countBidsByTask);
+    const [[live, past, totals], counts] = await Promise.all([lists, countsP]);
     const rows = mergeById(live, past);
-    const counts = await countBidsByTask(rows.filter((r) => r.status === 'OPEN').map((r) => r.id));
+    noteOpen(userId, await openIds);
     // A newer load (a page more, a pull-down) has started: its answer is the one to show.
     if (seq !== loadSeq.current) return;
     setTasks(rows);
