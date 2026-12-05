@@ -19,7 +19,7 @@ import { Icon } from '../components/Icon';
 import { BottomSheet, Field, PrimaryButton } from '../components/kit';
 import { HitArea, tx } from '../components/primitives';
 import { useTheme } from '../providers/ThemeProvider';
-import { onHero } from '../theme';
+import { desktopUi, onHero } from '../theme';
 import { useAppConfig } from '../components/AppGate';
 import { useNav } from '../providers/NavProvider';
 import { useActions } from '../providers/AppStateProvider';
@@ -69,7 +69,9 @@ function DeskCentered({ on, top, bottom, children }: { on: boolean; top: number;
 
 export function AccessScreen() {
   const t = useTheme();
-  const { desktop, scale } = useLayout();
+  const { desktop, scale, height: layoutH } = useLayout();
+  // Desktop on a short window (under 760 screen px): less air above the form so all of it fits (task 1.27).
+  const short = desktop && layoutH * scale < 760;
   // Desktop only (27 Nov design D1): sizes written in screen px, turned into layout px (the page is zoomed on a desktop).
   const u = (n: number) => n / scale;
   const { go, reset, back, replace, params } = useNav();
@@ -244,9 +246,9 @@ export function AccessScreen() {
   const consent = (
     <RNText
       style={tx('400', desktop ? u(13) : 12, t.colors.muted, {
-        marginTop: desktop ? u(12) : 12,
+        marginTop: desktop ? u(8) : 12,
         lineHeight: desktop ? u(19) : 18,
-        textAlign: desktop ? 'left' : 'center',
+        textAlign: 'center',
       })}
     >
       By continuing you agree to TaskDrop’s{' '}
@@ -300,9 +302,11 @@ export function AccessScreen() {
     );
   }
 
-  // Desktop buttons (27 Nov design D1): rectangles with radius 10, no glow. The main one is 44 tall, the outlined ones 40.
-  const mainBtn = { borderRadius: u(10), minHeight: u(44), paddingVertical: 0, paddingHorizontal: 20, shadowOpacity: 0 };
-  const outlined = desktop ? { height: u(40), borderRadius: u(10) } : { paddingVertical: 13, borderRadius: 16 };
+  // Desktop buttons (task 1.27, canvas artboard "Sign-in"): rectangles with radius 12, no glow. The main ones (WhatsApp,
+  // the code button) are 48 tall like the number box; the secondary ones (Google, Username, Cancel) 44.
+  const mainBtn = { borderRadius: u(desktopUi.button.lg.radius), minHeight: u(desktopUi.button.lg.height), paddingVertical: 0, paddingHorizontal: 20, shadowOpacity: 0 };
+  const outlined = desktop ? { height: u(44), borderRadius: u(desktopUi.radius.button) } : { paddingVertical: 13, borderRadius: 16 };
+  const waBtn = desktop ? { height: u(desktopUi.button.lg.height), borderRadius: u(desktopUi.button.lg.radius) } : { paddingVertical: 15, borderRadius: 999 };
 
   return (
     <Screen padded={false} style={desktop ? { backgroundColor: t.colors.surface } : undefined}>
@@ -388,8 +392,8 @@ export function AccessScreen() {
               : { flex: 1, paddingHorizontal: 22, paddingTop: 28 }
           }
         >
-          <DeskCentered on={desktop} // The footer below is about 73 px tall; the same amount on top keeps the form where it was when it floated.
-          top={u(77)} bottom={0}>
+          <DeskCentered on={desktop} // The footer below is about 73 px tall; the same amount on top keeps the form centred (less on a short window).
+          top={u(short ? 8 : 77)} bottom={u(short ? 16 : 0)}>
           {fromGuest ? (
             <Pressable
               onPress={() => {
@@ -408,13 +412,14 @@ export function AccessScreen() {
           <RNText
             style={
               desktop
-                ? tx('800', u(30), t.colors.ink, { letterSpacing: -u(0.6), lineHeight: u(38) })
+                ? tx('800', u(32), t.colors.ink, { letterSpacing: -u(0.7), lineHeight: u(38) })
                 : tx('800', 32, t.colors.ink, { letterSpacing: -1.2, lineHeight: 36 })
             }
           >
-            {heading.title}
+            {/* Desktop: one line where it fits (the phone breaks the line on purpose); the first page keeps its two lines. */}
+            {desktop && stage !== 'number' ? heading.title.replace('\n', ' ') : heading.title}
           </RNText>
-          <RNText style={tx('400', desktop ? u(15) : 14, t.colors.muted, { marginTop: 10, lineHeight: desktop ? u(22) : 21 })}>{heading.sub}</RNText>
+          <RNText style={tx('400', desktop ? u(15) : 14, t.colors.muted, { marginTop: desktop ? u(8) : 10, lineHeight: desktop ? u(22) : 21 })}>{heading.sub}</RNText>
 
           {stage === 'number' ? (
             <>
@@ -425,13 +430,14 @@ export function AccessScreen() {
                     disabled={waBusy}
                     accessibilityRole="button"
                     accessibilityLabel="Continue with WhatsApp"
+                    accessibilityHint="No code to type"
                     style={({ pressed }) => ({
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'center',
                       gap: 10,
-                      marginTop: desktop ? u(28) : 26,
-                      ...(desktop ? { height: u(44), borderRadius: u(10) } : { paddingVertical: 15, borderRadius: 999 }),
+                      marginTop: desktop ? u(24) : 26,
+                      ...waBtn,
                       backgroundColor: t.colors.waBtn,
                       opacity: waBusy ? 0.7 : 1,
                       transform: [{ scale: pressed ? 0.98 : 1 }],
@@ -442,11 +448,12 @@ export function AccessScreen() {
                     ) : (
                       <>
                         <Icon name="chat" size={desktop ? u(19) : 20} color={t.colors.onWaBtn} strokeWidth={2.2} />
-                        <RNText style={tx('800', desktop ? u(15) : 16, t.colors.onWaBtn)}>Continue with WhatsApp</RNText>
+                        <RNText style={tx('800', desktop ? u(16) : 16, t.colors.onWaBtn)}>Continue with WhatsApp</RNText>
                       </>
                     )}
                   </Pressable>
-                  <RNText style={tx('500', desktop ? u(13) : 12, t.colors.muted, { marginTop: 8, textAlign: 'center' })}>No code to type</RNText>
+                  {/* Desktop keeps the column short (task 1.27): the line is the button's hint there. */}
+                  {desktop ? null : <RNText style={tx('500', 12, t.colors.muted, { marginTop: 8, textAlign: 'center' })}>No code to type</RNText>}
                   {features.signInPhone ? (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: desktop ? u(20) : 18 }}>
                       <View style={{ flex: 1, height: 1, backgroundColor: t.colors.line }} />
@@ -463,7 +470,7 @@ export function AccessScreen() {
                   (under the tall picture), so it scrolls itself above the keyboard when it gets focus. */}
               {desktop ? (
                 <>
-                  <RNText style={tx('600', u(13), t.colors.ink, { marginTop: u(28) })}>Mobile number</RNText>
+                  <RNText style={tx('600', u(desktopUi.type.label.fontSize), t.colors.ink, { marginTop: u(20) })}>Mobile number</RNText>
                   <Pressable
                     accessible={false}
                     tabIndex={-1}
@@ -471,17 +478,17 @@ export function AccessScreen() {
                     style={{
                       flexDirection: 'row',
                       alignItems: 'center',
-                      height: u(44),
-                      marginTop: u(6),
+                      height: u(desktopUi.field.height),
+                      marginTop: u(8),
                       paddingLeft: u(6),
-                      paddingRight: u(12),
-                      borderRadius: u(10),
+                      paddingRight: u(14),
+                      borderRadius: u(desktopUi.field.radius),
                       borderWidth: 1,
                       borderColor: phoneFocused || numberReady ? t.colors.accent : t.colors.line,
                       backgroundColor: t.colors.surface,
                     }}
                   >
-                    <View style={{ height: u(30), paddingHorizontal: u(9), borderRadius: u(7), backgroundColor: t.colors.accentSoft, justifyContent: 'center' }}>
+                    <View style={{ height: u(36), paddingHorizontal: u(10), borderRadius: u(8), backgroundColor: t.colors.accentSoft, justifyContent: 'center' }}>
                       <RNText style={tx('700', u(14), t.colors.accentDeep)}>+91</RNText>
                     </View>
                     <TextInput
@@ -566,7 +573,7 @@ export function AccessScreen() {
                 }}
                 busy={busy}
                 disabled={desktop ? false : !numberReady}
-                style={desktop ? { ...mainBtn, marginTop: u(16) } : { marginTop: 26, borderRadius: 999 }}
+                style={desktop ? { ...mainBtn, marginTop: u(12) } : { marginTop: 26, borderRadius: 999 }}
               />
               </>
               ) : null}
@@ -579,43 +586,10 @@ export function AccessScreen() {
                   </RNText>
                 </RNText>
               )}
-              {consent}
+              {desktop ? null : consent}
 
-              {/* Desktop: look around first, above the other ways in (review A5; the phone has the pill and the link instead).
-                  The account is made at the last step (design D15). */}
-              {fromGuest || !desktop ? null : (
-                <>
-                  <Pressable
-                    onPress={browseAsGuest}
-                    accessibilityRole="button"
-                    accessibilityLabel="Continue as guest"
-                    style={({ pressed }) => ({
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      marginTop: u(16),
-                      ...outlined,
-                      backgroundColor: t.colors.surface,
-                      borderWidth: 1,
-                      borderColor: t.colors.line,
-                      transform: [{ scale: pressed ? 0.97 : 1 }],
-                    })}
-                  >
-                    <RNText style={tx('700', 14, t.colors.ink)}>Continue as guest</RNText>
-                  </Pressable>
-                  <RNText
-                    style={tx('400', u(13), t.colors.muted, {
-                      marginTop: 8,
-                      lineHeight: u(19),
-                      textAlign: 'left',
-                    })}
-                  >
-                    Look around first. Make your account when you post, offer or pay.
-                  </RNText>
-                </>
-              )}
-
-              {/* The other two ways in, side by side and quieter. */}
-              {features.signInGoogle || features.signInPassword || (features.signInApple && Platform.OS === 'ios') ? (
+              {/* The other two ways in, side by side and quieter. Desktop: straight under the code button, no divider. */}
+              {!desktop && (features.signInGoogle || features.signInPassword || (features.signInApple && Platform.OS === 'ios')) ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: desktop ? u(24) : 26 }}>
                 <View style={{ flex: 1, height: 1, backgroundColor: t.colors.line }} />
                 <RNText style={tx('500', desktop ? u(13) : 12, t.colors.muted)}>or use</RNText>
@@ -627,7 +601,7 @@ export function AccessScreen() {
                   <AppleSignInButton onPress={() => void appleSignIn()} busy={appleBusy} />
                 </View>
               ) : null}
-              <View style={{ flexDirection: 'row', gap: desktop ? u(12) : 10, marginTop: desktop ? u(16) : 14 }}>
+              <View style={{ flexDirection: 'row', gap: desktop ? u(12) : 10, marginTop: desktop ? u(12) : 14 }}>
                 {features.signInGoogle ? (
                 <Pressable
                   onPress={() => void googleSignIn()}
@@ -652,8 +626,8 @@ export function AccessScreen() {
                     <ActivityIndicator color={t.colors.ink} />
                   ) : (
                     <>
-                      <RNText style={tx('800', 16, '#4285F4')}>G</RNText>
-                      <RNText style={tx('700', 14, t.colors.ink)}>Google</RNText>
+                      <RNText style={tx('800', desktop ? u(16) : 16, '#4285F4')}>G</RNText>
+                      <RNText style={tx('700', desktop ? u(15) : 14, t.colors.ink)}>Google</RNText>
                     </>
                   )}
                 </Pressable>
@@ -676,11 +650,26 @@ export function AccessScreen() {
                     transform: [{ scale: pressed ? 0.97 : 1 }],
                   })}
                 >
-                  <RNText style={tx('800', 16, t.colors.accentDeep)}>@</RNText>
-                  <RNText style={tx('700', 14, t.colors.ink)}>Username</RNText>
+                  <RNText style={tx('800', desktop ? u(16) : 16, t.colors.accentDeep)}>@</RNText>
+                  <RNText style={tx('700', desktop ? u(15) : 14, t.colors.ink)}>Username</RNText>
                 </Pressable>
                 ) : null}
               </View>
+
+              {/* Desktop: look around first, as a clear text button under the other ways in (review A5; the phone has
+                  the pill and the link instead). The account is made at the last step (design D15). */}
+              {fromGuest || !desktop ? null : (
+                <Pressable
+                  onPress={browseAsGuest}
+                  accessibilityRole="button"
+                  accessibilityLabel="Continue as guest"
+                  accessibilityHint="Look around first. Make your account when you post, offer or pay."
+                  style={({ pressed }) => ({ height: u(44), marginTop: u(8), alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}
+                >
+                  <RNText style={tx('700', u(15), t.colors.ink, { textDecorationLine: 'underline' })}>Look around first, as a guest</RNText>
+                </Pressable>
+              )}
+              {desktop ? consent : null}
 
             </>
           ) : stage === 'birth' ? (
@@ -737,13 +726,13 @@ export function AccessScreen() {
                   justifyContent: 'center',
                   gap: 10,
                   marginTop: 22,
-                  ...(desktop ? { height: u(44), borderRadius: u(10) } : { paddingVertical: 15, borderRadius: 999 }),
+                  ...waBtn,
                   backgroundColor: t.colors.waBtn,
                   transform: [{ scale: pressed ? 0.98 : 1 }],
                 })}
               >
                 <Icon name="chat" size={desktop ? u(19) : 20} color={t.colors.onWaBtn} strokeWidth={2.2} />
-                <RNText style={tx('800', desktop ? u(15) : 16, t.colors.onWaBtn)}>Open WhatsApp again</RNText>
+                <RNText style={tx('800', desktop ? u(16) : 16, t.colors.onWaBtn)}>Open WhatsApp again</RNText>
               </Pressable>
               <Pressable
                 onPress={cancelWa}
