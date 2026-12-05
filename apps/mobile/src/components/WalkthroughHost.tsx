@@ -4,6 +4,8 @@ import { useAuth } from '../providers/AuthProvider';
 import { useNav } from '../providers/NavProvider';
 import { showStagingUi, STAGING_CARD_SEEN_KEY } from '../lib/environment';
 import { loadIntroSeen } from '../lib/intro';
+import { loadPermissionsAsked, permissionsStillToAsk } from '../lib/permissionsDevice';
+import { permissionsSheetBlocksWalkthrough, type PermissionKind } from '../lib/permissionsAsk';
 import { shouldShowWalkthrough, stagingCardIsClear, walkSeenKey } from '../lib/walkthrough';
 import { useAppConfig } from './AppGate';
 
@@ -28,6 +30,8 @@ export function WalkthroughHost() {
   const [storedSeen, setStoredSeen] = useState<boolean | null>(null);
   // Bumped while the tester card is still open on Home, so closing it is noticed without leaving the screen.
   const [recheck, setRecheck] = useState(0);
+  // The first-open permissions sheet (PermissionsSheet) comes before the walkthrough; true while it may still show.
+  const [permsBlock, setPermsBlock] = useState(true);
   const retry = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Read again on every screen change and sign-in change: the tester card may just have been closed, or the
@@ -39,13 +43,18 @@ export function WalkthroughHost() {
     AsyncStorage.getItem(STAGING_CARD_SEEN_KEY)
       .then((v) => live && setStoredSeen(v === '1'))
       .catch(() => live && setStoredSeen(true));
+    void (async () => {
+      const asked = await loadPermissionsAsked();
+      const toAsk: PermissionKind[] | null = asked ? [] : await permissionsStillToAsk().catch(() => []);
+      if (live) setPermsBlock(permissionsSheetBlocksWalkthrough({ asked, toAsk }));
+    })();
     return () => {
       live = false;
     };
   }, [screen, environment, recheck, seenKey]);
 
   // The tester card is only ever shown to a signed-in person (StagingWelcome), so a guest has none to wait for.
-  const stagingClear = stagingCardIsClear({ stagingUi: showStagingUi(environment), signedIn: Boolean(userId), storedSeen });
+  const stagingClear = stagingCardIsClear({ stagingUi: showStagingUi(environment), signedIn: Boolean(userId), storedSeen }) && !permsBlock;
 
   const waiting = entered && seen === false && screen === 'home' && !stagingClear;
   useEffect(() => {

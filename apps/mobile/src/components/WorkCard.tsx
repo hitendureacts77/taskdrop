@@ -7,18 +7,16 @@ import { Badge, rupees, timeLeft } from './kit';
 import { FadeIn, HitArea, Pressy, tx } from './primitives';
 import { presenceOf } from '../lib/presence';
 import { roughPlace } from '../lib/place';
-import { cardSurface, formatINR } from './ui';
+import { cardSurface } from './ui';
 import { TopUpBadge } from './TopUpBadge';
 import { optionLabels } from './OptionBadges';
 import { HuntTag } from './HuntTag';
 import { huntLook } from '../data/api';
 import { huntPhase, isHunt } from '../lib/hunt';
-import { useLayout } from '../lib/layout';
 import { PromotedPill, promotedBorder } from './PromotedPill';
 import { WhyLine } from './SmartSearch';
 import { NowBadge } from './NowParts';
 import { isNowTask } from '../lib/nowTask';
-import { takeHomeLine } from '../lib/heldWords';
 import { keywordIcon } from '../lib/serviceWords';
 import { unitLine } from '../lib/priceUnit';
 import { isOnlyOnTaskDrop } from '../lib/onlyOnTaskDrop';
@@ -75,12 +73,11 @@ export const WorkCard = memo(function WorkCard({
   quoted,
   row = false,
   promoted,
-  commission,
   forYou = false,
 }: {
   task: TaskWithPoster;
   /** The live commission rate (lib/useFees, read once by the list): the card says what the worker is paid. */
-  commission: number;
+  commission?: number;
   index?: number;
   saved?: boolean;
   onOpen: () => void;
@@ -100,7 +97,6 @@ export const WorkCard = memo(function WorkCard({
   forYou?: boolean;
 }) {
   const t = useTheme();
-  const { desktop } = useLayout();
   // An open task (plan 1.19 K) has no date: say so instead of showing nothing.
   // A passed date on an open task switches to no fixed date on the server within 15 minutes (plan 1.19 J).
   const noDate = task.status === 'OPEN' && (!task.due_at || new Date(task.due_at).getTime() <= Date.now());
@@ -157,7 +153,6 @@ export const WorkCard = memo(function WorkCard({
           : '';
   const poster = task.poster?.username ? '@' + task.poster.username : (task.poster?.display_name ?? 'someone');
   const meta = [place, 'by ' + poster, rating ? '★ ' + rating : '', presence.label].filter(Boolean).join(' · ');
-  const takeHome = takeHomeLine(task.benchmark_minor, commission, formatINR);
   const unit = unitLine(task);
   // The card as a screen reader names it on a phone (review B17). Not on the web: the card holds its own buttons,
   // so it is not one itself, and a name on a plain div is not allowed there.
@@ -168,7 +163,7 @@ export const WorkCard = memo(function WorkCard({
       <Pressy
         onPress={onAccept}
         label={`Accept ${rupees(task.benchmark_minor / 100)} for ${task.title}`}
-        style={{ backgroundColor: now ? t.colors.onNow : t.colors.btn, borderRadius: radius, height: 36, justifyContent: 'center', paddingHorizontal: 16 }}
+        style={{ backgroundColor: now ? t.colors.onNow : t.colors.btn, borderRadius: radius, height: 34, justifyContent: 'center', paddingHorizontal: radius === 999 ? 12 : 16, flexShrink: 0 }}
       >
         <RNText style={tx('800', 13, now ? t.colors.nowDeep : t.colors.onBtn)}>Accept</RNText>
       </Pressy>
@@ -231,7 +226,6 @@ export const WorkCard = memo(function WorkCard({
         <View style={{ alignItems: 'flex-end', gap: 6 }}>
           <RNText style={tx('800', 20, cPrice, { fontVariant: ['tabular-nums'], letterSpacing: -0.3 })}>{rupees(task.benchmark_minor / 100)}</RNText>
           {unit ? <RNText style={tx('600', 11.5, cSub, { fontVariant: ['tabular-nums'], marginTop: -4 })} numberOfLines={1}>{unit}</RNText> : null}
-          {takeHome ? <RNText style={tx('600', 11.5, cSub, { fontVariant: ['tabular-nums'] })} numberOfLines={1}>{takeHome}</RNText> : null}
           {left && !hunt ? (
             <RNText style={tx('700', 12, now ? t.colors.onNowSoft : noDate ? t.colors.muted : left === 'overdue' ? t.colors.signalDeep : t.colors.goldInk)} numberOfLines={1}>
               {left}
@@ -274,20 +268,19 @@ export const WorkCard = memo(function WorkCard({
         style={[
           cardSurface(t),
           {
-            // Fixed height: every card in a row is the same height (design D21). On a desktop the
-            // card is as tall as its content (title block fixed at 2 lines, one meta line), so the
-            // meta line and the price row are never squeezed or clipped when the page is scaled.
-            ...(desktop ? { minHeight: 208 } : { height: 208 }),
-            gap: 8,
+            // Compact (1.31): as tall as its content, no spacer rows. The title block is fixed at 2 lines, so
+            // cards in a row stay level, and the price row (price, date, buttons) always sits inside the card.
+            gap: 6,
             // An emergency task is a red card (docs/design/now-button/NowList.dc.html).
             borderColor: now ? t.colors.nowFill : t.colors.line,
             ...(now ? { backgroundColor: t.colors.nowFill, shadowColor: t.colors.nowFill, shadowOpacity: 0.3, shadowRadius: 18, elevation: 4 } : null),
-            padding: 16,
+            paddingVertical: 12,
+            paddingHorizontal: 14,
           },
           promotedBorder(t, 'earn', promoted === 'top'),
         ]}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 24 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 22 }}>
           <Icon name={categoryIcon(task.category)} size={14} color={now ? t.colors.onNowSoft : t.colors.accentDeep} strokeWidth={1.9} />
           <RNText style={tx('700', 11.5, cSub, { flexShrink: 1 })} numberOfLines={1}>
             {categoryLabel(task)}
@@ -308,30 +301,23 @@ export const WorkCard = memo(function WorkCard({
             </Pressable>
           ) : null}
         </View>
-        <RNText style={tx('800', 15, cInk, { letterSpacing: -0.2, lineHeight: 20, height: 40 })} numberOfLines={2}>
+        <RNText style={tx('800', 15, cInk, { letterSpacing: -0.2, lineHeight: 19, height: 38 })} numberOfLines={2}>
           {task.title}
         </RNText>
         <RNText style={tx('600', 12, cSub)} numberOfLines={1}>
           {meta}
         </RNText>
         <WhyLine role="earn" why={task.match_why} match={forYou} />
-        <View style={{ flex: 1 }} />
-        {takeHome ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <RNText style={tx('600', 11.5, cSub, { fontVariant: ['tabular-nums'], flexShrink: 1 })} numberOfLines={1}>{takeHome}</RNText>
-            {onAccept ? clock : null}
-          </View>
-        ) : null}
         {unit ? <RNText style={tx('600', 11.5, cSub, { fontVariant: ['tabular-nums'] })} numberOfLines={1}>{unit}</RNText> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: onAccept ? 8 : 10 }}>
-          <RNText style={tx('800', 20, cPrice, { fontVariant: ['tabular-nums'], letterSpacing: -0.3 })}>{rupees(task.benchmark_minor / 100)}</RNText>
-          {onAccept ? null : clock}
-          <View style={{ flex: 1 }} />
+          <RNText style={tx('800', 20, cPrice, { fontVariant: ['tabular-nums'], letterSpacing: -0.3, flexShrink: 0 })}>{rupees(task.benchmark_minor / 100)}</RNText>
+          {clock}
+          <View style={{ flex: 1, minWidth: 0 }} />
           {accept(999)}
           <Pressy
             onPress={huntOpen ? () => void lookThenOpen() : hunt ? onOpen : onApply}
             label={huntOpen ? `I’m looking for ${task.title}` : hunt ? `See ${task.title}` : quoted ? `Edit your offer for ${task.title}` : `Apply for ${task.title}`}
-            style={{ ...applyFill, borderRadius: 999, height: 36, justifyContent: 'center', paddingHorizontal: onAccept ? 14 : 16 }}
+            style={{ ...applyFill, borderRadius: 999, height: 34, justifyContent: 'center', paddingHorizontal: onAccept ? 12 : 16, flexShrink: 0 }}
           >
             <RNText style={tx('800', 13, applyInk)}>{huntOpen ? 'I’m looking' : hunt ? 'See it' : quoted ? 'Edit offer' : 'Apply'}</RNText>
           </Pressy>
