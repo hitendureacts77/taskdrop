@@ -2584,7 +2584,7 @@ done 1.18
 
 </details>
 <details id="t1-26" data-short="Your 4 Dec video notes">
-<summary>[CLAUDE] <b>1.26</b> Your 4 Dec video notes: ten phone recordings, 13 fixes <small>· added 4 Dec · fixes to existing screens (workers seeing other offers is the one new thing, you asked for it) · built and checked 4 Dec · Done 4 Dec 2026 · taskdrop.in updates with the merge · older problems fixed and merged 4 Dec · newest app installed on your phone 5 Dec; waiting for your look</small></summary>
+<summary>[CLAUDE] <b>1.26</b> Your 4 Dec video notes: ten phone recordings, 13 fixes <small>· added 4 Dec · fixes to existing screens (workers seeing other offers is the one new thing, you asked for it) · built and checked 4 Dec · Done 4 Dec 2026 · taskdrop.in updates with the merge · older problems fixed and merged 4 Dec · newest app installed on your phone 5 Dec, Profile repeats fixed; waiting for your look</small></summary>
 
 **What you said (4 Dec):** ten screen recordings of the staging app on your phone, spoken over. All 13 points below are built.
 
@@ -2626,7 +2626,7 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 
 **Installed on your phone (5 Dec):** the latest merged code, saved as `apk/taskdrop-staging-5dec-007d9c74.apk` (it also carries other sessions' newer changes). It opens without a crash and you stayed signed in. One task page and Profile were fully loaded in a picture taken about 1.5 seconds after the tap. The full end-to-end test run for PR 845 passed.
 
-**Seen on your phone, not changed yet:** on Profile, "See as others", the rating and the city each show twice (title line and blue card), and "Share my profile" is faint in dark mode.
+**Profile fixed (5 Dec, you said "yes, fix and update"):** "See as others", the rating and the city now show once, and "Share my profile" is readable in dark mode (PR 856). Installed and checked on your phone: `apk/taskdrop-staging-5dec-profile-00d1506a.apk`.
 
 **Left, waiting on you:** try the points above. Back after paying needs one test payment by you.
 </details>
