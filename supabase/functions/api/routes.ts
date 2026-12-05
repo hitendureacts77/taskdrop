@@ -28,7 +28,8 @@ export const API_GROUPS = {
   ],
   questions: ["listTaskQuestions", "askTaskQuestion", "answerTaskQuestion"],
   bids: ["listMyBids", "listBidsForTask", "listTaskOffers", "countBidsByTask", "myBidTaskIds", "getMyBid", "canQuoteOn", "placeBid", "updateBid", "lockBid", "dropUnpaidHire",
-    "inviteHelpers", "cancelInvite", "acceptInvite", "declineInvite", "getTaskInvites"],
+    "inviteHelpers", "cancelInvite", "acceptInvite", "declineInvite", "getTaskInvites",
+    "withdrawOffer", "declineOffer"],
   jobs: ["listMyAssignments", "startTask", "markWorkDone", "submitProof", "getProof", "listProofs", "requestRevision", "confirmRelease"],
   disputes: ["listMyDisputes", "listDisputeReasons", "openDispute"],
   profile: [

@@ -671,7 +671,12 @@ export const READ_OPS: Record<string, Op> = {
     }
     if (t.hunt_window) return { allowed: false, code: "closed", reason: "This is a Hunt: send a find instead of an offer." };
     if (t.status !== "OPEN") return { allowed: false, code: "closed", reason: "This request is no longer open for offers." };
-    const mine = await ctx.db.from("bids").select("id").eq("task_id", taskId).eq("worker_id", ctx.userId).maybeSingle();
+    const [mine, passed] = await Promise.all([
+      ctx.db.from("bids").select("id").eq("task_id", taskId).eq("worker_id", ctx.userId).maybeSingle(),
+      // 328: after a customer declines this worker's offer on this task, no new offer from them.
+      ctx.db.from("offer_declines").select("task_id").eq("task_id", taskId).eq("worker_id", ctx.userId).maybeSingle(),
+    ]);
+    if (passed.data) return { allowed: false, code: "declined", reason: "The customer passed on your offer for this task. You can offer on other tasks." };
     if (mine.data) return { allowed: false, code: "duplicate", reason: "You already sent an offer for this task. You can edit it until the customer picks someone." };
     return { allowed: true };
   },

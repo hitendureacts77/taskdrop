@@ -421,6 +421,10 @@ export const acceptInvite = async (taskId: string) => {
   return out;
 };
 export const declineInvite = (taskId: string) => act<TaskInvites | null>('declineInvite', { taskId });
+/** The worker takes back their own offer while the task is open and nobody is hired from it (migration 328). */
+export const withdrawOffer = (taskId: string) => act<unknown>('withdrawOffer', { taskId });
+/** The customer declines one open offer: the worker is told and cannot offer on this task again (migration 328). */
+export const declineOffer = (bidId: string) => act<unknown>('declineOffer', { bidId });
 
 export const getMoneyLedger = (limit = 100) => ask<MoneyLedger | null>('getMoneyLedger', { limit }, null);
 
@@ -688,7 +692,7 @@ export const updateBid = (
 
 export type QuoteVerdict =
   | { allowed: true }
-  | { allowed: false; code: 'own' | 'closed' | 'duplicate'; reason: string };
+  | { allowed: false; code: 'own' | 'closed' | 'duplicate' | 'declined'; reason: string };
 
 /** Whether this person may quote on this task, asked before the button is offered. */
 export const canQuoteOn = (taskId: string, _userId: string) =>

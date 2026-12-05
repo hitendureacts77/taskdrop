@@ -550,6 +550,15 @@ await t("cancelInvite takes one helper or none (all); accept and decline need on
   const all = fake(() => ({ data: {}, error: null }));
   assert.ok((await runOp("cancelInvite", { taskId: TASK }, ctx(all))).ok);
   assert.deepEqual(all.calls[0].args, { p_task_id: TASK, p_worker: null });
+  {
+    const w = fake(() => ({ data: {}, error: null }));
+    assert.ok((await runOp("withdrawOffer", { taskId: TASK }, ctx(w))).ok);
+    assert.deepEqual(w.calls[0].args, { p_task_id: TASK });
+    const d = fake(() => ({ data: {}, error: null }));
+    assert.ok((await runOp("declineOffer", { bidId: BID }, ctx(d))).ok);
+    assert.deepEqual(d.calls[0].args, { p_bid_id: BID });
+    assert.equal((await runOp("declineOffer", {}, ctx(fake()))).ok, false);
+  }
   for (const op of ["acceptInvite", "declineInvite", "getTaskInvites"]) {
     const g = fake(() => ({ data: {}, error: null }));
     assert.ok((await runOp(op, { taskId: TASK }, ctx(g))).ok, op);
@@ -834,8 +843,8 @@ await t("Plan B money reads call the caller's own RPCs with checked arguments", 
 });
 
 await t("canQuoteOn explains each refusal", async () => {
-  const run = async (task: unknown, bid: unknown = null) => {
-    const f = fake((c) => (c.table === "tasks" ? { data: task, error: null } : { data: bid, error: null }));
+  const run = async (task: unknown, bid: unknown = null, declined: unknown = null) => {
+    const f = fake((c) => (c.table === "tasks" ? { data: task, error: null } : c.table === "offer_declines" ? { data: declined, error: null } : { data: bid, error: null }));
     const r = await runOp("canQuoteOn", { taskId: TASK }, ctx(f));
     return r.ok ? (r.data as { allowed: boolean; code?: string }) : null;
   };
@@ -843,6 +852,7 @@ await t("canQuoteOn explains each refusal", async () => {
   assert.equal((await run({ poster_id: OTHER, status: "OPEN", kind: "service" }))?.code, "closed");
   assert.equal((await run({ poster_id: OTHER, status: "LOCKED", kind: "request" }))?.code, "closed");
   assert.equal((await run({ poster_id: OTHER, status: "OPEN", kind: "request" }, { id: BID }))?.code, "duplicate");
+  assert.equal((await run({ poster_id: OTHER, status: "OPEN", kind: "request" }, null, { task_id: TASK }))?.code, "declined");
   assert.equal((await run({ poster_id: OTHER, status: "OPEN", kind: "request" }))?.allowed, true);
   const hunt = await run({ poster_id: OTHER, status: "OPEN", kind: "request", hunt_window: "2h" });
   assert.equal(hunt?.code, "closed");

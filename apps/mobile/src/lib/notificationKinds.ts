@@ -18,7 +18,7 @@ export const KIND_CHIPS: { key: KindChip; label: string }[] = [
 const OFFERS = new Set([
   'quote', 'picked', 'offered_first', 'task_invite', 'task_alert', 'flash_drop', 'promoted_task',
   'invite_accepted', 'invite_declined', 'invite_ended', 'invites_ended', 'invites_expired', 'invite_lost',
-  'hunt_find', 'hunt_ask', 'hunt_accepted', 'hunt_declined', 'hunt_closed',
+  'offer_declined', 'offer_not_picked', 'hunt_find', 'hunt_ask', 'hunt_accepted', 'hunt_declined', 'hunt_closed',
 ]);
 const MESSAGES = new Set(['message', 'question', 'support']);
 const MONEY = new Set([

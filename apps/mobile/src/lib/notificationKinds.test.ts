@@ -16,6 +16,8 @@ test('chips: offers, messages, money, and everything else under updates', () => 
   assert.equal(chipOf('released'), 'money');
   assert.equal(chipOf('payout_failed'), 'money');
   assert.equal(chipOf('cancelled'), 'updates');
+  assert.equal(chipOf('offer_declined'), 'offers');
+  assert.equal(chipOf('offer_not_picked'), 'offers');
   assert.equal(chipOf('some_new_kind'), 'updates');
 });
 
