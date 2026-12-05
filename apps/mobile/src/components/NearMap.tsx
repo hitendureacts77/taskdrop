@@ -1047,8 +1047,6 @@ export function NearMap({
                     </View>
                   </Pressy>
                 </View>
-                {pickedHelper ? null : heroCard(false)}
-                {controls}
               </View>
 
               {pickedHelper ? (
@@ -1056,12 +1054,15 @@ export function NearMap({
                   <HelperSheet worker={pickedHelper} onClose={close} />
                 </ScrollView>
               ) : (
-                <>
-                  <View style={{ paddingHorizontal: 16 }}>{tabRow}</View>
-                  <FadeList listRef={list} contentStyle={{ padding: 8, paddingBottom: 28, gap: ROW_GAP }}>
-                    {rows}
-                  </FadeList>
-                </>
+                <FadeList listRef={list} contentStyle={{ padding: 8, paddingBottom: 28, gap: ROW_GAP }}>
+                  {/* The best offer (or nearest helper), the controls and the tabs scroll away with the list, like the phone sheet. */}
+                  <View style={{ paddingHorizontal: 8, gap: 12, paddingBottom: 8 }}>
+                    {heroCard(false)}
+                    {controls}
+                    {tabRow}
+                  </View>
+                  {rows}
+                </FadeList>
               )}
 
               <View style={{ paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: 1, borderColor: t.colors.line }}>
