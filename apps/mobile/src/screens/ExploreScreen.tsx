@@ -46,7 +46,7 @@ import { useVoiceInput } from '../lib/speech';
 import { NearYou } from '../components/NearYou';
 import { JobsNearHero } from '../components/JobsNearHero';
 import { NearMap, type NearMapLayer } from '../components/NearMap';
-import { DropFilters, FiltersButton, FiltersPanel, JobChips, QuickChip, WorkSwitch } from '../components/MapFilterParts';
+import { DropFilters, FiltersButton, FiltersPanel, JobChips, QuickChip } from '../components/MapFilterParts';
 import { FIND_WORK_LIMIT, REMOTE_LIMIT, capped, findWorkSearches, joinFindWork } from '../lib/findWorkRead';
 import { SORT_LABELS, changedFilters, clearJobFilters, filterList, jobsSummary, narrowsJobs, searchTail, taskKm, type MapFilters } from '../lib/mapFilters';
 import { setJobFilters, useJobFilters } from '../lib/jobFiltersStore';
@@ -1125,7 +1125,13 @@ function FindWork({
   // The For you / Near you / Remote / Today chips (review B7). Near, Remote and Today set the shared job filters (the
   // same ones Nearby / Remote and "Due in 24 h" use), so the rest of the list reads them; For you is its own list.
   const activeChip: JobsChip | null = forYouNow ? 'you' : filters.dueSoon ? 'today' : filters.work === 'remote' ? 'remote' : filters.work === 'local' ? 'near' : null;
-  const pickChip = (key: JobsChip) => {
+  const pickChip = (key: JobsChip | 'all') => {
+    if (key === 'all') {
+      // All (1.31): the old All / Nearby / Remote switch folded in, so this is its "All" end.
+      setForYouOn(false);
+      setJobFilters({ ...filters, work: 'all', dueSoon: false });
+      return;
+    }
     if (key === 'you') {
       setForYouOn(activeChip !== 'you');
       return;
@@ -1139,6 +1145,7 @@ function FindWork({
   const chipRow = (
     <View testID="find-work-chips">
       <ChipRow>
+        <Chip testID="find-work-chip-all" label="All" on={activeChip === null} onPress={() => pickChip('all')} />
         {JOB_CHIPS.filter((c) => c.key !== 'you' || Boolean(userId)).map((c) => (
           <Chip key={c.key} testID={`find-work-chip-${c.key}`} label={c.label} on={activeChip === c.key} onPress={() => pickChip(c.key)} />
         ))}
@@ -1405,10 +1412,8 @@ function FindWork({
             busyNow
           ) : (
             <>
-              {/* The same filters as the map: Nearby or remote, then one row of what is set, each with an x. */}
+              {/* One chip row (All, For you, Near you, Remote, Today), then the Filters button and what is set, each with an x. */}
               {chipRow}
-              <View style={{ height: 10 }} />
-              <WorkSwitch value={filters.work} onChange={(work) => setJobFilters({ ...filters, work })} />
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10, marginHorizontal: -20 }} contentContainerStyle={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20 }}>
                 <FiltersButton count={changedFilters(filters)} onPress={() => setFiltersOpen(true)} />
                 {filters.work === 'remote' || !at ? null : <QuickChip label={`${filters.km} km`} open onPress={() => setFiltersOpen(true)} />}

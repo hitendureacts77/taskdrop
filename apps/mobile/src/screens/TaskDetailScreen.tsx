@@ -58,8 +58,6 @@ import { noteMyOffer } from '../lib/useMyOffers';
 import { useLayout } from '../lib/layout';
 import { TwoPane } from '../components/TwoPane';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
-import { useFees } from '../lib/useFees';
-import { takeHomeLine } from '../lib/heldWords';
 import { ASK_FOR_PRICE, servicePriceMinor, shortService } from '../lib/serviceWords';
 import { presenceOf } from '../lib/presence';
 import { publicProfileStats } from '../data/extras';
@@ -245,7 +243,6 @@ function TaskDetailBody() {
   const realId = detail.id && /^[0-9a-f-]{36}$/i.test(detail.id) ? detail.id : null;
 
   const share = useShare(flash);
-  const fees = useFees();
   const [me, setMe] = useState<Profile | null>(null);
   const [showPerson, setShowPerson] = useState(false);
   const [reporting, setReporting] = useState(false);
@@ -1094,14 +1091,6 @@ function TaskDetailBody() {
           </View>
           )}
 
-          {/* Take-home pay on every screen size, where the price is named (review I9, B10). */}
-          {worker && realId && !underMin ? (
-            <View style={{ backgroundColor: t.colors.accentSoft, borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12, marginTop: 14 }}>
-              <RNText accessibilityLiveRegion="polite" style={tx('700', 13, t.colors.accentDeep, { textAlign: 'center', fontVariant: ['tabular-nums'] })}>
-                {takeHomeLine(quote, fees.commission, formatINR)}
-              </RNText>
-            </View>
-          ) : null}
 
           {worker && withProposal ? (
             <View style={{ marginTop: t.spacing.lg }}>

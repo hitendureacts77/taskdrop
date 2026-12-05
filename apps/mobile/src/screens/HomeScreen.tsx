@@ -42,8 +42,6 @@ import { pickPromotedItems, liftPromoted, auctionIds } from '../lib/promoted';
 import { primePromotedLive, usePromotedLive } from '../lib/usePromotedLive';
 import { Grid, LoadFailed, Shimmer } from '../components/kit';
 import { useQuickOffer } from '../components/useQuickOffer';
-import { useFees } from '../lib/useFees';
-import { takeHomeLine } from '../lib/heldWords';
 import { reportError } from '../lib/errors';
 import { useLayout } from '../lib/layout';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
@@ -279,7 +277,6 @@ const FeedCard = memo(function FeedCard({
   onAccept,
   quoted,
   mediaUrl,
-  takeHome,
   t,
 }: {
   row: FeedRow;
@@ -292,8 +289,6 @@ const FeedCard = memo(function FeedCard({
   quoted?: boolean;
   /** Signed once for the whole page, not once per card. */
   mediaUrl?: string | null;
-  /** Earn only: "You get ₹X after the N% fee" (review B10). */
-  takeHome?: string | null;
   t: Theme;
 }) {
   const priceLabel = worker ? 'THEIR OFFER' : 'THEIR RATE';
@@ -423,7 +418,6 @@ const FeedCard = memo(function FeedCard({
           </Pressy>
           </View>
         </View>
-        {takeHome ? <RNText style={tx('600', 12, t.colors.accentDeep, { marginTop: 8, fontVariant: ['tabular-nums'] })}>{takeHome}</RNText> : null}
       </Pressy>
     </FadeIn>
   );
@@ -723,8 +717,6 @@ export function HomeScreen() {
     go('taskDetail', { row });
   };
 
-  const { commission } = useFees();
-  const takeHomeOf = (row: FeedRow) => takeHomeLine(row.amountMinor, commission, formatINR);
   // Tasks this worker already sent an offer on: their card says Edit your offer.
   const offers = useMyOffers(userId, feed.map((row) => row.id), worker);
   // A one-tap Accept asks before the offer goes out, and the feed stays where it is (review B3).
@@ -905,7 +897,6 @@ export function HomeScreen() {
               onCounter={act.open}
               onAccept={act.accept}
               quoted={offers.has(item.id)}
-              takeHome={worker ? takeHomeOf(item) : null}
               mediaUrl={item.mediaPath ? (mediaUrls[item.mediaPath] ?? null) : undefined}
               t={t}
             />
@@ -1050,7 +1041,6 @@ export function HomeScreen() {
                           {priceWords(row.amountMinor)}
                         </RNText>
                       </View>
-                      <RNText style={tx('600', 12, t.colors.onNowSoft, { marginTop: 6 })}>{takeHomeOf(row)}</RNText>
                     </Pressy>
                   </FadeIn>
                 ))}
