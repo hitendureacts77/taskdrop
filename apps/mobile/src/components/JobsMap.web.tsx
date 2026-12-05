@@ -381,7 +381,7 @@ function GlJobsMap({
       {/* The pins live inside the map's own layer, so a wheel or pinch over a pin still zooms the map. */}
       {map && overlay ? createPortal(overlay, map.getCanvasContainer()) : null}
 
-      {fill ? (
+      {fill && !bare ? (
         <View style={{ position: 'absolute', right: 16, bottom: 16 + fill.bottom + 18, gap: 10, alignItems: 'flex-end' }}>
           {me
             ? control(
