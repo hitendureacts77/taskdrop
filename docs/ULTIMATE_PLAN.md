@@ -2631,7 +2631,7 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 **Left, waiting on you:** try the points above. Back after paying needs one test payment by you.
 </details>
 <details id="t1-27" data-short="Professional UI pass">
-<summary>[CLAUDE] <b>1.27</b> Professional UI pass: desktop first, then phone web = APK <small>· added 4 Dec · look and layout only, every feature kept · location fix merged 4 Dec · shared standard + desktop screens merged 5 Dec · Home map hero, sign-in and phone = APK still being built · waiting for your look once all land</small></summary>
+<summary>[CLAUDE] <b>1.27</b> Professional UI pass: desktop first, then phone web = APK <small>· added 4 Dec · look and layout only, every feature kept · built and merged 4-5 Dec (PRs 844, 847, 848, 849, 853, 854) · Done 5 Dec 2026 · taskdrop.in has it · waiting for your look, and your OK for the phone update</small></summary>
 
 **What you said (4 Dec):** location must be asked the moment someone opens the app (guest or signed in), in Chrome and in the app. The map is Home's hero but desktop hides it. Onboarding, sign-in and buttons on Chrome desktop look amateur: some parts tiny, some oversized, buttons badly framed. You want a professional website standard on desktop, and Chrome at phone width to look exactly like the APK.
 
@@ -2652,13 +2652,15 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 - [x] Location asked on arrival in both Hire and Earn Home, guests too (PR 844, merged 4 Dec). Not yet tried on a fresh browser or phone.
 - [x] One shared desktop standard for buttons (48/40), fields (label above, 48 tall, 16 px), cards and chips; phone width unchanged (PR 848, merged 5 Dec).
 - [x] Other desktop screens to the standard: side menu, header, list and form pages, My Tasks table, account, help, notifications, profile, orders; content capped at 1160 px (PR 849, merged 5 Dec).
-- [ ] Desktop Home with the live map as the hero (PR 847: its map zoom test fails, being fixed).
-- [ ] Desktop sign-in, onboarding and walkthrough (built, PR being opened).
-- [ ] Phone-width web = APK, plus the Just posted and floating-button nits (being built).
+- [x] Desktop Home with the live map as the hero, Hire (jade) and Earn (royal blue): the "What do you need done?" / "Find your next task" panel sits on the map, with workers or task pins, layers, zoom and "N within 5 km" (PR 847, merged 5 Dec). Seen live on taskdrop.in 5 Dec.
+- [x] Desktop sign-in, splash, walkthrough, onboarding, username, age and worker-setup screens to the standard (PR 853, merged 5 Dec).
+- [x] Phone-width web = APK on Home and the task page, the Just posted strip no longer cuts words, nothing sits under the floating button (PR 854). Other screens not compared on the phone yet (it was not on USB).
+
+**Checked live (5 Dec, Chrome desktop, guest):** location asked on arrival and the area named ("Hyderabad"), the map hero showing on Hire and Earn. Small point left: on Earn the "Find your next task" panel has an empty gap above "Your pay is protected".
 
 **How it was run:** you said to go fast with parallel sessions (4 Dec), so the build started without waiting for a sign-off on the design; the canvas above is the reference.
 
-**Left, waiting on you:** once the last three land, look at taskdrop.in on Chrome desktop and at phone width, and say what still looks off. The phone gets the changes with the next OTA (your OK).
+**Left, waiting on you:** look at taskdrop.in on Chrome desktop and at phone width and say what still looks off; your OK to send the phone update (Expo's CI minutes are used up until 1 Jan, so it goes out as a locally built OTA or APK).
 </details>
 
 > **GATE 1: do not start Step 3 until all of these are true** (Step 2 can start at the same time as Step 1)
