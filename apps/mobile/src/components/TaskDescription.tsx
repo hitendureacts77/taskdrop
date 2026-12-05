@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { View, Text as RNText } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { Icon } from './Icon';
@@ -53,15 +54,20 @@ export function descriptionPreview(text: string | null | undefined, title?: stri
   return parts.join(' · ');
 }
 
+export type ExtraRow = { label: string; value?: string; node?: ReactNode };
+
 export function TaskDescription({
   text,
   title,
   size = 'md',
+  extraRows = [],
 }: {
   text: string | null | undefined;
   /** Leave out a summary that only repeats the title. */
   title?: string;
   size?: 'sm' | 'md';
+  /** More label/value rows, printed in the same list right under the description's own facts. */
+  extraRows?: ExtraRow[];
 }) {
   const t = useTheme();
   const d = parseDescription(text);
@@ -69,7 +75,7 @@ export function TaskDescription({
   const showSummary = d.summary && norm(d.summary) !== norm(title ?? '');
   const body = size === 'sm' ? 13 : 14;
 
-  if (!showSummary && d.facts.length === 0 && d.steps.length === 0) {
+  if (!showSummary && d.facts.length === 0 && d.steps.length === 0 && extraRows.length === 0) {
     return <RNText style={tx('400', body, t.colors.muted)}>No description</RNText>;
   }
 
@@ -87,7 +93,7 @@ export function TaskDescription({
         <RNText style={tx('400', body + 1, t.colors.ink, { lineHeight: Math.round((body + 1) * 1.5) })}>{d.summary}</RNText>
       ) : null}
 
-      {d.facts.length > 0 ? (
+      {d.facts.length > 0 || extraRows.length > 0 ? (
         <View>
           {heading('Details')}
           <View style={{ borderTopWidth: 1, borderTopColor: t.colors.line }}>
@@ -100,6 +106,17 @@ export function TaskDescription({
               >
                 <RNText style={tx('500', body - 0.5, t.colors.muted, { width: '36%', lineHeight: Math.round(body * 1.45) })}>{f.label}</RNText>
                 <RNText style={tx('700', body, t.colors.ink, { flex: 1, lineHeight: Math.round(body * 1.45) })}>{f.value}</RNText>
+              </View>
+            ))}
+            {extraRows.map((r) => (
+              <View
+                key={'x' + r.label}
+                accessible
+                accessibilityLabel={r.value != null ? `${r.label}: ${r.value}` : r.label}
+                style={{ flexDirection: 'row', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.colors.line }}
+              >
+                <RNText style={tx('500', body - 0.5, t.colors.muted, { width: '36%', lineHeight: Math.round(body * 1.45) })}>{r.label}</RNText>
+                {r.node ?? <RNText style={tx('700', body, t.colors.ink, { flex: 1, lineHeight: Math.round(body * 1.45) })}>{r.value}</RNText>}
               </View>
             ))}
           </View>

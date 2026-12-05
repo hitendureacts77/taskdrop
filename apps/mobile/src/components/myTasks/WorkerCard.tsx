@@ -9,7 +9,7 @@ import { FadeIn, Pressy, tx } from '../primitives';
 import { roughPlace } from '../../lib/place';
 import { presenceOf } from '../../lib/presence';
 import type { ViewRow } from '../../lib/taskRows';
-import { workerEarnsMinor, pctWords, type HeldRates } from '../../lib/heldWords';
+import { workerEarnsMinor, type HeldRates } from '../../lib/heldWords';
 import { shortDate } from '../../lib/walletClearing';
 import {
   WORKER_STAGES,
@@ -136,7 +136,6 @@ export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, 
   const active = row.bucket === 1;
   const closed = row.bucket === 3;
   const earn = earnOf(row, task, rates);
-  const pct = pctWords(rates.commission);
   const next = active ? workerNextStep(row, task, now) : null;
   const shown = customerShown(task);
   const area = areaOf(task);
@@ -159,7 +158,7 @@ export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, 
     row.state === 'DONE · PAID' ? (
       <MoneyBlock price={formatINR(earn)} sub="earned" />
     ) : pending ? (
-      <MoneyBlock price={formatINR(earn)} sub={`you earn, after ${pct} fee`} />
+      <MoneyBlock price={formatINR(earn)} sub="you earn" />
     ) : active ? (
       // Not paid yet is the pill's ("Waiting for payment"); the money says only what is held.
       <MoneyBlock price={formatINR(earn)} sub={task?.funded_at ? 'held until approval' : undefined} held={!!task?.funded_at} />

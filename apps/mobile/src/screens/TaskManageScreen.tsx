@@ -25,7 +25,7 @@ import {
 import { categoryLabel } from '../components/WorkCard';
 import { TaskMediaThumb } from '../components/TaskMediaThumb';
 import { FadeIn, tx } from '../components/primitives';
-import { TaskDescription } from '../components/TaskDescription';
+import { TaskDescription, parseDescription, type ExtraRow } from '../components/TaskDescription';
 import { ReportSheet } from '../components/ReportSheet';
 import { AvatarPresence, PresenceLabel } from '../components/PresenceDot';
 import { useTheme } from '../providers/ThemeProvider';
@@ -543,12 +543,6 @@ export function TaskManageScreen() {
   };
 
   const card = { ...cardSurface(t, 18), padding: 15, marginTop: 12 } as const;
-  const detailRow = (label: string, value: string) => (
-    <View key={label} style={{ flexDirection: 'row', paddingVertical: 6 }}>
-      <RNText style={tx('400', 13, t.colors.muted, { flex: 1 })}>{label}</RNText>
-      <RNText style={tx('600', 13, t.colors.ink, { flexShrink: 1, textAlign: 'right' })} numberOfLines={2}>{value}</RNText>
-    </View>
-  );
 
   // Wide desktop (W4): Overview and the offers side by side, each under its
   // own heading, in place of the tabs, once the column has room for two panes
@@ -633,6 +627,42 @@ export function TaskManageScreen() {
     ) : null;
   // The tracker's deadline line ("Submit by …") replaces the Closes by row below.
   const trackDeadline = tracker ? workDeadline(task, Date.now()) : null;
+  // One details list (owner, 5 Dec): the description's own facts, then the task's facts, all under "Your task".
+  const descFacts = parseDescription(task.description).facts;
+  const detailRows: ExtraRow[] = [];
+  const addRow = (label: string, value: string) => {
+    const same = descFacts.find((f) => f.label.toLowerCase() === label.toLowerCase());
+    if (same && same.value.trim().toLowerCase() === value.trim().toLowerCase()) return;
+    detailRows.push({ label: same ? (label === 'Location' ? 'Address' : `${label} (task)`) : label, value });
+  };
+  // While open, the offers count is on the tab and the way of choosing is the chip under the title.
+  if (!(task.status === 'OPEN' || trackShown)) addRow('Offers', String(bids.length));
+  addRow('Budget', rupees(task.benchmark_minor / 100));
+  if (task.locked_minor) addRow('Accepted offer', rupees(task.locked_minor / 100));
+  // An open report shows the money held in its own Money row.
+  if (!(task.status === 'DISPUTED' && task.funded_at)) addRow('Your payment', paymentLine(task, !!assignment, formatINR(escrow), Boolean(tracker)));
+  // No countdown once the work is sent, reported or the task has ended.
+  if (!(trackDeadline || reportShown || ['WORK_DONE', 'COMPLETED', 'AUTO_COMPLETED', 'CANCELLED'].includes(task.status))) {
+    addRow('Closes by', task.due_at ? formatDeadline(new Date(task.due_at)) + (left ? ` · ${left}` : '') : 'No fixed date · open task');
+  }
+  addRow('Category', categoryLabel(task));
+  if (task.difficulty) addRow('Difficulty', task.difficulty.charAt(0).toUpperCase() + task.difficulty.slice(1));
+  if (task.status !== 'OPEN') addRow('Assignment', task.assignment_mode === 'auto' ? 'Auto-hire' : 'See offers');
+  addRow('Location', detail?.address ?? task.loc_label ?? 'Not set');
+  if ((task.skills ?? []).length > 0) {
+    detailRows.push({
+      label: 'Skills required',
+      node: (
+        <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {task.skills.map((s) => (
+            <View key={s} style={{ borderWidth: 1, borderColor: t.colors.line, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}>
+              <RNText style={tx('600', 11, t.colors.text)}>{s}</RNText>
+            </View>
+          ))}
+        </View>
+      ),
+    });
+  }
   const hasNotices = Boolean(reportCard || tracker || (!twoPane && toldCard) || datePassed);
   const overview = (
     <>
@@ -667,7 +697,7 @@ export function TaskManageScreen() {
         <View style={{ flex: 1, height: 1, backgroundColor: t.colors.line }} />
       </View>
       <View style={{ ...card, marginTop: 10, padding: 16 }}>
-        <TaskDescription text={task.description} title={task.title} size="sm" />
+        <TaskDescription text={task.description} title={task.title} size="sm" extraRows={detailRows} />
         {task.media_path ? (
           <View style={{ marginTop: 12 }}>
             <TaskMediaThumb
@@ -728,36 +758,6 @@ export function TaskManageScreen() {
       )}
 
       {task.status === 'OPEN' ? <PromoteMyTaskCard ref={promoteRef} taskId={task.id} highlight={promoteFlash} /> : null}
-
-      <View style={card}>
-        <RNText style={tx('800', 15, t.colors.ink, { marginBottom: 4 })}>Task details</RNText>
-        {/* While open, the offers count is on the tab and the way of choosing is the chip under the title. */}
-        {task.status === 'OPEN' || trackShown ? null : detailRow('Offers', String(bids.length))}
-        {detailRow('Budget', rupees(task.benchmark_minor / 100))}
-        {task.locked_minor ? detailRow('Accepted offer', rupees(task.locked_minor / 100)) : null}
-        {/* An open report shows the money held in its own Money row. */}
-        {task.status === 'DISPUTED' && task.funded_at ? null : detailRow('Your payment', paymentLine(task, !!assignment, formatINR(escrow), Boolean(tracker)))}
-        {/* No countdown once the work is sent, reported or the task has ended. */}
-        {trackDeadline || reportShown || ['WORK_DONE', 'COMPLETED', 'AUTO_COMPLETED', 'CANCELLED'].includes(task.status) ? null : task.due_at
-          ? detailRow('Closes by', formatDeadline(new Date(task.due_at)) + (left ? ` · ${left}` : ''))
-          : detailRow('Closes by', 'No fixed date · open task')}
-        {detailRow('Category', categoryLabel(task))}
-        {task.difficulty ? detailRow('Difficulty', task.difficulty.charAt(0).toUpperCase() + task.difficulty.slice(1)) : null}
-        {task.status === 'OPEN' ? null : detailRow('Assignment', task.assignment_mode === 'auto' ? 'Auto-hire' : 'See offers')}
-        {detailRow('Location', detail?.address ?? task.loc_label ?? 'Not set')}
-        {(task.skills ?? []).length > 0 ? (
-          <View style={{ marginTop: 8 }}>
-            <RNText style={tx('400', 13, t.colors.muted)}>Skills required</RNText>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 7 }}>
-              {task.skills.map((s) => (
-                <View key={s} style={{ borderWidth: 1, borderColor: t.colors.line, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}>
-                  <RNText style={tx('600', 11, t.colors.text)}>{s}</RNText>
-                </View>
-              ))}
-            </View>
-          </View>
-        ) : null}
-      </View>
     </>
   );
   // A small card linking to the invite round, when this task has one.
