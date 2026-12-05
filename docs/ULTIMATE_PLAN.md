@@ -2711,7 +2711,7 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 **Left, waiting on you:** connect the phone (USB debugging on), then look at the app on your phone and say what still looks off.
 </details>
 <details id="t1-30" data-short="5 Dec 3:41 PM video notes">
-<summary>[CLAUDE] <b>1.30</b> Your 5 Dec 3:41 PM video notes: simpler Wallet, Profile reviews, Ways to earn swipe, My location button, Find work map count <small>· added 5 Dec · Done 5 Dec 2026 · built in parallel and merged 5 Dec (PRs 881, 882, 883, 884, 885) · waiting for your phone on USB to install the new staging app, then your look</small></summary>
+<summary>[CLAUDE] <b>1.30</b> Your 5 Dec 3:41 PM video notes: simpler Wallet, Profile reviews, Ways to earn swipe, My location button, Find work map count <small>· added 5 Dec · Done 5 Dec 2026 · built in parallel and merged 5 Dec (PRs 881, 882, 883, 884, 885) · staging app installed on your phone 5 Dec 16:48 (apk/taskdrop-staging-5dec-1-30-97c75b42.apk), opens fine · waiting for your look</small></summary>
 
 **What you said (5 Dec, three recordings):** Wallet looks cluttered and huge: keep Show 18 more, make the rest simple, and remove Old wallet withdrawals if it is not needed (we use no wallet now), keeping every feature. Profile: put worker reviews in one place, show 2-3, then Show more; the blue profile card looks so-so, improve it. Maps need a "locate me" button like Google Maps, on every map. Earn Home Ways to earn: swipe sideways instead of Show more. The Find work map shows very few tasks: make sure it works as planned and shows them.
 
@@ -2726,7 +2726,7 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 
 **Plan notes found:** D27 says the default order is Best pay, the app uses Newest (on purpose, a test locks it); the map centres on live GPS and the Home card on your saved area, so counts can differ by one or two.
 
-**Left, waiting on you:** connect the phone (USB debugging on) so the new staging app installs, then look and say what still looks off.
+**Left, waiting on you:** look at the app on your phone (installed 5 Dec 16:48) and say what still looks off.
 </details>
 
 
