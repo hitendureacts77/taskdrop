@@ -16,6 +16,7 @@ import { Pill, SectionTitle, Shimmer, rupees } from './kit';
 import { categoryIcon } from './WorkCard';
 import { tx } from './primitives';
 import { cardSurface } from './ui';
+import { ShowMore, useShowMore } from './ShowMore';
 
 /**
  * The "Trending" tab: which categories are busy, who is doing the work, and
@@ -28,6 +29,8 @@ export function TrendingSection({ onCategory }: { onCategory?: (category: string
   const [kind, setKind] = useState<EarnerKind>('top_rated');
   const [earners, setEarners] = useState<Earner[] | null>(null);
   const [hl, setHl] = useState<Highlights | null>(null);
+  // The four busiest first; each Show more adds four (task 1.29).
+  const more = useShowMore(4);
 
   useEffect(() => {
     let alive = true;
@@ -64,7 +67,7 @@ export function TrendingSection({ onCategory }: { onCategory?: (category: string
             ? (
               <RNText style={tx('400', 13, t.colors.muted)}>Nothing trending yet — post the first task.</RNText>
             )
-            : cats.map((c) => (
+            : cats.slice(0, more.count).map((c) => (
                 <Pressable
                   key={c.category}
                   onPress={() => onCategory?.(c.category)}
@@ -91,6 +94,7 @@ export function TrendingSection({ onCategory }: { onCategory?: (category: string
                 </Pressable>
               ))}
       </View>
+      {cats ? <ShowMore shown={Math.min(more.count, cats.length)} total={cats.length} step={4} onMore={more.more} /> : null}
 
       <SectionTitle title="Most trusted workers" icon="trophy" style={{ marginTop: 32 }} />
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
