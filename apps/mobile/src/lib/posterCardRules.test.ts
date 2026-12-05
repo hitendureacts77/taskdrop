@@ -91,6 +91,16 @@ test('closed post: says when it was closed', () => {
   assert.equal(closedWho({ locked_minor: 80000, funded_at: 'x', started_at: 'y' }), 'Closed after the work started');
 });
 
+test('closed post: a worker who walked off after paying, then the customer closed it', () => {
+  // cancel_task (worker walks away) clears funded_at and locked_minor and leaves a refunded hire on record.
+  assert.equal(closedWho({}, true), 'Closed after your worker left');
+  // A hire the customer dropped before paying keeps its locked price: the old words.
+  assert.equal(closedWho({ locked_minor: 80000 }, true), 'Closed before you paid');
+  // Nobody ever hired: the old words.
+  assert.equal(closedWho({}, false), 'Closed before anyone was hired');
+  assert.equal(closedWho({}, undefined), 'Closed before anyone was hired');
+});
+
 test('review screen money: the same "paid" figure as the card', () => {
   assert.equal(reviewPriceLine('₹824', 'hire'), '₹824 paid');
   assert.equal(reviewPriceLine('₹824 paid', 'hire'), '₹824 paid');

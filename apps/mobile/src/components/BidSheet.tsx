@@ -11,9 +11,6 @@ import { maskContacts } from '../lib/mask';
 import { reportError } from '../lib/errors';
 import { DateTimeSheet } from './DateTimeSheet';
 import { BottomSheet, Field, PrimaryButton, rupees } from './kit';
-import { formatINR } from './ui';
-import { useFees } from '../lib/useFees';
-import { takeHomeLine } from '../lib/heldWords';
 import { offerSentWords, type AutoHire } from '../lib/offerWords';
 import { Icon } from './Icon';
 import { SafetyCardSheet } from './SafetyCardSheet';
@@ -70,7 +67,6 @@ export function BidSheet({
   const t = useTheme();
   const { flash, celebrate } = useActions();
   const { userId, guest } = useAuth();
-  const { commission } = useFees();
   // A guest's half-written offer survives the sign-up: the effect below must not wipe it when the account appears.
   const keepFields = useRef(false);
   // Steps aside while the account pop-up, or the sign-in page it opened, is showing.
@@ -172,8 +168,6 @@ export function BidSheet({
   const noDate = taskHasNoDate(task);
   const ready = !blocked && pitch.trim().length >= 10 && price.trim() !== '' && !priceError;
   const auto = !existing && task.assignment_mode === 'auto' && asked > 0 && asked <= budget;
-  // What the helper is paid for the price in the box, before they send it (review I9).
-  const takeHome = priceError ? null : takeHomeLine(asked * 100, commission, formatINR);
   // A price other than the customer's budget is a counteroffer, and says so.
   const countering = !existing && price.trim() !== '' && asked > 0 && asked !== budget;
 
@@ -329,11 +323,6 @@ export function BidSheet({
               hint="Offer what the task is worth to you. A price different from the budget is sent as a counteroffer."
               editable={!blocked}
             />
-            {takeHome && !blocked ? (
-              <View style={{ marginTop: 10, backgroundColor: t.colors.accentSoft, borderRadius: 10, paddingVertical: 9, paddingHorizontal: 12 }}>
-                <RNText accessibilityLiveRegion="polite" style={tx('700', 13, t.colors.accentDeep, { fontVariant: ['tabular-nums'] })}>{takeHome}</RNText>
-              </View>
-            ) : null}
 
             <Field
               label="Why you"

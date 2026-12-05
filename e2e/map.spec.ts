@@ -119,7 +119,8 @@ test.describe("signed in as the seed poster", () => {
     test.skip(await chooseArea(page).isVisible(), "this account has no area yet");
     await page.getByRole("button", { name: "Remote", exact: true }).first().click();
     await expect(page.getByRole("heading", { name: "Remote work" })).toBeVisible();
-    await expect(page.getByText(/from anywhere/).first()).toBeVisible();
+    // The panel's one shared count line (B170) says "N tasks you can do remotely"; the old "from anywhere" tail is gone.
+    await expect(page.getByText(/you can do remotely/).first()).toBeVisible();
     await page.getByRole("button", { name: "All", exact: true }).first().click();
     await expect(page.getByRole("heading", { name: "Work near you" })).toBeVisible();
   });

@@ -134,6 +134,13 @@ test('the customer is named only once the job has started', () => {
   assert.equal(customerShown({ status: 'WORK_DONE' }), true);
 });
 
+test('closed line: a worker who walked off, then the customer closed the post, got all their money back', () => {
+  const x = { money, fineMinor: 2000, finePct: 5, hired: true };
+  assert.equal(closedLine(task('CANCELLED'), x), '₹0 charged · all your money came back');
+  assert.equal(closedLine(task('CANCELLED', { locked_minor: 80000 }), x), '₹0 charged · closed before you paid');
+  assert.equal(closedLine(task('CANCELLED'), { ...x, hired: false }), '₹0 charged · closed before you paid');
+});
+
 test('closed line: nothing charged, refund pending, refunded less the fine', () => {
   const x = { money, fineMinor: 2000, finePct: 5 };
   assert.equal(closedLine(task('CANCELLED'), x), '₹0 charged · closed before you paid');

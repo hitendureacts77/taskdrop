@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agreedMinor, pctWords, releaseMessage, takeHomeLine, workerEarnsMinor } from './heldWords.ts';
+import { agreedMinor, pctWords, releaseMessage, workerEarnsMinor } from './heldWords.ts';
 
 const rates = { commission: 0.1, posterFee: 0.03 };
 
@@ -27,9 +27,3 @@ test('W3-1: the release question does not say the whole held amount goes to the 
   assert.match(m, /less the TaskDrop fee/);
 });
 
-test('review I9, B10: the take-home line follows the live rate, and says nothing with no price', () => {
-  const money = (m: number) => `Rs ${m / 100}`;
-  assert.equal(takeHomeLine(50000, 0.1, money), 'You get Rs 450 after the 10% TaskDrop fee');
-  assert.equal(takeHomeLine(50000, 0.125, money), 'You get Rs 437.5 after the 12.5% TaskDrop fee');
-  assert.equal(takeHomeLine(0, 0.1, money), null);
-});
