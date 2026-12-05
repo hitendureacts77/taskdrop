@@ -2754,9 +2754,11 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 
 **Production:** needs the normal release: migrations 326 and 327 (your Approve on production-database), then the api, money, money-webhook, razorpay and inngest functions, then the web app.
 
+**Staging server, state at 8:10 PM:** still crawling (its disk takes 43 s for a read that should take under 1 s), so sign-in on staging times out; it needs a restart from the Supabase dashboard (Project Settings, General, Restart project) or a few quiet hours. To get its data API answering again, the time limit of the `authenticator` database role on staging was raised from 8 s to 120 s; put it back with `alter role authenticator set statement_timeout = '8s';` once staging is fast again. Security review of everything merged (PRs 888-897): no critical, high or medium finding; two small notes: the old cancelled test task priced ₹99,99,99,999 on staging should be lowered so the new limit check can be made strict, and a task with two holds can read "refunded" a little early (text only, no money effect).
+
 **Phone build:** `apk/taskdrop-staging-5dec-1-31-6667a16d.apk` is built from the final code (same runtime as the 1.30 build), but not installed: the phone was not on USB.
 
-**Left, waiting on you:** (1) plug your phone in by USB so the new build goes on, then look at it; (2) the staging server: keep the free plan and let it recover on its own, or move staging to a paid size (costs money, your call); after that the signed-in check and the live flow re-run get finished; (3) build or not: withdraw an offer, decline an offer, a "not picked" notice; (4) the fee line still shows once in the offer sheet while a worker types a price, say if it should go from there too; (5) the production release above.
+**Left, waiting on you:** (1) plug your phone in by USB so the new build goes on, then look at it; (2) the staging server: restart it from the Supabase dashboard (I cannot from here), and decide whether to keep the free plan or move staging to a paid size (costs money, your call); after the restart the signed-in check and the live flow re-run get finished and the 8 s limit goes back; (3) build or not: withdraw an offer, decline an offer, a "not picked" notice; (4) the fee line still shows once in the offer sheet while a worker types a price, say if it should go from there too; (5) the production release above.
 </details>
 
 
