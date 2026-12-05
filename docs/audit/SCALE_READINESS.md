@@ -1,7 +1,8 @@
 # Scale readiness — MVP now, 1M customers later by configuration
 
-Status 2026-10-04 · Static review + live catalog/advisors. **No load test was run** (no staging, and the
+Status 2026-10-04 · Static review + live catalog/advisors. **No load test was run then** (no staging, and the
 rules forbid load against production). Numbers below are therefore *seams and triggers*, not measured limits.
+A first small staging run followed on 2026-12-03: [LOAD_TEST.md](../LOAD_TEST.md).
 
 ## Verdict
 
@@ -53,6 +54,11 @@ k6 at 1k → 10k → 100k simulated users over: browse feed, post task, quote, c
 admin dashboards. Record p50/p95/p99, DB CPU, connections, Realtime msgs/s. Output a measured-limits table
 here. **Not run.**
 
+**Measured 2026-12-03 (small run, [LOAD_TEST.md](../LOAD_TEST.md)):** up to 60 simulated people on the free staging
+project, 962 screen loads with no errors, typical answer 0.2 to 0.4 s; every per-person limit held. Slow spells
+(95th percentile up to 6.6 s) overlapped deploys, so their cause is not known. This is a floor, not a capacity number,
+and does not cover posting, quoting, chat, withdrawals or Realtime.
+
 ---
 
 ## Status after Phase 5 (2026-10-04)
@@ -65,5 +71,6 @@ here. **Not run.**
 | #6 Realtime fan-out | **Improved, not finished:** one subscription per signed-in user on `notifications` replaces the need for per-screen polling for money state. Chat still uses Postgres Changes; move it to Broadcast past ~1.5–3 k concurrent subscribers. |
 | Seams 3, 5, 7, 8, 9, 11–13, 15 | **Unchanged** — see the table above; each has a stated trigger. |
 
-No load test was run, so no capacity number has been measured; the first thing to measure is the
+At the time (2026-10-04) no load test had been run, so no capacity number was measured; the first thing to measure
+is the
 `settle-cleared-often` cron (every 5 minutes, global) and the unpaginated feed queries.

@@ -22,7 +22,7 @@ test('this weekend closes on a Sunday', () => {
   assert.equal(d.getHours(), 21);
 });
 test('job size sets difficulty', () => {
-  const d = (a: string) => askBrief('Fix my leaking tap', [{ question: 'How big is the job?', answer: a }], 'professional').difficulty;
+  const d = (a: string) => askBrief('Fix my leaking tap', [{ question: 'How big is the task?', answer: a }], 'professional').difficulty;
   assert.equal(d('Small, under an hour'), 'easy');
   assert.equal(d('Medium, a few hours'), 'medium');
   assert.equal(d('Large, most of a day or more'), 'hard');

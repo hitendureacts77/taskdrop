@@ -24,7 +24,7 @@ Everything below those four is detail. You open it only when a task sends you th
 | | |
 |---|---|
 | **Done today** | (1) This pass, with decisions 56 to 60 (PR 574). (2) Production's database is level with staging: 202 of 202 changes. (3) The staging server code deploys by itself from GitHub Actions on every merge (5.12 step 3, PR 481). (4) The Cloudflare build of the user website is merged, as a dry run only (steps 4 and 5, PR 575). (5) The admin was tested on Cloudflare and works on the $5 plan (step 6, admin draft pull request 76, not merged); it waits for money day, and the admin stays on Vercel Hobby (free) until then. (6) DNSSEC is off at Spaceship since 15:36, so the nameserver move is allowed from 15:45 on Saturday 28 Nov. (7) The "Release to production" button is built (decision 57, PRs 577 and 578) and ran green once: run 45985440027, tagged `production-20261127-1053` |
-| **Waiting on you** | (0) Connect the phone by USB to install the APK r28e (it installs by itself). (1) Task 1.21 row W: your OK on the fourth-pass desktop design (draft PR 572 holds the earlier, rejected passes and is not merged), and row G: your pick of hero features. (2) Decision 59: your one word on the free pilot. (3) Send the S.4 question to Razorpay and book the CA (S.2). (4) **Staging/production finish: all done 29 Nov.** Google sign-in works on the production website (your hitendureacts account; finish its set-up steps whenever you like) and the production admin (dashboard opens), and a test email to admin@taskdrop.in came back to your inbox through Cloudflare DNS |
+| **Waiting on you** | (00) Open work from the sessions of 3 Dec is listed in task R.2: approve the production release when the link arrives, new SIM for WhatsApp sign-in, trust the `Taskdrop administrator` folder, and your next "build <id>" picks (https://claude.ai/artifact/BHgLF5DWdFiAifSCRDQ1WY; A2, I18 and J3-B already picked). (0) Connect the phone by USB to install the APK r28e (it installs by itself). (1) Task 1.21 row W: your OK on the fourth-pass desktop design (draft PR 572 holds the earlier, rejected passes and is not merged), and row G: your pick of hero features. (2) Decision 59: your one word on the free pilot. (3) Send the S.4 question to Razorpay and book the CA (S.2). (4) **Staging/production finish: all done 29 Nov.** Google sign-in works on the production website (your hitendureacts account; finish its set-up steps whenever you like) and the production admin (dashboard opens), and a test email to admin@taskdrop.in came back to your inbox through Cloudflare DNS |
 | **Done later on 27 Nov** | (8) Both user websites run on Cloudflare Workers Free: staging `https://taskdrop-staging.hitendureacts.workers.dev` (deployed on every merge to `redesigned-2.0`) and production `https://taskdrop-production.hitendureacts.workers.dev` (only from the release button). 5.12 steps 7 and 8 are done (PRs 584 and 586: the sign-in allow-lists, then the full test there). (9) The first full production release, run 46025653216, finished green on 27 Nov. (10) Gate 2a is ticked (checked against the code). (11) The website finish list's 404 page and page titles (3.6). (12) Task 1.21 merged on your word ("Merge all the changes", 27 Nov): rows A to E (PRs 566 to 570) next to row X (PR 594), so the feature freeze now holds: only fixes go in |
 | **Not done yet** | The admin stays on Vercel Hobby (free) until money day; then Workers Paid, admin pull request 76 and the move. `taskdrop.in` runs on Cloudflare DNS since 29 Nov (DNS only, still served by Vercel; 5.12 step 9 done). The admin release step is built (PR 627, 28 Nov): the production admin on Vercel now updates only during a "Release to production" run, and the old Vercel production website never builds; proven 29 Nov: release run 46177116612 (tag production-20261129-0234) sent the database, functions, website and admin, all green |
 | **Seen and parked** | The Vercel build limit lifted on 28 Nov; `taskdrop.in` and both admins rebuild again. Expo's free Android builds return on 1 December; until then the apps are built on this PC |
@@ -45,7 +45,7 @@ Everything below those four is detail. You open it only when a task sends you th
 | Both copies set up the right way: staging deploys by itself, production by one button | S.2: the CA, GST and the bank account (1 to 3 weeks) |
 | All four websites on Cloudflare (allowed for business, user web free) | S.4 and S.8: Razorpay's written answer and its account check |
 | Production level with staging, and proven separate (5.11) | S.3: the lawyer's written answer |
-| The staging Android app and a production rehearsal app (5.0c, 5.0d) | S.6: SMS registration (needs S.2 first) |
+| The staging Android app and a production rehearsal app (5.0c, 5.0d) | S.6: WhatsApp sign-in in production (needs a phone number for WhatsApp) |
 | The last security finds closed and one AI scan on the final code (2.14, 2.25). 2.14 leftovers done 27 Nov; 2.25 is waiting for your yes to start the scan (you answered No on 27 Nov) | 3.3: Google's 12 testers for 14 days in a row |
 | Task 1.21 merged or parked, then the freeze really holds. **Done 28 Nov:** rows A to F and X merged or done (PRs 566 to 570, 594); row W approved by you, built and merged (PR 600); the freeze holds | 4.6: 20 workers lined up in your launch areas |
 | This plan true again: stale lines ticked, the Vercel tasks replaced | 5.12 step 10: 7 quiet days before Vercel is switched off |
@@ -67,7 +67,7 @@ So "the application is complete" is a fair sentence on Sunday night. "TaskDrop i
 | Maps: MapLibre with OpenFreeMap | Keep | Free | Free | OpenFreeMap allows business use with no limit. MapTiler's and Stadia's free plans do not |
 | Place search: Google | Keep | Free monthly allowance | Capped at 2,000 a day (5.3) | The ₹1,000 budget alert |
 | Android builds: Expo (EAS) | Keep, **build on this PC first** | Free (15 cloud builds a month) | Free; own project | $19 a month above 1,000 people getting app updates |
-| Sign-in text messages | Message Central after S.6 (cheapest, no DLT fee), about ₹0.20 to ₹0.30 each | Code shown on screen | Google sign-in first until S.6 is done | Firebase's own SMS costs about ₹6 each: do not use it |
+| Phone sign-in | WhatsApp: the person sends the message (S.6), ₹0. No SMS (you, 3 Dec) | WhatsApp, or the code shown on screen for testing | Google or username | A real WhatsApp number is needed before more than 5 phones can use it |
 | Sign-in emails | Add before launch, only if any sign-in email is sent | Not needed | Resend's free plan (3,000 a month) as Supabase's mail sender. Supabase's own sender is 2 an hour, team addresses only | $20 a month above 3,000 |
 | Payments: Razorpay | Keep (decision 3) | Test mode | Live mode: 2% + GST a payment, Route 0.25% a transfer | See decision 59 |
 | Code: GitHub | Keep. Public today, which is why checks cost nothing | | | Decision 60 |
@@ -173,7 +173,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 <div class="fig-title">The road to launch <span class="pill mut">three lanes at the same time</span></div>
 <div class="fig-sub">Inside a lane, a line cannot start before the line above it is done. Launch waits for the slowest lane, and today that is lane 1.</div>
 <div class="tl">
-<div class="tl-col c3"><b>Lane 1: Paperwork</b><small>You · the slowest lane, 3 to 6 weeks</small><ul><li><strong>First:</strong> S.2 business, GST and the bank account</li><li><strong>Then:</strong> S.6 SMS registration and S.8 the payment company's approval (both need S.2)</li><li><strong>Beside them:</strong> S.4 Razorpay's written answer on Route (decision 3 is Razorpay), and S.3 the lawyer's written yes</li></ul></div>
+<div class="tl-col c3"><b>Lane 1: Paperwork</b><small>You · the slowest lane, 3 to 6 weeks</small><ul><li><strong>First:</strong> S.2 business, GST and the bank account</li><li><strong>Then:</strong> S.6 WhatsApp number and S.8 the payment company's approval (both need S.2)</li><li><strong>Beside them:</strong> S.4 Razorpay's written answer on Route (decision 3 is Razorpay), and S.3 the lawyer's written yes</li></ul></div>
 <div class="tl-col c2"><b>Lane 2: Product</b><small>Claude · waits for lane 1 in the middle</small><ul><li><strong>First:</strong> finish 1.13 and 1.14, then freeze (Gate 1, 22 November)</li><li><strong>Then:</strong> build the Plan B money flow (2.21). It needs Razorpay's answer and the lawyer's yes from lane 1</li><li><strong>Then:</strong> one security round on the final code (2.16, decision 30), and Gate 2b</li></ul></div>
 <div class="tl-col"><b>Lane 3: Proof</b><small>Testers and workers · 14 days that cannot be shortened</small><ul><li><strong>First:</strong> Gate 2a, the Play Console app and the store file (3.1, 3.2)</li><li><strong>Then:</strong> 12 testers for 14 days (3.3), while the debug loop (2.19) runs</li><li><strong>Beside them:</strong> 20 workers in 2 or 3 areas (4.6), then Gates 3 and 4</li></ul></div>
 </div>
@@ -194,14 +194,15 @@ Launch day is about **two weeks after the last of these three clocks finishes** 
 
 **Do these now**
 
-| | You (about 4 hours this week) | Claude |
+| | You | Claude |
 |---|---|---|
-| 1 | **Book the CA** (S.2). It is the most important task in the plan: S.6, S.8 and decisions 10 and 17 all wait for it | Finish 1.13 (order 1 and 2), then 1.14 level 1 |
-| 2 | Send the Plan B questions to Razorpay (S.4) and the brief to two lawyers (S.3) | Check Gate 2a and tick it (its four tasks show as done; Claude checks its holes list) · Done 27 Nov |
-| 3 | **Name your 2 or 3 launch areas** (decision 38). The other defaults are recorded: you said "Use the CEO defaults" on 11 Nov | Get one store file built (3.2). Expo's free builds are used up until 1 December, so first a free build on this PC from a folder with no spaces in its name |
-| 4 | Message **20** people for the Google Play test (3.3). Finding them takes days, so start before the store file is ready | Run the audit prompt (2.20, read-only) and fix the six holes from 2.18 |
-| 5 | Your clicks: 2.2, 2.3 and 2.4 (about 1.5 hours), and look at the new map on your laptop ("done 1.12") | The Plan B design is written (18 Nov, docs/design/plan-b-money/DESIGN.md) and the build is under way on staging (2.21) |
-| 6 | Hide your Gmail and the backend address (about 30 minutes): 2.22 parts b, c and d, and 2.23 step 3 (transfer lock and two-step sign-in in Spaceship) | Done 17 Nov: the code part of 2.22 (live on the website) and the DNS records of 2.23. Next: the Android app update for 2.22 when you say "publish the email fix to the app" |
+| 1 | **Book the CA** (S.2). It is the most important task in the plan: S.8 and decisions 10 and 17 wait for it | Release to production once the tests on the newest code are green (R.2) |
+| 2 | Send the Plan B questions to Razorpay (S.4) and the brief to two lawyers (S.3). Decision 59 if Razorpay says no | Run the release when the tests are green and send you the Approve link (R.2) |
+| 3 | **Name your 2 or 3 launch areas** (decision 38) | Finish the design picks already made: ask box first, the tucking Post button, the guest sign-in sheet (R.2) |
+| 4 | New SIM for WhatsApp sign-in, then say "SIM ready" (S.6) | Set up WhatsApp sign-in on production (S.6) |
+| 5 | Message **20** people for the Google Play test (3.3). Finding them takes days | Admin list fixes, once you trust the admin folder (R.2) |
+| 6 | Your clicks: 2.2, 2.3, 2.4, 2.22 parts b to d and 2.23 step 3 | |
+| 7 | Your looks: the phone and laptop checks in Step 1, the 5-person test (1.13, 1.16) and the admin (1.22) | |
 
 <details id="c-17-nov">
 <summary>[CARD] 17 November: security questions answered, what got done, what is left</summary>
@@ -231,14 +232,15 @@ Launch day is about **two weeks after the last of these three clocks finishes** 
 - [ ] **2.22 (c)** Set the three `EXPO_PUBLIC_..._EMAIL` settings on Vercel to `admin@taskdrop.in` (5 minutes)
 - [ ] **2.22 (d)** Google sign-in screen branding, with `admin@taskdrop.in` as the support email (15 minutes, needs (b) first)
 - [ ] **2.23 step 3** Spaceship: transfer lock ON, two-step sign-in ON (5 minutes)
-- [ ] **Decision 53** Say yes or no to the custom domain for production
+- [x] **Decision 53** (custom domain for production) · Closed: answered 27 Nov, no for now, look again in Step 7
+- [ ] **2.22 (e), checked 3 Dec:** the question was how Google's screen can say TaskDrop instead of `...supabase.co`. Google shows the name only after brand verification, and every domain in the app must be proven yours, which `supabase.co` cannot be (our reading of Google's rules, not tried). Free way chosen 3 Dec: the website code to sign in from `taskdrop.in` is built and stays off until the Google redirect addresses and `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` are set; waiting for your yes to those settings. The Android app (needs a new build) and the admin are not changed
 
 **Still to do: Claude's**
 
-- [ ] Publish the email fix to the Android app (an app update, OTA) when you say "publish the email fix to the app"
-- [ ] At 5.2, if decision 53 is yes: add the custom domain `auth.taskdrop.in`, add its certificate company to the CAA records first, and add the new Google return address
+- [x] The email fix in the Android app · Closed 4 Dec: the fix is in the code (PR 401), so every app built since carries it; no separate update is needed
+- [x] Custom domain `auth.taskdrop.in` at 5.2 · Closed: not needed, decision 53 is no for now
 - [ ] After 4.10 sends real mail and the DMARC reports look clean: change DMARC from `p=none` to `p=quarantine`
-- [ ] At 5.8b: the Vercel firewall rules, and a look in each project's Firewall tab
+- [x] Vercel firewall rules at 5.8b · Closed: 5.8b was replaced by 5.12 on 27 Nov (decision 56)
 
 </details>
 
@@ -259,15 +261,15 @@ You asked (17 Nov) for "OWASP fix, cookie banner, and all the third parties in a
 **Still to do: yours**
 
 - [ ] **2.24 step 1 (5 minutes):** copy the two Sentry EU DSNs and an upload token (`SENTRY_AUTH_TOKEN_TASKDROP_EU`) into `.env.all-secrets`, then SAY "Sentry EU is ready"
-- [ ] **Delete 7 finished GitHub branches** (Claude's tools are not allowed to delete them): `feat/data-regions-india`, `feat/data-regions-india-2`, `feat/web-consent-banner`, `fix/h30-keep-device-signed-in`, `chore/audit-exception-picomatch`, `ci/fix-semgrep`, `docs/imagekit-region-india`. GitHub, repository `taskdrop`, Branches, the bin icon next to each
+- [x] **Delete 7 finished GitHub branches** · Done: checked 4 Dec, none of them is on GitHub any more
 - [ ] **After 30 quiet days on the EU organisation:** delete the old US Sentry organisation
 
 **Still to do: Claude's**
 
 - [ ] When you say "Sentry EU is ready": swap the DSN in `apps/mobile/eas.json`, the content policy's report and connect addresses in `vercel.json` to `ingest.de.sentry.io`, the Vercel and Supabase settings, and the Privacy Policy's Sentry line
-- [ ] **By 2 Dec:** look again at the picomatch warning; remove the exception as soon as a fixed version ships
-- [ ] **At 5.5:** the production ImageKit account picks Mumbai
-- [ ] **At 5.9:** production gets the two password settings and migration 192 (listed in 5.9's settings table)
+- [x] **The picomatch warning** · Done: checked 4 Dec, its exception is no longer in `audit-exceptions.json`
+- [ ] **Production ImageKit region:** check that the account is in Mumbai (5.5 is closed, but no region was written down)
+- [ ] **Production password settings:** check the two are on (5.9 closed on 17 Nov, before they were added). Migration 192 is on production (databases level, 28 Nov)
 
 </details>
 
@@ -287,14 +289,14 @@ You asked (18 Nov) to build the design "TaskDrop Upwork for Gig Tasks D31 v11", 
 
 **Still to do: yours**
 
-- [ ] **Look at OTA `33b6ca71` on your phone:** open the beta app twice (it downloads on the first launch, runs on the second) and check Home, My tasks and Find work
+- [x] **Look at OTA `33b6ca71` on your phone** · Closed 4 Dec: newer app builds have replaced it
 - [ ] **The five phone boards Offers, Escrow, Profile, Wallet and Me were never compared with the design.** The canvas was deleted (its link 6ukkC15HCZQmQY11VJU4bY and the desktop design M1Ei9NQA9XF2g6P71Jvfy2 both say "Page not found", the design session is gone, and its temporary folder was cleaned up). If you have a copy, send it; otherwise those screens stay as they are, or ask for them to be redrawn
-- [ ] **EAS build minutes:** the automatic Android build check fails until the free minutes reset on 1 Dec (an OTA still works)
+- [ ] **EAS build minutes:** used up again (seen 4 Dec): Expo's free minutes reset on **1 January 2027**. Until then a merge sends no app update; the app is built on this PC
 
 **Still to do: Claude's**
 
 - [x] Click through **Top up** in a browser on a test sign-in: done 20 Nov by `e2e/topup.spec.ts`, which now runs in the End-to-end job after every merge
-- [ ] Re-check the End-to-end job after the next merge: it went green on 20 Nov. The one flaky test is the new-phone sign-up (`e2e/accounts.spec.ts:31`); if the job fails again, look at that test first
+- [x] **Browser tests are red** · Done 4 Dec (PR 845): the full run on `6ee4d043` passed
 
 </details>
 
@@ -317,13 +319,13 @@ You said "Yes, build it" on 22 Nov (freeze day), so D32 went in as the last feat
 
 **Still to do: yours**
 
-- [ ] **Look at Hire Home and Earn Home on your phone** and tell Claude what to change (the Earn "Open the map" card was not tapped on the new build)
+- [x] **Look at the D32 Home screens** · Closed 4 Dec: Home was redesigned after this (1.19, simpler Home)
 - [ ] **One-tap login:** answer whether you own `taskdrop.app` (phone accounts use `p<phone>@phone.taskdrop.app`), decisions D1 to D5, and the Google console steps in `docs/design/one-tap-login/PLAN.md`
 
 **Still to do: Claude's**
 
 - [ ] The Hire card "Full map" opens the full-screen map, not Explore's People layer (as drawn earlier; ask if you want it changed)
-- [ ] "Add to my skills" opens the About tab of the worker profile, not Skills
+- [x] "Add to my skills" opens the About tab of the worker profile, not Skills · Done 3 Dec (PR 788: opens the Skills tab; "Edit skills" too)
 - [ ] A test draft task is left on the phone's test account (My tasks, Drafts): delete it
 
 </details>
@@ -398,26 +400,60 @@ Decision 38: these areas: ___
 <div id="dash"></div>
 
 <details id="tR-1" data-short="App review: your phone, choices and checks">
-<summary>[YOU] <b>R.1</b> Full app review: 10 things only you can do, and a short list for Claude <small>· waiting for your OK to run Lighthouse, your choices, your checks and your note to testers</small></summary>
+<summary>[YOU] <b>R.1</b> Full app review: 10 things only you can do, and a short list for Claude <small>· waiting for your "Unique" flag choice, your checks and your note to testers</small></summary>
 
 1. **Waiting for your note to testers:** install the newest 1 Dec beta APK once, unless you already have one of that day's; after that, open the app, close it fully and reopen to get updates. The APK is EAS build `b7128057-bec3-4064-b09d-e4bc37fdf217` (the link expires 15 Dec).
-2. **Waiting for your OK to run Lighthouse** (the first-paint check, the last open check in the review). The speed PRs 688, 718 and 720 are merged and checked on your phone (2 Dec). Say so too if you want the Hire-side home-screen widgets looked at on the phone (the Earn widget passed).
+2. [x] **Lighthouse (first-paint check) · Done 3 Dec (PR 815):** results in `docs/LIGHTHOUSE_2026-12-03.md`. The speed PRs 688, 718 and 720 are merged and checked on your phone (2 Dec). Say so too if you want the Hire-side home-screen widgets looked at on the phone (the Earn widget passed).
 3. [x] **One read rule for tasks (PR 695, G1) · Done 2 Dec:** merged on your decision. Three read rules on tasks became one set-based rule (migration 297; undo file `supabase/undo/297_tasks_read_rule_set_based.down.sql`), applied on staging.
 4. [x] **Verified badge (PR 693, I8) · Done 2 Dec:** merged on your decision. Verified = an active payout account (bank or UPI checked by the payment company), never on a deleted account; everyone sees it. Migration 296, applied on staging.
-5. **Waiting for your design choice** for J3: the drop button overlaps content mid-scroll.
+5. [x] **J3 choice · Done 3 Dec:** you picked J3-B (the button tucks away while scrolling). The build is open in R.2.
 6. **Waiting for your design choice** for the "Unique" post flag: where it goes, and which flag wins (a post has one: urgent, unique or emergency).
+   Redesigned screens for every fix: see the 3 Dec canvas (link above); built 4 Dec (PRs 826-836, admin PR 115).
 7. **Waiting for your paste** of the new store name and short description into Play Console (the text is in `docs/PLAY_STORE.md`).
 8. **Waiting for your check** that `EXPO_PUBLIC_APP_URL` is set in the `web-production` environment. Without it there is no sitemap or canonical link.
 9. **Waiting for your look** at `apps/mobile/public/og.jpg`, and a try at sharing the website link on WhatsApp.
-10. **Waiting for your OK before the production release** (nothing is changed on production without it): the `ai-helper` function is missing on production (Sentry alarm), and the database changes of PR 693 and PR 695 must be re-dated later than the newest one before they merge. Any beta update (OTA) or EAS publish also waits for your word.
+10. **Waiting for your OK before the production release** (nothing is changed on production without it): the `ai-helper` function is missing on production (Sentry alarm). Any beta update (OTA) or EAS publish also waits for your word.
 
 **Pending on Claude's side (kept open, 2 Dec):**
-- Look once at the browser tests ("End-to-end" and "Two-person test") on the last merges; they were still queued. Fix at once if red.
-- Find out why the SQL test `notification_wording` ("review reminder") failed once on CI and passed on re-run, and why "money and access rules" was red once on main at `1d61bd33` (probably the same test).
-- Small follow-ups not built: the take-home line in the desktop Find work rows; the My tasks counters show 0 when loading fails; the order of the skip link; the Sentry late-load option.
+- Look once at the browser tests ("End-to-end" and "Two-person test") on the last merges; they were still queued. Fix at once if red. · 3 Dec: the 4 red tests were out of date after recent screen changes (fixed in PR 790, now passing). The next full run found 10 more out of date or broken (the guest map tab, the sign-up walkthrough, the under-18 wording); being fixed now.
+- [x] Find out why the SQL test `notification_wording` ("review reminder") failed once on CI and passed on re-run, and why "money and access rules" was red once on main at `1d61bd33` (probably the same test). · Done 3 Dec: the red at `1d61bd33` was not the test. The CI machine still held database port 54322, so the database never started. The CI step now retries once. The "review reminder" failure has no saved log and could not be reproduced. The test now fails with a clear message if the reminder run is skipped because another run holds its lock.
+- Small follow-ups · Done 3 Dec (PR 788): My tasks counters show "–" instead of 0 when loading fails (poster view); "Skip to main content" is now the first Tab stop; the take-home line was already in the desktop Find work rows (since PR 686). Sentry late-load · Done 3 Dec (PR 795): on the website Sentry now loads after the first screen, and only once crash reports are accepted. The first script went from 4.24 MB to 2.60 MB (1.13 MB to 0.73 MB compressed; 644 KB checked on the staging site, with no console errors).
 - Optional tidy-up: scratch folders `C:	d-toolsscratch-speed`, `scratch-speed-apk`, `scratch-main2`, and old test worktrees (`wt-aa-webtest` has two unpushed merge commits).
 
-The progress of the whole review is in `docs/APPLICATION_ANALYSIS_AND_IMPROVEMENT.md`.
+The progress of the whole review is in `docs/APPLICATION_ANALYSIS_AND_IMPROVEMENT.md`. Every unticked finding was checked on 3 Dec: `docs/audit/FULL_APP_REVIEW_STATUS_2026-12-03.md` (2 fixed, 6 need no change, 32 partly done, 69 open, 2 cannot be told from code).
+</details>
+
+<details id="tR-2" data-short="Open work from your Claude sessions">
+<summary>[BOTH] <b>R.2</b> Open work left by your Claude sessions (checked 3 Dec, about 4:20 pm) <small>· waiting for your approval of the production release, your new SIM, your folder trust and your design picks</small></summary>
+
+**Production and sign-in**
+
+- [ ] **Production release (wallet session):** not started. The two-person test was running on `418e6a67` and the browser tests on the newest app code (`7a91ad64`) were queued. When both are green, Claude starts the release and sends you the Approve link. Until then, do not merge app or server code and do not test on staging (docs-only merges are fine). No full browser run on the newest code has finished yet. · Checked 4 Dec: still not released since 2 Dec, and the 3 red browser tests were fixed the same day (PR 845; full run on `6ee4d043` passed).
+- [ ] **WhatsApp sign-in on production (S.6):** waiting for your new SIM, in a phone with no WhatsApp on it. Say "SIM ready". Plan note [PR 805](https://github.com/hitendureacts77/taskdrop/pull/805) is not merged.
+- [ ] **Google sign-in showing taskdrop.in (2.22 (e)):** code and settings are in, but the setting is not switched on (Vercel's daily build limit). The next successful deployment switches it on; a real sign-in is untested. Say "switch on Google sign-in". Plan note [PR 819](https://github.com/hitendureacts77/taskdrop/pull/819) is not merged.
+
+**Screens you approved (design board)**
+
+- [ ] **I18 + A17 (ask box first):** built and committed on local branch `feat/home-ask-first`; not pushed, no pull request.
+- [ ] **J3-B (the Post button tucks away while scrolling):** partly written, not committed (same worktree, `ui-design-board-0346c5`).
+- [ ] **A2 (guest signs in from a sheet over Review):** not started.
+- [ ] **The other cards and the "Unique" flag choice:** waiting for your "build <id>" on the [design board](https://claude.ai/artifact/BHgLF5DWdFiAifSCRDQ1WY).
+
+**Review fixes still open**
+
+- [ ] **Admin lists (E9, E12, E16, E18, E20, E21, E22, admin side of G6):** never started. Waiting for your trust of the `Taskdrop administrator` folder in the desktop app.
+- [ ] **Find work map on a short screen** (found 4 Dec): in a browser under 500 px tall (a phone turned sideways, e.g. 800 x 360) the map is only about 83 px high and the bottom sheet covers all of it. PR 845 fixed the zoom, not this, and the size tests do not check it. Fix drawn 5 Dec ([two options](design/short-screen-map/index.html)); waiting for your pick of option 1 (slim bar, recommended) or option 2 (side card). Nothing built
+- [ ] **Phone checks:** C11 (animations) and C16 (smaller Android build) are only partly done. Tab swiping, long scrolling, the new page-by-page lists (also not seen in a signed-in browser), and screen-reader labels (D7, D10) are not checked. PRs 820 and 822 are not published to installed apps.
+- [ ] **H11 money tests:** the live Razorpay webhook was only tested in SQL. Waiting for your GitHub secret `STAGING_RAZORPAY_WEBHOOK_SECRET` (the **test** one, never live) and, for the dispute-then-release browser test, a staging admin test account.
+- [ ] **G10 and H17:** partly done. G10 needs the bigger database (G11, yours).
+- [ ] **Admin CI (Claude):** one job gives a Supabase token to a CLI version that is not pinned.
+
+**Your try-outs**
+
+- [ ] Chat payment check: type "pay me directly on GPay" in a chat on taskdrop.in, then open admin → Reports. The first Morning brief with an AI note shows under admin → Alerts.
+- [ ] One new sign-up and one guest post on your phone (the shorter sign-up and posting have not been tried on a real device).
+
+Open pull request from earlier today, also not merged: [PR 785](https://github.com/hitendureacts77/taskdrop/pull/785) (reusable app-building playbook).
 </details>
 
 **How to read a task**
@@ -513,7 +549,7 @@ Inside a task, every line is one of three kinds: **CLICK** (you do it), **SAY** 
 | Background jobs | Inngest | Push messages, alerts, clean-ups, from database events |
 | Photos and videos | ImageKit | Uploads are signed by the server |
 | Payments and payouts | Razorpay and RazorpayX today; Plan B uses Razorpay Route (decision 3, decided 19 Nov) | Test mode in staging; live mode in production once the money flow is built |
-| Sign-in text messages | MSG91 | Production only; staging shows the code on screen |
+| Phone sign-in | WhatsApp (Meta), no SMS | Production gets its own Meta app and number; staging uses Meta's free test number |
 | Push, maps, App Check, Google sign-in | Firebase and Google Cloud | Each key limited to its own app |
 | Errors and funnels | Sentry, PostHog | Where problems and drop-offs show up |
 | Hosting and phone builds | Vercel, Expo (EAS) | Vercel serves the websites; Expo builds and updates the Android app |
@@ -554,7 +590,6 @@ Inside a task, every line is one of three kinds: **CLICK** (you do it), **SAY** 
 | Honest answers | Claude labels what it checked, what it only reasoned out, and what it could not verify; asks until it is sure; and offers three options when you do not know | Card "Working with Claude", habits 6 to 8 | **New** |
 | Every surface, every log | The website, the Android app, the admin and each backend tool: how it is driven, where its errors are read, which security check covers it | [Card](#c-surfaces), [DEBUGGING_PLAN.html](DEBUGGING_PLAN.html) sections 11, 14 and 20 | **New** (one table) |
 | An urgent fix | Production broken, leaking data or moving money wrongly: roll back first, then fix on a short branch with every check, skipping only the quiet day | [Release card](#c-release) | **New** |
-| Using all this for the next app | Every practice above, written for any app: the plan, working with Claude, models and parallel sessions, design, building, testing, debugging, security, two copies, releases, store, money and launch, a day-1 checklist and the files to copy | [REUSABLE_PLAYBOOK.md](REUSABLE_PLAYBOOK.md) | **New** (3 Dec) |
 
 <details id="c-claude-habits">
 <summary>[CARD] Working with Claude: eight habits added on 14 November, and two optional helpers</summary>
@@ -675,7 +710,7 @@ I do not know. Pitch me three options and say which is best.
 5.8b | Harden the two Vercel projects | A $50 spending stop, previews with nothing real and a login, the firewall and an admin sign-in limit. Replaced 27 Nov by 5.12 (decision 56).
 5.9 | Claude connects everything | An empty database from the migrations, every test shortcut off, a safety alarm, a nightly copy, main protected, your admin account.
 5.10 | Production web addresses | Vercel's addresses written into Supabase, reCAPTCHA and Firebase. Production open to Google. Decision 28 (decided 11 Nov): `taskdrop.in` moves to production here and staging moves to `staging.taskdrop.in`. Since 27 Nov the addresses are Cloudflare's and this is done inside 5.12 steps 7 and 9.
-5.0d | Production Android app | Rehearse with a production APK and Google sign-in (or the SMS code once S.6 is live), then the store file; App Check is switched on after the Play internal test.
+5.0d | Production Android app | Rehearse with a production APK and Google sign-in (or WhatsApp sign-in once S.6 is live in production), then the store file; App Check is switched on after the Play internal test.
 5.11 | Monitors, and prove the two copies are separate | Three uptime monitors; Claude proves no data, key, push, update or sign-in crosses between the copies.
 5.12 | Move web hosting from Vercel to Cloudflare (restarted 27 Nov, three days) | Free business-use hosting for the user web, $0 for the admin until money day (it stays on Vercel Hobby), then $5 a month, instead of Vercel Pro ($20 a month). Day by day in "The 3-day finish".
 - | Pass Gate 5 | Every line must be true before real money. See [Gate 5](#gate-5).
@@ -704,7 +739,7 @@ I do not know. Pitch me three options and say which is best.
 | Admin | Cloudflare Worker `taskdrop-admin-staging`, at `admin.taskdrop.in` | Cloudflare Worker `taskdrop-admin-production`, then `admin.taskdrop.in` at launch |
 | Android app | TaskDrop Staging, `com.taskdrop.app.staging` | TaskDrop, `com.taskdrop.app` on Google Play |
 | Code branch | `redesigned-2.0` (automatic on every merge) | `redesigned-2.0` too, but only when "Release to production" is run (decision 57) |
-| Sign-in code | Shown on screen | Google sign-in first; a real SMS once S.6 (MSG91) is live |
+| Sign-in code | Shown on screen | Google sign-in first; WhatsApp sign-in once S.6 is live. No SMS |
 | Cost | Free plans | $0 until money day, then about $34 a month plus fees (27 Nov) |
 </details>
 
@@ -715,7 +750,7 @@ I do not know. Pitch me three options and say which is best.
 ```map
  START NOW (week 1): the slow track. Runs beside Steps 1 to 4. All done before Step 5.
  S.1 Play ID check   S.2 company + bank   S.3 lawyer   S.4 payment quotes
- S.5 name + trademark   S.6 SMS registration   S.7 legal contacts   S.8 payment approval
+ S.5 name + trademark   S.6 WhatsApp sign-in   S.7 legal contacts   S.8 payment approval
 
  STEP 1          STEP 2            STEP 3            STEP 4            STEP 5             STEP 6            STEP 7
  Finish, then -> Make it        -> Prove it with  -> Get ready to   -> Build           -> Launch one     -> Run and
@@ -769,7 +804,7 @@ You use **two Google accounts**, plus one email alias. When Google shows an acco
 | **Razorpay** | Payments in (test mode now) | [Open](https://dashboard.razorpay.com) | **hitendureacts@gmail.com** (you confirmed, 2026-10-30) | The business account, **Test mode** | Test mode only | **hitendureacts@gmail.com** (same business account, Live mode) | The same business account, **Live mode** | Live keys. Razorpay already keeps test and live data apart (6.1) |
 | **Uptime Robot** | "Site is down" emails | [Open](https://dashboard.uptimerobot.com) | **hitendureacts@gmail.com** (you confirmed, 2026-10-30) | "staging website", "staging admin" (renamed in 5.11) | Two monitors (website and admin), pointed at `taskdrop.in` and the staging admin address (5.11) | **hitendureacts@gmail.com** | "production website", "production admin", "production server" | Three new monitors: the production website address, the production admin address and the production `app-config` address (5.11) |
 | **Spaceship** | Owns the domain `taskdrop.in` and its DNS | [Open](https://www.spaceship.com) | **hitendureacts@gmail.com** (you confirmed, 2026-10-30), account holder name Narasimha Raju | Domain `taskdrop.in` | Staging uses it until launch: `taskdrop.in`, `www` and `admin` (5.0b); DNS moves to Cloudflare in 5.12 step 9 | **hitendureacts@gmail.com** | `taskdrop.in` at launch | `taskdrop.in` moves to production at launch and staging moves to `staging.taskdrop.in` (decision 28, decided 11 Nov). DNS moves to Cloudflare in 5.12 step 9 |
-| **MSG91** | Sign-in text messages | [Open](https://msg91.com) | Not created yet (task S.6) | Not used | The sign-in code shows on screen instead | **hitendureacts@gmail.com** | Your MSG91 account from S.6 | Real SMS once S.6 is done (Google sign-in comes first). Use **hitendureacts@gmail.com**. Its key goes into production only (6.1) |
+| **MSG91** | Not used (you chose no SMS, 3 Dec) | [Open](https://msg91.com) | Not needed | Not used | Nothing | **hitendureacts@gmail.com** | None | Do not create it |
 | **.env.all-secrets** | Your secrets file (on your PC) | Not a website | Exists; protected in task 2.1 | None |  | None (a file, not an account) | None | Holds every key, login, recovery code and account detail, including every production key and the "TaskDrop production database password", under `PROD_` names. It is the only copy (one-file rule, 2.1) |
 | **Admin website** | Running TaskDrop | [Open](https://admin.taskdrop.in) | Only **hitendureacts@gmail.com** can sign in (your rule, 2026-10-25) | Cloudflare Worker `taskdrop-admin-staging`, at `admin.taskdrop.in` | Staff roles. Dummy staff Priya, Kiran and Neha | Only **hitendureacts@gmail.com** can sign in | Cloudflare Worker `taskdrop-admin-production`, then `admin.taskdrop.in` at launch | Starts with no staff. Only you can sign in. `ADMIN_PHONE` stays empty |
 
@@ -974,7 +1009,7 @@ What the audit found good: the website sends HSTS, `nosniff`, a frame block and 
 |---|---|---|---|
 | H1 | Any phone number signs in with a code shown on screen (`dev_otp_for_all`). Fine for testing; a disaster with real users | Critical in production (on purpose in staging) | 5.9 switches it off |
 | H2 | **113 special database functions can be called by any signed-in person.** Each one must check who is calling. None is known to be broken, but they have not all been tested | High until tested | 2.7 tests every one |
-| H3 | A script with the public key can talk to the database directly, skipping the `api` front door (row rules still apply) | High: the biggest open door | Production is built with it closed from day one (5.9). Staging closes it in 3.9 |
+| H3 | A script with the public key can talk to the database directly, skipping the `api` front door (row rules still apply) | High: the biggest open door | **Closed on staging 3 Dec** (PR 783, migrations 312/312b: the gateway lockdown, the same as production); production gets the same migrations at the next release |
 | H4 | The admin app falls back to the master database key if its own secret is missing | High | 2.5 |
 | H5 | No secret scanner runs on code changes, and nothing stops a commit that contains a key | High | 2.5 |
 | H6 | The secrets file and the keystore passwords sit together in OneDrive | High | 2.1 |
@@ -984,7 +1019,7 @@ What the audit found good: the website sends HSTS, `nosniff`, a frame block and 
 | H10 | Sign-in limits trust a network address that can be faked, and there is no daily cap on SMS | Medium (costs money once SMS is real) | 2.8 |
 | H11 | Leaked-password protection is off (Supabase only offers it on the paid plan) | Medium | 5.2 turns it on in production |
 | H12 | An unused key, `OMNIROUTE_API_KEY`, is still set | Low | **Closed 1 Nov** (2.6: the key was not found anywhere, nothing to delete) |
-| H13 | An old column `payout_upi` is readable by signed-in people (it is empty) | Low | 3.9 |
+| H13 | An old column `payout_upi` is readable by signed-in people (it is empty) | Low | **Closed on staging 3 Dec** (PR 783, migrations 312/312b: the gateway lockdown, the same as production); production gets the same migrations at the next release |
 | H14 | No 2-step sign-in on your accounts. Most real hacks steal a login, not a key, and with your no-key-replacement rule a stolen login does more damage | High | **Left open by your decision (31 Oct 2026).** The fix, 2.1b (authenticator app on 8 accounts), is future scope. Passkeys stay in F.1 |
 | H15 | A brand-new database built from the code starts with "any phone signs in" on (migration 053), and the `production` app build setting in `eas.json` still points at the staging database. Staging also records every session as a video replay | High for production (fine on staging) | 5.7 and 5.9 fix them; a safety alarm (5.9) catches them if they ever come back |
 | H16 | No database copy kept outside Supabase, and no restore ever practised. Staging's free plan has no backups at all | High for production | 5.9 (nightly copy), 6.5 (restore practice) |
@@ -1023,7 +1058,7 @@ What the audit found good: the website sends HSTS, `nosniff`, a frame block and 
 | H49 | Anyone can learn whether a phone number has a TaskDrop account (the sign-in screen says "no account" or "already exists") | Low | **Waiting for your "fix" or "accept"** (same question as the 2.9 account-existence messages) |
 | H50 | The check that background jobs really come from Inngest switches off if a test setting (`INNGEST_DEV`) is ever set on production by mistake | Low | **Fixed 4 Nov (PR 234 + admin PR 44, migration 147)** |
 | H51 | **A quote with a negative price creates money.** The database does not insist that a quote is above zero. A quote of minus ₹1,000, written straight into the database, makes the poster's wallet go up by ₹1,030 when accepted, and cancelling gives nothing back. Proven on staging (rolled back) | Critical | **Fixed 4 Nov (PR 236, migration 148, proved on staging)** |
-| H52 | The database's own data door is open to every signed-in person, so every check that lives only in the `api` (amount limits, text checks, suspended people, the admin's switches, per-person limits) can be skipped. This is the same open door as H3 | High | Same open door as H3 (direct database access): **closes with 3.9 (gateway-only); until then the new price rules from the H51 fix reduce the damage** |
+| H52 | The database's own data door is open to every signed-in person, so every check that lives only in the `api` (amount limits, text checks, suspended people, the admin's switches, per-person limits) can be skipped. This is the same open door as H3 | High | **Closed on staging 3 Dec** (PR 783, migrations 312/312b: the gateway lockdown, the same as production); production gets the same migrations at the next release |
 | H53 | **A job paid by card stays "paid" after the helper backs out**, so the poster can hire a far dearer quote with the old money and the new helper is paid the new price. Proven on staging: ₹1,236 paid in, ₹10,800 of earnings out (rolled back) | Critical | **Fixed 4 Nov (PR 236, migration 148, proved on staging)** |
 | H54 | A helper who backed out can come back and press Start after the poster chose someone else, and take the job over. Proven on staging (rolled back) | High | **Fixed 4 Nov (PR 236, migration 148, proved on staging)** |
 | H55 | Streaks, "jobs done" and five-star counts can be farmed with a second account of the same person | Low | **Waiting for your "fix" or "accept"** |
@@ -1050,7 +1085,7 @@ What the audit found good: the website sends HSTS, `nosniff`, a frame block and 
 | H80 | The admin has no browser tests: no Playwright smoke on `admin.taskdrop.in`, so a broken page or a lost role gate ships unseen, and the debug loop's "admin golden path" is not written down (found 13 Nov) | Low | **Closed 27 Nov (admin PR 77).** Playwright smoke in the admin folder (`npm run test:e2e`, `e2e/README.md`): signed out, every side-menu page goes to the login page, the Google start sets an HttpOnly cookie (5 of 5 pass on localhost); per staff role, every allowed page loads clean and hidden pages are refused. The per-role part skips until one test login per staff role exists on staging (Claude, next debug round) |
 | H81 | The website keeps the sign-in session in `localStorage` (`lib/secureStorage.ts:63`), so a script injected into the page could read it (found 23 Nov, audit F1) | Medium | 2.20 |
 | H82 | `ALLOW_ANY_OTP` is still on in staging (`phone-auth/index.ts:76-82`): any phone number signs in with any code. It must be off before launch (found 23 Nov, audit F2) | Medium | 2.20, 5.9 |
-| H83 | The gateway lockdown is not on yet, so the database can still be reached outside the `api` door (found 23 Nov, audit F3) | Medium | 3.9 |
+| H83 | The gateway lockdown is not on yet, so the database can still be reached outside the `api` door (found 23 Nov, audit F3) | Medium | **Closed on staging 3 Dec** (PR 783, migrations 312/312b: the gateway lockdown, the same as production); production gets the same migrations at the next release |
 | — | Accepted on purpose: an old Razorpay **test** key in the code history; `get_app_controls` readable signed out; 7 private tables closed to the app | Info | Nothing to do |
 
 **The bugs found (your walkthrough, the phone runs and the break-it pass)**
@@ -1299,8 +1334,14 @@ This usually takes 1 to 3 weeks. One thing to check with a CA: GST law has speci
 **Done when:** the trademark is filed and the handles are yours.
 </details>
 
-<details id="tS-6" data-short="SMS registration">
-<summary>[YOU] <b>S.6</b> SMS sign-in codes: cheapest route first, own DLT later <small>· You picked free WhatsApp sign-in 2 Dec (the person sends the message, ₹0) · built and merged 2 Dec (PRs 745, 744, admin 109), switched off until set up · WhatsApp sign-in live on staging 2 Dec (Meta test number, real message from your phone signed you in) · security pass done 2 Dec: "Is this you?" Yes/No step before anyone is signed in (PR 751), permanent token on staging · showing "TaskDrop" in WhatsApp chats, waiting for your pick (2 Dec): a new prepaid SIM (recommended) or TaskDrop on your personal number ("coexistence"); Udyam certificate chosen for Meta's business verification · then the production setup · SMS stays as the backup: Message Central sign-up still waiting for you</small></summary>
+<details id="tS-6" data-short="WhatsApp sign-in">
+<summary>[YOU] <b>S.6</b> WhatsApp sign-in, no SMS <small>· You said no SMS at all, 3 Dec · staging works (Meta test number: only numbers added there, up to 5, can use it) · the sign-in screen now hides the number box and "Text me a code" when phone sign-in is switched off · you are getting a new SIM on 4 Dec · production webhook token made and stored, production Meta app "TaskDrop" created 3 Dec (you agreed to Meta's terms) · production release waiting for the browser tests to pass</small></summary>
+
+**Update, 3 Dec (you: "I don't want SMS, just WhatsApp sign-in, for staging and production"):** SMS is dropped: no Message Central, MSG91 or DLT, and the older SMS notes below are history only. **Done:** the sign-in screen follows the admin switch for phone sign-in (off: no number box, no "Text me a code"; WhatsApp, Google and username stay). Staging keeps phone sign-in on, because its code is shown on screen (no SMS is sent) and the tests use it. **Left:** (1) your number; (2) a production release, which carries the WhatsApp server code and everything else merged since 2 Dec; (3) Claude makes the production Meta app, webhook and `PROD_WHATSAPP_*` keys; (4) in production, WhatsApp on and phone sign-in off.
+
+**Your number pick and a correction, 3 Dec:** you picked your personal number. Meta's own pages (read 3 Dec) show that keeping the WhatsApp app and the sign-in service on one number ("coexistence") is only for a Solution Partner or Tech Provider, which this task did not say before. So the choices are: (a) a new prepaid SIM (recommended, no extra approval); (b) your personal number with WhatsApp kept: business verification, then Meta app review with screen videos to become a Tech Provider, then Claude builds Meta's sign-up window; it also turns off disappearing, view-once and live location messages in your one-to-one chats and your broadcast lists; (c) your personal number moved fully to the service: you delete WhatsApp on it and lose that app and its chats. Sources: developers.facebook.com, "Onboard WhatsApp Business app users" and "Become a Tech Provider".
+
+**Done ahead of the SIM, 3 Dec:** `PROD_WHATSAPP_VERIFY_TOKEN` is in `.env.all-secrets` and in the GitHub `production-database` environment. The production Meta app **TaskDrop** (app id 2048393509157508, portfolio TaskDrop) is created, with the privacy and terms links saved; it is not published yet. Its app secret is under App settings, Basic, Show. The release was not run: the last finished browser test had failed and newer runs had not finished. **4 Dec, with the SIM (do not install WhatsApp on it):** add the number in the new app with display name "TaskDrop" and type the code Meta sends; put `PROD_WHATSAPP_APP_SECRET` and `PROD_WHATSAPP_TOKEN` in `.env.all-secrets` yourself; then Claude stores the rest, runs the release (you click Approve), connects the webhook, turns WhatsApp on and phone sign-in off in production, and tests it.
 
 **Why:** in India, an SMS from an unregistered sender is silently blocked. Real phone sign-in needs a registered sender: your own (DLT), or a provider's that is already registered.
 
@@ -1654,7 +1695,7 @@ build the approved designs
 </details>
 
 <details id="t1-8" data-short="Keyboard hides content">
-<summary>[BOTH] <b>1.8</b> Keep content and alerts clear of the keyboard <small>· Built and published, 14 of 16 spots seen on the phone, accepted by you 1 Nov · your time: 15 minutes</small></summary>
+<summary>[BOTH] <b>1.8</b> Keep content and alerts clear of the keyboard <small>· Done 1 Nov: built and published, 14 of 16 spots seen on the phone, accepted by you</small></summary>
 
 **Keyboard pass so far (31 Oct and 1 Nov, Claude over USB; each line is what the screenshot showed).** Passed on the phone: the Drop a task composer; Add money (amount, chips, main button and Cancel above the keyboard); chat (message box and Send); Withdraw (the Withdraw button above the keyboard, after fix 1); Post a request step 2 (the button bar above the keyboard, and the "Your own answer" box fully visible, after fix 2); Edit profile (the About you box and its character counter above the keyboard, after fix 3); the offer form in Earn mode (price box, Why you box and Send offer above the keyboard, nothing sent); Help & support new-message form (the box and Send message above the keyboard); the Help reply box (the reply box, send button and Mark as resolved above the keyboard; to reach it Claude sent one test message to support on staging with your permission and marked it resolved); and an alert while the keyboard is open (the message "Enter an amount to withdraw", shown by pressing Withdraw at ₹0, sits above the keyboard; no money moved, the balance stayed ₹3,312). **Found and fixed on the way:** (1) the pinned Withdraw button was hidden behind the keyboard; the same pinned bar on Review, Post details, Promote, Offer detail, Pay and Compare, and the address Save bar, are fixed the same way (pull request 137, update group `58d51c07`). (2) The Post a request "Your own answer" box was cut off by the lifted button bar; a shared scroll (`KeyboardScrollView`, with the text field asking it to reveal itself) now scrolls the typed-in box into view on 14 form screens, the shared sheet and sign-in (pull request 138, update group `d73f7148`). (3) On Edit profile the keyboard covered the lower part of the page instead of shrinking it, so the About box stayed half hidden; the scroll now measures against the keyboard top and adds room at the bottom (pull request 140, update group `f66a4067-18a4-4d05-85c6-4af8896eed4c`, published 1 Nov). **Also passed later on 1 Nov:** the Report sheet (on a worker's profile: the "What is wrong?" box and Send report above the keyboard, nothing sent; the Report a problem sheet on a task in progress is built from the same pieces) and the Explore search box. **Not opened on the phone:** Review text (the only task waiting for approval on staging belongs to a seed account, not yours, and Claude does not approve other people's payments; its footer and field use the same pieces as Withdraw), sign-in code, proof of work, payout details, the budget amount and a confirm dialog opened with the keyboard up. **Not done, and Claude will not do them even with your permission, because they change the phone's own settings:** the repeats at a bigger text size (Settings, Display, Font size) and with the other navigation style (Settings, System, Navigation). **Update 1 Nov, later (Claude, phone free):** the sign-in code (new fix) and the budget amount step now also pass on the phone, which makes 14 of 16 spots seen working. **Left, and why Claude could not do them:** the review text and the proof-of-work box need a task that is funded and in progress, and your wallet holds ₹32 while the test task costs ₹412 to fund; adding money means a Razorpay payment, which Claude never enters. Payout details opens only from Withdraw, which stays greyed out under the ₹100 minimum, and a confirm dialog opened while the keyboard is up could not be reached from any screen (tapping anywhere else closes the keyboard first, which is the designed behaviour). **Status before this update:** 12 of 16 spots seen working; 1.8 is left open on purpose, so that Gate 1 does not claim more than was seen. Tell Claude "done 1.8" when you have tried those, or "accept 1.8" to close it as it stands.
 
@@ -1933,7 +1974,7 @@ Claude opened the website in Hire and Earn, opened the map, and read the code of
 
 - **A1 Everyday jobs first.** *(Replaced by D26, task 1.16, on 11 Nov: your video asked for no everyday tiles; Home offers only jobs no other app does.)* Under "Drop a task", six big tiles for the jobs people really need, picked from the busiest categories: Cleaning, Repairs (fan, tap, switch), Pick up & drop, Stand in a queue, Shifting help, Online help (forms, documents). One tap fills the composer with a ready sentence the person only edits. The "Try:" chips change to everyday examples too.
 - **A2 Proof line.** The pulse line that exists today grows into one clear line under the composer, real numbers only, hidden when zero: "12 helpers within 3 km · usually answer in 15 min · 31 tasks done near you this month". (Close to item 4 of the parked 1.9.)
-- **A6 Post now.** The 8 posting steps stay. From the When step onwards a **Post now** button posts with what is filled in; Details, Place and Extras stay open for anyone who wants them. A tile from A1 fills most steps already, so an everyday job is: tap the tile, check the words, pick when, type the price, Post now.
+- **A6 Post now.** The 8 posting steps stay. From the When step onwards a **Post now** button posts with what is filled in; Details, Place and Extras stay open for anyone who wants them. A tile from A1 fills most steps already, so an everyday job is: tap the tile, check the words, pick when, type the price, Post now. *(3 Dec: part built as a "Review and post" link from the price step to Review; posting directly with one button is not built.)*
 - **A3 Two promises,** always visible near the button: "Pay only when it's done" and "Your number and address stay hidden until you choose someone". (Item 3 of 1.9.)
 - **A4 A shorter Home.** Ideas show 4 tiles (Find it for me, Plan a big day, Price check, See all); the rest stay one tap away under **See all** (nothing is removed). Sections with nothing fresh hide by themselves: a service whose helper was last seen more than 7 days ago, a "Busy" row with fewer than 3 tasks. Your own overdue tasks show as one line, "2 tasks need you", that opens My Tasks.
 - **A5 The first offer is guaranteed to be chased.** If a task has no offer after 20 minutes, the helpers who fit get a second, wider alert, and the admin sees it in a "Waiting for an offer" list so you can phone a helper yourself (the marketing playbook's "the first 50 tasks are yours"). The person sees "We're finding someone for you" instead of silence.
@@ -1949,7 +1990,7 @@ Claude opened the website in Hire and Earn, opened the map, and read the code of
 
 - **C1 Look around first.** After the story, **Look around** becomes as big as **Create my account** (today "Skip for now" is a small link). Guests already land on Home and are asked to sign in only at Post or Apply: that stays.
 - **C2 One question, then Home.** The first open asks only **"What brings you here?"** (Get something done / Earn money / Both, which already exists as setup step 3) and the area, then opens the right Home.
-- **C3 Setup in 2 steps, not 6.** After the phone code: name and area, then Home. Skills and About you are asked when they are first needed (the first post, the first offer, the profile page). Nothing is removed; it moves to the moment it is useful. **The username is NOT moved (your rule, 14 Nov, task 1.18):** it stays compulsory at sign-up, so the first step is name, area and username.
+- **C3 Setup in 2 steps, not 6.** After the phone code: name and area, then Home. Skills and About you are asked when they are first needed (the first post, the first offer, the profile page). Nothing is removed; it moves to the moment it is useful. **The username is NOT moved (your rule, 14 Nov, task 1.18):** it stays compulsory at sign-up, so the first step is name, area and username. *(3 Dec: part built, 6 steps are now 4; a guest finishing from a post is asked only a username.)*
 
 **Part D · The map: what, where, when, how much (Explore)**
 
@@ -2471,12 +2512,12 @@ done 1.18
 - [x] B10 (Low) a refund sent by staff was invisible to the poster · Done 29 Nov: every Razorpay refund now tells the payer ("Refund sent", amount, back to the account they paid from) and adds a Refunded line to their money record and wallet activity (migration 257, user PR for B10/B11)
 - [x] B11 (Medium) stopping a promotion said the unused part comes back but nothing did · Done 29 Nov: your decision 6 kept; staff Stop now refunds paid minus spent through Razorpay to the payment it came from (Plan B holds no balance, so no wallet credit), once only, with a notice and a ledger line; a natural end still keeps what is left, as the Promote screen says (migration 257, razorpay refund-promotion, admin Send refund retry)
 - [x] New from pass 2: B12 (Low) a given-back payout page scrolls sideways at 1280 px · Done 29 Nov · admin PR 98
-- [ ] Redeploy admin.taskdrop.in and taskdrop.in once Vercel's 100-builds-a-day free limit resets (admin PRs 95–99 and user PRs 646, 647, 653 are merged but not yet built on staging) — waiting for Vercel limit
-- [ ] P1 shell (8 sections, top bar, search, staging ribbon, dark mode, hide test data, role-aware menu) + Inbox + Money holds & moves + task dispute page
-- [ ] P2 person page + app switches and settings (confirm tiers + authenticator code) + audit log in plain sentences
-- [ ] P3 Safety, Support, Feedback board, Growth, Reports
-- [ ] P4 System health, Content, Launch checklist, Team
-- [ ] P5 the "New - needs building" items you pick
+- [x] Redeploy admin.taskdrop.in and taskdrop.in once Vercel's 100-builds-a-day free limit resets · Done 3 Dec: taskdrop.in built PR 781; admin.taskdrop.in rebuilt from admin PR 111. The limit was hit again the same day (PR 787), so Vercel now builds only redesigned-2.0 and main, not every PR branch (branch previews cannot sign in anyway). taskdrop.in catches up with PRs 787-788 once the limit resets
+- [x] P1 shell (8 sections, top bar, search, staging ribbon, dark mode, hide test data, role-aware menu) + Inbox + Money holds & moves + task dispute page · Replaced 28 Nov by design v2: built as WP0–WP10 above (today's pages kept, improved in place)
+- [x] P2 person page + app switches and settings (confirm tiers + authenticator code) + audit log in plain sentences · Replaced by WP3, WP8a, WP8b (no authenticator for now, design v2)
+- [x] P3 Safety, Support, Feedback board, Growth, Reports · Replaced by WP5, WP6, WP7, WP9
+- [x] P4 System health, Content, Launch checklist, Team · Replaced by WP8a, WP8b
+- [ ] P5 the "New - needs building" items you pick · waiting for your decision 3 below
 - [ ] Promote to production (your checklist in the build plan, section 6)
 
 **Your decisions (recommendation in brackets):** (1) the 8-section layout with one Inbox (yes); (2) disputes and refunds need a typed word every time and the authenticator code once per 10 minutes (yes); (3) which New items first (content editor for the walkthrough YouTube link and banner, then launch areas; coupons and Loops email after launch); (4) Support sees money read-only (yes); (5) the dark sidebar stays dark green in dark mode (yes); (6) build order P1 to P5 (yes); (7) production gate: the new admin shows only where a staging-only build setting is on AND the server says exactly "staging", until you promote it (yes).
@@ -2499,8 +2540,10 @@ done 1.18
 - [x] Phone update: installed the staging app (build r2dec) over USB, as you asked instead of an OTA; it opens with no crash, and zoomed out the Find work map shows each group's highest price, none red · Done 2 Dec
 - [x] [opus] Map: where two price labels overlap, the bigger price now sits on top (seen on your phone: ₹3,500 half covered ₹4,500); phone map and website (PR 739) · Done 2 Dec
 - [x] [sonnet] Row K (1 Dec video): a worker's skills are learned from the jobs they finish ("Repairs ×3"), kept apart from the skills they picked, hideable when wrong, and used to match Find work; migration 293 (PR 726) · Done 3 Dec
+- [x] [sonnet] Row M (1 Dec video): Profile shows the reviews you got as a customer in Hire and as a worker in Earn, never mixed or left over after switching (PR 722) · Done 2 Dec
+- [x] [sonnet] Row L (1 Dec video): the "How TaskDrop works" map pictures are busy and colourful: Earn shows many task prices around you, Hire many worker service icons; retaken 5 Dec with today's words (task, worker) · Done 5 Dec
 - [x] [sonnet] Wallet rows H, I, J (owner video 1 Dec; PR 724, merged 2 Dec on top of PR 761): the poster's card shows only **Held safely by Razorpay** and a "Held now" list (one row per task, its title and amount, newest first) with older payments folded under "Past payments" — never a spent total; the worker's card shows **Held for you by Razorpay** next to **On its way to your bank** (approved, or released in the last 3 days); the card is livelier (count-up numbers, rows slide in). Migration 295 (my_money_ledger only adds keys) · Done 2 Dec
-- [ ] admin.taskdrop.in rebuild: waits for Vercel's daily build limit
+- [x] admin.taskdrop.in rebuild · Done 3 Dec (rebuilt from admin PR 111)
 
 **Your decision (default used):** reply promise 24 hours (the admin already flags a request as late after 24 hours). Say a different number to change it.
 
@@ -2521,7 +2564,7 @@ done 1.18
 - [x] [opus] Account, Home, Explore, chat sweep: 19 fixes (PR 762) · Done 2 Dec
 - [x] [opus] Found while checking on staging: after Enhance, an answer the AI reworded ("6-10" for "6–10") was added again as a second line; service text now titled "About this service"; a regular job no longer says "quote your price per visit" when the price is per hour (PR 768) · Done 2 Dec
 - [ ] Phones: an OTA on the staging channel carries all of this, waiting for your OK
-- [ ] taskdrop.in shows these fixes once Vercel's daily limit of 100 builds resets (the Cloudflare staging copy, taskdrop-staging.hitendureacts.workers.dev, already has them)
+- [x] taskdrop.in shows these fixes · Done 3 Dec: Vercel builds every merge again (PR 781 READY)
 
 **Notes:** the AI writer on staging has one model; when Google's side is busy (it answered 503 once in the test) Enhance says so and the post stays as it is. A second model in `AI_HELPER_MODEL` would cover that; say if you want it added.
 <details id="t1-25" data-short="Your 1 Dec video notes">
@@ -2541,6 +2584,108 @@ done 1.18
 
 **Checked:** web export on localhost at phone (390×844) and desktop (1440×900) for every row; combined branch typecheck clean and 1,278 unit tests pass. **Not checked yet:** the Android phone (needs an OTA, your OK) and the live link preview (Vercel's daily build limit).
 
+</details>
+<details id="t1-26" data-short="Your 4 Dec video notes">
+<summary>[CLAUDE] <b>1.26</b> Your 4 Dec video notes: ten phone recordings, 13 fixes <small>· added 4 Dec · fixes to existing screens (workers seeing other offers is the one new thing, you asked for it) · built and checked 4 Dec · Done 4 Dec 2026 · taskdrop.in updates with the merge · older problems fixed and merged 4 Dec · newest app installed on your phone 5 Dec; waiting for your look</small></summary>
+
+**What you said (4 Dec):** ten screen recordings of the staging app on your phone, spoken over. All 13 points below are built.
+
+1. [x] **Progress bar** fills only what has happened (no half bars); "Offers" reads "Offers received".
+2. [x] **Follow-up questions match what you typed** (cleaning vehicles asks about the vehicle, not 1 BHK), with a table of 42 sample requests as a test.
+3. [x] **"Price is for"** is a drop-down; Whole task is the default.
+4. [x] **"Enhance my post with AI"** sits on the "Your post" step, not on Review (this replaces your 2 Dec choice).
+5. [x] **Task page:** notices are set apart from "Your task"; the description card is redesigned.
+6. [x] **Hiring pop-up and pay screen:** four numbered steps (you pay TaskDrop, not the worker; Razorpay holds it; work; you approve; refund and fine rules). The word "escrow" is not used.
+7. [x] **Activity timeline** runs from "Task created" downwards.
+8. [x] **"See the report"** shows who reported, the reason, the proof, the money held and where the decision stands (both sides).
+9. [x] **"Track work"** shows a step chart with dates, what is happening now and the submit-by time.
+10. [x] **Customer's face is jade** on the worker's screens.
+11. [x] **Workers see the other offers** on an open task: name, rating, price, time needed. Never the message or contacts (migration 324; one sentence added to the Privacy Policy).
+12. [x] **TaskDrop fee line** is hidden on the worker's job until it is completed; "You get ₹X after the fee" stays before they send an offer.
+13. [x] **Timer** in days, hours and minutes with "Submit by <date, time>", the same on every screen.
+
+Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
+
+**Second check (4 Dec, Opus 5.5, from the videos alone):** 17 of 22 requests done as asked. Fixed after it: Indian vehicle words ("two-wheeler", "auto", "tempo", "truck") now get vehicle questions; "I need my bike washed" is titled "Wash my bike"; step 4 of the hiring pop-up no longer promises all of it back. For point 5, the waiting card is set apart from the description where it is; if you meant move it to "Worker offers", say so.
+
+**Said once a screen (your note, 4 Dec):** repeats removed on the task page, hiring pop-up, pay screen, report card, job page, open task, offers list and My Tasks / My Work cards. On a hired task, "Work progress" is now the one timeline, starting at "Task created". A second pass on the real screens removed seven more (the "Needs you now" box over a single card, the deadline and "held" said twice, the countdown after the work was sent, "Review the work" on the button).
+
+**Not seen yet:** the new screens on your phone, signed in (they were checked in a browser with sample data), and the AI button on its new step.
+
+**Merged and built (4 Dec):** PR 841 merged after the online checks passed. A staging app file with these changes is saved as `apk/taskdrop-staging-4dec-video-2efa9edc.apk`. The automatic app update that should follow a merge did not run: Expo says the free plan's CI minutes are used up until 1 January 2027, so nothing was sent to testers (it failed on the last three merges).
+
+**Installed on your phone (4 Dec):** the first install opened but still showed the old screens: the app file carried a 30 November date, so an older downloaded update won over it. Rebuilt with today's date and installed again; Home shows the new version and the app opens without a crash. The build script now sets the date every time. The signed-in screens behind Home were not checked on the phone (you were on a call, so I stopped).
+
+**Older problems fixed (4 Dec, you said "yes, fix them"):**
+- The Android app read your saved sign-in from secure storage again and again before every request. It now reads it once. This was behind the slow task page and the profile that stayed loading; the speed-up is not yet measured on a phone.
+- After paying, Back goes to My Tasks, not the old pay screen or the old open task (website browser Back too).
+- "Open task" on cancelled, unpaid and not-selected cards now opens a page.
+- Three end-to-end tests that were already red: one out-of-date test, and a real zoom bug on the map on very short wide screens.
+
+**Still open:** on an 800 × 360 screen the Find work title and bottom bar cover the whole map (a layout choice).
+
+**Merged and built (4 Dec):** PR 845 merged with the older fixes. The app file with them is `apk/taskdrop-staging-4dec-latest-6ee4d043.apk`.
+
+**Installed on your phone (5 Dec):** the latest merged code, saved as `apk/taskdrop-staging-5dec-007d9c74.apk` (it also carries other sessions' newer changes). It opens without a crash and you stayed signed in. One task page and Profile were fully loaded in a picture taken about 1.5 seconds after the tap. The full end-to-end test run for PR 845 passed.
+
+**Seen on your phone, not changed yet:** on Profile, "See as others", the rating and the city each show twice (title line and blue card), and "Share my profile" is faint in dark mode.
+
+**Left, waiting on you:** try the points above. Back after paying needs one test payment by you.
+</details>
+<details id="t1-27" data-short="Professional UI pass">
+<summary>[CLAUDE] <b>1.27</b> Professional UI pass: desktop first, then phone web = APK <small>· added 4 Dec · look and layout only, every feature kept · built and merged 4-5 Dec (PRs 844, 847, 848, 849, 853, 854, 860) · Done 5 Dec 2026 · taskdrop.in has it · staging app installed on your phone 5 Dec · waiting for your look</small></summary>
+
+**What you said (4 Dec):** location must be asked the moment someone opens the app (guest or signed in), in Chrome and in the app. The map is Home's hero but desktop hides it. Onboarding, sign-in and buttons on Chrome desktop look amateur: some parts tiny, some oversized, buttons badly framed. You want a professional website standard on desktop, and Chrome at phone width to look exactly like the APK.
+
+**The prompt:** `docs/design/PROFESSIONAL_UI_PROMPT.md` turns your note into the full brief (the checklist every screen is scored on, the rules that stay, the run order). Say "start professional UI pass" to run it.
+
+**Audit (4 Dec, Chrome desktop 1536×695 at 125%, phone-width web, staging APK on your phone):**
+1. [x] **Location was never asked on Hire Home.** The automatic ask lived only in the Earn Home; Hire Home (where guests land) had none. Chrome already allowed location for taskdrop.in and Home still said "Set your location". Fixed: one ask on arrival for both homes (see PR below).
+2. [ ] **No map on desktop Home.** The map card sits in the narrow right rail and is hidden for anyone with no area set (every new guest). The phone shows it as "Near Hyderabad · 40 workers within 5 km · Open the map".
+3. [ ] **Sizes all over the place on desktop:** card text at 10-11 px, empty grey image boxes on service cards, tiles and buttons of different heights, content stopping short of the right edge on wide screens.
+4. [ ] **Sign-in page:** the left half is cramped at the top and shows "0 open tasks · ₹0 top pay today" on staging; the right column is fine but the buttons have mixed heights.
+5. [ ] **Walkthrough (guest's first screen):** the phone picture can show a different step from the text beside it.
+6. [ ] **APK:** looks finished; small points only: the Just posted strip cuts words ("[2p-te"), the floating Post / Offer a service button covers the last row and "All in My Work".
+7. [ ] **Phone-width web vs APK:** close (same header, hero, tab bar); a full screen-by-screen match is part of the build.
+
+**Design for sign-off:** [TaskDrop desktop: professional pass](https://claude.ai/artifact/1ToBmTXVjVyMjznULCApkV): desktop Home with the map as a 540 px hero and the "What do you need done?" box on it, the sign-in page, and one component standard (6 type sizes, 2 button heights, one card style, spacing steps).
+
+**Built:**
+- [x] Location asked on arrival in both Hire and Earn Home, guests too (PR 844, merged 4 Dec). Not yet tried on a fresh browser or phone.
+- [x] One shared desktop standard for buttons (48/40), fields (label above, 48 tall, 16 px), cards and chips; phone width unchanged (PR 848, merged 5 Dec).
+- [x] Other desktop screens to the standard: side menu, header, list and form pages, My Tasks table, account, help, notifications, profile, orders; content capped at 1160 px (PR 849, merged 5 Dec).
+- [x] Desktop Home with the live map as the hero, Hire (jade) and Earn (royal blue): the "What do you need done?" / "Find your next task" panel sits on the map, with workers or task pins, layers, zoom and "N within 5 km" (PR 847, merged 5 Dec). Seen live on taskdrop.in 5 Dec.
+- [x] Desktop sign-in, splash, walkthrough, onboarding, username, age and worker-setup screens to the standard (PR 853, merged 5 Dec).
+- [x] Phone-width web = APK on Home and the task page, the Just posted strip no longer cuts words, nothing sits under the floating button (PR 854). Other screens not compared on the phone yet (it was not on USB).
+
+**Checked live (5 Dec, Chrome desktop, guest):** location asked on arrival and the area named ("Hyderabad"), the map hero showing on Hire and Earn. Small point left: on Earn the "Find your next task" panel has an empty gap above "Your pay is protected".
+
+**How it was run:** you said to go fast with parallel sessions (4 Dec), so the build started without waiting for a sign-off on the design; the canvas above is the reference.
+
+**Installed on your phone (5 Dec):** staging app built here from 5dbe0a91 (Expo's CI minutes are used up until 1 Jan), saved as `apk/taskdrop-staging-5dec-127.apk`, installed over USB; Home opens with no crash. The "All in My work" link is now clear of the floating button, but the button still overlaps the bottom corner of the Your Tasks card (small point left). Only Home was looked at on the phone.
+
+**Floating button fix (5 Dec, PR 860):** the Post / Offer a service pill shows its label when Home opens, then folds to a round + after 3 s or at the first scroll, so it no longer covers the Your Tasks card. Merged; taskdrop.in gets it with the next deploy. Installed on your phone 5 Dec 09:56 (staging app, built locally from eaa0ecb5; it opens, no crash). Same APK installed again over USB at 10:14 when you asked for the latest one (phone file matched it already; opens, no crash). Waiting for your look: the phone was locked, so the folded button on Home is not checked on the phone yet. All six 1.27 sessions checked 5 Dec: every PR merged, no work left in their folders. Still open from them: the other screens not compared with the app on the phone, and the Find work panel gap on Earn desktop.
+
+**Left, waiting on you:** look at taskdrop.in on Chrome desktop and at phone width, and at the app on your phone, and say what still looks off.
+</details>
+
+<details id="t1-28" data-short="5 Dec video notes">
+<summary>[CLAUDE] <b>1.28</b> Your 5 Dec video notes: three phone recordings, 6 changes <small>· added 5 Dec · Done 5 Dec 2026 · built in parallel and merged 5 Dec (PRs 867, 868, 869, 870, 871) · migration 325 on staging · taskdrop.in has it after the deploy · staging app installed on your phone 5 Dec · waiting for your look</small></summary>
+
+**What you said (5 Dec, three recordings):** Hire Home should not show Your regulars and Book again; the map is the hero, so put the real map inside the workers-near-you card (like desktop), right after Needs you now, with Workers near you and Full map kept. On desktop Explore and Find work, the top card should scroll away with the list like the phone sheet. A finished task needs a way to be pushed from Completed to Closed. Profile looks poor, its mode buttons are too big, and Share my profile should be in Hire too. Promotions should not list every task: the task itself gets "Promote my task", and Promotions only shows your promoted tasks, a "Promote an existing task" button that opens the task at that card, and a how-to walkthrough.
+
+**Built:**
+- [x] Hire Home (phone): Your regulars and Book again removed (still in Profile → My regulars). The map card is now a tall live map with the words in a small card over its bottom, for Hire (jade) and Earn (blue) (PR 869).
+- [x] Desktop Explore / Find work panel: the hero card, filters and tabs scroll away with the list; only the title row stays. A pin picked on the map still scrolls the list to its row (PR 868).
+- [x] My tasks: "Move to Closed" on a Completed task's ⋯ menu, and "Move back to Completed" from Closed. The task status stays COMPLETED (money and reviews untouched); a new flag files it, written only by the task's own customer through the server (migration 325, applied on staging; api op `setTaskClosed` deployed) (PR 867).
+- [x] Profile: one compact Hire / Earn switch instead of two big boxes, Share my profile in Hire too, tidier spacing, My regulars shown once (PR 871).
+- [x] Promotions: header with "Promote an existing task" (pick a task, it opens at the new "Promote my task" card and flashes it) and "How promoting works" (4 steps), then Your promotions. Every open task page has the "Promote my task" card; a promoted one says so with See results. Same for services on the Earn side (PR 870).
+
+**Checked:** `npm run check` green on every PR; the closing flag tried on staging (counts moved and back); desktop panel scroll and pin pick, Profile Hire and Earn, Promotions picker and task focus seen in the browser.
+
+**On your phone (5 Dec 12:43):** you asked for the update. Staging app built locally from 40d3d441 (JavaScript only) and installed over USB; it opens with no crash, and Share my profile shows in Hire.
+
+**Left, waiting on you:** look at taskdrop.in and the app. Only Hire Home's top and the Hire Profile were checked on the phone.
 </details>
 
 > **GATE 1: do not start Step 3 until all of these are true** (Step 2 can start at the same time as Step 1)
@@ -2604,7 +2749,7 @@ Every finding from 2.13 to 2.16 reaches you in one short form: a level, what hap
 | 2.5 Key protection | Done | Nothing |
 | 2.6 Close the holes | Done 4 Nov | H9 closed (PR 233). The accepted warnings wait for review by 13 Dec |
 | 2.7 Stop-ship tests | Done | Nothing |
-| 2.8 SMS safety | Mostly done | Google sign-in shown first needs your OK on the layout |
+| 2.8 SMS safety | Done (limits, 1 Nov) | Nothing. SMS was dropped on 3 Dec |
 | 2.8b Supabase sign-in limits | Done (2 Nov) | Nothing. H21, found on the way, is closed on staging too |
 | 2.9 Security tests, round 2 | Done 4 Nov | T11 passed on build 1.1.0. Your answer on the account-existence messages (H49) |
 | 2.10 Alarms and emergency guide | Part done | Proof 6 (you read the guide); optional second Sentry rule for `fatal` issues |
@@ -2612,12 +2757,12 @@ Every finding from 2.13 to 2.16 reaches you in one short form: a level, what hap
 | 2.13 The WhatsApp advice (added 3 Nov) | Built 4 Nov | H30 waits for the CA (decision 17); H31 was built 6 Nov (decision 18). Yours: the Make-private click (part H), invite the testers (part E), the spend-stop clicks in the part F table |
 | 2.14 The bug and security hunt (added 3 Nov) | Rounds 1 and 2 done 4 Nov; Medium finds fixed 5 and 6 Nov (staging) | H52 (direct database access) closes in 3.9. **Done 27 Nov (PRs 588, admin 77):** H34, H37, H38, H77, H78, H80; one Google sign-in on the staging admin to see H37 work. Your "fix" or "accept" on the Low finds (H45, H48, H49, H55, H56, H64, H65, H68, B18, B21, B30, B32); part G (needs the phone). Decisions 17 and 25 were decided 11 Nov (CEO defaults) |
 | 2.15 The secrets audit (added 4 Nov) | Done 4 Nov | H56 before launch (5.9); make the code folders private (2.13 H) |
-| 2.16 The AI attacker, Strix (added 4 Nov) | Not started | Waiting for you: Docker Desktop (not installed on this PC, checked 4 Nov) and an AI key with a spending limit, then say "start 2.16" |
+| 2.16 The AI attacker, Strix (added 4 Nov) | Replaced 27 Nov by 2.25 (decision 58) | Nothing |
 | 2.17 One home per secret (added 5 Nov) | Done 5 Nov | Nothing of yours. `push-payment-secrets.sh` now reads the master file too. Does not block Gate 2b; production (Step 5) uses `--production` |
 | 2.18 The outside testers' advice (added 6 Nov) | Checked 6 Nov, fixes not started | Decision 30 was decided 11 Nov; part B now also proves admin refusals (H79); say "start 2.18" |
 | 2.19 The debug loop (added 10 Nov) | Planned 10 Nov ([DEBUGGING_PLAN.html](DEBUGGING_PLAN.html)); Starter Story debugging lessons added 11 Nov (dig-deeper ladder, `BUG_PROMPT.md`; then "Advanced Debugging (Day 6)": code and live backend, context first, logs before code, fix path A or B); rounds 0 to 3 run 12 Nov, round 4 run 13 Nov (live web, Android, admin); not settled; whole-app coverage map, charters I to K and round 5 added 13 Nov; round 7 run 16 Nov (guest, signed-in, admin and phone walks; fixes in PRs 376 to 397); **round 8 (17 Nov) found everything first, fixed nothing:** 7 code audits and 4 signed-in walks, payments left out, 367 findings so far (0 Critical, 7 High, 90 Medium, 223 Low, 47 Info; walks L1 to L3 still running), written in [ROUND-8.md](debug-loop/ROUND-8.md) and `docs/debug-loop/round-8/`, to be fixed all at once and then one phone update; earlier: **round 5 started 14 Nov, not finished** ([ROUND-5.md](debug-loop/ROUND-5.md): both sweeps green, the 13 admin fixes of round 4 reviewed and merged, 11 new bugs B142 to B152, admin roles, golden path, forms and Android still to run) | Do the owner-only steps in section 19 of the plan page (still open: migration 152, `psql`, admin logins, the staging Android app; `EXPO_BUILDS_TOKEN` done 26 Nov), then say "start debug round" again for round 6; then your "fix" or "accept" after each round. Gate 3 waits for it to settle; Gate 2b does not |
 | 2.20 The audit prompt for vibe-coded apps (added 10 Nov) | Not run | Say "start 2.20"; then your "fix" or "accept" on the Medium and Low finds. Does not block Gate 2b unless it finds a Critical or High |
-| 2.21 The money flow, Plan B (added 11 Nov, final pass) | Design done 18 Nov; code built 19 Nov; **on main 21 Nov** (PR 455 + admin PR 69, migration 195); staging walk-through passed 21 Nov (PR 459); admin money tools 28 Nov-1 Dec (migrations 250-277); staging now runs `money_flow` = plan_b with the simulated provider (read 2 Dec). Explainer page with animations and architecture written 2 Dec ([explainer.html](../docs/design/plan-b-money/explainer.html), also a private Claude page). Hire before UPI · Done 2 Dec (migration 282): a worker can be hired before adding UPI or bank; the poster pays once they add it, or taps "Pick someone else" to drop the waiting hire and choose another offer at once. Invite several · Done 2 Dec (PR 757, migration 292): the poster ticks up to 5 offers, pays once, and the first invited helper to tap Accept gets the task; the poster can cancel any invite before then and gets the money back when none is left (Razorpay authorises the payment and collects it only on accept). S.4 got question 5 about this | Next: real money waits for Razorpay's written answer (S.4), the lawyer's yes (S.3) and test keys |
+| 2.21 The money flow, Plan B (added 11 Nov, final pass) | Design done 18 Nov; code built 19 Nov; **on main 21 Nov** (PR 455 + admin PR 69, migration 195); staging walk-through passed 21 Nov (PR 459); admin money tools 28 Nov-1 Dec (migrations 250-277); staging now runs `money_flow` = plan_b with the simulated provider (read 2 Dec). Explainer page with animations and architecture written 2 Dec ([explainer.html](../docs/design/plan-b-money/explainer.html), also a private Claude page). Hire before UPI · Done 2 Dec (migration 282): a worker can be hired before adding UPI or bank; the poster pays once they add it, or taps "Pick someone else" to drop the waiting hire and choose another offer at once. Invite several · Done 2 Dec (PR 757, migration 292): the poster ticks up to 5 offers, pays once, and the first invited helper to tap Accept gets the task; the poster can cancel any invite before then and gets the money back when none is left (Razorpay authorises the payment and collects it only on accept). S.4 got question 5 about this. Live Razorpay test · 4 Dec, **waiting for you to turn on Route in Razorpay test mode**: the test keys work (orders, payments, and the webhook already gets real `order.paid` / `payment.captured` events), but Route is off on the test account (creating a worker's linked account returns 403 "Access is forbidden", transfer reads return 404), so the hold, release and refund path can only run on the simulated provider until it is on. Then: switch `money_provider` to `razorpay_route` on staging, pay one ₹100 hire with a test card, check the transfer is held, the webhook lands and the ledger matches, release, refund a second one, switch back | Next: Route on in test mode (you), then the live test above; real money waits for Razorpay's written answer (S.4) and the lawyer's yes (S.3) |
 | 2.25 The Claude Security scanner (added 23 Nov, from a YouTube video; docs checked) | Not started | Waiting for your Python install (not on this PC, checked 23 Nov), then say "start 2.25". Does not block Gate 2b unless it finds a Critical or High |
 
 **On hold:** `ADMIN_SESSION_SECRET` is too short, but lengthening it is a key change. Razorpay says the account cannot be activated (you said "Later"). 2.1b is deferred by your choice. Gate 2a passed 27 Nov; Gate 2b is not ticked yet.
@@ -2861,7 +3006,7 @@ run stop-ship tests
 Tasks 2.2 to 2.4 and 2.8 to 2.11 carry on while the testers use the app. They must all be done by Gate 2b.
 
 <details id="t2-8" data-short="SMS safety">
-<summary>[CLAUDE] <b>2.8</b> SMS safety (stop bots wasting SMS money) <small>· your time: 10 minutes · Built 1 Nov, Google-first screen waits for you</small></summary>
+<summary>[CLAUDE] <b>2.8</b> SMS safety (stop bots wasting SMS money) <small>· Done 1 Nov (limits built) · the Google-first screen was dropped on 4 Dec: no SMS is sent (your 3 Dec choice)</small></summary>
 
 **Why:** bots can request sign-in codes to thousands of numbers, and you pay for every SMS. This is called "SMS pumping".
 
@@ -2878,6 +3023,8 @@ start SMS safety
 **Done when:** merged, and Claude has shown you the limits working on staging.
 
 **Mostly done 1 Nov (PR 158 and admin 34, merged):** limits per number (5 an hour), per network address (30 an hour) and per app install (8 an hour); Indian mobile numbers only; a daily cap on real SMS (default 500, editable in admin Settings as "Sign-in codes a day") with alerts at 80% and when reached; a watch every 15 minutes for many codes sent and few used (migration 132). **Not built:** Google sign-in shown first on the sign-in screen. It is a screen change and waits for you to approve the layout.
+
+**Closed 4 Dec:** the last piece (Google sign-in shown first, to save SMS money) is not needed. You dropped SMS on 3 Dec (S.6).
 </details>
 
 <details id="t2-8b" data-short="Supabase sign-in limits">
@@ -3438,7 +3585,7 @@ start 2.15
 </details>
 
 <details id="t2-16" data-short="AI attacker (Strix)">
-<summary>[BOTH] <b>2.16</b> The AI attacker: let Strix attack staging and prove what it finds <small>· your time: 45 minutes · about $5 to $15 of AI use · added 4 Nov, not started · Replaced 27 Nov by 2.25, the Claude Security scan (decision 58): no Docker, no paid key</small></summary>
+<summary>[CARD] <b>2.16</b> The AI attacker: let Strix attack staging and prove what it finds <small>· your time: 45 minutes · about $5 to $15 of AI use · added 4 Nov, not started · Replaced 27 Nov by 2.25, the Claude Security scan (decision 58): no Docker, no paid key</small></summary>
 
 **Why:** [Strix](https://github.com/usestrix/strix) is a free, open-source team of AI attackers, and one of the most popular projects on GitHub this week. It reads the code, runs the app, tries real attacks, and reports a hole only when it has a working proof, so it raises few false alarms. It is a second, independent pair of eyes after Claude's hunt (2.14): a different AI with a professional attacker's toolbox. It runs after 2.14, so it tests the app with the hunt's fixes in.
 
@@ -4142,7 +4289,7 @@ start marketplace numbers
 </details>
 
 <details id="t3-3c" data-short="PostHog (staging)">
-<summary>[BOTH] <b>3.3c</b> PostHog on staging: see where the testers get stuck <small>· Dropped 27 Nov (decision 58): PostHog watches production only (5.6b)</small></summary>
+<summary>[CARD] <b>3.3c</b> PostHog on staging: see where the testers get stuck <small>· Dropped 27 Nov (decision 58): PostHog watches production only (5.6b)</small></summary>
 
 **Why:** 3.3b tells you how long tasks wait. PostHog shows where people give up on the way (signed up → posted a task → got a first offer → hired → paid) and replays the screen where they got stuck. Starting it with the 12 testers gives you real funnels before launch, so production (5.6b) starts with the events already proven.
 
@@ -5456,7 +5603,7 @@ Sign in to https://supabase.com/dashboard as **hitendureacts@gmail.com**.
 </details>
 
 <details id="t5-8" data-short="Production Vercel">
-<summary>[BOTH] <b>5.8</b> Production Vercel projects for the website and the admin <small>· Part built 17 Nov on the free plan · Replaced 27 Nov by 5.12: no Pro upgrade (decision 56)</small></summary>
+<summary>[CARD] <b>5.8</b> Production Vercel projects for the website and the admin <small>· Part built 17 Nov on the free plan · Replaced 27 Nov by 5.12: no Pro upgrade (decision 56)</small></summary>
 
 **Why separate projects:** the production projects hold only production settings, so a staging value can never end up in production. Vercel's free plan is for non-commercial use, so production needs Pro. Sign in at https://vercel.com as **hitendureacts@gmail.com**.
 
@@ -5514,7 +5661,7 @@ Never add `EXPO_PUBLIC_APP_CHECK_DEBUG_TOKEN` to production.
 </details>
 
 <details id="t5-8b" data-short="Vercel hardening">
-<summary>[BOTH] <b>5.8b</b> Harden the production Vercel projects (firewall, spending stop, preview safety) <small>· Replaced 27 Nov by 5.12 (decision 56)</small></summary>
+<summary>[CARD] <b>5.8b</b> Harden the production Vercel projects (firewall, spending stop, preview safety) <small>· Replaced 27 Nov by 5.12 (decision 56)</small></summary>
 
 **Why:** Vercel blocks floods for you, but on Pro it does not stop spending, the firewall starts empty, and a preview build can see whatever values it is given. This closes hole H19. It does not cover sign-in codes, `api` or payments: those are answered by Supabase, so their limits stay in the server (2.8, hole H18).
 
@@ -5667,7 +5814,7 @@ Set up production.
 </details>
 
 <details id="t5-10" data-short="Production web addresses">
-<summary>[BOTH] <b>5.10</b> Production web addresses (Vercel makes them) <small>· Since 27 Nov done inside 5.12 steps 7 and 9, with Cloudflare's addresses</small></summary>
+<summary>[CARD] <b>5.10</b> Production web addresses (Vercel makes them) <small>· Since 27 Nov done inside 5.12 steps 7 and 9, with Cloudflare's addresses</small></summary>
 
 **What this is (changed 5 November):** `taskdrop.in` stays with **staging**. Production runs on the addresses Vercel makes for its two projects. There is no DNS record to add and nothing to wait for. A real name can be attached to production later (option B below).
 
@@ -6482,6 +6629,39 @@ These are recorded so nothing is lost. **None of them is needed to launch, and n
 **Done when:** a post is written by the AI on staging, the admin switch turns it off and the app falls back to its own rules, and the limits are tested.
 
 To start building say "approve AI helper".
+</details>
+
+<details id="tF-19" data-short="Chat payment check (built)">
+<summary>[CLAUDE] <b>F.19</b> Payment-dodge and scam check in chat: code rules first, AI second opinion <small>· live on staging and phones · Done 3 Dec 2026 · free (cost zero) · checked live 3 Dec · waiting for your look in a chat and in admin Reports</small></summary>
+
+**Built on 3 Dec 2026** (you picked it from the AI ideas and said "handle it in code first, then add AI detection as an extra layer"). Migration 314.
+
+- **Layer 1, rules in code (always on, free, instant).** One list of phrases (English, Hindi and Telugu in English letters) catches "pay me directly", "cash only", "send to my GPay", UPI ids such as `name@okaxis`, "cancel on the app and I'll come", "save the commission", "app ke bahar", "seedha paisa bhej do", "direct ga pay cheyandi", even spaced out ("c a s h"). The same rules run in the app and on the server (`supabase/functions/_shared/offPlatform.ts`, app copy `apps/mobile/src/lib/offPlatform.ts`, a test keeps them equal).
+- **Nothing is blocked.** The sender sees a warning first ("Paying outside TaskDrop isn't protected…") with Edit or Send anyway. The other person sees a small note under that message: "Pay only through TaskDrop…".
+- **Staff see it.** The server files the message in admin **Reports** as "Flagged by TaskDrop's chat check" (no person is the reporter). At most one report per sender per task a day.
+- **Layer 2, AI (extra protection, staff only).** In the background, after the message is saved, the AI is asked (a) about every message the rules caught: it writes "AI agrees" or "AI doubts" on the report, and (b) about messages the rules missed that talk about money: it files a report only when it is fairly sure. People never see the AI's verdict. Phone numbers, emails and links are hidden before the text goes out, and no name or id is sent.
+- **Cost zero.** Same free key and day total as F.18. Its own caps: 200 AI chat checks a day for the app, 20 per person; the posting helper keeps its share. Admin → Settings → App switches has "Check chats for payments outside TaskDrop (AI second opinion)" and the daily number. The rules keep working when the AI is off.
+
+**Merged and live 3 Dec:** user PR 796 (merge 0a6c226b), admin PR 113, migration 314 applied on staging, api and Inngest deployed. **Checked live on staging:** a test person sent "Pay me directly on GPay, we can save the commission" on a fake task: the report was filed within a second with "AI agrees (high): User explicitly asks for GPay payment to avoid app commission". A money message the rules missed reached the AI; no second report (one a day per person and task).
+
+**Decided by Claude (you said "take your own decision", 3 Dec):**
+1. **Phones: sent.** Android update (OTA) on the staging channel for the TaskDrop Staging app, update group f25b09be, from 0a6c226b, runtime 0ef216b2 (the 3dec-decisions APK); the update server hands it to that build; Sentry map uploaded. Open the app, close it, open it again. Not checked on the phone.
+2. **Privacy: stays as it is on staging** (fake data, contacts and UPI names hidden). **Production has no AI key**, so no chat text leaves there today. Before an AI key is ever added to production, the chat check moves to Groq (free, does not train on text) and the AI privacy line goes into the lawyer brief (S.3) with the F.18 one. Until then production runs the rules only.
+3. **Chat clean-up pause: accepted.** While a chat-check report is open, that task's chat is kept until staff close the report, the same as a person's report.
+
+**Left, waiting on you:** try it on taskdrop.in (type "pay me directly on GPay" in a chat), then open admin → Reports: two test reports from 3 Dec are there to look at.
+</details>
+
+<details id="tF-20" data-short="Morning brief (built)">
+<summary>[CLAUDE] <b>F.20</b> Morning brief in admin: numbers and "needs a look" by rules, a short AI note on top <small>· live on staging · Done 3 Dec 2026 · free (cost zero) · waiting for your look tomorrow at 9:00</small></summary>
+
+**Built on 3 Dec 2026** (you picked it from the AI ideas). Migration 314 and the Inngest job `morning-brief-note`.
+
+- **Layer 1, rules (09:00 India time, every day).** The old daily digest is now the **Morning brief**: yesterday's numbers, plus a "Needs a look" list made by rules: paid tasks not started after 2 days, tasks past their due time, open disputes, chat messages flagged by F.19, 5 or more reports waiting, failed background jobs, and a signup jump (3 times the usual, 10 or more). When nothing needs a look it says so.
+- **Layer 2, AI note (09:10, again at 10:10 if the brief was late).** The AI reads only the counts and the flagged lines and writes up to 3 plain sentences: what stands out and the one thing to look at first. A note that mentions any number the brief does not hold is thrown away, so every figure you see comes from the app. At most 3 AI calls a day; switch "AI note on the morning brief" in App switches.
+- **Where:** admin → Alerts (the "Morning brief" card), with the AI note under its own label.
+
+**Left, waiting on you:** look at the brief in admin tomorrow morning and say what to add or drop.
 </details>
 
 ---
@@ -7325,8 +7505,23 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 
 ## Changelog
 
-- **2026-12-03 (Reusable playbook for future apps · Done 3 Dec):** [x] you asked to store every practice used to build TaskDrop so you can use the same process for other apps. Written as `docs/REUSABLE_PLAYBOOK.md`: ten core ideas, the one-plan method (sections, task tags, rules, gates, decisions, changelog), working with Claude (eight habits, memory, reusable prompts), the model split and parallel sessions, design sign-off, building and architecture habits, testing and the real-phone ladder, the debug loop, security and secrets, staging and production, releases and the urgent-fix lane, store, web, email and legal, money and launch, a day-1 checklist and the starter files to copy. Linked from the last row of "The playbook".
-- **2026-12-03 (Bug hunt across every flow · Done 3 Dec, PRs 770-778, admin PRs 110-111, migrations 304, 306, 307):** [x] you asked to check every flow and every path like a human tester, and fix what is logically or technically wrong. Eight agents traced money, posting, helper, chat and notifications, sign-in and profile, support and admin, database rules and background jobs, then a second pass on what was left. **Fixed:** top-ups refused under Plan B (they were collected and never credited); the app no longer says "paid" or "invites sent" when the money did not go through (773); Emergency double post, the post form losing its deadline, Boost opening the wrong page, a stale AI-post date, Compare stuck on "chosen", Regulars and Notify showing empty on a failed load (774); the job screen picking the side from the Hire/Earn switch, a changed proof never sent, "Start earning" wiping the profile, Saved showing taken tasks, the map missing nearby jobs past 200 and keeping taken ones, a paid promotion cancellable as unpaid (775, migration 304); web sign-out error, a failed chat load staying empty, a realtime channel leak (772), a blocked send offering "tap to retry" (776); the username page jumping Home mid-action, the Hire/Earn side carrying over to the next account on the phone (770); proof, chat, support and hunt photos deletable or swappable after sending (771, migration 306, debug-loop S2-4), account deletion leaving crew chat and private earning goals (771, migration 307); Complaints and the admin ticket page showing empty on a failed load (777, admin 110); Contact, Promote, Big Day and Crew double taps, Find work refresh and Analytics window races, search count and list using different centres, push alerts reaching a phone after an early sign-out, two admin totals counting test data (778, admin 111). All merged after the four required checks; staging deployed. **Waiting for your** call on what the hunt found but did not change: the under-18 date can be retyped before an account exists (needs a device or number lock); "Mark done" after "changes asked" accepts the old proof when called directly (needs a revision column); promotions on a post that is no longer open, and a promotion payment after cancel, are not refunded (money flow); a crew post shows as one card per helper in My tasks; a deleted City Hunt finder's find row stays; direct database reads can still see every column of visible rows (known, task 3.9); Razorpay payee re-setup may reuse its first idempotency key (S.4 test run).
+- **2026-12-05 (1 Dec video rows L and M · Done 5 Dec):** [x] busy walkthrough maps retaken with today's words; Profile reviews per role (PR 722) recorded under task 1.23.
+- **2026-12-05 (Find work map on a short screen, fix drawn · design only):** two options in `docs/design/short-screen-map/index.html`; waiting for your pick. Nothing in the app changed.
+- **2026-12-04 (Browser tests green again · Done 4 Dec, PR 845):** [x] the three red tests are fixed and the full run on `6ee4d043` passed. Found while checking: on a short screen the Find work map is hidden behind the bottom sheet (noted in R.2).
+- **2026-12-04 (Plan tidy-up: out-of-date lines · Done 4 Dec):** [x] closed lines that events had overtaken (SMS safety 2.8, keyboard 1.8 you had accepted, branches already deleted, picomatch, old app update, D32 Home look, Vercel and custom-domain follow-ups). 2.16, 3.3c, 5.8, 5.8b and 5.10 are now reference cards, not open tasks. The "Do these now" table is current. Found while checking: the browser tests are red.
+- **2026-12-04 (Full app review, redesigned screens built · Done 4 Dec, PRs 826-836, admin PR 115):** [x] the redesigned screens from the 3 Dec canvas are built and merged into redesigned-2.0. **PR 826 + 834**: the "Only on TaskDrop" badge on tasks (migration 321). **PR 827**: B6, B7 and B18 (offer sent, Find work badge, failed-load state). **PR 828**: I16, A11, I7 and B21 (hire-and-pay sheet, review, Profile, Help). **PR 829**: D15, the web app can be installed and shows an offline page. **PR 830**: Home, I18/A17, I12, J3-B, J7 and D18 (ask box first, New here card, Just posted, + Post pill, streak, desktop first paint, landscape). **PR 831**: A12 and the I11 fee words on Place and Budget. **PR 832 + admin PR 115**: B12 notifications and I13 task alerts, with the settings in admin (migration 322). **PR 833**: I15/A3 setup in 2 steps, and A4. **PR 835 + 836**: A2 guest sign-in sheet, I2 live strip on sign-in, A5 (migration 323). Migrations 321, 322 and 323 are applied on staging only; production waits for the release. Check of the whole thing: migrations 321, 322 and 323 are recorded on staging; checked 4 Dec after the staging database was restarted (~02:30 UTC, about 6 hours of slowdown): the public liveCounts call answers 200 with openTasks and topPayTodayMinor; the browser specs accounts, walkthrough, planB, notifications, sizes, pwa and ui ran against staging: 127 passed, 0 failed (18 min); the screens (sign-in live strip, 2-step setup, Hire and Earn Home, Budget fee breakdown, Review sent, notification settings, Help, offline page) are covered by those specs, a hand look in the browser was not done; no fixes were needed
+  - Decided 4 Dec (owner said Claude decides): (a) task-alert starting settings kept as they are (ON for workers with 1+ finished job, OFF for others; 3 a day; quiet 10 pm-8 am; no budget in the alert; 10% held back; Tips push OFF). (b) Location stays out of setup; the app asks for it where it is needed (Explore location sheet, nearby); photo, bio and languages stay in Profile. (c) Legal texts (documents.ts Terms, disputePolicy.ts) now use the app's fee words: Service fee (added when you hire) and TaskDrop fee (taken from the worker's price); still on the lawyer list. (d) Deviations accepted: no Pending tab (Offer sent opens Offers, one place for offers); review Not now reminder stays phone-only (a server job would spend Inngest runs); Earn streak = on-time streak; Unique badge blue in Earn (Earn is always royal blue); Your regulars without a rated-well filter (short list; future idea).
+- **2026-12-03 (Full app review, redesigned screens drawn · Done 3 Dec, design only):** [x] you asked to see the full screens after the review fixes, matching today's app and changing only what each fix needs. A design canvas "TaskDrop redesigned screens after review fixes" (https://claude.ai/artifact/41geYyUTk5EFA1jhH7pkVb) shows 22 screens in 6 rows, each row starting with today's staging screenshots: sign-in (I2, A5), guest sign-in sheet (A2), 2-step setup (I15/A3), Hire Home and scrolled Home (I18/A17, A4, I12, J3-B), Earn Home (I12 streak, J3-B), Profile (I7), post steps Place and Budget (A12, I11), hire-and-pay sheet (I16), review and after-review (A11, I7, I12), Find work For you with the Only on TaskDrop badge (B7, Unique option 2), Offer sent (B6), Notifications and settings with task alerts (B12, I13), Help (B21, I16), failed-load state (B18), desktop Home first paint (J7), landscape (D18), web offline + install (D15). Coral dashes mark the only parts that change. Built 4 Dec (PRs 826-836, admin PR 115; see the 4 Dec entry above). Admin E8, E15, E19 stay as on the Review fix designs page.
+- **2026-12-03 (Open work across your sessions · Done 3 Dec):** [x] you asked to log what the current sessions have not finished. Added task R.2 (production release, WhatsApp and Google sign-in, design picks A2 / I18 / J3-B, admin lists, phone checks, H11, G10, H17, your try-outs) and brought R.1 up to date (Lighthouse done, J3-B picked).
+- **2026-12-03 (F.19 and F.20 merged and live · Done 3 Dec, PRs 796, admin 113, migration 314, OTA f25b09be):** [x] you said "take your own decision and merge them". Both PRs merged after green checks; migration 314 is on staging; a live test on staging filed a chat report with the AI agreeing. Decided: phones get the update now (sent, staging channel); production stays rules-only until the chat check moves to Groq and the privacy line goes through the lawyer brief; the chat clean-up pause while a report is open is accepted.
+- **2026-12-03 (WhatsApp production prep · S.6):** [x] production webhook token stored and Meta app "TaskDrop" created. You are getting a new SIM. The release waits for green browser tests.
+- **2026-12-03 (AI ideas: chat payment check F.19 and morning brief F.20 · Done 3 Dec, migration 314):** [x] you asked for AI ideas, picked the payment-dodge check in chat and the morning brief, and said "handle it in code first, then add AI as an extra layer". **Built:** F.19: rules in the app and the server warn the sender, put a note under the message for the other person and file it in admin Reports; the AI then agrees or doubts on each one and catches money messages the rules missed (staff only, 200 a day, 20 per person). F.20: the 09:00 digest is now the Morning brief with a "Needs a look" list by rules, and an AI note (3 sentences, numbers checked) at 09:10. Free key, cost zero, admin switches for both. Waiting for your look, the privacy choice before production, and "send to phones".
+- **2026-12-03 (WhatsApp number · S.6):** you picked your personal number; keeping WhatsApp on it needs Tech Provider approval from Meta. Waiting for your final pick.
+- **2026-12-03 (WhatsApp only, no SMS · S.6):** [x] you chose WhatsApp sign-in with no SMS. The sign-in screen hides the number box when phone sign-in is switched off. Production setup is waiting for your WhatsApp number and your yes to a release.
+- **2026-12-03 (Next pending items, wave 3 · Done 3 Dec, PRs 806-815, 820 + 822, admin PR 114, migrations 315-320):** [x] review-fix wave (PR 822 added: My Tasks, My Work and Saved virtualised and paged, C9; C11 and C16 only partly done, Android phone check open), merged to `redesigned-2.0`. Migrations 315 (api speed), 316 (money) and 318-320 (database jobs) are applied on staging only, not production. **PR 806:** CI browser smoke on PRs, e2e caches, weekly restore test, uptime check, usage limits (H5, H6, H9, H15, H18); the live Razorpay webhook was only tested in SQL (staging uses the simulated provider), H11 stays partly done. **PR 807:** search indexes used, timed jobs spread out, fewer Inngest runs (G6, G8, G9, E11, H10; G10 only partly: the rest needs a bigger database, G11, owner). **PR 808:** one wording and colour pass (A13, A14, A18, A19, B14, B15, B16, B22). **PR 809:** money speed and safety (F3, F11, F12, F13, F15; migration 316). **PR 810:** faster server reads and cheaper limiter (F7-F10, F16, F18, F19, G3; migration 315). **PR 811:** real links on web and spoken names on every tappable element (D7, D10). **PR 812:** one word per thing: task, offer, worker, customer (I17). **PR 813:** My lists and Saved load a page at a time (F17, C15). **PR 814:** nightly backup clean-up would have deleted every copy from 15 Dec; fixed. **PR 815:** one TypeScript version, audit renewals, first load test, Lighthouse results (H13, H14, H17, H19). **PR 820:** lighter animations, live inbox, virtualised Messages and Notifications, web preload (C9 part, C11, C12, C14, C16, C17, C18, B13, D16). **Admin PR 114:** browser smoke and audit exception list (H6, H20). Findings the second app-performance PR will close stay unticked (C9 rest, B17). Details: `docs/audit/FULL_APP_REVIEW_STATUS_2026-12-03.md`. Waiting on you: the 30-card design board waits for "build <id>" picks (https://claude.ai/artifact/BHgLF5DWdFiAifSCRDQ1WY); production release of migrations 313-320 waits for your OK.
+- **2026-12-03 (Next pending items, wave 2 · Done 3 Dec, PRs 787-795, admin PR 112, migration 313):** [x] you said "continue with the next pending items". **Vercel:** the daily limit of 100 builds ran out again, because every push to every PR branch was built on two projects. Now only `redesigned-2.0` and `main` build (PR 789, admin PR 112); taskdrop.in catches up once the limit resets. **CI:** the database start retries once when the machine still holds its port (PR 787). **F5, faster send-code:** one indexed lookup replaces the slow admin user search, and the checks read in parallel (PR 793, migration 313, live on staging: wrong door answered in 0.8 s, 60-second wait in 0.5 s). **B5 and the Sentry late-load:** notifications open with parallel calls, and the website's first script is 1.6 MB smaller (PR 795). **I5:** the Play screenshot shot list, 8 shots with captions, is in `docs/PLAY_STORE.md` (PR 792); waiting for your phone captures. **Small follow-ups** (PR 788): Add to my skills, My tasks counters, skip link.
+- **2026-12-03 (Your seven bug-hunt decisions · Done 3 Dec, PRs 780-784, migrations 308-312b):** all built, merged into `redesigned-2.0` and live on staging. (1) **Under-18, the Instagram / Facebook way:** once a date under 18 is typed, that phone remembers it and the date field is replaced by "You need to be 18 or older" with a Contact support link; the server keeps a scrambled code of the number / sign-in (never the number or the date), so another phone or a new account for the same number is refused too, even with an older date; only staff can clear it (`admin_clear_age_refusal`) (PR 781, migration 308; privacy policy updated to say so). (2) **"Mark done" after "Ask for changes" needs new proof:** the server refuses the old proof (`NEW_PROOF_NEEDED`), the button stays grey until a new photo or note is added, and the old proof shows as "Earlier proof" (PR 784, migration 310). (3) **Promotion money never comes back:** a paid promotion cannot be cancelled; closing or deleting the post stops it with no refund, and the app says so before paying and in the close dialogs; a payment that lands after a cancel starts the promotion if the post is still open, otherwise it is kept; a staff Stop no longer refunds the unused part either (this reverses decision 6 of migration 257) (PR 782, migration 309). (4) **One card for the whole crew:** My tasks, Needs you now and Home show one card per crew post ("Crew · 3 of 4 hired", "2 need you"); each helper is inside the post (PR 784). (5) **Deleting an account removes the City Hunt finds** too, and the delete screen now says "Deleting your account removes everything: your profile, posts, chats, City Hunt finds, goals and saved items" (PR 780, migration 311). (6) **Direct database access closed on staging now** (H3, H52, H83 and H13 closed): the same lockdown production starts with, every request must come through the `api` front door, the old `payout_upi` column is hidden; checked after the deploy: all 172 direct requests refused (PR 783, migrations 312 and 312b). (7) **Razorpay payee key:** one key per person and exact details, so a retry never makes a second account and new bank / UPI details make a new one (PR 782). Phone: the 3 Dec bug-hunt APK installed on your phone by USB at 11:22 and opened without a crash; the APK with all seven decisions (`C:/complete taskdrop/apk/taskdrop-staging-3dec-decisions.apk`, commit 00650e3f, same native fingerprint) was installed by USB at 12:07, signed in, Home loads through the locked-down server. Release-gate tests: the browser tests were updated for PRs 724, 761 and 765 (the Wallet layout and the desktop Top up button), and the two-person test now retries sign-in after a staging database slowdown in the night of 2 to 3 Dec (PR 790). Waiting for your check: open the staging admin's Users page once, to confirm it still loads with the lockdown on.
+- **2026-12-03 (Bug hunt across every flow · Done 3 Dec, PRs 770-778, admin PRs 110-111, migrations 304, 306, 307):** [x] you asked to check every flow and every path like a human tester, and fix what is logically or technically wrong. Eight agents traced money, posting, helper, chat and notifications, sign-in and profile, support and admin, database rules and background jobs, then a second pass on what was left. **Fixed:** top-ups refused under Plan B (they were collected and never credited); the app no longer says "paid" or "invites sent" when the money did not go through (773); Emergency double post, the post form losing its deadline, Boost opening the wrong page, a stale AI-post date, Compare stuck on "chosen", Regulars and Notify showing empty on a failed load (774); the job screen picking the side from the Hire/Earn switch, a changed proof never sent, "Start earning" wiping the profile, Saved showing taken tasks, the map missing nearby jobs past 200 and keeping taken ones, a paid promotion cancellable as unpaid (775, migration 304); web sign-out error, a failed chat load staying empty, a realtime channel leak (772), a blocked send offering "tap to retry" (776); the username page jumping Home mid-action, the Hire/Earn side carrying over to the next account on the phone (770); proof, chat, support and hunt photos deletable or swappable after sending (771, migration 306, debug-loop S2-4), account deletion leaving crew chat and private earning goals (771, migration 307); Complaints and the admin ticket page showing empty on a failed load (777, admin 110); Contact, Promote, Big Day and Crew double taps, Find work refresh and Analytics window races, search count and list using different centres, push alerts reaching a phone after an early sign-out, two admin totals counting test data (778, admin 111). All merged after the four required checks; staging deployed. All seven items the hunt left for you were decided on 3 Dec and built the same day (see the next line up: PRs 780-784).
 - **2026-12-02 (Staging APK on your phone, kept current · Done 29 Nov, 1 Dec and 2 Dec):** [x] you asked for the latest code on your phone three times. Each time the native files were unchanged, so it was a quick JS-only local rebuild of TaskDrop Staging (`com.taskdrop.app.staging`), installed over USB with your data kept, and the app opened with no crash: `taskdrop-staging-r29b.apk` on 29 Nov (5.0c), `taskdrop-staging-r1dec.apk` on 1 Dec (it replaced the PR 688 speed-test build), `taskdrop-staging-2dec-latest.apk` on 2 Dec (from `redesigned-2.0` @ cfea1026). The production app (`com.taskdrop.app`) was not touched and nothing in the database or settings changed.
 - **2026-12-02 (Pay once, invite several, first to accept gets it · task 2.21 · Done 2 Dec, PR 757, migration 292):** [x] you asked that a poster can pay into the hold, invite several of the offers (say 4 of 10), and the first invited helper to accept gets the task while the rest are told someone else took it; and that the poster can cancel a helper who does not accept and get the money back. Built under Plan B with no new provider: the poster's payment is only **authorised** by Razorpay (blocked on their card or UPI, not in TaskDrop's account) until someone accepts; then it is collected and the winner's share goes into a held transfer, the same hold as today. The poster pays for the dearest invited offer and gets the difference back at once if a cheaper helper wins. Cancel one invite or all, a helper's "No thanks", 24 hours with no accept, or cancelling the task: nothing is collected and Razorpay gives the money back by itself. Only helpers with UPI or bank set up can accept. The single Hire button is unchanged. Merged 2 Dec after today's other merges (renumbered 284 to 292; the hourly expiry keeps 290's worker notice). Money check before merge: if Razorpay refuses to refund the difference to a poster after a cheaper helper wins, it is no longer written as refunded; the round keeps what is owed and staff are told to send it. And if Razorpay collects the payment but refuses the held transfer after the hire was dropped or the task cancelled, the whole payment is still refunded. Design: docs/design/plan-b-money/DESIGN.md section 2a. **Waiting for your** look at the new screens on staging (Manage task, "Invite several"; the helper's invite card), and Razorpay's answer to the new S.4 question 5 before real money.
 - **2026-12-02 (Hire before the worker adds UPI, task 2.21 · Done 2 Dec, migration 282):** [x] you asked that a worker can send an offer and be hired without first adding UPI or bank. Now the hire goes through and the worker gets "You're hired: add your UPI to start". The poster sees "Waiting for them to add their UPI" instead of Pay, and gets "Ready: pay to start" once they have. Razorpay holds money only for a worker's activated account, so the payment still waits for it and TaskDrop never holds money in between; an unpaid hire still ends after 24 h. Auto-hire still needs the worker's UPI first, so one worker without it cannot freeze a poster's task for a day. The S.4 email to Razorpay gained question 4: can money be held for a worker before their bank is added (a yes would let the poster pay at once). You then asked that the poster can drop such a waiting hire and pick another offer instead of waiting 24 h: "Pick someone else" on the Pay screen (plan_b_drop_unpaid_hire, same migration) reopens the task, the worker keeps their offer and is told; it works only while the worker still has no UPI, so no payment can be cut off. Plan B design, Razorpay brief and the explainer page updated. Sent to phones the same day: staging over-the-air update d916335c (PR 736, runtime 0ef216b2, the staging APK on your phone), button not yet seen on screen.
@@ -7356,6 +7551,8 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 
 - **2026-12-01 (Full app review, safety nets and website front door · Done 1 Dec, PRs 690, 692):** [x] 18 findings merged. **PR 690** (safety nets): the two-person test runs again, release to production stops while the browser tests or the two-person test are red, the browser tests were fixed, and crash reports carry the phone update id (H1, H3, H2, H7; H7 not yet seen in Sentry or on a phone). H11 needed no change, G10 has no fix in the repo (10 of 9,534 scheduled database job runs in 7 days failed with "job startup timeout", on 27 and 29 Nov), H19 is open. **PR 692** (website): share previews, sitemap and robots file, keyboard use, text contrast, private screens kept out of search, wording and phone layout (D2, D3, D4, D6, D8, D9, D11, D12, D14, D17, D20, I1, I3 in `docs/PLAY_STORE.md` only, J4); J3 waits for your design choice; D7, D10, D13, D16, D18, D19 not changed. You approved app merges publishing to beta testers; the beta update run started. **PR 688** (speed) is still open: no measurable cold start difference on your Android phone, no crash. Five app bugs the browser tests turned up are being fixed in their own session. What waits for you is in task **R.1** under Start here.
 - **2026-12-01 (Full app review, server fixes · Done 1 Dec, PRs 691, 694, 696):** [x] three server fixes merged. **PR 691** (migration 268): an account cannot be deleted while pay-per-task money for it is held or moving. **PR 694** (G2, migration 273): the admin money check reads the ledger once per call (the admin page still asking while its tab is hidden is not done). **PR 696** (part of F3 only): the pay path reads the admin switches once; the other F3 ideas are not done. The staging deploys succeeded and migrations 268 and 273 are on staging. **Built, pull request open, not merged:** PR 692 (website: D2, D3, D4, D6, D8, D9, D11, D12, D14, D17, D20, I1, I3 text only, J4; J3 waiting for your design choice); PR 693 (I8; waiting for your choice of what "Verified" means and your OK to send a beta update); PR 695 (G1; waiting for your OK, because it replaces read rules, against the "only add" rule, AGENTS.md rule 2); PR 688 (speed; phone test in progress). A merge that touches the app folder publishes to beta testers by itself, so such merges are waiting for your OK. **Open low risk** (reviewer note, older than PR 691): account deletion does not lock the person's unlocked bids, so a hire racing a delete can leave a hold on a deleted helper.
+- **2026-12-03 (Application analysis and improvement, status check · Done 3 Dec):** [x] you asked whether it is done, then to check and update. All 111 unticked findings of the 30 Nov review were compared with today's code: 2 fixed (B19, C19), 6 need no change, 32 partly done, 69 open, 2 cannot be told from code. With the 68 ticked before, that covers all 179. Progress file updated, G7 ticked as no change needed, proof per finding in `docs/audit/FULL_APP_REVIEW_STATUS_2026-12-03.md`. Nothing in the app changed.
+- **2026-12-03 (Shorter sign-up and posting, review A3, A15, part of A2 · Done 3 Dec):** [x] you said "start them". Setup is 4 steps (Welcome and Done pages gone, referral code moved to About you). A guest finishing from a post is asked only a username; a made-up name becomes "Neighbour <username part>". A "Review and post" link appears from the price step once price and place are set. The 18+ birth-date screen is unchanged. The guest username-only finish passed a new browser test. Not tried on a phone.
 - **2026-11-30 (Emergency button + "Enhance my post with AI" · Done 30 Nov, PR 678):** [x] you said three things after trying the new features. **1. The AI was dropping the answers from the quick questions.** Now the app's own rules write the post again, as before the AI, so every answer is in it. AI only runs when the person taps the new button **"Enhance my post with AI"** on the "Your post" step. It gets the written post, is told to keep every detail, and the app adds back any answer it still leaves out. "Back to my text" undoes it. The limits are the same (3 per post, the daily caps, cost zero). **2. The red button is named "Emergency"**, not "Now": the pill on Hire Home, the sheet ("What is the emergency?"), the badge on red cards and the "posted" message. **3. Only emergencies show as emergencies.** An emergency is now its own kind of task (migration 267). Only the Emergency sheet can post one, and only those are red and on top; an ordinary task marked "Right now" is no longer red. The sheet has eight emergency choices (Puncture, Locked out, Urgent medicine, Jump start, Vehicle breakdown, Water leak, Power or wiring fault, Other emergency); "Hold my place in a queue" was removed. Words typed under "Other emergency" that do not read like an emergency are not posted, and the sheet offers "Post it as a normal task". I also added one line: "In danger or badly hurt? Call 112 first." Checked in a browser on the staging data. **Waiting for your look**, and for your word to send it to phones (no phone update was sent; the installed apps keep the old wording until then).
 - **2026-11-30 (Full app review, helper pay clarity · Done 30 Nov, PR 686):** [x] 6 findings merged. A helper sees the take-home pay after the fee on the offer sheet and on job cards (I9, B10), is asked for payout details after sending an offer (B2), and is asked to confirm a one-tap offer (B3, now also on Find work cards); Earn Home has a "Your jobs" strip (B9) and Earn search uses the same filters as Find work (B8). It also fixed a wrong "You're hired" message on auto-hire tasks. **Signed-in flows and the phone are not checked; the Earn picture baselines of the browser tests (e2e) need re-recording.** Separately, the speed work (PR 688) is built and code-reviewed but **held until it is tested on a phone**; none of its boxes are ticked.
 - **2026-11-30 (Full app review, admin items · Done 30 Nov, admin PR 102 and PR 683):** [x] 6 findings merged. The dashboard no longer shows the same counts twice (E4); support has "Send and resolve" and "Next waiting request" (E5) and saved replies (E7); long tables keep their column names in view and more lists download as spreadsheets (E14); a person can be found by phone or email, **Admin and Support roles only** (E1); reports, answered help requests and alerts can be handled in bulk, with Undo (E6, **done except assigning requests to staff, which needs a new field and is open**). The staging deploy succeeded, so migrations 270-272 are on staging. **Not clicked through in a browser after the migrations, not released to the production admin.** Boxes ticked in `docs/APPLICATION_ANALYSIS_AND_IMPROVEMENT.md`.

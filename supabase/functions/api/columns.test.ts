@@ -24,9 +24,6 @@ const DIR = import.meta.dirname;
  */
 const ALLOWED: Record<string, { count: number; why: string }> = {
   "writes.ts:payout_destinations": { count: 2, why: "the destination the caller just added or removed (their own row)" },
-  "writes.ts:tasks": { count: 5, why: "the post the caller just made or changed (their own row)" },
-  "writes.ts:bids": { count: 2, why: "the offer the caller just sent or changed (their own row)" },
-  "writes.ts:task_proofs": { count: 1, why: "the proof the caller just handed in (their own row)" },
   "writes.ts:crew_messages": { count: 1, why: "the crew message the caller just sent (their own row)" },
 };
 
@@ -94,4 +91,15 @@ test("columns.ts and the SQL test name the same columns", () => {
   assert.deepEqual(list("v_profiles_private"), [...PROFILE_PRIVATE].sort());
   assert.deepEqual(list("v_tasks_public"), [...TASK_PUBLIC].sort());
   assert.deepEqual(list("v_tasks_parties"), [...TASK_PARTIES_ONLY].sort());
+});
+
+// F8 / F9: task_people (migration 315 on) hands out profile cards, so its list must be the api's public list.
+test("task_people returns exactly the public profile columns", () => {
+  const dir = join(DIR, "../../migrations");
+  const latest = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()
+    .filter((f) => readFileSync(join(dir, f), "utf8").includes("function public.task_people(")).at(-1);
+  assert.ok(latest, "no migration defines task_people");
+  const body = /function public\.task_people\([\s\S]*?\$\$([\s\S]*?)\$\$/.exec(readFileSync(join(dir, latest), "utf8"))![1];
+  const cols = [.../select\s+(p\.[\s\S]*?)\s+from public\.profiles p/.exec(body)![1].matchAll(/p\.([a-z0-9_]+)/g)].map((m) => m[1]);
+  assert.deepEqual(cols, [...PROFILE_PUBLIC]);
 });

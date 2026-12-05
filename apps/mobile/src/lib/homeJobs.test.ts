@@ -26,8 +26,8 @@ test('the four chips, in the drawn order', () => {
 });
 
 test('the live pill counts helpers first, then tasks done, and never shows a fake 0', () => {
-  assert.equal(livePillText({ activeNow: 12, doneToday: 34 }), '12 helpers active now');
-  assert.equal(livePillText({ activeNow: 1, doneToday: 0 }), '1 helper active now');
+  assert.equal(livePillText({ activeNow: 12, doneToday: 34 }), '12 workers active now');
+  assert.equal(livePillText({ activeNow: 1, doneToday: 0 }), '1 worker active now');
   assert.equal(livePillText({ activeNow: 0, doneToday: 5 }), '5 done near you today');
   assert.equal(livePillText({ activeNow: 0, doneToday: 0 }), 'Live near you');
   assert.equal(livePillText(null), 'Live near you');
@@ -35,7 +35,7 @@ test('the live pill counts helpers first, then tasks done, and never shows a fak
 
 test('Earn pill: a count, capped at the read limit', () => {
   assert.equal(openNearText(null, 30), null);
-  assert.equal(openNearText(0, 30), 'No jobs near you yet');
+  assert.equal(openNearText(0, 30), 'No tasks near you yet');
   assert.equal(openNearText(23, 30), '23 open near you');
   assert.equal(openNearText(30, 30), '30+ open near you');
 });

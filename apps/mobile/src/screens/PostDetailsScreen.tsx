@@ -37,7 +37,7 @@ import { KeyboardSafe } from '../components/KeyboardSafe';
  */
 const HINTS = {
   poster: [
-    { title: 'What needs doing?', details: 'What is the job, and anything a worker should know before making an offer.' },
+    { title: 'What needs doing?', details: 'What is the task, and anything a worker should know before making an offer.' },
     { title: 'What should they find or buy?', details: 'Make, size, condition, budget — whatever narrows it down.' },
     { title: 'What do you need checked?', details: 'Where, when, and what you want them to report back.' },
   ],
@@ -53,9 +53,11 @@ const PILLAR_LABELS = ['SERVICES', 'PRODUCTS', 'LOCAL HELP'];
 const PREVIEW_PILLARS = ['Services', 'Products', 'Local help'];
 // Chip order -> database enums.
 const PILLARS = ['services', 'procurement', 'local_intel'] as const;
-const FLAG_VALUES = ['none', 'urgent', 'unique'] as const;
+// Unique is no longer a flag the poster picks (owner, 3 Dec 2026, option 2): the server marks the Only on TaskDrop
+// kinds itself (migration 321), so the flag keeps None or Urgent.
+const FLAG_VALUES = ['none', 'urgent'] as const;
 // 'urgent' is an ordinary task wanted soon; only the red Emergency sheet posts an emergency.
-const FLAGS = ['None', 'Urgent', 'Unique'];
+const FLAGS = ['None', 'Urgent'];
 const DURATIONS = [
   { label: '1 day', days: 1 },
   { label: '3 days', days: 3 },
@@ -88,7 +90,7 @@ function LocationPreview({
       <Pressable
         onPress={onEdit}
         accessibilityRole="button"
-        accessibilityLabel="Set the location for this request"
+        accessibilityLabel="Set the location for this task"
         style={({ pressed }) => ({
           marginTop: 11,
           padding: 16,
@@ -191,7 +193,7 @@ export function PostDetailsScreen() {
     if (busy) return;
     const finalTitle = title.trim();
     if (!finalTitle) {
-      flash('Give your request a title');
+      flash('Give your task a title');
       return;
     }
     if (price === null || price <= 0) {
@@ -224,7 +226,7 @@ export function PostDetailsScreen() {
         // The date itself, so the task shows "Complete by" it and gets the date reminders (it was sent only as
         // a length of time, and the posted request read "Any time"). A worker's listing has no date.
         dueAt: !worker && deadline ? deadline.toISOString() : null,
-        // Urgent/Unique is a poster's signal about a job, so a worker's
+        // Urgent is a poster's signal about a job, so a worker's
         // listing never carries one. The picker is already hidden in worker
         // mode, but the state survives a mode switch made without leaving
         // this form, so pin it here rather than trusting the UI.
@@ -238,7 +240,7 @@ export function PostDetailsScreen() {
         locLng: coords.lng,
       });
       celebrate(
-        promoteOn ? 'Published · nudge your placement' : worker ? 'Service published' : 'Request posted',
+        promoteOn ? 'Published · nudge your placement' : worker ? 'Service published' : 'Task posted',
       );
       // "Will boost right after publishing" means this post: without its id the Promote page opened the
       // list of past promotions instead.
@@ -254,11 +256,11 @@ export function PostDetailsScreen() {
   publishRef.current = () => publish();
 
   // Desktop: the back link and a title go to the page header (BackButton is not drawn there); nothing on a phone.
-  const desktopHeader = useDesktopHeaderPortal({ title: worker ? 'Publish a service' : 'Post a request', onBack: back });
+  const desktopHeader = useDesktopHeaderPortal({ title: worker ? 'Publish a service' : 'Post a task', onBack: back });
   // The phone gaps above each block; on a desktop the FormSection titles space the blocks.
   const gap = (phone: number) => (desktop ? 0 : phone);
 
-  const publishLabel = promoteOn ? 'Publish & promote' : worker ? 'Publish service' : 'Post request';
+  const publishLabel = promoteOn ? 'Publish & promote' : worker ? 'Publish service' : 'Post task';
 
   // Desktop aside: the post as the other side will see it, filled in as the form is. It only echoes this screen's state.
   const area = coords.lat != null ? roughPlace(location) : null;
@@ -301,6 +303,7 @@ export function PostDetailsScreen() {
           ) : (
       <KeyboardSafe style={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 24 }}>
         <Pressable
+          accessibilityRole="button"
           onPress={publish}
           style={({ pressed }) => ({
             backgroundColor: t.colors.btn,
@@ -381,6 +384,8 @@ export function PostDetailsScreen() {
             {label(worker ? 'YOUR RATE' : 'BUDGET', {}, t.colors.muted)}
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Lower the amount by ₹100"
                 onPress={() => setPrice((p) => Math.max(100, (p ?? 100) - 100))}
                 style={{
                   width: 26,
@@ -405,6 +410,8 @@ export function PostDetailsScreen() {
                 style={tx('800', 18, t.colors.accentDeep, { flex: 1, minWidth: 0 })}
               />
               <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Raise the amount by ₹100"
                 onPress={() => setPrice((p) => (p ?? 0) + 100)}
                 style={{
                   width: 26,
@@ -433,7 +440,7 @@ export function PostDetailsScreen() {
               }}
             >
               {label('COMPLETE BY ·', {}, t.colors.accentDeep)}
-              <Pressable onPress={() => setShowDate(true)} hitSlop={6}>
+              <Pressable accessibilityRole="button" onPress={() => setShowDate(true)} hitSlop={6}>
                 <RNText
                   style={tx('700', 15, deadline ? t.colors.ink : t.colors.muted, { marginTop: 8 })}
                 >
@@ -464,7 +471,7 @@ export function PostDetailsScreen() {
           }}
         >
           {desktop ? null : label('LOCATION')}
-          <Pressable onPress={() => setShowLoc(true)} hitSlop={8}>
+          <Pressable accessibilityRole="button" onPress={() => setShowLoc(true)} hitSlop={8}>
             <RNText style={tx('600', 13, t.colors.accentDeep)}>
               {coords.lat != null ? 'Change' : 'Set location'}
             </RNText>
@@ -479,9 +486,10 @@ export function PostDetailsScreen() {
             <View style={{ flexDirection: 'row', gap: 9, marginTop: gap(11) }}>
               {FLAGS.map((f, i) => {
                 const on = flag === i;
-                const hue = i === 1 ? t.colors.signal : i === 2 ? t.colors.accentDeep : t.colors.line;
+                const hue = i === 1 ? t.colors.signal : t.colors.line;
                 return (
                   <Pressable
+                    accessibilityRole="button"
                     key={f}
                     onPress={() => setFlag(i)}
                     style={({ pressed }) => ({
@@ -530,6 +538,9 @@ export function PostDetailsScreen() {
             </RNText>
           </View>
           <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel="Promote this post"
+            aria-checked={promoteOn}
             onPress={() => setPromoteOn((v) => !v)}
             style={{
               width: 42,
@@ -569,6 +580,7 @@ export function PostDetailsScreen() {
                 const on = budgetIdx === i;
                 return (
                   <Pressable
+                    accessibilityRole="button"
                     key={b}
                     onPress={() => setBudgetIdx(i)}
                     style={({ pressed }) => ({

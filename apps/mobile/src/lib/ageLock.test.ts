@@ -66,10 +66,15 @@ test('the birth step: a locked device refuses any date, even an adult one', () =
 // Guard: every place that asks for a birth date checks the lock, and an under-age answer sets it.
 test('guard: the sign-in page and the age gate use the device lock', () => {
   const src = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
-  const access = src('../screens/AccessScreen.tsx');
-  assert.match(access, /birthStep\(/, 'AccessScreen must decide the birth step with birthStep()');
-  assert.match(access, /ageLock\.lock\(\)/, 'AccessScreen must lock the device on an under-age date');
-  assert.match(access, /<AgeLocked\b/, 'AccessScreen must show the lock screen, not the date field, when locked');
+  // The steps live in lib/useSignInFlow, shared by the sign-in page and the guest's post sheet (review A2).
+  const flow = src('./useSignInFlow.ts');
+  assert.match(flow, /birthStep\(/, 'the sign-in steps must decide the birth step with birthStep()');
+  assert.match(flow, /ageLock\.lock\(\)/, 'the sign-in steps must lock the device on an under-age date');
+  for (const page of ['../screens/AccessScreen.tsx', '../components/GuestPostSheet.tsx']) {
+    const access = src(page);
+    assert.match(access, /useSignInFlow\(/, `${page} must use the shared sign-in steps`);
+    assert.match(access, /<AgeLocked\b/, `${page} must show the lock screen, not the date field, when locked`);
+  }
   const gate = src('../components/AgeGate.tsx');
   assert.match(gate, /ageLock\.isLocked\(\)/, 'AgeGate must check the device lock before asking');
   assert.match(gate, /<AgeLocked\b/, 'AgeGate must show the lock screen when locked');

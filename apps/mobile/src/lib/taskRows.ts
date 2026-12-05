@@ -15,7 +15,8 @@ import type { TaskCtx } from '../providers/AppStateProvider';
 
 /** Tone keys shared with `useApp().myBids` so both sources render identically. */
 export type Tone = 'accent' | 'gold' | 'signal' | 'blue' | 'violet' | 'neutral';
-export type Act = 'compare' | 'quotes' | 'confirm' | 'review' | 'active' | 'start' | 'pay' | null;
+/** 'view': the task's public page (a worker not on the task). 'manage': the customer's own task page. */
+export type Act = 'compare' | 'quotes' | 'confirm' | 'review' | 'active' | 'start' | 'pay' | 'view' | 'manage' | null;
 
 export type ViewRow = {
   taskId?: string;
@@ -111,7 +112,7 @@ export function posterRow(task: Task, quoteCount = 0): ViewRow {
       // claim the data did not support: a locked task with funded_at null has
       // had nothing collected, and the worker cannot start until it does.
       return task.funded_at
-        ? { ...base, bucket: 0, state: 'PAID · WORKER STARTS NEXT', tone: 'accent', meta: 'Paid · worker starts next', act: null }
+        ? { ...base, bucket: 0, state: 'PAID · WORKER STARTS NEXT', tone: 'accent', meta: 'Paid · worker starts next', act: 'manage' }
         : { ...base, bucket: 0, state: 'WAITING FOR YOUR PAYMENT', tone: 'signal', meta: 'Pay so the worker can start', act: 'pay' };
     case 'TASK_STARTED':
       return { ...base, bucket: 1, state: 'ACTIVE · TIMER RUNNING', tone: 'gold', meta: 'Work is underway', act: 'active' };
@@ -126,7 +127,7 @@ export function posterRow(task: Task, quoteCount = 0): ViewRow {
       // What was paid (offer + service fee), the figure the card and the review screen both show.
       return { ...base, bucket: 2, state: 'DONE · PAID', tone: 'accent', meta: 'Tap to review the worker', act: 'review', escrowLabel: formatINR(task.funded_minor ?? posterEscrowCharge(priceMinor)) };
     default:
-      return { ...base, bucket: 2, state: String(task.status), tone: 'neutral', meta: '', act: null };
+      return { ...base, bucket: 2, state: String(task.status), tone: 'neutral', meta: '', act: 'manage' };
   }
 }
 
@@ -148,9 +149,9 @@ export function workerBidRow(bid: Bid & { tasks: Task | null }): ViewRow {
       meta: bid.is_locked
         ? 'The customer accepted this offer'
         : cancelled
-          ? 'The customer closed this request'
+          ? 'The customer closed this task'
           : 'The customer chose another worker',
-      act: null,
+      act: 'view',
     };
   }
   return {
@@ -162,7 +163,7 @@ export function workerBidRow(bid: Bid & { tasks: Task | null }): ViewRow {
     priceLabel: formatINR(bid.price_minor),
     priceMinor: bid.price_minor,
     meta: 'Offer sent · waiting for the customer',
-    act: null,
+    act: 'view',
   };
 }
 
@@ -172,14 +173,15 @@ export function workerBidRow(bid: Bid & { tasks: Task | null }): ViewRow {
  * the customer's fee, so a ₹100 offer read ₹103 (sweep 2 Dec).
  */
 export function workerRows(
-  assignments: (Assignment & { tasks: Task | null })[],
-  bids: (Bid & { tasks: Task | null })[],
+  assignments: (Assignment & { tasks: Task | null; bids?: { price_minor: number } | null })[],
+  bids: (Bid & { tasks: Task | null; hired?: boolean })[],
 ): ViewRow[] {
   const assigned = new Set(assignments.map((a) => a.task_id));
   const offered = new Map(bids.map((b) => [b.id, b.price_minor]));
   return [
-    ...assignments.map((a) => workerAssignmentRow(a, offered.get(a.bid_id))),
-    ...bids.filter((b) => !assigned.has(b.task_id)).map(workerBidRow),
+    // A paged hire brings its own offer price, and a paged offer says when a hire not yet loaded covers it.
+    ...assignments.map((a) => workerAssignmentRow(a, offered.get(a.bid_id) ?? a.bids?.price_minor)),
+    ...bids.filter((b) => !assigned.has(b.task_id) && !b.hired).map(workerBidRow),
   ];
 }
 
@@ -200,12 +202,12 @@ export function workerAssignmentRow(a: Assignment & { tasks: Task | null }, offe
   // A cancelled job sets the hire to 'refunded' too (cancel_task), so the task's own status is read first:
   // "Another worker started first" was shown for a job the customer cancelled (sweep 2 Dec).
   if (task?.status === 'CANCELLED')
-    return { ...base, bucket: 3, state: 'CANCELLED', tone: 'neutral', meta: 'This job was cancelled. Any pay for your time shows in Wallet.', act: null };
+    return { ...base, bucket: 3, state: 'CANCELLED', tone: 'neutral', meta: 'This task was cancelled. Any pay for your time shows in Wallet.', act: 'active' };
   if (a.status === 'refunded') {
     // Taken off a job that went back to offers (the worker stepped back, or the customer dropped an unpaid hire).
     if (task?.status === 'OPEN')
-      return { ...base, bucket: 3, state: 'NO LONGER HIRED', tone: 'neutral', meta: 'This job went back to offers', act: null };
-    return { ...base, bucket: 3, state: 'NOT SELECTED', tone: 'neutral', meta: 'Another worker started first', act: null };
+      return { ...base, bucket: 3, state: 'NO LONGER HIRED', tone: 'neutral', meta: 'This task went back to offers', act: 'view' };
+    return { ...base, bucket: 3, state: 'NOT SELECTED', tone: 'neutral', meta: 'Another worker started first', act: 'view' };
   }
   if (a.status === 'released' || task?.status === 'COMPLETED' || task?.status === 'AUTO_COMPLETED')
     return { ...base, bucket: 3, state: 'DONE · PAID', tone: 'accent', meta: 'Earnings on the way', act: 'active' };
@@ -221,8 +223,8 @@ export function workerAssignmentRow(a: Assignment & { tasks: Task | null }, offe
   // Sliding to start now fails server-side on an unfunded task, so say so here
   // rather than letting someone swipe into a refusal.
   if (!task?.funded_at)
-    return { ...base, bucket: 1, state: 'WAITING ON PAYMENT', tone: 'gold', meta: 'The customer has not paid yet', act: null };
-  return { ...base, bucket: 1, state: 'ACCEPTED · SWIPE TO START', tone: 'accent', meta: 'Paid · first to start gets the job', act: 'start' };
+    return { ...base, bucket: 1, state: 'WAITING ON PAYMENT', tone: 'gold', meta: 'The customer has not paid yet', act: 'active' };
+  return { ...base, bucket: 1, state: 'ACCEPTED · SWIPE TO START', tone: 'accent', meta: 'Paid · first to start gets the task', act: 'start' };
 }
 
 /** Statuses where the live tracker, not the overview, is what the poster needs. */
@@ -278,6 +280,10 @@ export function openRow(
       return go('review', { ...p, price: row.escrowLabel ?? row.priceLabel });
     case 'active':
       return go('active', p);
+    case 'view':
+      return go('taskDetail', { taskId: row.taskId });
+    case 'manage':
+      return go('taskManage', { taskId: row.taskId });
     case 'start':
       return startedOf(row.title) ? go('active', p) : go('swipe', p);
     default:

@@ -13,6 +13,7 @@ import { chatStateFrom, readChatStates } from "./chat.ts";
 import { type Understanding, fitOf, nearConcepts, nearLine, rankedSearch, refreshCatalogSynonyms, relevantOnly, suggestConcepts, understand, whyLine } from "./search.ts";
 import { findContactIssue } from "../_shared/contacts.ts";
 import { embedText, toVectorLiteral } from "../_shared/meaning.ts";
+import { LIST_CAP, LIVE_HIRE, PAST_HIRE, PAST_TASK, myPastCounts, pageRange, partOf, wholeCrews } from "./lists.ts";
 import { posterNeedCount, workerNeedCount, type NeedBid, type NeedJob, type NeedTask } from "./needs.ts";
 import {
   ASSIGNMENT_SELECT, BID_SELECT, CREW_MESSAGE_SELECT, MESSAGE_SELECT, PROFILE_OWNER_SELECT, PROFILE_PUBLIC_SELECT, PROOF_SELECT,
@@ -55,6 +56,29 @@ async function profilesById(ctx: Ctx, ids: (string | null | undefined)[]): Promi
   if (want.length === 0) return new Map();
   const people = rows<Row & { id: string }>(await ctx.db.from("profiles").select(PROFILE_PUBLIC_SELECT).in("id", want));
   return new Map(people.map((p) => [p.id, p]));
+}
+
+/**
+ * The public cards of the people on these tasks (posters, and with `workers` the hired workers too), keyed by id
+ * (task_people, migration 315). Asked beside the task read, so a screen waits one round trip less (F8, F9). The
+ * database decides as for the two reads it replaces: the caller's own row rules. Never throws: a failed or empty
+ * answer only means the caller reads the missing profiles the old way.
+ */
+async function peopleOfTasks(ctx: Ctx, taskIds: string[], workers = false): Promise<Map<string, Row>> {
+  try {
+    const res = await ctx.db.rpc("task_people", { p_task_ids: taskIds, p_workers: workers });
+    const list = !res.error && Array.isArray(res.data) ? (res.data as Row[]) : [];
+    return new Map(list.filter((x) => typeof x?.display_name !== "undefined").map((x) => [String(x.id), x]));
+  } catch {
+    return new Map();
+  }
+}
+
+/** `known` plus a profiles read for any of `ids` it does not have. */
+async function withProfiles(ctx: Ctx, known: Map<string, Row>, ids: (string | null | undefined)[]): Promise<Map<string, Row>> {
+  const missing = ids.filter((id) => id && !known.has(id));
+  if (missing.length === 0) return known;
+  return new Map([...known, ...(await profilesById(ctx, missing))]);
 }
 
 /**
@@ -352,34 +376,113 @@ export function searchHintOps(rowsFor: RowsFor, viewer: (ctx: Ctx) => string | n
   };
 }
 
+/**
+ * searchTasks' rows. `onRanked` hears the ranked ids before the rows are read, so a caller can ask for something
+ * else about them in the same round trip.
+ */
+async function searchRows(ctx: Ctx, a: Args, onRanked?: (ids: string[]) => void): Promise<Task[]> {
+  // Checked before anything is asked of the database.
+  const near = nearArgOf(a);
+  const text = typeof a.q === "string" ? a.q.trim().slice(0, 200) : "";
+  const n = limit(a);
+  const pillar = a.pillar != null ? str(a, "pillar", 40) : null;
+  const minMinor = typeof a.minMinor === "number" ? int(a, "minMinor", 0, MONEY_MAX) : null;
+  const maxMinor = typeof a.maxMinor === "number" ? int(a, "maxMinor", 0, MONEY_MAX) : null;
+
+  if (text) {
+    const ranked = await rankedSearch(ctx.db as never, {
+      kind: kindArg(a), text, drop: dropArg(a), exact: a.exact === true, viewer: ctx.userId, pillar, minMinor, maxMinor,
+      box: near ? nearBox(near, near.radius) : null, limit: near ? nearFetch(n) : Math.max(n, 60),
+    });
+    if (ranked) {
+      ctx.searchFill?.();
+      if (ranked.ids.length === 0) return [];
+      onRanked?.(ranked.ids.map((r) => r.id));
+      // Read through row level security, so hidden and blocked posts stay out exactly as before.
+      const found = rows<Task>(await openTasksQuery(ctx, kindArg(a)).in("id", ranked.ids.map((r) => r.id)));
+      return orderRanked(found, ranked, near).slice(0, n);
+    }
+    // search_posts is not in the database yet: the old word match below.
+  }
+
+  let q = openTasksQuery(ctx, kindArg(a));
+  if (text) {
+    // Commas and parens would break out of PostgREST's or() filter grammar.
+    const safe = text.replace(/[,()*%\\]/g, " ").trim();
+    if (safe) q = q.or(`title.ilike.%${safe}%,description.ilike.%${safe}%`);
+  }
+  if (pillar != null) q = q.eq("pillar", pillar);
+  if (minMinor != null) q = q.gte("benchmark_minor", minMinor);
+  if (maxMinor != null) q = q.lte("benchmark_minor", maxMinor);
+  if (!near) return rows<Task>(await q.order("created_at", { ascending: false }).limit(n));
+
+  // With a point, SQL first narrows to a box around it and reads more than a page (B34: capping first and
+  // filtering after dropped nearby tasks behind newer far-away ones). The exact distance is then checked here,
+  // newest first as before, and only then is the page cut. A task with no pin cannot be shown to be within any
+  // radius, so it is not.
+  const found = rows<Task>(await inBox(q, nearBox(near, near.radius)).order("created_at", { ascending: false }).limit(nearFetch(n)));
+  return found.filter((t) => {
+    const km = distanceKm(near, { lat: t.loc_lat, lng: t.loc_lng });
+    return km !== null && km <= near.radius;
+  }).slice(0, n);
+}
+
 export const READ_OPS: Record<string, Op> = {
   // ------------------------------------------------------------- tasks ----
   listOpenTasks: async (ctx, a) =>
     rows(await openTasksQuery(ctx, kindArg(a)).order("created_at", { ascending: false }).limit(limit(a))),
 
-  listMyTasks: async (ctx, a) =>
-    rows(
-      await ctx.db.from("tasks").select(TASK_PARTY_SELECT).eq("poster_id", ctx.userId).eq("kind", kindArg(a))
-        .order("created_at", { ascending: false }).limit(MY_LIST_MAX),
-    ),
+  // The three "My" lists take an optional `part` ("active", or "past" a page at a time): see lists.ts (F17).
+  listMyTasks: async (ctx, a) => {
+    const kind = kindArg(a);
+    const part = partOf(a);
+    const mine = () => ctx.db.from("tasks").select(TASK_PARTY_SELECT).eq("poster_id", ctx.userId).eq("kind", kind);
+    if (part === "all") return rows(await mine().order("created_at", { ascending: false }).limit(MY_LIST_MAX));
+    const list = part === "active"
+      ? mine().not("status", "in", `(${PAST_TASK.join(",")})`).order("created_at", { ascending: false }).limit(LIST_CAP)
+      : mine().in("status", [...PAST_TASK]).order("created_at", { ascending: false }).order("id", { ascending: false })
+        .range(...pageRange(a));
+    return wholeCrews(rows<Task>(await list), (ids) => mine().in("crew_id", ids));
+  },
 
-  listMyBids: async (ctx) => {
-    const list = rows<Row & { id: string; tasks: Task | null }>(
-      await ctx.db.from("bids").select(`${BID_SELECT}, ${TASKS_PARTY_EMBED}`).eq("worker_id", ctx.userId)
-        .order("created_at", { ascending: false }).limit(MY_LIST_MAX),
+  listMyBids: async (ctx, a) => {
+    const part = partOf(a);
+    // With a part the embed is an inner join, so the rows can be filtered by the task's state.
+    const embed = part === "all" ? TASKS_PARTY_EMBED : `tasks!inner(${TASK_PARTY_SELECT})`;
+    let query = ctx.db.from("bids").select(`${BID_SELECT}, ${embed}`).eq("worker_id", ctx.userId);
+    // Active: offers still waiting. Past: offers on tasks that stopped taking them and that no accept came of.
+    if (part === "active") query = query.eq("tasks.status", "OPEN");
+    if (part === "past") query = query.neq("tasks.status", "OPEN").eq("is_locked", false);
+    const ordered = query.order("created_at", { ascending: false });
+    const list = rows<Row & { id: string; task_id: string; tasks: Task | null }>(
+      await (part === "past" ? ordered.order("id", { ascending: false }).range(...pageRange(a)) : ordered.limit(MY_LIST_MAX)),
     );
+    // A past offer whose task I was hired on is shown by the hire, which may be on a page not loaded yet: say so.
+    const hired = part === "past" && list.length
+      ? new Set(rows<{ task_id: string }>(
+        await ctx.db.from("assignments").select("task_id").eq("worker_id", ctx.userId).in("task_id", list.map((b) => b.task_id)),
+      ).map((r) => r.task_id))
+      : null;
     // Only an accepted offer makes the bidder a party to the task; for the rest the money fields are dropped.
     return list.map((b) => ({
       ...b,
+      ...(hired ? { hired: hired.has(b.task_id) } : {}),
       tasks: b.tasks && b.tasks.poster_id !== ctx.userId && b.tasks.locked_bid_id !== b.id ? redactTask(b.tasks) : b.tasks,
     }));
   },
 
-  listMyAssignments: async (ctx) =>
-    rows(
-      await ctx.db.from("assignments").select(`${ASSIGNMENT_SELECT}, ${TASKS_PARTY_EMBED}`).eq("worker_id", ctx.userId)
-        .order("created_at", { ascending: false }).limit(MY_LIST_MAX),
-    ),
+  listMyAssignments: async (ctx, a) => {
+    const part = partOf(a);
+    // With a part, the worker's own offer price comes along: its offer row may not be on a loaded page.
+    const select = `${ASSIGNMENT_SELECT}, ${TASKS_PARTY_EMBED}${part === "all" ? "" : ", bids(price_minor)"}`;
+    let query = ctx.db.from("assignments").select(select).eq("worker_id", ctx.userId);
+    if (part === "active") query = query.in("status", [...LIVE_HIRE]);
+    if (part === "past") query = query.in("status", [...PAST_HIRE]);
+    const ordered = query.order("created_at", { ascending: false });
+    return rows(await (part === "past" ? ordered.order("id", { ascending: false }).range(...pageRange(a)) : ordered.limit(MY_LIST_MAX)));
+  },
+
+  myPastCounts,
 
   /** Incoming quotes on a task, cheapest first, each with the worker's profile. */
   listBidsForTask: async (ctx, a) => {
@@ -389,6 +492,13 @@ export const READ_OPS: Record<string, Op> = {
     const people = await profilesById(ctx, bids.map((b) => b.worker_id));
     return bids.map((b) => ({ ...b, profiles: people.get(b.worker_id) ?? null }));
   },
+
+  /**
+   * The offers on an open task as any signed-in worker may see them (migration 324, V08b): { total, offers }, each
+   * offer only its price, when it was sent, the time it needs, the worker's name and rating, and `mine`. Never the
+   * message, ids, contacts or place; the SQL function decides who may see what (blocks, hidden, head start, Hunt).
+   */
+  listTaskOffers: rpcOp("task_offer_board", (a) => ({ p_task: uuid(a, "taskId") })),
 
   /** How many quotes each of these tasks has: { [taskId]: count }. */
   countBidsByTask: async (ctx, a) => {
@@ -411,51 +521,7 @@ export const READ_OPS: Record<string, Op> = {
    * ones that match what was meant, best first (smart search, migration 223, ./search.ts); each carries `match_why`,
    * the short line saying why it came up. `drop` takes chips off, `exact: true` keeps the spelling as typed.
    */
-  searchTasks: async (ctx, a) => {
-    // Checked before anything is asked of the database.
-    const near = nearArgOf(a);
-    const text = typeof a.q === "string" ? a.q.trim().slice(0, 200) : "";
-    const n = limit(a);
-    const pillar = a.pillar != null ? str(a, "pillar", 40) : null;
-    const minMinor = typeof a.minMinor === "number" ? int(a, "minMinor", 0, MONEY_MAX) : null;
-    const maxMinor = typeof a.maxMinor === "number" ? int(a, "maxMinor", 0, MONEY_MAX) : null;
-
-    if (text) {
-      const ranked = await rankedSearch(ctx.db as never, {
-        kind: kindArg(a), text, drop: dropArg(a), exact: a.exact === true, viewer: ctx.userId, pillar, minMinor, maxMinor,
-        box: near ? nearBox(near, near.radius) : null, limit: near ? nearFetch(n) : Math.max(n, 60),
-      });
-      if (ranked) {
-        ctx.searchFill?.();
-        if (ranked.ids.length === 0) return [];
-        // Read through row level security, so hidden and blocked posts stay out exactly as before.
-        const found = rows<Task>(await openTasksQuery(ctx, kindArg(a)).in("id", ranked.ids.map((r) => r.id)));
-        return orderRanked(found, ranked, near).slice(0, n);
-      }
-      // search_posts is not in the database yet: the old word match below.
-    }
-
-    let q = openTasksQuery(ctx, kindArg(a));
-    if (text) {
-      // Commas and parens would break out of PostgREST's or() filter grammar.
-      const safe = text.replace(/[,()*%\\]/g, " ").trim();
-      if (safe) q = q.or(`title.ilike.%${safe}%,description.ilike.%${safe}%`);
-    }
-    if (pillar != null) q = q.eq("pillar", pillar);
-    if (minMinor != null) q = q.gte("benchmark_minor", minMinor);
-    if (maxMinor != null) q = q.lte("benchmark_minor", maxMinor);
-    if (!near) return rows<Task>(await q.order("created_at", { ascending: false }).limit(n));
-
-    // With a point, SQL first narrows to a box around it and reads more than a page (B34: capping first and
-    // filtering after dropped nearby tasks behind newer far-away ones). The exact distance is then checked here,
-    // newest first as before, and only then is the page cut. A task with no pin cannot be shown to be within any
-    // radius, so it is not.
-    const found = rows<Task>(await inBox(q, nearBox(near, near.radius)).order("created_at", { ascending: false }).limit(nearFetch(n)));
-    return found.filter((t) => {
-      const km = distanceKm(near, { lat: t.loc_lat, lng: t.loc_lng });
-      return km !== null && km <= near.radius;
-    }).slice(0, n);
-  },
+  searchTasks: (ctx, a) => searchRows(ctx, a),
 
   ...searchHintOps(memberRows, (ctx) => ctx.userId),
 
@@ -479,9 +545,13 @@ export const READ_OPS: Record<string, Op> = {
    * a busy moment (2026-10-29): each request paid its own sign-in check and queue on the server.
    */
   searchTasksWithPosters: async (ctx, a) => {
-    const found = (await READ_OPS.searchTasks(ctx, a)) as Task[];
+    // With words, the ranked ids are known before the rows: their posters are asked for beside them (F9).
+    let early: Promise<Map<string, Row>> | undefined;
+    const found = await searchRows(ctx, a, (ids) => {
+      early = peopleOfTasks(ctx, ids);
+    });
     if (found.length === 0) return [];
-    const people = await profilesById(ctx, found.map((t) => t.poster_id));
+    const people = await withProfiles(ctx, (await early) ?? new Map(), found.map((t) => t.poster_id));
     return found.map((t) => ({ ...t, poster: people.get(t.poster_id) ?? null }));
   },
 
@@ -500,14 +570,15 @@ export const READ_OPS: Record<string, Op> = {
   /** The task, the assignment holding its escrow, and both people, in one round trip. */
   getTaskDetail: async (ctx, a) => {
     const taskId = uuid(a, "taskId");
-    // The task, its holds and its typed address do not depend on each other: ask for all three at once
-    // (this answer is what a job screen waits on, so each round trip saved is a shorter grey wait, B11).
-    const [taskRes, assignmentsRes, privateRow] = await Promise.all([
+    // The task, its holds, its typed address and the people on it do not depend on each other: ask for all four at
+    // once (this answer is what a job screen waits on, so each round trip saved is a shorter grey wait, B11, F8).
+    const [taskRes, assignmentsRes, privateRow, onIt] = await Promise.all([
       ctx.db.from("tasks").select(TASK_PARTY_SELECT).eq("id", taskId).maybeSingle(),
       ctx.db.from("assignments").select(ASSIGNMENT_SELECT).eq("task_id", taskId).order("created_at", { ascending: false }),
       // The typed address (migration 126): row-level security lets only the poster, the hired worker and staff read it.
       // A failed read (migration not applied yet) is just "no address", never a failed task page.
       ctx.db.from("task_private").select("address").eq("task_id", taskId).maybeSingle(),
+      peopleOfTasks(ctx, [taskId], true),
     ]);
     const taskRow = take<Task | null>(taskRes);
     if (!taskRow) return null;
@@ -517,7 +588,7 @@ export const READ_OPS: Record<string, Op> = {
     const task = (await forCaller(ctx, [taskRow], hired))[0];
     // A task can carry stale holds from workers who lost the race to start.
     const assignment = list.find((x) => x.status === "started" || x.status === "released") ?? list[0] ?? null;
-    const people = await profilesById(ctx, [task.poster_id, assignment?.worker_id]);
+    const people = await withProfiles(ctx, onIt, [task.poster_id, assignment?.worker_id]);
     return {
       task,
       address: (privateRow.data as { address?: string | null } | null)?.address ?? null,
@@ -570,9 +641,11 @@ export const READ_OPS: Record<string, Op> = {
     const posterId = uuid(a, "posterId");
     const [profile, tasks] = await Promise.all([
       ctx.db.from("profiles").select(PROFILE_PUBLIC_SELECT).eq("id", posterId).maybeSingle(),
-      ctx.db.from("tasks").select("id").eq("poster_id", posterId),
+      // Counted by the database: no rows come back, and a long history is not cut by the row limit.
+      ctx.db.from("tasks").select("id", { count: "exact", head: true }).eq("poster_id", posterId),
     ]);
-    return { profile: take(profile), requestsPosted: rows(tasks).length };
+    const list = rows(tasks);
+    return { profile: take(profile), requestsPosted: (tasks as DbResult).count ?? list.length };
   },
 
   getMyBid: async (ctx, a) =>
@@ -792,8 +865,16 @@ export const READ_OPS: Record<string, Op> = {
    * offered on (taken by someone else, cancelled, done), which then showed with a live "Edit offer" button the
    * server refuses; an ended hunt is left out the same way as in the feed (B86).
    */
-  listSavedTasks: async (ctx) => {
+  listSavedTasks: async (ctx, a) => {
     const now = Date.parse(nowIso(ctx));
+    // Paged (F17): the same rule in the query, so a page is full of tasks that will be shown.
+    if (a.limit != null || a.offset != null) {
+      return rows<{ tasks: Row | null }>(
+        await ctx.db.from("saved_tasks").select(`task_id, created_at, tasks!inner(${TASK_PUBLIC_SELECT})`).eq("user_id", ctx.userId)
+          .eq("tasks.status", "OPEN").or("hunt_until.is.null,hunt_until.gt." + nowIso(ctx), { referencedTable: "tasks" })
+          .order("created_at", { ascending: false }).order("task_id").range(...pageRange(a)),
+      ).map((r) => r.tasks).filter((t): t is Row => t != null);
+    }
     return rows<{ tasks: Row | null }>(
       await ctx.db.from("saved_tasks").select(`task_id, created_at, ${TASKS_PUBLIC_EMBED}`).eq("user_id", ctx.userId)
         .order("created_at", { ascending: false }),
@@ -815,16 +896,19 @@ export const READ_OPS: Record<string, Op> = {
     return [...rows<Task>(mine), ...asWorker].filter((t) => (seen.has(t.id) ? false : (seen.add(t.id), true)));
   },
 
-  /** What was said when each task was reported: { [taskId]: { reason, mine } }, newest report wins. */
+  /**
+   * What was said when each task was reported: { [taskId]: { reason, mine, at } }, newest report wins. `at` (when
+   * it was reported) was added for the report card on the task page (4 Dec 2026); older apps ignore it.
+   */
   listDisputeReasons: async (ctx, a) => {
     const ids = uuids(a, "taskIds");
-    const out: Record<string, { reason: string; mine: boolean }> = {};
+    const out: Record<string, { reason: string; mine: boolean; at: string | null }> = {};
     if (ids.length === 0) return out;
     const res = await ctx.db.from("task_disputes").select("task_id, reason, opened_by, created_at").in("task_id", ids)
       .order("created_at", { ascending: false });
     if (res.error) return out;
-    for (const r of (res.data ?? []) as { task_id: string; reason: string; opened_by: string | null }[]) {
-      if (!out[r.task_id]) out[r.task_id] = { reason: r.reason, mine: r.opened_by === ctx.userId };
+    for (const r of (res.data ?? []) as { task_id: string; reason: string; opened_by: string | null; created_at: string | null }[]) {
+      if (!out[r.task_id]) out[r.task_id] = { reason: r.reason, mine: r.opened_by === ctx.userId, at: r.created_at ?? null };
     }
     return out;
   },
@@ -1294,6 +1378,18 @@ export const READ_OPS: Record<string, Op> = {
   accountDeletionCheck: rpcOp("account_deletion_check"),
   platformStats: rpcOp("platform_stats", (a) => ({ p_days: int(a, "days", 1, 3650, 30) })),
   platformHighlights: rpcOp("platform_highlights"),
+  /**
+   * The sign-in page's three real numbers (review I2, migration 323): open tasks, workers active now and the top pay
+   * posted today, for a launch area, 25 km around a rough point, or all of India. Each is null below 3. The point is
+   * rounded to 0.1 degree here too, so a precise one never reaches the database and the shared answer is reused.
+   */
+  liveCounts: rpcOp("live_counts", (a) => {
+    const lat = coordOrNull(a, "lat", 90);
+    const lng = coordOrNull(a, "lng", 180);
+    if ((lat === null) !== (lng === null)) throw bad(lat === null ? "lat" : "lng");
+    const round = (v: number | null) => (v === null ? null : Math.round(v * 10) / 10);
+    return { p_lat: round(lat), p_lng: round(lng) };
+  }),
   listCatalog: rpcOp("catalog_list", (a) => ({ p_kind: catalogKind(a) })),
   checkCatalogTerm: async (ctx, a) => {
     const kind = catalogKind(a);
@@ -1314,19 +1410,21 @@ export const READ_OPS: Record<string, Op> = {
   /** How many things are waiting on the caller right now, for one side: the tab badge (./needs.ts says what counts). */
   countNeedsAttention: async (ctx, a) => {
     if (oneOf(a, "mode", ["poster", "worker"]) === "poster") {
-      const mine = rows<NeedTask>(
-        await ctx.db.from("tasks").select("id,status,funded_at,due_at,due_lapsed_at").eq("poster_id", ctx.userId).limit(MY_LIST_MAX),
+      // Only the three states that can count (./needs.ts), each with at most one offer in the same read: whether
+      // there is one is all that matters.
+      const mine = rows<NeedTask & { bids?: unknown[] | null }>(
+        await ctx.db.from("tasks").select("id,status,funded_at,due_at,due_lapsed_at, bids(id)").eq("poster_id", ctx.userId)
+          .in("status", ["OPEN", "LOCKED", "WORK_DONE"]).limit(1, { referencedTable: "bids" }).limit(MY_LIST_MAX),
       );
-      const open = mine.filter((t) => t.status === "OPEN").map((t) => t.id);
-      const quoted = new Set(
-        open.length ? rows<{ task_id: string }>(await ctx.db.from("bids").select("task_id").in("task_id", open)).map((b) => b.task_id) : [],
-      );
+      const quoted = new Set(mine.filter((t) => t.bids?.length).map((t) => t.id));
       return posterNeedCount(mine, (id) => quoted.has(id), Date.now());
     }
     const [jobs, bids] = await Promise.all([
       ctx.db.from("assignments").select("task_id, status, tasks(status, funded_at)").eq("worker_id", ctx.userId)
         .in("status", ["assigned", "started"]).limit(MY_LIST_MAX),
-      ctx.db.from("bids").select("task_id, tasks(status)").eq("worker_id", ctx.userId).eq("is_locked", false).limit(MY_LIST_MAX),
+      // Only an offer on a task still open can be waiting for an answer.
+      ctx.db.from("bids").select("task_id, tasks!inner(status)").eq("worker_id", ctx.userId).eq("is_locked", false)
+        .eq("tasks.status", "OPEN").limit(MY_LIST_MAX),
     ]);
     return workerNeedCount(rows<NeedJob>(jobs), rows<NeedBid>(bids));
   },
@@ -1334,28 +1432,33 @@ export const READ_OPS: Record<string, Op> = {
   /** Every conversation the caller is part of, newest first. A thread exists from the hire, not the first message. */
   listThreads: async (ctx) => {
     const LIVE = [...IN_PROGRESS];
+    type Thread = { id: string; title: string; status: string; updated_at: string };
     const [msgRes, postedRes, hiredRes] = await Promise.all([
       ctx.db.rpc("my_thread_latest"),
       ctx.db.from("tasks").select("id,title,status,updated_at").eq("poster_id", ctx.userId).in("status", LIVE),
-      ctx.db.from("assignments").select("task_id").eq("worker_id", ctx.userId).in("status", ["assigned", "started"]),
+      // The task comes with the hold, so it is not read a second time below (F7).
+      ctx.db.from("assignments").select("task_id, tasks(id,title,status,updated_at)").eq("worker_id", ctx.userId)
+        .in("status", ["assigned", "started"]),
     ]);
     // One latest message per conversation, newest first (migration 191): an old chat no longer drops out (S1-23).
     const msgs = rows<{ task_id: string; body: string; created_at: string; sender_id: string }>(msgRes);
     const latest = new Map<string, (typeof msgs)[number]>();
     for (const m of msgs) if (!latest.has(m.task_id)) latest.set(m.task_id, m);
-    const ids = new Set<string>([
-      ...latest.keys(),
-      ...((postedRes.data ?? []) as { id: string }[]).map((t) => t.id),
-      ...((hiredRes.data ?? []) as { task_id: string }[]).map((x) => x.task_id),
-    ]);
+    const posted = (postedRes.data ?? []) as Thread[];
+    const hired = (hiredRes.data ?? []) as { task_id: string; tasks?: Thread | null }[];
+    const ids = new Set<string>([...latest.keys(), ...posted.map((t) => t.id), ...hired.map((x) => x.task_id)]);
     if (ids.size === 0) return [];
-    const tasks = rows<{ id: string; title: string; status: string; updated_at: string }>(
-      await ctx.db.from("tasks").select("id,title,status,updated_at").in("id", [...ids]),
-    );
-    const byId = new Map(tasks.map((t) => [t.id, t]));
+    const byId = new Map<string, Thread>(posted.map((t) => [t.id, t]));
+    for (const x of hired) if (x.tasks) byId.set(x.task_id, x.tasks);
+    // Only the tasks not already in hand (finished chats), read beside the chat states.
     // 1.19 row B: whether each chat is open, closing (48 hours after completion) or closed, and why.
     // A failed read leaves `chat` null rather than failing the list.
-    const chats = await readChatStates(ctx, [...ids], true);
+    const rest = [...ids].filter((id) => !byId.has(id));
+    const [restRes, chats] = await Promise.all([
+      rest.length ? ctx.db.from("tasks").select("id,title,status,updated_at").in("id", rest) : null,
+      readChatStates(ctx, [...ids], true),
+    ]);
+    if (restRes) for (const t of rows<Thread>(restRes)) byId.set(t.id, t);
     return [...ids]
       .map((id) => {
         const m = latest.get(id);
@@ -1412,6 +1515,9 @@ export const READ_OPS: Record<string, Op> = {
     return res.error ? 0 : (res.count ?? 0);
   },
 
+  /** What reaches my phone, and my task alert choices (migration 322). */
+  getNotificationSettings: rpcOp("notification_settings_get"),
+
   /** Which side each notification belongs to: { [id]: 'poster' | 'worker' | 'both' }. */
   notificationSides: async (ctx, a) => {
     const list = a.rows;
@@ -1426,11 +1532,13 @@ export const READ_OPS: Record<string, Op> = {
   /** Unread notifications for one side, plus those that belong to both. */
   countUnreadFor: async (ctx, a) => {
     const side = oneOf(a, "side", ["poster", "worker"]);
-    const res = await ctx.db.from("notifications").select("id,task_id").eq("user_id", ctx.userId).is("read_at", null).limit(2000);
+    // Each notification comes with its task's poster, so no second read is needed (F7).
+    const res = await ctx.db.from("notifications").select("id,task_id, tasks(poster_id)").eq("user_id", ctx.userId)
+      .is("read_at", null).limit(2000);
     if (res.error || !res.data) return 0;
-    const items = res.data as { id: string; task_id: string | null }[];
-    const sides = await sidesFor(ctx, items);
-    return items.filter((n) => sides[n.id] === side || sides[n.id] === "both").length;
+    const items = res.data as { id: string; task_id: string | null; tasks?: { poster_id?: string } | null }[];
+    // The same sides as sidesFor: no task is "both"; a task the caller posted is the poster's, any other the worker's.
+    return items.filter((n) => !n.task_id || (n.tasks?.poster_id === ctx.userId ? "poster" : "worker") === side).length;
   },
 
   // ------------------------------------------------------ feedback board ----
@@ -1494,9 +1602,10 @@ async function sidesFor(ctx: Ctx, items: { id: string; task_id: string | null }[
   const taskIds = [...new Set(items.map((r) => r.task_id).filter((x): x is string => Boolean(x)))];
   const owner = new Map<string, string>();
   if (taskIds.length) {
-    // In groups, so a long list does not make a web address too long for the database.
-    for (let i = 0; i < taskIds.length; i += 100) {
-      const res = await ctx.db.from("tasks").select("id, poster_id").in("id", taskIds.slice(i, i + 100));
+    // In groups, so a long list does not make a web address too long for the database; all asked at once (F7).
+    const groups = Array.from({ length: Math.ceil(taskIds.length / 100) }, (_, i) => taskIds.slice(i * 100, i * 100 + 100));
+    const answers = await Promise.all(groups.map((g) => ctx.db.from("tasks").select("id, poster_id").in("id", g)));
+    for (const res of answers) {
       for (const t of (res.data ?? []) as { id: string; poster_id: string }[]) owner.set(t.id, t.poster_id);
     }
   }

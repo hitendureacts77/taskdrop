@@ -1,5 +1,6 @@
 import { View, Text as RNText, Pressable } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
+import { useNav } from '../../providers/NavProvider';
 import { cardSurface, formatINR } from '../ui';
 import { Icon } from '../Icon';
 import { rupees, timeAgo } from '../kit';
@@ -62,17 +63,17 @@ export const POSTER_COLUMNS: Column[] = [
   { label: 'OFFERS', width: 156, mid: 112, narrow: 110, dropBelow: 700 },
   { label: 'BUDGET', width: 130, mid: 104, narrow: 100 },
   { label: 'DATE', flex: 1, minWidth: 180, dropBelow: 1090 },
-  // Wide enough for the longest set (Leave a review + Book again + the menu); on a laptop (mid) and narrower a second button wraps under the first.
-  { label: '', width: 290, mid: 210, narrow: 170 },
+  // Wide enough for the longest set (Leave a review + Book again + the menu); mid holds Open task + Top up + the menu, narrower wraps.
+  { label: '', width: 290, mid: 260, narrow: 170 },
 ];
 
 export const WORKER_COLUMNS: Column[] = [
   { label: 'TASK', flex: 1.05, minWidth: 150 },
-  { label: 'STATUS', width: 156, mid: 146, narrow: 130 },
+  { label: 'STATUS', width: 200, mid: 190, narrow: 140 },
   { label: 'CUSTOMER', width: 170, mid: 140, narrow: 130, dropBelow: 700 },
   { label: 'PRICE', width: 130, mid: 104, narrow: 100 },
   { label: 'DATE', flex: 1, minWidth: 180, dropBelow: 1090 },
-  { label: '', width: 290, mid: 210, narrow: 170 },
+  { label: '', width: 170, mid: 150, narrow: 140 },
 ];
 
 // The actions column (no label) never shrinks, so its buttons and the menu are always whole. The other fixed columns
@@ -148,7 +149,7 @@ function Row({ columns, cells, onPress, label }: { columns: Column[]; cells: Rea
   const shown = shownCols(columns, w);
   return (
     // Not a button: the row holds its own buttons (a button inside a button is invalid on the web).
-    <Pressable onPress={onPress} accessibilityLabel={label}>
+    <Pressable role="group" onPress={onPress} accessibilityLabel={label}>
       {({ hovered }: { pressed: boolean; hovered?: boolean }) => (
         <View
           style={{
@@ -178,7 +179,7 @@ function Row({ columns, cells, onPress, label }: { columns: Column[]; cells: Rea
 function HugPill({ label, tone }: { label: string; tone: Parameters<typeof StatusPill>[0]['tone'] }) {
   return (
     <View style={{ alignItems: 'flex-start' }}>
-      <StatusPill label={label} tone={tone} />
+      <StatusPill wrap label={label} tone={tone} />
     </View>
   );
 }
@@ -266,6 +267,7 @@ export function PosterDeskRow({
   myRating?: number | null;
 }) {
   const t = useTheme();
+  const { go } = useNav();
   const now = Date.now();
   const open = task.status === 'OPEN';
   const done = task.status === 'COMPLETED' || task.status === 'AUTO_COMPLETED';
@@ -319,7 +321,8 @@ export function PosterDeskRow({
     open: onOpen,
     pay: onOpen,
     reviewWork: onOpen,
-    track: onOpen,
+    // Track work opens the task page, whose Work progress card leads (owner, 4 Dec 2026, V07).
+    track: () => go('taskManage', { taskId: task.id }),
     newDate: onNewDate,
     topUp: onTopUp,
     again: onAgain,
@@ -383,14 +386,14 @@ export function WorkerDeskRow({
   const person = active ? (
     shown && customer?.display_name ? (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Face name={customer.display_name} lastSeen={customer.last_seen_at} size={28} />
+        <Face role="poster" name={customer.display_name} lastSeen={customer.last_seen_at} size={28} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <RNText numberOfLines={1} style={tx('700', 13, t.colors.ink)}>{customer.display_name}</RNText>
           {areaOf(task) ? <RNText numberOfLines={1} style={tx('500', 11.5, t.colors.muted)}>{areaOf(task)}</RNText> : null}
         </View>
       </View>
     ) : (
-      <RNText style={tx('400', 12.5, t.colors.muted)}>Shown when the job starts</RNText>
+      <RNText style={tx('400', 12.5, t.colors.muted)}>Shown when the task starts</RNText>
     )
   ) : pending ? (
     <RNText style={tx('400', 12.5, t.colors.muted)}>Waiting for the customer</RNText>
@@ -401,8 +404,9 @@ export function WorkerDeskRow({
   const price = (
     <Two
       top={row.priceLabel}
-      sub={active ? (task?.funded_at ? `You earn ${formatINR(earn)}` : 'Not paid yet') : pending ? `You’d earn ${formatINR(earn)}` : null}
-      subInk={active && !task?.funded_at ? t.colors.signalDeep : t.colors.accentDeep}
+      // Not paid yet is the pill's ("Waiting for payment").
+      sub={active ? `You earn ${formatINR(earn)}` : pending ? `You’d earn ${formatINR(earn)}` : null}
+      subInk={t.colors.accentDeep}
       icon={active && task?.funded_at ? 'lock' : undefined}
     />
   );
@@ -412,7 +416,7 @@ export function WorkerDeskRow({
   const action = button ? (
     <ActionButton row kind={button.kind === 'quiet' || !first ? 'outline' : 'primary'} label={button.label} onPress={onOpen} a11y={`${button.label}: ${row.title}`} />
   ) : (
-    <ActionButton row kind="outline" label="Open job" onPress={onOpen} a11y={`Open job: ${row.title}`} />
+    <ActionButton row kind="outline" label="Open task" onPress={onOpen} a11y={`Open task: ${row.title}`} />
   );
 
   return (
@@ -425,7 +429,8 @@ export function WorkerDeskRow({
         <HugPill key="s" label={pill.label} tone={pill.tone} />,
         person,
         price,
-        <DateText key="d" bits={workerDateBits(row, task, now, sentAt)} prefix={row.state === 'ACTIVE · TIMER RUNNING' && task?.status !== 'OVERDUE' ? 'Timer running' : undefined} />,
+        // A closed row's Customer column already says what happened.
+        <DateText key="d" bits={row.bucket === 3 && row.state !== 'DONE · PAID' ? [] : workerDateBits(row, task, now, sentAt)} />,
         action,
       ]}
     />

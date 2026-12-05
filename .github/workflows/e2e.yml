@@ -10,8 +10,10 @@ name: End-to-end (test project)
 # redesigned-2.0 is the default and only working branch (21 Nov 2026), so "Run workflow" works from the
 # Actions tab and every merged pull request runs this suite.
 #
-# It stores no secret: the two values below are the app's PUBLIC url and anon key, set once as
-# repository *variables* (Settings, Secrets and variables, Actions, Variables), never as secrets.
+# The two values below are the app's PUBLIC url and anon key, set once as repository *variables* (Settings,
+# Secrets and variables, Actions, Variables). The one optional secret is STAGING_RAZORPAY_WEBHOOK_SECRET (the TEST
+# account's webhook secret, given only to the test step). Failure traces are public and hold the signed message,
+# so it must be a long random value and never the live one.
 # The tests refuse to run against any project but wjxvingpfbfvkfqhrguj (e2e/helpers.ts).
 
 on:
@@ -25,6 +27,7 @@ on:
       - 'supabase/**'
       - 'e2e/**'
       - 'playwright.config.ts'
+      - '.github/actions/web-e2e-setup/**'
       - 'package.json'
       - '.github/workflows/e2e.yml'
 
@@ -49,34 +52,19 @@ jobs:
       EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
       EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '22'
-          cache: npm
+      # Node, packages, Chromium and the web build, cached (review H5), then the secret scan of the build.
+      - uses: ./.github/actions/web-e2e-setup
 
-      - run: npm ci
-
-      - name: Check the two variables are set
-        run: |
-          test -n "$EXPO_PUBLIC_SUPABASE_URL" && test -n "$EXPO_PUBLIC_SUPABASE_ANON_KEY" || { echo "::error::Set the repository variables EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY first."; exit 1; }
-
-      - run: npx playwright install --with-deps chromium
-
-      - name: Build the web app
-        run: npm run web:export
-
-      # Task 2.18 part D (hole H72): the build that was just made holds no secret, and it exists. A missing
-      # build fails here instead of being skipped.
-      - name: Scan the web build for secrets
-        run: node scripts/scan-build.mjs apps/mobile/dist
-
+      # The TEST account's webhook secret, for the signed message in e2e/planB.spec.ts (test d). Only this step sees it.
       - run: npx playwright test
+        env:
+          STAGING_RAZORPAY_WEBHOOK_SECRET: ${{ secrets.STAGING_RAZORPAY_WEBHOOK_SECRET }}
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
           name: playwright-traces

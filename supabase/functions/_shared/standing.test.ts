@@ -61,11 +61,16 @@ test("the inngest function refuses to start in dev mode outside staging", () => 
 });
 
 test("razorpay, razorpayx-payouts and places-search refuse suspended or deleted people", () => {
-  for (const f of ["razorpay", "razorpayx-payouts", "places-search"]) {
-    const src = read(`${f}/index.ts`);
-    assert.ok(src.includes("standingOf(admin,"), `${f} asks for the standing`);
-    assert.ok(src.includes("mustRefuse(standing)"), `${f} refuses on it`);
+  // razorpay and razorpayx-payouts ask through the shared caller check (F3), which asks for the standing.
+  const caller = read("_shared/caller.ts");
+  assert.ok(caller.includes("standingOf(admin, early)"), "the caller check asks for the standing");
+  assert.ok(caller.includes("mustRefuse(standing)"), "the caller check refuses on it");
+  for (const f of ["razorpay", "razorpayx-payouts"]) {
+    assert.ok(read(`${f}/index.ts`).includes("checkCaller(admin, req,"), `${f} runs the caller check`);
   }
+  const places = read("places-search/index.ts");
+  assert.ok(places.includes("standingOf(admin,"), "places-search asks for the standing");
+  assert.ok(places.includes("mustRefuse(standing)"), "places-search refuses on it");
 });
 
 test("staff money actions ask the database, as the caller, for money staff with the authenticator code", () => {
@@ -84,7 +89,9 @@ test("a paid payment whose task is not funded is funded again, by sync and by th
   const rzp = read("razorpay/index.ts");
   assert.ok(/if \(!funded && row\.purpose === "escrow" && row\.task_id\) \{\s*await fundTask/.test(rzp));
   const hook = read("razorpay-webhook/index.ts");
-  assert.ok(/if \(t && !t\.funded_at\) \{\s*const \{ error: fundErr \} = await admin\.rpc\("fund_task_from_payment"/.test(hook));
+  // After the answer (F13): a retried event funds a paid task that is not funded yet.
+  assert.ok(/if \(!retry \|\| \(t && !t\.funded_at\)\) \{\s*const \{ error: fundErr \} = await admin\.rpc\("fund_task_from_payment"/.test(hook));
+  assert.ok(/if \(row\.status === "paid"\) \{\s*background\(finishPaid\(admin, row, true\)\);/.test(hook), "an already-paid row is finished again");
 });
 
 test("create-link hands back an open link for the same task and amount", () => {

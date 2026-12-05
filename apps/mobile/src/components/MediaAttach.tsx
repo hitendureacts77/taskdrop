@@ -237,7 +237,7 @@ export function MediaAttach({
           </View>
         )}
         <RNText style={tx('400', 11, t.colors.muted, { marginTop: 8, lineHeight: 16 })}>
-          One photo, or a video up to {MEDIA.MAX_VIDEO_SECONDS}s. Workers price far more accurately when they can see the job.{Platform.OS === 'web' ? ' You can also drop a file here.' : ''}
+          One photo, or a video up to {MEDIA.MAX_VIDEO_SECONDS}s. Workers price far more accurately when they can see the task.{Platform.OS === 'web' ? ' You can also drop a file here.' : ''}
         </RNText>
         {error && (
           <RNText style={tx('600', 12, t.colors.signalDeep, { marginTop: 8, lineHeight: 17 })}>
@@ -270,7 +270,7 @@ export function MediaAttach({
             source={{ uri: state.uri }}
             resizeMode="cover"
             style={{ width: '100%', height: '100%', opacity: working ? 0.45 : 1 }}
-            accessibilityLabel="The photo attached to this request"
+            accessibilityLabel="The photo attached to this task"
           />
         ) : (
           <View

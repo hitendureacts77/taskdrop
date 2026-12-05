@@ -34,10 +34,17 @@ updates:
         patterns: ["expo", "expo-*", "@expo/*", "react-native", "react-native-*", "@react-native*"]
       minor-and-patch:
         update-types: ["minor", "patch"]
+      # Security fixes arrive in one pull request too, not one per advisory.
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
     cooldown:
       default-days: 7

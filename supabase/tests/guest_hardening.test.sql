@@ -23,13 +23,13 @@ declare
     'media_kind', 'media_path', 'media_seconds', 'loc_lat', 'loc_lng', 'loc_label',
     'milestones', 'topup_pct', 'flash_until', 'live_answer', 'crew_id', 'crew_size', 'crew_slot',
     'repeat_every', 'want_photos', 'photos_public', 'created_at', 'updated_at', 'hunt_until', 'hunt_window', 'hunt_needs',
-    'price_unit', 'price_qty'];
+    'price_unit', 'price_qty', 'only_on_taskdrop'];
   -- Reviewed and never shown to a guest: money, hiring and the job's progress.
   v_never text[] := array[
     'funding_payment_id', 'funded_at', 'funded_via', 'funded_minor', 'funded_credits_minor', 'wallet_refunded_at',
     'locked_bid_id', 'locked_minor', 'payout_mode', 'preferred_worker_id', 'preferred_until', 'repeated_from',
     'started_at', 'work_done_at', 'auto_complete_at', 'completed_at', 'clear_at', 'cleared_at',
-    'due_lapsed_at', 'revision_requested_at'];
+    'due_lapsed_at', 'revision_requested_at', 'idea_kind', 'poster_closed_at'];
   v_cols   text[];
   v_poster uuid := gen_random_uuid();
   v_task   uuid;

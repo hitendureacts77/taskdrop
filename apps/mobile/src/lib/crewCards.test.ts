@@ -84,7 +84,7 @@ test('crew: two helpers needing the poster become one "Needs you now" row', () =
   const crewOf = (id: string) => (id.startsWith('c') ? 'crew-1' : null);
   const out = mergeCrewNeeds([need('c1', 'review', 'Review the work'), need('a', 'choose', '2 offers'), need('c2', 'pay', 'Pay ₹500')], crewOf);
   assert.deepEqual(out.map((n) => n.key), ['crew-crew-1', 'choose-a']);
-  assert.equal(out[0]!.lead, '2 crew helpers need you');
+  assert.equal(out[0]!.lead, '2 crew workers need you');
   assert.equal(out[0]!.hint, 'Crew · 1 to review · 1 to pay');
   assert.equal(out[0]!.crewId, 'crew-1');
   assert.equal(out[1]!.crewId, undefined);
@@ -100,4 +100,18 @@ test('crew: each helper line on the crew page says where their part stands', () 
   assert.equal(slotStateLabel('WORK_DONE'), 'Work sent: review it');
   assert.equal(slotStateLabel('AUTO_COMPLETED'), 'Done');
   assert.equal(slotStateLabel('CANCELLED'), 'Closed');
+});
+
+test('crew: finished slots the customer moved to Closed move the crew card to Closed; a solo post moves alone', () => {
+  const at = '2026-12-05T10:00:00Z';
+  const done = [slot(1, 'COMPLETED'), slot(2, 'COMPLETED')];
+  assert.equal(crewSummary(done).tab, 2);
+  const moved = done.map((x) => ({ ...x, poster_closed_at: at }));
+  const s = crewSummary(moved);
+  assert.equal(s.tab, 3);
+  // The words still say what happened: the work was completed.
+  assert.equal(s.state, 'Completed');
+  assert.equal(crewSummary([moved[0]!, done[1]!]).tab, 2);
+  const units = groupPosts([{ ...solo('a', 'COMPLETED'), poster_closed_at: at }, solo('b', 'COMPLETED')]);
+  assert.deepEqual(units.map((u) => unitTab(u)), [3, 2]);
 });

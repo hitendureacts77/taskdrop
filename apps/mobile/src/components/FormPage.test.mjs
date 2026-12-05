@@ -108,7 +108,7 @@ test('phone: FormSection, FieldRow and ActionBar hand back their children untouc
   assert.equal(walk(bar).some((n) => n.type === ActionBarContext.Provider), false);
 });
 
-test('desktop: FormPage draws the 720 card with the actions, and the 320 aside beside it', () => {
+test('desktop: FormPage draws the panel with a 480 form column and the actions, and the 320 aside beside it', () => {
   fp.layout = { desktop: true };
   const aside = React.createElement('View', null, 'preview');
   const el = FormPage({ children: kids, actions, aside, scrollProps: { hugContent: true, testID: 'form' } });
@@ -118,11 +118,14 @@ test('desktop: FormPage draws the 720 card with the actions, and the 320 aside b
   const card = nodes.find((n) => n.props.nativeID === 'formPage-card');
   assert.ok(card);
   const style = flat(card.props.style);
-  assert.equal(style.maxWidth, 720);
+  assert.equal(style.flex, 1);
   assert.equal(style.backgroundColor, 'SURFACE');
   assert.equal(style.borderColor, 'LINE');
-  assert.equal(style.borderRadius, 18);
-  assert.deepEqual(card.props.children, [kids, actions]);
+  assert.equal(style.borderRadius, 16);
+  const column = card.props.children;
+  assert.equal(column.props.nativeID, 'formPage-column');
+  assert.equal(flat(column.props.style).maxWidth, 480);
+  assert.deepEqual(column.props.children, [kids, actions]);
   const side = nodes.find((n) => n.props.nativeID === 'formPage-aside');
   assert.equal(flat(side.props.style).width, 320);
   assert.equal(side.props.children, aside);

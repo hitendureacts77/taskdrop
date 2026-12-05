@@ -41,7 +41,7 @@ export function earningsStatusLine(
   money: (minor: number) => string,
 ): string {
   if (wallet) return `${money(availableMinor)} ready to withdraw · ${money(clearingMinor)} still on the way`;
-  const line = 'Released to your bank or UPI when each job is approved';
+  const line = 'Released to your bank or UPI when each task is approved';
   const left = availableMinor + clearingMinor;
   return left > 0 ? `${line} · ${money(left)} left in your old wallet` : line;
 }
@@ -114,7 +114,7 @@ export function payeeCard(
   if (!payee) {
     return {
       title: 'Get paid',
-      body: 'Add your bank or UPI once. Posters can hire you after that.',
+      body: 'Add your bank or UPI once. Customers can hire you after that.',
       action: 'Set up',
     };
   }

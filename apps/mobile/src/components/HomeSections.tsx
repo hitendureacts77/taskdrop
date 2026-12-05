@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text as RNText, Pressable, Animated, Easing, Platform } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
-import { onHero } from '../theme';
+import { onHero, desktopUi } from '../theme';
 import { useFocusTick, useNav } from '../providers/NavProvider';
 import { openPostedTask } from '../lib/taskRows';
 import { groupPosts } from '../lib/crewCards';
@@ -42,7 +42,7 @@ import { loadSeenOffers } from '../lib/seenOffersStore';
 import { JOB_CHIPS, livePillText, shownJobsChip, type JobsChip } from '../lib/homeJobs';
 import { statusBadge } from '../screens/MyTasksScreen';
 import { Icon } from './Icon';
-import { ConfirmDialog, Grid, SectionTitle, Shimmer, rupees, timeAgo } from './kit';
+import { ConfirmDialog, Grid, SectionTitle, Shimmer, rupees } from './kit';
 import { WorkCard } from './WorkCard';
 import { BidSheet } from './BidSheet';
 import { useFees } from '../lib/useFees';
@@ -51,6 +51,10 @@ import { JobsNearHero } from './JobsNearHero';
 import { MapShortcuts } from './MapShortcuts';
 import { SafeSheet, TrustLine } from './SafeOnTaskDrop';
 import { HomeImproveCard } from './HomeImproveCard';
+import { RotatingExample, StreakLine, UpdatingDot } from './HomeExtras';
+import { useLastKnown } from '../lib/lastKnown';
+import { knownKey } from '../lib/lastKnownCore';
+import { HomeNewHereCard } from './HomeNewHereCard';
 import { HeroCard } from './Hero';
 import { Drop, Ripples } from './Ripples';
 import { cardSurface } from './ui';
@@ -58,14 +62,14 @@ import { useLayout } from '../lib/layout';
 import { useReducedMotion } from '../lib/motion';
 import type { IconName } from './Icon';
 import { LocationSheet, type PickedPlace } from './LocationSheet';
-import { resolveCurrentPlace } from '../lib/location';
+import { locationPermission, resolveCurrentPlace } from '../lib/location';
 import { pickedPlaceName, roughPlace } from '../lib/place';
 import { FIND_WORK_LIMIT, capped, inReachWithoutArea } from '../lib/findWorkRead';
 import { readNearJobs } from '../lib/nearReads';
 import { setJobFilters, useJobFilters } from '../lib/jobFiltersStore';
 import { jobsSummary, matchesJob } from '../lib/mapFilters';
 import { NEAR_PEOPLE_KM, useNearPeople } from '../lib/useNearPeople';
-import { helpersLiveText, peopleCounts, shortLiveText } from '../lib/presence';
+import { helpersLiveText, peopleCountText, peopleCounts, shortLiveText } from '../lib/presence';
 import { useMyArea } from '../lib/useMyArea';
 import { guestAreaFromPicked } from '../lib/guestArea';
 import { readGuestArea, saveGuestArea } from '../lib/guestAreaStore';
@@ -73,24 +77,31 @@ import { areaFromProfile, peekArea, rememberArea, sameArea } from '../lib/areaCa
 import { HitArea, Pressy, tx } from './primitives';
 import { useDesktopHeaderPortal } from './pageHeader';
 import {
-  DesktopColumns,
+  DeskButton,
   EarnHowCard,
+  HOME_COLUMN_MAX,
   HeaderSearch,
+  HomeMapHero,
   IdeaTag,
+  MapHeroCard,
   MeasuredGrid,
   OnTheGoCard,
+  PanelTitle,
+  PanelTrust,
   PublishedTable,
   RadiusSegments,
-  RailCard,
-  RailRow,
+  StatTile,
   type PublishedStep,
 } from './HomeDesktop';
-import { Chip, ChipFade, ChipRow, LiveDot, LivePill, LiveRailCard, LiveSheet } from './HomeLive';
+import { JobsMap, type JobPin } from './JobsMap';
+import { jobPin, personPin } from './mapPins';
+import { Chip, ChipFade, ChipRow, LiveDot, LivePill, LiveSheet } from './HomeLive';
 import { IdeasToPost, WaysToEarn } from './HomeIdeas';
 import { HomeNeedsNow, usePosterNeedPick, usePosterNeeds, useWorkerNeedPick, useWorkerNeeds } from './HomeNeeds';
 import { NeedsNow } from './myTasks/NeedsNow';
 import { nowFirst } from '../lib/nowTask';
 import { NowSheet } from './NowSheet';
+import type { IdeaKind } from '../lib/onlyOnTaskDrop';
 
 /**
  * Loads one of Home's sections when Home is in view and has not loaded for this focus tick: when it
@@ -139,10 +150,37 @@ const DONE = ['COMPLETED', 'AUTO_COMPLETED', 'CANCELLED'];
  * desktop the area and a search bar sit in the page header, what needs them is a short table, and the live things
  * (active now, Just posted, Busy on TaskDrop, the helpers map) sit together in the right rail.
  */
+// Asked once per app open, on whichever home shows first (Hire or Earn), guest or signed in: the OS or
+// browser location prompt, then the area is set from the answer. Waits only until the saved area has been
+// read, so it never overwrites one. A blocked permission is not asked again: the "Set your area" card stays.
+let askedLocationThisOpen = false;
+function useAskLocationOnArrival(opts: {
+  signedIn: boolean;
+  hasPlace: boolean;
+  ready: boolean;
+  onFound: (found: PickedPlace) => Promise<unknown> | unknown;
+}) {
+  const { signedIn, hasPlace, ready, onFound } = opts;
+  const onFoundRef = useRef(onFound);
+  onFoundRef.current = onFound;
+  useEffect(() => {
+    if (!signedIn || hasPlace || !ready || askedLocationThisOpen) return;
+    askedLocationThisOpen = true;
+    void (async () => {
+      const perm = await locationPermission();
+      if (!perm.granted && !perm.canAskAgain) return;
+      const found = await resolveCurrentPlace();
+      await onFoundRef.current(found);
+    })().catch(() => {
+      /* declined or unavailable: the "Set your area" card stays */
+    });
+  }, [signedIn, hasPlace, ready]);
+}
+
 function PostTop({ footer }: { footer?: React.ReactNode }) {
   const t = useTheme();
   // The wide composer gets its picture beside it (W2).
-  const { desktop, tablet, nativeWide, contentWidth } = useLayout();
+  const { desktop, tablet, nativeWide, contentWidth, short, width } = useLayout();
   const phoneWidth = !desktop && !tablet && !nativeWide;
   const wideHero = desktop;
   // D9: the hero is a 7/5 row (composer, art); the picture grows a little once the column is wide.
@@ -163,13 +201,19 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
   // Starts from the area already known this session (P1-13): the same one Earn Home and Explore show.
   const [place, setPlace] = useState<string | null>(() => peekArea(userId ?? (guest ? 'guest' : null))?.label ?? null);
   const [pickPlace, setPickPlace] = useState(false);
+  // True once the saved area (device for a guest, profile for a member) has been read, found or not.
+  const [areaRead, setAreaRead] = useState(false);
   const [pulse, setPulse] = useState<NearbyPulse | null>(null);
+  const [askPaused, setAskPaused] = useState(false);
+  // J7: the last pulse this device read shows at once, with a small "updating" dot, until the fresh one arrives.
+  const pulseKnown = useLastKnown<NearbyPulse>(knownKey(userId ?? (guest ? 'guest' : null), 'pulse'), pulse);
   const [posted, setPosted] = useState<Task[]>([]);
   // One read for every helper figure on this screen (the card, the pill, the sheet, the desktop panel).
   const { area: myArea, loaded: myAreaLoaded } = useMyArea();
   const people = useNearPeople(myArea, myAreaLoaded);
   const counts = people.list ? peopleCounts(people.list, people.now) : null;
-  const shownPulse = pulse && counts ? { ...pulse, activeNow: counts.live } : pulse;
+  const basePulse = pulseKnown.value;
+  const shownPulse = basePulse && counts ? { ...basePulse, activeNow: counts.live } : basePulse;
   const withinKm = counts ? { n: counts.n, km: NEAR_PEOPLE_KM } : null;
   const needs = usePosterNeeds(active, offers, guest);
   const pickNeed = usePosterNeedPick(active);
@@ -193,7 +237,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
               rememberArea('guest', a);
               setPlace(a.label);
               return loadPulse({ lat: a.lat, lng: a.lng }, alive);
-            }),
+            }).catch(() => {}).finally(() => alive() && setAreaRead(true)),
             trendingCategories(5).then((r) => alive() && setTrending(r.filter((c) => c.open_count > 0))).catch(() => {}),
             listOpenTasks(30, 'request').then((r) => alive() && setPosted(r)).catch(() => {}),
           ]);
@@ -207,7 +251,8 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
             setPlace(p?.loc_label ?? null);
             return loadPulse(p?.loc_lat != null && p?.loc_lng != null ? { lat: p.loc_lat, lng: p.loc_lng } : null, alive);
           })
-          .catch(() => {}),
+          .catch(() => {})
+          .finally(() => alive() && setAreaRead(true)),
         listMyTasks(userId)
           .then(async (rows) => {
             const live = rows.filter((r) => !DONE.includes(r.status));
@@ -249,6 +294,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
       flash(e instanceof Error ? e.message : 'Could not save your area'),
     );
   };
+  useAskLocationOnArrival({ signedIn: !!userId || guest, hasPlace: !!place, ready: areaRead, onFound: choosePlace });
 
   // The card is a doorway: one tap opens the full-screen composer with the
   // keyboard already up, like starting a quick post.
@@ -268,7 +314,14 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
       onPress={() => setPickPlace(true)}
       flush
       inHeader={inHeader}
-      right={inHeader ? undefined : pill}
+      right={
+        inHeader ? undefined : (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {pulseKnown.updating ? <UpdatingDot /> : null}
+            {pill}
+          </View>
+        )
+      }
     />
   );
   // Desktop (WebHire): the area on the left of the page header, a search bar in its middle. Enter shows Home's
@@ -277,8 +330,8 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
     left: desktop ? areaBar(true) : undefined,
     center: desktop ? (
       <HeaderSearch
-        placeholder="Search helpers and services"
-        label="Search helpers and services"
+        placeholder="Search workers and services"
+        label="Search workers and services"
         onSubmit={(q) => (q ? go('home', { q }) : go('search'))}
       />
     ) : undefined,
@@ -289,7 +342,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
      quick questions, writes the post and checks it with you. Speaking a task
      is on that screen (its Speak button). */
   const hero = (
-    <HeroCard style={{ marginTop: desktop ? 0 : 10 }} radius={desktop ? 16 : undefined} padding={wideHero ? 30 : 20}>
+    <HeroCard style={{ marginTop: desktop ? 0 : 10 }} radius={desktop ? 16 : undefined} padding={wideHero ? 30 : short ? 14 : 20}>
       <View style={{ flexDirection: 'row', gap: 28 }}>
         <View style={wideHero ? { flex: 7, maxWidth: 720, justifyContent: 'center' } : { flex: 1.25 }}>
           {/* D22: the question is the title; "How TaskDrop works" is the ? beside it. */}
@@ -304,6 +357,10 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
           </RNText>
           <Pressable
             onPress={openComposer}
+            onPressIn={() => setAskPaused(true)}
+            onFocus={() => setAskPaused(true)}
+            onBlur={() => setAskPaused(false)}
+            onPressOut={() => setAskPaused(false)}
             accessibilityRole="button"
             accessibilityLabel="Say what you need. Opens the new task screen"
             style={({ pressed }) => ({
@@ -322,9 +379,11 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
               transform: [{ scale: pressed ? 0.985 : 1 }],
             })}
           >
-            <RNText style={tx('400', 15, t.colors.muted, { flex: 1, lineHeight: 22 })}>
-              {wideHero ? 'Type it your way: clean my kitchen' : 'Tap to type it your way: clean my kitchen'}
-            </RNText>
+            <RotatingExample
+              prefix={wideHero ? 'Type it your way: ' : 'Tap to type it your way: '}
+              paused={askPaused}
+              style={{ ...tx('400', 15, t.colors.muted, { flex: 1, lineHeight: 22 }) }}
+            />
             <View style={{ height: 38, borderRadius: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: t.colors.btn }}>
               <RNText style={tx('800', 14, t.colors.onBtn)}>Post</RNText>
               <Icon name="chevronRight" size={15} color={t.colors.onBtn} strokeWidth={2.4} />
@@ -374,13 +433,15 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
     <OnlyOnTaskDrop
       onHunt={() => go('aiPost', { prompt: 'Find me ', hunt: true })}
       onBigDay={() => go('bigDay')}
-      onPrompt={postLike}
+      // Each says which Only on TaskDrop kind it is, so the server can mark the post (Unique, option 2).
+      onPrompt={(prompt, idea) => go('aiPost', { prompt, idea })}
     />
   );
 
   const ideas = (
     <IdeasToPost
-      onPick={(x) => go('aiPost', x.when ? { prompt: x.prompt, when: x.when } : { prompt: x.prompt })}
+      // A poster idea (D29) is an Only on TaskDrop kind; a template or an everyday errand is not.
+      onPick={(x) => go('aiPost', { prompt: x.prompt, ...(x.when ? { when: x.when } : null), ...(x.kind === 'idea' ? { idea: 'idea' } : null) })}
       // Explore's list opens on Ideas, which holds every template and idea.
       onSeeAll={() => go('explore', { focusSearch: Date.now() })}
     />
@@ -432,56 +493,156 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
       .sort((a, b) => rank(a.step) - rank(b.step))
       // Three rows keep Home calm (1.19 R); "All N in My tasks" opens the full list.
       .slice(0, 3);
-    return (
-      <View style={{ paddingHorizontal: 20, paddingTop: 24 }}>
-        {header === undefined ? areaBar(false) : header}
-        <DesktopColumns
-          main={
-            <>
-              {hero}
-              {rows.length > 0 ? (
-                <PublishedTable
-                  rows={rows}
-                  total={postCount}
-                  onOpen={(task) => (task.crew_id ? go('crew', { crewId: task.crew_id, member: true }) : openPostedTask(task, go))}
-                  onManage={() => go('myTasks')}
-                />
-              ) : null}
-              {/* Owner, 28 Nov: Only on TaskDrop high on the page; Help improve TaskDrop closes it. */}
-              {only}
-              {ideas}
-              {footer}
-              <View style={{ paddingBottom: 48 }}>
-                <HomeImproveCard />
-              </View>
-            </>
-          }
-          rail={
-            <>
-              {/* 1.19 R: the tool first (live numbers, then the helpers map), the news lists after it, each
-                  three rows long with the rest behind Show more. */}
-              <LiveRailCard place={place} pulse={shownPulse} helpersWithin={withinKm} onOpen={() => setLiveOpen(true)} />
-              {helpersMap}
-              <JustPosted tasks={posted} onOpen={postLike} onOpenList={() => setLiveOpen(true)} rail />
-              {trending.length > 0 ? (
-                <RailCard title="Busy on TaskDrop" icon="trending" limit={3}>
-                  {trending.map((c, i) => (
-                    <RailRow
-                      key={c.category}
-                      first={i === 0}
-                      title={c.category}
-                      sub={`~${rupees(c.avg_budget_minor / 100)} a task`}
-                      value={`${c.open_count} open`}
-                      onPress={() => busyPick(c)}
-                    />
-                  ))}
-                </RailCard>
-              ) : null}
-            </>
-          }
-        />
-        {sheets}
+
+    // Task 1.27: the live map leads the page, the composer over its left side. Without an area the map still
+    // shows (a default city) and its card asks for the area; it is never hidden.
+    const areaName = myArea ? (pickedPlaceName(myArea.label) ?? myArea.label) : null;
+    const pins = (people.list ?? []).map((w) => personPin(w, people.now)).filter((p): p is JobPin => p !== null);
+    const openPeopleMap = () =>
+      myArea ? go('nearMap', { mode: 'people', centre: { lat: myArea.lat, lng: myArea.lng }, radiusKm: NEAR_PEOPLE_KM }) : go('explore');
+    const nearest = (people.list ?? []).reduce((m, w) => Math.min(m, w.km), Infinity);
+    const nearestText = Number.isFinite(nearest) ? (nearest < 1 ? 'under 1 km' : `${nearest.toFixed(nearest < 10 ? 1 : 0)} km`) : null;
+    const mapCard = !myArea ? (
+      <MapHeroCard
+        title={myAreaLoaded ? 'See workers near you' : 'Finding your area…'}
+        sub="Set your area so workers near you see your posts"
+        action="Set your area"
+        onAction={() => setPickPlace(true)}
+      />
+    ) : (
+      <MapHeroCard
+        live={counts ? `${counts.live} active now` : null}
+        title={
+          !counts
+            ? `Workers near ${areaName ?? 'you'}`
+            : counts.n === 0
+              ? `No workers within ${NEAR_PEOPLE_KM} km yet`
+              : `${peopleCountText(counts.n)} ${counts.n === 1 ? 'worker' : 'workers'} within ${NEAR_PEOPLE_KM} km`
+        }
+        sub={
+          counts && counts.n === 0
+            ? 'Post a task: people online can still send offers'
+            : nearestText
+              ? `Nearest is ${nearestText} away`
+              : null
+        }
+        action="Open the full map"
+        onAction={openPeopleMap}
+      />
+    );
+    const composer = (
+      <View style={{ flex: 1, gap: 16 }}>
+        <PanelTitle title="What do you need done?" onHow={() => go('intro', { replay: true, side: 'hire' })} />
+        <RNText style={tx('500', desktopUi.type.body.fontSize, t.colors.muted, { lineHeight: 22 })}>Ask for anything. Someone gets it done for you.</RNText>
+        <Pressable
+          onPress={openComposer}
+          onHoverIn={() => setAskPaused(true)}
+          onHoverOut={() => setAskPaused(false)}
+          onFocus={() => setAskPaused(true)}
+          onBlur={() => setAskPaused(false)}
+          accessibilityRole="button"
+          accessibilityLabel="Say what you need. Opens the new task screen"
+          style={({ hovered }: { pressed: boolean; hovered?: boolean }) => ({
+            minHeight: 96,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: hovered ? t.colors.accent : t.colors.line,
+            backgroundColor: t.colors.bg,
+            paddingHorizontal: 16,
+            paddingVertical: 14,
+          })}
+        >
+          <RotatingExample prefix="Type it your way: " paused={askPaused} style={{ ...tx('400', desktopUi.type.body.fontSize, t.colors.muted, { lineHeight: 22 }) }} />
+        </Pressable>
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <DeskButton label="Post task" onPress={openComposer} icon="chevronRight" flex a11y="Post a task. Opens the new task screen" />
+          {/* The Emergency control (docs/design/now-button): opens the Emergency sheet. */}
+          <DeskButton
+            label="Emergency"
+            kind="emergency"
+            icon="siren"
+            testID="now-button"
+            a11y="Emergency: need help right now"
+            onPress={() => setNowSheet({ choice: null })}
+          />
+        </View>
+        <View style={{ flex: 1 }} />
+        <PanelTrust worker={false} onPress={() => setSafeOpen(true)} />
       </View>
+    );
+    const newest = posted.find((p) => p.title.trim().length > 0) ?? null;
+    const newestWhere = newest ? (newest.loc_lat === null ? 'Remote' : roughPlace(newest.loc_label)) : null;
+    const busyLine = trending
+      .slice(0, 3)
+      .map((c) => c.category)
+      .join(', ');
+    const openLive = () => setLiveOpen(true);
+
+    return (
+      <>
+      <View style={{ paddingHorizontal: 20, paddingTop: 24, paddingBottom: 48, width: '100%', maxWidth: HOME_COLUMN_MAX, alignSelf: 'center', gap: 32 }}>
+        {header === undefined ? areaBar(false) : header}
+        <HomeMapHero
+          testID="home-hire-map"
+          map={(left) => (
+            <JobsMap
+              me={myArea}
+              pins={pins}
+              selectedId={null}
+              onSelect={openPeopleMap}
+              ringKm={NEAR_PEOPLE_KM}
+              tone="people"
+              fill={{ top: 0, bottom: 0, left }}
+              startZoom={myArea ? 12 : 11}
+            />
+          )}
+          panel={composer}
+          overlay={<MapShortcuts worker={false} overlay />}
+          card={mapCard}
+        />
+        {/* The live numbers once each (1.19 R): Just posted, Done today, Busy on TaskDrop. The live sheet holds each
+            list in full, with "post one like it" and the busy categories. */}
+        <View testID="home-live-row" style={{ flexDirection: 'row', gap: 16 }}>
+          <StatTile
+            label="Just posted"
+            dot
+            line={newest ? [newest.title, newestWhere].filter(Boolean).join(' · ') : 'Nothing new yet'}
+            value={newest ? rupees(newest.benchmark_minor / 100) : null}
+            onPress={openLive}
+            a11y={newest ? `Just posted: ${newest.title}. Opens what is live near you` : 'Just posted. Opens what is live near you'}
+          />
+          <StatTile
+            label="Done today"
+            big
+            line={areaName ? `near ${areaName}` : 'on TaskDrop'}
+            value={shownPulse ? String(shownPulse.doneToday) : '–'}
+            onPress={openLive}
+            a11y={`${shownPulse ? shownPulse.doneToday : 'No'} tasks done today. Opens what is live near you`}
+          />
+          <StatTile
+            label="Busy on TaskDrop"
+            line={busyLine || 'Quiet right now'}
+            onPress={openLive}
+            a11y={`Busy on TaskDrop: ${busyLine || 'quiet right now'}. Opens what is live near you`}
+          />
+        </View>
+        <HomeNewHereCard />
+        {rows.length > 0 ? (
+          <PublishedTable
+            rows={rows}
+            total={postCount}
+            onOpen={(task) => (task.crew_id ? go('crew', { crewId: task.crew_id, member: true }) : openPostedTask(task, go))}
+            onManage={() => go('myTasks')}
+          />
+        ) : null}
+        {/* Owner, 28 Nov: Only on TaskDrop high on the page; Help improve TaskDrop closes it. */}
+        {only}
+        {ideas}
+        {footer}
+        <HomeImproveCard />
+      </View>
+      {sheets}
+      </>
     );
   }
 
@@ -489,13 +650,26 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
     <>
       <View style={{ paddingHorizontal: 20 }}>
         {areaBar(false)}
-        <JustPosted tasks={posted} onOpen={postLike} onOpenList={() => setLiveOpen(true)} />
+        {/* Review fix I18/A17: the ask box comes first; Just posted is one slim row under it. */}
         {hero}
+        <HomeNewHereCard />
+        <JustPosted tasks={posted} onOpenList={() => setLiveOpen(true)} />
 
-        <HomeNeedsNow items={needs} side="hire" onPick={pickNeed} allCount={postCount} />
-
-        {/* 1.19 H: the same short live map card as Earn, in jade, then shortcuts to the map. */}
-        {helpersMap}
+        {short && width >= 600 ? (
+          // D18: a phone on its side keeps the phone layout; its cards flow side by side.
+          <View testID="home-short-row" style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginTop: 12 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <HomeNeedsNow items={needs} side="hire" onPick={pickNeed} allCount={postCount} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>{helpersMap}</View>
+          </View>
+        ) : (
+          <>
+            <HomeNeedsNow items={needs} side="hire" onPick={pickNeed} allCount={postCount} />
+            {/* 1.19 H: the same short live map card as Earn, in jade, then shortcuts to the map. */}
+            {helpersMap}
+          </>
+        )}
 
         {/* D22 H1: what only TaskDrop does, as big icons. Owner, 28 Nov: high on the page, where "Help improve
             TaskDrop" used to be. */}
@@ -509,72 +683,51 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
       {footer}
       {/* Owner, 28 Nov: a small "Help improve TaskDrop" card closes the page (the full board is on Profile). The room
           under it keeps the drop button off it. */}
-      <View style={{ paddingHorizontal: 20, paddingBottom: 110 }}>
+      <View style={{ paddingHorizontal: 20, paddingBottom: 132 }}>
         <HomeImproveCard />
       </View>
     </>
   );
 }
 
+/** How long the Just posted row holds each task. */
+const TICKER_HOLD_MS = 3500;
+
 /**
- * A news-style strip of what other people are posting right now, so a new customer sees what the app is for.
- * Titles scroll right to left at motion.tickerPxPerSec; a tap opens the live sheet with the full list. Reduced
- * motion shows the newest title still. Nothing renders until there is something real to show. `rail` (desktop,
- * WebHire): the newest few as a list card in the right rail instead of the moving strip.
+ * A news-style row of what other people are posting right now, so a new customer sees what the app is for. One
+ * task at a time, so no title is ever cut mid-word: the title ends in an ellipsis when long and the price stays
+ * whole; a tap opens the live sheet with the full list. Reduced motion shows the newest still. Nothing renders
+ * until there is something real to show. (The desktop Home has the Just posted tile under its map instead, task 1.27.)
  */
-function JustPosted({ tasks, onOpen, onOpenList, rail = false }: { tasks: Task[]; onOpen: (prompt: string) => void; onOpenList: () => void; rail?: boolean }) {
+function JustPosted({ tasks, onOpenList }: { tasks: Task[]; onOpenList: () => void }) {
   const t = useTheme();
   const reduced = useReducedMotion();
-  const [copyW, setCopyW] = useState(0);
-  const x = useRef(new Animated.Value(0)).current;
+  const [at, setAt] = useState(0);
+  const shown = useRef(new Animated.Value(1)).current;
   const rows = tasks.filter((r) => r.title.trim().length > 0);
-  const strip = rows.slice(0, 12);
-  const key = strip.map((r) => r.id).join(',');
-  const speed = t.motion.tickerPxPerSec;
+  const turns = reduced ? 1 : Math.min(rows.length, 12);
 
-  // A new list has a new width: stop, measure again, restart from the left.
+  // One task at a time: the next rises in after a short hold.
   useEffect(() => {
-    setCopyW(0);
-  }, [key]);
+    if (turns < 2) return;
+    const id = setInterval(() => setAt((i) => i + 1), TICKER_HOLD_MS);
+    return () => clearInterval(id);
+  }, [turns]);
+  const index = at % turns;
   useEffect(() => {
-    x.setValue(0);
-    if (reduced || copyW <= 0) return;
-    const loop = Animated.loop(
-      Animated.timing(x, { toValue: -copyW, duration: (copyW / speed) * 1000, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' }),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [x, reduced, copyW, speed]);
+    if (turns < 2) {
+      shown.setValue(1);
+      return;
+    }
+    shown.setValue(0);
+    const anim = Animated.timing(shown, { toValue: 1, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' });
+    anim.start();
+    return () => anim.stop();
+  }, [index, turns, shown]);
 
   if (rows.length === 0) return null;
 
-  if (rail) {
-    return (
-      <RailCard title="Just posted" dot link="See what people are posting" onLink={onOpenList} limit={3}>
-        {rows.slice(0, 5).map((r, i) => (
-          <RailRow
-            key={r.id}
-            first={i === 0}
-            title={r.title}
-            sub={[r.loc_lat === null ? 'Remote' : (roughPlace(r.loc_label) ?? ''), timeAgo(r.created_at)].filter(Boolean).join(' · ')}
-            value={r.benchmark_minor > 0 ? rupees(r.benchmark_minor / 100) : undefined}
-            onPress={() => onOpen(r.title)}
-          />
-        ))}
-      </RailCard>
-    );
-  }
-
-  const item = (r: Task, i: number) => (
-    <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center' }}>
-      {i > 0 ? <RNText style={tx('700', 12, t.colors.muted, { marginHorizontal: 18 })}>•</RNText> : null}
-      <RNText style={tx('600', 13, t.colors.ink)} numberOfLines={1}>
-        {r.title}
-      </RNText>
-      {r.benchmark_minor > 0 ? <RNText style={tx('700', 13, t.colors.ink)}>{` · ${rupees(r.benchmark_minor / 100)}`}</RNText> : null}
-    </View>
-  );
-  const copy = <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: 36 }}>{strip.map(item)}</View>;
+  const row = rows[index] ?? rows[0]!;
 
   return (
     <Pressable
@@ -590,19 +743,23 @@ function JustPosted({ tasks, onOpen, onOpenList, rail = false }: { tasks: Task[]
         <LiveDot size={7} />
         <RNText style={tx('800', 12, t.colors.accentDeep)}>Just posted</RNText>
       </View>
-      <View style={{ flex: 1, overflow: 'hidden', paddingLeft: reduced ? 12 : 0 }}>
-        {reduced ? (
-          <RNText style={tx('600', 13, t.colors.ink)} numberOfLines={1}>
-            {rows[0]!.title}
-          </RNText>
-        ) : (
-          <Animated.View style={{ flexDirection: 'row', alignSelf: 'flex-start', transform: [{ translateX: x }] }}>
-            {/* Measured from the first copy only: the second is the seamless wrap-around. */}
-            <View onLayout={(e) => setCopyW(Math.round(e.nativeEvent.layout.width))}>{copy}</View>
-            <View>{copy}</View>
-          </Animated.View>
-        )}
-      </View>
+      <Animated.View
+        style={{
+          flex: 1,
+          minWidth: 0,
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingLeft: 12,
+          opacity: shown,
+          transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }],
+        }}
+      >
+        {/* The title gives way with an ellipsis; the price is always whole. */}
+        <RNText style={tx('600', 13, t.colors.ink, { flexShrink: 1, minWidth: 0 })} numberOfLines={1}>
+          {row.title}
+        </RNText>
+        {row.benchmark_minor > 0 ? <RNText style={tx('700', 13, t.colors.ink, { flexShrink: 0, paddingRight: 2 })} numberOfLines={1}>{` · ${rupees(row.benchmark_minor / 100)}`}</RNText> : null}
+      </Animated.View>
       <View style={{ paddingHorizontal: 10 }}>
         <Icon name="chevronRight" size={15} color={t.colors.muted} />
       </View>
@@ -615,8 +772,9 @@ function JustPosted({ tasks, onOpen, onOpenList, rail = false }: { tasks: Task[]
  * to search or use your location. Both sides of the app show it -- workers to
  * find jobs near them, posters to reach workers near them. `right`: the live pill (task 1.19 F).
  */
-/** The least room the area (pin, place name, line under it) gets beside the live pill before the pill wraps. */
-const AREA_MIN = 210;
+/** The least room the area (pin, place name, line under it) gets beside the live pill before the pill wraps.
+ *  The web needs less, to keep the pill on the same row at 390 wide as the Android app does; the place name stays whole. */
+const AREA_MIN = Platform.OS === 'web' ? 155 : 210;
 
 function AreaBar({
   label,
@@ -723,6 +881,8 @@ function EarnTop() {
   const [pickPlace, setPickPlace] = useState(false);
   const [recs, setRecs] = useState<TaskWithPoster[] | null>(null);
   const [near, setNear] = useState<(TaskWithPoster & { km: number })[] | null>(null);
+  // When `near` was read: the desktop map's pins age from it (new, today, older).
+  const [nearAt, setNearAt] = useState(0);
   const [remote, setRemote] = useState<TaskWithPoster[] | null>(null);
   const [urgent, setUrgent] = useState<TaskWithPoster[] | null>(null);
   const [saved, setSavedIds] = useState<Set<string>>(new Set());
@@ -831,17 +991,6 @@ function EarnTop() {
     };
   }, [listTick, place, radius, skillsKey, guest]);
 
-  const askedLocation = useRef(false);
-  useEffect(() => {
-    if ((!userId && !guest) || place || askedLocation.current || recs === null) return;
-    askedLocation.current = true;
-    void resolveCurrentPlace()
-      .then((found) => choosePlace(found))
-      .catch(() => {
-        /* declined or unavailable: the "Set your area" card stays */
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, guest, place, recs]);
 
   // Work near the worker's chosen area, re-read whenever the area or the
   // radius changes. Nearest first.
@@ -854,7 +1003,11 @@ function EarnTop() {
     setNear(null);
     // The same read the Find work card makes (shared for a few seconds), so the count under it is the same figure.
     void readNearJobs(place, radius)
-      .then((rows) => alive && setNear(rows))
+      .then((rows) => {
+        if (!alive) return;
+        setNearAt(Date.now());
+        setNear(rows);
+      })
       .catch(() => alive && setNear([]));
     return () => {
       alive = false;
@@ -862,7 +1015,12 @@ function EarnTop() {
   }, [place, radius]);
 
   const w = stats && stats.role === 'worker' ? stats : null;
-  const level = levelFor(w?.jobsDone ?? 0, rating);
+  // J7: the level and tasks on the go from the last read show at once, with an "updating" dot, until the fresh read.
+  const levelKnown = useLastKnown<{ jobsDone: number; rating: number; live: number }>(
+    guest ? null : knownKey(userId, 'level'),
+    w ? { jobsDone: w.jobsDone, rating, live: w.jobsLive } : null,
+  );
+  const level = levelFor(levelKnown.value?.jobsDone ?? 0, levelKnown.value?.rating ?? 0);
 
   const toggleSave = async (id: string) => {
     // Already saved: ask before removing it. Saving stays one tap.
@@ -896,6 +1054,7 @@ function EarnTop() {
       flash(e instanceof Error ? e.message : 'Could not save your area'),
     );
   };
+  useAskLocationOnArrival({ signedIn: !!userId || guest, hasPlace: !!place, ready: placeKnown, onFound: choosePlace });
 
   // Two per chip to start with; "Show more" opens the rest in place. On a desktop two is one full row of the main
   // column beside the rail (the page-wide column count left a lone card on a second row, 1.19 R).
@@ -945,13 +1104,13 @@ function EarnTop() {
 
   const areaName = place ? pickedPlaceName(place.label) : null;
   // The same words as the Find work card ("114 jobs within 10 km"), from the same read and filters.
-  const pillText = place && near !== null ? (near.length === 0 ? 'No jobs near you yet' : jobsSummary(near.filter((r) => matchesJob(r, jobFilters)).length, 0, radius, 'local', { near: capped(near.length, FIND_WORK_LIMIT) })) : null;
+  const pillText = place && near !== null ? (near.length === 0 ? 'No tasks near you yet' : jobsSummary(near.filter((r) => matchesJob(r, jobFilters)).length, 0, radius, 'local', { near: capped(near.length, FIND_WORK_LIMIT) })) : null;
 
   const areaBar = (inHeader: boolean) => (
     <AreaBar
       label={place?.label ?? null}
       pending={!placeKnown}
-      sub={(a, n) => (a && a !== n ? `${a} · jobs near you` : a ? 'Showing jobs near you' : 'To show jobs near you')}
+      sub={(a, n) => (a && a !== n ? `${a} · tasks near you` : a ? 'Showing tasks near you' : 'To show tasks near you')}
       onPress={() => setPickPlace(true)}
       flush={inHeader}
       inHeader={inHeader}
@@ -965,8 +1124,8 @@ function EarnTop() {
     left: desktop ? areaBar(true) : undefined,
     center: desktop ? (
       <HeaderSearch
-        placeholder="Search jobs: data entry, logo, tutoring…"
-        label="Search jobs"
+        placeholder="Search tasks: data entry, logo, tutoring…"
+        label="Search tasks"
         onSubmit={(q) => go('explore', q ? { q } : { focusSearch: Date.now() })}
       />
     ) : undefined,
@@ -977,7 +1136,8 @@ function EarnTop() {
   const levelCard = (
     <HeroCard radius={desktop ? 16 : 24} padding={18} watermark={false} ringSize={200}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <RNText style={tx('700', 12, onHero.text, { flex: 1 })}>Find your next job</RNText>
+        <RNText style={tx('700', 12, onHero.text, { flex: 1 })}>Find your next task</RNText>
+        {levelKnown.updating ? <UpdatingDot color={onHero.text} /> : null}
         {/* D22 H2: "How TaskDrop works" is the ? in the card's corner, as on the Hire side. */}
         <HowButton onPress={() => go('intro', { replay: true, side: 'earn' })} size={28} />
       </View>
@@ -999,12 +1159,12 @@ function EarnTop() {
           </View>
           <RNText style={tx('500', 12, onHero.text, { marginTop: 8 })}>
             {level.next
-              ? `${level.jobsToGo} job${level.jobsToGo === 1 ? '' : 's'}${level.ratingShort ? ` + ★ ${level.next.rating}` : ''} to ${level.next.name}`
+              ? `${level.jobsToGo} task${level.jobsToGo === 1 ? '' : 's'}${level.ratingShort ? ` + ★ ${level.next.rating}` : ''} to ${level.next.name}`
               : 'Highest level'}
           </RNText>
         </View>
         <View style={{ alignItems: 'center', minWidth: 64 }}>
-          <RNText style={tx('800', 30, onHero.text, { fontVariant: ['tabular-nums'] })}>{w?.jobsLive ?? 0}</RNText>
+          <RNText style={tx('800', 30, onHero.text, { fontVariant: ['tabular-nums'] })}>{levelKnown.value?.live ?? 0}</RNText>
           <RNText style={tx('600', 11.5, onHero.text)}>on the go</RNText>
         </View>
       </View>
@@ -1014,7 +1174,7 @@ function EarnTop() {
         <Pressable
           onPress={() => go('explore', { focusSearch: Date.now() })}
           accessibilityRole="search"
-          accessibilityLabel="Search jobs"
+          accessibilityLabel="Search tasks"
           style={({ pressed }) => ({
             flexDirection: 'row',
             alignItems: 'center',
@@ -1032,7 +1192,7 @@ function EarnTop() {
         >
           <Icon name="search" size={17} color={t.colors.muted} />
           <RNText style={tx('400', 14, t.colors.muted, { flex: 1, paddingVertical: 8 })} numberOfLines={1}>
-            Search jobs: data entry, logo, tutoring…
+            Search tasks: data entry, logo, tutoring…
           </RNText>
           <View style={{ width: 38, height: 38, borderRadius: 999, backgroundColor: t.colors.btn, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="search" size={17} color={t.colors.onBtn} strokeWidth={2} />
@@ -1066,7 +1226,7 @@ function EarnTop() {
       <View style={{ flex: 1 }}>
         <RNText style={tx('700', 14, t.colors.accentDeep)}>Set your area</RNText>
         <RNText style={tx('400', 12, t.colors.accentDeep, { marginTop: 2 })}>
-          We’ll show jobs close to where you are
+          We’ll show tasks close to where you are
         </RNText>
       </View>
       <Icon name="chevronRight" size={16} color={t.colors.accentDeep} />
@@ -1093,7 +1253,7 @@ function EarnTop() {
   // today. Each chip shows its own list, so no job is lost; the radius sits inside Near you.
   const jobsForYou = (
     <View testID="home-jobs-for-you">
-      <SectionTitle title="Jobs for you" icon="star" action="Edit skills" onAction={() => go('profileEdit')} style={{ marginTop: 32 }} />
+      <SectionTitle title="Tasks for you" icon="star" action="Edit skills" onAction={() => go('profileEdit', { tab: 'skills' })} style={{ marginTop: desktop ? 0 : 32 }} />
       <ChipRow>
         {JOB_CHIPS.map((c) => (
           <Chip
@@ -1109,7 +1269,7 @@ function EarnTop() {
       <ChipFade chip={chip}>
         {chip === 'you' ? (
           <>
-            {line(guest ? 'Open jobs on TaskDrop right now' : skills && skills.length ? skills.slice(0, 3).join(' · ') : 'Add skills to your profile for sharper matches')}
+            {line(guest ? 'Open tasks on TaskDrop right now' : skills && skills.length ? skills.slice(0, 3).join(' · ') : 'Add skills to your profile for sharper matches')}
             {jobList('you', recs, plain('Nothing open right now. Check back soon.'))}
           </>
         ) : chip === 'near' ? (
@@ -1125,7 +1285,7 @@ function EarnTop() {
                 'near',
                 near,
                 <>
-                  <RNText style={tx('700', 14, t.colors.ink)}>No jobs within {radius} km yet</RNText>
+                  <RNText style={tx('700', 14, t.colors.ink)}>No tasks within {radius} km yet</RNText>
                   <RNText style={tx('400', 12, t.colors.muted, { marginTop: 4 })}>
                     {radius < 50 ? 'Widen the radius, or try Remote.' : 'Try Remote, or another area.'}
                   </RNText>
@@ -1138,7 +1298,7 @@ function EarnTop() {
         ) : chip === 'remote' ? (
           <>
             {line('Work you can do from your phone or laptop')}
-            {jobList('remote', remote, plain('No remote jobs open right now.'))}
+            {jobList('remote', remote, plain('No remote tasks open right now.'))}
           </>
         ) : (
           <>
@@ -1156,11 +1316,12 @@ function EarnTop() {
       <View testID="home-jobs-map" style={{ marginTop: desktop ? 0 : 20 }}>
         <JobsNearHero onOpenMap={() => go('explore')} hideSetArea={guest} />
         <MapShortcuts worker />
+        <StreakLine />
       </View>
 
       {jobsForYou}
 
-      <WaysToEarn onSearch={(q) => go('explore', { q })} onAddSkill={() => go('profileEdit')} />
+      <WaysToEarn onSearch={(q) => go('explore', { q })} onAddSkill={() => go('profileEdit', { tab: 'skills' })} />
 
       <Pressable
         onPress={() => go('explore')}
@@ -1169,7 +1330,7 @@ function EarnTop() {
         accessibilityRole="button"
       >
         <HitArea x={8} y={12} />
-        <RNText style={tx('700', 13, t.colors.accentDeep)}>See every open job ›</RNText>
+        <RNText style={tx('700', 13, t.colors.accentDeep)}>See every open task ›</RNText>
       </Pressable>
 
       {/* Owner, 28 Nov: "Help improve TaskDrop" at the bottom of the page, as on Hire Home. */}
@@ -1209,26 +1370,131 @@ function EarnTop() {
   const liveCount = workerNeeds.rows.filter((r) => r.bucket === 1 || r.bucket === 2).length;
 
   if (desktop) {
-    return (
-      <View style={{ paddingHorizontal: 20, paddingTop: 24 }}>
-        {header === undefined ? areaBar(false) : header}
-        <DesktopColumns
-          main={
-            <>
-              <NeedsNow items={workerNeeds.items} onPick={pickNeed} desktop side="earn" title="Your jobs" />
-              {sections}
-            </>
-          }
-          rail={
-            <>
-              {levelCard}
-              <OnTheGoCard />
-              <EarnHowCard />
-            </>
-          }
-        />
-        {sheets}
+    // Task 1.27: the live map of task price pins leads the page, "Find your next task" over its left side. Without
+    // an area the map still shows (a default city) and its card asks for the area.
+    const shownNear = near ? near.filter((r) => matchesJob(r, jobFilters)) : null;
+    const pins = (shownNear ?? []).map((r) => jobPin(r, nearAt)).filter((x): x is JobPin => x !== null);
+    const best = (shownNear ?? []).reduce((m, r) => Math.max(m, r.benchmark_minor), 0);
+    const nearestKm = (shownNear ?? []).reduce((m, r) => Math.min(m, r.km), Infinity);
+    const nearestText = Number.isFinite(nearestKm) ? (nearestKm < 1 ? 'under 1 km' : `${nearestKm.toFixed(nearestKm < 10 ? 1 : 0)} km`) : null;
+    const mapCard = !place ? (
+      <MapHeroCard
+        title={placeKnown ? 'See tasks near you' : 'Finding your area…'}
+        sub="Set your area to see tasks and prices near you"
+        action="Set your area"
+        onAction={() => setPickPlace(true)}
+      />
+    ) : (
+      <MapHeroCard
+        title={
+          shownNear === null
+            ? `Tasks near ${areaName ?? 'you'}`
+            : shownNear.length === 0
+              ? `No tasks within ${radius} km`
+              : jobsSummary(shownNear.length, 0, radius, 'local', { near: capped(near?.length ?? 0, FIND_WORK_LIMIT) })
+        }
+        sub={
+          shownNear && shownNear.length > 0
+            ? `Top pay ${rupees(best / 100)}${nearestText ? ` · nearest ${nearestText} away` : ''}`
+            : shownNear
+              ? 'Widen the distance, or try remote work'
+              : null
+        }
+        extra={
+          <View style={{ marginTop: 4, alignSelf: 'flex-start' }}>
+            <RadiusSegments radii={RADII} value={radius} onPick={setRadius} />
+          </View>
+        }
+        action="Open the full map"
+        onAction={() => go('explore')}
+      />
+    );
+    const findPanel = (
+      <View style={{ flex: 1, gap: 16 }}>
+        <PanelTitle title="Find your next task" onHow={() => go('intro', { replay: true, side: 'earn' })} />
+        <RNText style={tx('500', desktopUi.type.body.fontSize, t.colors.muted, { lineHeight: 22 })}>Tasks near you and online, from people who need them done.</RNText>
+        {/* A guest has no level yet: the panel goes straight to the work. */}
+        {guest ? null : (
+          <View style={[cardSurface(t, 16), { padding: 16, flexDirection: 'row', alignItems: 'center', gap: 16 }]}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <RNText style={tx('800', desktopUi.type.cardTitle.fontSize, t.colors.ink, { letterSpacing: desktopUi.type.cardTitle.letterSpacing })}>{level.name}</RNText>
+                {levelKnown.updating ? <UpdatingDot /> : null}
+              </View>
+              <View style={{ height: 6, borderRadius: 999, backgroundColor: t.colors.surface2, marginTop: 8, overflow: 'hidden' }}>
+                <GrowBar pct={Math.round(level.progress * 100)} color={t.colors.accent} track="transparent" flush />
+              </View>
+              <RNText style={tx('500', desktopUi.type.label.fontSize, t.colors.muted, { marginTop: 8 })} numberOfLines={1}>
+                {level.next
+                  ? `${level.jobsToGo} task${level.jobsToGo === 1 ? '' : 's'}${level.ratingShort ? ` + ★ ${level.next.rating}` : ''} to ${level.next.name}`
+                  : 'Highest level'}
+              </RNText>
+            </View>
+            <View style={{ alignItems: 'center', minWidth: 72 }}>
+              <RNText style={tx('800', desktopUi.type.section.fontSize, t.colors.ink, { fontVariant: ['tabular-nums'] })}>{levelKnown.value?.live ?? 0}</RNText>
+              <RNText style={tx('600', desktopUi.type.badge.fontSize, t.colors.muted)}>on the go</RNText>
+            </View>
+          </View>
+        )}
+        <DeskButton label="Find work" icon="search" onPress={() => go('explore', { focusSearch: Date.now() })} a11y="Find work. Opens the task list with search" />
+        <View style={{ flex: 1 }} />
+        <PanelTrust worker onPress={() => setSafeOpen(true)} />
       </View>
+    );
+    return (
+      <>
+        <View style={{ paddingHorizontal: 20, paddingTop: 24, paddingBottom: 48, width: '100%', maxWidth: HOME_COLUMN_MAX, alignSelf: 'center', gap: 32 }}>
+          {header === undefined ? areaBar(false) : header}
+          <View testID="home-jobs-map" style={{ gap: 16 }}>
+            <HomeMapHero
+              testID="home-earn-map"
+              map={(left) => (
+                <JobsMap
+                  me={place}
+                  pins={pins}
+                  selectedId={null}
+                  onSelect={(id) => {
+                    const hit = (shownNear ?? []).find((r) => r.id === id);
+                    if (hit) go('taskDetail', { row: taskToFeedRow(hit) });
+                  }}
+                  ringKm={radius}
+                  fill={{ top: 0, bottom: 0, left }}
+                  startZoom={place ? 12 : 11}
+                />
+              )}
+              panel={findPanel}
+              overlay={<MapShortcuts worker overlay />}
+              card={mapCard}
+            />
+            <StreakLine />
+          </View>
+          <NeedsNow items={workerNeeds.items} onPick={pickNeed} desktop side="earn" title="Your tasks" />
+          {/* What used to be the right rail: the work in hand, and how earning works, side by side. */}
+          <View style={{ flexDirection: 'row', gap: 16, alignItems: 'stretch' }}>
+            {userId ? (
+              <View style={{ flex: 2, minWidth: 0 }}>
+                <OnTheGoCard />
+              </View>
+            ) : null}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <EarnHowCard />
+            </View>
+          </View>
+          {jobsForYou}
+          <WaysToEarn onSearch={(q) => go('explore', { q })} onAddSkill={() => go('profileEdit', { tab: 'skills' })} />
+          <Pressable
+            onPress={() => go('explore')}
+            style={{ alignSelf: 'center' }}
+            hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+            accessibilityRole="button"
+          >
+            <HitArea x={8} y={12} />
+            <RNText style={tx('700', desktopUi.type.label.fontSize, t.colors.accentDeep)}>See every open task ›</RNText>
+          </Pressable>
+          <HomeImproveCard />
+        </View>
+        {sheets}
+      </>
     );
   }
 
@@ -1311,7 +1577,7 @@ function nextStep(task: Task, offers: number): PublishedStep {
         : { line: 'Waiting for offers', button: 'Open', tone: 'muted' };
     case 'LOCKED':
       return task.funded_at
-        ? { line: 'Helper about to start', button: 'Open', tone: 'muted' }
+        ? { line: 'Worker about to start', button: 'Open', tone: 'muted' }
         : { line: 'Pay to start', button: 'Pay', tone: 'accent' };
     case 'TASK_STARTED':
       return { line: 'Work underway', button: 'Track', tone: 'muted' };
@@ -1360,7 +1626,7 @@ function OnlyOnTaskDrop({
 }: {
   onHunt: () => void;
   onBigDay: () => void;
-  onPrompt: (prompt: string) => void;
+  onPrompt: (prompt: string, idea: IdeaKind) => void;
 }) {
   const t = useTheme();
   const { desktop } = useLayout();
@@ -1373,10 +1639,65 @@ function OnlyOnTaskDrop({
   const items: { icon: IconName; title: string; bg: string; ink: string; isNew?: boolean; onPress: () => void }[] = [
     { icon: 'search', title: 'Find it\nfor me', bg: t.colors.accentSoft, ink: t.colors.accentDeep, isNew: true, onPress: onHunt },
     { icon: 'calendarCheck', title: 'Plan a\nbig day', bg: t.colors.btn, ink: t.colors.onBtn, onPress: onBigDay },
-    { icon: 'users', title: 'Many\nhands', bg: t.colors.hero, ink: onHero.text, onPress: () => onPrompt('I need a few people together to ') },
-    { icon: 'chat', title: 'Get\nopinions', bg: t.colors.signalFill, ink: onHero.text, onPress: () => onPrompt(opinions?.prompt ?? 'Ask people which they prefer: ') },
-    { icon: 'tag', title: 'Price\ncheck', bg: t.colors.btn, ink: t.colors.onBtn, onPress: () => onPrompt(prices?.prompt ?? 'Find 3 shops near me that sell ') },
+    { icon: 'users', title: 'Many\nhands', bg: t.colors.hero, ink: onHero.text, onPress: () => onPrompt('I need a few people together to ', 'many_hands') },
+    { icon: 'chat', title: 'Get\nopinions', bg: t.colors.signalFill, ink: onHero.text, onPress: () => onPrompt(opinions?.prompt ?? 'Ask people which they prefer: ', 'opinions') },
+    { icon: 'tag', title: 'Price\ncheck', bg: t.colors.btn, ink: t.colors.onBtn, onPress: () => onPrompt(prices?.prompt ?? 'Find 3 shops near me that sell ', 'price_check') },
   ];
+  if (desktop) {
+    // Task 1.27: a section on the page (no card round it), five equal tiles in one row, icon over the title.
+    return (
+      <View testID="home-only-on-taskdrop" style={{ gap: 16 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <RNText accessibilityRole="header" style={tx('800', desktopUi.type.section.fontSize, t.colors.ink, { letterSpacing: desktopUi.type.section.letterSpacing })}>Only on TaskDrop</RNText>
+          <RNText style={tx('500', desktopUi.type.body.fontSize, t.colors.muted, { flex: 1 })} numberOfLines={1}>
+            Things you can post here that other apps do not do.
+          </RNText>
+          {/* These are kinds of posts, so they carry the Ideas tag. */}
+          <IdeaTag plural />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 16 }}>
+          {items.map((x) => (
+            <Pressable
+              key={x.title}
+              onPress={x.onPress}
+              accessibilityRole="button"
+              accessibilityLabel={x.isNew ? `${x.title.replace('\n', ' ')}. New` : x.title.replace('\n', ' ')}
+              style={({ hovered, pressed }: { pressed: boolean; hovered?: boolean }) => [
+                cardSurface(t, 16),
+                {
+                  flex: 1,
+                  minWidth: 0,
+                  height: 120,
+                  padding: 16,
+                  justifyContent: 'space-between',
+                  backgroundColor: hovered ? t.colors.surface2 : t.colors.surface,
+                  opacity: pressed ? 0.85 : 1,
+                },
+              ]}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: x.bg, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name={x.icon} size={20} color={x.ink} strokeWidth={2.2} />
+                </View>
+                {x.isNew ? (
+                  <View style={{ borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: t.colors.signalFill }}>
+                    <RNText style={tx('800', desktopUi.type.badge.fontSize, onHero.text)}>New</RNText>
+                  </View>
+                ) : null}
+              </View>
+              <RNText style={tx('700', desktopUi.type.body.fontSize, t.colors.ink, { lineHeight: 22 })} numberOfLines={1}>
+                {x.title.replace('\n', ' ')}
+              </RNText>
+            </Pressable>
+          ))}
+        </View>
+        <RNText style={tx('500', desktopUi.type.body.fontSize, t.colors.muted, { lineHeight: 21 })}>
+          <RNText style={tx('700', desktopUi.type.body.fontSize, t.colors.accentDeep)}>Find it for me: </RNText>
+          many people look at once, you pay only the one who finds it.
+        </RNText>
+      </View>
+    );
+  }
   return (
     <View testID="home-only-on-taskdrop" style={[cardSurface(t, 20), { marginTop: 28, padding: 16 }]}>
       {/* Owner, 28 Nov: a clear heading, the same size as the page's other section titles, with one line under it. */}

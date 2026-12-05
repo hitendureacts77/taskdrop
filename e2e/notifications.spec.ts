@@ -60,3 +60,39 @@ test("the bell on an open page counts a new notification without a refresh (Phas
     await raviContext.close();
   }
 });
+
+/**
+ * Review fix B12: the list has kind chips and a settings gear; the settings screen saves to the server,
+ * and "Money and safety" cannot be switched off.
+ */
+test("notification settings: kind chips, the gear, and a switch the server keeps (B12)", async ({ browser, playwright }) => {
+  const request = await playwright.request.newContext();
+  const context = await browser.newContext({ storageState: ASHA.state });
+  try {
+    const page = await context.newPage();
+    await page.goto("/notifications");
+    for (const chip of ["All", "Offers", "Messages", "Money", "Updates"]) {
+      await expect(page.getByRole("button", { name: chip, exact: true }).first()).toBeVisible();
+    }
+    await page.getByRole("button", { name: "Money", exact: true }).first().click();
+    await page.getByLabel("Notification settings").first().click();
+    await expect(page).toHaveURL(/\/notifications\/settings/);
+    await expect(page.getByText("What reaches your phone", { exact: false }).first()).toBeVisible();
+    await expect(page.getByText("Always on").first()).toBeVisible();
+    await expect(page.getByText("Tell me about new tasks").first()).toBeVisible();
+
+    const asha = apiAs(request, await accessToken(page));
+    type S = { tips: boolean; alerts: { per_day: number } };
+    const before = must(await asha<S>("getNotificationSettings", {}), "getNotificationSettings");
+    await page.getByRole("switch", { name: "Tips and ideas" }).click();
+    await expect
+      .poll(async () => must(await asha<S>("getNotificationSettings", {}), "read").tips, { timeout: 15_000 })
+      .toBe(!before.tips);
+    // The server refuses a number the screen does not offer.
+    const bad = await asha("setNotificationSettings", { alertsPerDay: 4 });
+    expect(bad.error).toBeTruthy();
+    must(await asha("setNotificationSettings", { tips: before.tips }), "restore");
+  } finally {
+    await context.close();
+  }
+});

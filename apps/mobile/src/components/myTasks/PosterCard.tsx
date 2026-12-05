@@ -1,5 +1,6 @@
 import { Text as RNText } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
+import { useNav } from '../../providers/NavProvider';
 import { cardSurface } from '../ui';
 import { rupees, timeAgo } from '../kit';
 import { categoryLabel } from '../WorkCard';
@@ -85,6 +86,7 @@ export type PosterCardProps = {
  */
 export function PosterCard(p: PosterCardProps) {
   const t = useTheme();
+  const { go } = useNav();
   const { task, offers } = p;
   const now = Date.now();
   const tab = posterTabOf(task.status);
@@ -125,7 +127,7 @@ export function PosterCard(p: PosterCardProps) {
     <PersonRow
       face={<QuietFace icon="users" />}
       name={<PersonName>{offers > 0 ? `${offers} ${offers === 1 ? 'offer' : 'offers'}` : 'No offers yet'}</PersonName>}
-      sub={<PersonSub>{offers > 0 ? (fresh ? `${fresh} · compare and pick one` : 'Compare and pick one') : 'Helpers nearby and online can see it'}</PersonSub>}
+      sub={<PersonSub>{offers > 0 ? (fresh ? `${fresh} · compare and pick one` : 'Compare and pick one') : 'Workers nearby and online can see it'}</PersonSub>}
       money={<MoneyBlock price={rupees(task.benchmark_minor / 100)} sub="your price" />}
     />
   );
@@ -144,7 +146,8 @@ export function PosterCard(p: PosterCardProps) {
     open: p.onOpen,
     pay: p.onOpen,
     reviewWork: p.onOpen,
-    track: p.onOpen,
+    // Track work opens the task page, whose Work progress card leads (owner, 4 Dec 2026, V07).
+    track: () => go('taskManage', { taskId: task.id }),
     newDate: p.onNewDate,
     topUp: p.onTopUp,
     again: p.onAgain,

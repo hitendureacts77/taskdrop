@@ -306,7 +306,7 @@ await t("chat window: a send after the 48 hours, or on a cancelled task, is refu
 await t("chat window: a policy refusal the state cannot explain keeps the plain permission error", async () => {
   const f = chatDb(null);
   const r = await runOp("sendMessage", { taskId: TASK, body: "hello" }, ctx(f));
-  assert.ok(!r.ok && r.error.code === "42501" && /permission/.test(r.error.message));
+  assert.ok(!r.ok && r.error.code === "FORBIDDEN" && /permission/.test(r.error.message));
 });
 
 await t("chat window: a closed chat is named before a contact-details refusal, as before", async () => {
@@ -2127,6 +2127,23 @@ await t("setTaskDue: a new date or none (open task) goes to set_task_due; a past
   assert.ok(!(await runOp("setTaskDue", { taskId: "nope", dueAt: null }, ctx(fake()))).ok);
 });
 
+await t("setTaskClosed: moves a finished task to Closed or back through set_task_poster_closed; closed must be true or false", async () => {
+  const at = "2026-12-05T10:00:00Z";
+  const f = fake(() => ({ data: at, error: null }));
+  const moved = await runOp("setTaskClosed", { taskId: TASK, closed: true }, ctx(f));
+  assert.ok(moved.ok);
+  assert.equal(f.calls[0].rpc, "set_task_poster_closed");
+  assert.deepEqual(f.calls[0].args, { p_task_id: TASK, p_closed: true });
+  assert.deepEqual(moved.ok ? moved.data : null, { id: TASK, poster_closed_at: at });
+  const g = fake(() => ({ data: null, error: null }));
+  const back = await runOp("setTaskClosed", { taskId: TASK, closed: false }, ctx(g));
+  assert.ok(back.ok);
+  assert.deepEqual(g.calls[0].args, { p_task_id: TASK, p_closed: false });
+  assert.ok(!(await runOp("setTaskClosed", { taskId: TASK, closed: "yes" }, ctx(fake()))).ok);
+  assert.ok(!(await runOp("setTaskClosed", { taskId: TASK }, ctx(fake()))).ok);
+  assert.ok(!(await runOp("setTaskClosed", { taskId: "nope", closed: true }, ctx(fake()))).ok);
+});
+
 // ------------------------------------------------------------------- batch --
 
 await t("a batch runs several reads at once and answers each in order", async () => {
@@ -2557,7 +2574,7 @@ const guestPosts = () => [
 ];
 
 const SHARED_RPCS = new Set([
-  "trending_categories", "platform_highlights", "top_earners", "public_profile_stats", "ad_auction",
+  "trending_categories", "platform_highlights", "top_earners", "public_profile_stats", "ad_auction", "live_counts",
   // Smart search (migration 223): ids and scores of open posts only; the rows still come from guest_open_posts.
   "search_posts",
 ]);
@@ -2599,7 +2616,7 @@ const GUEST_ARGS: Record<string, Record<string, unknown>> = {
   workersNear: { ...HERE, radiusKm: 10 }, listActiveWorkers: {}, getProfile: { userId: HELPER1 },
   listReviewsAbout: { userId: HELPER1, role: "worker" }, signMedia: { paths: ["a/1.jpg"] },
   listTaskQuestions: { taskId: G1 }, listFeedbackBoard: { sort: "new" }, getFeedbackPost: { postId: G1 },
-  nearbyPulse: { ...HERE, radiusKm: 5 }, workerProofPhotos: { userId: HELPER1 },
+  nearbyPulse: { ...HERE, radiusKm: 5 }, workerProofPhotos: { userId: HELPER1 }, liveCounts: { ...HERE },
 };
 
 /** The names inside `export const NAME ... new Set([ ... ])` of the app's guest.ts. */
@@ -3171,6 +3188,29 @@ await t("listMyBids keeps a task's money fields only where the caller's own offe
   assert.deepEqual(SECRET_TASK.filter((k) => k in lost.tasks), []);
 });
 
+await t("migration 321: Unique is a kind, not a flag: idea passes through for a request, 'unique' becomes 'none'", async () => {
+  const task = { pillar: "x", title: "Which of these two sofas?", benchmarkMinor: 25000, timeLimitMinutes: 120 };
+  const f = fake(() => ({ data: [{ id: "t1" }], error: null }));
+  assert.ok((await runOp("createTask", { ...task, idea: "opinions", flag: "unique" }, ctx(f))).ok);
+  const row = inserted(f.calls.find((c) => c.table === "tasks" && steps(c, "insert").length > 0)!);
+  assert.equal(row.idea_kind, "opinions");
+  assert.equal(row.flag, "none", "an older app's Unique is no longer a flag");
+  assert.equal("only_on_taskdrop" in row, false, "the badge is the database's to work out");
+  const urgent = fake(() => ({ data: [{ id: "t1" }], error: null }));
+  assert.ok((await runOp("createTask", { ...task, idea: "price_check", flag: "urgent" }, ctx(urgent))).ok);
+  const urgentRow = inserted(urgent.calls.find((c) => c.table === "tasks" && steps(c, "insert").length > 0)!);
+  assert.equal(urgentRow.flag, "urgent", "the badge sits beside Urgent");
+  assert.equal(urgentRow.idea_kind, "price_check");
+  const plain = fake(() => ({ data: [{ id: "t1" }], error: null }));
+  assert.ok((await runOp("createTask", task, ctx(plain))).ok);
+  assert.equal("idea_kind" in inserted(plain.calls.find((c) => c.table === "tasks" && steps(c, "insert").length > 0)!), false);
+  const service = fake(() => ({ data: [{ id: "t1" }], error: null }));
+  assert.ok((await runOp("createTask", { ...task, kind: "service", idea: "opinions" }, ctx(service))).ok);
+  assert.equal("idea_kind" in inserted(service.calls.find((c) => c.table === "tasks" && steps(c, "insert").length > 0)!), false, "a listing is never one");
+  const bad = await runOp("createTask", { ...task, idea: "anything" }, ctx(fake()));
+  assert.ok(!bad.ok && bad.error.code === "BAD_ARGS");
+});
+
 // ---------------------------------------------------------------- City Hunt --
 
 await t("hunt: createTask passes the Hunt choice through, and only when it is set", async () => {
@@ -3226,6 +3266,24 @@ await t("hunt: the operations call their SQL functions with checked arguments", 
   assert.equal(rateBucket("huntAcceptFind"), "write");
   assert.equal(rateBucket("huntSendFind"), "write");
   assert.equal(rateBucket("huntFinds"), "read");
+});
+
+await t("V08b: listTaskOffers asks only the safe SQL function, as the caller, and is never a guest read", async () => {
+  const f = fake(() => ({ data: { total: 0, offers: [] }, error: null }));
+  const r = await runOp("listTaskOffers", { taskId: TASK }, ctx(f));
+  assert.ok(r.ok);
+  assert.deepEqual(r.ok && r.data, { total: 0, offers: [] });
+  // One call, to the migration 324 function: the bids table itself is never read by this op.
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.calls[0].rpc, "task_offer_board");
+  assert.deepEqual(f.calls[0].args, { p_task: TASK });
+  assert.equal(f.calls.some((c) => c.table === "bids"), false);
+  // A bad id never reaches the database.
+  const bad = fake();
+  assert.equal((await runOp("listTaskOffers", { taskId: "x" }, ctx(bad))).ok, false);
+  assert.equal(bad.calls.length, 0);
+  assert.equal(rateBucket("listTaskOffers"), "read");
+  assert.equal(isGuestOp("listTaskOffers"), false);
 });
 
 await t("hunt: a find's photo must be the finder's own, and a pin needs both coordinates", async () => {
@@ -3525,6 +3583,43 @@ await t("S1-21: the lists of my own things say their cap", async () => {
     await runOp(op, {}, ctx(f));
     const call = f.calls.find((c) => c.table === table)!;
     assert.deepEqual(steps(call, "limit"), [[500]], op);
+  }
+});
+
+await t("F17: a part of my lists is the live rows in one go, and history a page at a time", async () => {
+  const run = async (op: string, args: Record<string, unknown>, table: string) => {
+    const f = fake(() => ({ data: [], error: null }));
+    const r = await runOp(op, args, ctx(f));
+    assert.ok(r.ok, op);
+    return f.calls.find((c) => c.table === table)!;
+  };
+  for (const [op, table, col] of [["listMyTasks", "tasks", "poster_id"], ["listMyBids", "bids", "worker_id"], ["listMyAssignments", "assignments", "worker_id"]] as const) {
+    const past = await run(op, { part: "past", limit: 60, userId: OTHER }, table);
+    assert.deepEqual(steps(past, "range"), [[0, 59]], op);
+    assert.deepEqual(steps(past, "limit"), [], op);
+    assert.deepEqual(steps(past, "eq").find(([c]) => c === col), [col, UID], op);
+    const active = await run(op, { part: "active" }, table);
+    assert.deepEqual(steps(active, "limit"), [[500]], op);
+    assert.deepEqual(steps(active, "range"), [], op);
+    const bad = await runOp(op, { part: "everything" }, ctx(fake()));
+    assert.ok(!bad.ok, op);
+  }
+  assert.deepEqual(steps(await run("listSavedTasks", { limit: 30, offset: 30 }, "saved_tasks"), "range"), [[30, 59]]);
+  assert.deepEqual(steps(await run("listSavedTasks", {}, "saved_tasks"), "range"), []);
+});
+
+await t("F17: the history tabs are counted from the caller's own rows", async () => {
+  const f = fake((c) => c.table === "tasks"
+    ? { data: [{ status: "COMPLETED", crew_id: null }, { status: "CANCELLED", crew_id: null }, { status: "OPEN", crew_id: null }], error: null }
+    : { data: [], error: null, count: 4 });
+  const poster = await runOp("myPastCounts", { side: "poster", userId: OTHER }, ctx(f));
+  assert.deepEqual(poster.ok && poster.data, { completed: 1, closed: 1 });
+  assert.deepEqual(steps(f.calls[0], "eq").find(([c]) => c === "poster_id"), ["poster_id", UID]);
+  const w = fake(() => ({ data: [], error: null, count: 4 }));
+  const worker = await runOp("myPastCounts", { side: "worker" }, ctx(w));
+  assert.deepEqual(worker.ok && worker.data, { closed: 0, saved: 4 });
+  for (const [table, col] of [["assignments", "worker_id"], ["bids", "worker_id"], ["saved_tasks", "user_id"]] as const) {
+    assert.deepEqual(steps(w.calls.find((c) => c.table === table)!, "eq").find(([c]) => c === col), [col, UID], table);
   }
 });
 

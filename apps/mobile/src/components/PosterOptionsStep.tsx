@@ -94,11 +94,11 @@ export function optionsSummary(o: PosterOptions): string[] {
 
 const META: Record<OptionKey, { title: string; icon: IconName; what: string; tone: 'signal' | 'accent' | 'purple' | 'gold'; goodIf: string }> = {
   hunt: { title: 'Make it a Hunt', icon: 'search', what: 'Many people look at once. Pay only the person who finds it', tone: 'gold', goodIf: 'Good if you want to find a thing, like a lost item, a product in stock or a rare part, and you do not know where it is' },
-  flash: { title: 'Flash Drop', icon: 'bolt', what: 'The first helper nearby to accept gets it, within 30 minutes', tone: 'signal', goodIf: 'Good if you need help nearby in a hurry and are happy for the first fair offer to be accepted' },
-  crew: { title: 'Get a crew', icon: 'users', what: 'Several helpers, the budget split evenly, one shared chat', tone: 'accent', goodIf: 'Good if the job needs more than one person at the same time, like a house move or an event' },
+  flash: { title: 'Flash Drop', icon: 'bolt', what: 'The first worker nearby to accept gets it, within 30 minutes', tone: 'signal', goodIf: 'Good if you need help nearby in a hurry and are happy for the first fair offer to be accepted' },
+  crew: { title: 'Get a crew', icon: 'users', what: 'Several workers, the budget split evenly, one shared chat', tone: 'accent', goodIf: 'Good if the task needs more than one person at the same time, like a house move or an event' },
   regular: { title: 'Also notify someone you hired', icon: 'heart', what: 'Your task is open to everyone. They also get a message with the link', tone: 'purple', goodIf: 'Good if someone you hired before did well and you want them to see this task first' },
-  repeat: { title: 'Repeat it', icon: 'repeat', what: 'When it is done, the next one is posted by itself', tone: 'accent', goodIf: 'Good if you need the same job again and again' },
-  photos: { title: 'Before-and-after photos', icon: 'camera', what: 'The helper sends both with their proof of work', tone: 'accent', goodIf: 'Good if you want to see how it looked before and after' },
+  repeat: { title: 'Repeat it', icon: 'repeat', what: 'When it is done, the next one is posted by itself', tone: 'accent', goodIf: 'Good if you need the same task again and again' },
+  photos: { title: 'Before-and-after photos', icon: 'camera', what: 'The worker sends both with their proof of work', tone: 'accent', goodIf: 'Good if you want to see how it looked before and after' },
   liveAnswer: { title: 'Live answer', icon: 'eye', what: 'Someone nearby sends a live photo and a short reply', tone: 'accent', goodIf: 'Good if you need an answer from someone who is there right now, like a photo, a price or a queue check' },
 };
 
@@ -151,7 +151,7 @@ export function PosterOptionsStep({
     if (key === 'hunt' && (value.flash || value.crewSize >= 2 || value.liveAnswer || value.repeat || value.preferWorker)) {
       return 'Not with Flash Drop, a crew, Live answer, Repeat or Also notify';
     }
-    if (remote && (key === 'flash' || key === 'crew' || key === 'liveAnswer')) return 'For jobs at a place';
+    if (remote && (key === 'flash' || key === 'crew' || key === 'liveAnswer')) return 'For tasks at a place';
     if (key === 'crew' && value.liveAnswer) return 'A Live answer is for one person';
     if (key === 'liveAnswer' && value.crewSize >= 2) return 'Not with a crew';
     return null;
@@ -248,7 +248,7 @@ export function PosterOptionsStep({
       return (
         <View style={{ marginTop: 12, gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: t.colors.bg, borderRadius: 14, padding: 10 }}>
-            <RNText style={tx('700', 13, t.colors.ink, { flex: 1 })}>How many helpers?</RNText>
+            <RNText style={tx('700', 13, t.colors.ink, { flex: 1 })}>How many workers?</RNText>
             <Stepper
               value={value.crewSize}
               min={2}
@@ -489,9 +489,9 @@ function Stepper({ value, min, max, onChange }: { value: number; min: number; ma
   );
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      {btn('minus', 'Fewer helpers', value - 1, value > min)}
+      {btn('minus', 'Fewer workers', value - 1, value > min)}
       <RNText style={tx('800', 18, t.colors.ink, { minWidth: 20, textAlign: 'center', fontVariant: ['tabular-nums'] })}>{value}</RNText>
-      {btn('plus', 'More helpers', value + 1, value < max)}
+      {btn('plus', 'More workers', value + 1, value < max)}
     </View>
   );
 }

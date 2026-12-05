@@ -129,7 +129,7 @@ export const WIDGET_TEXT = {
   earnRows: 'Nearest tasks',
   hireLabel: 'Offers on your task',
   hireRows: 'Lowest first',
-  noOffersSub: 'Helpers can still send one',
+  noOffersSub: 'Workers can still send one',
 } as const;
 
 /** The plain words for each empty state (simple English, no emoji). */

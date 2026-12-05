@@ -26,7 +26,7 @@ export function SafetyCardSheet({
       visible={visible}
       onClose={onClose}
       title={SAFETY_CARD_TITLE}
-      subtitle="Shown once, before your first job in person."
+      subtitle="Shown once, before your first task in person."
       footer={<PrimaryButton label={doneLabel} onPress={onDone} />}
     >
       <View style={{ gap: 12 }}>

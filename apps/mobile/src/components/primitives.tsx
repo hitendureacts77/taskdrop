@@ -1,6 +1,8 @@
 import React, { useEffect, useRef } from 'react';
-import { Pressable, Animated, Platform, View, type TextStyle, type ViewStyle, type StyleProp } from 'react-native';
-import { fontFamilyFor } from '../theme';
+import { Pressable, Animated, Dimensions, Platform, View, type TextStyle, type ViewStyle, type StyleProp } from 'react-native';
+import { desktopUi, fontFamilyFor } from '../theme';
+import { DESKTOP_MIN_WIDTH } from '../lib/layout';
+import { isShortScreen } from '../lib/widthClass';
 
 /**
  * The three helpers every ported screen needs.
@@ -10,9 +12,39 @@ import { fontFamilyFor } from '../theme';
  * tune them without changing the design first.
  */
 
-/** Shorthand for the design's {font-weight, size, color, ...rest} text styles. */
+/**
+ * True on the website at desktop width: the same answer as `useLayout().desktop`, for code that cannot call a
+ * hook (style helpers). It reads the window when called, so a component picks up a resize on its next render.
+ */
+export function isDesktopWeb(): boolean {
+  if (Platform.OS !== 'web') return false;
+  const { width, height } = Dimensions.get('window');
+  return width >= DESKTOP_MIN_WIDTH && !isShortScreen(height);
+}
+
+/**
+ * Shorthand for the design's {font-weight, size, color, ...rest} text styles. On desktop web nothing is drawn
+ * under 12 px (task 1.27); phones keep the size asked for.
+ */
 export function tx(weight: string, size: number, color: string, extra?: TextStyle): TextStyle {
-  return { fontFamily: fontFamilyFor(weight), fontSize: size, color, ...extra };
+  const style: TextStyle = { fontFamily: fontFamilyFor(weight), fontSize: size, color, ...extra };
+  const tooSmall = typeof style.fontSize === 'number' && style.fontSize < desktopUi.minFontSize && isDesktopWeb();
+  return tooSmall ? { ...style, fontSize: desktopUi.minFontSize } : style;
+}
+
+/** What a Pressable's style callback gets: the website also says when the mouse is over it. */
+export type PressState = { pressed: boolean; hovered?: boolean };
+
+/** The desktop hover of a filled control: a touch lighter. */
+export const hoverLighten = { filter: `brightness(${desktopUi.hoverBrightness})` } as unknown as ViewStyle;
+
+/** The two desktop button heights (task 1.27): `lg` 48 with 12 corners, `md` 40 with 10. */
+export type ButtonSize = keyof typeof desktopUi.button;
+
+/** The box of a desktop button; add it over the phone's pill. */
+export function desktopButtonBox(size: ButtonSize): ViewStyle {
+  const b = desktopUi.button[size];
+  return { minHeight: b.height, borderRadius: b.radius, paddingHorizontal: b.padX, paddingVertical: 6 };
 }
 
 /** Scale-down press feedback, matching the markup's style-active="{{press}}". */
@@ -25,6 +57,7 @@ export function Pressy({
   disabled,
   containsControls,
   testID,
+  hoverStyle,
 }: {
   onPress?: () => void;
   scaleTo?: number;
@@ -41,6 +74,8 @@ export function Pressy({
    */
   containsControls?: boolean;
   testID?: string;
+  /** Added while the mouse is over it (website only; phones have no hover). */
+  hoverStyle?: StyleProp<ViewStyle>;
 }) {
   return (
     <Pressable
@@ -52,7 +87,11 @@ export function Pressy({
       accessibilityRole={containsControls ? undefined : 'button'}
       accessibilityLabel={label}
       accessibilityState={{ disabled: Boolean(disabled) }}
-      style={({ pressed }) => [style, { transform: [{ scale: pressed && !disabled ? scaleTo : 1 }] }]}
+      style={({ pressed, hovered }: PressState) => [
+        style,
+        hovered && !disabled ? hoverStyle : null,
+        { transform: [{ scale: pressed && !disabled ? scaleTo : 1 }] },
+      ]}
     >
       {children}
     </Pressable>

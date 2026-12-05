@@ -1,5 +1,5 @@
 import { memo, useState, type ReactNode } from 'react';
-import { View, Text as RNText, Pressable } from 'react-native';
+import { View, Text as RNText, Platform, Pressable } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import type { TaskWithPoster } from '../data/api';
 import { Icon, type IconName } from './Icon';
@@ -21,6 +21,8 @@ import { isNowTask } from '../lib/nowTask';
 import { takeHomeLine } from '../lib/heldWords';
 import { keywordIcon } from '../lib/serviceWords';
 import { unitLine } from '../lib/priceUnit';
+import { isOnlyOnTaskDrop } from '../lib/onlyOnTaskDrop';
+import { OnlyOnTaskDropPill } from './OnlyOnTaskDropPill';
 
 const CATEGORY_ICON: Record<string, IconName> = {
   'Home Services': 'home',
@@ -74,6 +76,7 @@ export const WorkCard = memo(function WorkCard({
   row = false,
   promoted,
   commission,
+  forYou = false,
 }: {
   task: TaskWithPoster;
   /** The live commission rate (lib/useFees, read once by the list): the card says what the worker is paid. */
@@ -93,6 +96,8 @@ export const WorkCard = memo(function WorkCard({
   row?: boolean;
   /** A promoted task: 'top' is one of the (at most 2) top spots (blue border), 'badge' keeps its normal place with the pill. */
   promoted?: 'top' | 'badge';
+  /** Find work > For you: the reason line is the matched one (a tick, bold). */
+  forYou?: boolean;
 }) {
   const t = useTheme();
   const { desktop } = useLayout();
@@ -139,6 +144,8 @@ export const WorkCard = memo(function WorkCard({
   else if (task.assignment_mode === 'auto') tag = <Badge label="Auto-hire" tone="accent" />;
   // A promoted task shows the PROMOTED pill in the one tag spot (Earn blue; the Hire side never sees this card).
   if (promoted && !now) tag = <PromotedPill side="earn" />;
+  // Only on TaskDrop (Unique, option 2): a kind the server marks, so it sits beside the one tag (Urgent included).
+  const only = isOnlyOnTaskDrop(task) ? <OnlyOnTaskDropPill /> : null;
 
   const place =
     km !== undefined && Number.isFinite(km)
@@ -152,6 +159,9 @@ export const WorkCard = memo(function WorkCard({
   const meta = [place, 'by ' + poster, rating ? '★ ' + rating : '', presence.label].filter(Boolean).join(' · ');
   const takeHome = takeHomeLine(task.benchmark_minor, commission, formatINR);
   const unit = unitLine(task);
+  // The card as a screen reader names it on a phone (review B17). Not on the web: the card holds its own buttons,
+  // so it is not one itself, and a name on a plain div is not allowed there.
+  const cardName = Platform.OS === 'web' ? undefined : [task.title, rupees(task.benchmark_minor / 100), place, left].filter(Boolean).join(', ');
 
   const accept = (radius: number) =>
     onAccept ? (
@@ -182,6 +192,7 @@ export const WorkCard = memo(function WorkCard({
     return (
       <Pressy
         containsControls
+        label={cardName}
         onPress={onOpen}
         scaleTo={1}
         style={{
@@ -202,6 +213,7 @@ export const WorkCard = memo(function WorkCard({
               {categoryLabel(task)}
             </RNText>
             {tag}
+            {only}
           </View>
           <RNText style={tx('800', 15.5, cInk, { letterSpacing: -0.2 })} numberOfLines={1}>
             {task.title}
@@ -214,7 +226,7 @@ export const WorkCard = memo(function WorkCard({
           <RNText style={tx('500', 12, cSub)} numberOfLines={1}>
             {meta}
           </RNText>
-          <WhyLine role="earn" why={task.match_why} />
+          <WhyLine role="earn" why={task.match_why} match={forYou} />
         </View>
         <View style={{ alignItems: 'flex-end', gap: 6 }}>
           <RNText style={tx('800', 20, cPrice, { fontVariant: ['tabular-nums'], letterSpacing: -0.3 })}>{rupees(task.benchmark_minor / 100)}</RNText>
@@ -256,6 +268,7 @@ export const WorkCard = memo(function WorkCard({
     <FadeIn duration={360} delay={Math.min(index, 6) * 60} translateY={8} style={{ marginTop: 12 }}>
       <Pressy
         containsControls
+        label={cardName}
         onPress={onOpen}
         scaleTo={0.985}
         style={[
@@ -280,6 +293,7 @@ export const WorkCard = memo(function WorkCard({
             {categoryLabel(task)}
           </RNText>
           {tag}
+          {only}
           <View style={{ flex: 1 }} />
           {onToggleSave ? (
             <Pressable
@@ -300,7 +314,7 @@ export const WorkCard = memo(function WorkCard({
         <RNText style={tx('600', 12, cSub)} numberOfLines={1}>
           {meta}
         </RNText>
-        <WhyLine role="earn" why={task.match_why} />
+        <WhyLine role="earn" why={task.match_why} match={forYou} />
         <View style={{ flex: 1 }} />
         {takeHome ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Icon } from './Icon';
 import { View, Text as RNText, Pressable, Modal, ScrollView, ActivityIndicator } from 'react-native';
-import { useTheme } from '../providers/ThemeProvider';
+import { PersonTheme, useTheme } from '../providers/ThemeProvider';
 import { tx } from './primitives';
 import { listReviewsAbout, type Review } from '../data/api';
 
@@ -38,7 +38,30 @@ function whenText(iso: string): string {
   return then.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
 }
 
-export function PersonSheet({
+type PersonSheetProps = {
+  visible: boolean;
+  onClose: () => void;
+  userId: string | null;
+  name: string;
+  meta: string;
+  rating: number;
+  ratingCount: number;
+  role: 'poster' | 'worker';
+};
+
+/**
+ * In the person's own side's colour (V08a, owner rule "two palettes"): a customer's sheet is jade even when a
+ * worker opens it in Earn mode, a worker's is royal blue.
+ */
+export function PersonSheet(props: PersonSheetProps) {
+  return (
+    <PersonTheme role={props.role}>
+      <PersonSheetBody {...props} />
+    </PersonTheme>
+  );
+}
+
+function PersonSheetBody({
   visible,
   onClose,
   userId,
@@ -48,16 +71,7 @@ export function PersonSheet({
   ratingCount,
   /** Which reputation to show: how they behave as a poster, or as a worker. */
   role,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  userId: string | null;
-  name: string;
-  meta: string;
-  rating: number;
-  ratingCount: number;
-  role: 'poster' | 'worker';
-}) {
+}: PersonSheetProps) {
   const t = useTheme();
   const [reviews, setReviews] = useState<Review[] | null>(null);
 
@@ -76,7 +90,7 @@ export function PersonSheet({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' }}>
-        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" />
+        <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" />
         <View
           style={{
             backgroundColor: t.colors.bg,
@@ -94,12 +108,14 @@ export function PersonSheet({
                 width: 52,
                 height: 52,
                 borderRadius: 999,
-                backgroundColor: t.colors.surface2,
+                backgroundColor: t.colors.accentSoft,
+                borderWidth: 1,
+                borderColor: t.colors.accentBorder,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Icon name="user" size={22} color={t.colors.muted} />
+              <Icon name="user" size={22} color={t.colors.accentDeep} />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <RNText style={tx('800', 19, t.colors.ink, { letterSpacing: -0.35 })}>{name}</RNText>
@@ -153,7 +169,7 @@ export function PersonSheet({
               </View>
             ) : reviews.length === 0 ? (
               <RNText style={tx('400', 13, t.colors.muted, { paddingVertical: 14, lineHeight: 19 })}>
-                Nothing written yet. Reviews appear here once a job with them is finished.
+                Nothing written yet. Reviews appear here once a task with them is finished.
               </RNText>
             ) : (
               reviews.map((r) => (

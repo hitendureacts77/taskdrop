@@ -102,7 +102,7 @@ function LocationPinIcon({ size = 16, color }: { size?: number; color: string })
   );
 }
 
-function ToggleSwitch({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+function ToggleSwitch({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
   const t = useTheme();
   const anim = useRef(new Animated.Value(value ? 1 : 0)).current;
 
@@ -124,7 +124,7 @@ function ToggleSwitch({ value, onChange }: { value: boolean; onChange: (v: boole
   const knobX = anim.interpolate({ inputRange: [0, 1], outputRange: [0, KNOB_TRAVEL] });
 
   return (
-    <Pressable onPress={toggle} hitSlop={8}>
+    <Pressable accessibilityRole="switch" accessibilityLabel={label} aria-checked={value} onPress={toggle} hitSlop={8}>
       <Animated.View
         style={{
           width: SWITCH_WIDTH,
@@ -319,8 +319,8 @@ function EarnSearch() {
           jobs
           place={{ label, mine: !picked, onChange: () => setPicking(true), onUseMine: () => setPicked(null) }}
           count={count}
-          words={{ one: 'job', many: 'jobs' }}
-          pending={failed ? 'Show jobs' : rows === null ? 'Searching…' : null}
+          words={{ one: 'task', many: 'tasks' }}
+          pending={failed ? 'Show tasks' : rows === null ? 'Searching…' : null}
           onDraft={(f) => {
             draft.current = f;
             setKm(f.km);
@@ -534,7 +534,7 @@ function HireSearch() {
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 22 }}>
           <RNText style={tx('400', 11, t.colors.muted, { flex: 1, letterSpacing: 1.54 })}>FIND THE WORKER IN THE RADIUS</RNText>
-          <ToggleSwitch value={radiusOn} onChange={setRadiusOn} />
+          <ToggleSwitch label="Find the worker in the radius" value={radiusOn} onChange={setRadiusOn} />
         </View>
         {radiusOn && (
           <FadeIn duration={260}>
@@ -573,7 +573,7 @@ function HireSearch() {
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 22 }}>
           <RNText style={tx('400', 11, t.colors.muted, { flex: 1, letterSpacing: 1.54 })}>BUDGET</RNText>
-          <ToggleSwitch value={budgetOn} onChange={setBudgetOn} />
+          <ToggleSwitch label="Budget" value={budgetOn} onChange={setBudgetOn} />
         </View>
         {budgetOn && (
           <FadeIn duration={260} style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>

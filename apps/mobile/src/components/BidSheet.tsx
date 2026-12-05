@@ -14,7 +14,7 @@ import { BottomSheet, Field, PrimaryButton, rupees } from './kit';
 import { formatINR } from './ui';
 import { useFees } from '../lib/useFees';
 import { takeHomeLine } from '../lib/heldWords';
-import { offerSentWords } from '../lib/offerWords';
+import { offerSentWords, type AutoHire } from '../lib/offerWords';
 import { Icon } from './Icon';
 import { SafetyCardSheet } from './SafetyCardSheet';
 import { markSafetyCardSeen, needsSafetyCard } from '../lib/safetyCard';
@@ -57,11 +57,15 @@ export function BidSheet({
   visible,
   onClose,
   onPlaced,
+  quietSent = false,
 }: {
   task: Task | null;
   visible: boolean;
   onClose: () => void;
-  onPlaced?: () => void;
+  /** Called after an offer is sent or edited; `created` is a new offer (not an edit), with what the server answered. */
+  onPlaced?: (info?: { created: boolean; priceMinor: number; counter: boolean; autoHire?: AutoHire }) => void;
+  /** The caller shows its own "Offer sent" sheet, so no toast for a new offer. */
+  quietSent?: boolean;
 }) {
   const t = useTheme();
   const { flash, celebrate } = useActions();
@@ -185,7 +189,7 @@ export function BidSheet({
       if (pitch.trim().length < 10) return flash('Tell the customer a little about why you');
       keepFields.current = true;
       return needAccount('offer', () =>
-        alive.current ? submitRef.current() : flash('Your account is ready. Open the job again to send your offer.'),
+        alive.current ? submitRef.current() : flash('Your account is ready. Open the task again to send your offer.'),
       );
     }
     if (!userId) return flash('Sign in to send an offer');
@@ -227,6 +231,7 @@ export function BidSheet({
         message: lines.join('\n'),
         proposedDueAt: timed.proposedDueAt,
       };
+      let created: { created: boolean; priceMinor: number; counter: boolean; autoHire?: AutoHire } | null = null;
       if (existing) {
         await updateBid(existing.id, fields);
         onClose();
@@ -237,9 +242,10 @@ export function BidSheet({
         // Web on Android: the one-time "get alerts when they reply" sheet comes right after the first offer.
         noteFirstAction();
         onClose();
-        celebrate(offerSentWords(`${countering ? 'Counteroffer' : 'Offer'} sent · ${rupees(asked)}`, bid.autoHire));
+        if (!quietSent) celebrate(offerSentWords(`${countering ? 'Counteroffer' : 'Offer'} sent · ${rupees(asked)}`, bid.autoHire));
+        created = { created: true, priceMinor: fields.priceMinor, counter: Boolean(countering), autoHire: bid.autoHire };
       }
-      onPlaced?.();
+      onPlaced?.(created ?? { created: false, priceMinor: fields.priceMinor, counter: false });
     } catch (e) {
       if (isNeedsAccount(e)) return;
       if (isDuplicateOfferError(e) && !existing) {
@@ -269,10 +275,17 @@ export function BidSheet({
         subtitle={task.title}
         footer={
           <PrimaryButton
-            label={existing ? 'Save changes' : auto ? 'Take this job' : countering ? 'Send a counteroffer' : 'Send offer'}
+            label={existing ? 'Save changes' : auto ? 'Take this task' : countering ? 'Send a counteroffer' : 'Send offer'}
             onPress={() => void submit()}
             busy={busy}
             disabled={!ready}
+            disabledReason={
+              loading || ready
+                ? undefined
+                : price.trim() === '' || priceError
+                  ? 'Add your price to send an offer'
+                  : 'Add a short note, at least 10 letters'
+            }
           />
         }
       >
@@ -313,7 +326,7 @@ export function BidSheet({
               placeholder={`E.g. ${budget}`}
               left={<RNText style={tx('700', 15, t.colors.muted)}>₹</RNText>}
               error={priceError}
-              hint="Offer what the job is worth to you. A price different from the budget is sent as a counteroffer."
+              hint="Offer what the task is worth to you. A price different from the budget is sent as a counteroffer."
               editable={!blocked}
             />
             {takeHome && !blocked ? (
@@ -329,9 +342,13 @@ export function BidSheet({
               onChangeText={onPitch}
               multiline
               maxLength={800}
-              placeholder="Your experience with jobs like this, and how you’ll do it"
+              placeholder="Your experience with tasks like this, and how you’ll do it"
               editable={!blocked}
             />
+            {/* Other workers see the offers on an open task (V08b, migration 324): never this note. */}
+            <RNText style={tx('500', 12, t.colors.muted, { marginTop: 6, lineHeight: 17 })}>
+              Other workers can see your name, rating and price. Your message goes only to the customer.
+            </RNText>
             {masked ? (
               <View style={{ flexDirection: 'row', gap: 6, marginTop: 8, alignItems: 'flex-start' }}>
                 <Icon name="shield" size={14} color={t.colors.goldInk} />
@@ -373,7 +390,7 @@ export function BidSheet({
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 14, backgroundColor: t.colors.accentSoft, borderRadius: 10, padding: 12 }}>
                 <Icon name="bolt" size={16} color={t.colors.accentDeep} />
                 <RNText style={tx('500', 12, t.colors.accentDeep, { flex: 1, lineHeight: 17 })}>
-                  This task is auto-hire: a price at or under {rupees(budget)} can get you the job straight away.
+                  This task is auto-hire: a price at or under {rupees(budget)} can get you the task straight away.
                 </RNText>
               </View>
             ) : null}

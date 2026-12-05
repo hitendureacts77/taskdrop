@@ -14,7 +14,7 @@ const ASKED = new Set(['release_asked', 'refund_asked', 'split_asked']);
  * Plan B: one line saying where this task's money is (waiting, held, sent, refunded). Draws nothing under
  * the wallet flow, when the task has no hold, or when the read fails.
  */
-export function HoldLine({ taskId }: { taskId: string }) {
+export function HoldLine({ taskId, onlyStuck = false }: { taskId: string; /** Only the 'taking longer' line: the page already says where the money is (a progress or report card). */ onlyStuck?: boolean }) {
   const t = useTheme();
   const { planB, mode, refresh } = useMoneyMode();
   const [getPaid, setGetPaid] = useState(false);
@@ -43,18 +43,20 @@ export function HoldLine({ taskId }: { taskId: string }) {
   if (!line) return null;
   // Hired before adding where to be paid (migration 281): the worker is asked to add it so the poster can pay.
   const addPayee = hold.mine === 'worker' && hold.status === 'awaiting_payment' && mode?.payee?.status !== 'active' && mode?.payee?.status !== 'pending';
+  // onlyStuck: the line itself only when stuck; the worker's add-UPI card still shows.
+  if (onlyStuck && !hold.stuck && !addPayee) return null;
   return (
     <>
-      <RNText style={tx('600', 12, hold.stuck ? t.colors.signalDeep : t.colors.accentDeep, { marginTop: 10 })} accessibilityLiveRegion="polite">
+      {onlyStuck && !hold.stuck ? null : <RNText style={tx('600', 12, hold.stuck ? t.colors.signalDeep : t.colors.accentDeep, { marginTop: 10 })} accessibilityLiveRegion="polite">
         {line}
-      </RNText>
+      </RNText>}
       {addPayee ? (
         <View
           style={{ marginTop: 10, backgroundColor: t.colors.accentSoft, borderRadius: 12, padding: 14 }}
         >
           <RNText style={tx('700', 14, t.colors.accentDeep)}>You're hired.</RNText>
           <RNText style={tx('400', 13, t.colors.accentDeep, { marginTop: 4, lineHeight: 19 })}>
-            Add your UPI or bank so the poster can pay and you can start.
+            Add your UPI or bank so the customer can pay and you can start.
           </RNText>
           <Pressy
             onPress={() => setGetPaid(true)}

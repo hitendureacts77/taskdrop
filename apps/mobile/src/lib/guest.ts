@@ -21,6 +21,7 @@ export const GUEST_OPS: ReadonlySet<string> = new Set([
   'countBidsByTask', 'getPosterStats', 'recommendedTasks', 'remoteTasks', 'tasksNear', 'urgentTasks',
   'workerServices', 'workersNear', 'listActiveWorkers', 'getProfile', 'listReviewsAbout', 'signMedia',
   'listTaskQuestions', 'listFeedbackBoard', 'getFeedbackPost', 'nearbyPulse', 'workerProofPhotos',
+  'liveCounts',
 ]);
 
 export const isGuestOp = (op: string) => GUEST_OPS.has(op);
@@ -35,7 +36,7 @@ export const ACCOUNT_WRITES: ReadonlySet<string> = new Set([
   'createUpload', 'deleteMyAccount', 'endMySessions', 'lockBid', 'markWorkDone', 'notifyHelperAboutTask', 'notifyRegularsAboutTask', 'openDispute', 'openTicket',
   'payTaskFromWallet', 'placeBid', 'postFeedbackIdea', 'rateTicket', 'removeListing', 'removeMedia', 'removePayoutDestination', 'removeRegular', 'reopenTicket',
   'replyTicket', 'reportContent', 'requestRevision', 'requestWithdrawal', 'resolveTicket', 'sendCrewMessage', 'sendFeedback',
-  'sendMessage', 'setDefaultPayoutDestination', 'setPromoAlerts', 'setRepeat', 'setTaskDue', 'raiseTopUp', 'setSaved', 'setWeeklyGoal', 'startPromotion', 'startTask',
+  'sendMessage', 'setDefaultPayoutDestination', 'setPromoAlerts', 'setNotificationSettings', 'setRepeat', 'setTaskDue', 'setTaskClosed', 'raiseTopUp', 'setSaved', 'setWeeklyGoal', 'startPromotion', 'startTask',
   'submitProof', 'submitReview', 'unblockUser', 'updateBid', 'updateListing', 'updateProfile', 'updateProfileExtras',
   'voteFeedbackIdea', 'huntLook', 'huntSendFind', 'huntAcceptFind', 'huntDeclineFind', 'huntAskPart', 'setMapSharing', 'setMapAudience', 'clearMapSpot',
   'hideLearnedSkill',
@@ -76,7 +77,7 @@ export type AccountReason = 'post' | 'publish' | 'offer' | 'hire' | 'chat' | 'mo
 
 /** The pop-up's headline and line for each reason (design D15, "The last tap"). */
 export const ACCOUNT_COPY: Record<AccountReason, { title: string; body: string }> = {
-  post: { title: 'Your request is ready. One step left.', body: 'Make your account to post it. Takes a minute: your number, date of birth and a code.' },
+  post: { title: 'Your task is ready. One step left.', body: 'Make your account to post it. Takes a minute: your number, date of birth and a code.' },
   publish: { title: 'Your service is ready. One step left.', body: 'Make your account to publish it. Takes a minute: your number, date of birth and a code.' },
   offer: { title: 'Your offer is ready. One step left.', body: 'Make your account to send it. Takes a minute: your number, date of birth and a code.' },
   hire: { title: 'Make your account to hire.', body: 'Your money is held safely until you approve the work.' },

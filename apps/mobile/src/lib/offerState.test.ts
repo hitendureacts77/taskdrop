@@ -43,7 +43,7 @@ test('copy: every state has a note; only send, edit, closed and hunt have a butt
   }
   assert.equal(OFFER_COPY.send.button, 'Send offer');
   assert.equal(OFFER_COPY.edit.button, 'Edit your offer');
-  assert.equal(OFFER_COPY.closed.button, 'Find another request');
+  assert.equal(OFFER_COPY.closed.button, 'Find another task');
   assert.match(OFFER_COPY.hunt.button ?? '', /looking/);
   assert.equal(OFFER_COPY.accepted.button, null);
   assert.equal(OFFER_COPY.own.button, null);

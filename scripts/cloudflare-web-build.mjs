@@ -25,6 +25,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderHeadersFile, renderRedirectsFile, routesFor, TARGETS, unhashedAssets } from './lib/cloudflare-headers.mjs';
+import { preloadList } from '../apps/mobile/scripts/web-route-pages.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(repo, 'apps', 'mobile', 'dist');
@@ -96,7 +97,9 @@ function main() {
   }
 
   const config = JSON.parse(readFileSync(join(repo, 'vercel.json'), 'utf8'));
-  const headers = renderHeadersFile(config, target);
+  const indexFile = join(DIST, 'index.html');
+  const preload = existsSync(indexFile) ? preloadList(DIST, readFileSync(indexFile, 'utf8')) : [];
+  const headers = renderHeadersFile(config, target, preload);
   const redirects = renderRedirectsFile(config);
   const routes = routesFor(config);
   if (!routes.spaFallback) warn('vercel.json has no catch-all rewrite to /index.html, so the single-page fallback in wrangler.*.jsonc is the only routing.');

@@ -31,6 +31,7 @@ const SwipeScreen = lazyScreen(() => import('../screens/SwipeScreen').then((m) =
 const ActiveScreen = lazyScreen(() => import('../screens/ActiveScreen').then((m) => m.ActiveScreen));
 const ChatScreen = lazyScreen(() => import('../screens/ChatScreen').then((m) => m.ChatScreen));
 const ReviewScreen = lazyScreen(() => import('../screens/ReviewScreen').then((m) => m.ReviewScreen));
+const ReviewSentScreen = lazyScreen(() => import('../screens/ReviewSentScreen').then((m) => m.ReviewSentScreen));
 const WalletScreen = lazyScreen(() => import('../screens/WalletScreen').then((m) => m.WalletScreen));
 const SpendingScreen = lazyScreen(() => import('../screens/WalletScreen').then((m) => m.SpendingScreen));
 const WithdrawScreen = lazyScreen(() => import('../screens/WithdrawScreen').then((m) => m.WithdrawScreen));
@@ -43,6 +44,7 @@ const AiPostScreen = lazyScreen(() => import('../screens/AiPostScreen').then((m)
 const NearMapScreen = lazyScreen(() => import('../screens/NearMapScreen').then((m) => m.NearMapScreen));
 const TaskManageScreen = lazyScreen(() => import('../screens/TaskManageScreen').then((m) => m.TaskManageScreen));
 const NotificationsScreen = lazyScreen(() => import('../screens/NotificationsScreen').then((m) => m.NotificationsScreen));
+const NotificationSettingsScreen = lazyScreen(() => import('../screens/NotificationSettingsScreen').then((m) => m.NotificationSettingsScreen));
 const InboxScreen = lazyScreen(() => import('../screens/InboxScreen').then((m) => m.InboxScreen));
 const AccountScreen = lazyScreen(() => import('../screens/AccountScreen').then((m) => m.AccountScreen));
 const HelpScreen = lazyScreen(() => import('../screens/HelpScreen').then((m) => m.HelpScreen));
@@ -89,6 +91,7 @@ export const REGISTRY: Partial<Record<ScreenName, ComponentType>> = {
   active: ActiveScreen,
   chat: ChatScreen,
   review: ReviewScreen,
+  reviewSent: ReviewSentScreen,
   wallet: WalletScreen,
   withdraw: WithdrawScreen,
   orders: OrdersScreen,
@@ -103,6 +106,7 @@ export const REGISTRY: Partial<Record<ScreenName, ComponentType>> = {
   myTasks: MyTasksScreen,
   taskManage: TaskManageScreen,
   notifications: NotificationsScreen,
+  notificationSettings: NotificationSettingsScreen,
   inbox: InboxScreen,
   account: AccountScreen,
   help: HelpScreen,

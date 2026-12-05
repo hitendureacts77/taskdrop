@@ -286,6 +286,8 @@ export function NearMap({
   const [tip, setTip] = useState(false);
   const reduced = useReducedMotion();
   const list = useRef<ScrollViewInstance>(null);
+  // Desktop: the hero, controls and tabs scroll with the list, so a row's place starts below them.
+  const listHeadH = useRef(0);
 
   // Android Back with a pin's card open closes the card first, then works as usual (P1-4).
   const inFrontHere = screen === hostScreen.current;
@@ -569,7 +571,7 @@ export function NearMap({
   // The panel's list follows a pin picked on the map.
   const scrollToRow = (id: string) => {
     const i = ids.indexOf(id);
-    if (i >= 0) list.current?.scrollTo({ y: Math.max(0, i * (ROW_H + ROW_GAP) - ROW_H), animated: !reduced });
+    if (i >= 0) list.current?.scrollTo({ y: Math.max(0, listHeadH.current + ROW_GAP + i * (ROW_H + ROW_GAP) - ROW_H), animated: !reduced });
   };
   const pick = (id: string | null) => {
     setPicked(id);
@@ -705,7 +707,7 @@ export function NearMap({
   };
 
   const fromHome = mode === 'jobs' && filters.work === 'remote';
-  const title = mode === 'jobs' ? (fromHome ? 'Remote work' : 'Work near you') : 'Helpers near you';
+  const title = mode === 'jobs' ? (fromHome ? 'Remote work' : 'Work near you') : 'Workers near you';
   const within = fromHome ? 'from anywhere' : `within ${radius} km`;
   const sub = loading ? 'Looking around…' : `${placeName} · ${within}${mode === 'people' && live > 0 ? ` · ${live} active now` : ''}`;
   // Jobs: the one shared line ("62 jobs within 10 km · 20 remote"), the same as the Find work list and card (B170).
@@ -714,17 +716,17 @@ export function NearMap({
       ? withNowTail(jobsSummary(nearJobs.length, homeCount, radius, filters.work, mapCaps), countNow(nearJobs))
       : `${count} ${count === 1 ? words.one : words.many}`;
   const withinTail = mode === 'jobs' ? '' : ` · ${within}`;
-  const pillText = busy ? 'Looking around…' : fromHome ? 'Remote jobs are in the list, not on the map' : mapPillText(total, mode === 'jobs' ? nearJobs.length : count, radius, words);
+  const pillText = busy ? 'Looking around…' : fromHome ? 'Remote tasks are in the list, not on the map' : mapPillText(total, mode === 'jobs' ? nearJobs.length : count, radius, words);
   const nextReach = KM_STEPS.find((k) => k > radius) ?? null;
 
   // What the map shows: Jobs or Helpers. Only drawn when the parent handles the change (the tab), not on the route.
   const layerOptions: { value: NearMapLayer; label: string; locked?: boolean; lockedHint?: string }[] = [
     poster
-      ? { value: 'jobs', label: 'Jobs', locked: true, lockedHint: 'Locked. Opens a switch to Earn mode' }
-      : { value: 'jobs', label: 'Jobs' },
+      ? { value: 'jobs', label: 'Tasks', locked: true, lockedHint: 'Locked. Opens a switch to Earn mode' }
+      : { value: 'jobs', label: 'Tasks' },
     poster
-      ? { value: 'people', label: 'Helpers' }
-      : { value: 'people', label: 'Helpers', locked: true, lockedHint: 'Locked. Opens a switch to Hire mode' },
+      ? { value: 'people', label: 'Workers' }
+      : { value: 'people', label: 'Workers', locked: true, lockedHint: 'Locked. Opens a switch to Hire mode' },
   ];
   // A locked option opens the switch sheet instead of changing the layer.
   const pickLayer = (l: NearMapLayer) => {
@@ -788,7 +790,7 @@ export function NearMap({
     const o = offerOf(near);
     const top = topLabel(listPeople.map((w) => offerOf(w).what));
     return {
-      label: 'NEAREST HELPER',
+      label: 'NEAREST WORKER',
       // The service leads, not the distance or a price (owner, 1 Dec 2026): the price shows on the helper's sheet.
       value: o.what,
       title: `${kmValue(near.km)} from you`,
@@ -824,8 +826,8 @@ export function NearMap({
     ? `Couldn’t load ${words.many}. Check your connection and try again.`
     : fromHome
     ? jobFilters
-      ? 'No remote jobs match these filters yet.'
-      : 'No remote jobs right now. Check back soon.'
+      ? 'No remote tasks match these filters yet.'
+      : 'No remote tasks right now. Check back soon.'
     : total > 0
       ? `No ${words.many} within ${radius} km of ${placeName} yet. ${total} more on the map further out.`
       : filtered
@@ -905,7 +907,7 @@ export function NearMap({
   const tabRow =
     mode === 'jobs' ? (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingBottom: 8, borderBottomWidth: 1, borderColor: t.colors.line }}>
-        {tabButton('jobs', count > 0 ? `Jobs · ${count}` : 'Jobs')}
+        {tabButton('jobs', count > 0 ? `Tasks · ${count}` : 'Tasks')}
         {fromHome ? null : tabButton('areas', 'Best-paying areas')}
       </View>
     ) : null;
@@ -953,7 +955,7 @@ export function NearMap({
   );
 
   const privacyText =
-    mode === 'people' ? words.privacy : 'Each pin is where the work is, shown by area, never the exact spot. Remote jobs have no pin: they are in the list.';
+    mode === 'people' ? words.privacy : 'Each pin is where the work is, shown by area, never the exact spot. Remote tasks have no pin: they are in the list.';
 
   const map = (fill: { top: number; bottom: number; left?: number }) => (
     <JobsMap
@@ -1047,8 +1049,6 @@ export function NearMap({
                     </View>
                   </Pressy>
                 </View>
-                {pickedHelper ? null : heroCard(false)}
-                {controls}
               </View>
 
               {pickedHelper ? (
@@ -1056,12 +1056,15 @@ export function NearMap({
                   <HelperSheet worker={pickedHelper} onClose={close} />
                 </ScrollView>
               ) : (
-                <>
-                  <View style={{ paddingHorizontal: 16 }}>{tabRow}</View>
-                  <FadeList listRef={list} contentStyle={{ padding: 8, paddingBottom: 28, gap: ROW_GAP }}>
-                    {rows}
-                  </FadeList>
-                </>
+                <FadeList listRef={list} contentStyle={{ padding: 8, paddingBottom: 28, gap: ROW_GAP }}>
+                  {/* The best offer (or nearest helper), the controls and the tabs scroll away with the list, like the phone sheet. */}
+                  <View style={{ paddingHorizontal: 8, gap: 12, paddingBottom: 8 }} onLayout={(e) => (listHeadH.current = e.nativeEvent.layout.height)}>
+                    {heroCard(false)}
+                    {controls}
+                    {tabRow}
+                  </View>
+                  {rows}
+                </FadeList>
               )}
 
               <View style={{ paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: 1, borderColor: t.colors.line }}>
@@ -1110,10 +1113,10 @@ export function NearMap({
         ? failed
           ? `Couldn’t load ${words.many}`
           : fromHome
-          ? 'No remote jobs right now'
+          ? 'No remote tasks right now'
           : `No ${words.many} within ${radius} km yet`
         : countWords;
-  const peekSub = hero ? (serviceFirst ? `Nearest helper · ${hero.title}` : hero.title) : loading ? '' : 'Swipe up for the list';
+  const peekSub = hero ? (serviceFirst ? `Nearest worker · ${hero.title}` : hero.title) : loading ? '' : 'Swipe up for the list';
   const here = pickedJob && step ? { title: `${areaName(pickedJob.loc_label)} area`, sub: `${step.here} ${step.here === 1 ? words.one : words.many} here · ${farText(pickedJob.km)} from you` } : null;
 
   return (

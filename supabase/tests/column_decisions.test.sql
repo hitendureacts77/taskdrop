@@ -33,12 +33,13 @@ declare
     'started_at', 'work_done_at', 'auto_complete_at', 'completed_at', 'clear_at', 'created_at', 'updated_at',
     'cleared_at', 'funded_at', 'category', 'skills', 'difficulty', 'assignment_mode', 'due_at', 'milestones', 'kind',
     'topup_pct', 'flash_until', 'live_answer', 'crew_id', 'crew_size', 'crew_slot', 'repeat_every', 'repeated_from',
-    'preferred_until', 'want_photos', 'photos_public', 'hunt_until', 'hunt_window', 'hunt_needs', 'price_unit', 'price_qty'];
+    'preferred_until', 'want_photos', 'photos_public', 'hunt_until', 'hunt_window', 'hunt_needs', 'price_unit', 'price_qty',
+    'idea_kind', 'only_on_taskdrop'];
   -- tasks: the poster and the hired worker only.
   v_tasks_parties text[] := array[
     'funded_minor', 'funded_credits_minor', 'funded_via', 'funding_payment_id',
     'locked_minor', 'locked_bid_id', 'payout_mode', 'wallet_refunded_at', 'preferred_worker_id',
-    'due_lapsed_at', 'revision_requested_at'];
+    'due_lapsed_at', 'revision_requested_at', 'poster_closed_at'];
   -- Tables whose rows people other than the owner can read, as parties of a task, thread or crew (every column
   -- parties only), or public by design (reviews). One decided list each.
   v_other jsonb := jsonb_build_object(

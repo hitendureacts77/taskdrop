@@ -2,9 +2,13 @@ import { registerRootComponent } from 'expo';
 
 import App from './App';
 import { installGlobalErrorHandlers } from './src/lib/globalErrors';
+import { captureGoogleReturn } from './src/lib/googleRedirect';
 import { finishPaymentReturn } from './src/lib/links';
 import { installMonitoring, withMonitoring } from './src/lib/monitoring';
 import { pinWebTextSize } from './src/lib/webTextSize';
+
+// Before monitoring starts: Google's sign-in token leaves the address bar before anything can record the address.
+if (process.env.EXPO_OS === 'web') captureGoogleReturn();
 
 // First, so even a failure while the app is starting up is caught and reported.
 installMonitoring();

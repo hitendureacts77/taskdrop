@@ -15,16 +15,20 @@
  * (they are all answered with index.html). Staging stays hidden: web-env-guard.mjs blocks it and none of the
  * production search things are added. Canonical links and the sitemap need EXPO_PUBLIC_APP_URL: they never guess.
  *
+ * It also writes sw.js, the service worker (full app review D15, scripts/service-worker.mjs), named after this build so
+ * every deploy replaces it; the offline page it shows (offline.html) comes from apps/mobile/public/.
+ *
  * On Cloudflare (wrangler.*.jsonc, not_found_handling "404-page") an address with no file gets 404.html with
  * status 404, and the app shows its own "Page not found" screen (src/components/NotFound.tsx). The list of real
  * addresses must match KNOWN_PATHS in src/navigation/webAddress.ts (web-route-pages.test.mjs checks it).
  *
  *   node apps/mobile/scripts/web-route-pages.mjs [distFolder]
  */
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_ORIGIN, isProductionBuild, namedOrigin } from './web-env-guard.mjs';
+import { OFFLINE_PAGE, buildVersion, serviceWorkerSource } from './service-worker.mjs';
 
 /** Every address with a page of its own. `file` is under dist/. Titles match titleForScreen in webAddress.ts. */
 export const ROUTE_PAGES = [
@@ -82,12 +86,20 @@ export const APP_ROUTES = [
   '/wallet',
   '/messages',
   '/notifications',
+  '/notifications/settings',
   '/profile',
   '/account',
   '/post',
   '/saved',
   '/help',
   '/ideas',
+  '/my-regulars',
+  '/promotions',
+  '/complaints',
+  '/work-for-you',
+  '/streaks',
+  '/earnings',
+  '/fees',
   '/task/*',
   '/profile/*',
 ];
@@ -254,6 +266,50 @@ export function withFirstFrame(indexHtml) {
     .replace(ROOT_RE, `<div id="root">${FIRST_FRAME}</div>`);
 }
 
+/** The two font weights the first screen is mostly written in. */
+const FIRST_FONTS = /^PlusJakartaSans_(400Regular|700Bold)\.[0-9a-f]{32}\.ttf$/;
+
+function filesUnder(dir, out = []) {
+  if (!existsSync(dir)) return out;
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) filesUnder(p, out);
+    else out.push(p);
+  }
+  return out;
+}
+
+/**
+ * What the browser should start fetching before it reaches the end of the page (full app review D16): the
+ * app's script, and the two font weights used most. The names are hashed, so they are read from the build.
+ */
+export function preloadList(dist, indexHtml) {
+  const scripts = [...indexHtml.matchAll(/<script\b[^>]*\bsrc="(\/[^"]+\.js)"/gi)].map((m) => ({ href: m[1], as: 'script' }));
+  const fonts = filesUnder(join(dist, 'assets'))
+    .filter((p) => FIRST_FONTS.test(basename(p)))
+    // A font is always fetched in CORS mode, so its preload must be too or it is downloaded twice.
+    .map((p) => ({ href: `/${relative(dist, p).split(sep).join('/')}`, as: 'font', type: 'font/ttf', crossorigin: true }))
+    .sort((a, b) => a.href.localeCompare(b.href));
+  return [...scripts, ...fonts];
+}
+
+/** index.html with one preload tag per entry in its head. Running it again changes nothing. */
+export function withPreloads(indexHtml, list) {
+  const tags = list
+    .filter((p) => !indexHtml.includes(`<link rel="preload" href="${escapeHtml(p.href)}"`))
+    .map((p) => `<link rel="preload" href="${escapeHtml(p.href)}" as="${p.as}"${p.type ? ` type="${p.type}"` : ''}${p.crossorigin ? ' crossorigin' : ''}>`)
+    .join('');
+  return tags ? indexHtml.replace(/<\/head>/i, () => `${tags}</head>`) : indexHtml;
+}
+
+/** The service worker's version for this build: its page, its fingerprinted files and the offline page. */
+export function swVersion(dist, indexHtml) {
+  const offlineFile = join(dist, OFFLINE_PAGE.slice(1));
+  if (!existsSync(offlineFile)) throw new Error(`${offlineFile} not found; it is copied from apps/mobile/public by expo export`);
+  const files = filesUnder(join(dist, '_expo', 'static')).map((p) => relative(dist, p).split(sep).join('/'));
+  return buildVersion({ indexHtml, files, offlineHtml: readFileSync(offlineFile, 'utf8') });
+}
+
 /**
  * Writes every page into `dist` from its index.html, and production's robots.txt and sitemap.xml. Returns the
  * files written.
@@ -261,7 +317,8 @@ export function withFirstFrame(indexHtml) {
 export function run(dist, { production = isProductionBuild(), origin = namedOrigin() } = {}) {
   const indexFile = join(dist, 'index.html');
   if (!existsSync(indexFile)) throw new Error(`${indexFile} not found; run expo export first`);
-  const base = withFirstFrame(readFileSync(indexFile, 'utf8'));
+  const index = readFileSync(indexFile, 'utf8');
+  const base = withPreloads(withFirstFrame(index), preloadList(dist, index));
   const site = { production, origin: origin ?? DEFAULT_ORIGIN, canonical: production ? origin : null };
   const written = [];
   const write = (file, text) => {
@@ -270,6 +327,7 @@ export function run(dist, { production = isProductionBuild(), origin = namedOrig
   };
   for (const p of ROUTE_PAGES) write(p.file, pageHtml(base, p, { site }));
   write(NOT_FOUND_PAGE.file, pageHtml(base, NOT_FOUND_PAGE, { noindex: true, site }));
+  write('sw.js', serviceWorkerSource(swVersion(dist, index)));
   if (production) write('robots.txt', productionRobots(site.canonical));
   if (site.canonical) write('sitemap.xml', sitemapXml(site.canonical));
   else rmSync(join(dist, 'sitemap.xml'), { force: true });

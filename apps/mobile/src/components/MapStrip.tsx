@@ -2,9 +2,26 @@ import { View, Text as RNText } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { Pressy, tx } from './primitives';
 import { useLayout } from '../lib/layout';
+import { Shimmer } from './kit';
+import { UpdatingDot } from './HomeExtras';
 
-/** The strip is short on purpose: a taste of the map, the full one is a tap away. */
-export const STRIP_HEIGHT = 150;
+/** A soft shimmer with the area name, laid over the map box until its tiles arrive. */
+function MapShade({ name }: { name: string }) {
+  const t = useTheme();
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}>
+      <Shimmer height={STRIP_HEIGHT} style={{ borderRadius: 0 }} />
+      <RNText style={tx('700', 12, t.colors.muted, { position: 'absolute', right: 14, bottom: 10 })} numberOfLines={1}>
+        {name} map loading…
+      </RNText>
+    </View>
+  );
+}
+
+/** The map is the hero of the card (owner, 5 Dec): tall, with the words in a small card floating over its bottom. */
+export const STRIP_HEIGHT = 280;
+/** Room kept clear of pins under the floating text card, so the map centres its pins in what is left above it. */
+export const STRIP_FILL = { top: 0, bottom: 128 } as const;
 
 /**
  * The Home map card shared by Earn (jobs) and Hire (helpers): a short live map with what is near over its
@@ -20,6 +37,8 @@ export function MapStrip({
   subMuted = false,
   onOpenMap,
   testID,
+  shade,
+  updating = false,
 }: {
   map: React.ReactNode;
   kicker: string;
@@ -31,6 +50,10 @@ export function MapStrip({
   subMuted?: boolean;
   onOpenMap: () => void;
   testID?: string;
+  /** The area name over a soft shimmer while the map tiles load (J7). */
+  shade?: string | null;
+  /** The figures are the last known ones; fresh ones are on the way (J7). */
+  updating?: boolean;
 }) {
   const t = useTheme();
   const { desktop } = useLayout();
@@ -41,22 +64,27 @@ export function MapStrip({
   );
   return (
     <View testID={testID} style={{ height: STRIP_HEIGHT, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.line, backgroundColor: t.colors.surface2 }}>
-      {map}
+      <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}>{map}</View>
+      {shade ? <MapShade name={shade} /> : null}
       <View
         pointerEvents="box-none"
         style={{
           position: 'absolute',
-          left: 0,
-          top: 0,
-          bottom: 0,
-          maxWidth: '78%',
-          paddingVertical: 14,
-          paddingHorizontal: 16,
+          left: 10,
+          bottom: 10,
+          maxWidth: '88%',
+          paddingVertical: 12,
+          paddingHorizontal: 14,
           gap: 3,
-          justifyContent: 'center',
+          borderRadius: 16,
+          borderWidth: 1,
+          borderColor: t.colors.line,
           backgroundColor: t.colors.surface,
-          borderTopRightRadius: 20,
-          borderBottomRightRadius: 20,
+          shadowColor: '#000',
+          shadowOpacity: t.isDark ? 0.4 : 0.16,
+          shadowRadius: 14,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: 4,
         }}
       >
         <RNText style={tx('800', 10.5, t.colors.accentDeep, { letterSpacing: 0.6 })} numberOfLines={1}>
@@ -69,9 +97,12 @@ export function MapStrip({
         ) : (
           titleText
         )}
-        <RNText style={subMuted ? tx('500', 12, t.colors.muted) : tx('600', 12, t.colors.text)} numberOfLines={1}>
-          {sub}
-        </RNText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <RNText style={[subMuted ? tx('500', 12, t.colors.muted) : tx('600', 12, t.colors.text), { flexShrink: 1 }]} numberOfLines={1}>
+            {sub}
+          </RNText>
+          {updating ? <UpdatingDot /> : null}
+        </View>
         <Pressy
           onPress={onOpenMap}
           label="Open the map"

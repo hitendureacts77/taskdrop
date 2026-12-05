@@ -47,6 +47,11 @@ export async function showLocal(n: { title: string; body: string | null; id: str
   }
 }
 
+/** Reminders for "Not now" on a review are phone-only. */
+export async function scheduleReviewNudge(_taskId: string, _workerName: string | null): Promise<boolean> {
+  return false;
+}
+
 /** Taps on a browser notification just focus the tab; nothing to route. */
 export function onNotificationTap(_cb: (data: { taskId?: string | null; kind?: string | null; notificationId?: string | null }) => void): () => void {
   return () => {};

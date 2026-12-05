@@ -184,7 +184,7 @@ export function LocationPrompt({
         Turn on location for the best Explore experience
       </RNText>
       <RNText style={tx('400', 14, t.colors.muted, { textAlign: 'center', lineHeight: 21 })}>
-        See helpers and tasks right around you, and your own spot on the map. We only use it while TaskDrop is open.
+        See workers and tasks right around you, and your own spot on the map. We only use it while TaskDrop is open.
         Others only ever see your area, never your exact spot.
       </RNText>
       {blocked && !native ? (

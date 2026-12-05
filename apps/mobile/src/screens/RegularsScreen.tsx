@@ -45,7 +45,7 @@ export function RegularsScreen() {
         danger
         busy={busy}
         title={`Remove ${removing?.profile.display_name ?? ''} from regulars?`}
-        message="They leave this list and won't get your one-tap task alerts. If you hire them again for a finished job, they come back."
+        message="They leave this list and won't get your one-tap task alerts. If you hire them again for a finished task, they come back."
         confirmLabel="Remove"
         onCancel={() => !busy && setRemoving(null)}
         onConfirm={() => void confirmRemove()}
@@ -102,7 +102,7 @@ export function RegularsScreen() {
         backgroundColor: pressed ? t.colors.accentSoft : 'transparent',
       })}
     >
-      <Icon name="heart" size={20} color={t.colors.signal} />
+      <Icon name="heartFilled" size={20} color={t.colors.signal} />
     </Pressable>
   );
 
@@ -159,7 +159,7 @@ export function RegularsScreen() {
                     <View style={{ flex: 1 }}>
                       <RNText style={tx('800', 15, t.colors.ink)}>{r.profile.display_name}</RNText>
                       <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })} numberOfLines={1}>
-                        {r.jobs} job{r.jobs === 1 ? '' : 's'} with you
+                        {r.jobs} task{r.jobs === 1 ? '' : 's'} with you
                         {r.categories.length ? ` · ${r.categories.slice(0, 2).join(', ')}` : ''}
                         {r.lastAt ? ` · ${timeAgo(r.lastAt)}` : ''}
                       </RNText>
@@ -220,7 +220,7 @@ export function RegularsScreen() {
           <EmptyState
             icon="heart"
             title="No regulars yet"
-            body="Everyone you hire for a finished job shows up here, so you can tell them about your next task."
+            body="Everyone you hire for a finished task shows up here, so you can tell them about your next task."
             actionLabel="Post a task"
             onAction={() => go('aiPost')}
           />
@@ -241,7 +241,7 @@ export function RegularsScreen() {
                       <View style={{ flex: 1 }}>
                         <RNText style={tx('800', 15, t.colors.ink)}>{r.profile.display_name}</RNText>
                         <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })} numberOfLines={1}>
-                          {r.jobs} job{r.jobs === 1 ? '' : 's'} with you
+                          {r.jobs} task{r.jobs === 1 ? '' : 's'} with you
                           {r.categories.length ? ` · ${r.categories.slice(0, 2).join(', ')}` : ''}
                           {r.lastAt ? ` · ${timeAgo(r.lastAt)}` : ''}
                         </RNText>

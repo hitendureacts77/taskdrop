@@ -40,11 +40,13 @@ export const NEVER_REUSE: ReadonlySet<string> = new Set([
   // Home's feed in one request: it can carry the same auction
   'homeFeed',
   // task status and offers
-  'getTask', 'getTaskDetail', 'canQuoteOn', 'getMyBid', 'myBidTaskIds', 'listBidsForTask', 'listMyBids', 'getProof', 'listProofs',
+  'getTask', 'getTaskDetail', 'canQuoteOn', 'getMyBid', 'myBidTaskIds', 'listBidsForTask', 'listTaskOffers', 'listMyBids', 'getProof', 'listProofs',
   // who was hired on my tasks and my own review: a card must flip to "You rated" the moment a review is posted
   'myTaskPeople',
   // chat and contacts
   'listMessages', 'chatState', 'listThreads', 'listCrewMessages', 'taskContactPhone', 'getNotification',
+  // notification settings (migration 322): a switch must show what was just saved
+  'getNotificationSettings',
   // City Hunt finds: what unlocks, and whether a find was accepted (money)
   'huntFinds',
   // people map (migration 159): a spot and a consent choice are never shown from a stale copy
@@ -66,7 +68,7 @@ export const PER_PERSON_REUSE: ReadonlySet<string> = new Set([
   // Work for you and the skills learned from finished jobs (row K)
   'workForYou', 'myLearnedSkills',
   // feeds and task lists (row rules and blocked people make them per person)
-  'listOpenTasks', 'listMyTasks', 'listMyAssignments', 'countBidsByTask', 'searchTasks', 'attachPosters',
+  'listOpenTasks', 'listMyTasks', 'listMyAssignments', 'myPastCounts', 'countBidsByTask', 'searchTasks', 'attachPosters',
   'searchTasksWithPosters', 'searchSuggest', 'searchFallbacks', 'getPosterStats', 'promotableTasks', 'recommendedTasks', 'remoteTasks',
   'tasksNear', 'urgentTasks', 'listSavedTaskIds', 'listSavedTasks', 'listTaskQuestions', 'nearbyPulse', 'listWithPosters',
   // people and profiles
@@ -209,6 +211,7 @@ export const PUBLIC_REUSE_MS: Readonly<Record<string, number>> = Object.freeze({
   platformHighlights: 30_000,
   promotionTiers: 60_000,
   adAuctionRanks: 15_000,
+  liveCounts: 60_000,
 });
 
 let publicCacheOn = false;

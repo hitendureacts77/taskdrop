@@ -38,6 +38,8 @@ const asMap = (rules) => Object.fromEntries(rules.flatMap((r) => r.headers.map((
  * `/assets/(.*\.[0-9a-f]{32}\.ext)`) becomes the whole folder and is flagged `narrowed`: `_headers` has no regex.
  */
 export function vercelSourceToPattern(source) {
+  // One file named in full (/sw.js, full app review D15) keeps its path on both hosts.
+  if (/^\/[A-Za-z0-9_\-./]*\.[A-Za-z0-9]+$/.test(source)) return { pattern: source, narrowed: false };
   const m = /^(.*)\/\((.+)\)$/.exec(source);
   if (!m) throw new Error(`Cannot translate the header source "${source}" to a _headers pattern.`);
   return { pattern: `${m[1]}/*`, narrowed: m[2] !== '.*' };
@@ -100,23 +102,33 @@ export function routesFor(config) {
   return { spaFallback, redirects, untranslated };
 }
 
-/** The text of the `_headers` file. */
-export function renderHeadersFile(config, target) {
+/** `Link` header value for the files a page should preload (Cloudflare can send them early, as 103 Early Hints). */
+export function linkHeader(preload) {
+  return preload
+    .map((p) => `<${encodeURI(p.href)}>; rel=preload; as=${p.as}${p.type ? `; type=${p.type}` : ''}${p.crossorigin ? '; crossorigin' : ''}`)
+    .join(', ');
+}
+
+/** The text of the `_headers` file. `preload` (full app review D16) is named on every address that answers with a page. */
+export function renderHeadersFile(config, target, preload = []) {
   const { global, perPath } = headersFor(config, target);
   const blocks = [];
   const block = (pattern, headers) => blocks.push([pattern, ...Object.entries(headers).map(([k, v]) => `  ${k}: ${v}`)].join('\n'));
   block('/*', global);
   // The page itself is never cached for long: a new deploy must be picked up at once. Hashed files below are immutable.
-  block('/', { 'Cache-Control': NO_CACHE });
-  block('/index.html', { 'Cache-Control': NO_CACHE });
+  const page = { 'Cache-Control': NO_CACHE, ...(preload.length ? { Link: linkHeader(preload) } : {}) };
+  block('/', page);
+  block('/index.html', page);
   // The other pages (terms.html, ... and 404.html; plan 3.6) are copies of index.html, so they are never cached either.
-  for (const p of ROUTE_PAGES) if (p.path !== '/') block(p.path, { 'Cache-Control': NO_CACHE });
+  for (const p of ROUTE_PAGES) if (p.path !== '/') block(p.path, page);
   // The app's screens (/task/*, /wallet, ...) are answered with index.html, so they are never cached either.
   // On production they also say noindex (full app review D12): they all carry Home's title, so search engines must not
   // list them. Staging already says noindex on every address (the global block).
-  const appScreen = { 'Cache-Control': NO_CACHE, ...(target === 'production' ? { 'X-Robots-Tag': 'noindex' } : {}) };
+  const appScreen = { ...page, ...(target === 'production' ? { 'X-Robots-Tag': 'noindex' } : {}) };
   for (const p of APP_ROUTES) block(p, appScreen);
   block('/404.html', { 'Cache-Control': NO_CACHE });
+  // The offline page (D15): Cloudflare answers /offline.html from /offline, so that address is never cached either.
+  block('/offline', { 'Cache-Control': NO_CACHE });
   for (const p of perPath) block(p.pattern, p.headers);
   if (blocks.length > MAX_RULES) throw new Error(`_headers has ${blocks.length} rules; Cloudflare allows ${MAX_RULES}.`);
   const text = blocks.join('\n\n') + '\n';

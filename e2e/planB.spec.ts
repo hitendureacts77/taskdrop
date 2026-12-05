@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { test, expect, type APIRequestContext, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { ANON_KEY, ASHA, RAVI, SUPABASE_URL, accessToken, apiAs, closeStagingCard, must, tidyE2eTasks } from "./helpers";
 
@@ -10,6 +11,10 @@ import { ANON_KEY, ASHA, RAVI, SUPABASE_URL, accessToken, apiAs, closeStagingCar
  * poster's approval, and the Money screen. Set-up steps (post, offer, start, proof) use the api; cancels and the
  * dispute use the api too, and the screens are asked what they show afterwards.
  * Admin resolution of a dispute is not covered here (no seed admin).
+ *
+ * With STAGING_RAZORPAY_WEBHOOK_SECRET (the TEST account's webhook secret, a repository secret in CI) test d pays
+ * through the `money-webhook` function with a signed message, the way Razorpay would; without it, d uses the
+ * simulated test payment.
  */
 
 type Call = ReturnType<typeof apiAs>;
@@ -26,6 +31,7 @@ type Hold = {
 
 const PRICE = 10_000; // ₹100
 const FINE_PCT = 0.05;
+const WEBHOOK_SECRET = process.env.STAGING_RAZORPAY_WEBHOOK_SECRET ?? "";
 
 let request: APIRequestContext;
 let poster: Call;
@@ -111,6 +117,39 @@ async function payHold(taskId: string) {
   expect(synced.status, `sync: ${JSON.stringify(synced)}`).toBe("held");
 }
 
+/** A "payment captured" message to the money webhook, signed the way Razorpay signs it (or wrongly, with `key`). */
+async function webhookPaid(orderId: string, paymentId: string, amountMinor: number, key = WEBHOOK_SECRET) {
+  const raw = JSON.stringify({ event: "payment.captured", payload: { payment: { entity: { id: paymentId, order_id: orderId, amount: amountMinor, status: "captured" } } } });
+  const res = await request.post(`${SUPABASE_URL}/functions/v1/money-webhook`, {
+    headers: { "Content-Type": "application/json", "x-razorpay-signature": createHmac("sha256", key).update(raw).digest("hex"), "x-razorpay-event-id": `evt_e2e_${paymentId}` },
+    data: raw,
+  });
+  return res.status();
+}
+
+/**
+ * The webhook path on a real hire: a forged message changes nothing, the signed one holds the money, and the same
+ * message again does nothing more. The order id is the simulated provider's (`sim_order_<hold>`).
+ */
+async function payByWebhook(job: { taskId: string }) {
+  const out = await money(posterToken, { action: "checkout", taskId: job.taskId, returnUrl: `${SUPABASE_URL}/` });
+  expect(out.error, `checkout: ${String(out.error)}`).toBeUndefined();
+  const orderId = `sim_order_${String(out.holdId)}`;
+  const paymentId = `pay_e2e_${String(out.holdId).replace(/-/g, "").slice(0, 20)}`;
+  const charged = Number(out.chargedMinor);
+
+  expect(await webhookPaid(orderId, paymentId, charged, "not-the-secret")).toBe(401);
+  expect((await hold(poster, job.taskId))?.status).toBe("awaiting_payment");
+
+  expect(await webhookPaid(orderId, paymentId, charged)).toBe(200);
+  expect((await hold(poster, job.taskId))?.status).toBe("held");
+
+  // Razorpay sends a message again until it is answered: the second time must not pay or tell anyone twice.
+  expect(await webhookPaid(orderId, paymentId, charged)).toBe(200);
+  expect((await hold(poster, job.taskId))?.status).toBe("held");
+  expect((await notesFor(poster, job.taskId)).filter((n) => n.kind === "payment_held")).toHaveLength(1);
+}
+
 async function paidAndHired(title: string) {
   const job = await offeredJob(title);
   must(await poster("lockBid", { bidId: job.bidId }), "lockBid");
@@ -189,13 +228,13 @@ test("b+c. hire, pay on the Plan B sheet, held, start, proof, done, approve, rel
   const job = await offeredJob("planb happy path");
   const page = await open(posterAccount, "poster");
 
-  // Hire through the screens: My Tasks -> the task -> the offer -> Choose offer -> pay.
+  // Hire through the screens: My Tasks -> the task -> the offer -> Choose this offer -> pay.
   await page.getByText("My Tasks", { exact: true }).first().click();
   await page.getByText(job.title, { exact: true }).filter({ visible: true }).first().click();
-  await page.getByText(/Review the offer|Compare 1 offers?/).filter({ visible: true }).first().click();
-  await page.getByText(/^Choose offer/).filter({ visible: true }).first().click();
-  await expect(page.getByText("Held by Razorpay until you approve").first()).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText("Total to pay")).toBeVisible();
+  await page.getByText(/Review the offer|Compare offers/).filter({ visible: true }).first().click();
+  await page.getByText(/^Choose this offer ·/).filter({ visible: true }).first().click();
+  await expect(page.getByText("How paying works").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Your money is held safely by Razorpay, our payment partner.").first()).toBeVisible();
   // Hire-and-pay is one confirm (review A6): the payment opens by itself; tap Pay only if it did not.
   const sheet = page.getByText("Test payment (staging)");
   if (!(await sheet.isVisible().catch(() => false))) {
@@ -208,11 +247,24 @@ test("b+c. hire, pay on the Plan B sheet, held, start, proof, done, approve, rel
   await expect(page.getByText("Test payment (staging)")).toBeVisible({ timeout: 30_000 });
   await page.getByText(/\(test\)$/).click();
 
-  // The task screen shows the hold line.
-  await expect(page.getByText("Paid and held by Razorpay")).toBeVisible({ timeout: 30_000 });
+  // The task screen says where the money is once, as the work tracker's "Paid and held" step, now done.
+  await expect(page.getByLabel(/^Paid and held, done/).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
   const held = await hold(poster, job.taskId);
   expect(held?.status).toBe("held");
   expect(held?.charged_minor).toBe(Math.round(PRICE * 1.03));
+
+  // Browser Back after paying goes to My Tasks, and no further Back brings back the pay screen or the old Compare
+  // offers page of the paid task (recordings, 4 Dec 2026).
+  await page.goBack();
+  await expect(page).toHaveTitle("My tasks · TaskDrop");
+  for (let i = 0; i < 4 && new URL(page.url()).pathname !== "/"; i += 1) {
+    await page.goBack();
+    await page.waitForTimeout(1_000); // the app answers popstate after goBack returns
+    await expect(page).toHaveTitle(/^(My tasks|Home) · TaskDrop$/);
+    await expect(page.getByText(/^Choose this offer ·/).filter({ visible: true })).toHaveCount(0);
+    await expect(page.getByText("How paying works").filter({ visible: true })).toHaveCount(0);
+    await expect(page.getByText("Test payment (staging)").filter({ visible: true })).toHaveCount(0);
+  }
 
   // The worker does the work (api), the poster approves on the screen.
   must(await worker("startTask", { taskId: job.taskId }), "startTask");
@@ -227,7 +279,7 @@ test("b+c. hire, pay on the Plan B sheet, held, start, proof, done, approve, rel
   // On a computer the row opens the review itself. Where a row button comes first, it can still say "Track the
   // work" (the list is kept from the first visit); every way leads to a release button.
   const release = page.getByText(/^(Confirm and release payment|Approve and release payment)$/).filter({ visible: true }).first();
-  const rowButton = page.getByText(/^(Review the work and release|Track the work)$/).filter({ visible: true }).first();
+  const rowButton = page.getByText(/^(Review the work and release|Track the work|Open the work page|Review the work)$/).filter({ visible: true }).first();
   await expect(release.or(rowButton).first()).toBeVisible();
   if (await rowButton.isVisible()) await rowButton.click();
   await release.click();
@@ -244,8 +296,16 @@ test("b+c. hire, pay on the Plan B sheet, held, start, proof, done, approve, rel
   await expect(wpage.getByText("Sent to your bank or UPI").first()).toBeVisible({ timeout: 30_000 });
 });
 
-test("d. cancel before the work starts: full refund", async () => {
-  const job = await paidAndHired("planb cancel before start");
+test("d. paid through the Razorpay webhook, cancel before the work starts: full refund", async () => {
+  let job: Awaited<ReturnType<typeof offeredJob>>;
+  if (WEBHOOK_SECRET) {
+    job = await offeredJob("planb cancel before start");
+    must(await poster("lockBid", { bidId: job.bidId }), "lockBid");
+    await payByWebhook(job);
+  } else {
+    test.info().annotations.push({ type: "webhook-not-tested", description: "STAGING_RAZORPAY_WEBHOOK_SECRET is not set" });
+    job = await paidAndHired("planb cancel before start");
+  }
   must(await poster("cancelTask", { taskId: job.taskId, reason: "End-to-end test: cancel before start." }), "cancelTask");
   const h = await holdReaches(poster, job.taskId, ["refunded"], posterToken);
   expect(h.refund_minor).toBe(h.charged_minor);
@@ -255,6 +315,9 @@ test("d. cancel before the work starts: full refund", async () => {
 
   const page = await open(posterAccount, "poster");
   await page.getByText("Wallet", { exact: true }).first().click();
+  // The money itself is checked above (refund_minor = charged_minor). PR 724 (rows H-J, 1 Dec): the Hire wallet shows
+  // what is held now, and past payments and refunds are folded under one link.
+  await page.getByRole("button", { name: "Past payments" }).first().click();
   await expect(page.getByText("Refunded to your card or UPI").first()).toBeVisible({ timeout: 30_000 });
 });
 

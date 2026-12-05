@@ -262,6 +262,7 @@ export function DateTimeSheet({
         }}
       >
         <Pressable
+          accessibilityRole="button"
           style={desktop ? { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 } : { flex: 1 }}
           onPress={onCancel}
           accessibilityLabel="Close"

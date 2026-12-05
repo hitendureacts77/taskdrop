@@ -16,13 +16,13 @@ export function ModeLockSheet({ visible, want, onClose }: { visible: boolean; wa
   const copy = toEarn
     ? {
         title: 'Tasks are in Earn mode',
-        body: 'In Hire mode the map shows helpers you can hire. To see tasks people posted near you and send them a quote, switch to Earn mode.',
+        body: 'In Hire mode the map shows workers you can hire. To see tasks people posted near you and send them an offer, switch to Earn mode.',
         go: 'Switch to Earn mode',
         stay: 'Stay in Hire mode',
       }
     : {
-        title: 'Helpers are in Hire mode',
-        body: 'In Earn mode the map shows tasks you can quote on. To see helpers near you and post a task for them, switch to Hire mode.',
+        title: 'Workers are in Hire mode',
+        body: 'In Earn mode the map shows tasks you can send offers on. To see workers near you and post a task for them, switch to Hire mode.',
         go: 'Switch to Hire mode',
         stay: 'Stay in Earn mode',
       };

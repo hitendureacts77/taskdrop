@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackButton, LoadFailed } from '../components/kit';
+import { BackButton, LoadFailed, TopBar } from '../components/kit';
 import { reportError } from '../lib/errors';
 import { isNeedsAccount } from '../lib/guest';
 import { View, Text as RNText, Pressable } from 'react-native';
@@ -208,15 +208,20 @@ export function AnalyticsScreen() {
 
 
   const day = stats && picked !== null ? stats.daily[picked] : null;
+  const title = worker ? 'My earnings and tasks' : 'My spending and tasks';
 
   return (
     <Screen padded={false} scroll onRefresh={() => void load(days)} refreshing={loading && !!stats}>
+      {/* Desktop: the title sits in the page header, like every other page. */}
+      {desktop ? <TopBar title={title} onBack={back} /> : null}
       <View style={{ paddingHorizontal: 20, paddingTop: 6 }}>
-        <BackButton onBack={back} />
+        {desktop ? null : (
+          <>
+            <BackButton onBack={back} />
 
-        <RNText style={tx('800', 24, t.colors.ink, { letterSpacing: -0.72, marginTop: 14 })}>
-          {worker ? 'My earnings and jobs' : 'My spending and requests'}
-        </RNText>
+            <RNText style={tx('800', 24, t.colors.ink, { letterSpacing: -0.72, marginTop: 14 })}>{title}</RNText>
+          </>
+        )}
 
         {/* The person's own numbers, first, because they are the ones they
             came for. Platform totals are a separate thing further down. */}
@@ -252,8 +257,8 @@ export function AnalyticsScreen() {
                 ? [
                     { label: 'Offers sent', value: String(mine.quotesPlaced) },
                     { label: 'Offers won', value: String(mine.quotesWon) },
-                    { label: 'Jobs in hand', value: String(mine.jobsLive) },
-                    { label: 'Jobs finished', value: String(mine.jobsDone) },
+                    { label: 'Tasks in hand', value: String(mine.jobsLive) },
+                    { label: 'Tasks finished', value: String(mine.jobsDone) },
                     // Under pay per task only someone who really withdrew from the old wallet still sees it.
                     ...(oldWallet || mine.withdrawnMinor > 0 ? [{ label: 'Withdrawn', value: formatINR(mine.withdrawnMinor) }] : []),
                     {
@@ -262,7 +267,7 @@ export function AnalyticsScreen() {
                     },
                   ]
                 : [
-                    { label: 'Requests posted', value: String(mine.posted) },
+                    { label: 'Tasks posted', value: String(mine.posted) },
                     { label: 'Still open', value: String(mine.open) },
                     { label: 'Being worked on', value: String(mine.live) },
                     { label: 'Finished', value: String(mine.completed) },
@@ -379,7 +384,7 @@ export function AnalyticsScreen() {
                     {formatINR(stats.revenueMinor)}
                   </RNText>
                   <RNText style={tx('400', 12, t.colors.accentDeep, { marginTop: 4 })}>
-                    Commission from workers and fees from customers, on {formatINR(stats.gmvMinor)}{' '}
+                    TaskDrop fee from workers and service fee from customers, on {formatINR(stats.gmvMinor)}{' '}
                     of completed work
                   </RNText>
                 </View>
@@ -426,7 +431,7 @@ export function AnalyticsScreen() {
                 </RNText>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
                   <Stat
-                    label="REQUESTS POSTED"
+                    label="TASKS POSTED"
                     value={String(stats.tasksPosted)}
                     sub={`${stats.tasksOpen} still open`}
                     t={t}

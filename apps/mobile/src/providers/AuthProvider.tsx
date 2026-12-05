@@ -5,6 +5,7 @@ import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { startGoogleRedirect, takeGoogleReturn } from '../lib/googleRedirect';
 import { clientHeaders, installId } from '../lib/appInfo';
 import { postSignInRoute } from '../data/api';
 import type { SignInRoute } from '../lib/username';
@@ -338,10 +339,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // A guest hand-off mark kept on the device counts only for the return from Google (the URL carries a code); any
     // other start clears it (B31). Not awaited: the code is stripped from the URL synchronously below, and a mark is
     // only read when a session appears, after this has been queued.
+    // Google's answer on our own address (lib/googleRedirect.ts), read from memory: index.ts took it off the URL.
+    const google = Platform.OS === 'web' ? takeGoogleReturn() : null;
     void clearStaleGuestHandoff(
-      Platform.OS === 'web' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('code'),
+      Boolean(google && 'idToken' in google) ||
+        (Platform.OS === 'web' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('code')),
     );
+    // What follows a finished web sign-in with Google, whichever way Google came back.
+    const arrivedFromGoogle = async () => {
+      const { data } = await supabase.auth.getUser();
+      let intent: string | null = null;
+      try {
+        intent = window.sessionStorage.getItem(GOOGLE_INTENT_KEY);
+        window.sessionStorage.removeItem(GOOGLE_INTENT_KEY);
+      } catch {
+        /* storage blocked: no notice, still signed in */
+      }
+      if (intent === 'signup' && existedBefore(data.user?.created_at)) setNotice(EXISTING_GOOGLE);
+      if (intent === 'link') setNotice(GOOGLE_LINKED);
+      setPostAuthRoute(await postSignInRoute(data.user?.id ?? ''));
+    };
     (async () => {
+      if (google && 'error' in google) {
+        console.error('[auth] Google sign-in returned an error:', google.error);
+        const problem = googleReturnProblem(google.error);
+        if (problem) setNotice(problem);
+      } else if (google) {
+        const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: google.idToken, nonce: google.nonce });
+        if (error) {
+          console.error('[auth] signInWithIdToken failed:', error.code, error.message);
+          setNotice(apiError(error).message);
+        } else if (alive) {
+          await arrivedFromGoogle();
+        }
+      }
       // Google lands back here on the web with a one-time `?code=` in the
       // URL -- detectSessionInUrl is off (see createBrowserClient, which
       // otherwise has no URL to detect on native), so it has to be picked up
@@ -384,17 +415,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             console.error('[auth] exchangeCodeForSession failed:', error.code, error.message);
             setNotice(apiError(error).message);
           } else if (alive) {
-            const { data } = await supabase.auth.getUser();
-            let intent: string | null = null;
-            try {
-              intent = window.sessionStorage.getItem(GOOGLE_INTENT_KEY);
-              window.sessionStorage.removeItem(GOOGLE_INTENT_KEY);
-            } catch {
-              /* storage blocked: no notice, still signed in */
-            }
-            if (intent === 'signup' && existedBefore(data.user?.created_at)) setNotice(EXISTING_GOOGLE);
-            if (intent === 'link') setNotice(GOOGLE_LINKED);
-            setPostAuthRoute(await postSignInRoute(data.user?.id ?? ''));
+            await arrivedFromGoogle();
           }
         }
       }
@@ -546,6 +567,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Google" button -- this app reloads from scratch when it lands.
       // The guest hand-off mark goes to the device only now, as the redirect starts (B31).
       await saveGuestHandoffMark();
+      // Through our own address when set up, so Google's screen names this site; else Supabase's redirect.
+      if (await startGoogleRedirect()) return;
       const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } });
       if (error) {
         await dropGuestHandoffMark();

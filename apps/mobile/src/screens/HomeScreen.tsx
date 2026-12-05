@@ -21,13 +21,15 @@ import { useMyOffers } from '../lib/useMyOffers';
 import { moveGuestSaves } from '../lib/guestSaves';
 import { useItemHandlers } from '../lib/itemHandlers';
 import { setSaved } from '../data/extras';
-import { type Theme } from '../theme';
+import { type Theme, desktopUi } from '../theme';
 import type { Enums } from '@taskdrop/db-types';
 import { FadeIn, Pressy, tx } from '../components/primitives';
 import { TaskMediaThumb } from '../components/TaskMediaThumb';
 import { AppHeader } from '../components/AppHeader';
 import { categoryLabel } from '../components/WorkCard';
 import { HomeSections } from '../components/HomeSections';
+import { reportFabScroll } from '../lib/fabScroll';
+import { FAB_HEIGHT } from '../components/CreateFab';
 import { roughPlace } from '../lib/place';
 import { ListingCard } from '../components/ListingCard';
 import { Rail } from '../components/Rail';
@@ -47,7 +49,10 @@ import { useLayout } from '../lib/layout';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
 import { HeaderSearch } from '../components/HomeDesktop';
 import { NowBadge } from '../components/NowParts';
+import { InstallCard } from '../components/InstallCard';
 import { ASK_FOR_PRICE } from '../lib/serviceWords';
+import { isOnlyOnTaskDrop } from '../lib/onlyOnTaskDrop';
+import { OnlyOnTaskDropPill } from '../components/OnlyOnTaskDropPill';
 
 /**
  * Home feed — pixel parity with docs/design/_design_markup.html lines 35-139
@@ -55,9 +60,7 @@ import { ASK_FOR_PRICE } from '../lib/serviceWords';
  * cards with sponsored/identity/tag/media-thumb/price/buttons, urgent strip).
  * Data/handlers mirror docs/design/_design_source.jsx renderVals() lines
  * 108-135 (feed) and 335-342 (urgent). Mode-aware: workers see posters'
- * requests, posters see taskers' services. Falls back to the live Supabase
- * OPEN-tasks query when it returns rows; otherwise renders the design's
- * sample feed so the screen always looks finished.
+ * requests, posters see taskers' services, from the live OPEN-tasks query.
  */
 
 export type FeedRow = {
@@ -87,6 +90,8 @@ export type FeedRow = {
   options?: string[];
   /** A City Hunt: finders send finds, not offers. */
   hunt?: boolean;
+  /** Only on TaskDrop (Unique, option 2): the server marked it from the kind it was posted from. */
+  only?: boolean;
   /** An auto-hire task, and one with a place (the safety card): what a one-tap Accept needs to know. */
   auto?: boolean;
   inPerson?: boolean;
@@ -130,6 +135,7 @@ type LiveTask = {
   media_path: string | null;
   media_seconds: number | null;
   hunt_until?: string | null;
+  only_on_taskdrop?: boolean | null;
   assignment_mode?: string | null;
   loc_lat?: number | null;
   match_why?: string | null;
@@ -169,8 +175,6 @@ function liveToFeedRow(task: LiveTask, worker: boolean): FeedRow {
         ? 'Emergency'
         : task.flag === 'urgent'
           ? 'Urgent'
-          : task.flag === 'unique'
-          ? 'Unique'
           : (roughPlace(task.loc_label) ?? 'Area not shared'),
     amountMinor: task.benchmark_minor,
     why: task.match_why ?? null,
@@ -186,6 +190,7 @@ function liveToFeedRow(task: LiveTask, worker: boolean): FeedRow {
     body: '',
     by: null,
     hunt: isHunt(task),
+    only: isOnlyOnTaskDrop(task),
     auto: task.assignment_mode === 'auto',
     inPerson: task.loc_lat != null,
   };
@@ -353,6 +358,7 @@ const FeedCard = memo(function FeedCard({
             />
           )}
           <View style={{ flex: 1, minWidth: 0 }}>
+            {row.only ? <OnlyOnTaskDropPill style={{ marginBottom: 6 }} /> : null}
             <RNText style={tx('700', 16, t.colors.ink, { letterSpacing: -0.16 })}>{row.title}</RNText>
             <RNText
               style={tx('400', 13, t.colors.muted, { marginTop: 5, lineHeight: 19 })}
@@ -427,7 +433,7 @@ export function HomeScreen() {
   const t = useTheme();
   const { go, params } = useNav();
   const { mode } = useMode();
-  const { setOpenTask, flash } = useActions();
+  const { setOpenTask } = useActions();
   const { userId } = useAuth();
   const focusTick = useFocusTick();
   const worker = mode === 'worker';
@@ -556,8 +562,6 @@ export function HomeScreen() {
       .then((rows) => {
         if (!active) return;
         onScreen.current = question;
-        // Outside a search an empty table falls back to the design's sample
-        // feed; inside one, "no results" has to stay visible.
         setLiveTasks(rows);
         setFailed(false);
       })
@@ -736,10 +740,6 @@ export function HomeScreen() {
     // A Hunt takes finds, not offers; the task page has the finder panel.
     if (row.hunt) return openRow(row);
 
-    // Sample rows have ids like "w1"; only a real task can be quoted on.
-    if (!/^[0-9a-f-]{36}$/i.test(row.id)) {
-      return flash('This is a sample card — open a real task to send an offer');
-    }
     quick.accept({ id: row.id, title: row.title, priceMinor: row.amountMinor, auto: row.auto === true, inPerson: row.inPerson === true });
   };
 
@@ -755,8 +755,8 @@ export function HomeScreen() {
     center:
       desktop && searching ? (
         <HeaderSearch
-          placeholder={worker ? 'Search jobs: data entry, logo, tutoring…' : 'Search helpers and services'}
-          label={worker ? 'Search jobs' : 'Search helpers and services'}
+          placeholder={worker ? 'Search tasks: data entry, logo, tutoring…' : 'Search workers and services'}
+          label={worker ? 'Search tasks' : 'Search workers and services'}
           initial={searchQ ?? ''}
           onSubmit={(q) => (q ? go('home', { q }) : go('search'))}
         />
@@ -840,7 +840,7 @@ export function HomeScreen() {
             }}
           >
             <RNText style={tx('600', 12, t.colors.accentDeep)}>“{searchQ}”</RNText>
-            <Pressable onPress={() => go('home')} hitSlop={8}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => go('home')} hitSlop={8}>
               <RNText style={tx('700', 13, t.colors.accentDeep)}>✕</RNText>
             </Pressable>
           </View>
@@ -891,6 +891,8 @@ export function HomeScreen() {
       <>
       <ScreenList
         data={loading ? [] : feed}
+        onScrollY={reportFabScroll}
+        bottomSpace={FAB_HEIGHT + 56}
         keyExtractor={(row) => row.id}
         renderItem={({ item, index }) => {
           const act = cardActions(item);
@@ -962,7 +964,7 @@ export function HomeScreen() {
                         ? 'Try a broader search, or clear the filters.'
                         : worker
                           ? 'Pull down to refresh, or check back soon.'
-                          : 'Workers’ services show up here. Meanwhile, post a request and workers will send offers.'}
+                          : 'Workers’ services show up here. Meanwhile, post a task and workers will send offers.'}
                   </RNText>
                   <Pressy
                     onPress={() =>
@@ -983,7 +985,7 @@ export function HomeScreen() {
                           ? 'Clear filters'
                           : worker
                             ? 'Find work'
-                            : 'Post a request'}
+                            : 'Post a task'}
                     </RNText>
                   </Pressy>
                 </View>
@@ -999,7 +1001,7 @@ export function HomeScreen() {
                someone else's requests. */
               <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 16 }}>
                 <RNText style={tx('800', 19, t.colors.ink, { letterSpacing: -0.38, marginTop: 10 })}>
-                  Emergency requests
+                  Emergency tasks
                 </RNText>
                 <Grid>
                 {urgentRows.map((row) => (
@@ -1065,9 +1067,11 @@ export function HomeScreen() {
   }
 
   return (
-    <Screen scroll padded={false} onRefresh={refresh} refreshing={refreshing}>
+    <Screen scroll padded={false} onRefresh={refresh} refreshing={refreshing} onScrollY={reportFabScroll}>
       <FadeIn duration={260}>
         <AppHeader />
+        {/* D15: Install TaskDrop on the web Home, when the browser offers it (a desktop has it in the side menu). */}
+        {desktop ? null : <InstallCard style={{ marginHorizontal: 20, marginTop: 12 }} />}
         {/* A worker's home is one Jobs for you list with chips (For you, near
             you, remote, today) in HomeSections. The Rail below is the poster's. Search
             results are the virtualised list above. */}
@@ -1077,10 +1081,14 @@ export function HomeScreen() {
           // What workers offer, as gig cards in a row that pages sideways (a grid of four on a desktop, at the
           // bottom of the main column beside the rail, WebHire). "Help improve TaskDrop" follows it and holds the room
           // at the end of the page (owner, 28 Nov).
-          <View style={desktop ? { paddingTop: 32 } : { paddingHorizontal: 20, paddingTop: 30 }}>
+          // Desktop (task 1.27): the section sits in the page's 32 px rhythm, four cards a row, the same heading size as
+          // the sections above it.
+          <View style={desktop ? undefined : { paddingHorizontal: 20, paddingTop: 30 }}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-              <RNText style={tx('800', 18, t.colors.ink, { letterSpacing: -0.35, flex: 1 })}>Workers offering services near you</RNText>
-              <RNText style={tx('600', 12, t.colors.accentDeep)}>{loading ? '' : `${feed.length} offered`}</RNText>
+              <RNText accessibilityRole="header" style={tx('800', desktop ? desktopUi.type.section.fontSize : 18, t.colors.ink, { letterSpacing: desktop ? -0.4 : -0.35, flex: 1 })}>
+                Workers offering services near you
+              </RNText>
+              <RNText style={tx('600', desktop ? desktopUi.type.label.fontSize : 12, t.colors.accentDeep)}>{loading ? '' : `${feed.length} offered`}</RNText>
             </View>
             {loading ? (
               <View style={{ flexDirection: 'row', gap: 12, marginTop: 12 }}>
@@ -1093,8 +1101,8 @@ export function HomeScreen() {
             ) : feed.length === 0 ? (
               <RNText style={tx('400', 13, t.colors.muted, { marginTop: 12 })}>No services listed nearby yet.</RNText>
             ) : (
-              <View style={{ marginTop: 12 }}>
-                <Rail step={250} min={desktop ? 180 : 260} rows={1}>
+              <View style={{ marginTop: desktop ? 16 : 12 }}>
+                <Rail step={250} min={desktop ? 240 : 260} rows={1}>
                   {(liveTasks ?? [])
                     .filter((task) => feed.some((row) => row.id === task.id))
                     .map((task) => (
@@ -1113,7 +1121,7 @@ export function HomeScreen() {
           }
         />
         {/* Room under the last section so the drop button never covers it. */}
-        {worker ? <View style={{ height: desktop ? 48 : 110 }} /> : null}
+        {worker ? <View style={{ height: desktop ? 48 : 132 }} /> : null}
       </FadeIn>
     </Screen>
   );

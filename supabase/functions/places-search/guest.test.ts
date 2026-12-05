@@ -94,14 +94,17 @@ test("B100 places-search: guests are recognised as the api does and never reach 
   const guestPart = src.slice(src.indexOf("async function handleGuest"), src.indexOf("// OpenStreetMap's Nominatim"));
   assert.ok(guestPart.length > 100, "handleGuest not found");
   assert.ok(!guestPart.includes("googleapis"), "the guest path must not call Google");
-  assert.ok(!guestPart.includes("take_places_daily"), "the guest path must not spend the signed-in Google cap");
+  assert.ok(!guestPart.includes("take_places_daily") && !guestPart.includes("take_places_search"), "the guest path must not spend the signed-in Google cap");
 });
 
-test("B181 places-search: the bare public key goes to the guest path before any auth.getUser call", () => {
+test("B181 places-search: the bare public key goes to the guest path before any sign-in check", () => {
   const src = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
   const serve = src.slice(src.indexOf("Deno.serve("));
   const guestShortcut = serve.search(/if \(jwt && jwt === anonKey\) return await handleGuest\(req, url, deadline\);/);
-  const getUser = serve.indexOf("auth.getUser()");
+  const signIn = serve.indexOf("auth.getClaims(");
   assert.ok(guestShortcut > 0, "the public-key guest shortcut is missing");
-  assert.ok(getUser > guestShortcut, "auth.getUser must come after the guest shortcut");
+  assert.ok(signIn > guestShortcut, "the sign-in check must come after the guest shortcut");
+  // F10: the same standing and ended-session checks as the api, now that the auth service is not asked.
+  assert.match(serve, /standingOf\(admin, userId\), cutoffOf\(admin, userId\)/);
+  assert.match(serve, /endedBefore\(cutoff, tokenFacts\(claims\)\)/);
 });

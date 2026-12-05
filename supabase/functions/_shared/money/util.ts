@@ -50,13 +50,21 @@ export function payeeHint(method: "upi" | "bank", upi?: string, accountNumber?: 
 export type HttpAnswer = { status: number; body: Record<string, unknown> };
 
 /**
- * One JSON call to a provider. A network failure or a 5xx is an UnknownOutcome (retry later with the same
- * key); a 4xx comes back as an answer for the adapter to read.
+ * How long one call to the payment company may take (full app review F12). A call a person is waiting on
+ * (opening the payment page, saving payout details, checking a payment) gives up after 7 s, inside the 8 s
+ * the app and the other functions allow (_shared/timeouts.ts); money moves in the background keep 15 s.
+ */
+export const PERSON_CALL_MS = 7_000;
+export const MOVE_CALL_MS = 15_000;
+
+/**
+ * One JSON call to a provider. A network failure, a timeout or a 5xx is an UnknownOutcome (retry later with
+ * the same key); a 4xx comes back as an answer for the adapter to read.
  */
 export async function callJson(
   f: Fetch,
   url: string,
-  init: { method: string; headers: Record<string, string>; body?: unknown },
+  init: { method: string; headers: Record<string, string>; body?: unknown; timeoutMs?: number },
 ): Promise<HttpAnswer> {
   let res: Response;
   try {
@@ -64,7 +72,7 @@ export async function callJson(
       method: init.method,
       headers: { "Content-Type": "application/json", ...init.headers },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(Math.max(1_000, init.timeoutMs ?? MOVE_CALL_MS)),
     });
   } catch (e) {
     throw new UnknownOutcome(`network: ${e instanceof Error ? e.message : String(e)}`);

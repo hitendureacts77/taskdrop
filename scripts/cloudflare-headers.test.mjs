@@ -47,6 +47,16 @@ test('cache rules: hashed files long, the page never', () => {
   }
 });
 
+test('D15: the service worker and the offline page are never cached, on both sites', () => {
+  for (const t of ['staging', 'production']) {
+    const text = renderHeadersFile(vercel, t);
+    assert.ok(text.includes('\n/sw.js\n  Cache-Control: no-cache\n  Service-Worker-Allowed: /\n'), t);
+    for (const p of ['/offline.html', '/offline']) assert.ok(text.includes(`\n${p}\n  Cache-Control: no-cache\n`), `${t} ${p}`);
+  }
+  const rule = vercel.headers.find((r) => r.source === '/sw.js');
+  assert.deepEqual(rule.headers.find((h) => h.key === 'Cache-Control'), { key: 'Cache-Control', value: 'no-cache' });
+});
+
 test('the file stays inside the Cloudflare limits', () => {
   for (const t of ['staging', 'production']) {
     const text = renderHeadersFile(vercel, t);
@@ -60,6 +70,8 @@ test('source patterns: splat, and the narrowed hashed-file regex is flagged', ()
   assert.deepEqual(vercelSourceToPattern('/_expo/static/(.*)'), { pattern: '/_expo/static/*', narrowed: false });
   assert.equal(vercelSourceToPattern('/assets/(.*\\.[0-9a-f]{32}\\.[A-Za-z0-9]+)').narrowed, true);
   assert.throws(() => vercelSourceToPattern('/plain'));
+  // D15: one file named in full keeps its path.
+  assert.deepEqual(vercelSourceToPattern('/sw.js'), { pattern: '/sw.js', narrowed: false });
 });
 
 test('routes: the catch-all rewrite is the SPA fallback; regions is reported; the app screens are rewritten', () => {
@@ -124,4 +136,18 @@ test('wrangler: both Workers run the link-preview Worker first only for task and
     // The app screens stay in _redirects, so the files still answer /task/* and /profile/* for people.
     assert.ok(APP_ROUTES.includes('/task/*') && APP_ROUTES.includes('/profile/*'));
   }
+});
+
+test('review D16: the map worker is cached for a day, and pages name the files to preload', () => {
+  const preload = [
+    { href: '/_expo/static/js/web/entry-abc.js', as: 'script' },
+    { href: '/assets/node_modules/@expo-google-fonts/a b.ttf', as: 'font', type: 'font/ttf', crossorigin: true },
+  ];
+  const blocks = renderHeadersFile(vercel, 'staging', preload).trim().split('\n\n');
+  const of = (path) => blocks.find((b) => b.startsWith(`${path}\n`)) ?? '';
+  assert.match(of('/map/*'), /Cache-Control: public, max-age=86400, stale-while-revalidate=604800/);
+  const link = 'Link: </_expo/static/js/web/entry-abc.js>; rel=preload; as=script, </assets/node_modules/@expo-google-fonts/a%20b.ttf>; rel=preload; as=font; type=font/ttf; crossorigin';
+  for (const path of ['/', '/index.html', APP_ROUTES[0]]) assert.ok(of(path).includes(link), path);
+  assert.ok(!of('/*').includes('Link:') && !of('/_expo/static/*').includes('Link:'));
+  assert.ok(!renderHeadersFile(vercel, 'staging').includes('Link:'));
 });

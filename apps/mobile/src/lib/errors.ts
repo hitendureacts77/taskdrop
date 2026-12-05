@@ -38,13 +38,16 @@ export class ApiError extends Error {
   readonly raw: string;
   /** A detail a SQL function wrote on purpose (the wallet shortfall); null otherwise. */
   readonly details: string | null;
+  /** The server said the same request may simply be sent again (a slow payment company; nothing was charged). */
+  readonly retryable: boolean;
 
-  constructor(message: string, code: string | null, raw: string, details: string | null = null) {
+  constructor(message: string, code: string | null, raw: string, details: string | null = null, retryable = false) {
     super(message);
     this.name = 'ApiError';
     this.code = code;
     this.raw = raw;
     this.details = details;
+    this.retryable = retryable;
   }
 }
 
@@ -130,4 +133,41 @@ export function apiError(err: RawError): ApiError {
 /** Text for any caught value: an `ApiError`/`Error` shows its message, anything else a safe default. */
 export function messageOf(e: unknown, fallback = GENERIC): string {
   return e instanceof Error && e.message ? e.message : fallback;
+}
+
+/**
+ * One reader for a server refusal, whichever function sent it (full app review F15, 3 Dec 2026).
+ *
+ *   api                      { ok: false, error: { message, code, details } }
+ *   money, razorpay, payouts { ok: false, error: "plain words", code, retryable? }   (older servers: no ok, no code)
+ *
+ * Both become the same ApiError(message, code, details) with `retryable`, so a screen reacts to `e.code` and offers
+ * "Try again" on `e.retryable` without caring which function answered. The message is the server's own plain words;
+ * the server never puts a table or column name in it (supabase/functions/_shared/refusal.ts).
+ */
+export type Refusal = { message: string; code: string | null; details: string | null; retryable: boolean };
+
+export function readRefusal(body: unknown): Refusal | null {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
+  const b = body as Record<string, unknown>;
+  const retryable = b.retryable === true;
+  if (typeof b.error === 'string' && b.error) {
+    return { message: b.error, code: typeof b.code === 'string' ? b.code : null, details: null, retryable };
+  }
+  if (b.ok === false && b.error && typeof b.error === 'object') {
+    const e = b.error as Record<string, unknown>;
+    if (typeof e.message !== 'string' || !e.message) return null;
+    return {
+      message: e.message,
+      code: typeof e.code === 'string' ? e.code : null,
+      details: typeof e.details === 'string' ? e.details : null,
+      retryable: retryable || e.retryable === true,
+    };
+  }
+  return null;
+}
+
+/** The refusal as an error to throw. */
+export function refusalError(r: Refusal): ApiError {
+  return new ApiError(r.message, r.code, r.message, r.details, r.retryable);
 }

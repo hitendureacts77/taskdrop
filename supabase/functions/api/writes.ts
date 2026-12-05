@@ -8,7 +8,7 @@ import { catalogArgs, catalogCall, catalogContactRefusal, catalogKind, catalogRe
 import { roughPlace } from "../_shared/place.ts";
 import { MEDIA, OFFER_LIMITS, PRICE_LIMITS, PROFILE_LIMITS, PROOF_LIMITS, TOP_UP_PCTS, priceUnitProblem } from "../_shared/rules.ts";
 import { contactIssueMessage, findContactIssue, maskContacts, nameCarriesContact, profileIssueMessage } from "../_shared/contacts.ts";
-import { PROFILE_OWNER_SELECT } from "./columns.ts";
+import { BID_SELECT, PROFILE_OWNER_SELECT, PROOF_SELECT, TASK_PARTY_SELECT } from "./columns.ts";
 
 /**
  * Everything that changes something. The caller's id always comes from their
@@ -89,6 +89,14 @@ function posterOptions(ctx: Ctx, a: Args): Record<string, unknown> {
     hunt_needs: a.huntWindow == null ? null : huntNeeds(a),
   };
   return Object.fromEntries(Object.entries(options).filter(([, v]) => v !== null && v !== false));
+}
+
+/** The Only on TaskDrop kinds a request can start from (the same list as migration 321's check). */
+export const IDEA_KINDS = ["big_day", "many_hands", "opinions", "price_check", "idea"] as const;
+
+/** The flag keeps urgent or emergency only; 'unique' became a kind (migration 321). */
+export function uniqueIsNotAFlag(flag: string): string {
+  return flag === "unique" ? "none" : flag;
 }
 
 /** How long a Hunt runs, and what a find can be asked to show (the same lists as migration 158). */
@@ -446,6 +454,16 @@ export const WRITE_OPS: Record<string, Op> = {
     });
     return null;
   },
+  /** Change my push switches or task alert choices (migration 322); a missing key keeps its value. */
+  setNotificationSettings: rpcOp("notification_settings_set", (a) => {
+    const opt = (k: string) => (a[k] == null ? null : bool(a, k));
+    return {
+      p_offers: opt("offers"), p_messages: opt("messages"), p_updates: opt("updates"), p_tips: opt("tips"),
+      p_alerts_on: opt("alertsOn"),
+      p_alerts_per_day: a.alertsPerDay == null ? null : int(a, "alertsPerDay", 1, 5),
+      p_pause_days: a.pauseDays == null ? null : int(a, "pauseDays", 0, 7),
+    };
+  }),
   setPromoAlerts: rpcOp("set_promo_alerts", (a) => ({ p_on: bool(a, "on", true) })),
 
   // ---- posts, quotes, proof and chat ----
@@ -477,7 +495,8 @@ export const WRITE_OPS: Record<string, Op> = {
         : priceMinor(a, "benchmarkMinor", PRICE_LIMITS.MIN_MINOR, PRICE_LIMITS.MAX_MINOR),
       time_limit_minutes: int(a, "timeLimitMinutes", 0, 10_000_000),
       // 'emergency' (migration 267) is what the red Emergency sheet posts; only a request can be one.
-      flag: oneOf(a, "flag", a.kind === "service" ? ["none", "urgent", "unique"] : ["none", "urgent", "unique", "emergency"], "none"),
+      // 'unique' is no longer a flag (migration 321, Unique option 2): an older app may still send it, and gets 'none'.
+      flag: uniqueIsNotAFlag(oneOf(a, "flag", a.kind === "service" ? ["none", "urgent", "unique"] : ["none", "urgent", "unique", "emergency"], "none")),
       media_kind: media?.kind ?? null,
       media_path: media?.path ?? null,
       media_seconds: seconds,
@@ -500,6 +519,9 @@ export const WRITE_OPS: Record<string, Op> = {
       // The options the poster switched on (migration 134). The database sets the
       // time windows itself and refuses any combination it does not accept.
       ...posterOptions(ctx, a),
+      // The Only on TaskDrop kind it started from (migration 321): a request only. The badge itself is worked out
+      // by the database (tasks.only_on_taskdrop), so the app never sets it.
+      ...(a.idea == null || a.kind === "service" ? {} : { idea_kind: oneOf(a, "idea", IDEA_KINDS) }),
     };
     // The unit is one of the four, the count is in range, and the total is exactly the rate times the count.
     const unitProblem = priceUnitProblem({ unit: row.price_unit, qty: row.price_qty, rateMinor: a.priceRateMinor, totalMinor: row.benchmark_minor });
@@ -533,7 +555,7 @@ export const WRITE_OPS: Record<string, Op> = {
       const short = need - Number(wallet?.balance_minor ?? 0);
       if (short > 0) throw new OpError("Not enough money in your wallet", "WALLET_SHORT", String(short));
     }
-    const madeRows = rows(await db.from("tasks").insert(slots.length === 1 ? row : slots).select());
+    const madeRows = rows(await db.from("tasks").insert(slots.length === 1 ? row : slots).select(TASK_PARTY_SELECT));
     if (place.address) {
       for (const m of madeRows) await keepAddress(ctx, (m as { id?: unknown }).id, place.address);
     }
@@ -565,7 +587,7 @@ export const WRITE_OPS: Record<string, Op> = {
         })
         .eq("id", uuid(a, "id"))
         .eq("kind", "service")
-        .select(),
+        .select(TASK_PARTY_SELECT),
     )[0];
     if (!row) throw new OpError("This service can no longer be edited", "NOT_FOUND");
     await keepAddress(ctx, (row as { id?: unknown }).id, place.address);
@@ -588,7 +610,7 @@ export const WRITE_OPS: Record<string, Op> = {
           // The worker's own finish date (plan 1.19 J, migration 216). Old builds send none.
           ...(a.proposedDueAt != null ? { proposed_due_at: dueAtOrNull(a, "proposedDueAt") } : {}),
         })
-        .select(),
+        .select(BID_SELECT),
       quoteRefusal,
     )[0] ?? null;
   },
@@ -608,7 +630,7 @@ export const WRITE_OPS: Record<string, Op> = {
         })
         .eq("id", uuid(a, "bidId"))
         .eq("is_locked", false)
-        .select(),
+        .select(BID_SELECT),
       quoteRefusal,
     )[0];
     if (!row) throw new OpError("This offer was already accepted, so it can no longer be changed", "LOCKED");
@@ -644,7 +666,7 @@ export const WRITE_OPS: Record<string, Op> = {
       await db
         .from("task_proofs")
         .insert({ task_id: uuid(a, "taskId"), worker_id: userId, summary: str(a, "summary", PROOF_LIMITS.SUMMARY_MAX, 0), files })
-        .select(),
+        .select(PROOF_SELECT),
     )[0] ?? null;
   },
 
@@ -673,7 +695,11 @@ export const WRITE_OPS: Record<string, Op> = {
         );
       }
     }
-    return await insertChatMessage(ctx, taskId, body, clientId);
+    const saved = await insertChatMessage(ctx, taskId, body, clientId);
+    // Payment-dodge check (F.19): never blocks; files the message for staff in the background.
+    const savedId = (saved as { id?: unknown } | null)?.id;
+    if (ctx.chatGuard && typeof savedId === "string" && !body.startsWith("::media::")) ctx.chatGuard(savedId, body);
+    return saved;
   },
 
   /** The crew's shared chat. Row level security admits only the poster and the people hired. */
@@ -701,6 +727,16 @@ export const WRITE_OPS: Record<string, Op> = {
     const dueAt = dueAtOrNull(a);
     take(await ctx.db.rpc("set_task_due", { p_task_id: taskId, p_due_at: dueAt }));
     return { id: taskId, due_at: dueAt };
+  },
+  /**
+   * Move a finished task to the Closed tab of My tasks, or back to Completed (owner video notes 5 Dec, migration
+   * 325). Only a filing flag: the status stays COMPLETED. The database checks it is the caller's own completed task.
+   */
+  setTaskClosed: async (ctx, a) => {
+    const taskId = uuid(a, "taskId");
+    if (typeof a.closed !== "boolean") throw bad("closed");
+    const at = take(await ctx.db.rpc("set_task_poster_closed", { p_task_id: taskId, p_closed: a.closed }));
+    return { id: taskId, poster_closed_at: (at as string | null) ?? null };
   },
   /**
    * "Top up" on an open post (D31, migration 194): raise the top-up to a bigger step. The database decides

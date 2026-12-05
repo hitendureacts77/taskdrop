@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ASHA, answerConsent, closeStagingCard } from "./helpers";
+import { ASHA, answerConsent, closeStagingCard, walkthroughClose } from "./helpers";
 
 /**
  * Plan 1.19 row N: "How TaskDrop works", the one walkthrough. Asha (a seed account, fake data) opens it from the
@@ -8,8 +8,8 @@ import { ASHA, answerConsent, closeStagingCard } from "./helpers";
 
 const heading = (page: Page, name: string) => page.getByRole("heading", { name, exact: true });
 
-// The install banner on a wide screen has its own Close, drawn first: the walkthrough one is the last.
-const closeWalkthrough = (page: Page) => page.getByRole("button", { name: "Close", exact: true }).last().click();
+// The install banner has its own Close (last in page order since PR 788): pick the walkthrough's.
+const closeWalkthrough = (page: Page) => walkthroughClose(page).click();
 
 async function home(page: Page) {
   await page.goto("/");
@@ -40,7 +40,7 @@ test("the account menu opens the walkthrough: five real Hire screens with the ma
     expect(Math.abs(box!.width / box!.height - 488 / 835)).toBeLessThan(0.01);
     if (n < 4) await page.getByRole("button", { name: "Next step", exact: true }).click();
   }
-  await expect(page.getByRole("button", { name: "Post a request", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Post a task", exact: true })).toBeVisible();
   await page.keyboard.press("ArrowLeft");
   await expect(heading(page, "Approve, and they are paid")).toBeVisible();
   await page.getByRole("button", { name: "Step 2: Offers come to you" }).click();
@@ -84,7 +84,7 @@ test("Help & support: safety line, search and articles, Contact support, links i
   await expect(page.getByText("How can we help?", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("In danger right now?", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Search help articles")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Contact support", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ask us in the app", exact: true })).toBeVisible();
   await expect(page.getByText("Terms of Service", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: /^More/ }).click();
   for (const name of ["Copyright and takedowns", "Security reports and contact", "Terms of Service", "Privacy Policy"]) {
@@ -131,7 +131,7 @@ test("the picture fits the screen whole, above the caption, and each step says w
   const title = "See who is near you";
   await page.getByRole("button", { name: `Step 5: ${title}` }).click();
   await expect(heading(page, title)).toBeVisible();
-  await expect(page.getByText("See helpers and services around you at a glance.", { exact: true })).toBeVisible();
+  await expect(page.getByText("See workers and services around you at a glance.", { exact: true })).toBeVisible();
   const vp = page.viewportSize()!;
   const shot = (await page.getByLabel(`TaskDrop screen: ${title}`).boundingBox())!;
   const head = (await heading(page, title).boundingBox())!;
@@ -143,7 +143,7 @@ test("the picture fits the screen whole, above the caption, and each step says w
   if (vp.width < 600) expect(shot.y + shot.height).toBeLessThanOrEqual(head.y);
 });
 
-test.describe("a fresh signed-out browser (owner, 27 Nov: never on the sign-in page, once after Continue as guest)", () => {
+test.describe("a fresh signed-out browser (owner, 27 Nov: never on the sign-in page, once after Continue as guest)", { tag: "@smoke" }, () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test("the sign-in page does not show it; Continue as guest lands on Home and it opens once by itself", async ({ page }) => {
@@ -153,7 +153,7 @@ test.describe("a fresh signed-out browser (owner, 27 Nov: never on the sign-in p
     await page.waitForTimeout(1500);
     await expect(heading(page, "How TaskDrop works")).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Continue as guest" }).click();
+    await page.getByRole("button", { name: /^(Look around first|Continue as guest)$/ }).first().click();
     // The tester card comes first if shown; the walkthrough follows on its own.
     const staging = page.getByRole("button", { name: "Got it", exact: true });
     await staging.or(heading(page, "How TaskDrop works")).first().waitFor({ timeout: 30_000 });

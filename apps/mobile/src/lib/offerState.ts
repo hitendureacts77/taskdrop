@@ -49,8 +49,8 @@ export const OFFER_COPY: Record<OfferState, OfferCopyEntry> = {
     note: 'The customer accepted your offer, so it can no longer be changed.',
   },
   closed: {
-    button: 'Find another request',
-    note: 'This request is no longer open for offers.',
+    button: 'Find another task',
+    note: 'This task is no longer open for offers.',
   },
   hunt: {
     button: 'I’m looking',
@@ -58,7 +58,7 @@ export const OFFER_COPY: Record<OfferState, OfferCopyEntry> = {
   },
   own: {
     button: null,
-    note: 'This is your own request.',
+    note: 'This is your own task.',
   },
 };
 

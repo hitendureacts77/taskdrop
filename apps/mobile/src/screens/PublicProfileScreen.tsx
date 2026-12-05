@@ -5,7 +5,8 @@ import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { Screen, cardSurface } from '../components/ui';
 import { HeroBackground, heroStops } from '../components/Hero';
 import { Icon } from '../components/Icon';
-import { Badge, EmptyState, Shimmer, TopBar, timeAgo } from '../components/kit';
+import { Badge, EmptyState, Shimmer, StateBlock, TopBar, timeAgo } from '../components/kit';
+import { reportError } from '../lib/errors';
 import { tx } from '../components/primitives';
 import { PersonTheme, useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
@@ -63,6 +64,9 @@ function PublicProfileBody() {
   const [stats, setStats] = useState<PublicStats | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [avatar, setAvatar] = useState<string | null>(null);
+  // The profile could not be read (offline, server hiccup): not the same as a profile that does not exist.
+  const [loadError, setLoadError] = useState<unknown>(null);
+  const [tryAgain, setTryAgain] = useState(0);
   const [reporting, setReporting] = useState(false);
   const [reportingReview, setReportingReview] = useState<Review | null>(null);
   const { twoPane, contentWidth, desktop: desk } = useLayout();
@@ -70,18 +74,30 @@ function PublicProfileBody() {
   useDocumentTitle(p?.display_name);
   // Desktop web (docs/design/desktop-web/PLAN.md, package 10): what they do and their reviews sit on cards. Under 1024
   // and in the apps desk is false and the page is as it was.
-  const deskCard = desk ? ({ ...cardSurface(t, 18), padding: 20 } as const) : null;
+  const deskCard = desk ? ({ ...cardSurface(t, 16), padding: 20 } as const) : null;
 
   useEffect(() => {
     if (!id) return setP(null);
     let alive = true;
+    setLoadError(null);
+    setP(undefined);
     void (async () => {
+      let failure: unknown = null;
       const [profile, s, r] = await Promise.all([
-        getProfile(id).catch(() => null),
+        getProfile(id).catch((e) => {
+          failure = e ?? new Error('failed');
+          return null;
+        }),
         publicProfileStats(id).catch(() => null),
         listReviewsAbout(id, role).catch(() => [] as Review[]),
       ]);
       if (!alive) return;
+      if (failure !== null) {
+        reportError(failure, 'publicProfile.load');
+        setLoadError(failure);
+        setP(null);
+        return;
+      }
       setP(profile);
       setStats(s);
       setReviews(r);
@@ -93,7 +109,7 @@ function PublicProfileBody() {
     return () => {
       alive = false;
     };
-  }, [id, role]);
+  }, [id, role, tryAgain]);
 
   if (p === undefined) {
     return (
@@ -102,6 +118,24 @@ function PublicProfileBody() {
         <View style={{ paddingHorizontal: 20 }}>
           <Shimmer height={180} />
         </View>
+      </Screen>
+    );
+  }
+  if (p === null && loadError !== null) {
+    const who = typeof params.name === 'string' && params.name.trim() ? `${params.name.trim().split(/s+/)[0]}’s profile` : 'this profile';
+    return (
+      <Screen padded={false}>
+        <TopBar title="Profile" onBack={back} />
+        <StateBlock
+          kind="error"
+          title={`Couldn’t load ${who}`}
+          error={loadError}
+          actionLabel="Try again"
+          onAction={() => setTryAgain((n) => n + 1)}
+          linkLabel="Go back"
+          onLink={back}
+          style={{ paddingTop: 80 }}
+        />
       </Screen>
     );
   }
@@ -187,6 +221,7 @@ function PublicProfileBody() {
       ) : null}
       {/* Wide desktop: who they are on the left, what they do and their reviews on the right. */}
       <TwoPane
+        inset={20}
         width={Math.round(Math.min(480, Math.max(380, contentWidth('feed') * 0.34)))}
         singleContent={{ paddingBottom: 28, ...(desk ? { paddingTop: 12 } : null) }}
         left={
@@ -257,7 +292,7 @@ function PublicProfileBody() {
         <View style={{ flexDirection: 'row', marginHorizontal: mx, marginTop: 12, ...cardSurface(t, 18), paddingVertical: 14 }}>
           {(asWorker
             ? [
-                ['Jobs done', String(stats?.jobsDone ?? '–')],
+                ['Tasks done', String(stats?.jobsDone ?? '–')],
                 ['Rating', rating.count > 0 ? `★ ${rating.avg.toFixed(1)}` : 'New'],
                 ['Reviews', String(rating.count)],
               ]

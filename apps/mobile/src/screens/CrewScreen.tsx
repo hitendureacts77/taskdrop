@@ -118,7 +118,7 @@ export function CrewScreen() {
       <TopBar title="Crew" subtitle={slots[0]?.title} onBack={back} />
       <KeyboardScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 28, width: '100%', maxWidth: 680, alignSelf: 'center' }}>
         <View style={{ borderRadius: 22, padding: 18, backgroundColor: t.colors.hero }}>
-          <RNText style={tx('700', 11, '#FFFFFF', { letterSpacing: 1.2, opacity: 0.85 })}>EACH HELPER GETS</RNText>
+          <RNText style={tx('700', 11, '#FFFFFF', { letterSpacing: 1.2, opacity: 0.85 })}>EACH WORKER GETS</RNText>
           <RNText style={tx('800', 30, '#FFFFFF', { letterSpacing: -0.8, marginTop: 2, fontVariant: ['tabular-nums'] })}>
             {rupees((slots[0]?.price_minor ?? 0) / 100)}
           </RNText>
@@ -144,10 +144,11 @@ export function CrewScreen() {
               <Pressable
                 onPress={() => openSlot(s)}
                 accessibilityRole="button"
+                accessibilityLabel={[s.worker_id ? (s.worker_name ?? 'A worker') : 'Waiting for a worker', `Worker ${s.slot} of ${s.size}`,rupees(s.price_minor / 100), member ? slotStateLabel(s.status) : null].filter(Boolean).join(', ')}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 }}
               >
                 {s.worker_id ? (
-                  <Avatar name={s.worker_name ?? 'Helper'} size={42} />
+                  <Avatar name={s.worker_name ?? 'Worker'} size={42} />
                 ) : (
                   <View
                     style={{
@@ -166,10 +167,10 @@ export function CrewScreen() {
                 )}
                 <View style={{ flex: 1 }}>
                   <RNText style={tx('700', 14, s.worker_id ? t.colors.ink : t.colors.muted)}>
-                    {s.worker_id ? (s.worker_name ?? 'A helper') : 'Waiting for a helper'}
+                    {s.worker_id ? (s.worker_name ?? 'A worker') : 'Waiting for a worker'}
                   </RNText>
                   <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })}>
-                    Helper {s.slot} of {s.size} · {rupees(s.price_minor / 100)}
+                    Worker {s.slot} of {s.size} · {rupees(s.price_minor / 100)}
                     {member ? ` · ${slotStateLabel(s.status)}` : ''}
                   </RNText>
                 </View>
@@ -192,7 +193,7 @@ export function CrewScreen() {
             <>
               {messages.length === 0 ? (
                 <RNText style={tx('400', 13, t.colors.muted, { marginTop: 10, lineHeight: 19 })}>
-                  Plan the day together: when to meet, who brings what. Contact details are shared in each helper’s own
+                  Plan the day together: when to meet, who brings what. Contact details are shared in each worker’s own
                   chat once their work starts.
                 </RNText>
               ) : (

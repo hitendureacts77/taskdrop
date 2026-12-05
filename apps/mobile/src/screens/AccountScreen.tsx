@@ -327,7 +327,7 @@ export function AccountScreen() {
     }
   };
 
-  const card = { ...cardSurface(t, 18), padding: desk ? 20 : 15, marginTop: 14 } as const;
+  const card = { ...cardSurface(t, desk ? 16 : 18), padding: desk ? 20 : 15, marginTop: 14 } as const;
   // A desktop button is as wide as its label (at least 160), never the whole card.
   const deskBtn = desk ? ({ alignSelf: 'flex-start' } as const) : null;
   // Desktop: single-column fields (passwords) stop at a readable width inside the wide cards.
@@ -522,6 +522,29 @@ export function AccountScreen() {
                 ))}
               </View>
             </View>
+            {/* Review fix B12: what reaches the phone, and task alerts for work. */}
+            <View style={card}>
+              <RNText style={tx('800', 15, t.colors.ink)}>Notifications</RNText>
+              <Pressable
+                onPress={() => go('notificationSettings')}
+                accessibilityRole="button"
+                testID="account-notification-settings"
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  paddingVertical: 13,
+                  marginTop: 4,
+                  opacity: pressed ? 0.7 : 1,
+                })}
+              >
+                <View style={{ flex: 1 }}>
+                  <RNText style={tx('600', 14, t.colors.ink)}>Notification settings</RNText>
+                  <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })}>What reaches your phone, and task alerts</RNText>
+                </View>
+                <Icon name="chevronRight" size={16} color={t.colors.muted} />
+              </Pressable>
+            </View>
             <ConsentSetting style={card} />
             <View style={card}>
               <RNText style={tx('800', 15, t.colors.ink)}>Mode</RNText>
@@ -555,7 +578,7 @@ export function AccountScreen() {
                 <RNText style={tx('800', 15, t.colors.ink)}>Spending</RNText>
                 {(
                   [
-                    ['My spending and requests', 'analytics'],
+                    ['My spending and tasks', 'analytics'],
                     ['Spending insights', 'spending'],
                   ] as const
                 ).map(([label, screen], i) => (
@@ -593,6 +616,7 @@ export function AccountScreen() {
     <Screen padded={false}>
       <TopBar title="Account & settings" onBack={back} />
       <TwoPane
+        inset={20}
         width={240}
         left={<View style={{ paddingTop: 14 }}><UnderlineTabs vertical tabs={TABS} active={tab} onPick={setTab} /></View>}
         right={body}

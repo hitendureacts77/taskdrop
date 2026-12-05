@@ -52,7 +52,7 @@ async function tab(page: Page, label: string) {
   await page.getByRole("link", { name: name(label) }).or(page.getByRole("tab", { name: name(label) })).first().click();
 }
 async function headerButton(page: Page, label: string) {
-  await page.getByRole("button", { name: name(label) }).first().click();
+  await page.getByRole("link", { name: name(label) }).first().click();
 }
 async function openFeedList(page: Page) {
   await tab(page, "(Explore|Find work)");

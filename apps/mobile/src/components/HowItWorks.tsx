@@ -15,7 +15,7 @@ type Step = { scene: Scene; title: string; body: string; tag?: string };
 const HIRE: Step[] = [
   { scene: 'describe', title: 'Say what you need', body: 'Type or speak it. TaskDrop turns it into a clear post.' },
   { scene: 'quotes', title: 'Offers come to you', body: 'Nearby and remote workers send prices. Compare them side by side, or let the first good one be hired automatically.' },
-  { scene: 'escrow', title: 'Money waits safely', body: 'You fund the job, and TaskDrop holds it. Nobody is paid before the work is done.' },
+  { scene: 'escrow', title: 'Money waits safely', body: 'You fund the task, and TaskDrop holds it. Nobody is paid before the work is done.' },
   { scene: 'done', title: 'Approve and rate', body: 'Check the work, release payment, and leave a rating for the next person.' },
 ];
 
@@ -27,11 +27,11 @@ const HIRE: Step[] = [
 function earnSteps(reviewDays: number, clearDays: number, oldWallet: boolean): Step[] {
   const days = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
   return [
-    { scene: 'find', title: 'Find a job', body: 'Jobs near you, or online from anywhere. Matches for your skills are on your home.' },
+    { scene: 'find', title: 'Find a task', body: 'Tasks near you, or online from anywhere. Matches for your skills are on your home.' },
     { scene: 'quote', title: 'Send your offer', body: 'Your price and why you. You can edit it any time until the customer accepts.', tag: 'No chat yet, only offers' },
-    { scene: 'escrow', title: 'The customer accepts and pays', body: 'TaskDrop holds the money. Do not start until the job says Paid.' },
-    { scene: 'swipe', title: 'Swipe to start', body: "If more than one helper was accepted, the first to start gets the job. The customer's name and address show now.", tag: 'Chat opens' },
-    { scene: 'proof', title: 'Do the work, send proof', body: 'Do the job, then write what you did, add before and after photos, and mark it done.' },
+    { scene: 'escrow', title: 'The customer accepts and pays', body: 'TaskDrop holds the money. Do not start until the task says Paid.' },
+    { scene: 'swipe', title: 'Swipe to start', body: "If more than one worker was accepted, the first to start gets the task. The customer's name and address show now.", tag: 'Chat opens' },
+    { scene: 'proof', title: 'Do the work, send proof', body: 'Do the task, then write what you did, add before and after photos, and mark it done.' },
     {
       scene: 'paid',
       title: 'Get paid',

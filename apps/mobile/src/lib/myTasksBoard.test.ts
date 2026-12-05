@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  closeMoveOf,
   closedLine,
   customerShown,
   dueIn,
@@ -9,11 +10,13 @@ import {
   posterDateBits,
   posterHint,
   lapsedDay,
+  needsBesides,
   openDatePassed,
   posterNeeds,
   posterNextStep,
   posterPill,
   posterStage,
+  posterListTab,
   posterTabOf,
   statusBadge,
   whereLine,
@@ -233,4 +236,30 @@ test('a post that switched to no fixed date still reads as a passed date (plan 1
   assert.equal(openDatePassed({ status: 'OPEN', due_at: '2026-11-26T09:00:00Z', due_lapsed_at: null }, now), false);
   assert.equal(openDatePassed({ status: 'LOCKED', due_at: null, due_lapsed_at: '2026-11-22T12:30:00Z' }, now), false);
   assert.equal(lapsedDay({ due_at: null, due_lapsed_at: '2026-11-22T12:30:00Z' }), '22 Nov');
+});
+
+test('the box leaves out the task whose card is the only one under it', () => {
+  const rows = [
+    { key: 'a', taskId: 't1' },
+    { key: 'offers' },
+  ] as Parameters<typeof needsBesides>[0];
+  assert.deepEqual(needsBesides(rows, 't1').map((n) => n.key), ['offers']);
+  assert.deepEqual(needsBesides(rows, 't2').map((n) => n.key), ['a', 'offers']);
+  assert.deepEqual(needsBesides(rows, undefined).map((n) => n.key), ['a', 'offers']);
+});
+
+test('a completed task the customer moved to Closed sits under Closed, its status unchanged; only finished tasks move', () => {
+  const at = '2026-12-05T10:00:00Z';
+  assert.equal(posterListTab(task('COMPLETED')), 2);
+  assert.equal(posterListTab(task('COMPLETED', { poster_closed_at: at })), 3);
+  assert.equal(posterListTab(task('AUTO_COMPLETED', { poster_closed_at: at })), 3);
+  assert.equal(posterListTab(task('CANCELLED')), 3);
+  // The flag only files a finished task: on any other status the tab is the status's own.
+  assert.equal(posterListTab(task('OPEN', { poster_closed_at: at })), 0);
+  assert.equal(posterListTab(task('TASK_STARTED', { poster_closed_at: at })), 1);
+  assert.equal(closeMoveOf(task('COMPLETED')), true);
+  assert.equal(closeMoveOf(task('AUTO_COMPLETED', { poster_closed_at: at })), false);
+  assert.equal(closeMoveOf(task('OPEN')), null);
+  assert.equal(closeMoveOf(task('CANCELLED')), null);
+  assert.equal(closeMoveOf(task('WORK_DONE')), null);
 });

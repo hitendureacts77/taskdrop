@@ -278,7 +278,7 @@ export function LiveSheet({
         {pulse && (pulse.doneToday > 0 || pulse.activeNow > 0) ? (
           <View style={{ flexDirection: 'row', gap: 10 }}>
             {stat(pulse.doneToday, 'done near you today')}
-            {stat(pulse.activeNow, helpersWithin ? `active now, of ${peopleCountText(helpersWithin.n)} ${helpersWithin.n === 1 ? 'helper' : 'helpers'} within ${helpersWithin.km} km` : pulse.activeNow === 1 ? 'helper active now' : 'helpers active now', true)}
+            {stat(pulse.activeNow, helpersWithin ? `active now, of ${peopleCountText(helpersWithin.n)} ${helpersWithin.n === 1 ? 'worker' : 'workers'} within ${helpersWithin.km} km` : pulse.activeNow === 1 ? 'worker active now' : 'workers active now', true)}
           </View>
         ) : null}
 
@@ -347,43 +347,11 @@ export function LiveSheet({
 
         {rows.length === 0 && trending.length === 0 ? (
           <RNText style={tx('500', 13, t.colors.muted, { marginTop: 8, lineHeight: 19 })}>
-            Nothing new around here yet. Post what you need and helpers nearby and online see it.
+            Nothing new around here yet. Post what you need and workers nearby and online see it.
           </RNText>
         ) : null}
         <View style={{ height: 12 }} />
       </ScrollView>
     </BottomSheet>
-  );
-}
-
-/** The live card at the top of the desktop rail: done today and helpers active now, from the same pulse. */
-export function LiveRailCard({ place, pulse, helpersWithin, onOpen }: { place: string | null; pulse: NearbyPulse | null; helpersWithin?: { n: number; km: number } | null; onOpen: () => void }) {
-  const t = useTheme();
-  const area = place ? pickedPlaceName(place) : null;
-  return (
-    <Pressable
-      testID="home-live-card"
-      onPress={onOpen}
-      accessibilityRole="button"
-      accessibilityLabel={`Live near ${area ?? 'you'}. Opens Just posted and Busy on TaskDrop`}
-      style={({ hovered }: { pressed: boolean; hovered?: boolean }) => [cardSurface(t, 16), { padding: 16, backgroundColor: hovered ? t.colors.surface2 : t.colors.surface }]}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <LiveDot />
-        <RNText accessibilityRole="header" style={tx('800', 14.5, t.colors.accentDeep, { flex: 1 })} numberOfLines={1}>
-          {area ? `Live near ${area}` : 'Live on TaskDrop'}
-        </RNText>
-      </View>
-      <View style={{ flexDirection: 'row', gap: 18, marginTop: 8 }}>
-        <View>
-          <RNText style={tx('800', 22, t.colors.ink, { fontVariant: ['tabular-nums'] })}>{pulse ? pulse.doneToday : '–'}</RNText>
-          <RNText style={tx('500', 12, t.colors.muted)}>done today</RNText>
-        </View>
-        <View>
-          <RNText style={tx('800', 22, t.colors.ink, { fontVariant: ['tabular-nums'] })}>{pulse ? pulse.activeNow : '–'}</RNText>
-          <RNText style={tx('500', 12, t.colors.muted)}>{helpersWithin ? `active now, of ${peopleCountText(helpersWithin.n)} within ${helpersWithin.km} km` : 'active now'}</RNText>
-        </View>
-      </View>
-    </Pressable>
   );
 }

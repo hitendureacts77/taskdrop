@@ -103,7 +103,7 @@ export function TaskMediaThumb({
           source={imageSource(resolved)}
           contentFit="cover"
           style={{ width: '100%', height: '100%' }}
-          accessibilityLabel="Photo attached to this request"
+          accessibilityLabel="Photo attached to this task"
           onError={() => setFailed(true)}
         />
       ) : (
@@ -117,7 +117,7 @@ export function TaskMediaThumb({
             justifyContent: 'center',
             backgroundColor: t.colors.surface2,
           }}
-          accessibilityLabel="Video attached to this request"
+          accessibilityLabel="Video attached to this task"
         >
           <Svg width={size && size < 70 ? 18 : 26} height={size && size < 70 ? 18 : 26} viewBox="0 0 24 24">
             <Path d="M8 5.5v13l11-6.5-11-6.5Z" fill={t.colors.accent} />

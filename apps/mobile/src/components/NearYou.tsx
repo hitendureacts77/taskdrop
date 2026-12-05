@@ -42,7 +42,7 @@ export function NearYou({ first = false }: { active?: boolean; first?: boolean }
   return (
     <View>
       <SectionTitle
-        title="Helpers near you"
+        title="Workers near you"
         icon="users"
         action={centre ? 'Full map' : undefined}
         onAction={() => openMap('people')}
@@ -57,7 +57,7 @@ export function NearYou({ first = false }: { active?: boolean; first?: boolean }
               accessibilityState={{ selected: true }}
               style={{ paddingVertical: 8, paddingHorizontal: 15, borderRadius: 999, backgroundColor: t.isDark ? t.colors.line : t.colors.surface }}
             >
-              <RNText style={tx('800', 13, t.colors.ink)}>Helpers</RNText>
+              <RNText style={tx('800', 13, t.colors.ink)}>Workers</RNText>
             </View>
             <Pressable
               onPress={() => setLockOpen(true)}
@@ -76,7 +76,7 @@ export function NearYou({ first = false }: { active?: boolean; first?: boolean }
       {!centre ? (
         <Pressy onPress={onSetArea} style={[cardSurface(t), { marginTop: 12, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
           <Icon name="pin" size={18} color={t.colors.accentDeep} />
-          <RNText style={tx('600', 13.5, t.colors.ink, { flex: 1 })}>Set your area to see helpers near you</RNText>
+          <RNText style={tx('600', 13.5, t.colors.ink, { flex: 1 })}>Set your area to see workers near you</RNText>
           <Icon name="chevronRight" size={16} color={t.colors.muted} />
         </Pressy>
       ) : (
@@ -157,9 +157,9 @@ function HelpersNear({ centre, onOpenMap }: { centre: { lat: number; lng: number
     <>
       <RNText style={tx('400', 12.5, t.colors.muted, { marginTop: 4 })}>
         {failed
-          ? 'Could not load helpers just now. Try again in a moment.'
+          ? 'Could not load workers just now. Try again in a moment.'
           : list.length === 0
-          ? `No helpers within ${NEAR_KM} km yet. Post a task and people nearby or online can still send offers.`
+          ? `No workers within ${NEAR_KM} km yet. Post a task and people nearby or online can still send offers.`
           : `${list.length} ${list.length === 1 ? 'person' : 'people'} within ${NEAR_KM} km who can help${live > 0 ? ` · ${live} active now` : ''}`}
       </RNText>
       <View style={{ marginTop: 12 }}>

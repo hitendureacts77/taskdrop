@@ -34,11 +34,11 @@ import { useLayout } from '../lib/layout';
 export function WithdrawScreen() {
   const t = useTheme();
   const { back } = useNav();
-  const { balance, roll, celebrate, flash } = useApp();
+  const { balance, setMoney, celebrate, flash } = useApp();
   const { userId, guest } = useAuth();
   const { desktop } = useLayout();
 
-  // Start from the real wallet balance, not whatever the animated counter holds.
+  // Start from the real wallet balance, not whatever the app-wide figure holds.
   const [availableMinor, setAvailableMinor] = useState(balance);
   // Starts empty: the whole balance used to be filled in, so one tap sent all of it, and typing 50 after it made 576350 (round 7, W3-4). "All" fills it on purpose.
   const [rupees, setRupees] = useState(0);
@@ -152,7 +152,7 @@ export function WithdrawScreen() {
       const left = availableMinor - amountMinor;
       setAvailableMinor(left);
       setRupees(0);
-      roll('balance', left);
+      setMoney('balance', left);
       celebrate(`${formatINR(amountMinor)} requested`);
       // Stay put. The whole point of the queue below is that you can see the
       // request you just made — and change your mind about it.
@@ -171,7 +171,7 @@ export function WithdrawScreen() {
       await cancelWithdrawal(payout.id);
       const back = availableMinor + payout.amount_minor;
       setAvailableMinor(back);
-      roll('balance', back);
+      setMoney('balance', back);
       celebrate(`${formatINR(payout.amount_minor)} back in your wallet`);
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Could not cancel that withdrawal');
@@ -376,7 +376,7 @@ export function WithdrawScreen() {
             />
             <RNText style={tx('400', 12, t.colors.muted, { marginTop: 6 })}>
               e.g. name@okaxis, 9876543210@ybl, name@paytm ·{' '}
-              <RNText onPress={() => setPickingDestination(true)} style={tx('600', 12, t.colors.accentDeep)}>
+              <RNText onPress={() => setPickingDestination(true)} accessibilityRole="button" style={tx('600', 12, t.colors.accentDeep)}>
                 or add a bank account
               </RNText>
             </RNText>

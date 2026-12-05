@@ -48,8 +48,8 @@ type Quote = {
 
 /** "no jobs yet" / "1 job" / "12 jobs" - never "1 jobs". */
 function jobsLabel(n: number): string {
-  if (n === 0) return "no jobs yet";
-  return n + (n === 1 ? " job" : " jobs");
+  if (n === 0) return "no tasks yet";
+  return n + (n === 1 ? " task" : " tasks");
 }
 
 /** The pillar as a poster would name it, not as the column spells it. */
@@ -120,8 +120,7 @@ export function CompareScreen() {
     };
   }, [taskId, focusTick, reloadTick]);
 
-  // Real quotes on this task. Without a task id (sample navigation) we keep the
-  // design's example rows so the screen still reads correctly.
+  // Real offers on this task.
   useEffect(() => {
     let alive = true;
     if (!taskId) {
@@ -175,7 +174,6 @@ export function CompareScreen() {
   const chosenRow = sorted.find((r) => r.chosen || (lockedBidId !== null && r.bidId === lockedBidId));
   const pickRow = decided ? chosenRow : pickOffer(sorted, picked);
 
-  // Sample navigation has no task behind it, so fall back to the design copy.
   const quoteCount = rows?.length ?? sorted.length;
   const headerLine = task
     ? (STATUS_LABEL[task.status] ?? 'OPEN') + ' · ' + quoteCount + (quoteCount === 1 ? ' OFFER' : ' OFFERS')
@@ -219,10 +217,6 @@ export function CompareScreen() {
       }
       return;
     }
-    // No bid id means this is a sample quote. Sending someone to a payment
-    // screen for it would take real money against an assignment that was never
-    // created.
-    flash('That is a sample offer — pick a real one from your requests');
   };
 
   return (
@@ -296,7 +290,7 @@ export function CompareScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 }}>
           <RNText style={tx('400', 11, t.colors.muted, { letterSpacing: 1.54 })}>INCOMING OFFERS</RNText>
           {sorted.length > 1 && (
-            <Pressable onPress={() => setSortLow((v) => !v)}>
+            <Pressable accessibilityRole="button" accessibilityHint="Switches between lowest price and best rating" onPress={() => setSortLow((v) => !v)}>
               <RNText style={tx('700', 12, t.colors.accentDeep)}>
                 Sort: {sortLow ? 'lowest' : 'rating'} ▾
               </RNText>
@@ -413,7 +407,7 @@ export function CompareScreen() {
           >
             <RNText style={tx('700', 15, t.colors.ink)}>No offers yet</RNText>
             <RNText style={tx('400', 13, t.colors.muted, { marginTop: 6, lineHeight: 20 })}>
-              Your request is live and workers nearby can see it. Offers land here as
+              Your task is live and workers nearby can see it. Offers land here as
               they come in, and nothing is charged until you choose one.
             </RNText>
           </View>
@@ -446,14 +440,14 @@ export function CompareScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <RNText style={tx('700', 14, t.colors.ink)}>A worker near you</RNText>
-                <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })}>★ 4.8 · 23 jobs done · 2.1 km away</RNText>
+                <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })}>★ 4.8 · 23 tasks done · 2.1 km away</RNText>
               </View>
               <RNText style={tx('800', 17, t.colors.accentDeep)}>
                 {formatINR(Math.max(1000, Math.round((benchMinor * 0.9) / 1000) * 1000))}
               </RNText>
             </View>
             <RNText style={tx('400', 13, t.colors.text, { marginTop: 10, lineHeight: 19 })}>
-              I’ve done jobs like this many times and can come by this evening. The price includes my tools; I’ll
+              I’ve done tasks like this many times and can come by this evening. The price includes my tools; I’ll
               check with you before buying any parts.
             </RNText>
             <RNText style={tx('500', 12, t.colors.muted, { marginTop: 8 })}>
@@ -498,7 +492,7 @@ export function CompareScreen() {
             elevation: 6,
           }}
         >
-          <RNText style={tx('700', 16, t.colors.onAccent)}>Choose offer · {formatINR(pickRow.priceMinor)}</RNText>
+          <RNText style={tx('700', 16, t.colors.onAccent)}>Choose this offer · {formatINR(pickRow.priceMinor)}</RNText>
         </Pressy>
         <RNText style={tx('400', 12, t.colors.muted, { textAlign: 'center', marginTop: 10, lineHeight: 18 })}>
           Phone numbers are shared once the work starts.

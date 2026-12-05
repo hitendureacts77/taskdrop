@@ -1,0 +1,101 @@
+name: Production restore test
+
+# Review H9: the nightly production copy (production-backup.yml) had never been restored. This takes the newest copy
+# from the private backups repository, opens it, loads it into a throwaway database on the runner (tables built from
+# the code, then the copy's data, as in docs/RELEASE.md section 7) and checks it. Nothing connects to production:
+# the only inputs are the encrypted file and its passphrase.
+#
+# THIS REPOSITORY IS PUBLIC, so the log shows table and check names only (scripts/restore-test.mjs), the copy is
+# never uploaded, and the plain file is shredded before the job ends.
+#
+# Uses the `production-backup` environment (only redesigned-2.0): PROD_BACKUP_PASSPHRASE and PROD_BACKUP_REPO_TOKEN.
+
+on:
+  schedule:
+    - cron: '41 3 * * 0' # Sundays 03:41 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-restore-test
+  cancel-in-progress: false
+
+jobs:
+  restore:
+    name: the newest copy restores
+    if: github.ref == 'refs/heads/redesigned-2.0'
+    runs-on: ubuntu-latest
+    environment: production-backup
+    timeout-minutes: 30
+    env:
+      BACKUP_REPO: hitendureacts77/taskdrop-backups
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      # restore-test.mjs uses the pg driver. No install scripts: this job holds the passphrase.
+      - run: npm ci --ignore-scripts
+
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          # A fixed version: this job holds the production backup's passphrase.
+          version: '3.5.0'
+
+      - name: install the Postgres 17 client
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+
+      - name: start a throwaway database built from the code
+        run: supabase db start > /dev/null 2>&1 || { sleep 10; supabase stop --no-backup || true; supabase db start; }
+
+      # Real data is coming: nothing inside the database container may reach the internet (the script also removes
+      # the timed jobs and the web-call extension).
+      - name: cut the database off from the network
+        run: sudo iptables -I DOCKER-USER -o "$(ip route show default | awk '{print $5; exit}')" -j DROP
+
+      - name: fetch and open the newest copy
+        env:
+          GH_TOKEN: ${{ secrets.PROD_BACKUP_REPO_TOKEN }}
+          PASSPHRASE: ${{ secrets.PROD_BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ] || [ -z "$PASSPHRASE" ]; then echo "::error::A secret of the production-backup environment is missing"; exit 1; fi
+          umask 077
+          mkdir -p "$RUNNER_TEMP/restore"
+          # By publish time: a release's "created" date is the tagged commit's, the same for every copy.
+          tag=$(gh release list --repo "$BACKUP_REPO" --limit 50 --exclude-drafts --json tagName,publishedAt \
+            --jq '[.[] | select(.tagName | startswith("backup-"))] | sort_by(.publishedAt) | last | .tagName // ""')
+          if [ -z "$tag" ]; then echo "::error::There is no copy to restore"; exit 1; fi
+          echo "newest copy: $tag"
+          # A nightly job that stopped making copies must not pass here on an old one.
+          made=$(gh release view "$tag" --repo "$BACKUP_REPO" --json publishedAt --jq .publishedAt)
+          if [ "$(date -u -d "$made" +%s)" -lt "$(date -u -d '3 days ago' +%s)" ]; then echo "::error::The newest copy is older than 3 days"; exit 1; fi
+          gh release download "$tag" --repo "$BACKUP_REPO" --dir "$RUNNER_TEMP/restore" --pattern '*.dump.gpg'
+          printf '%s' "$PASSPHRASE" | gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 0 \
+            --output "$RUNNER_TEMP/restore/db.dump" --decrypt "$RUNNER_TEMP"/restore/*.dump.gpg
+
+      - name: restore and check
+        env:
+          # The local database's own superuser (it is needed to switch triggers off while loading).
+          DATABASE_URL: postgresql://supabase_admin:postgres@127.0.0.1:54322/postgres
+        run: node scripts/restore-test.mjs "$RUNNER_TEMP/restore/db.dump"
+
+      - name: remove the copy and stop the database
+        if: always()
+        run: |
+          [ -f "$RUNNER_TEMP/restore/db.dump" ] && shred -u "$RUNNER_TEMP/restore/db.dump" || true
+          rm -rf "$RUNNER_TEMP/restore"
+          supabase stop --no-backup || true

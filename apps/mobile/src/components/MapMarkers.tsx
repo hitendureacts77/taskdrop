@@ -1,10 +1,11 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { View, Image, Text as RNText, Animated, Easing, Platform, type ViewStyle } from 'react-native';
+import { View, Text as RNText, Animated, Easing, Platform, type ViewStyle } from 'react-native';
+import { Image } from 'expo-image';
 import { useTheme } from '../providers/ThemeProvider';
 import { useReducedMotion } from '../lib/motion';
 import { Icon, type IconName } from './Icon';
 import { makeTheme } from '../theme';
-import { peekSignedUrl, signedMediaUrl } from '../lib/media';
+import { imageSource, peekSignedUrl, signedMediaUrl } from '../lib/media';
 import { tx } from './primitives';
 import { compactWords } from '../lib/mapLabels';
 import { RIPPLE_EVERY_MS, RIPPLE_MS } from '../lib/mapMotion';
@@ -258,11 +259,13 @@ export function FaceDisc({
         {photoUri && !face.icon && !broken ? (
           <Animated.View style={{ position: 'absolute', left: 0, top: 0, opacity: shown }}>
             <Image
-              source={{ uri: photoUri }}
+              // Cached under the address without its signature, so a re-signed link is not downloaded again (review C17).
+              source={imageSource(photoUri)}
+              cachePolicy="memory-disk"
               onLoad={loaded}
               onError={() => (setBroken(true), onImage?.())}
-              // Android's own fade would run a second time inside the marker snapshot.
-              fadeDuration={0}
+              // The fade is the Animated.View above; a second one inside would double it.
+              transition={0}
               style={{ width: size - rimWidth * 2, height: size - rimWidth * 2 }}
               accessibilityIgnoresInvertColors
             />

@@ -69,7 +69,7 @@ export function FindWorkSearch({
         returnKeyType="search"
         placeholder={placeholder}
         placeholderTextColor={t.colors.muted}
-        accessibilityLabel="Search jobs"
+        accessibilityLabel="Search tasks"
         style={[tx('400', 14, t.colors.ink), { flex: 1, minWidth: 0, paddingVertical: 0, outlineStyle: 'none' } as object]}
       />
       {voice?.supported ? (
@@ -123,7 +123,7 @@ export function SortSelect({ value, onChange }: { value: JobSort; onChange: (s: 
         'select',
         {
           value,
-          'aria-label': 'Sort the jobs',
+          'aria-label': 'Sort the tasks',
           onChange: (e: { target: { value: string } }) => onChange(e.target.value as JobSort),
           style: {
             height: 36,

@@ -82,7 +82,7 @@ export const SURFACE_LABELS: Record<string, string> = {
 };
 
 /** Service owners are shown where hirers look, so the first label differs. */
-export const SERVICE_SURFACE_LABELS: Record<string, string> = { ...SURFACE_LABELS, list: 'Helpers' };
+export const SERVICE_SURFACE_LABELS: Record<string, string> = { ...SURFACE_LABELS, list: 'Workers' };
 
 export type SurfaceBar = { key: string; label: string; count: number; pct: number };
 

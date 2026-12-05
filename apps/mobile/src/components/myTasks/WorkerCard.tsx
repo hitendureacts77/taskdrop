@@ -17,7 +17,6 @@ import {
   dayDate,
   dayMonth,
   dueShort,
-  elapsed,
   whereLine,
   workerButton,
   workerNextStep,
@@ -27,6 +26,7 @@ import {
   type CardHint,
 } from '../../lib/myTasksBoard';
 import type { Profile, Task } from '../../data/api';
+import { clockBits, jobClock, jobDeadline } from '../../lib/jobClock';
 import {
   ActionButton,
   CardAct,
@@ -63,14 +63,18 @@ export function earnedLine(earnMinor: number, task: Task | null, now: number): s
   return `${formatINR(earnMinor)} earned`;
 }
 
-/** The running clock in the date line of a job under way. */
-function Timer({ since, color }: { since: string; color: string }) {
+/**
+ * The time now, redrawn every half minute while `on`: a job under way says "1d 23h left" in its date line, which
+ * moves by the minute (it used to tick "407:46:14" every second, V10).
+ */
+function useMinuteNow(on: boolean): number {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
+    if (!on) return;
+    const id = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(id);
-  }, []);
-  return <RNText style={tx('800', 12, color, { fontVariant: ['tabular-nums'] })}>{elapsed(since, now)}</RNText>;
+  }, [on]);
+  return now;
 }
 
 export type WorkerCardProps = {
@@ -96,12 +100,21 @@ export function workerDateBits(row: ViewRow, task: Task | null, now: number, sen
     case 'ACCEPTED · SWIPE TO START':
     case 'WAITING ON PAYMENT':
       return task?.due_at ? [{ t: 'Due ' }, { t: dueShort(task.due_at, now), b: true }] : [{ t: row.meta }];
-    case 'ACTIVE · TIMER RUNNING':
-      return task?.due_at ? [{ t: ' · due ' }, { t: dueShort(task.due_at, now), b: true }] : [];
+    case 'ACTIVE · TIMER RUNNING': {
+      // "Submit by Sun, 6 Dec, 9:03 am · 1d 23h left" or "Was due … · 3d ago": the same deadline and words
+      // as the job page (lib/jobClock.ts, V10). Never a line that starts with a dot.
+      const startedAt = task?.started_at ? new Date(task.started_at).getTime() : null;
+      return clockBits(jobClock({ deadline: jobDeadline(task), startedAt, now }));
+    }
     case 'WORK DONE · WAITING FOR CUSTOMER':
+      // Changes asked: it is the worker's turn, and the hint says so.
+      if (task?.status === 'REVISION_REQUESTED') return [];
       return task?.auto_complete_at
         ? [{ t: 'Completes by itself ' }, { t: dayDate(task.auto_complete_at), b: true }]
         : [{ t: 'Waiting for the customer' }];
+    case 'IN REVIEW · TASKDROP TEAM':
+      // The pill says TaskDrop's team is reviewing it; the line says only what happened.
+      return [{ t: 'A problem was reported' }];
     case 'DONE · PAID':
       return task?.completed_at ? [{ t: 'Finished ' }, { t: dayMonth(task.completed_at), b: true }] : [{ t: row.meta }];
     default:
@@ -116,7 +129,7 @@ export function workerDateBits(row: ViewRow, task: Task | null, now: number, sen
  */
 export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, onChat }: WorkerCardProps) {
   const t = useTheme();
-  const now = Date.now();
+  const now = useMinuteNow(row.state === 'ACTIVE · TIMER RUNNING');
   const stage = workerStage(row.state);
   const button = workerButton(row.state);
   const pending = row.state === 'PENDING';
@@ -128,13 +141,17 @@ export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, 
   const shown = customerShown(task);
   const area = areaOf(task);
   const pill = workerPill(row.state, task?.status);
-  const timing = active && row.state === 'ACTIVE · TIMER RUNNING' && task?.status !== 'OVERDUE';
+
+  // The money block already says what was earned, so the hint keeps only when it clears.
+  const clears = row.state === 'DONE · PAID' ? earnedLine(earn, task, now).split(' · ')[1] : undefined;
+  // Work sent: the date line says when it completes by itself, or that it waits for the customer.
+  const sent = row.state === 'WORK DONE · WAITING FOR CUSTOMER' && task?.status !== 'REVISION_REQUESTED';
 
   const hint: CardHint | null = pending
     ? { tone: 'mut', text: 'Waiting for the customer' }
-    : row.state === 'DONE · PAID' && earnedLine(earn, task, now).includes('clears')
-      ? { tone: 'mut', text: earnedLine(earn, task, now) }
-      : next && !next.timer
+    : clears
+      ? { tone: 'mut', text: clears.charAt(0).toUpperCase() + clears.slice(1) }
+      : next && !next.timer && !sent
         ? { tone: next.tone === 'accent' ? 'acc' : next.tone === 'signal' && row.state !== 'WAITING ON PAYMENT' ? 'coral' : 'mut', text: next.text }
         : null;
 
@@ -144,7 +161,8 @@ export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, 
     ) : pending ? (
       <MoneyBlock price={formatINR(earn)} sub={`you earn, after ${pct} fee`} />
     ) : active ? (
-      <MoneyBlock price={formatINR(earn)} sub={task?.funded_at ? 'held until approval' : 'not paid yet'} held={!!task?.funded_at} />
+      // Not paid yet is the pill's ("Waiting for payment"); the money says only what is held.
+      <MoneyBlock price={formatINR(earn)} sub={task?.funded_at ? 'held until approval' : undefined} held={!!task?.funded_at} />
     ) : (
       <MoneyBlock price={row.priceLabel} sub="your offer" />
     );
@@ -152,7 +170,7 @@ export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, 
   const customerName = shown && customer?.display_name ? customer.display_name : null;
   const person = customerName ? (
     <PersonRow
-      face={<Face name={customerName} lastSeen={customer?.last_seen_at} />}
+      face={<Face role="poster" name={customerName} lastSeen={customer?.last_seen_at} />}
       name={<PersonName>{customerName}</PersonName>}
       sub={<PersonSub>{[presenceOf(customer?.last_seen_at).label, area].filter(Boolean).join(' · ')}</PersonSub>}
       extra={active ? <ChatButton onPress={onChat} /> : null}
@@ -161,8 +179,7 @@ export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, 
   ) : (
     <PersonRow
       face={<QuietFace icon="user" />}
-      name={<PersonName>{active || pending ? 'Customer shown when the job starts' : row.meta || 'Closed'}</PersonName>}
-      sub={pending && sentAt ? <PersonSub>{`Sent ${timeAgo(sentAt)}`}</PersonSub> : undefined}
+      name={<PersonName>{active || pending ? 'Customer shown when the task starts' : row.meta || 'Closed'}</PersonName>}
       money={money}
     />
   );
@@ -176,13 +193,8 @@ export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, 
         </RNText>
         {person}
         {stage > 0 ? <ThinTrack stages={WORKER_STAGES} stage={stage} /> : null}
-        <WhenLine bits={workerDateBits(row, task, now, sentAt)}>
-          {timing ? (
-            <>
-              Timer running {task?.started_at ? <Timer since={task.started_at} color={t.colors.ink} /> : null}
-            </>
-          ) : null}
-        </WhenLine>
+        {/* A closed row with no customer is named by what happened; the date line would say it again. */}
+        <WhenLine bits={closed && !customerName && row.state !== 'DONE · PAID' ? [] : workerDateBits(row, task, now, sentAt)} />
         {hint ? <HintLine hint={hint} /> : null}
         <CardAct>
           {button?.kind === 'swipe' ? (
@@ -190,7 +202,7 @@ export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, 
           ) : button ? (
             <ActionButton big kind={button.kind === 'quiet' ? 'outline' : 'primary'} label={button.label} onPress={onOpen} a11y={`${button.label}: ${row.title}`} />
           ) : (
-            <ActionButton big kind="outline" label="Open job" onPress={onOpen} a11y={`Open job: ${row.title}`} />
+            <ActionButton big kind="outline" label="Open task" onPress={onOpen} a11y={`Open task: ${row.title}`} />
           )}
         </CardAct>
       </Pressy>

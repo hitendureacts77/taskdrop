@@ -33,9 +33,9 @@ test.describe("signed in as the seed poster", () => {
     await openFeedTab(page);
     await expect(showList(page)).toBeVisible();
     // The chips are drawn once the map has an area to centre on; until then the area prompt takes their place.
-    await expect(layerChip(page, "Jobs").first().or(chooseArea(page))).toBeVisible();
+    await expect(layerChip(page, "Tasks").first().or(chooseArea(page))).toBeVisible();
     if (await chooseArea(page).isHidden()) {
-      await expect(layerChip(page, "Helpers")).toBeVisible();
+      await expect(layerChip(page, "Workers")).toBeVisible();
       // The People layer was removed (task 1.21 row A, owner 27 Nov): the map is for work and helpers only.
       await expect(layerChip(page, "People")).toHaveCount(0);
     }
@@ -51,7 +51,7 @@ test.describe("signed in as the seed poster", () => {
     await openFeedTab(page);
     await expect(showList(page)).toBeVisible();
     test.skip(await chooseArea(page).isVisible(), "this account has no area yet");
-    const pins = page.getByRole("button", { name: /Tap to see the job$/ });
+    const pins = page.getByRole("button", { name: /Tap to see the task$/ });
     await expect(pins.first()).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole("button", { name: /posted by/ })).toHaveCount(0);
   });
@@ -131,7 +131,7 @@ test.describe("signed in as the seed poster", () => {
     await page.getByLabel("Earn mode").first().click();
     // On a wide screen (this project is 1280 wide) the search is a box in the page header (D31): Enter with no
     // words opens Find work as the list with the cursor in its search box. The phone's pill opens it on a tap.
-    await page.getByLabel("Search jobs").first().click();
+    await page.getByLabel("Search tasks").first().click();
     await page.keyboard.press("Enter");
     // Home passes focusSearch (no text yet): the list shows with its search box, and the map pill to go back.
     await expect(showMap(page)).toBeVisible();
@@ -140,7 +140,7 @@ test.describe("signed in as the seed poster", () => {
   });
 });
 
-test.describe("as a guest", () => {
+test.describe("as a guest", { tag: "@smoke" }, () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test("a guest sees the map and no People chip", async ({ page }) => {
@@ -166,8 +166,8 @@ test.describe("as a guest", () => {
       await pickDistance(page, 50);
       await expect(page.getByText(/within 50 km/).first()).toBeVisible();
       // With a place, both the panel's "Show" switch and the chips row on the map carry the layer buttons (CI saw both).
-      await expect(layerChip(page, "Jobs").first()).toBeVisible();
-      await expect(layerChip(page, "Helpers").first()).toBeVisible();
+      await expect(layerChip(page, "Tasks").first()).toBeVisible();
+      await expect(layerChip(page, "Workers").first()).toBeVisible();
     });
   });
 });
@@ -175,10 +175,11 @@ test.describe("as a guest", () => {
 // D21 (docs/design/map-feel-d21/PLAN.md): the web map zooms like Google Maps. The wheel, a trackpad pinch
 // (Ctrl + wheel) and a double-click zoom the MAP and never the page. Since D23 the map moves over the whole world.
 // The map element carries data-zoom and data-centre for these checks; tiles are never asserted.
-test.describe("D21: the map zooms like Google Maps (guest)", () => {
+test.describe("D21: the map zooms like Google Maps (guest)", { tag: "@smoke" }, () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
-  const glMap = (page: Page) => page.locator("[data-zoom]").first();
+  // The visible map: Home keeps its own map hero mounted (hidden) behind the Explore tab.
+  const glMap = (page: Page) => page.locator("[data-zoom]").filter({ visible: true }).first();
   const zoomOf = async (page: Page) => Number(await glMap(page).getAttribute("data-zoom"));
   const openMap = async (page: Page) => {
     await page.setViewportSize({ width: 1400, height: 900 });

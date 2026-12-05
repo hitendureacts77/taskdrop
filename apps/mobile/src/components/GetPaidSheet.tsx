@@ -161,7 +161,7 @@ export function GetPaidSheet({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={close}>
       <KeyboardAvoidingView style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' }} behavior="padding">
-        <Pressable style={{ flex: 1 }} onPress={close} accessibilityLabel="Close" />
+        <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={close} accessibilityLabel="Close" />
         <View
           ref={panelRef}
           style={{
@@ -189,7 +189,7 @@ export function GetPaidSheet({
                 {result.status === 'pending'
                   ? 'This can take a little while. You can be hired once it is done.'
                   : result.status === 'active'
-                    ? 'Your earnings are sent here when a poster approves your work.'
+                    ? 'Your earnings are sent here when a customer approves your work.'
                     : 'Check the details and try again.'}
               </RNText>
               <Pressable
@@ -204,7 +204,7 @@ export function GetPaidSheet({
             <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               <RNText style={tx('800', 20, t.colors.ink, { letterSpacing: -0.4 })}>Get paid</RNText>
               <RNText style={tx('400', 13, t.colors.muted, { marginTop: 5, lineHeight: 19 })}>
-                Add where your earnings should go. Posters can hire you once this is done.
+                Add where your earnings should go. Customers can hire you once this is done.
               </RNText>
 
               {field('Name as on your PAN', name, setName, { placeholder: 'Full name' })}

@@ -46,7 +46,7 @@ export function BlockedPeopleCard({ style }: { style?: ViewStyle }) {
     <View style={style}>
       <RNText style={tx('800', 15, t.colors.ink)}>Blocked people</RNText>
       <RNText style={tx('500', 13, t.colors.muted, { marginTop: 4 })}>
-        They cannot offer on your jobs and you will not see theirs. Work you already share carries on.
+        They cannot offer on your tasks and you will not see theirs. Work you already share carries on.
       </RNText>
       {people === null ? null : people.length === 0 ? (
         <RNText style={tx('500', 13, t.colors.muted, { marginTop: 10 })}>You have not blocked anyone.</RNText>

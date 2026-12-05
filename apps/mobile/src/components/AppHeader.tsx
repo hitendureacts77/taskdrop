@@ -26,6 +26,8 @@ import { tx } from './primitives';
 import { levelFor } from '../lib/levels';
 import { useLayout } from '../lib/layout';
 import { WALK_COPY } from '../lib/walkthrough';
+import { linkTo } from '../lib/webLink';
+import { pathForEntry } from '../navigation/webAddress';
 
 /**
  * The bar across the top of every tab: brand, the Post / Earn switch, and the
@@ -66,7 +68,7 @@ export function AppHeader() {
           screens the side menu carries the logo and the Hire/Earn switch. */}
       {!desktop && !tablet ? (
         <>
-          <Pressable onPress={() => reset('home', {}, { tab: true })} accessibilityRole="link" accessibilityLabel="TaskDrop home" hitSlop={6}>
+          <Pressable {...linkTo('/', () => reset('home', {}, { tab: true }))} accessibilityRole="link" accessibilityLabel="TaskDrop home" hitSlop={6}>
             <RNText style={tx('800', tiny ? 16 : tight ? 19 : 21, t.colors.ink, { letterSpacing: -0.6 })}>
               taskdrop<RNText style={tx('800', tiny ? 16 : tight ? 19 : 21, t.colors.accent)}>.</RNText>
             </RNText>
@@ -153,15 +155,16 @@ export function HeaderTools({ tight = false }: { tight?: boolean }) {
     };
   }, [userId]);
 
-  const btn = tight ? 36 : 40;
-  const av = tight ? 34 : 36;
+  // Desktop header controls are 44 tall (task 1.27).
+  const btn = onDesktop ? 44 : tight ? 36 : 40;
+  const av = onDesktop ? 40 : tight ? 34 : 36;
 
   return (
     <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: tight ? 6 : 8 }}>
       {guest ? <GuestSignInPill /> : (<>
-      <IconButton icon="bell" label="Notifications" onPress={() => go('notifications')} badge={unread} size={btn} />
-      <IconButton icon="chat" label="Messages" onPress={() => go('inbox')} badge={messages} size={btn} />
+      <IconButton icon="bell" label="Notifications" href="/notifications" onPress={() => go('notifications')} badge={unread} size={btn} />
+      <IconButton icon="chat" label="Messages" href="/messages" onPress={() => go('inbox')} badge={messages} size={btn} />
       <Pressable
         onPress={() => (onDesktop ? setDrawer(true) : go('profile'))}
         accessibilityRole="button"
@@ -265,34 +268,36 @@ export function AccountDrawer({ visible, onClose }: { visible: boolean; onClose:
 
   const level = levelFor(jobsDone, Number(profile?.worker_rating_avg ?? 0));
 
-  const row = (icon: IconName, label: string, sub: string, onPress: () => void, right?: React.ReactNode) => (
-    <Pressable
-      key={label}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 13,
-        paddingVertical: 12,
-        opacity: pressed ? 0.7 : 1,
-      })}
-    >
-      <Icon name={icon} size={19} color={t.colors.ink} strokeWidth={1.8} />
-      <View style={{ flex: 1 }}>
-        <RNText style={tx('700', 15, t.colors.ink)}>{label}</RNText>
-        <RNText style={tx('400', 12, t.colors.muted, { marginTop: 1 })}>{sub}</RNText>
-      </View>
-      {right}
-    </Pressable>
-  );
+  const row = (icon: IconName, label: string, sub: string, onPress: () => void, href?: string) => {
+    const link = linkTo(href, onPress);
+    return (
+      <Pressable
+        key={label}
+        {...link}
+        accessibilityRole={link.href ? 'link' : 'button'}
+        accessibilityLabel={label}
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 13,
+          paddingVertical: 12,
+          opacity: pressed ? 0.7 : 1,
+        })}
+      >
+        <Icon name={icon} size={19} color={t.colors.ink} strokeWidth={1.8} />
+        <View style={{ flex: 1 }}>
+          <RNText style={tx('700', 15, t.colors.ink)}>{label}</RNText>
+          <RNText style={tx('400', 12, t.colors.muted, { marginTop: 1 })}>{sub}</RNText>
+        </View>
+      </Pressable>
+    );
+  };
 
   return (
     <>
       <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
         <Animated.View style={{ flex: 1, flexDirection: 'row', backgroundColor: 'rgba(8,10,12,0.5)', opacity: slide }}>
-          <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close menu" />
+          <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close menu" />
           <Animated.View
             style={{
               width: '82%',
@@ -336,8 +341,8 @@ export function AccountDrawer({ visible, onClose }: { visible: boolean; onClose:
               ) : null}
 
               <Pressable
-                onPress={() => open(() => go('publicProfile', { userId }))}
-                accessibilityRole="button"
+                {...linkTo(pathForEntry('publicProfile', { userId }), () => open(() => go('publicProfile', { userId })))}
+                accessibilityRole={userId && typeof document !== 'undefined' ? 'link' : 'button'}
                 style={({ pressed }) => ({
                   marginTop: 14,
                   borderWidth: 1,
@@ -357,26 +362,27 @@ export function AccountDrawer({ visible, onClose }: { visible: boolean; onClose:
 
               <View style={{ height: 1, backgroundColor: t.colors.line, marginVertical: 14 }} />
 
-              {row('bookmark', 'Saved tasks', 'Tasks you saved for later', () => open(() => go('saved')))}
+              {row('bookmark', 'Saved tasks', 'Tasks you saved for later', () => open(() => go('saved')), '/saved')}
               {row(
                 'wallet',
                 planB ? 'Money' : 'Wallet',
                 planB ? 'What you paid, what is held, what was sent' : balance !== null ? `Balance ${rupees(balance / 100)}` : 'Balance and payments',
                 () => open(() => go('wallet')),
+                '/wallet',
               )}
               {row('card', 'Bank & UPI accounts', 'Where your earnings are sent', () => {
                 onClose();
                 setAccounts(true);
               })}
-              {row('tag', 'How fees work', 'What TaskDrop takes, and when', () => open(() => go('pricing')))}
-              {row('flag', 'My complaints', 'See problems you reported', () => open(() => go('disputes')))}
-              {row('settings', 'Settings', 'Account, security and preferences', () => open(() => go('account')))}
+              {row('tag', 'How fees work', 'What TaskDrop takes, and when', () => open(() => go('pricing')), '/fees')}
+              {row('flag', 'My complaints', 'See problems you reported', () => open(() => go('disputes')), '/complaints')}
+              {row('settings', 'Settings', 'Account, security and preferences', () => open(() => go('account')), '/account')}
 
               <View style={{ height: 1, backgroundColor: t.colors.line, marginVertical: 10 }} />
 
-              {row('help', 'Help & support', 'Stuck on a payment, task or your account', () => open(() => go('help')))}
+              {row('help', 'Help & support', 'Stuck on a payment, task or your account', () => open(() => go('help')), '/help')}
               {row('sparkle', WALK_COPY.menuLabel, WALK_COPY.menuSub, () => open(() => go('intro', { replay: true, side: mode === 'worker' ? 'earn' : 'hire' })))}
-              {row('trending', 'Ideas & feedback', 'Suggest what we build next, and vote', () => open(() => go('ideas')))}
+              {row('trending', 'Ideas & feedback', 'Suggest what we build next, and vote', () => open(() => go('ideas')), '/ideas')}
               {row('chat', 'Send feedback', 'Report a bug or suggest an improvement', () => {
                 onClose();
                 setFeedback(true);

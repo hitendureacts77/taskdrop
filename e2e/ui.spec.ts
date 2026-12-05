@@ -24,7 +24,7 @@ async function answerOp(page: Page, op: string, data: unknown) {
   });
 }
 
-test.describe("signed out", () => {
+test.describe("signed out", { tag: "@smoke" }, () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test("the front door asks for a mobile number and offers Google and username", async ({ page }) => {
@@ -90,24 +90,28 @@ test.describe("signed in as the seed poster", () => {
     const phone = page.viewportSize()!.width < 600;
     const heldLine = phone ? /held by Razorpay until you approve/ : /held by Razorpay until the work is approved/;
     await expect(page.getByText(heldLine).first()).toBeVisible();
-    await expect(page.getByText("Held safely", { exact: true }).first()).toBeVisible();
+    // PR 761 (2 Dec): the poster's card leads with "Held safely by Razorpay", never a spend total.
+    await expect(page.getByText("Held safely by Razorpay", { exact: true }).first()).toBeVisible();
+    // PR 724 (rows H-J, 1 Dec): on the Hire side the transactions are folded under "Past payments".
+    await page.getByRole("button", { name: "Past payments" }).first().click();
     await expect(page.getByText("Transactions", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("Withdraw", { exact: true })).toHaveCount(0);
   });
 
   test("large amounts stay whole, on one line, in the Hire wallet", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("taskdrop.mode", "poster"));
-    // The seed account's amounts are small, so the money record is answered here with large ones.
+    // The seed account's amounts are small, so the money record is answered here with large ones. The Hire card
+    // shows only what is held now (PR 761: never the poster's spend total), so the large figure is the held one.
     await answerOp(page, "getMoneyLedger", {
       rows: [],
-      totals: { paid_minor: 1234567850, released_minor: 0, refunded_minor: 0 },
+      totals: { paid_minor: 98765400, released_minor: 0, refunded_minor: 0 },
       on_hold_for_me_minor: 0,
-      my_money_held_minor: 98765400,
+      my_money_held_minor: 1234567850,
     });
     await page.goto("/");
     await expectSignedIn(page);
     await page.getByText("Wallet", { exact: true }).first().click();
-    for (const amount of ["₹1,23,45,678.50", "₹9,87,654"]) {
+    for (const amount of ["₹1,23,45,678.50"]) {
       const figure = page.getByText(amount, { exact: true }).first();
       await expect(figure).toBeVisible({ timeout: 20_000 });
       const box = await figure.evaluate((el) => ({

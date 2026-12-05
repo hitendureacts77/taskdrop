@@ -14,16 +14,16 @@ const acts = (t: ReturnType<typeof task>, x: Partial<Parameters<typeof posterAct
   posterActions(t, { ...base, ...x }).map((a) => `${a.kind}:${a.label}`);
 
 test('finished, not reviewed: Leave a review is the main button, Notify helper second', () => {
-  assert.deepEqual(acts(task('COMPLETED'), { myRating: null }), ['primary:Leave a review', 'outline:Notify helper']);
-  assert.deepEqual(acts(task('AUTO_COMPLETED'), { myRating: null }), ['primary:Leave a review', 'outline:Notify helper']);
+  assert.deepEqual(acts(task('COMPLETED'), { myRating: null }), ['primary:Leave a review', 'outline:Notify worker']);
+  assert.deepEqual(acts(task('AUTO_COMPLETED'), { myRating: null }), ['primary:Leave a review', 'outline:Notify worker']);
   // Not known yet (still loading): still offers the review; the server refuses a repeat.
-  assert.deepEqual(acts(task('COMPLETED')), ['primary:Leave a review', 'outline:Notify helper']);
+  assert.deepEqual(acts(task('COMPLETED')), ['primary:Leave a review', 'outline:Notify worker']);
   // Nobody to notify (account gone): Post again instead.
   assert.deepEqual(acts(task('COMPLETED'), { myRating: null, canNotify: false }), ['primary:Leave a review', 'outline:Post again']);
 });
 
 test('finished and reviewed: the rating shows instead of the review button, Notify helper leads', () => {
-  assert.deepEqual(acts(task('COMPLETED'), { myRating: 5 }), ['primary:Notify helper', 'quiet:You rated ★5']);
+  assert.deepEqual(acts(task('COMPLETED'), { myRating: 5 }), ['primary:Notify worker', 'quiet:You rated ★5']);
   assert.deepEqual(acts(task('COMPLETED'), { myRating: 3, canNotify: false }), ['primary:Post again', 'quiet:You rated ★3']);
   assert.equal(ratedLabel(4), 'You rated ★4');
   // No state ever offers a second review once rated.
@@ -58,8 +58,8 @@ test('hired and running: pay, track, review the work, reported problem, closed',
 
 test('date passed: one note that names the date and agrees with "No fixed date"', () => {
   const lapsed = task('OPEN', { due_lapsed_at: past });
-  assert.equal(datePassedNote(lapsed, 1), 'Your date (17 Oct) passed, so it is open with no fixed date. Each offer says when the helper can finish.');
-  assert.equal(datePassedNote(lapsed, 0), 'Your date (17 Oct) passed, so it is open with no fixed date. Helpers can still offer.');
+  assert.equal(datePassedNote(lapsed, 1), 'Your date (17 Oct) passed, so it is open with no fixed date. Each offer says when the worker can finish.');
+  assert.equal(datePassedNote(lapsed, 0), 'Your date (17 Oct) passed, so it is open with no fixed date. Workers can still offer.');
   assert.equal(posterHint(lapsed, { offers: 1, name: null, now: NOW })!.text, datePassedNote(lapsed, 1));
   // A post that never had a date has no date note at all.
   assert.equal(posterHint(task('OPEN'), { offers: 1, name: null, now: NOW }), null);
@@ -77,7 +77,7 @@ test('hired person: the name, never "Done"; a gone account says so', () => {
   assert.equal(hiredPersonLine({ done: true, worker: null, hired: true }).name, 'Worker account deleted');
   assert.equal(hiredPersonLine({ done: true, worker: null, hired: false }).name, 'Worker not found');
   const loading = hiredPersonLine({ done: true, worker: undefined });
-  assert.equal(loading.name, 'Your helper');
+  assert.equal(loading.name, 'Your worker');
   assert.equal(loading.sub, null);
   for (const done of [true, false]) {
     for (const worker of [undefined, null, w]) assert.notEqual(hiredPersonLine({ done, worker }).name, 'Done');

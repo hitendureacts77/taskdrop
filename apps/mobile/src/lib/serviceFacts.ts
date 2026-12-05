@@ -33,7 +33,7 @@ export function serviceDistance(
 export function jobsDoneText(jobsDone: number | null | undefined, ratingAvg: number | null | undefined, ratingCount: number | null | undefined): string | null {
   if (typeof jobsDone !== 'number' || !Number.isFinite(jobsDone)) return null;
   const rated = typeof ratingCount === 'number' && ratingCount > 0 && typeof ratingAvg === 'number' && ratingAvg > 0;
-  const jobs = jobsDone <= 0 ? 'No jobs yet' : jobsDone === 1 ? '1 job' : `${jobsDone} jobs`;
+  const jobs = jobsDone <= 0 ? 'No tasks yet' : jobsDone === 1 ? '1 task' : `${jobsDone} tasks`;
   if (rated) return `${jobs} · ★ ${Number(ratingAvg).toFixed(1)} (${ratingCount})`;
   return jobsDone <= 0 ? jobs : `${jobs} · no reviews yet`;
 }
@@ -61,7 +61,7 @@ export type FactRow = { label: string; value: string };
 export function serviceFactRows(i: ServiceFactsInput): FactRow[] {
   const rows: FactRow[] = [];
   const jobs = jobsDoneText(i.jobsDone, i.ratingAvg, i.ratingCount);
-  if (jobs) rows.push({ label: 'Jobs done', value: jobs });
+  if (jobs) rows.push({ label: 'Tasks done', value: jobs });
   const delivers = deliveryIn(i.minutes);
   if (delivers) rows.push({ label: 'Delivers in', value: delivers });
   if (i.remote) rows.push({ label: 'Where', value: 'Remote / online' });

@@ -11,6 +11,8 @@ import { type CatalogFn, type SessionCutoff, type Standing, StandingCache, USERN
 import { MAX_BODY_BYTES, REQUEST_ID_HEADER, readBody, requestIdFrom, withGatewayHeaders } from "./http.ts";
 import { type Db, RecentlyLimited, batchCalls, rateBucket, rateCost, runBatch, runOp, spendRate } from "./ops.ts";
 import { dedupesItself } from "./chat.ts";
+import { guardChatMessage } from "./chatGuard.ts";
+import { providerFrom } from "../_shared/aiHelper.ts";
 import { type Claim, type RepeatStore, REPEAT_KEY_HEADER, REPLAYED_HEADER, repeatKeyFrom, runOnce } from "./repeat.ts";
 import { embedText, toVectorLiteral } from "../_shared/meaning.ts";
 import { PublicMemo } from "./publicMemo.ts";
@@ -175,6 +177,16 @@ async function handleGuest(
   // Cost-weighted, per address (IPv6 by /64) and for all guests together (migration 154). If the counter cannot be
   // reached, this instance's own small budget applies with light reads only: bounded, never open (H67).
   const address = guestAddress(req.headers);
+  // The admin's switches, asked beside the limiter (they are cached for half a minute and the same for everyone).
+  const client = readClient(req.headers);
+  const switches = controlsCache.get(client, async () => {
+    const { data, error } = await admin.rpc("get_app_controls", { p_platform: client.platform, p_version: client.appVersion });
+    if (error) {
+      background(log("warn", "app controls unavailable", { error: error.message }));
+      return null;
+    }
+    return parseControls(data);
+  });
   const [key, net] = await Promise.all([guestRateKey(address), guestNetKey(address)]);
   const verdict = await guestSpend(admin as unknown as Db, key, net, guestCost(body.op, body.args), guestLocalLimit, (why) =>
     background(log("warn", "guest rate limiter unavailable", { error: why })), guestCeiling);
@@ -188,7 +200,6 @@ async function handleGuest(
   }
   const lightOnly = verdict === "heavy_off";
 
-  const client = readClient(req.headers);
   background((async () => {
     const result = await checkAppCheck(req.headers.get(APP_CHECK_HEADER), await secret("FIREBASE_PROJECT_NUMBER"));
     if (appCheckLog.shouldLog(result, client.platform)) {
@@ -196,14 +207,7 @@ async function handleGuest(
       if (result === "invalid") await captureSecurityEvent("app_check_failed", "api");
     }
   })().catch(() => {}));
-  const controls = await controlsCache.get(client, async () => {
-    const { data, error } = await admin.rpc("get_app_controls", { p_platform: client.platform, p_version: client.appVersion });
-    if (error) {
-      background(log("warn", "app controls unavailable", { error: error.message }));
-      return null;
-    }
-    return parseControls(data);
-  });
+  const controls = await switches;
   const signs = isBatch ? calls.some((c) => c.op === "signMedia") : body.op === "signMedia";
   const imagekit = signs ? await imageKitConfig(secret) : null;
   // No person: the nil id keeps the shared reads' types whole and matches nobody's rows.
@@ -468,7 +472,26 @@ async function handle(req: Request, requestId: string): Promise<Response> {
   const isBatch = body.op === "batch";
   const needsImageKit = isBatch ? (batchCalls(body.args) ?? []).some((c) => IMAGE_OPS.has(c.op)) : IMAGE_OPS.has(String(body.op));
   const imagekit = needsImageKit ? await imageKitConfig(secret) : null;
-  const ctx = { db: db as unknown as Db, userId, callFunction, removeOwnFiles, catalogEmbeddings, catalogRpc, client, controls, phoneVerified, usernameSet, imagekit, memo: publicMemo, searchFill: admin ? searchFiller(admin) : undefined };
+  // Payment-dodge check on a saved chat message (F.19): rules, then the AI, after the answer is sent.
+  const chatGuard = admin
+    ? (messageId: string, text: string) => {
+        const job = guardChatMessage(
+          {
+            rpc: (fn, args) => admin.rpc(fn, args),
+            provider: async () => {
+              const [key, base, model] = await Promise.all([secret("AI_HELPER_API_KEY"), secret("AI_HELPER_BASE_URL"), secret("AI_HELPER_MODEL")]);
+              return providerFrom(key, base, model);
+            },
+            log: (level, message, extra = {}) => background(log(level, message, { ...extra, user_id: userId })),
+          },
+          messageId,
+          text,
+          userId,
+        );
+        (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil?.(job);
+      }
+    : undefined;
+  const ctx = { db: db as unknown as Db, userId, callFunction, removeOwnFiles, catalogEmbeddings, catalogRpc, client, controls, phoneVerified, usernameSet, imagekit, memo: publicMemo, searchFill: admin ? searchFiller(admin) : undefined, chatGuard };
   const onUnexpected = (e: unknown) => {
     // Both finish in the background after the response is sent.
     background(log("error", "op failed", { op: String(body.op), user_id: userId, error: e instanceof Error ? e.message : String(e) }));

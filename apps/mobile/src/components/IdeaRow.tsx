@@ -48,6 +48,7 @@ export function IdeaRow({ idea, onOpen, onVote }: { idea: Idea; onOpen: (idea: I
     <Pressable
       onPress={() => onOpen(idea)}
       accessibilityRole="button"
+      accessibilityLabel={[idea.title, idea.status !== 'open' ? STATUS_LABEL[idea.status] : null, `${idea.comments} comments`, KIND_LABEL[idea.category], timeAgo(idea.createdAt)].filter(Boolean).join(', ')}
       style={({ pressed }) => ({
         flexDirection: 'row',
         gap: 12,

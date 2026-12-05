@@ -22,5 +22,5 @@ test('a chat whose first load failed loads again when the person comes back', ()
 });
 
 test('a permission refusal (blocked) is final: no "tap to retry" bubble', () => {
-  assert.match(read('screens/ChatScreen.tsx'), /e\.code === 'CONTACT_DETAILS' \|\| e\.code === '42501'\)/);
+  assert.match(read('screens/ChatScreen.tsx'), /e\.code === 'CONTACT_DETAILS' \|\| e\.code === 'FORBIDDEN' \|\| e\.code === '42501'\)/);
 });

@@ -66,10 +66,10 @@ test('B1: pay per task never promises a wallet, a withdraw or clearing days', ()
 
 test('earnings line: pay per task names no withdraw, but never hides money left in the old wallet', () => {
   const money = (n: number) => `₹${n / 100}`;
-  assert.equal(earningsStatusLine(false, 0, 0, money), 'Released to your bank or UPI when each job is approved');
+  assert.equal(earningsStatusLine(false, 0, 0, money), 'Released to your bank or UPI when each task is approved');
   assert.equal(
     earningsStatusLine(false, 500, 1000, money),
-    'Released to your bank or UPI when each job is approved · ₹15 left in your old wallet',
+    'Released to your bank or UPI when each task is approved · ₹15 left in your old wallet',
   );
   assert.equal(earningsStatusLine(true, 500, 1000, money), '₹5 ready to withdraw · ₹10 still on the way');
 });

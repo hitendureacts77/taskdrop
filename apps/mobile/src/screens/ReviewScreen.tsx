@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../components/Icon';
-import { View, Text as RNText, TextInput, Pressable, Animated } from 'react-native';
+import { View, Text as RNText, TextInput, Pressable, Animated, Platform } from 'react-native';
 import { Screen, cardSurface } from '../components/ui';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
+import { scheduleReviewNudge } from '../lib/push';
 import { useMode } from '../providers/ModeProvider';
 import { useApp } from '../providers/AppStateProvider';
 import { myTaskPeople, submitReview, type MyReview } from '../data/api';
@@ -27,13 +28,8 @@ import { dayMonth } from '../lib/myTasksBoard';
 const WORDS = ['Poor', 'Fair', 'Good', 'Great', 'Excellent'];
 const PRAISE = ['On time', 'Great communication', 'Fair price', 'Went the extra mile', 'Careful work'];
 
-const FALLBACK_TASK = {
-  worker: { title: 'Vintage 35mm film camera', price: '₹4,200' },
-  poster: { title: 'Assemble a wardrobe', price: '₹1,200' },
-} as const;
-
 /** Scale-up feedback on selection, ~ the markup's star transform:scale(1.06). */
-function Star({ selected, onPress, color }: { selected: boolean; onPress: () => void; color: string }) {
+function Star({ label, selected, onPress, color }: { label: string; selected: boolean; onPress: () => void; color: string }) {
   const scale = useRef(new Animated.Value(selected ? 1.06 : 1)).current;
   useEffect(() => {
     const anim = Animated.timing(scale, { toValue: selected ? 1.06 : 1, duration: 200, useNativeDriver: true });
@@ -41,7 +37,7 @@ function Star({ selected, onPress, color }: { selected: boolean; onPress: () => 
     return () => anim.stop();
   }, [selected, scale]);
   return (
-    <Pressable onPress={onPress} hitSlop={8}>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} aria-selected={selected} onPress={onPress} hitSlop={8}>
       <Animated.Text style={[tx('400', 33, color), { transform: [{ scale }] }]}>★</Animated.Text>
     </Pressable>
   );
@@ -59,6 +55,7 @@ function PraiseChip({
   const t = useTheme();
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [
         {
@@ -80,7 +77,7 @@ function PraiseChip({
 /** Ratings & review — 1-5 stars, praise chips, a comment, then submit. */
 export function ReviewScreen() {
   const t = useTheme();
-  const { params, back, go } = useNav();
+  const { params, back, go, reset } = useNav();
   const { mode } = useMode();
   const { openTask, celebrate, flash } = useApp();
   const { desktop } = useLayout();
@@ -96,6 +93,7 @@ export function ReviewScreen() {
   // One review per task (migration 284): my review once given (read-only), null when not given, undefined while asking.
   const [given, setGiven] = useState<MyReview | null | undefined>(taskId ? undefined : null);
   const [whoName, setWhoName] = useState<string | null>(null);
+  const [whoId, setWhoId] = useState<string | null>(null);
   useEffect(() => {
     if (!taskId) return;
     let live = true;
@@ -104,7 +102,10 @@ export function ReviewScreen() {
         if (!live) return;
         const mine = list.find((x) => x.taskId === taskId);
         setGiven(mine?.myReview ?? null);
-        if (mode !== 'worker') setWhoName(mine?.worker?.display_name ?? null);
+        if (mode !== 'worker') {
+          setWhoName(mine?.worker?.display_name ?? null);
+          setWhoId(mine?.worker?.id ?? null);
+        }
       })
       // Not known: show the form; the server still refuses a second review.
       .catch(() => live && setGiven(null));
@@ -113,15 +114,29 @@ export function ReviewScreen() {
     };
   }, [taskId, mode]);
 
-  const fallback = FALLBACK_TASK[mode];
-  const title = typeof params.title === 'string' ? params.title : (openTask?.title ?? fallback.title);
-  // The amount of the task being reviewed, when the screen that opened this knows it;
-  // the sample price is only for a review opened with no task at all.
-  const price = typeof params.price === 'string' ? params.price : (openTask?.price ?? fallback.price);
+  const title = typeof params.title === 'string' ? params.title : (openTask?.title ?? 'Your task');
+  // The amount of the task being reviewed, when the screen that opened this knows it.
+  const price = typeof params.price === 'string' ? params.price : (openTask?.price ?? '');
 
   const reviewWho = mode === 'worker' ? 'the customer' : (whoName ?? 'the worker');
   // The same figure the card shows: on the hiring side, what was paid (offer + service fee).
-  const priceLine = reviewPriceLine(price, mode === 'worker' ? 'earn' : 'hire');
+  const priceLine = price ? reviewPriceLine(price, mode === 'worker' ? 'earn' : 'hire') : '';
+
+  // What the after-review screen needs: the task, and who to book again.
+  const afterParams = (reviewed: boolean) => ({
+    taskId: taskId ?? '',
+    reviewed: reviewed ? '1' : '0',
+    ...(mode !== 'worker' && whoId ? { workerId: whoId } : null),
+    ...(mode !== 'worker' && whoName ? { workerName: whoName } : null),
+  });
+
+  // "Not now": one reminder tomorrow (phone only), then the same exit as Send.
+  const notNow = async () => {
+    if (busy) return;
+    if (taskId) await scheduleReviewNudge(taskId, mode === 'worker' ? null : whoName).catch(() => false);
+    reset('myTasks');
+    go('reviewSent', afterParams(false));
+  };
 
   const togglePraise = (i: number) => {
     setPraise((prev) => (prev.includes(i) ? prev.filter((x) => x !== i) : [...prev, i]));
@@ -130,7 +145,6 @@ export function ReviewScreen() {
   const submit = async () => {
     if (busy || !canSubmitReview(stars) || given) return;
     if (!taskId) {
-      flash('This is a sample task — open a real one from your requests');
       return;
     }
     setBusy(true);
@@ -143,8 +157,9 @@ export function ReviewScreen() {
         await submitReview(taskId, stars, reviewBody(stars, tags, comment));
       }
       celebrate('Review posted');
-      // My Tasks is a tab, so the bar stays; 'orders' is a pushed screen with none on phones.
-      go('myTasks');
+      // A11: the stack starts over at My tasks (Back never lands on the finished form), then the thank-you shows.
+      reset('myTasks');
+      go('reviewSent', afterParams(true));
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Could not post that review';
       flash(msg);
@@ -154,6 +169,16 @@ export function ReviewScreen() {
       setBusy(false);
     }
   };
+
+  // A11: skip for now. The reminder is phone-only, so the website does not promise one.
+  const notNowLink = (
+    <Pressable onPress={() => void notNow()} disabled={busy} accessibilityRole="button" hitSlop={8} style={{ alignSelf: 'center', marginTop: 12, padding: 2 }}>
+      <RNText style={tx('400', 13, t.colors.muted, { textAlign: 'center' })}>
+        <RNText style={tx('700', 13, t.colors.accentDeep)}>Not now</RNText>
+        {Platform.OS === 'web' ? '' : ' · we’ll remind you once tomorrow'}
+      </RNText>
+    </Pressable>
+  );
 
   // The task being reviewed, and (once a star is tapped) a read-back of the review as it will go out.
   const aside = (
@@ -193,7 +218,7 @@ export function ReviewScreen() {
             {mode === 'worker' ? 'You rated the customer' : whoName ? `You rated ${whoName}` : 'You rated the worker'}
           </RNText>
           <RNText style={tx('400', 14, t.colors.muted, { marginTop: 8, textAlign: 'center' })}>
-            {title} · {priceLine}
+            {[title, priceLine].filter(Boolean).join(' · ')}
           </RNText>
           <View accessible accessibilityLabel={`${given.rating} out of 5 stars`} style={{ flexDirection: 'row', gap: 12, marginTop: 22 }}>
             {[1, 2, 3, 4, 5].map((n) => (
@@ -239,6 +264,7 @@ export function ReviewScreen() {
                 onPress={() => void submit()}
                 disabled={!canSubmitReview(stars) || given === undefined}
               />
+              {notNowLink}
             </ActionBar>
           ) : (
             <KeyboardSafe style={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 24 }}>
@@ -267,6 +293,7 @@ export function ReviewScreen() {
                   {busy ? 'Posting…' : 'Submit review'}
                 </RNText>
               </Pressable>
+              {notNowLink}
             </KeyboardSafe>
           )
         }
@@ -296,7 +323,7 @@ export function ReviewScreen() {
           </RNText>
           {desktop ? null : (
             <RNText style={tx('400', 14, t.colors.muted, { marginTop: 8, textAlign: 'center' })}>
-              {title} · {priceLine}
+              {[title, priceLine].filter(Boolean).join(' · ')}
             </RNText>
           )}
 
@@ -304,6 +331,7 @@ export function ReviewScreen() {
             {[1, 2, 3, 4, 5].map((n) => (
               <Star
                 key={n}
+                label={n === 1 ? '1 star' : `${n} stars`}
                 selected={n <= stars}
                 onPress={() => setStars(n)}
                 color={n <= stars ? t.colors.accent : t.colors.line}

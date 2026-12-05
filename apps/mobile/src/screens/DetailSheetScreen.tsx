@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEscapeKey } from '../lib/useEscapeKey';
-import { Icon } from '../components/Icon';
 import { View, Text as RNText, Pressable, Animated, ScrollView, type TextStyle } from 'react-native';
 import { formatINR } from '../components/ui';
 import { AmountField } from '../components/AmountField';
@@ -14,6 +13,8 @@ import { isNeedsAccount, needAccount } from '../lib/guest';
 import { placeBid } from '../data/api';
 import { tx } from '../components/primitives';
 import { TaskDescription } from '../components/TaskDescription';
+import { PersonFace } from '../components/JobPageParts';
+import { TaskOffersBoard } from '../components/TaskOffersBoard';
 import { KeyboardSafe } from '../components/KeyboardSafe';
 import { isDuplicateOfferError } from '../lib/offerState';
 import { noteMyOffer } from '../lib/useMyOffers';
@@ -31,6 +32,9 @@ type SheetRow = {
   body?: string;
   amountMinor?: number;
   by?: string | null;
+  /** From the feed row when it has them: a City Hunt or a service listing has no offers to show (V08b). */
+  hunt?: boolean;
+  kind?: 'request' | 'service';
 };
 
 export function DetailSheetScreen() {
@@ -47,7 +51,7 @@ export function DetailSheetScreen() {
 
   const who = row.who ?? (worker ? 'Customer 9014' : 'Worker 3315');
   const rating = row.rating ?? (worker ? '4.8' : '4.9');
-  const whoMeta = row.whoMeta ?? (worker ? '31 requests posted · 3.2 km away' : '61 jobs done · 4 km away');
+  const whoMeta = row.whoMeta ?? (worker ? '31 tasks posted · 3.2 km away' : '61 tasks done · 4 km away');
   const title = row.title ?? (worker ? 'Vintage 35mm film camera' : 'Bespoke carpentry and joinery');
   const body =
     row.body ??
@@ -73,7 +77,6 @@ export function DetailSheetScreen() {
 
   const cta = worker ? 'Send offer' : `Send ${who} a task`;
 
-  // Only a real task has a uuid; the design sample rows do not.
   const realId = row.id && /^[0-9a-f-]{36}$/i.test(row.id) ? row.id : null;
 
   const send = async () => {
@@ -84,7 +87,7 @@ export function DetailSheetScreen() {
       // anything. The worker believed they had quoted and the poster never saw
       // a thing -- the worst possible failure for a marketplace, because it is
       // silent on both sides.
-      if (!realId) return flash('This is a sample card — open a real task to send an offer');
+      if (!realId) return;
       if (guest) return needAccount('offer', () => void send());
       if (!userId) return flash('Sign in to send an offer');
       if (quoteNote) return flash(quoteNote);
@@ -127,6 +130,8 @@ export function DetailSheetScreen() {
 
   const StepBtn = ({ sign, onPress }: { sign: string; onPress: () => void }) => (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={sign === '+' ? 'Raise your price' : 'Lower your price'}
       onPress={onPress}
       style={({ pressed }) => ({
         width: 44,
@@ -145,7 +150,7 @@ export function DetailSheetScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Pressable onPress={back} style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.4)' }} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={back} style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.4)' }} />
 
       <Animated.View
         style={{
@@ -166,18 +171,8 @@ export function DetailSheetScreen() {
           showsVerticalScrollIndicator={false}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 999,
-                backgroundColor: t.colors.surface2,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Icon name="user" size={18} color={t.colors.muted} />
-            </View>
+            {/* The customer in jade on the Earn side, a worker in blue on the Hire side (V08a, "two palettes"). */}
+            <PersonFace role={worker ? 'poster' : 'worker'} name={who} size={40} />
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
                 <RNText style={tx('700', 15, t.colors.ink)}>{who}</RNText>
@@ -208,10 +203,6 @@ export function DetailSheetScreen() {
               <RNText style={tx('800', 20, t.colors.accentDeep, { marginTop: 4 })}>
                 {formatINR(asked)}
               </RNText>
-            </View>
-            <View style={{ flex: 1, paddingVertical: 14 }}>
-              {label('RATING')}
-              <RNText style={tx('700', 20, t.colors.goldInk, { marginTop: 4 })}>★ {rating}</RNText>
             </View>
           </View>
 
@@ -251,13 +242,16 @@ export function DetailSheetScreen() {
 
           <RNText style={tx('400', 12, t.colors.muted, { marginTop: 12, lineHeight: 18 })}>
             {worker
-              ? 'One offer per task. You can edit it later. Phone numbers stay hidden until the work starts.'
+              ? 'One offer per task. You can edit it later. Other workers can see your name, rating and price. Phone numbers stay hidden until the work starts.'
               : 'Post your task. It is open to everyone, and this worker gets a notification with the link. You can send them more than one task.'}
           </RNText>
+          {/* What other workers are offering (V08b); the server decides what may be seen (migration 324). */}
+          {worker && realId && userId && !guest && !row.hunt && row.kind !== 'service' ? <TaskOffersBoard taskId={realId} style={{ marginTop: 16, marginBottom: 8 }} /> : null}
         </ScrollView>
 
         <KeyboardSafe style={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 24 }}>
           <Pressable
+            accessibilityRole="button"
             onPress={() => void send()}
             style={({ pressed }) => ({
               backgroundColor: t.colors.accent,

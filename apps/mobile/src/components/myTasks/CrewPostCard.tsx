@@ -47,7 +47,7 @@ export function CrewPostCard({
       label={`${title}. ${summary.label}. ${summary.state}`}
       style={flat ? { padding: 14 } : [cardSurface(t, 20), { padding: 14, opacity: summary.tone === 'closed' ? 0.82 : 1 }]}
     >
-      <CardTop pill={<StatusPill label={summary.state} tone={summary.tone} />} meta={`Crew job · ${summary.size} helpers`} />
+      <CardTop pill={<StatusPill label={summary.state} tone={summary.tone} />} meta={`Crew task · ${summary.size} workers`} />
       <RNText style={tx('800', 16, t.colors.ink, { marginTop: 9, letterSpacing: -0.2, lineHeight: 21 })} numberOfLines={2}>
         {title}
       </RNText>
@@ -60,7 +60,7 @@ export function CrewPostCard({
           <View key={s.id} style={{ flex: 1, height: 6, borderRadius: 6, backgroundColor: segment(s) }} />
         ))}
       </View>
-      {summary.detail ? <HintLine hint={{ tone: 'acc', text: `${summary.detail}. Open the crew to see each helper.` }} /> : null}
+      {summary.detail ? <HintLine hint={{ tone: 'acc', text: `${summary.detail}. Open the crew to see each worker.` }} /> : null}
       <CardAct>
         <ActionButton big kind={summary.needYou > 0 ? 'primary' : 'outline'} label="Open the crew" onPress={onOpen} a11y={`Open the crew: ${title}`} />
       </CardAct>

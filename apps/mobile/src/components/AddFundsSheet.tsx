@@ -186,7 +186,7 @@ export function AddFundsSheet({
         style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' }}
         behavior="padding"
       >
-        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" />
+        <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close" />
         <View
           ref={panelRef}
           style={{
@@ -205,7 +205,7 @@ export function AddFundsSheet({
                 Add money
               </RNText>
               <RNText style={tx('400', 13, t.colors.muted, { marginTop: 5, lineHeight: 19 })}>
-                {reason ?? 'Goes into your TaskDrop wallet. You can use it to pay for jobs, or withdraw it again.'}
+                {reason ?? 'Goes into your TaskDrop wallet. You can use it to pay for tasks, or withdraw it again.'}
               </RNText>
 
               <View

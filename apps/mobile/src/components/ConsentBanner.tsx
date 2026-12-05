@@ -3,6 +3,7 @@ import { Platform, Pressable, Text as RNText, View } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { useLayout, RAIL_WIDTH, SIDEBAR_WIDTH } from '../lib/layout';
+import { linkTo } from '../lib/webLink';
 import { cardSurface } from './ui';
 import { tx } from './primitives';
 import { currentConsent, subscribeConsent, writeConsent, type Consent } from '../lib/consent';
@@ -86,7 +87,7 @@ function Bar() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
           {button('Essential only', 'Essential only: no crash reports', false, () => writeConsent(false))}
           {button('Accept all', 'Accept all: allow crash reports', true, () => writeConsent(true))}
-          <Pressable onPress={() => go('privacy')} accessibilityRole="link" accessibilityLabel="Read the Privacy Policy" hitSlop={8}>
+          <Pressable {...linkTo('/privacy', () => go('privacy'))} accessibilityRole="link" accessibilityLabel="Read the Privacy Policy" hitSlop={8}>
             <RNText style={tx('700', 13, t.colors.accentDeep, { textDecorationLine: 'underline' })}>Privacy</RNText>
           </Pressable>
         </View>

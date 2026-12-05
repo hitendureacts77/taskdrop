@@ -20,14 +20,17 @@ import {
 } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { Icon, type IconName } from './Icon';
-import { HitArea, Pressy, tx } from './primitives';
+import { desktopButtonBox, HitArea, hoverLighten, Pressy, tx, type ButtonSize, type PressState } from './primitives';
+import { desktopUi } from '../theme';
 import { useLayout } from '../lib/layout';
+import { linkTo } from '../lib/webLink';
 import { useKeyboardClearance } from '../lib/useKeyboardClearance';
 import { KeyboardScrollView, useReveal } from './KeyboardScrollView';
 import { ActionBarContext } from './FormPage';
 import { NativeHeader } from './NativeHeader';
 import { useDesktopHeaderPortal } from './pageHeader';
 import { LOOP_NATIVE, useReducedMotion } from '../lib/motion';
+import { ApiError } from '../lib/errors';
 
 /**
  * The shared building blocks of the second-wave screens (explore, AI posting,
@@ -93,6 +96,7 @@ export function BottomSheet({
           }}
         >
           <Pressable
+            accessibilityRole="button"
             style={dialog ? { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 } : { flex: 1 }}
             onPress={onClose}
             accessibilityLabel="Close"
@@ -103,7 +107,7 @@ export function BottomSheet({
               backgroundColor: t.colors.bg,
               borderTopLeftRadius: 28,
               borderTopRightRadius: 28,
-              ...(dialog ? { borderRadius: 28, width: 560, maxWidth: '92%' as const } : null),
+              ...(dialog ? { borderRadius: desktop ? desktopUi.radius.hero : 28, width: 560, maxWidth: '92%' as const } : null),
               paddingBottom: 20,
               marginBottom: panelLift,
               maxHeight,
@@ -125,7 +129,7 @@ export function BottomSheet({
             {title ? (
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingHorizontal: 20, paddingTop: 14 }}>
                 <View style={{ flex: 1 }}>
-                  <RNText style={tx('800', 21, t.colors.ink, { letterSpacing: -0.5 })}>{title}</RNText>
+                  <RNText style={desktop ? tx('700', desktopUi.type.section.fontSize, t.colors.ink, { letterSpacing: -0.4 }) : tx('800', 21, t.colors.ink, { letterSpacing: -0.5 })}>{title}</RNText>
                   {subtitle ? (
                     <RNText style={tx('400', 13, t.colors.muted, { marginTop: 4, lineHeight: 19 })}>{subtitle}</RNText>
                   ) : null}
@@ -409,10 +413,31 @@ export function SwipeTabs({
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
+  const swipe = useSwipeTabs(index, count, onChange);
+  return (
+    <Animated.View {...swipe.panHandlers} style={[{ flex: 1 }, swipe.style, style]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/**
+ * The gesture behind SwipeTabs, for a screen whose content is many views, such as the rows of a virtualised list
+ * (review C9): give every one the same `panHandlers` and `style` and they move as one.
+ */
+export function useSwipeTabs(index: number, count: number, onChange: (next: number) => void) {
   const x = useRef(new Animated.Value(0)).current;
   const fade = x.interpolate({ inputRange: [-120, 0, 120], outputRange: [0.35, 1, 0.35], extrapolate: 'clamp' });
   const state = useRef({ index, count, onChange });
   state.current = { index, count, onChange };
+  // Which side the new tab's content comes in from, after a swipe. The slide in starts once that content is on
+  // screen: when every view using `x` is replaced (a virtualised list's rows), a running animation is dropped.
+  const entering = useRef(0);
+  useEffect(() => {
+    if (!entering.current) return;
+    entering.current = 0;
+    Animated.spring(x, { toValue: 0, useNativeDriver: true, friction: 8, tension: 80 }).start();
+  }, [index, x]);
 
   const pan = useRef(
     PanResponder.create({
@@ -432,9 +457,9 @@ export function SwipeTabs({
           return;
         }
         Animated.timing(x, { toValue: -dir * 120, duration: 110, useNativeDriver: true }).start(() => {
+          entering.current = dir;
           change(next);
           x.setValue(dir * 120);
-          Animated.spring(x, { toValue: 0, useNativeDriver: true, friction: 8, tension: 80 }).start();
         });
       },
       onPanResponderTerminate: () => {
@@ -443,11 +468,7 @@ export function SwipeTabs({
     }),
   ).current;
 
-  return (
-    <Animated.View {...pan.panHandlers} style={[{ flex: 1, opacity: fade, transform: [{ translateX: x }] }, style]}>
-      {children}
-    </Animated.View>
-  );
+  return { panHandlers: pan.panHandlers, style: { opacity: fade, transform: [{ translateX: x }] } };
 }
 
 /**
@@ -464,12 +485,15 @@ export function ConfirmDialog({
   danger = false,
   busy = false,
   icon = 'shield',
+  extra,
   onConfirm,
   onCancel,
 }: {
   visible: boolean;
   title: string;
   message: string;
+  /** Anything extra under the message, above the buttons (a help row, a link). */
+  extra?: React.ReactNode;
   confirmLabel: string;
   cancelLabel?: string;
   danger?: boolean;
@@ -498,19 +522,22 @@ export function ConfirmDialog({
   const toneIcon = danger ? t.colors.signal : t.colors.accent;
   const onTone = danger ? t.colors.onSignal : t.colors.onBtn;
   const toneSoft = danger ? t.colors.signalSoft : t.colors.accentSoft;
+  const { desktop } = useLayout();
+  const box = desktop ? desktopButtonBox('lg') : null;
+  const buttonText = desktop ? desktopUi.button.lg.fontSize : 14;
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={busy ? () => {} : onCancel} statusBarTranslucent>
       <Animated.View
         style={{ flex: 1, backgroundColor: 'rgba(8,10,12,0.5)', justifyContent: 'center', alignItems: 'center', padding: 28, opacity: pop }}
       >
-        <Pressable style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} onPress={busy ? undefined : onCancel} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Close" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} onPress={busy ? undefined : onCancel} />
         <Animated.View
           accessibilityRole="alert"
           style={{
             backgroundColor: t.colors.bg,
-            borderRadius: 26,
-            padding: 22,
+            borderRadius: desktop ? desktopUi.radius.hero : 26,
+            padding: desktop ? 24 : 22,
             width: '100%',
             maxWidth: 440,
             transform: [{ scale }],
@@ -526,14 +553,15 @@ export function ConfirmDialog({
           >
             <Icon name={icon} size={24} color={toneIcon} strokeWidth={2} />
           </View>
-          <RNText style={tx('800', 19, t.colors.ink, { marginTop: 14, letterSpacing: -0.3 })}>{title}</RNText>
-          <RNText style={tx('400', 14, t.colors.text, { marginTop: 8, lineHeight: 21 })}>{message}</RNText>
+          <RNText style={tx(desktop ? '700' : '800', desktop ? desktopUi.type.cardTitle.fontSize : 19, t.colors.ink, { marginTop: 14, letterSpacing: -0.3 })}>{title}</RNText>
+          <RNText style={tx('400', desktop ? 15 : 14, t.colors.text, { marginTop: 8, lineHeight: desktop ? 22 : 21 })}>{message}</RNText>
+          {extra}
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 22 }}>
             <Pressable
               onPress={onCancel}
               disabled={busy}
               accessibilityRole="button"
-              style={({ pressed }) => ({
+              style={({ pressed, hovered }: PressState) => ({
                 flex: 1,
                 minHeight: 50,
                 paddingVertical: 14,
@@ -544,15 +572,17 @@ export function ConfirmDialog({
                 borderWidth: 1.5,
                 borderColor: t.colors.line,
                 transform: [{ scale: pressed ? 0.97 : 1 }],
+                ...box,
+                ...(desktop ? { borderWidth: 1, backgroundColor: hovered ? t.colors.surface2 : t.colors.surface } : null),
               })}
             >
-              <RNText style={tx('700', 14, t.colors.ink, { textAlign: 'center' })}>{cancelLabel}</RNText>
+              <RNText style={tx('700', buttonText, t.colors.ink, { textAlign: 'center' })}>{cancelLabel}</RNText>
             </Pressable>
             <Pressable
               onPress={onConfirm}
               disabled={busy}
               accessibilityRole="button"
-              style={({ pressed }) => ({
+              style={({ pressed, hovered }: PressState) => ({
                 flex: 1.3,
                 minHeight: 50,
                 paddingVertical: 14,
@@ -563,12 +593,14 @@ export function ConfirmDialog({
                 backgroundColor: tone,
                 opacity: busy ? 0.7 : 1,
                 transform: [{ scale: pressed ? 0.97 : 1 }],
+                ...box,
+                ...(desktop && hovered && !busy ? hoverLighten : null),
               })}
             >
               {busy ? (
                 <ActivityIndicator color={onTone} />
               ) : (
-                <RNText style={tx('800', 14, onTone, { textAlign: 'center' })}>{confirmLabel}</RNText>
+                <RNText style={tx(desktop ? '700' : '800', buttonText, onTone, { textAlign: 'center' })}>{confirmLabel}</RNText>
               )}
             </Pressable>
           </View>
@@ -610,10 +642,16 @@ export function Field({
   // Inside a KeyboardScrollView, getting focus (or growing while typed in) scrolls the whole box into view.
   const boxRef = useRef<ViewInstance>(null);
   const reveal = useReveal();
-  // v2 field: the label sits inside the box, over the value; tapping
+  const { desktop } = useLayout();
+  // Desktop (task 1.27): the label sits above a 48 tall box with 16 px text, and focus is a 2 px edge.
+  const deskEdge = focused || error ? desktopUi.field.focusWidth : 1;
+  // v2 field (phones): the label sits inside the box, over the value; tapping
   // anywhere in the box puts the cursor in the input.
   return (
     <View ref={boxRef} style={style}>
+      {desktop && label ? (
+        <RNText style={tx('600', desktopUi.type.label.fontSize, t.colors.muted, { marginBottom: 6 })}>{label}</RNText>
+      ) : null}
       <Pressable
         onPress={() => inputRef.current?.focus()}
         accessible={false}
@@ -625,12 +663,23 @@ export function Field({
           paddingVertical: label ? 11 : input.multiline ? 12 : 13,
           paddingHorizontal: 14,
           // The v2 focus ring (web): a soft halo of the accent around the box.
-          ...(Platform.OS === 'web' && (focused || error)
+          ...(Platform.OS === 'web' && !desktop && (focused || error)
             ? ({ boxShadow: `0 0 0 4px ${error ? t.colors.signalSoft : t.colors.accentSoft}` } as object)
+            : null),
+          ...(desktop
+            ? {
+                minHeight: desktopUi.field.height,
+                justifyContent: 'center' as const,
+                borderRadius: desktopUi.field.radius,
+                borderWidth: deskEdge,
+                // The padding gives back what the thicker edge takes, so nothing moves on focus.
+                paddingHorizontal: desktopUi.field.padX + 1 - deskEdge,
+                paddingVertical: input.multiline ? 13 - deskEdge : 4,
+              }
             : null),
         }}
       >
-        {label ? (
+        {label && !desktop ? (
           <RNText style={tx('700', 11, focused ? t.colors.accentDeep : t.colors.muted, { letterSpacing: 1, marginBottom: 5 })}>
             {label.toUpperCase()}
           </RNText>
@@ -660,7 +709,7 @@ export function Field({
             input.onContentSizeChange?.(e);
           }}
           style={[
-            tx('400', 15, t.colors.ink, { flex: 1, padding: 0 }),
+            tx('400', desktop ? desktopUi.field.fontSize : 15, t.colors.ink, { flex: 1, padding: 0 }),
             input.multiline
               ? { minHeight, height: Math.max(minHeight, Math.ceil(contentH)), textAlignVertical: 'top' }
               : null,
@@ -680,9 +729,9 @@ export function Field({
         </View>
       </Pressable>
       {error ? (
-        <RNText style={tx('500', 12, t.colors.signalDeep, { marginTop: 6 })}>{error}</RNText>
+        <RNText style={tx('500', desktop ? 13 : 12, t.colors.signalDeep, { marginTop: 6 })}>{error}</RNText>
       ) : hint ? (
-        <RNText style={tx('400', 12, t.colors.muted, { marginTop: 6, lineHeight: 17 })}>{hint}</RNText>
+        <RNText style={tx('400', desktop ? 13 : 12, t.colors.muted, { marginTop: 6, lineHeight: desktop ? 19 : 17 })}>{hint}</RNText>
       ) : null}
     </View>
   );
@@ -696,6 +745,7 @@ export function SectionTitle({
   onAction,
   style,
   badge,
+  size = 'section',
 }: {
   title: string;
   icon?: IconName;
@@ -703,8 +753,12 @@ export function SectionTitle({
   onAction?: () => void;
   style?: StyleProp<ViewStyle>;
   badge?: string;
+  /** Desktop only: 'section' is a 24 px page section, 'card' an 18 px title inside a card. */
+  size?: 'section' | 'card';
 }) {
   const t = useTheme();
+  const { desktop } = useLayout();
+  const desk = size === 'card' ? desktopUi.type.cardTitle : desktopUi.type.section;
   // v2 section head: the icon sits on a small tinted tile, 18/800 title, and
   // the action is a plain accent link on the right.
   return (
@@ -723,7 +777,15 @@ export function SectionTitle({
           <Icon name={icon} size={16} color={t.colors.accentDeep} strokeWidth={1.9} />
         </View>
       ) : null}
-      <RNText style={tx('800', 18, t.colors.ink, { letterSpacing: -0.35, flexShrink: 1 })}>{title}</RNText>
+      <RNText
+        style={
+          desktop
+            ? tx(desk.fontWeight, desk.fontSize, t.colors.ink, { letterSpacing: desk.letterSpacing, flexShrink: 1 })
+            : tx('800', 18, t.colors.ink, { letterSpacing: -0.35, flexShrink: 1 })
+        }
+      >
+        {title}
+      </RNText>
       {badge ? <Badge label={badge} tone="signal" /> : null}
       <View style={{ flex: 1 }} />
       {action && onAction ? (
@@ -798,6 +860,7 @@ function HaloDot({ color, pulse }: { color: string; pulse: boolean }) {
 /** A small status label: says what is happening in words, not just colour. */
 export function Badge({ label, tone = 'accent' }: { label: string; tone?: Tone }) {
   const t = useTheme();
+  const { desktop } = useLayout();
   const c = toneColors(t, tone);
   return (
     <View
@@ -817,7 +880,9 @@ export function Badge({ label, tone = 'accent' }: { label: string; tone?: Tone }
       }}
     >
       <HaloDot color={c.fg} pulse={tone === 'you' || tone === 'signal'} />
-      <RNText style={tx('800', 10, c.fg, { letterSpacing: 0.5 })}>{label.toUpperCase()}</RNText>
+      <RNText style={desktop ? tx('700', desktopUi.type.badge.fontSize, c.fg, { letterSpacing: 0.3 }) : tx('800', 10, c.fg, { letterSpacing: 0.5 })}>
+        {label.toUpperCase()}
+      </RNText>
     </View>
   );
 }
@@ -837,6 +902,7 @@ export function StatTile({
   style?: StyleProp<ViewStyle>;
 }) {
   const t = useTheme();
+  const { desktop } = useLayout();
   const c = toneColors(t, tone);
   return (
     <View
@@ -854,6 +920,7 @@ export function StatTile({
           shadowRadius: 16,
           shadowOffset: { width: 0, height: 6 },
         },
+        desktop ? { borderRadius: desktopUi.card.radius, padding: desktopUi.card.padding, shadowOpacity: 0 } : null,
         style,
       ]}
     >
@@ -861,11 +928,11 @@ export function StatTile({
         <View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name={icon} size={16} color={c.fg} strokeWidth={2} />
         </View>
-        <RNText style={tx('600', 12, t.colors.muted, { flexShrink: 1 })} numberOfLines={1}>
+        <RNText style={tx('600', desktop ? 13 : 12, t.colors.muted, { flexShrink: 1 })} numberOfLines={1}>
           {label}
         </RNText>
       </View>
-      <RNText style={tx('800', 21, t.colors.ink, { marginTop: 10, letterSpacing: -0.5, fontVariant: ['tabular-nums'] })}>
+      <RNText style={tx(desktop ? '700' : '800', desktop ? 24 : 21, t.colors.ink, { marginTop: 10, letterSpacing: -0.5, fontVariant: ['tabular-nums'] })}>
         {value}
       </RNText>
     </View>
@@ -887,11 +954,13 @@ export function Pill({
   count?: number;
 }) {
   const t = useTheme();
+  const { desktop } = useLayout();
   return (
     <Pressy
       onPress={onPress}
       label={label}
       scaleTo={0.94}
+      hoverStyle={desktop ? (active ? hoverLighten : { backgroundColor: t.colors.surface2, borderColor: t.colors.accentBorder }) : undefined}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
@@ -921,29 +990,49 @@ export function PrimaryButton({
   disabled,
   tone = 'accent',
   style,
+  disabledReason,
+  onDisabledPress,
+  size = 'lg',
 }: {
   label: string;
   onPress: () => void;
   busy?: boolean;
   disabled?: boolean;
-  tone?: 'accent' | 'signal' | 'quiet';
+  /** accent = the primary (jade on Hire, royal blue on Earn), quiet = secondary, link = text only, signal = danger,
+   *  emergency = the coral-red Emergency style. */
+  tone?: 'accent' | 'signal' | 'quiet' | 'link' | 'emergency';
+  /** Desktop only: 48 tall ('lg') or 40 ('md'). */
+  size?: ButtonSize;
   style?: StyleProp<ViewStyle>;
+  /** Why the button is off, in plain words. The button keeps a readable outline, the reason sits right above it,
+   *  and tapping it anyway calls onDisabledPress (scroll to the missing field). */
+  disabledReason?: string;
+  onDisabledPress?: () => void;
 }) {
   const t = useTheme();
+  // An off button with a reason stays readable: white fill, deep-accent text, a light accent outline.
+  const explained = Boolean(disabled && !busy && disabledReason);
   // In a desktop ActionBar (FormPage) the button is its natural width, not full width.
   const inBar = React.useContext(ActionBarContext);
   const off = disabled || busy;
+  const { desktop } = useLayout();
   // v2: a 52-tall pill on the deep shade (white text 4.5:1+), lifted by a
-  // soft shadow of its own colour in light.
-  const bg = tone === 'signal' ? t.colors.signalDeep : tone === 'quiet' ? t.colors.surface : t.colors.btn;
-  const fg = tone === 'quiet' ? t.colors.ink : tone === 'signal' ? t.colors.onSignal : t.colors.onBtn;
-  return (
+  // soft shadow of its own colour in light. Desktop: 48 or 40 tall, 12 or 10 corners, no glow.
+  const look = {
+    accent: { bg: t.colors.btn, fg: t.colors.onBtn, edge: null, filled: true },
+    signal: { bg: t.colors.signalDeep, fg: t.colors.onSignal, edge: null, filled: true },
+    quiet: { bg: t.colors.surface, fg: t.colors.ink, edge: t.colors.line, filled: false },
+    emergency: { bg: t.colors.nowSoft, fg: t.colors.nowDeep, edge: `${t.colors.nowDeep}66`, filled: false },
+    link: { bg: 'transparent', fg: t.colors.accentDeep, edge: null, filled: false },
+  }[tone];
+  const { bg, fg } = look;
+  const button = (
     <Pressable
-      onPress={off ? undefined : onPress}
+      onPress={explained ? onDisabledPress : off ? undefined : onPress}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={explained ? `${label}. ${disabledReason}` : label}
       accessibilityState={{ disabled: Boolean(off) }}
-      style={({ pressed }) => [
+      style={({ pressed, hovered }: PressState) => [
         {
           borderRadius: 999,
           minHeight: 54,
@@ -951,15 +1040,19 @@ export function PrimaryButton({
           paddingHorizontal: 20,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: disabled ? t.colors.surface2 : bg,
-          borderWidth: tone === 'quiet' ? 1.5 : 0,
-          borderColor: t.colors.line,
+          backgroundColor: explained ? t.colors.surface : disabled && tone !== 'link' ? t.colors.surface2 : bg,
+          borderWidth: explained || look.edge ? 1.5 : 0,
+          borderColor: explained ? t.colors.accentBorder : (look.edge ?? t.colors.line),
           shadowColor: bg,
-          shadowOpacity: !disabled && tone !== 'quiet' && !t.isDark ? 0.32 : 0,
+          shadowOpacity: !desktop && !disabled && look.filled && !t.isDark ? 0.32 : 0,
           shadowRadius: 14,
           shadowOffset: { width: 0, height: 8 },
           transform: [{ scale: pressed && !off ? t.motion.pressScale : 1 }],
         },
+        desktop ? desktopButtonBox(size) : null,
+        desktop && (explained || look.edge) ? { borderWidth: 1 } : null,
+        desktop && tone === 'link' ? { paddingHorizontal: 6 } : null,
+        desktop && hovered && !off ? (look.filled || tone === 'emergency' ? hoverLighten : { backgroundColor: t.colors.surface2 }) : null,
         inBar ? { alignSelf: 'flex-end', minWidth: 160, paddingHorizontal: 24 } : null,
         style,
       ]}
@@ -967,9 +1060,21 @@ export function PrimaryButton({
       {busy ? (
         <ActivityIndicator color={disabled ? t.colors.muted : fg} />
       ) : (
-        <RNText style={tx('700', 15, disabled ? t.colors.muted : fg)}>{label}</RNText>
+        <RNText style={tx('700', desktop ? desktopUi.button[size].fontSize : 15, explained ? t.colors.accentDeep : disabled ? t.colors.muted : fg, desktop ? { textAlign: 'center' } : undefined)}>
+          {label}
+        </RNText>
       )}
     </Pressable>
+  );
+  if (!explained) return button;
+  const flex = (style as ViewStyle | undefined)?.flex;
+  return (
+    <View style={flex ? { flex } : undefined}>
+      <RNText style={tx('600', desktop ? 13 : 12, t.colors.signalDeep, { textAlign: 'center', marginBottom: 8, lineHeight: desktop ? 19 : 17 })} accessibilityLiveRegion="polite">
+        {disabledReason}
+      </RNText>
+      {button}
+    </View>
   );
 }
 
@@ -980,27 +1085,32 @@ export function IconButton({
   onPress,
   badge,
   size = 40,
+  href,
 }: {
   icon: IconName;
   label: string;
   onPress: () => void;
   badge?: number;
   size?: number;
+  /** The address this button opens: on the website it is then a real link (full app review D7). */
+  href?: string | null;
 }) {
   const t = useTheme();
+  const { desktop } = useLayout();
+  const link = linkTo(href, onPress);
   return (
     <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
+      {...link}
+      accessibilityRole={link.href ? 'link' : 'button'}
       accessibilityLabel={badge ? `${label}, ${badge} unread` : label}
       hitSlop={4}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
         width: size,
         height: size,
-        borderRadius: 13,
+        borderRadius: desktop ? (size >= 44 ? desktopUi.radius.button : desktopUi.radius.control) : 13,
         borderWidth: 1,
         borderColor: hovered ? t.colors.accentBorder : t.colors.line,
-        backgroundColor: t.colors.surface,
+        backgroundColor: desktop && hovered ? t.colors.surface2 : t.colors.surface,
         alignItems: 'center',
         justifyContent: 'center',
         transform: [{ scale: pressed ? 0.94 : 1 }],
@@ -1052,9 +1162,28 @@ export function BackButton({
   // Desktop web: only the back link moves, into the page header; the screen keeps its own title (and its own
   // right-hand control, which the web always drew in the page).
   const desktopHeader = useDesktopHeaderPortal({ onBack });
+  const { desktop } = useLayout();
   if (systemHeader) return <NativeHeader title={title} right={right} titleView={titleView} />;
   if (desktopHeader !== undefined) return <>{desktopHeader}</>;
-  return <IconButton icon="back" label="Back" onPress={onBack} />;
+  // A desktop page with no page header keeps its boxed button.
+  if (desktop) return <IconButton icon="back" label="Back" onPress={onBack} />;
+  return <BackArrow onBack={onBack} />;
+}
+
+/** Website under desktop width: the plain arrow of the Android app's system header, not a boxed button. */
+function BackArrow({ onBack }: { onBack: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={onBack}
+      accessibilityRole="button"
+      accessibilityLabel="Back"
+      // A 48 px target that takes only 24 px of the row (and 40 of its height).
+      style={({ pressed }) => ({ width: 48, height: 48, marginHorizontal: -12, marginVertical: -4, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+    >
+      <Icon name="arrowLeft" size={24} color={t.colors.ink} strokeWidth={2} />
+    </Pressable>
+  );
 }
 
 /** Back arrow + title row for pushed (non-tab) screens. */
@@ -1072,6 +1201,7 @@ export function TopBar({
   const t = useTheme();
   // Desktop web: the back link, title, subtitle and right-hand control go into the page header instead.
   const desktopHeader = useDesktopHeaderPortal({ title, subtitle, onBack, right });
+  const { desktop } = useLayout();
   // Phones: the system header carries the back arrow, title and right-hand control; only the subtitle stays in the page.
   if (Platform.OS !== 'web') {
     return (
@@ -1087,10 +1217,16 @@ export function TopBar({
   }
   if (desktopHeader !== undefined) return <>{desktopHeader}</>;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12 }}>
-      <IconButton icon="back" label="Back" onPress={onBack} />
-      <View style={{ flex: 1 }}>
-        <RNText style={tx('800', 20, t.colors.ink, { letterSpacing: -0.5 })} numberOfLines={1}>
+    <View
+      style={
+        desktop
+          ? { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12 }
+          : { flexDirection: 'row', alignItems: 'center', gap: 20, paddingLeft: 16, paddingRight: 20, minHeight: 56, paddingVertical: 8 }
+      }
+    >
+      {desktop ? <IconButton icon="back" label="Back" onPress={onBack} /> : <BackArrow onBack={onBack} />}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <RNText style={desktop ? tx('800', 20, t.colors.ink, { letterSpacing: -0.5 }) : tx('800', 18, t.colors.ink)} numberOfLines={1}>
           {title}
         </RNText>
         {subtitle ? (
@@ -1124,6 +1260,7 @@ export function EmptyState({
   style?: StyleProp<ViewStyle>;
 }) {
   const t = useTheme();
+  const { desktop } = useLayout();
   return (
     <View style={[{ alignItems: 'center', paddingVertical: 36, paddingHorizontal: 16 }, style]}>
       <View style={{ width: 96, height: 96, alignItems: 'center', justifyContent: 'center' }}>
@@ -1151,14 +1288,18 @@ export function EmptyState({
           <Icon name={icon} size={28} color={t.colors.accentDeep} strokeWidth={1.7} />
         </View>
       </View>
-      <RNText style={tx('800', 17, t.colors.ink, { marginTop: 14, textAlign: 'center', letterSpacing: -0.3 })}>{title}</RNText>
+      <RNText style={tx(desktop ? '700' : '800', desktop ? 18 : 17, t.colors.ink, { marginTop: 14, textAlign: 'center', letterSpacing: -0.3 })}>{title}</RNText>
       {body ? (
-        <RNText style={tx('400', 13, t.colors.muted, { marginTop: 6, lineHeight: 19, textAlign: 'center', maxWidth: 320 })}>{body}</RNText>
+        <RNText style={tx('400', desktop ? 15 : 13, t.colors.muted, { marginTop: 6, lineHeight: desktop ? 22 : 19, textAlign: 'center', maxWidth: desktop ? 400 : 320 })}>{body}</RNText>
       ) : null}
       {actionLabel && onAction ? (
         <Pressy
           onPress={onAction}
-          style={{ marginTop: 18, backgroundColor: t.colors.btn, borderRadius: 999, paddingVertical: 12, paddingHorizontal: 20 }}
+          style={[
+            { marginTop: 18, backgroundColor: t.colors.btn, borderRadius: 999, paddingVertical: 12, paddingHorizontal: 20 },
+            desktop ? [desktopButtonBox('md'), { justifyContent: 'center' }] : null,
+          ]}
+          hoverStyle={desktop ? hoverLighten : undefined}
         >
           <RNText style={tx('700', 14, t.colors.onBtn)}>{actionLabel}</RNText>
         </Pressy>
@@ -1181,15 +1322,91 @@ export function LoadFailed({
   title?: string;
   style?: StyleProp<ViewStyle>;
 }) {
+  return <StateBlock kind="error" title={title} actionLabel="Try again" onAction={onRetry} style={style} />;
+}
+
+/**
+ * The one block every list uses for error, empty and loading (review B18): an icon, one plain sentence, one main
+ * action and an optional second link. An error never shows the raw failure: the words come from lib/errors
+ * (an ApiError's safe message), or the plain default. An empty list is not an error: a failed load must use kind="error", so a
+ * person with twenty tasks is never told they have none.
+ */
+export function StateBlock({
+  kind,
+  title,
+  body,
+  error,
+  icon,
+  actionLabel,
+  onAction,
+  linkLabel,
+  onLink,
+  style,
+}: {
+  kind: 'error' | 'empty' | 'loading';
+  title?: string;
+  body?: string;
+  /** The caught failure; its safe message (lib/errors) is the sentence when no `body` is given. */
+  error?: unknown;
+  icon?: IconName;
+  actionLabel?: string;
+  onAction?: () => void;
+  linkLabel?: string;
+  onLink?: () => void;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const t = useTheme();
+  const { desktop } = useLayout();
+  if (kind === 'loading') {
+    return (
+      <View style={[{ paddingVertical: 12 }, style]} accessibilityLiveRegion="polite" accessibilityLabel={title ?? 'Loading'} testID="state-loading">
+        {[0, 1, 2].map((i) => (
+          <Shimmer key={i} height={96} style={{ marginTop: i === 0 ? 0 : 12 }} />
+        ))}
+      </View>
+    );
+  }
+  const isError = kind === 'error';
+  const sentence = body ?? (isError ? (error instanceof ApiError && error.message ? error.message : 'Check your connection and try again.') : undefined);
   return (
-    <EmptyState
-      icon="refresh"
-      title={title}
-      body="Check your connection and try again."
-      actionLabel="Try again"
-      onAction={onRetry}
-      style={style}
-    />
+    <View style={[{ alignItems: 'center', paddingVertical: 28, paddingHorizontal: 20 }, style]} testID={isError ? 'state-error' : 'state-empty'}>
+      <View
+        style={{
+          width: 56,
+          height: 56,
+          borderRadius: 28,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: isError ? t.colors.signalSoft : t.colors.accentSoft,
+        }}
+      >
+        <Icon name={icon ?? (isError ? 'refresh' : 'compass')} size={24} color={isError ? t.colors.signalDeep : t.colors.accentDeep} strokeWidth={1.9} />
+      </View>
+      <RNText accessibilityRole="header" style={tx(desktop ? '700' : '800', desktop ? 18 : 20, t.colors.ink, { marginTop: 14, textAlign: 'center', letterSpacing: -0.3 })}>
+        {title ?? (isError ? 'Couldn’t load this' : 'Nothing here yet')}
+      </RNText>
+      {sentence ? (
+        <RNText style={tx('400', desktop ? 15 : 14, t.colors.muted, { marginTop: 6, lineHeight: desktop ? 22 : 20, textAlign: 'center', maxWidth: desktop ? 400 : 320 })}>{sentence}</RNText>
+      ) : null}
+      {actionLabel && onAction ? (
+        <Pressy
+          onPress={onAction}
+          label={actionLabel}
+          style={[
+            { marginTop: 18, backgroundColor: t.colors.btn, borderRadius: 999, paddingVertical: 12, paddingHorizontal: 22 },
+            desktop ? [desktopButtonBox('md'), { justifyContent: 'center' }] : null,
+          ]}
+          hoverStyle={desktop ? hoverLighten : undefined}
+        >
+          <RNText style={tx('700', 14, t.colors.onBtn)}>{actionLabel}</RNText>
+        </Pressy>
+      ) : null}
+      {linkLabel && onLink ? (
+        <Pressy onPress={onLink} label={linkLabel} style={{ marginTop: 6, paddingVertical: 10, paddingHorizontal: 12 }}>
+          <RNText style={tx('600', 14, t.colors.accentDeep)}>{linkLabel}</RNText>
+        </Pressy>
+      ) : null}
+    </View>
   );
 }
 
@@ -1249,6 +1466,7 @@ export function MenuRow({
   danger?: boolean;
 }) {
   const t = useTheme();
+  const { desktop } = useLayout();
   return (
     <Pressable
       onPress={onPress}
@@ -1269,7 +1487,7 @@ export function MenuRow({
         style={{
           width: 36,
           height: 36,
-          borderRadius: 11,
+          borderRadius: desktop ? desktopUi.radius.control : 11,
           backgroundColor: danger ? t.colors.signalSoft : t.colors.surface2,
           alignItems: 'center',
           justifyContent: 'center',
@@ -1279,7 +1497,7 @@ export function MenuRow({
       </View>
       <View style={{ flex: 1 }}>
         <RNText style={tx('600', 15, danger ? t.colors.signalDeep : t.colors.ink)}>{label}</RNText>
-        {sub ? <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })}>{sub}</RNText> : null}
+        {sub ? <RNText style={tx('400', desktop ? 13 : 12, t.colors.muted, { marginTop: 2 })}>{sub}</RNText> : null}
       </View>
       {right ?? <Icon name="chevronRight" size={16} color={t.colors.muted} />}
     </Pressable>

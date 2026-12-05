@@ -16,7 +16,7 @@
  * the server's own read operations.
  */
 export const BATCHABLE_OPS: ReadonlySet<string> = new Set([
-  'listOpenTasks', 'listMyTasks', 'listMyBids', 'listMyAssignments', 'listBidsForTask', 'countBidsByTask',
+  'listOpenTasks', 'listMyTasks', 'listMyBids', 'listMyAssignments', 'myPastCounts', 'listBidsForTask', 'listTaskOffers', 'countBidsByTask',
   'searchTasks', 'searchTasksWithPosters', 'searchSuggest', 'searchFallbacks', 'attachPosters', 'getTask', 'getTaskDetail', 'getPosterStats', 'getMyBid', 'canQuoteOn',
   'promotableTasks', 'promotionTiers', 'recommendedTasks', 'remoteTasks', 'tasksNear', 'workersNear', 'workerServices', 'urgentTasks', 'listSavedTaskIds',
   'listSavedTasks', 'getProfile', 'isAdmin', 'listReviewsAbout', 'publicProfileStats', 'ageStatus', 'getWallet',

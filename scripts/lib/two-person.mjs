@@ -129,6 +129,7 @@ export const MEMO_ARGS = {
   platformHighlights: [{}],
   promotionTiers: [{}],
   adAuctionRanks: [{}],
+  liveCounts: [{}, { lat: 17.4, lng: 78.4 }],
 };
 
 /** Every shared read with its arguments, and whether a guest may make it (if not, a guest must be refused). */

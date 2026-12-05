@@ -9,8 +9,9 @@ import type { Client, Controls } from "../_shared/controls.ts";
 import type { Fetch as ImageKitFetch, ImageKitConfig } from "../_shared/imagekit.ts";
 import type { Standing, StandingReader } from "../_shared/standing.ts";
 import type { PublicMemo } from "./publicMemo.ts";
+import { GENERIC as GENERIC_REFUSAL, refusalCode, refusalMessage } from "../_shared/refusal.ts";
 
-export type DbError = { message: string; code?: string | null; details?: string | null };
+export type DbError = { message: string; code?: string | null; details?: string | null; hint?: string | null };
 export type DbResult = { data: unknown; error: DbError | null; count?: number | null };
 
 /** The catalog functions behind `Ctx.catalogRpc`. */
@@ -72,6 +73,12 @@ export type Ctx = {
    * tests; never awaited, never fails a call.
    */
   searchFill?: () => void;
+  /**
+   * The payment-dodge check on a saved chat message (plan F.19): the code rules file it for staff, then the AI gives
+   * a second opinion. Runs after the answer is sent, with the service role; never awaited, never fails a send.
+   * Absent in tests.
+   */
+  chatGuard?: (messageId: string, body: string) => void;
   now?: () => Date;
 };
 
@@ -87,7 +94,7 @@ export class OpError extends Error {
 
 // ------------------------------------------------------------ safe wording --
 
-export const GENERIC = "Something went wrong. Please try again.";
+export const GENERIC = GENERIC_REFUSAL;
 
 /**
  * Plan 1.18 (decision 51): a signed-in person always has a username. Until one is set, these are refused: posting,
@@ -101,25 +108,19 @@ export const USERNAME_OPS: ReadonlySet<string> = new Set([
 ]);
 export const USERNAME_REQUIRED_MESSAGE = "Pick a username first.";
 
-/** What a customer is told about a database failure. Never a table, column or policy name. */
+/** What a customer is told about a database failure. Never a table, column or policy name (_shared/refusal.ts). */
 export function safeMessage(err: DbError): string {
-  const code = err.code ?? "";
-  const raw = err.message ?? "";
-  if (code === "P0001") return raw; // raised on purpose by a SQL function, written for the user
-  if (code === "42501" || /row-level security|permission denied|violates.*policy/i.test(raw)) {
-    return "You do not have permission to do that.";
-  }
-  if (code === "23505" || /duplicate key|already exists/i.test(raw)) return "That already exists.";
-  if (code === "23503") return "That is no longer available.";
-  if (["23502", "23514", "22P02", "22001"].includes(code)) return "Please check what you entered and try again.";
-  return GENERIC;
+  return refusalMessage(err);
 }
 
+/**
+ * A database failure as an OpError: plain words, and a stable code word instead of the SQLSTATE (full app review
+ * F15): REFUSED, FORBIDDEN, DUPLICATE, GONE, INVALID, DB_ERROR, or the word a SQL function put in HINT or DETAIL.
+ */
 export function toOpError(err: DbError): OpError {
-  const code = err.code ?? "DB_ERROR";
   // DETAIL is only passed on when a SQL function wrote it on purpose (the wallet
   // shortfall is the one use); anywhere else it can name a constraint or a key.
-  return new OpError(safeMessage(err), code, code === "P0001" ? (err.details ?? null) : null);
+  return new OpError(safeMessage(err), refusalCode(err), err.code === "P0001" ? (err.details ?? null) : null);
 }
 
 /** The data of a result, or its error in safe form. */

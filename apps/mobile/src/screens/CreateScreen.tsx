@@ -38,7 +38,7 @@ export function CreateScreen() {
     title: worker ? 'What do you offer?' : 'What do you need?',
     subtitle: worker
       ? 'Pick a category. Customers find your service through it.'
-      : 'Pick a category. It decides who sees your request first.',
+      : 'Pick a category. It decides who sees your task first.',
     onBack: back,
   });
 
@@ -113,7 +113,7 @@ export function CreateScreen() {
         contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 26 }}
         showsVerticalScrollIndicator={false}
       >
-        <Pressable onPress={back} hitSlop={10}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={back} hitSlop={10}>
           <RNText style={tx('400', 20, t.colors.ink)}>✕</RNText>
         </Pressable>
 
@@ -123,13 +123,14 @@ export function CreateScreen() {
         <RNText style={tx('400', 14, t.colors.muted, { marginTop: 8, lineHeight: 21 })}>
           {worker
             ? 'Pick a category. Customers find your service through it.'
-            : 'Pick a category. It decides who sees your request first.'}
+            : 'Pick a category. It decides who sees your task first.'}
         </RNText>
 
         <View style={{ marginTop: 24 }}>
           {pillars.map((p, i) => (
             <CardIn key={p.title} delay={i * 70}>
               <Pressable
+                accessibilityRole="button"
                 onPress={() => go('postDetails', { pillar: i })}
                 style={({ pressed }) => ({
                   ...cardSurface(t, 18),

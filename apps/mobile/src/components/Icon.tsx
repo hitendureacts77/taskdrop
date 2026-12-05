@@ -8,6 +8,7 @@ export type IconName =
   | 'camera'
   | 'repeat'
   | 'heart'
+  | 'heartFilled'
   | 'home'
   | 'search'
   | 'orders'
@@ -17,6 +18,7 @@ export type IconName =
   | 'star'
   | 'chevronRight'
   | 'back'
+  | 'arrowLeft'
   | 'plus'
   | 'minus'
   | 'play'
@@ -87,6 +89,7 @@ export type IconName =
 
 const STROKE: Partial<Record<IconName, string>> = {
   home: 'M4 10.6 12 4l8 6.6V20h-5v-6H9v6H4v-9.4Z',
+  arrowLeft: 'M19.5 12h-15M11 5.5 4.5 12l6.5 6.5',
   orders: 'M9 3.6h6v2.8H9zM6.4 5h11.2v15.4H6.4M9.6 11h5M9.6 15h5',
   wallet: 'M3.5 7.5h17v11h-17zM3.5 10.5h17M16 14h2',
   user: 'M6.3 18.8a6 6 0 0 1 11.4 0',
@@ -170,6 +173,7 @@ const STROKE: Partial<Record<IconName, string>> = {
 const FILLED: Partial<Record<IconName, string>> = {
   star: 'M12 3.2l2.5 5.4 5.9.6-4.4 4 1.2 5.8L12 16.9 6.8 19l1.2-5.8-4.4-4 5.9-.6L12 3.2Z',
   play: 'M8 5v14l11-7z',
+  heartFilled: 'M12 20s-7.5-4.6-8.9-9.3C2 7.2 4.2 4.5 7.3 4.5c2 0 3.6 1.1 4.7 2.7 1.1-1.6 2.7-2.7 4.7-2.7 3.1 0 5.3 2.7 4.2 6.2C19.5 15.4 12 20 12 20Z',
 };
 
 export function Icon({

@@ -1,5 +1,5 @@
 import { Platform, useWindowDimensions } from 'react-native';
-import { isNativeWide, nativeColumns, nativeContentWidth, TABLET_CONTENT, TABLET_MIN_WIDTH } from './widthClass';
+import { isNativeWide, isShortScreen, nativeColumns, nativeContentWidth, shortColumns, TABLET_CONTENT, TABLET_MIN_WIDTH } from './widthClass';
 
 export { TABLET_CONTENT, TABLET_MIN_WIDTH };
 
@@ -13,6 +13,7 @@ export { TABLET_CONTENT, TABLET_MIN_WIDTH };
  *               two-column grids, sheets as centred dialogs
  *   ≥ 1024      desktop: the full side menu, the page scaled up with the
  *               window (desktopScale), and fluid columns with a gutter
+ *   < 500 tall  any width: the phone layout, cards flowing into columns (`short`, review fix D18)
  *
  * Resizing the window switches live.
  */
@@ -27,12 +28,11 @@ export const RAIL_WIDTH = 84;
  * Desktop columns (docs/design/desktop-fit/PLAN.md, Q1). FULL fills the area
  * beside the menu (maps); FEED, READ and FORM fill it less a gutter, up to a cap.
  * READ and FORM keep a small cap on purpose: line length, one form at a time.
- * FEED stops at 1760 (was 1280, docs/design/desktop-web/PLAN.md, 4.1): with the 0.92 page zoom (task 1.19 S) a
- * 1280 cap left ~280 px empty beside the menu on a 1920 px screen. 1760 fills a 1920 screen less the gutter and
- * still stops the page stretching edge to edge on bigger monitors. ListPage (LIST_MAX) and Wallet use the same cap.
+ * FEED is 1200: the owner's desktop standard (task 1.27, 4 Dec) is a content column of at most 1160, centred, and
+ * screens keep 20 px inside the column each side. Only a map goes wider. ListPage (LIST_MAX) and Wallet use the same cap.
  */
 export type ColumnClass = 'full' | 'feed' | 'read' | 'form';
-export const FEED_MAX = 1760;
+export const FEED_MAX = 1200;
 export const READ_MAX = 960;
 export const FORM_MAX = 760;
 export const GUTTER_MIN = 24;
@@ -77,6 +77,8 @@ export type Layout = {
   tablet: boolean;
   /** A native app screen 600 wide or more (tablet, opened foldable, split-screen): content held to 720, two columns, bottom tabs stay. */
   nativeWide: boolean;
+  /** A screen under 500 px tall (a phone on its side): the phone layout at any width, compact hero, cards in columns. */
+  short: boolean;
   /** The window in layout px: on a desktop that is the real window divided by `scale`. */
   width: number;
   height: number;
@@ -95,8 +97,9 @@ export type Layout = {
 export function useLayout(): Layout {
   const win = useWindowDimensions();
   const web = Platform.OS === 'web';
-  const desktop = web && win.width >= DESKTOP_MIN_WIDTH;
-  const tablet = web && !desktop && win.width >= TABLET_MIN_WIDTH;
+  const short = web && isShortScreen(win.height);
+  const desktop = web && !short && win.width >= DESKTOP_MIN_WIDTH;
+  const tablet = web && !short && !desktop && win.width >= TABLET_MIN_WIDTH;
   const scale = desktop && zoomWorks ? desktopScaleFor(win.width, win.height) : 1;
   const width = win.width / scale;
   const height = win.height / scale;
@@ -107,19 +110,19 @@ export function useLayout(): Layout {
       cls === 'full' ? main : Math.min(main - 2 * gutter, cls === 'feed' ? FEED_MAX : cls === 'read' ? READ_MAX : FORM_MAX);
     const feed = contentWidth('feed');
     const columns = clamp(1, Math.floor((feed + 16) / (CARD_MIN + 16)), 4) as Layout['columns'];
-    return { desktop, tablet, nativeWide: false, width, height, scale, gutter, contentWidth, twoPane: feed >= TWO_PANE_MIN, columns };
+    return { desktop, tablet, nativeWide: false, short, width, height, scale, gutter, contentWidth, twoPane: feed >= TWO_PANE_MIN, columns };
   }
   const nativeWide = isNativeWide(web, win.width);
   if (nativeWide) {
     // An Android tablet, opened foldable or split-screen (task 1.14): no rail, the bottom tabs stay.
     const held = nativeContentWidth(width);
     const contentWidth = (cls: ColumnClass) => (cls === 'full' ? width : held);
-    return { desktop, tablet, nativeWide, width, height, scale, gutter: 0, contentWidth, twoPane: false, columns: nativeColumns(width) };
+    return { desktop, tablet, nativeWide, short, width, height, scale, gutter: 0, contentWidth, twoPane: false, columns: nativeColumns(width) };
   }
   const main = tablet ? Math.min(width - RAIL_WIDTH, TABLET_CONTENT) : width;
   const contentWidth = (cls: ColumnClass) => (tablet && cls === 'full' ? width - RAIL_WIDTH : main);
-  const columns: Layout['columns'] = tablet && main >= 640 ? 2 : 1;
-  return { desktop, tablet, nativeWide, width, height, scale, gutter: 0, contentWidth, twoPane: false, columns };
+  const columns: Layout['columns'] = short ? shortColumns(width) : tablet && main >= 640 ? 2 : 1;
+  return { desktop, tablet, nativeWide, short, width, height, scale, gutter: 0, contentWidth, twoPane: false, columns };
 }
 
 /** Plain check, for code that runs outside a component. */

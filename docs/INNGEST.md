@@ -22,7 +22,7 @@ or duplicate message; it cannot move money on its own.
 trigger / RPC  ->  private.emit_event()  ->  private.outbox   (same transaction)
                                          \->  pg_net POST to Inngest   (fast path, after commit)
 
-Inngest "outbox-sweeper" (every 10 minutes) ->  outbox_pending()  -> re-sends anything not confirmed
+Inngest "outbox-sweeper" (every 15 minutes) ->  outbox_pending()  -> re-sends anything not confirmed
 ```
 
 The outbox id **is** the Inngest event id, so an event that arrives twice (fast
@@ -50,11 +50,12 @@ also drops those fields from anything it stores, for an event queued before this
 
 | Function | Trigger | Does |
 |---|---|---|
-| `outbox-sweeper` | every 10 minutes | re-sends unconfirmed outbox events, marks them sent. In the same step it asks `cron_health()` whether a pg_cron job stopped and, at most once an hour, tells Sentry (`fatal` for a money job) |
+| `outbox-sweeper` | every 15 minutes | re-sends unconfirmed outbox events, marks them sent. In the same run it asks `cron_health()` whether a pg_cron job stopped and, at most once an hour, tells Sentry (`fatal` for a money job) |
 | `job-failure-report` | event `job.failed` | tells Sentry that a pg_cron job failed or stopped (`fatal` for a money job, which emails the owner). The team alert is already written by the database |
 | `team-alert` | support / withdrawal / payout failed / dispute events | writes a message to `admin_alerts` |
 | `nightly-reconcile` | daily 02:30 IST | calls `run_reconciliation()` (our own money checks), then compares the last 3 days of payments with Razorpay payment links and saves both to `reconciliation_runs`; a difference leaves an `admin_alerts` row. Reports only, never changes money |
 | `push-send` | event `notification.created` | reads the message from the database, sends it to Expo and keeps the tickets Expo hands back (`private.push_tickets`, one day). No steps: one push is one execution. A run that fails before Expo has the message is repeated (4 retries); once Expo has it nothing throws, and a device whose ticket is kept is not loaded again |
+| `task-alerts-push` | event `task_alerts.ready` | task alerts for workers (migration 322): the database picks the workers and writes the bell rows when a task is posted (or at 8 am, after quiet hours, from the pg_cron job `task-alerts-morning`) and sends ONE event with every notification id. One run sends them all with `sendPush` each, so a task costs one execution, not one per worker. A task alert never makes a `notification.created` event |
 | `push-receipts` | hourly at :52 | one run for every push: asks Expo about the tickets sent between 15 minutes and a day ago (1000 per request) and forgets devices that are gone. No steps |
 | `push-notification` | none (retired) | the earlier push function, kept only so runs it had already started finish without sending again; no event with its trigger name is sent. Remove it a day after `push-send` has been synced |
 | `account-files` | event `user.deleted` | removes whatever files of the deleted account are still in storage (the api function already tried once); empty when nothing is left. Also marks the account's ImageKit pictures deleted (migration 109), except those a kept record still uses |
@@ -67,20 +68,37 @@ screen also asks for a waiting move when it opens) and `money-match` (Plan B, ni
 our ledger against Razorpay's settlement report). Both call Razorpay, so they stay on Inngest.
 
 **Run budget.** Each Inngest account (staging `taskdrop`, production `TaskDrop Production`) is on the
-free Hobby plan: 50,000 executions a month for all jobs together, and every `step.run` counts as
-one more. At the old pace (sweeper every 5 min, four jobs every 10) both accounts used about
-2,500 a day, and staging ran out on 16 Nov 2026: events then sat in the outbox and Plan B
-releases waited until someone opened the task. Since plan 3.5c (migrations 198 to 201) every
-database-only timer runs on pg_cron instead, at no cost. Inngest's own timers are now the
-sweeper (144 a day), `media-purge`, `money-moves` and `safety-alarm` (24 each), the two nightly
-money checks, `push-receipts` (24) and the weekly stray-file sweep: about 245 runs a day; the three wallet money sweeps run on pg_cron too (migration 202).
-That is roughly 520 executions a day, about 16,000 a month, which leaves most of
-the 50,000 for event-driven runs (push, money moves, team alerts). One push costs **one** execution (it cost
-four until migration 275: the run, a send step, a 15 minute sleep and a receipts step), so keep `push-send`
-and `push-receipts` free of `step.run` and `step.sleep`. The people ledger costs none (it cost two per
-profile event). The outbox sweeper stays at 10
-minutes because the watchdog alarms at 25. Before making any Inngest schedule faster, check the
-account's Billing → Usage page (every 5 minutes is about 17,000 executions a month).
+free Hobby plan: 50,000 executions a month for all jobs together. A run is one execution and every
+`step.run`, `step.sleep` or `step.sendEvent` counts as one more. Staging ran out on 16 Nov 2026: events then
+sat in the outbox and Plan B releases waited until someone opened the task. Since plan 3.5c every
+database-only timer runs on pg_cron instead, at no cost.
+
+Timers, with nothing to do (3 Dec 2026, review H10):
+
+| Timer | Runs a day | Executions a day |
+|---|---|---|
+| `outbox-sweeper` (every 15 min, no steps) | 96 | 96 |
+| `money-moves` (hourly, one step to look) | 24 | 48 |
+| `media-purge`, `push-receipts`, `safety-alarm` (hourly, no steps) | 72 | 72 |
+| `nightly-reconcile`, `money-match`, `morning-brief-note`, stray files | about 5 | about 14 |
+
+About 230 a day, **about 7,000 a month** (before 3 Dec it was about 570 a day, 17,000 a month).
+The rest of the 50,000 is for events, one execution each: a push, a money move, a team alert, a job failure
+report. A deleted account costs three.
+
+Rules that keep it there:
+
+- A job that does one thing, or only repeatable things, has **no steps**. Add a step only when a retry must not
+  repeat earlier work.
+- Keep `push-send` and `push-receipts` free of `step.run` and `step.sleep`.
+- Do not make a timer faster without working out its executions (every 5 minutes is about 9,000 a month before any step).
+- The outbox sweeper is only the backup; 15 minutes stays under the 25 at which `outbox-watchdog` alarms.
+
+**Usage warning.** Once an hour `job-watchdog` estimates the month's use from the last 7 days of events plus the
+timers (`private.inngest_month_estimate()`) and, at 70% of 50,000, leaves one `inngest_runs` team alert a week.
+It is an estimate (retries are not counted): the account's **Billing → Usage** page is the true number; look at it
+when the alert appears and before a release. When the timers or the events that run a function change, update the
+numbers in `private.inngest_month_estimate()` (migration 319) and here.
 
 The three money sweeps run on pg_cron through the wrapper (migration 202, see "Why the money sweeps
 stay on pg_cron"). Every function reports its final failure to Sentry.
@@ -102,10 +120,10 @@ The wrapper (migration 198):
 5. writes `ok`, `skipped` or `failed` to `private.job_runs` (a failure keeps its SQLSTATE and at most 300 characters of the message, never the detail);
 6. on a failure, `private.report_job_failure` leaves a `job_failed` team alert and a `job.failed` event, which Inngest's `job-failure-report` turns into a Sentry issue.
 
-Two watchers, each on the other system: `job-watchdog` (pg_cron, every 5 min) reports a job whose last
+Two watchers, each on the other system: `job-watchdog` (pg_cron, every 10 min) reports a job whose last
 green run is older than its `max_gap` (`STALE`) or a run that failed inside pg_cron itself (`CRON`), and
 prunes `job_runs` (30 days) and `cron.job_run_details` (7 days) once an hour. Inngest's `outbox-sweeper`
-asks `cron_health()` every 10 minutes, so if pg_cron itself stops, Sentry still hears. pg_cron's
+asks `cron_health()` every 15 minutes, so if pg_cron itself stops, Sentry still hears. pg_cron's
 `outbox-watchdog` sees the reverse: events unsent for 25 minutes mean Inngest is not receiving
 them (one alert, then quiet for six hours). `job-watchdog` also watches Inngest's money check: no
 `reconciliation_runs` row in 26 hours reports `nightly-reconcile` as stopped. Only if both systems
@@ -113,19 +131,19 @@ stop at once is nobody told.
 
 | pg_cron job | Schedule (UTC) | India time | `max_gap` | Once a day | Money | Since |
 |---|---|---|---|---|---|---|
-| `job-watchdog` | `*/5 * * * *` | every 5 min | 15 min (watched by Inngest) | no | no | 198 |
-| `housekeeping` | `17 * * * *` | :47 every hour | 2 h | no | no | 199 |
-| `outbox-prune`, catch-up `outbox-prune-catchup` | `45 22 * * *`, `45 23 * * *` | 04:15, 05:15 | 26 h | yes | no | 199 |
+| `job-watchdog` | `4-59/10 * * * *` | every 10 min | 25 min (watched by Inngest) | no | no | 198 |
+| `housekeeping` | `19 * * * *` | :49 every hour | 2 h | no | no | 199 |
+| `outbox-prune`, catch-up `outbox-prune-catchup` | `49 22 * * *`, `49 23 * * *` | 04:19, 05:19 | 26 h | yes | no | 199 |
 | `user-sync-repair`, catch-up `user-sync-repair-catchup` | `40 21 * * *`, `40 22 * * *` | 03:10, 04:10 | 26 h | yes | no | 199 |
 | `crm-rules` | `0 */3 * * *` | 05:30, 08:30 ... | 4 h | no | no | 199 |
 | `overdue-tasks` | `1-59/10 * * * *` | every 10 min | 30 min | no | no | 199 |
 | `task-reminders` | `2-59/15 * * * *` | every 15 min | 45 min | no | no | 200 |
-| `sms-pumping-watch` | `8-59/15 * * * *` | every 15 min | 45 min | no | no | 200 |
+| `sms-pumping-watch` | `8,26,38,56 * * * *` | four times an hour | 45 min | no | no | 200 |
 | `daily-digest`, catch-up `daily-digest-catchup` | `30 3 * * *`, `30 4 * * *` | 09:00, 10:00 | 26 h | yes | no | 200 |
 | `public-snapshots` | `3-59/10 * * * *` | every 10 min | 30 min | no | no | 200 |
 | `outbox-watchdog` | `5-59/10 * * * *` | every 10 min | 30 min | no | no | 201 |
-| `auto-complete-due` | `*/15 * * * *` | every 15 min | 45 min | no | **yes** | 202 |
-| `settle-cleared-often` | `*/5 * * * *` | every 5 min | 15 min | no | **yes** | 202 |
+| `auto-complete-due` | `12-59/15 * * * *` | every 15 min | 45 min | no | **yes** | 202 |
+| `settle-cleared-often` | `29 * * * *` | :59 every hour | 3 h | no | **yes** | 202 |
 | `settle-finished-campaigns` | `7 * * * *` | :37 every hour | 2 h | no | **yes** | 202 |
 
 What they run: `housekeeping` calls `run_housekeeping()` (expired sign-in codes, send and search
@@ -143,6 +161,15 @@ writes the day's totals as a `digest` team alert (`private.digest_alert` holds t
 `public-snapshots` checks the age of the kept public lists (older than 30 minutes is a failure
 report, plus one `public_snapshots_stale` alert while 45 minutes or less), then calls
 `private.refresh_public_snapshots()` and writes the `public_snapshots_last_ok` settings row.
+
+**One start a minute.** No two jobs are scheduled to start in the same minute (migration 319; the SQL test
+checks it), because each start opens a database connection and pg_cron gives up after 10 s. Pick a free minute
+for a new job.
+
+**"job startup timeout"** in `cron.job_run_details` means the job never started: the database was too busy to take
+a new connection (review G10: whole-database stalls on the free compute, the API answering 5xx at the same time).
+Three or more in 15 minutes are reported once as `pg-cron-startup`; fewer are left alone, and a job that stays
+down is reported as `STALE`. If it repeats, raise the project's compute size.
 
 Check them on the database:
 

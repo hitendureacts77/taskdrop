@@ -29,12 +29,6 @@ const KNOB = 50;
 const TRACK_PAD = 6;
 const RELEASE_THRESHOLD = 0.9;
 
-// Design's fallback openTask when the nav stack didn't carry one (lines 221-224).
-const FALLBACK_TASK = {
-  title: 'Assemble a wardrobe',
-  payMeta: '₹1,200 · complete by 12 Sep, 2:00 PM',
-};
-
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 function clamp(n: number, min: number, max: number): number {
@@ -49,14 +43,13 @@ export function SwipeScreen() {
   const title =
     typeof params.title === 'string'
       ? params.title
-      : (openTask?.title ?? FALLBACK_TASK.title);
-  // Orders passes the real price; the sample line is only for design previews.
+      : (openTask?.title ?? 'Your task');
   const payMeta =
     typeof params.priceMinor === 'number'
       ? formatINR(params.priceMinor)
       : typeof params.payMeta === 'string'
         ? params.payMeta
-        : (openTask?.payMeta ?? FALLBACK_TASK.payMeta);
+        : (openTask?.payMeta ?? '');
 
   const [trackWidth, setTrackWidth] = useState(0);
   const [progress, setProgress] = useState(0); // 0..1, live drag position
@@ -107,7 +100,6 @@ export function SwipeScreen() {
       // Sliding used to announce "contacts revealed" for a task that did
       // not exist, and move on to the active screen regardless.
       setProgress(0);
-      flash('This is a sample task — open a real one from your requests');
       return;
     }
     setProgress(1);
@@ -235,7 +227,7 @@ export function SwipeScreen() {
               accessible
               accessibilityRole="button"
               accessibilityLabel="Swipe to start"
-              accessibilityHint="Double-tap to start the job"
+              accessibilityHint="Double-tap to start the task"
               accessibilityActions={[{ name: 'activate' }]}
               onAccessibilityAction={() => startNow()}
               style={{
@@ -296,7 +288,7 @@ export function SwipeScreen() {
               disabled={started}
               accessibilityRole="button"
               accessibilityLabel="Start the task"
-              accessibilityHint="Starts the job now, the same as sliding the handle across"
+              accessibilityHint="Starts the task now, the same as sliding the handle across"
               accessibilityState={{ disabled: started, busy: started }}
               style={({ pressed }) => ({
                 marginTop: 12,

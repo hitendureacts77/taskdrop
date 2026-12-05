@@ -79,14 +79,16 @@ function OrderCard({
   // shortens with "...", the price keeps its width. The phone card is unchanged.
   const { desktop } = useLayout();
   return (
-    <FadeIn duration={360} delay={index * 70} translateY={10} style={{ marginTop: 12 }}>
+    // Desktop: cards in one grid row are the same height (task 1.27).
+    <FadeIn duration={360} delay={index * 70} translateY={10} style={{ marginTop: 12, ...(desktop ? { flex: 1 } : null) }}>
       <Pressy
         containsControls
         onPress={onOpen}
         scaleTo={0.985}
         style={{
-          ...cardSurface(t, 18),
-          padding: 15,
+          ...cardSurface(t, desktop ? 16 : 18),
+          padding: desktop ? 16 : 15,
+          ...(desktop ? { flex: 1 } : null),
         }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -273,7 +275,7 @@ export function OrdersScreen() {
             ? fineMinor > 0
               ? `Cancelled. ${formatINR(fineMinor)} goes to the worker for the time already spent; the rest goes back to the card or UPI you paid with.`
               : 'Your refund has started. It goes back to the card or UPI you paid with.'
-            : 'Request cancelled',
+            : 'Task cancelled',
       );
       await load();
 
@@ -302,7 +304,7 @@ export function OrdersScreen() {
 
   const openRow = (row: ViewRow) => openTaskRow(row, { go, flash, setOpenTask, startedOf });
 
-  const emptyLine = worker ? 'Offers you send show up here.' : 'Requests you post show up here.';
+  const emptyLine = worker ? 'Offers you send show up here.' : 'Tasks you post show up here.';
 
   const pickTab = (i: number) => {
     setPickedTab(true);
@@ -339,7 +341,7 @@ export function OrdersScreen() {
         ))}
 
       {!loading && orderRows.length === 0 && failed && rows.length === 0 && (
-        <LoadFailed title={worker ? 'Couldn’t load your work' : 'Couldn’t load your requests'} onRetry={() => void load()} style={{ marginTop: 24 }} />
+        <LoadFailed title={worker ? 'Couldn’t load your work' : 'Couldn’t load your tasks'} onRetry={() => void load()} style={{ marginTop: 24 }} />
       )}
 
       {!loading && orderRows.length === 0 && !(failed && rows.length === 0) && (
@@ -354,7 +356,7 @@ export function OrdersScreen() {
             scaleTo={0.96}
             style={{ marginTop: 20, backgroundColor: t.colors.btn, borderRadius: 999, paddingVertical: 12, paddingHorizontal: 22 }}
           >
-            <RNText style={tx('700', 14, t.colors.onBtn)}>{worker ? 'Browse jobs' : 'Post a task'}</RNText>
+            <RNText style={tx('700', 14, t.colors.onBtn)}>{worker ? 'Browse tasks' : 'Post a task'}</RNText>
           </Pressy>
         </FadeIn>
       )}
@@ -393,10 +395,10 @@ export function OrdersScreen() {
         visible={confirmStepBack !== null}
         danger
         icon="close"
-        title="Step back from this job?"
-        message="The customer gets their money back and the job goes back to offers. You won’t be paid for it."
+        title="Step back from this task?"
+        message="The customer gets their money back and the task goes back to offers. You won’t be paid for it."
         confirmLabel="Yes, step back"
-        cancelLabel="Keep the job"
+        cancelLabel="Keep the task"
         busy={cancelling !== null}
         onCancel={() => setConfirmStepBack(null)}
         onConfirm={() => {
@@ -427,7 +429,7 @@ export function OrdersScreen() {
             right:
               orderRows.length > 0 ? (
                 <RNText style={tx('600', 13, t.colors.muted, { fontVariant: ['tabular-nums'] })}>
-                  {orderRows.length === 1 ? '1 order' : `${orderRows.length} orders`}
+                  {orderRows.length === 1 ? '1 task' : `${orderRows.length} tasks`}
                 </RNText>
               ) : undefined,
           }}
@@ -450,7 +452,7 @@ export function OrdersScreen() {
             paddingBottom: 14,
           })}
         >
-          {worker ? 'My Work' : 'My requests'}
+          {worker ? 'My Work' : 'My tasks'}
         </RNText>
 
         <UnderlineTabs tabs={tabNames} active={orderTab} onPick={pickTab} />

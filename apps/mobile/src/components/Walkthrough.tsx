@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, Animated, Easing, Linking, PanResponder, Platform, Pressable, View, Text as RNText, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Linking, PanResponder, Platform, Pressable, ScrollView, View, Text as RNText, useWindowDimensions } from 'react-native';
 import { Icon } from './Icon';
 import { HeroBackground } from './Hero';
 import { tx } from './primitives';
@@ -73,13 +73,6 @@ function useWalk(startSide: WalkSide) {
   const paused = !playing || hover || hold;
   const key = `${side}:${i}`;
 
-  useEffect(() => {
-    const id = progress.addListener(({ value }) => {
-      at.current = value;
-    });
-    return () => progress.removeListener(id);
-  }, [progress]);
-
   // Announce the step to screen readers (not the very first one).
   const first = useRef(true);
   useEffect(() => {
@@ -102,12 +95,18 @@ function useWalk(startSide: WalkSide) {
       toValue: 1,
       duration: Math.max(0, (1 - at.current) * WALK_AUTOPLAY_MS),
       easing: Easing.linear,
-      useNativeDriver: false,
+      // A transform on the native side: this runs for the whole step (review C11).
+      useNativeDriver: Platform.OS !== 'web',
     });
+    const from = Date.now();
     anim.start(({ finished }) => {
       if (finished && i < walkStepLast(side)) setI((n) => walkStepClamp(n, 1, side));
     });
-    return () => anim.stop();
+    return () => {
+      anim.stop();
+      // The fill is linear, so the part already played is the time played (read again when it resumes).
+      at.current = Math.min(1, at.current + (Date.now() - from) / WALK_AUTOPLAY_MS);
+    };
   }, [key, paused, progress, i, side]);
 
   const step = useCallback((d: number) => setI((n) => walkStepClamp(n, d, side)), [side]);
@@ -154,7 +153,6 @@ function SidePill({ on, label, short, onPress, compact }: { on: boolean; label: 
 /** One bar per screen; finished steps are full, the current one fills as it plays. */
 function Segments({ i, count, progress, reduced, height = 4 }: { i: number; count: number; progress: Animated.Value; reduced: boolean; height?: number }) {
   const t = useTheme();
-  const fill = progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
   return (
     <View style={{ flexDirection: 'row', gap: 6 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {Array.from({ length: count }, (_, n) => n).map((n) => (
@@ -165,7 +163,7 @@ function Segments({ i, count, progress, reduced, height = 4 }: { i: number; coun
             reduced ? (
               <View style={{ width: '100%', height: '100%', backgroundColor: t.colors.accent }} />
             ) : (
-              <Animated.View style={{ width: fill, height: '100%', backgroundColor: t.colors.accent }} />
+              <Animated.View style={{ width: '100%', height: '100%', backgroundColor: t.colors.accent, transformOrigin: 'left', transform: [{ scaleX: progress }] }} />
             )
           ) : null}
         </View>
@@ -177,29 +175,39 @@ function Segments({ i, count, progress, reduced, height = 4 }: { i: number; coun
 /**
  * One real screenshot, drawn whole: the box has exactly the picture's shape, `contain`, and only the opacity
  * changes between steps (no zoom, no crop, owner rule).
+ *
+ * Every screen of the side is mounted (so each is loaded before its step comes) and each has its own opacity: the
+ * step's screen fades to 1 and every other one to 0 together. Before (task 1.27 audit), a new picture faded in over
+ * the old one while it was still loading, and a fade cut short left the old screen half showing under the new
+ * step's words; now the picture can only ever settle on the step the text names.
  */
 function Shot({ shot, label, width, reduced }: { shot: string; label: string; width: number | string; reduced: boolean }) {
-  const [cur, setCur] = useState(shot);
-  const [prev, setPrev] = useState<string | null>(null);
-  const op = useRef(new Animated.Value(1)).current;
+  // The side's screens share a first letter: h1-h5 (Hire), e1-e6 (Earn).
+  const shots = useMemo(() => Object.keys(SHOTS).filter((k) => k[0] === shot[0]), [shot]);
+  const ops = useRef<Record<string, Animated.Value>>({}).current;
+  for (const s of shots) if (!ops[s]) ops[s] = new Animated.Value(s === shot ? 1 : 0);
   useEffect(() => {
-    if (shot === cur) return;
-    if (reduced) {
-      setCur(shot);
-      setPrev(null);
-      return;
-    }
-    setPrev(cur);
-    setCur(shot);
-    op.setValue(0);
-    Animated.timing(op, { toValue: 1, duration: 320, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }).start(() => setPrev(null));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new picture starts a fade
-  }, [shot, reduced]);
+    const fades = shots.map((s) =>
+      Animated.timing(ops[s], { toValue: s === shot ? 1 : 0, duration: reduced ? 0 : 320, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }),
+    );
+    const all = Animated.parallel(fades);
+    all.start();
+    return () => all.stop();
+  }, [shot, shots, reduced, ops]);
   const fill = { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' } as const;
   return (
     <View style={{ width: width as number, aspectRatio: SHOT_RATIO, backgroundColor: '#FFFFFF', overflow: 'hidden' }}>
-      {prev ? <Animated.Image source={SHOTS[prev]} resizeMode="contain" style={fill} /> : null}
-      <Animated.Image source={SHOTS[cur]} accessibilityLabel={label} resizeMode="contain" style={[fill, { opacity: op }]} />
+      {shots.map((s) => (
+        <Animated.Image
+          key={s}
+          source={SHOTS[s]}
+          resizeMode="contain"
+          accessible={s === shot}
+          accessibilityLabel={s === shot ? label : undefined}
+          importantForAccessibility={s === shot ? 'yes' : 'no-hide-descendants'}
+          style={[fill, { opacity: ops[s] }]}
+        />
+      ))}
     </View>
   );
 }
@@ -370,6 +378,11 @@ function WideView({
   // The phone's screen: exactly the screenshot's shape, as big as the panel allows.
   const screenH = Math.max(340, Math.min(bodyH - 120, (panelW - 70) / SHOT_RATIO, 760));
   const screenW = screenH * SHOT_RATIO;
+  // Task 1.27: the text column in screen px (the page is zoomed on a desktop), on the 40/18/15/13/12 type scale, and
+  // tighter on a short window; it scrolls rather than spill under the top bar.
+  const { scale } = useLayout();
+  const u = (n: number) => n / scale;
+  const short = pageH * scale < 640;
 
   return (
     <View style={{ width: '100%', flex: 1, minHeight: 0, backgroundColor: t.colors.bg }} onLayout={(e) => setPageH(e.nativeEvent.layout.height)}>
@@ -377,7 +390,7 @@ function WideView({
         <View style={{ flex: 1, alignItems: 'flex-start' }}>
           <Pressable onPress={onSkip} accessibilityRole="button" accessibilityLabel={leftLabel} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8 }}>
             {leftLabel === WALK_COPY.backHome ? <Icon name="back" size={18} color={t.colors.muted} /> : null}
-            <RNText style={tx('700', 14.5, t.colors.muted)}>{leftLabel}</RNText>
+            <RNText style={tx('700', u(15), t.colors.muted)}>{leftLabel}</RNText>
           </Pressable>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 22 }}>
@@ -416,14 +429,18 @@ function WideView({
           </View>
         </View>
 
-        <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: tablet ? 20 : 48, maxWidth: 700 }}>
+        <ScrollView
+          style={{ flex: 1, maxWidth: 700 }}
+          contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: tablet ? 20 : 48, paddingVertical: u(16) }}
+          showsVerticalScrollIndicator={false}
+        >
           <Segments i={i} count={walkCount(side)} progress={w.progress} reduced={reduced} />
-          <RNText style={tx('800', 12.5, t.colors.accentDeep, { letterSpacing: 1, marginTop: 22, textTransform: 'uppercase' })}>{`Step ${i + 1} of ${walkCount(side)}`}</RNText>
-          <RNText accessibilityRole="header" style={tx('800', tablet ? 34 : 44, t.colors.ink, { letterSpacing: -1.4, lineHeight: tablet ? 40 : 50, marginTop: 6 })}>{cur.title}</RNText>
-          <RNText style={tx('700', tablet ? 19 : 21, t.colors.accentDeep, { lineHeight: tablet ? 26 : 29, marginTop: 10 })}>{cur.purpose}</RNText>
-          <RNText style={tx('400', 18, t.colors.muted, { lineHeight: 27, marginTop: 12, minHeight: 54 })}>{cur.body}</RNText>
+          <RNText style={tx('800', u(12), t.colors.accentDeep, { letterSpacing: 1, marginTop: u(short ? 16 : 22), textTransform: 'uppercase' })}>{`Step ${i + 1} of ${walkCount(side)}`}</RNText>
+          <RNText accessibilityRole="header" style={tx('800', u(tablet || short ? 32 : 40), t.colors.ink, { letterSpacing: -u(1.2), lineHeight: u(tablet || short ? 38 : 46), marginTop: u(6) })}>{cur.title}</RNText>
+          <RNText style={tx('700', u(18), t.colors.accentDeep, { lineHeight: u(26), marginTop: u(10) })}>{cur.purpose}</RNText>
+          <RNText style={tx('400', u(short ? 15 : 18), t.colors.muted, { lineHeight: u(short ? 23 : 27), marginTop: u(8), minHeight: u(short ? 46 : 54) })}>{cur.body}</RNText>
 
-          <View style={{ marginTop: 20, gap: 4 }}>
+          <View style={{ marginTop: u(short ? 12 : 20), gap: u(4) }}>
             {steps.map((s, n) => {
               const on = n === i;
               return (
@@ -433,22 +450,22 @@ function WideView({
                   accessibilityRole="button"
                   accessibilityLabel={`Step ${n + 1}: ${s.title}`}
                   accessibilityState={{ selected: on }}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 14, backgroundColor: on ? t.colors.accentSoft : 'transparent' }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: u(12), minHeight: u(short ? 36 : 40), paddingHorizontal: u(12), borderRadius: u(12), backgroundColor: on ? t.colors.accentSoft : 'transparent' }}
                 >
-                  <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.colors.btn : t.colors.surface2 }}>
-                    <RNText style={tx('800', 12.5, on ? t.colors.onBtn : t.colors.muted)}>{n + 1}</RNText>
+                  <View style={{ width: u(26), height: u(26), borderRadius: u(13), alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.colors.btn : t.colors.surface2 }}>
+                    <RNText style={tx('800', u(13), on ? t.colors.onBtn : t.colors.muted)}>{n + 1}</RNText>
                   </View>
-                  <RNText style={tx(on ? '800' : '600', 15.5, on ? t.colors.accentDeep : t.colors.ink)}>{s.title}</RNText>
+                  <RNText style={tx(on ? '800' : '600', u(15), on ? t.colors.accentDeep : t.colors.ink)}>{s.title}</RNText>
                 </Pressable>
               );
             })}
           </View>
 
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
-            <RoundBtn label={WALK_COPY.prev} onPress={() => w.step(-1)} disabled={i === 0}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(12), marginTop: u(short ? 14 : 20), flexWrap: 'wrap' }}>
+            <RoundBtn size={u(48)} label={WALK_COPY.prev} onPress={() => w.step(-1)} disabled={i === 0}>
               <Icon name="back" size={18} color={t.colors.ink} />
             </RoundBtn>
-            <RoundBtn label={w.playing ? WALK_COPY.pause : WALK_COPY.play} onPress={() => w.setPlaying(!w.playing)}>
+            <RoundBtn size={u(48)} label={w.playing ? WALK_COPY.pause : WALK_COPY.play} onPress={() => w.setPlaying(!w.playing)}>
               {w.playing ? (
                 <View style={{ flexDirection: 'row', gap: 4 }}>
                   <View style={{ width: 4, height: 15, borderRadius: 2, backgroundColor: t.colors.ink }} />
@@ -458,22 +475,22 @@ function WideView({
                 <Icon name="play" size={16} color={t.colors.ink} />
               )}
             </RoundBtn>
-            <RoundBtn label={WALK_COPY.nextStep} onPress={() => w.step(1)} disabled={last}>
+            <RoundBtn size={u(48)} label={WALK_COPY.nextStep} onPress={() => w.step(1)} disabled={last}>
               <Icon name="chevronRight" size={18} color={t.colors.ink} />
             </RoundBtn>
-            <RNText style={tx('600', 13, t.colors.muted)}>{WALK_COPY.hintAuto}</RNText>
+            <RNText style={tx('600', u(15), t.colors.muted)}>{WALK_COPY.hintAuto}</RNText>
           </View>
-          <View style={{ marginTop: 18, alignItems: 'flex-start', gap: 8 }}>
+          <View style={{ marginTop: u(short ? 14 : 20), alignItems: 'flex-start', gap: u(8) }}>
             <Cta side={side} onFinish={onFinish} ctaRef={cta} />
             {extra}
           </View>
-        </View>
+        </ScrollView>
       </View>
     </View>
   );
 }
 
-function RoundBtn({ label, onPress, disabled, children }: { label: string; onPress: () => void; disabled?: boolean; children: React.ReactNode }) {
+function RoundBtn({ label, onPress, disabled, size = 44, children }: { label: string; onPress: () => void; disabled?: boolean; size?: number; children: React.ReactNode }) {
   const t = useTheme();
   return (
     <Pressable
@@ -481,7 +498,7 @@ function RoundBtn({ label, onPress, disabled, children }: { label: string; onPre
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: Boolean(disabled) }}
-      style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: t.colors.line, backgroundColor: t.colors.surface, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }}
+      style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 1.5, borderColor: t.colors.line, backgroundColor: t.colors.surface, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.4 : 1 }}
     >
       {children}
     </Pressable>

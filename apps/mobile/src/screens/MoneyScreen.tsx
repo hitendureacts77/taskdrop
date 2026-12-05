@@ -17,6 +17,7 @@ import { walletLine } from '../lib/tabLines';
 import { GetPaidSheet } from '../components/GetPaidSheet';
 import { Pressy, tx } from '../components/primitives';
 import { useTheme } from '../providers/ThemeProvider';
+import { onHero } from '../theme';
 import { useNav, useFocusTick } from '../providers/NavProvider';
 import { useMode } from '../providers/ModeProvider';
 import { useApp } from '../providers/AppStateProvider';
@@ -191,8 +192,8 @@ export function MoneyScreen() {
     ...cardSurface(t, 18),
     padding: 14,
   } as const;
-  const heroLabel = tx('700', 13, 'rgba(255,255,255,0.85)');
-  const heroNote = tx('500', 12, 'rgba(255,255,255,0.85)', { marginTop: 6, lineHeight: 18 });
+  const heroLabel = tx('700', 13, onHero.textSoft);
+  const heroNote = tx('500', 12, onHero.textSoft, { marginTop: 6, lineHeight: 18 });
   // Each figure starts counting once the card has risen in; a second figure follows a beat later.
   const heroNum = (value: number, size: number, after = 0) =>
     loaded ? (
@@ -204,10 +205,10 @@ export function MoneyScreen() {
         // Whole rupees count up in whole rupees: passing paise made the figure wider than the one it is sized for.
         format={(n) => formatINR(value % 100 === 0 ? Math.round(n / 100) * 100 : n)}
         oneLine
-        style={tx('800', size, '#FFFFFF', { letterSpacing: size > 36 ? -1.6 : -1, marginTop: 4, fontVariant: ['tabular-nums'] })}
+        style={tx('800', size, onHero.text, { letterSpacing: size > 36 ? -1.6 : -1, marginTop: 4, fontVariant: ['tabular-nums'] })}
       />
     ) : (
-      <RNText style={tx('800', size, '#FFFFFF', { letterSpacing: -1, marginTop: 4 })}>—</RNText>
+      <RNText style={tx('800', size, onHero.text, { letterSpacing: -1, marginTop: 4 })}>—</RNText>
     );
   // The big figures are sized to fit their card on one line. The coloured card's inner width is measured once
   // drawn; before that, on a phone, it is the screen less the page's and the card's 20 px sides.
@@ -268,7 +269,7 @@ export function MoneyScreen() {
 
   // ---- Phone: the big card ----
   const cardTap = worker
-    ? { onPress: () => go('analytics'), label: 'Opens My earnings and jobs' }
+    ? { onPress: () => go('analytics'), label: 'Opens My earnings and tasks' }
     : { onPress: () => go('myTasks'), label: 'Opens My tasks' };
   const hero = (
     <WalletHero radius={24} padding={20} onPress={cardTap.onPress} label={cardTap.label}>
@@ -282,7 +283,7 @@ export function MoneyScreen() {
                 {heroNum(heldForMe, pair.size)}
                 <RNText style={heroNote}>{workerHeldLine(now)}</RNText>
               </View>
-              <View style={{ ...(pair.stacked ? { height: 1 } : { width: 1 }), backgroundColor: 'rgba(255,255,255,0.3)' }} />
+              <View style={{ ...(pair.stacked ? { height: 1 } : { width: 1 }), backgroundColor: onHero.line }} />
               <View style={pair.stacked ? null : { flex: 1, minWidth: 0 }}>
                 <RNText style={[heroLabel, pair.stacked ? null : { minHeight: 34 }]}>On its way to your bank</RNText>
                 {heroNum(onWay, pair.size, 140)}
@@ -290,7 +291,7 @@ export function MoneyScreen() {
               </View>
             </View>
             {monthEarned > 0 ? (
-              <RNText style={tx('700', 12, '#FFFFFF', { marginTop: 10 })}>+{formatINR(monthEarned)} earned this month</RNText>
+              <RNText style={tx('700', 12, onHero.text, { marginTop: 10 })}>+{formatINR(monthEarned)} earned this month</RNText>
             ) : null}
           </>
         ) : (
@@ -326,7 +327,7 @@ export function MoneyScreen() {
     <View style={{ ...boxCard, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Icon name="tag" size={16} color={t.colors.goldInk} />
       <View style={{ flex: 1 }}>
-        <RNText style={tx('700', 13, t.colors.ink)}>{worker ? 'TaskDrop share of each task' : 'TaskDrop service fee on each task'}</RNText>
+        <RNText style={tx('700', 13, t.colors.ink)}>{worker ? 'TaskDrop fee on each task' : 'Service fee on each task'}</RNText>
         <Pressable onPress={() => go('pricing')} accessibilityRole="button">
           <RNText style={tx('600', 12, t.colors.accentDeep, { marginTop: 2 })}>How fees work ›</RNText>
         </Pressable>
@@ -385,7 +386,7 @@ export function MoneyScreen() {
         <RNText style={tx('400', 13, t.colors.muted, { marginTop: 14, lineHeight: 20 })}>
           {rows.length === 0
             ? worker
-              ? 'Finish a job and your earnings show up here.'
+              ? 'Finish a task and your earnings show up here.'
               : 'Hire someone and what you pay shows up here.'
             : 'Nothing of this kind yet.'}
         </RNText>
@@ -554,7 +555,7 @@ export function MoneyScreen() {
   const withdrawals =
     worker && payouts.length > 0 ? (
       <View nativeID="walletWithdrawals" style={{ marginTop: desktop ? 28 : 32 }}>
-        <SectionTitle title="Withdrawals" icon="send" />
+        <SectionTitle title="Old wallet withdrawals" icon="send" />
         <RNText style={tx('400', 12, t.colors.muted, { marginTop: 4, lineHeight: 17 })}>
           Money you asked to take out of your old TaskDrop wallet, and what our team did with it.
         </RNText>
@@ -628,7 +629,7 @@ export function MoneyScreen() {
               {heroNum(heldForMe, deskSize(heldForMe, 40))}
               <RNText style={heroNote}>{workerHeldLine(now)}</RNText>
               {monthEarned > 0 ? (
-                <RNText style={tx('700', 12, '#FFFFFF', { marginTop: 8 })}>+{formatINR(monthEarned)} earned this month</RNText>
+                <RNText style={tx('700', 12, onHero.text, { marginTop: 8 })}>+{formatINR(monthEarned)} earned this month</RNText>
               ) : null}
             </View>
           </WalletHero>

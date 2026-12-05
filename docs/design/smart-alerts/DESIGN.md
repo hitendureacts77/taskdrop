@@ -1,6 +1,6 @@
 # Design: smart alerts, tell the right workers about a new task (plan task 4.5)
 
-Status: DESIGN ONLY, for the owner to approve. Nothing is built. Mockup: `docs/design/smart-alerts/mockup.html` (lock screen, bell list, worker's off switch, admin kill switch, measurement).
+Status: BUILT 4 Dec 2026 as review fix I13 (migration 322, Inngest `task-alerts-push`, the Notification settings screen, the admin Task alerts card). Owner calls still open, built with these defaults: on for workers who finished at least 1 task, off for others until they switch it on; no budget in the alert; 10% of tasks held back, measured by time to first offer. Quiet-hour tasks are alerted at 8 am if still open. The settings live in `public.notification_settings` (one table with the B12 push switches), not on `profiles`; the log tables are in the `private` schema. Original design status: Mockup: `docs/design/smart-alerts/mockup.html` (lock screen, bell list, worker's off switch, admin kill switch, measurement).
 
 Everything below is an **IDEA** until approved; the parts it reuses are live and named.
 

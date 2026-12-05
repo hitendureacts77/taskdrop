@@ -36,12 +36,21 @@ export const APP_PATHS: readonly { path: string; screen: string; mode?: 'worker'
   { path: '/wallet', screen: 'wallet' },
   { path: '/messages', screen: 'inbox' },
   { path: '/notifications', screen: 'notifications' },
+  { path: '/notifications/settings', screen: 'notificationSettings' },
   { path: '/profile', screen: 'profile' },
   { path: '/account', screen: 'account' },
   { path: '/post', screen: 'aiPost' },
   { path: '/saved', screen: 'saved' },
   { path: '/help', screen: 'help' },
   { path: '/ideas', screen: 'ideas' },
+  // The pages behind the profile and account menu rows, so each row is a real link (full app review D7).
+  { path: '/my-regulars', screen: 'regulars' },
+  { path: '/promotions', screen: 'promotions' },
+  { path: '/complaints', screen: 'disputes' },
+  { path: '/work-for-you', screen: 'myQuotes' },
+  { path: '/streaks', screen: 'streaks' },
+  { path: '/earnings', screen: 'analytics' },
+  { path: '/fees', screen: 'pricing' },
 ];
 
 /** Addresses that carry one id: a task (/task/<id>) and a person's public profile (/profile/<id>). */
@@ -134,6 +143,7 @@ const TITLES: Record<string, string> = {
   inbox: 'Messages',
   chat: 'Chat',
   notifications: 'Notifications',
+  notificationSettings: 'Notification settings',
   taskDetail: 'Task',
   taskManage: 'Your task',
   aiPost: 'Post a task',
@@ -171,10 +181,11 @@ const TAB_ONLY_TITLES: Record<string, string> = {
   myQuotes: 'My offers',
   confirm: 'Confirm the work',
   escrow: 'Lock the price',
-  invites: 'Invite helpers',
+  invites: 'Invite workers',
   swipe: 'Start the work',
   active: 'Task in progress',
   review: 'Ratings and review',
+  reviewSent: 'Thanks for the review',
   withdraw: 'Withdraw',
   analytics: 'Analytics',
   promote: 'Promote',
@@ -243,6 +254,6 @@ const OFFER_PAGES: readonly string[] = ['taskDetail', 'detailSheet'];
  */
 export function finishesForm(from: string, to: string): boolean {
   if (FORM_SCREENS.includes(from)) return FORM_RESULTS.includes(to);
-  if (OFFER_PAGES.includes(from)) return to === 'orders' || to === 'myQuotes';
+  if (OFFER_PAGES.includes(from)) return to === 'orders' || to === 'myQuotes' || to === 'myTasks';
   return false;
 }

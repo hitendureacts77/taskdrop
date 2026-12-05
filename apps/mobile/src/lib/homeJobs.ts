@@ -33,7 +33,7 @@ export function shownJobsChip(picked: JobsChip | null, skills: readonly string[]
 export function livePillText(pulse: { doneToday: number; activeNow: number } | null | undefined): string {
   const active = pulse?.activeNow ?? 0;
   const done = pulse?.doneToday ?? 0;
-  if (active > 0) return `${active} ${active === 1 ? 'helper' : 'helpers'} active now`;
+  if (active > 0) return `${active} ${active === 1 ? 'worker' : 'workers'} active now`;
   if (done > 0) return `${done} done near you today`;
   return 'Live near you';
 }
@@ -41,7 +41,7 @@ export function livePillText(pulse: { doneToday: number; activeNow: number } | n
 /** Earn Home's pill: open jobs in the radius, "30+" once the read hit its limit. Null before the list is read. */
 export function openNearText(count: number | null, limit: number): string | null {
   if (count === null) return null;
-  if (count <= 0) return 'No jobs near you yet';
+  if (count <= 0) return 'No tasks near you yet';
   return `${count >= limit ? `${limit}+` : count} open near you`;
 }
 

@@ -48,7 +48,7 @@ export function ReportSheet({
 
   const send = async () => {
     if (busy) return;
-    if (!targetId) return flash('This is a sample, so there is nothing to report');
+    if (!targetId) return flash('Try again in a moment');
     if (reason.trim().length < 5) return flash('Tell us what is wrong, in a few words');
     setBusy(true);
     try {

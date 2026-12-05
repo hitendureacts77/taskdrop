@@ -54,7 +54,13 @@ export function HelpScreen() {
   const done = (tickets ?? []).filter((x) => x.status === 'resolved');
 
   const groupStyle = { borderRadius: 14, borderWidth: 1, borderColor: t.colors.line, backgroundColor: t.colors.surface, overflow: 'hidden' } as const;
-  const contactButton = <PrimaryButton label="Contact support" onPress={() => go('contact')} style={{ marginTop: desktop ? 0 : 18 }} />;
+  // B21: signed-in help opens the in-app ticket (the task can be attached there), never the signed-out Support page.
+  const contactButton = (
+    <View>
+      <PrimaryButton label="Ask us in the app" onPress={() => go('contact')} style={{ marginTop: desktop ? 0 : 10 }} />
+      <RNText style={tx('400', 12, t.colors.muted, { textAlign: 'center', marginTop: 8 })}>Opens a chat with our team, with your task attached.</RNText>
+    </View>
+  );
 
   // Safety first: the one line that matters most if someone is in trouble.
   const safety = (
@@ -131,6 +137,8 @@ export function HelpScreen() {
       <FormPage
         scrollProps={{ style: { flex: 1 }, contentContainerStyle: { paddingHorizontal: 20, paddingBottom: 28 }, keyboardShouldPersistTaps: 'handled' }}
         aside={links}
+        // Wider than a form: this is a list to read, with conversations side by side.
+        formWidth={640}
         actions={
           desktop ? (
             <>

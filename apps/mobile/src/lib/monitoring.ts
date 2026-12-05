@@ -1,11 +1,13 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
-import * as Sentry from '@sentry/react-native';
 import { apiFailureKind, setErrorReporter, type RawError } from './errors';
 import { scrubEvent, scrubText, scrubValue } from './scrub';
+import { cleanTapCrumb } from './tapCrumbs';
 import { sentryRelease } from './sentryRelease';
+import { PROFILE_RATE, replayRates } from './sentryRates';
 import { analyticsAllowed, subscribeConsent } from './consent';
+import { afterFirstPaint, getSentry, loadSentry, type SentrySdk } from './sentrySdk';
 
 /**
  * Crash reporting to Sentry, switched on by EXPO_PUBLIC_SENTRY_DSN.
@@ -33,17 +35,6 @@ const DSN = process.env.EXPO_PUBLIC_SENTRY_DSN ?? '';
 const ENABLED = !__DEV__ && DSN.length > 0;
 
 /**
- * Share of sessions recorded as a replay. 5% by default; a build can set
- * EXPO_PUBLIC_SENTRY_REPLAY_RATE (0 to 1) to change it. The preview build sets 1,
- * so a replay shows up at once while testing. Anything else falls back to 5%.
- */
-function replaySessionRate(): number {
-  const raw = process.env.EXPO_PUBLIC_SENTRY_REPLAY_RATE;
-  const n = raw ? Number(raw) : NaN;
-  return Number.isFinite(n) && n >= 0 && n <= 1 ? n : 0.05;
-}
-
-/**
  * Which Sentry environment events belong to. A page served from this computer (local runs and the
  * Playwright suite) is `development`, whatever the build says, so tests never fill the production board.
  */
@@ -60,9 +51,51 @@ function sentryEnvironment(): string {
  */
 let active = false;
 const IS_WEB = Platform.OS === 'web';
+/** Website: the SDK is being fetched; errors that happen meanwhile wait in `queued` (the first 20). */
+let starting = false;
+/** Website: the person still wants crash reports (switching off while the SDK loads cancels the start). */
+let wanted = false;
+let queued: Array<[unknown, string | undefined]> = [];
+let pendingUser: string | null = null;
 
-function initSentry(): void {
-  if (!ENABLED || active) return;
+/** Start now when the SDK is already here (phones), else fetch it (website; `now` skips the idle wait). */
+function initSentry(now = false): void {
+  if (!ENABLED || active || starting) return;
+  wanted = true;
+  const ready = getSentry();
+  if (ready) {
+    runInit(ready);
+    return;
+  }
+  starting = true;
+  const start = () =>
+    loadSentry()
+      .then((sdk) => {
+        starting = false;
+        if (!wanted) {
+          queued = [];
+          return;
+        }
+        try {
+          runInit(sdk);
+        } catch {
+          active = false;
+          queued = [];
+          return;
+        }
+        const waiting = queued;
+        queued = [];
+        for (const [err, context] of waiting) report(err, context);
+      })
+      .catch(() => {
+        starting = false;
+        queued = [];
+      });
+  if (now) start();
+  else afterFirstPaint(start);
+}
+
+function runInit(Sentry: SentrySdk): void {
   {
     active = true;
     const running = sentryRelease(Constants.expoConfig?.version, Updates);
@@ -73,7 +106,8 @@ function initSentry(): void {
       // Then everything that is left is scrubbed of keys, phone numbers and emails (lib/scrub.ts).
       beforeSend: (event) => (event.exception?.values?.some((v) => v.type === 'AbortError') ? null : scrubEvent(event)),
       beforeSendTransaction: (event) => scrubEvent(event),
-      beforeBreadcrumb: (crumb) => scrubEvent(crumb),
+      // Tap lines lose the tapped thing's screen-reader name first (lib/tapCrumbs.ts).
+      beforeBreadcrumb: (crumb) => scrubEvent(cleanTapCrumb(crumb)),
       release: running.release,
       sendDefaultPii: false,
       // About 10% of sessions are traced for performance; errors are never sampled.
@@ -83,14 +117,13 @@ function initSentry(): void {
       enableLogs: true,
       // Counters written with `count` below, under Sentry > Explore > Metrics.
       enableMetrics: true,
-      // Of the traced sessions, half also record where the time went (phones only).
-      profilesSampleRate: 0.5,
-      // Session replay: 5% of sessions (see replaySessionRate), and every
-      // session that hits an error. Everything on screen is masked (text,
+      // A few of the traced sessions also record where the time went (phones only).
+      profilesSampleRate: PROFILE_RATE,
+      // Session replay: a small share of sessions, and errors in a fifth of
+      // them (lib/sentryRates.ts). Everything on screen is masked (text,
       // pictures, icons), so a replay shows the layout and the taps, never a
       // name, address or amount. Phones only; the web build has no replay.
-      replaysSessionSampleRate: replaySessionRate(),
-      replaysOnErrorSampleRate: 1.0,
+      ...replayRates(process.env.EXPO_PUBLIC_SENTRY_REPLAY_RATE, process.env.EXPO_PUBLIC_SENTRY_ERROR_REPLAY_RATE, Math.random()),
       integrations:
         Platform.OS === 'web'
           ? []
@@ -99,6 +132,7 @@ function initSentry(): void {
     Sentry.setTag('os', Platform.OS);
     // The same name the SDK puts on JavaScript errors; set here so native crashes carry it too.
     if (running.updateId) Sentry.setTag('expo.updates.update_id', running.updateId);
+    if (pendingUser) Sentry.setUser({ id: pendingUser });
   }
 }
 
@@ -106,7 +140,7 @@ function initSentry(): void {
 export function enableOptionalMonitoring(): void {
   if (!IS_WEB) return;
   try {
-    initSentry();
+    initSentry(true);
   } catch {
     active = false;
   }
@@ -114,10 +148,13 @@ export function enableOptionalMonitoring(): void {
 
 /** Website only: the person turned crash reports off, so stop Sentry and stop sending. */
 export function disableOptionalMonitoring(): void {
-  if (!IS_WEB || !active) return;
+  if (!IS_WEB) return;
+  wanted = false;
+  queued = [];
+  if (!active) return;
   active = false;
   try {
-    void Sentry.close();
+    void getSentry()?.close();
   } catch {
     /* best effort */
   }
@@ -140,21 +177,28 @@ export function installMonitoring(): void {
 
   setErrorReporter((err, context) => {
     if (__DEV__) console.warn(`[error${context ? `:${context}` : ''}]`, err);
-    if (!active) return;
-    if (context === 'api') {
-      reportApiFailure(err as RawError);
-      return;
-    }
-    try {
-      const e = err instanceof Error ? err : new Error(typeof err === 'string' ? err : 'Non-error thrown');
-      Sentry.captureException(e, {
-        level: context === 'fatal' ? 'fatal' : 'error',
-        tags: { context: context ?? 'unknown' },
-      });
-    } catch {
-      /* reporting must never become the crash */
-    }
+    // Website, SDK still loading: keep the first few errors and send them once it is up.
+    if (!active && starting && queued.length < 20) queued.push([err, context]);
+    report(err, context);
   });
+}
+
+function report(err: unknown, context: string | undefined): void {
+  const Sentry = getSentry();
+  if (!active || !Sentry) return;
+  if (context === 'api') {
+    reportApiFailure(Sentry, err as RawError);
+    return;
+  }
+  try {
+    const e = err instanceof Error ? err : new Error(typeof err === 'string' ? err : 'Non-error thrown');
+    Sentry.captureException(e, {
+      level: context === 'fatal' ? 'fatal' : 'error',
+      tags: { context: context ?? 'unknown' },
+    });
+  } catch {
+    /* reporting must never become the crash */
+  }
 }
 
 /**
@@ -164,7 +208,7 @@ export function installMonitoring(): void {
  * the status and error code, grouped by them, and without the message text
  * (database messages can quote values).
  */
-function reportApiFailure(err: RawError): void {
+function reportApiFailure(Sentry: SentrySdk, err: RawError): void {
   try {
     const kind = apiFailureKind(err);
     if (kind !== 'unexpected') {
@@ -185,7 +229,9 @@ function reportApiFailure(err: RawError): void {
 
 /** Who is signed in, by id only: never a phone number, email or name. Call with null on sign-out. */
 export function setMonitoringUser(id: string | null): void {
-  if (!active) return;
+  pendingUser = id;
+  const Sentry = getSentry();
+  if (!active || !Sentry) return;
   try {
     Sentry.setUser(id ? { id } : null);
   } catch {
@@ -197,7 +243,8 @@ type Attributes = Record<string, string | number | boolean | null | undefined>;
 
 function write(level: 'info' | 'warn' | 'error', message: string, attributes?: Attributes): void {
   if (__DEV__) console[level === 'info' ? 'log' : level](`[${level}] ${message}`, attributes ?? '');
-  if (!active) return;
+  const Sentry = getSentry();
+  if (!active || !Sentry) return;
   try {
     const clean: Record<string, string | number | boolean> = {};
     for (const [k, v] of Object.entries(attributes ?? {})) if (v !== null && v !== undefined) clean[k] = v;
@@ -235,7 +282,8 @@ export const log = {
  *   count('payment.link_opened', { purpose: 'escrow' });
  */
 export function count(name: string, attributes?: Record<string, string | number | boolean>): void {
-  if (!active) return;
+  const Sentry = getSentry();
+  if (!active || !Sentry) return;
   try {
     Sentry.metrics.count(name, 1, attributes ? { attributes } : undefined);
   } catch {
@@ -245,7 +293,8 @@ export function count(name: string, attributes?: Record<string, string | number 
 
 /** Open Sentry's "report a bug" form (the person's note, optionally a screenshot). */
 export function showBugReport(): void {
-  if (!active) return;
+  const Sentry = getSentry();
+  if (!active || !Sentry) return;
   try {
     Sentry.showFeedbackWidget();
   } catch {
@@ -257,4 +306,4 @@ export function showBugReport(): void {
 export const bugReportsAvailable = ENABLED;
 
 /** Wrap the root component so Sentry can trace startup and screen renders. */
-export const withMonitoring = Sentry.wrap;
+export const withMonitoring: SentrySdk['wrap'] = (getSentry()?.wrap ?? ((c: unknown) => c)) as SentrySdk['wrap']; // website: no wrap (the SDK loads later)

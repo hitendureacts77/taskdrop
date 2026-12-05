@@ -54,7 +54,7 @@ begin
   -- ---- an admin sees the right numbers ---------------------------------------
   perform pg_temp.as_owner();   -- the operator connection counts as an admin (see admin_growth.test.sql)
 
-  select * into v_row from public.admin_marketplace_numbers(current_date - 1, current_date)
+  select * into v_row from public.admin_marketplace_numbers((now() at time zone 'Asia/Kolkata')::date - 1, (now() at time zone 'Asia/Kolkata')::date)
    where group_kind = 'category' and group_label = 'MN test category';
   if v_row.tasks_posted <> 3 then raise exception 'FAIL: posted should be 3, got %', v_row.tasks_posted; end if;
   if v_row.tasks_with_offer <> 2 then raise exception 'FAIL: with an offer should be 2 (the task with no offer must not count), got %', v_row.tasks_with_offer; end if;
@@ -63,16 +63,16 @@ begin
   -- Task C has no offer and must not pull the median to 0.
   if round(v_row.median_first_offer_seconds) <> 900 then raise exception 'FAIL: median first offer should be 900 s, got %', v_row.median_first_offer_seconds; end if;
 
-  select * into v_row from public.admin_marketplace_numbers(current_date - 1, current_date)
+  select * into v_row from public.admin_marketplace_numbers((now() at time zone 'Asia/Kolkata')::date - 1, (now() at time zone 'Asia/Kolkata')::date)
    where group_kind = 'area' and group_label = 'MN test area';
   if v_row.tasks_posted is distinct from 3 then raise exception 'FAIL: the area row is missing or wrong (%)', v_row.tasks_posted; end if;
 
-  select * into v_row from public.admin_marketplace_numbers(current_date - 1, current_date) where group_kind = 'all';
+  select * into v_row from public.admin_marketplace_numbers((now() at time zone 'Asia/Kolkata')::date - 1, (now() at time zone 'Asia/Kolkata')::date) where group_kind = 'all';
   if v_row.tasks_posted < 3 then raise exception 'FAIL: the overall row lost tasks'; end if;
 
   -- a group where nothing got an offer has no median (not 0)
   update public.tasks set category = 'MN silent category' where id = v_c;
-  select * into v_row from public.admin_marketplace_numbers(current_date - 1, current_date)
+  select * into v_row from public.admin_marketplace_numbers((now() at time zone 'Asia/Kolkata')::date - 1, (now() at time zone 'Asia/Kolkata')::date)
    where group_kind = 'category' and group_label = 'MN silent category';
   if v_row.tasks_posted <> 1 or v_row.tasks_with_offer <> 0 or v_row.median_first_offer_seconds is not null then
     raise exception 'FAIL: a group with no offers should have a blank median, got % / %', v_row.tasks_with_offer, v_row.median_first_offer_seconds;
@@ -80,7 +80,7 @@ begin
 
   -- a bad range is refused
   begin
-    perform 1 from public.admin_marketplace_numbers(current_date, current_date - 3);
+    perform 1 from public.admin_marketplace_numbers((now() at time zone 'Asia/Kolkata')::date, (now() at time zone 'Asia/Kolkata')::date - 3);
     raise exception 'FAIL: an upside-down date range was accepted';
   exception when others then
     if sqlerrm not like '%valid date range%' then raise; end if;

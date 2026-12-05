@@ -65,6 +65,7 @@ function GlJobsMap({
   ringAt,
   bare = false,
   meKind = 'area',
+  onReady,
 }: JobsMapProps & { lib: MapLib | null }) {
   const t = useTheme();
   const reduce = useReducedMotion();
@@ -86,6 +87,8 @@ function GlJobsMap({
   const programmatic = useRef(0);
   // Which look (light or dark) the map's style was made for, so the theme effect does not load the same style a second time.
   const styledDark = useRef<boolean | null>(null);
+  const onReadyRef = useRef(onReady);
+  onReadyRef.current = onReady;
   const onMoveEndRef = useRef(onMoveEnd);
   onMoveEndRef.current = onMoveEnd;
   const ms = (n: number) => (reduce ? 0 : n);
@@ -121,6 +124,7 @@ function GlJobsMap({
       installLayers(m, coloursRef.current);
       if (shapesRef.current) setShapes(m, shapesRef.current);
     });
+    m.once('idle', () => onReadyRef.current?.());
     m.on('zoomend', () => (zoomed.current = true));
     if (fill) m.setPadding({ top: fill.top, bottom: fill.bottom, left: fill.left ?? 0, right: 0 });
     let raf = 0;
@@ -377,7 +381,7 @@ function GlJobsMap({
       {/* The pins live inside the map's own layer, so a wheel or pinch over a pin still zooms the map. */}
       {map && overlay ? createPortal(overlay, map.getCanvasContainer()) : null}
 
-      {fill ? (
+      {fill && !bare ? (
         <View style={{ position: 'absolute', right: 16, bottom: 16 + fill.bottom + 18, gap: 10, alignItems: 'flex-end' }}>
           {me
             ? control(

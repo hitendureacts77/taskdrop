@@ -16,6 +16,8 @@ import { Pressy, tx } from './primitives';
 import { wholeText } from '../lib/rupeeInput';
 import { unitLine } from '../lib/priceUnit';
 import { PromotedPill } from './PromotedPill';
+import { isOnlyOnTaskDrop } from '../lib/onlyOnTaskDrop';
+import { OnlyOnTaskDropPill } from './OnlyOnTaskDropPill';
 
 /**
  * The pieces of the full map's side panel (desktop) and bottom sheet (phone),
@@ -203,9 +205,13 @@ export function JobRow({ job: j, on, onPress }: { job: MapJob; on: boolean; onPr
         <RNText style={tx('700', 13.5, now ? t.colors.onNow : t.colors.ink)} numberOfLines={1}>
           {j.title}
         </RNText>
-        <RNText style={tx('600', 11.5, now ? t.colors.onNowSoft : t.colors.muted)} numberOfLines={1}>
-          {jobMeta(j)}
-        </RNText>
+        {/* Unique, option 2: the badge sits on the meta line so the row keeps its fixed height. */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 }}>
+          {isOnlyOnTaskDrop(j) ? <OnlyOnTaskDropPill compact /> : null}
+          <RNText style={tx('600', 11.5, now ? t.colors.onNowSoft : t.colors.muted, { flexShrink: 1 })} numberOfLines={1}>
+            {jobMeta(j)}
+          </RNText>
+        </View>
       </View>
       <View style={{ alignItems: 'flex-end', gap: 3 }}>
         <RNText style={tx('800', 15, now ? t.colors.onNow : t.colors.ink, { fontVariant: ['tabular-nums'] })}>{price}</RNText>
@@ -223,7 +229,7 @@ export function AreaRow({ area: a, best, first, onPress }: { area: MapArea; best
   const t = useTheme();
   const c = useTone('jobs');
   const price = rupees(a.top.benchmark_minor / 100);
-  const tasks = `${a.count} ${a.count === 1 ? 'job' : 'jobs'}`;
+  const tasks = `${a.count} ${a.count === 1 ? 'task' : 'tasks'}`;
   return (
     <Pressable
       onPress={onPress}
@@ -366,6 +372,7 @@ export function JobCard({
         </Pressy>
       </View>
       <View style={{ gap: 4 }}>
+        {isOnlyOnTaskDrop(j) ? <OnlyOnTaskDropPill /> : null}
         <RNText style={tx('800', big ? 17 : 15, t.colors.ink, { lineHeight: big ? 22 : 20 })} numberOfLines={2}>
           {j.title}
         </RNText>
@@ -383,16 +390,16 @@ export function JobCard({
         {j.fresh ? <JustPosted tone="jobs" /> : null}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        {step && step.count > 1 ? arrow('Previous job', step.prev, true) : null}
+        {step && step.count > 1 ? arrow('Previous task', step.prev, true) : null}
         <Pressy
           onPress={onOpen}
-          label={`Send a quote on: ${j.title}`}
+          label={`Send an offer on: ${j.title}`}
           style={{ flex: 1, height: big ? 48 : 44, borderRadius: big ? 16 : 14, backgroundColor: t.colors.btn, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
         >
-          <RNText style={tx('800', big ? 15 : 14, t.colors.onBtn)}>Send quote</RNText>
+          <RNText style={tx('800', big ? 15 : 14, t.colors.onBtn)}>Send offer</RNText>
           <Icon name="chevronRight" size={16} color={t.colors.onBtn} />
         </Pressy>
-        {step && step.count > 1 ? arrow('Next job', step.next, false) : null}
+        {step && step.count > 1 ? arrow('Next task', step.next, false) : null}
       </View>
       {step && step.count > 1 ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
@@ -428,7 +435,7 @@ export function HeroCard({
   meta,
   onFocus,
   onOpen,
-  openLabel = 'View job',
+  openLabel = 'View task',
   summary,
   compact = false,
   wordy = false,

@@ -1,5 +1,6 @@
+import type { ListPart } from '../lib/pagedPast';
 import type { ChatState } from '../lib/chatWindow';
-import { ApiError, friendlyMessage, reportError } from '../lib/errors';
+import { ApiError, friendlyMessage, readRefusal, refusalError, reportError } from '../lib/errors';
 import { callApi } from '../lib/gateway';
 import { ACCOUNT_WRITES, NeedsAccountError, isGuestOp, needAccount } from '../lib/guest';
 import { clientHeaders } from '../lib/appInfo';
@@ -16,6 +17,7 @@ import { getAppConfig } from '../lib/appConfig';
 import { outsideAreaMessage } from '../lib/launchAreas';
 import { signInRouteFor, type SignInRoute } from '../lib/username';
 import type { Database, Tables, Enums } from '@taskdrop/db-types';
+import type { IdeaKind } from '../lib/onlyOnTaskDrop';
 
 /**
  * Every read and write the app performs, by name.
@@ -112,15 +114,44 @@ export const kindFor = (mode: 'worker' | 'poster'): TaskKind => (mode === 'worke
 export const listOpenTasks = (limit = 30, kind: TaskKind = 'request') =>
   act<Task[]>('listOpenTasks', { limit, kind });
 
-export const listMyTasks = (_userId: string, kind: TaskKind = 'request') => act<Task[]>('listMyTasks', { kind });
+// With no `page`, the whole list. The My screens ask for the live rows and for history a page at a time (lib/pagedPast).
+export const listMyTasks = (_userId: string, kind: TaskKind = 'request', page?: ListPart) =>
+  act<Task[]>('listMyTasks', { kind, ...page });
 
-export const listMyBids = (_userId: string) => act<(Bid & { tasks: Task | null })[]>('listMyBids');
+/** `hired`: on a page of history, a hire of mine covers this offer. */
+export type MyBid = Bid & { tasks: Task | null; hired?: boolean };
+export const listMyBids = (_userId: string, page?: ListPart) => act<MyBid[]>('listMyBids', { ...page });
 
-export const listMyAssignments = (_userId: string) =>
-  act<(Assignment & { tasks: Task | null })[]>('listMyAssignments');
+/** `bids`: with a page asked for, my own offer's price. */
+export type MyAssignment = Assignment & { tasks: Task | null; bids?: { price_minor: number } | null };
+export const listMyAssignments = (_userId: string, page?: ListPart) => act<MyAssignment[]>('listMyAssignments', { ...page });
+
+/** The numbers on the history tabs, before their pages are all loaded. */
+export const myPastCounts = <S extends 'poster' | 'worker'>(side: S) =>
+  act<S extends 'poster' ? { completed: number; closed: number } : { closed: number; saved: number | null }>('myPastCounts', { side });
 
 export const listBidsForTask = (taskId: string) =>
   act<(Bid & { profiles: Profile | null })[]>('listBidsForTask', { taskId });
+
+/**
+ * One offer on an open task, as any signed-in worker may see it (migration 324, V08b): no message, no ids, no
+ * contacts. `mine` marks the caller's own offer.
+ */
+export type TaskOfferPeek = {
+  price_minor: number;
+  created_at: string;
+  time_limit_minutes: number;
+  mine: boolean;
+  display_name: string | null;
+  worker_rating_avg: number | null;
+  worker_rating_count: number | null;
+};
+/** `total` counts every offer the caller may see; `offers` is the cheapest 30 (plus the caller's own). */
+export type TaskOfferBoard = { total: number; offers: TaskOfferPeek[] };
+export const listTaskOffers = async (taskId: string): Promise<TaskOfferBoard> => {
+  const r = await act<TaskOfferBoard | null>('listTaskOffers', { taskId });
+  return { total: Number(r?.total ?? 0), offers: Array.isArray(r?.offers) ? r!.offers : [] };
+};
 
 export async function countBidsByTask(taskIds: string[]): Promise<Map<string, number>> {
   if (taskIds.length === 0) return new Map();
@@ -606,6 +637,8 @@ export type PosterOptionsInput = {
   /** City Hunt (migration 158): how long it runs, and what a find must show. The reward is the price. */
   huntWindow?: '2h' | 'today' | '3d';
   huntNeeds?: ('photo' | 'place' | 'pin' | 'price')[];
+  /** The Only on TaskDrop kind the post started from (migration 321); the server works out the badge from it. */
+  idea?: IdeaKind;
 };
 
 export async function createTask(input: NewTask): Promise<Task> {
@@ -711,7 +744,7 @@ export const isOfferChanged = (e: unknown) =>
 /** The message to show for a changed offer: which part changed. */
 export const offerChangedMessage = (e: unknown) =>
   e instanceof ApiError && e.code === 'OFFER_DUE_CHANGED'
-    ? 'The helper changed their finish time. Please look again.'
+    ? 'The worker changed their finish time. Please look again.'
     : 'The offer changed. Please review the new price.';
 export const payTaskFromWallet = (taskId: string) => act<Task>('payTaskFromWallet', { taskId });
 export const startTask = (taskId: string) => act<Task>('startTask', { taskId });
@@ -1056,8 +1089,9 @@ async function functionError(error: unknown, fallback: string): Promise<Error> {
   const context = (error as { context?: unknown }).context;
   if (context instanceof Response) {
     try {
-      const body = (await context.clone().json()) as { error?: string };
-      if (body?.error) return new Error(body.error);
+      // Either refusal shape, read the same way (lib/errors.ts readRefusal, F15): the code and "may retry" travel with it.
+      const refusal = readRefusal(await context.clone().json());
+      if (refusal) return refusalError(refusal);
     } catch {
       /* not JSON — fall through */
     }
@@ -1133,9 +1167,9 @@ async function callMoney<T>(body: Record<string, unknown>, failed: string): Prom
     log.error('money request failed', { action: String(body.action) });
     throw await functionError(error, failed);
   }
-  const out = data as T & { error?: string };
-  if (out?.error) throw new Error(out.error);
-  return out;
+  const refusal = readRefusal(data);
+  if (refusal) throw refusalError(refusal);
+  return data as T;
 }
 
 export type MoneyCheckout =
@@ -1332,6 +1366,12 @@ export const setRepeat = (taskId: string, every: 'week' | 'month' | null) =>
 /** A new date on an open post, or null to make it open-ended (plan 1.19 J). A crew's posts move together. */
 export const setTaskDue = (taskId: string, dueAt: string | null) =>
   act<{ id: string; due_at: string | null }>('setTaskDue', { taskId, dueAt });
+/**
+ * Move a finished task of mine to the Closed tab (closed = true) or back to Completed (false); owner video notes
+ * 5 Dec, migration 325. Its status stays COMPLETED. A crew's finished slots move together.
+ */
+export const setTaskClosed = (taskId: string, closed: boolean) =>
+  act<{ id: string; poster_closed_at: string | null }>('setTaskClosed', { taskId, closed });
 /** Raise the top-up on an open post to a bigger step (migration 194). The server works out the new price. */
 export const raiseTopUp = (taskId: string, topUpPct: number) =>
   act<{ id: string; topup_pct: number; benchmark_minor: number } | null>('raiseTopUp', { taskId, topUpPct });

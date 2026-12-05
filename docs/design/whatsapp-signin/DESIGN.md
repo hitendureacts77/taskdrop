@@ -2,7 +2,7 @@
 
 Owner pick, 2 Dec 2026: the free way. The person sends a message from their own WhatsApp; Meta tells our server which
 number sent it. TaskDrop pays nothing (messages people send to a business are free; our one reply is a free service
-reply, the first 1,000 a month). SMS ("Text me a code"), Google and username stay as they are.
+reply, the first 1,000 a month). No SMS (owner, 3 Dec 2026): when phone sign-in is switched off, the number field and "Text me a code" are hidden; Google and username stay.
 
 ## What the person sees
 

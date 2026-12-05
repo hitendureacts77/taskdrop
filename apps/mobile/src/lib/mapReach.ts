@@ -8,6 +8,8 @@
 /** The tile map floors its zoom into this range; the native map uses it as is. */
 export const FIT_MIN_ZOOM = 5;
 export const FIT_MAX_ZOOM = 17;
+/** A short screen can leave little or none of the map uncovered; the fit never works with less than this. */
+const FIT_MIN_PX = 160;
 
 /**
  * The zoom at which a circle of radius `km` (its diameter) fills `pad` of the
@@ -15,7 +17,7 @@ export const FIT_MAX_ZOOM = 17;
  */
 export function zoomToFit(km: number, lat: number, px: number, pad = 0.85): number {
   const cos = Math.max(0.05, Math.cos((lat * Math.PI) / 180));
-  const z = Math.log2((Math.max(1, px) * pad * 156543.03392 * cos) / (2000 * Math.max(0.1, km)));
+  const z = Math.log2((Math.max(FIT_MIN_PX, px) * pad * 156543.03392 * cos) / (2000 * Math.max(0.1, km)));
   return Math.min(FIT_MAX_ZOOM, Math.max(FIT_MIN_ZOOM, z));
 }
 
@@ -72,13 +74,13 @@ export function reachWords({
   money?: (n: number) => string;
 }) {
   const bestLabel = `Top pay within ${radius} km`;
-  const nearestLabel = 'Nearest job';
+  const nearestLabel = 'Nearest task';
   let pitch = '';
   if (best && nearest) {
     pitch =
       best.id === nearest.id
-        ? `A ${money(best.rupees)} job is ${far(best.km)} away, the best within ${radius} km.`
-        : `The nearest job is ${far(nearest.km)} away. The best offer within ${radius} km is ${money(best.rupees)}.`;
+        ? `A ${money(best.rupees)} task is ${far(best.km)} away, the best within ${radius} km.`
+        : `The nearest task is ${far(nearest.km)} away. The best offer within ${radius} km is ${money(best.rupees)}.`;
   }
   return { bestLabel, nearestLabel, pitch };
 }

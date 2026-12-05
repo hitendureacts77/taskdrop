@@ -221,6 +221,13 @@ export async function expectSignedIn(page: Page) {
  * the browser's storage: a saved sign-in made after this never shows it again. After it, "How TaskDrop works"
  * opens once by itself (components/WalkthroughHost.tsx, task 1.19 row N); it is closed here too, and remembered.
  */
+/**
+ * The walkthrough's Close, never the install banner's. Since PR 788 (skip link first in tab order) the banner sits
+ * LAST in page order, so ".last()" picked it; the banner's Close follows its "Get the TaskDrop Android app" link.
+ */
+export const walkthroughClose = (page: Page) =>
+  page.locator('[role="button"][aria-label="Close"]:not([aria-label="Get the TaskDrop Android app"] ~ *)').last();
+
 export async function closeStagingCard(page: Page): Promise<void> {
   const staging = page.getByRole("button", { name: "Got it", exact: true });
   await staging.waitFor({ timeout: 4_000 }).then(
@@ -228,24 +235,24 @@ export async function closeStagingCard(page: Page): Promise<void> {
     () => undefined,
   );
   await expect(staging).toHaveCount(0);
-  // The install banner on a wide screen has its own Close in the page banner: the walkthrough one is the last.
-  const walk = page.getByRole("button", { name: "Close", exact: true }).last();
+  const walk = walkthroughClose(page);
   const opened = await page.getByRole("heading", { name: "How TaskDrop works", exact: true }).waitFor({ timeout: 5_000 }).then(() => true, () => false);
   if (opened) await walk.click();
 }
 
 /**
- * A guest's way in since the sign-in-first front door (AccessScreen): the consent bar, then "Continue as guest".
+ * A guest's way in since the sign-in-first front door (AccessScreen): the consent bar, then "Look around first" on the
+ * picture (phone, review A5) or "Continue as guest" (desktop).
  * Leaves the page on the guest's Home.
  */
 export async function continueAsGuest(page: Page): Promise<void> {
   await answerConsent(page);
-  await page.getByRole("button", { name: "Continue as guest" }).click();
+  await page.getByRole("button", { name: /^(Look around first|Continue as guest)$/ }).first().click();
   // Owner, 27 Nov: "How TaskDrop works" opens by itself once on Home right after "Continue as guest" (walkthrough.spec.ts
   // protects that). Tests that only want the app behind it close it, like a person would.
   const walk = page.getByRole("heading", { name: "How TaskDrop works", exact: true }).first();
   if (await walk.waitFor({ state: "visible", timeout: 8000 }).then(() => true, () => false)) {
-    await page.getByRole("button", { name: "Close", exact: true }).last().click();
+    await walkthroughClose(page).click();
     await walk.waitFor({ state: "hidden", timeout: 5000 }).catch(() => undefined);
   }
 }

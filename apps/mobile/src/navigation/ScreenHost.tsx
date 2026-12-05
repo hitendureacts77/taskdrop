@@ -6,7 +6,7 @@ import { useAuth } from '../providers/AuthProvider';
 import { usesAuthFrame, usesFullPage } from './frame';
 import { titleForScreen } from './webAddress';
 import { useMode } from '../providers/ModeProvider';
-import { BottomTabBar } from '../components/BottomTabBar';
+import { BottomTabBar, TAB_BAR_HEIGHT } from '../components/BottomTabBar';
 import { SideNav } from '../components/SideNav';
 import { MAIN_ID, SkipToContent, useFocusMainOnChange } from '../components/SkipToContent';
 import { useReducedMotion } from '../lib/motion';
@@ -16,6 +16,7 @@ import { DesktopPageFrame, DesktopPageScope } from './DesktopPage';
 import { FadeIn, tx } from '../components/primitives';
 import { useKeyboardOpen } from '../lib/useKeyboardOpen';
 import { CreateFab } from '../components/CreateFab';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Placeholder } from '../screens/Placeholder';
 import { REGISTRY } from './registry';
 import { isFresh, screenMayReuse, stamp, type Stamp } from '../lib/freshness';
@@ -32,10 +33,11 @@ export const KEEP_ALIVE: ScreenName[] = ['home', 'explore', 'myTasks', 'wallet',
 
 // Desktop web: which screens get the signed-out frame is in ./frame.ts (PRE_AUTH, PUBLIC).
 // Desktop column classes (lib/layout.ts, docs/design/desktop-fit/PLAN.md Q1).
-// Feeds and lists: as wide as the window allows, up to FEED_MAX. workerSetup is here for its FormPage card (720) + aside (320).
+// Feeds and lists: up to FEED_MAX. workerSetup is here for its FormPage panel + aside (320).
 const WIDE: ScreenName[] = ['home', 'explore', 'myTasks', 'orders', 'saved', 'wallet', 'spending', 'inbox', 'taskManage', 'help', 'notifications', 'workerSetup'];
-// Forms on FormPage (card 720 + aside 320): the same wide column. Kept apart from WIDE so each form package lists its own.
-const WIDE_FORMS: ScreenName[] = ['listing', 'confirm', 'escrow', 'invites', 'aiPost', 'postDetails', 'create'];
+// Forms on FormPage (a panel + aside 320, the form centred inside): the same column, so the page title lines up
+// with the panel. Every FormPage screen is listed.
+const WIDE_FORMS: ScreenName[] = ['listing', 'confirm', 'escrow', 'invites', 'aiPost', 'postDetails', 'create', 'profileEdit', 'review', 'withdraw', 'contact'];
 // One list or one page of text: up to READ_MAX.
 const READ: ScreenName[] = ['search', 'chat', 'copyright', 'terms', 'privacy', 'support', 'ideas', 'ideaDetail', 'helpArticle'];
 // Screens that fill everything beside the menu: a full map has no reading column.
@@ -59,6 +61,7 @@ export function ScreenHost() {
   const { userId, guest } = useAuth();
   const { desktop, tablet, gutter, contentWidth, twoPane } = useLayout();
   const keyboardOpen = useKeyboardOpen();
+  const insets = useSafeAreaInsets();
   const Comp = REGISTRY[screen];
 
   // Which tabs are alive, with the params each last had and how many times it
@@ -185,7 +188,8 @@ export function ScreenHost() {
       <View nativeID={MAIN_ID} role="main" tabIndex={-1} style={{ flex: 1, alignItems: 'center' }}>
         <View style={{ flex: 1, width: '100%', maxWidth: rail && !FULL.includes(screen) ? TABLET_CONTENT : undefined }}>
           {content}
-          {phoneBars && screen === 'home' && !keyboardOpen && <CreateFab />}
+          {/* 16 above the tab bar, as in the Android app. */}
+          {phoneBars && screen === 'home' && !keyboardOpen && <CreateFab bottom={TAB_BAR_HEIGHT + insets.bottom + 16} />}
           {phoneBars && TABBED.includes(screen) && !keyboardOpen && <BottomTabBar />}
         </View>
       </View>

@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text as RNText, Pressable, ActivityIndicator, Animated } from 'react-native';
-import { Image } from 'expo-image';
+import { View, Text as RNText, Pressable, ActivityIndicator } from 'react-native';
+import { parseBirthDate } from '@taskdrop/rules';
 import { Screen } from '../components/ui';
 import { Icon, type IconName } from '../components/Icon';
-import { Field, IconButton, Pill, PrimaryButton } from '../components/kit';
-import { Ripples } from '../components/Ripples';
-import { LocationSheet } from '../components/LocationSheet';
+import { Field, IconButton, PrimaryButton } from '../components/kit';
+import { BirthDateField, EMPTY_BIRTH_DATE, type BirthDateParts } from '../components/BirthDateField';
 import { tx } from '../components/primitives';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
@@ -13,79 +12,68 @@ import { useMode } from '../providers/ModeProvider';
 import { useActions } from '../providers/AppStateProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { releaseAccountHold, runPendingAfterSignIn } from '../lib/guest';
+import { ageStatus, recordBirthDate } from '../data/age';
+import { saveIntroSeen } from '../lib/intro';
+import { walkSeenKey } from '../lib/walkthrough';
+import { setNewHereCard } from '../lib/newHereCard';
 import { ownerMatches, resumable } from '../lib/postWizard';
 import { loadWizard } from '../lib/postWizardStore';
 import { getProfile, updateProfile } from '../data/api';
-import { applyReferralCode, updateProfileExtras, type EarnGoal } from '../data/extras';
+import { applyReferralCode, updateProfileExtras } from '../data/extras';
 import { UsernameField, useUsernameCheck } from '../components/UsernameField';
-import { isEarnGoal } from '../components/EarnGoalPicker';
-import { imageSource, pickMedia, pickedFromFile, signedMediaUrl, uploadMedia, type PickedMedia } from '../lib/media';
-import { useFileDrop } from '../lib/useFileDrop';
-import { LANGUAGES } from './ProfileEditScreen';
-import { isPlaceholderName } from '../lib/placeholderName';
+import { cleanUsername } from '../lib/username';
+import { isPlaceholderName, neighbourName } from '../lib/placeholderName';
 import { SkillPicker } from '../components/SkillPicker';
-import { ActionBar, ActionBarContext, FormPage } from '../components/FormPage';
-import { StepList } from '../components/StepList';
+import { ActionBar, FormPage } from '../components/FormPage';
+import { DesktopSetupPanel, useDeskMainButton } from '../components/DesktopSetupPanel';
 import { useLayout } from '../lib/layout';
 
 // "Why you earn" is no longer asked here (owner, 28 Nov: nice, but not needed first): it is an optional question in
 // Start earning (WorkerSetupScreen).
-const STEPS = ['Welcome', 'Username', 'Your intent', 'Skills', 'About you', 'Done'] as const;
+const STEPS = ['About you', 'What brings you to TaskDrop?'] as const;
 type Intent = 'post' | 'earn' | 'both';
-// Step numbers used below. The skills step is skipped for someone who only posts.
-const USERNAME = 1;
-const SKILLS = 3;
-const ABOUT = 4;
-const DONE = 5;
+const ABOUT = 0;
+const INTENT = 1;
 
 /**
- * First run, one question at a time: a welcome (with an optional referral
- * code), a public @username, what the person came to do, their skills
- * if they will earn, and the basics people see on their profile.
- * Every answer is saved to the profile as it is given, so leaving halfway
- * loses nothing.
+ * First run, in two steps (review fix I15/A3). "About you": name, a public @username made from the
+ * name, birth date (only while the server does not have it yet) and an optional referral code behind a link.
+ * "What brings you to TaskDrop?": get things done, earn, or both, with optional skills for earning.
+ * Step 1 is saved when Continue is pressed, so leaving halfway loses nothing.
  */
 export function OnboardingScreen() {
   const t = useTheme();
   const { desktop } = useLayout();
+  // Desktop (task 1.27): one 48 px main button, full width at the foot of the 440 px panel.
+  const deskBtn = useDeskMainButton();
+  const mainStyle = desktop ? deskBtn : undefined;
   const { reset, back, go, params } = useNav();
   const { setMode } = useMode();
   const { flash, celebrate } = useActions();
-  const { userId } = useAuth();
-  // From guest mode only the username and "About you" are asked now; the rest is offered at a later sign-in
-  // (decision 21). The username is compulsory for every account (decision 51, plan 1.18).
+  const { userId, signOut } = useAuth();
+  // From guest mode only the username is asked now; the rest is offered at a later sign-in (decision 21). The
+  // username is compulsory for every account (decision 51, plan 1.18).
   const quick = Boolean(params.quick);
   // A guest who backs out of the quick finish gets their open sheet back.
   useEffect(() => (quick ? releaseAccountHold : undefined), [quick]);
-  const [step, setStep] = useState(quick ? USERNAME : 0);
+  const [step, setStep] = useState(ABOUT);
   const [busy, setBusy] = useState(false);
 
   const [code, setCode] = useState('');
+  const [showCode, setShowCode] = useState(false);
+  // Typing in the username box stops it following the name; a username already on the profile is kept too.
+  const [nameTouched, setNameTouched] = useState(false);
+  // The birth date is asked here only when the server does not have it yet (it is normally taken at sign-up).
+  const [dobNeeded, setDobNeeded] = useState(false);
+  const [dob, setDob] = useState<BirthDateParts>(EMPTY_BIRTH_DATE);
+  const birth = parseBirthDate(dob.day, dob.month, dob.year);
   const [username, setUsername] = useState('');
   const [intent, setIntent] = useState<Intent>('both');
-  // Answered later, if at all, in Start earning; read here only to word the last card.
-  const [earnGoal, setEarnGoal] = useState<EarnGoal | null>(null);
   const [skills, setSkills] = useState<string[]>([]);
   const [name, setName] = useState('');
-  const [bio, setBio] = useState('');
-  const [langs, setLangs] = useState<string[]>([]);
-  const [place, setPlace] = useState<{ label: string; lat: number | null; lng: number | null } | null>(null);
-  const [showLoc, setShowLoc] = useState(false);
-  // A new sign-up with no area is asked for one when they reach the step that holds it (About you), never
-  // over the Welcome step (W2-19: the map picker opened on top of Step 1 before Let’s go was tapped).
-  const [askArea, setAskArea] = useState(false);
   useEffect(() => {
-    if (askArea && step === ABOUT) {
-      setAskArea(false);
-      setShowLoc(true);
-    }
-  }, [askArea, step]);
-  const [avatar, setAvatar] = useState<string | null>(null);
-  const [avatarPath, setAvatarPath] = useState<string | null>(null);
-  const [photoBusy, setPhotoBusy] = useState(false);
-
-  useEffect(() => {
-    if (!userId) return;
+    // The quick finish fills no form: it has its own read below.
+    if (!userId || quick) return;
     void getProfile(userId).then(async (p) => {
       if (!p) return;
       // A phone account's placeholder name, or an email (an Apple "Hide my email" relay), is not a name to offer.
@@ -93,49 +81,27 @@ export function OnboardingScreen() {
         isPlaceholderName(p.display_name) ? '' : (p.display_name ?? ''),
       );
       setUsername(p.username ?? '');
-      // The quick finish skips the username step for an account that already has one.
-      if (quick && p.username) setStep((s) => (s === USERNAME ? ABOUT : s));
+      if (p.username) setNameTouched(true);
       setSkills(p.skills ?? []);
-      setBio(p.bio ?? '');
-      setLangs(p.languages ?? []);
       if (p.intent === 'post' || p.intent === 'earn' || p.intent === 'both') setIntent(p.intent);
-      if (isEarnGoal(p.earn_goal)) setEarnGoal(p.earn_goal);
-      if (p.loc_label) setPlace({ label: p.loc_label, lat: p.loc_lat, lng: p.loc_lng });
-      // New sign-ups are asked for their area on the About you step. Setup only opens
-      // for an account that has not finished it, so returning members never see this.
-      else setAskArea(true);
-      if (p.avatar_url) {
-        setAvatarPath(p.avatar_url);
-        setAvatar(await signedMediaUrl(p.avatar_url, 'thumb'));
-      }
     });
+    void ageStatus(userId).then((a) => setDobNeeded(a === 'needed')).catch(() => {});
   }, [userId, quick]);
 
   const check = useUsernameCheck(username);
 
-  const progress = useRef(new Animated.Value(0)).current;
+  // The username follows the name ("Lakshmi R" gives lakshmi_r) until the person types in the username box.
   useEffect(() => {
-    const anim = Animated.timing(progress, { toValue: (step + 1) / STEPS.length, duration: 280, useNativeDriver: false });
-    anim.start();
-    return () => anim.stop();
-  }, [step, progress]);
+    if (quick || nameTouched) return;
+    setUsername(cleanUsername(name.trim().replace(/\s+/g, '_')));
+  }, [name, nameTouched, quick]);
 
-  // Someone who only posts is never asked what they are good at.
-  const skipped = (s: number) => intent === 'post' && s === SKILLS;
-  const next = () =>
-    setStep((s) => {
-      // The quick finish asks only the username and About you.
-      if (quick && s === USERNAME) return ABOUT;
-      let n = s + 1;
-      while (skipped(n)) n += 1;
-      return Math.min(DONE, n);
-    });
-  const prev = () =>
-    setStep((s) => {
-      let n = s - 1;
-      while (n > 0 && skipped(n)) n -= 1;
-      return Math.max(0, n);
-    });
+  // Two steps, one bar of two segments.
+  const stepNo = step + 1;
+  const total = STEPS.length;
+
+  const next = () => setStep((s) => Math.min(INTENT, s + 1));
+  const prev = () => setStep((s) => Math.max(ABOUT, s - 1));
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -149,56 +115,68 @@ export function OnboardingScreen() {
     }
   };
 
-  // The picker, or (on web) a photo dropped onto the photo row.
-  const choosePhoto = async (pick: () => Promise<PickedMedia | null> = () => pickMedia('image')) => {
-    if (photoBusy) return;
-    try {
-      const picked = await pick();
-      if (!picked) return;
-      setAvatar(picked.uri);
-      setPhotoBusy(true);
-      const stored = await uploadMedia(picked, 'avatar');
-      setAvatarPath(stored.path);
-    } catch (e) {
-      setAvatar(null);
-      flash(e instanceof Error ? e.message : 'Could not add that photo');
-    } finally {
-      setPhotoBusy(false);
-    }
-  };
-
-  const { ref: dropRef, over: dropOver } = useFileDrop({
-    enabled: !photoBusy,
-    onFile: (file) => void choosePhoto(() => pickedFromFile(file, 'image')),
-  });
-
-  const toggle = (list: string[], set: (v: string[]) => void, v: string, max: number) =>
-    list.includes(v) ? set(list.filter((x) => x !== v)) : list.length < max ? set([...list, v]) : flash(`Pick up to ${max}`);
-
-  // Saves what "About you" saves. Shared by the normal Continue and the guest's quick finish.
+  // Step 1: the name, the username and (only if the server has none yet) the birth date. The 18+ check is the server's.
   const saveAbout = async () => {
     if (!userId) return;
-    await updateProfile(userId, {
-      displayName: name.trim(),
-      avatarUrl: avatarPath ?? undefined,
-      locLabel: place?.label ?? null,
-      locLat: place?.lat ?? null,
-      locLng: place?.lng ?? null,
-    });
-    // Earning-only sign-ups write their worker bio; everyone else starts
-    // with the poster one. Each side can be edited later.
-    await updateProfileExtras(userId, intent === 'earn' ? { workerBio: bio, languages: langs } : { bio, languages: langs });
+    if (dobNeeded) {
+      if (!birth) throw new Error('Enter a real date of birth');
+      if ((await recordBirthDate(birth)) !== 'ok') {
+        await signOut().catch(() => {});
+        throw new Error('TaskDrop is for people 18 and older');
+      }
+      setDobNeeded(false);
+    }
+    await updateProfileExtras(userId, { username });
+    await updateProfile(userId, { displayName: name.trim() });
   };
 
-  // Guest's quick finish: not marked onboarded, so the full setup is offered later. Pops setup and the sign-in
-  // page, back to the screen the guest was on, then finishes what they were doing.
-  const finishQuick = async () => {
+  // Guest's quick finish: a made-up display name (which can hold the phone's digits) becomes a neighbourly one.
+  // Not marked onboarded, so the full setup is offered later. Pops setup and the sign-in page, back to the screen
+  // the guest was on, then finishes what they were doing. Runs once; a failed save throws and may be tried again.
+  const quickDone = useRef(false);
+  const finishQuick = async (handle: string) => {
+    if (!userId || quickDone.current) return;
+    quickDone.current = true;
+    try {
+      const p = await getProfile(userId);
+      if (isPlaceholderName(p?.display_name)) await updateProfile(userId, { displayName: neighbourName(handle) });
+    } catch (e) {
+      quickDone.current = false;
+      throw e;
+    }
+    back();
+    back();
+    runPendingAfterSignIn();
+  };
+
+  // What the quick finish shows: a spinner while it reads and saves, the username box when the account has none,
+  // or "Try again".
+  const [quickView, setQuickView] = useState<'wait' | 'ask' | 'retry'>('wait');
+  // An account that already has a username has nothing to answer: it finishes straight away.
+  const openQuick = async () => {
+    if (!userId) return;
+    setQuickView('wait');
+    try {
+      const p = await getProfile(userId);
+      if (p?.username) await finishQuick(p.username);
+      else setQuickView('ask');
+    } catch (e) {
+      flash(e instanceof Error ? e.message : 'Something went wrong');
+      setQuickView('retry');
+    }
+  };
+  useEffect(() => {
+    if (quick) void openQuick();
+    // Once per account: openQuick is new on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, quick]);
+
+  const saveUsernameAndFinish = async () => {
+    if (!userId) return;
     setBusy(true);
     try {
-      await saveAbout();
-      back();
-      back();
-      runPendingAfterSignIn();
+      await updateProfileExtras(userId, { username });
+      await finishQuick(username);
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Something went wrong');
     } finally {
@@ -206,16 +184,24 @@ export function OnboardingScreen() {
     }
   };
 
+  // The last Continue: saves the intent and skills, applies a typed referral code, and marks setup done. Setup does
+  // not open the full-screen story any more (review fix A4): it is marked seen, and Hire Home shows a small card.
   const finish = async () => {
     if (!userId) return;
     setBusy(true);
     try {
-      await updateProfile(userId, { onboarded: true });
-      // Chose to earn and picked skills: the worker profile is done here, no
-      // second setup when they switch to Earn.
-      if (intent !== 'post' && skills.length > 0) {
-        await updateProfileExtras(userId, { workerOnboarded: true, ...(intent === 'both' && bio.trim() ? { workerBio: bio } : {}) });
+      await updateProfileExtras(userId, { intent });
+      if (code.trim()) {
+        await applyReferralCode(code.trim());
+        // Applied: a retry after a later failure must not send it again.
+        setCode('');
       }
+      if (intent !== 'post' && skills.length > 0) await updateProfile(userId, { skills });
+      await updateProfile(userId, { onboarded: true });
+      // Chose to earn and picked skills: the worker profile is done here, no second setup when they switch to Earn.
+      if (intent !== 'post' && skills.length > 0) await updateProfileExtras(userId, { workerOnboarded: true });
+      await saveIntroSeen(walkSeenKey({ userId, guest: false }));
+      await setNewHereCard(userId, 'show');
       setMode(intent === 'earn' ? 'worker' : 'poster');
       reset('home');
       celebrate('Welcome to TaskDrop');
@@ -230,13 +216,18 @@ export function OnboardingScreen() {
     }
   };
 
-  const bigCard = (icon: IconName, title: string, sub: string, key?: Intent) => {
-    const on = key ? intent === key : false;
-    const Wrapper = key ? Pressable : View;
+  const bigCard = (icon: IconName, title: string, sub: string, key: Intent) => {
+    const on = intent === key;
+    // Earn is always the royal blue, Hire (and Both) the jade (owner, 11 Nov).
+    const tone = key === 'earn'
+      ? { edge: t.colors.purple, soft: t.colors.purpleSoft, deep: t.colors.purpleDeep }
+      : { edge: t.colors.accent, soft: t.colors.accentSoft, deep: t.colors.accentDeep };
     return (
-      <Wrapper
+      <Pressable
         key={title}
-        {...(key ? { onPress: () => setIntent(key), accessibilityRole: 'button' as const, accessibilityState: { selected: on } } : {})}
+        onPress={() => setIntent(key)}
+        accessibilityRole="button"
+        accessibilityState={{ selected: on }}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
@@ -245,60 +236,115 @@ export function OnboardingScreen() {
           marginTop: 10,
           borderRadius: 18,
           borderWidth: 1.5,
-          borderColor: on ? t.colors.accent : t.colors.line,
-          backgroundColor: on ? t.colors.accentSoft : t.colors.surface,
+          borderColor: on ? tone.edge : t.colors.line,
+          backgroundColor: on ? tone.soft : t.colors.surface,
         }}
       >
-        <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: on ? t.colors.surface : t.colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={icon} size={20} color={t.colors.accentDeep} />
+        <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: on ? t.colors.surface : tone.soft, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={icon} size={20} color={tone.deep} />
         </View>
         <View style={{ flex: 1 }}>
           <RNText style={tx('800', 15, t.colors.ink)}>{title}</RNText>
           <RNText style={tx('400', 12.5, t.colors.muted, { marginTop: 3, lineHeight: 17 })}>{sub}</RNText>
         </View>
-        {on ? <Icon name="check" size={18} color={t.colors.accentDeep} strokeWidth={2.4} /> : null}
-      </Wrapper>
+        {on ? <Icon name="check" size={18} color={tone.deep} strokeWidth={2.4} /> : null}
+      </Pressable>
     );
   };
 
   let body: React.ReactNode = null;
   let footer: React.ReactNode = null;
 
-  if (step === 0) {
+  if (step === ABOUT) {
     body = (
       <>
-        <RNText style={tx('800', 26, t.colors.ink, { letterSpacing: -0.7 })}>Welcome to TaskDrop!</RNText>
-        <RNText style={tx('400', 14, t.colors.muted, { marginTop: 8, lineHeight: 21 })}>
-          Ask for anything. Someone gets it done for you.
-        </RNText>
-        <Field
-          label="Have a referral code? (optional)"
-          value={code}
-          onChangeText={(v) => setCode(v.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 12))}
-          autoCapitalize="characters"
-          placeholder="E.g. 7F3A9C21"
-          style={{ marginTop: 20 }}
-          left={<Icon name="gift" size={17} color={t.colors.muted} />}
+        <RNText style={tx('800', 26, t.colors.ink, { letterSpacing: -0.7 })}>About you</RNText>
+        <RNText style={tx('400', 14, t.colors.muted, { marginTop: 8, lineHeight: 21 })}>Shown on your offers and posts.</RNText>
+        <Field label="Your name" value={name} onChangeText={setName} maxLength={40} style={{ marginTop: 20 }} placeholder="Your name" autoFocus />
+        <UsernameField
+          value={username}
+          onChangeText={(v) => {
+            setNameTouched(true);
+            setUsername(v);
+          }}
+          check={check}
+          autoFocus={false}
+          freeLabel="Free"
+          style={{ marginTop: 16 }}
         />
+        <RNText style={tx('400', 12, t.colors.muted, { marginTop: 6 })}>Made from your name. Change it now or later.</RNText>
+        {dobNeeded ? (
+          <>
+            <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 1.2, marginTop: 18 })}>DATE OF BIRTH</RNText>
+            <View style={{ marginTop: 8 }}>
+              <BirthDateField value={dob} onChange={setDob} />
+            </View>
+          </>
+        ) : null}
+        <RNText style={tx('400', 12, t.colors.muted, { marginTop: dobNeeded ? 8 : 18 })}>
+          Date of birth{dobNeeded ? '' : ': saved'}. 18 or older only. We never show your birth date.
+        </RNText>
+        {showCode ? (
+          <Field
+            label="Referral code"
+            value={code}
+            onChangeText={(v) => setCode(v.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 12))}
+            autoCapitalize="characters"
+            placeholder="E.g. 7F3A9C21"
+            style={{ marginTop: 18 }}
+            left={<Icon name="gift" size={17} color={t.colors.muted} />}
+          />
+        ) : (
+          <View style={{ flexDirection: 'row', gap: 6, marginTop: 18, paddingVertical: 6 }}>
+            <RNText style={tx('400', 13, t.colors.muted)}>Have a referral code?</RNText>
+            <Pressable onPress={() => setShowCode(true)} accessibilityRole="button" accessibilityLabel="Add a referral code" hitSlop={8}>
+              <RNText style={tx('700', 13, t.colors.accentDeep)}>Add it</RNText>
+            </Pressable>
+          </View>
+        )}
       </>
     );
     footer = (
       <PrimaryButton
-        label="Let’s go →"
+        label="Continue"
         busy={busy}
-        onPress={() => void run(async () => {
-          if (code.trim()) await applyReferralCode(code.trim());
-        })}
+        disabled={!name.trim() || !check.ok || check.free === false || (dobNeeded && !birth)}
+        onPress={() => void run(saveAbout)}
+        style={mainStyle}
       />
     );
   }
 
-  if (step === USERNAME) {
+  if (step === INTENT) {
+    body = (
+      <>
+        <RNText style={tx('800', 26, t.colors.ink, { letterSpacing: -0.7 })}>What brings you to TaskDrop?</RNText>
+        <RNText style={tx('400', 14, t.colors.muted, { marginTop: 8 })}>You can switch between posting and earning any time.</RNText>
+        {bigCard('briefcase', 'Get things done', 'Post tasks and pick someone to do them', 'post')}
+        {bigCard('wallet', 'Earn money', 'Find tasks near you and send offers', 'earn')}
+        {bigCard('users', 'Both', 'Post when I need help, earn when I’m free', 'both')}
+        {intent !== 'post' ? (
+          <View style={{ marginTop: 18 }}>
+            <RNText style={tx('700', 13, t.colors.ink)}>
+              Your skills <RNText style={tx('500', 13, t.colors.muted)}>(optional, add more later)</RNText>
+            </RNText>
+            <View style={{ marginTop: 10 }}>
+              <SkillPicker kind="skill" value={skills} onChange={setSkills} max={8} />
+            </View>
+          </View>
+        ) : null}
+      </>
+    );
+    footer = <PrimaryButton label="Start using TaskDrop" busy={busy} onPress={() => void finish()} style={mainStyle} />;
+  }
+
+  // The quick finish: only the username, in its own plain view.
+  if (quick && quickView === 'ask') {
     body = (
       <>
         <RNText style={tx('800', 26, t.colors.ink, { letterSpacing: -0.7 })}>Pick a username</RNText>
         <RNText style={tx('400', 14, t.colors.muted, { marginTop: 8, lineHeight: 21 })}>
-          It’s how people find you, and you can sign in with it once you set a password.
+          This is how people find you on TaskDrop.
         </RNText>
         <UsernameField value={username} onChangeText={setUsername} check={check} style={{ marginTop: 20 }} />
       </>
@@ -308,192 +354,67 @@ export function OnboardingScreen() {
         label="Continue"
         busy={busy}
         disabled={!check.ok || check.free === false}
-        onPress={() => void run(async () => {
-          if (userId) await updateProfileExtras(userId, { username });
-        })}
+        onPress={() => void saveUsernameAndFinish()}
+        style={mainStyle}
       />
     );
   }
 
-  if (step === 2) {
-    body = (
-      <>
-        <RNText style={tx('800', 26, t.colors.ink, { letterSpacing: -0.7 })}>What brings you here?</RNText>
-        <RNText style={tx('400', 14, t.colors.muted, { marginTop: 8 })}>You can switch between posting and earning any time.</RNText>
-        {bigCard('briefcase', 'Get things done', 'Post tasks and pick someone to do them', 'post')}
-        {bigCard('wallet', 'Earn money', 'Find tasks near you and send offers', 'earn')}
-        {bigCard('users', 'Both', 'Post when I need help, earn when I’m free', 'both')}
-      </>
-    );
-    footer = (
-      <PrimaryButton
-        label="Continue"
-        busy={busy}
-        onPress={() => void run(async () => {
-          if (userId) await updateProfileExtras(userId, { intent });
-        })}
-      />
-    );
+  // The quick finish with nothing to ask: no form, only the wait or a way to try again.
+  if (quick && quickView !== 'ask') {
+    body =
+      quickView === 'wait' ? (
+        <ActivityIndicator color={t.colors.accent} style={{ marginTop: 40 }} accessibilityLabel="Finishing your account" />
+      ) : (
+        <>
+          <RNText style={tx('800', 26, t.colors.ink, { letterSpacing: -0.7 })}>Could not finish setup</RNText>
+          <RNText style={tx('400', 14, t.colors.muted, { marginTop: 8, lineHeight: 21 })}>Check your connection and try again.</RNText>
+        </>
+      );
+    footer = quickView === 'retry' ? <PrimaryButton label="Try again" onPress={() => void openQuick()} style={mainStyle} /> : null;
   }
 
-  if (step === SKILLS) {
-    body = (
-      <>
-        <RNText style={tx('800', 26, t.colors.ink, { letterSpacing: -0.7 })}>What are you good at?</RNText>
-        <RNText style={tx('400', 14, t.colors.muted, { marginTop: 8 })}>Pick up to 8 — we’ll recommend matching tasks.</RNText>
-        <View style={{ marginTop: 18 }}>
-          <SkillPicker kind="skill" value={skills} onChange={setSkills} max={8} />
-        </View>
-      </>
-    );
-    footer = (
-      <PrimaryButton
-        label="Continue"
-        busy={busy}
-        onPress={() => void run(async () => {
-          if (userId) await updateProfile(userId, { skills });
-        })}
-      />
+  const showBack = !quick && step > 0;
+
+  // Desktop (task 1.27): one 440 px column on a card, centred, with "Step 1 of 2", Back and the bar at its top.
+  if (desktop) {
+    return (
+      <Screen padded={false}>
+        <DesktopSetupPanel step={quick ? undefined : stepNo} total={quick ? undefined : total} onBack={showBack ? prev : undefined} actions={footer}>
+          {body}
+        </DesktopSetupPanel>
+      </Screen>
     );
   }
-
-  if (step === ABOUT) {
-    body = (
-      <>
-        <RNText style={tx('800', 26, t.colors.ink, { letterSpacing: -0.7 })}>About you</RNText>
-        <Pressable ref={dropRef} onPress={() => void choosePhoto()} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 18, padding: 6, marginHorizontal: -6, borderRadius: 14, borderWidth: 2, borderStyle: 'dashed', borderColor: dropOver ? t.colors.accent : 'transparent', backgroundColor: dropOver ? t.colors.accentSoft : 'transparent' }} accessibilityRole="button">
-          <View style={{ width: 64, height: 64, borderRadius: 999, overflow: 'hidden', backgroundColor: t.colors.surface2, borderWidth: 1, borderStyle: avatar ? 'solid' : 'dashed', borderColor: t.colors.accent, alignItems: 'center', justifyContent: 'center' }}>
-            {avatar ? <Image source={imageSource(avatar)} style={{ width: 64, height: 64 }} contentFit="cover" /> : <Icon name="plus" size={22} color={t.colors.accent} />}
-            {photoBusy ? (
-              <View style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' }}>
-                <ActivityIndicator color="#FFFFFF" />
-              </View>
-            ) : null}
-          </View>
-          <View style={{ flex: 1 }}>
-            <RNText style={tx('800', 15, t.colors.ink)}>{avatar ? 'Change photo' : 'Add a photo'}</RNText>
-            <RNText style={tx('500', 12, t.colors.accentDeep, { marginTop: 3 })}>Profiles with photos get more replies</RNText>
-          </View>
-        </Pressable>
-        <Field label="Display name" value={name} onChangeText={setName} maxLength={40} style={{ marginTop: 18 }} placeholder="Your name" />
-        <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 1.2, marginTop: 16 })}>LOCATION</RNText>
-        <Pressable
-          onPress={() => setShowLoc(true)}
-          accessibilityRole="button"
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8, padding: 14, borderRadius: 14, borderWidth: 1.5, borderColor: t.colors.line, backgroundColor: t.colors.surface }}
-        >
-          <Icon name="pin" size={17} color={t.colors.accentDeep} />
-          <RNText style={tx('400', 14, place ? t.colors.ink : t.colors.muted, { flex: 1 })} numberOfLines={2}>
-            {place?.label ?? 'Where are you based?'}
-          </RNText>
-          <RNText style={tx('700', 13, t.colors.accentDeep)}>{place ? 'Change' : 'Find me'}</RNText>
-        </Pressable>
-        <Field label="Short bio (optional)" value={bio} onChangeText={setBio} multiline maxLength={500} style={{ marginTop: 16 }} placeholder="A line or two about you" />
-        <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 1.2, marginTop: 16 })}>LANGUAGES</RNText>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 9 }}>
-          {LANGUAGES.map((l) => (
-            <Pill key={l} label={l} active={langs.includes(l)} onPress={() => toggle(langs, setLangs, l, 6)} />
-          ))}
-        </View>
-      </>
-    );
-    footer = (
-      <PrimaryButton
-        label="Continue"
-        busy={busy}
-        disabled={!name.trim()}
-        onPress={() => (quick ? void finishQuick() : void run(saveAbout))}
-      />
-    );
-  }
-
-  if (step === DONE) {
-    body = (
-      <View style={{ alignItems: 'center', paddingTop: 30 }}>
-        {/* The one celebration: a check with ripples going out from it. */}
-        <View style={{ width: 120, height: 120, alignItems: 'center', justifyContent: 'center' }}>
-          <Ripples color={t.colors.accent} size={160} count={3} duration={2600} />
-          <View style={{ width: 96, height: 96, borderRadius: 999, backgroundColor: t.colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="check" size={38} color={t.colors.accentDeep} strokeWidth={2.4} />
-          </View>
-        </View>
-        <RNText style={tx('800', 26, t.colors.ink, { marginTop: 18, textAlign: 'center', letterSpacing: -0.7 })}>You’re all set{name ? `, ${name.split(' ')[0]}` : ''}!</RNText>
-        <RNText style={tx('400', 14, t.colors.muted, { marginTop: 8, lineHeight: 21, textAlign: 'center' })}>
-          {intent === 'earn'
-            ? earnGoal === 'business'
-              ? 'Find people who need what your business does and send your first offer.'
-              : 'Find a task near you and send your first offer.'
-            : 'Tell us what you need done and we’ll write the post for you.'}
-        </RNText>
-      </View>
-    );
-    footer = <PrimaryButton label="Go to TaskDrop" busy={busy} onPress={() => void finish()} />;
-  }
-
-  // Desktop: Back sits at the left of the action bar and the aside lists every step, so the phone's
-  // "Step n of N" row and bar are not drawn. The skills step is left out for someone who only posts.
-  const showBack = !quick && step > 0 && step < STEPS.length - 1;
-  const aside = quick ? undefined : (
-    <StepList
-      steps={STEPS.map((label, i) => ({ label, i }))
-        .filter(({ i }) => !skipped(i))
-        .map(({ label, i }) => ({ label, state: i < step ? 'done' : i === step ? 'current' : 'next' }))}
-    />
-  );
 
   return (
     <Screen padded={false}>
-      {desktop ? null : (
-        <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            {showBack ? <IconButton icon="back" label="Back" onPress={prev} /> : null}
-            <RNText style={tx('600', 13, t.colors.muted, { flex: 1 })}>
-              {quick ? STEPS[step] : `Step ${step + 1} of ${STEPS.length} · ${STEPS[step]}`}
-            </RNText>
-          </View>
-          {quick ? null : (
-            <View style={{ height: 4, borderRadius: 999, backgroundColor: t.colors.surface2, marginTop: 12, overflow: 'hidden' }}>
-              <Animated.View
-                style={{
-                  height: 4,
-                  backgroundColor: t.colors.accent,
-                  width: progress.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
-                }}
-              />
-            </View>
-          )}
+      <View style={{ paddingHorizontal: 20, paddingTop: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          {showBack ? <IconButton icon="back" label="Back" onPress={prev} /> : null}
+          <RNText style={tx('600', 13, t.colors.muted, { flex: 1 })}>
+            {quick ? (quickView === 'ask' ? 'Username' : '') : `${stepNo} of ${total}`}
+          </RNText>
         </View>
-      )}
+        {quick ? null : (
+          <View style={{ flexDirection: 'row', gap: 6, marginTop: 12 }} accessibilityRole="progressbar" accessibilityLabel={`Step ${stepNo} of ${total}`}>
+            {STEPS.map((label, i) => (
+              <View key={label} style={{ flex: 1, height: 5, borderRadius: 5, backgroundColor: i <= step ? t.colors.accentDeep : t.colors.surface2 }} />
+            ))}
+          </View>
+        )}
+      </View>
       <FormPage
         phoneActions="pinned"
         scrollProps={{ style: { flex: 1 }, contentContainerStyle: { paddingHorizontal: 20, paddingTop: 22, paddingBottom: 20 }, keyboardShouldPersistTaps: 'handled' }}
-        aside={aside}
         actions={
-          <ActionBar
-            hint={
-              desktop && showBack ? (
-                <ActionBarContext.Provider value={true}>
-                  <PrimaryButton label="Back" tone="quiet" onPress={prev} style={{ alignSelf: 'flex-start' }} />
-                </ActionBarContext.Provider>
-              ) : undefined
-            }
-          >
-            <View style={desktop ? undefined : { paddingHorizontal: 20, paddingBottom: 16 }}>{footer}</View>
+          <ActionBar>
+            <View style={{ paddingHorizontal: 20, paddingBottom: 16 }}>{footer}</View>
           </ActionBar>
         }
       >
         {body}
       </FormPage>
-      <LocationSheet
-        visible={showLoc}
-        // A profile shows an area, never a door: it is public.
-        askForDetails={false}
-        onCancel={() => setShowLoc(false)}
-        onPick={(p) => {
-          setPlace({ label: p.label, lat: p.lat, lng: p.lng });
-          setShowLoc(false);
-        }}
-      />
     </Screen>
   );
 }

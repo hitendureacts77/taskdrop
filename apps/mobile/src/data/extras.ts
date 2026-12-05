@@ -57,6 +57,40 @@ export type Notification = Tables<'notifications'>;
 
 export const listNotifications = (limit = 50) => ask<Notification[]>('listNotifications', { limit }, []);
 
+/** What reaches my phone (migration 322). Money and safety are always on and are not in here. */
+export type NotificationSettings = {
+  offers: boolean;
+  messages: boolean;
+  updates: boolean;
+  tips: boolean;
+  alerts: {
+    /** Task alerts (Earn): on or off, after the default (on once you have finished a task). */
+    on: boolean;
+    per_day: 1 | 3 | 5;
+    /** While paused, when the pause ends. */
+    paused_until: string | null;
+    finished_task: boolean;
+    /** False while the team has task alerts switched off for everyone. */
+    available: boolean;
+  };
+};
+
+export type NotificationSettingsChange = Partial<{
+  offers: boolean;
+  messages: boolean;
+  updates: boolean;
+  tips: boolean;
+  alertsOn: boolean;
+  alertsPerDay: 1 | 3 | 5;
+  /** 0 ends a pause. */
+  pauseDays: 0 | 1 | 7;
+}>;
+
+export const getNotificationSettings = () => act<NotificationSettings>('getNotificationSettings');
+
+export const setNotificationSettings = (change: NotificationSettingsChange) =>
+  act<NotificationSettings>('setNotificationSettings', change);
+
 export const countUnreadNotifications = () => quietly<number>('countUnreadNotifications', {}, 0);
 
 /** Which side a notification belongs to: 'both' when it has no task. */
@@ -120,7 +154,15 @@ export async function markChatRead(taskId: string): Promise<void> {
  */
 export function subscribeToPings(_userId: string, onPing: () => void): () => void {
   return subscribeLive((ping) => {
-    if (ping.kind === 'notification' && ping.id) onPing();
+    // Also after the channel came back from a drop: a ping may have been missed (review C18).
+    if ((ping.kind === 'notification' && ping.id) || (ping.kind === 'resync' && ping.again)) onPing();
+  });
+}
+
+/** A new chat message in any of this person's tasks (the Inbox re-reads its list, review B13). */
+export function subscribeToChatPings(onPing: () => void): () => void {
+  return subscribeLive((ping) => {
+    if (ping.kind === 'message') onPing();
   });
 }
 
@@ -128,8 +170,9 @@ export function subscribeToPings(_userId: string, onPing: () => void): () => voi
  * New notifications for this user, live. Returns an unsubscribe function. On
  * each ping the row is fetched from the server.
  */
-export function subscribeToNotifications(_userId: string, onInsert: (n: Notification) => void): () => void {
+export function subscribeToNotifications(_userId: string, onInsert: (n: Notification) => void, onMissed?: () => void): () => void {
   return subscribeLive((ping) => {
+    if (ping.kind === 'resync' && ping.again) return onMissed?.();
     if (ping.kind !== 'notification' || !ping.id) return;
     void ask<Notification | null>('getNotification', { id: ping.id }, null)
       .then((n) => {
@@ -145,7 +188,7 @@ export async function listSavedTaskIds(): Promise<Set<string>> {
   return new Set(await ask<string[]>('listSavedTaskIds', {}, []));
 }
 
-export const listSavedTasks = () => ask<Task[]>('listSavedTasks', {}, []);
+export const listSavedTasks = (page?: { limit?: number; offset?: number }) => ask<Task[]>('listSavedTasks', { ...page }, []);
 
 export async function setSaved(taskId: string, saved: boolean): Promise<void> {
   await act('setSaved', { taskId, saved }, 'Sign in to save tasks');
@@ -309,6 +352,14 @@ export type Highlights = {
 
 export const platformHighlights = () => actPublic<Highlights>('platformHighlights');
 
+/**
+ * The sign-in page's real numbers (review I2): for a launch area (named), 25 km around a rough point, or all of India
+ * (no point). Each number is null below 3; `at` is when the server counted. Null when they could not be read.
+ */
+export type LiveCounts = { area: string | null; openTasks: number | null; activeNow: number | null; topPayTodayMinor: number | null; at: string };
+export const liveCounts = (near: { lat: number; lng: number } | null) =>
+  quietly<LiveCounts | null>('liveCounts', near ? { lat: Math.round(near.lat * 10) / 10, lng: Math.round(near.lng * 10) / 10 } : {}, null);
+
 export type TrendingCategory = {
   category: string;
   open_count: number;
@@ -392,9 +443,12 @@ export const listThreads = () => ask<Thread[]>('listThreads', {}, []);
 
 export const listMyDisputes = () => ask<Task[]>('listMyDisputes', {}, []);
 
-export async function listDisputeReasons(taskIds: string[]): Promise<Map<string, { reason: string; mine: boolean }>> {
+/** `at`: when it was reported (servers from 4 Dec 2026 on; older ones leave it out). */
+export type DisputeReason = { reason: string; mine: boolean; at?: string | null };
+
+export async function listDisputeReasons(taskIds: string[]): Promise<Map<string, DisputeReason>> {
   if (taskIds.length === 0) return new Map();
-  return new Map(Object.entries(await quietly<Record<string, { reason: string; mine: boolean }>>('listDisputeReasons', { taskIds }, {})));
+  return new Map(Object.entries(await quietly<Record<string, DisputeReason>>('listDisputeReasons', { taskIds }, {})));
 }
 
 // ------------------------------------------------------ profile & presence --
