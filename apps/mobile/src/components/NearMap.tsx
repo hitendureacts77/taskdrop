@@ -31,6 +31,7 @@ import {
 } from './NearMapParts';
 import { DropFilters, FiltersButton, FiltersPanel, JobChips, PlaceRow, QuickChip, WorkSwitch } from './MapFilterParts';
 import { distanceKm, postedToday, withinReach } from '../lib/mapReach';
+import { pickSide, sideOptions } from '../lib/mapSides';
 import { FAIR_RULES_HELPERS, auctionIds, liftPromoted, pickPromotedItems } from '../lib/promoted';
 import { usePromotedLive } from '../lib/usePromotedLive';
 import { FairRulesNote } from './PromotedPill';
@@ -193,7 +194,7 @@ export function NearMap({
   tabHeader,
 }: {
   layer: NearMapLayer;
-  /** Given: show the layer switch (Jobs, Helpers). Undefined: no switch (route use). */
+  /** Told when the person picks their own side in the Show switch (the tab keeps it). The switch shows either way (task 1.29). */
   onLayer?: (l: NearMapLayer) => void;
   /** Where the person is. Null shows "Choose your area" instead of a map. */
   centre: Point | null;
@@ -721,22 +722,16 @@ export function NearMap({
   const pillText = busy ? 'Looking around…' : fromHome ? 'Remote tasks are in the list, not on the map' : mapPillText(total, mode === 'jobs' ? nearJobs.length : count, radius, words);
   const nextReach = KM_STEPS.find((k) => k > radius) ?? null;
 
-  // What the map shows: Jobs or Helpers. Only drawn when the parent handles the change (the tab), not on the route.
-  const layerOptions: { value: NearMapLayer; label: string; locked?: boolean; lockedHint?: string }[] = [
-    poster
-      ? { value: 'jobs', label: 'Tasks', locked: true, lockedHint: 'Locked. Opens a switch to Earn mode' }
-      : { value: 'jobs', label: 'Tasks' },
-    poster
-      ? { value: 'people', label: 'Workers' }
-      : { value: 'people', label: 'Workers', locked: true, lockedHint: 'Locked. Opens a switch to Hire mode' },
-  ];
-  // A locked option opens the switch sheet instead of changing the layer.
+  // What the map shows: Workers or Tasks (task 1.29). Drawn on every full map in both modes (the tab, the route
+  // opened from Home, the desktop panel): your own side first, the other one locked behind the switch sheet.
+  const layerOptions = sideOptions(poster);
+  // A locked option opens the switch sheet instead of changing the layer; your own side is already showing.
   const pickLayer = (l: NearMapLayer) => {
-    const o = layerOptions.find((x) => x.value === l);
-    if (o?.locked) setLockWant(l === 'jobs' ? 'jobs' : 'helpers');
-    else onLayer?.(l);
+    const r = pickSide(poster, l);
+    if ('lock' in r) setLockWant(r.lock);
+    else if (r.show !== layer) onLayer?.(r.show);
   };
-  const layerSwitch = onLayer ? <Segmented label="Show" value={kind} onChange={pickLayer} options={layerOptions} /> : null;
+  const layerSwitch = <Segmented label="Show" value={kind} onChange={pickLayer} options={layerOptions} />;
 
   // The small chips that say what is set and open the Filters sheet; helpers keep their two on/off chips.
   const openFilters = () => setFiltersOpen(true);
@@ -946,19 +941,17 @@ export function NearMap({
           {...(hero.openLabel ? { openLabel: hero.openLabel } : {})}
         />
       ) : null}
-      {layerSwitch || mode === 'jobs' ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
-          {layerSwitch}
-          {mode === 'jobs' ? (
-            <Segmented
-              label="Nearby or remote"
-              value={filters.work}
-              onChange={setWork}
-              options={(['all', 'local', 'remote'] as MapFilters['work'][]).map((w) => ({ value: w, label: WORK_LABELS[w] }))}
-            />
-          ) : null}
-        </View>
-      ) : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+        {layerSwitch}
+        {mode === 'jobs' ? (
+          <Segmented
+            label="Nearby or remote"
+            value={filters.work}
+            onChange={setWork}
+            options={(['all', 'local', 'remote'] as MapFilters['work'][]).map((w) => ({ value: w, label: WORK_LABELS[w] }))}
+          />
+        ) : null}
+      </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
         <PlaceRow compact label={placeName} mine={placeIsMine} {...(onChangePlace ? { onChange: onChangePlace } : {})} {...(onUseMyPlace ? { onUseMine: onUseMyPlace } : {})} />
         {quickChips}
@@ -1313,9 +1306,9 @@ export function NearMap({
                   </View>
                 </Pressy>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  {onLayer ? layerOptions.map((o) => (
+                  {layerOptions.map((o) => (
                     <QuickChip key={o.value} label={o.label} on={kind === o.value} onPress={() => pickLayer(o.value)} {...(o.locked ? { locked: true, ...(o.lockedHint ? { lockedHint: o.lockedHint } : {}) } : {})} />
-                  )) : null}
+                  ))}
                   <View style={{ flex: 1 }} />
                   <FiltersButton count={mode === 'jobs' ? changedFilters(filters) : 0} onPress={openFilters} />
                 </View>
