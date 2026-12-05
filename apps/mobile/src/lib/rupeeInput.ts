@@ -40,3 +40,13 @@ export function typeInto(typed: string, keep: (text: string) => string): string 
   for (const key of typed) shown = keep(shown + key);
   return shown;
 }
+
+/**
+ * Font size for a big amount that must fit one line `room` px wide (the sign counts as one more character).
+ * Digits are about 0.66 em wide; short amounts keep `base`, long ones shrink (never below `floor`), so an 8-digit
+ * price is not cut at the left edge.
+ */
+export function fitAmountSize(base: number, chars: number, room: number, floor = 16): number {
+  const need = 0.68 * (Math.max(1, chars) + 1) + 0.2;
+  return Math.max(floor, Math.min(base, Math.floor(room / need)));
+}

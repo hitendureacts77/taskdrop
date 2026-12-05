@@ -1,7 +1,10 @@
 import { useState, type RefObject } from 'react';
 import { StyleSheet, Text, TextInput, View, type TextInputInstance, type TextStyle, type StyleProp } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
-import { typingDisplay, wholeDigits, wholeText } from '../lib/rupeeInput';
+import { fitAmountSize, typingDisplay, wholeDigits, wholeText } from '../lib/rupeeInput';
+
+/** Width the big prefixed amount may use: the post flow's price box is 230 px. */
+const PREFIX_ROOM = 226;
 
 /**
  * A rupee amount the user can either step with +/− or type directly.
@@ -95,8 +98,10 @@ export function AmountField({
 
   // Sized to what it holds, so "₹" and the digits sit together in the middle of the line.
   const look = StyleSheet.flatten(style) ?? {};
-  const size = typeof look.fontSize === 'number' ? look.fontSize : 16;
+  const baseSize = typeof look.fontSize === 'number' ? look.fontSize : 16;
   const chars = Math.max(1, (display || placeholder).length);
+  // Shrinks with the character count so 8 and 9 digit amounts stay whole inside the 230 px field (390 and 320 px phones).
+  const size = fitAmountSize(baseSize, chars, PREFIX_ROOM);
   const { width: _w, ...textLook } = look;
   return (
     <View
@@ -107,10 +112,10 @@ export function AmountField({
         width: '100%',
       }}
     >
-      <Text style={[textLook, { color: display ? t.colors.ink : t.colors.muted }]} accessible={false}>
+      <Text style={[textLook, { fontSize: size, color: display ? t.colors.ink : t.colors.muted }]} accessible={false}>
         ₹
       </Text>
-      {input({ width: Math.ceil(chars * size * 0.66) + 8, maxWidth: '85%', textAlign: 'left' })}
+      {input({ fontSize: size, width: Math.ceil(chars * size * 0.66) + 8, textAlign: 'left' })}
     </View>
   );
 }

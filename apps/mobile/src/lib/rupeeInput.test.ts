@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { typeInto, typingDisplay, wholeDigits, wholeText } from './rupeeInput.ts';
+import { fitAmountSize, typeInto, typingDisplay, wholeDigits, wholeText } from './rupeeInput.ts';
 
 test('P1-6: a typed price keeps its rupee sign, and typing it back through the box gives the same amount', () => {
   assert.equal(typingDisplay(''), '');
@@ -41,4 +41,14 @@ test('B167 recheck: typing key by key into a controlled box keeps the point, so 
 test('a point with no rupees before it is not kept', () => {
   assert.equal(wholeText('.5'), '');
   assert.equal(wholeText('₹1,500.'), '1500.');
+});
+
+test('fitAmountSize: short prices keep the big size, 8 and 9 digit prices shrink to fit 226 px', () => {
+  assert.equal(fitAmountSize(44, 4, 226), 44);
+  for (const chars of [8, 9, 11, 12]) {
+    const size = fitAmountSize(44, chars, 226);
+    assert.ok(size < 44);
+    assert.ok((chars + 1) * size * 0.66 + 8 <= 226, `${chars} chars at ${size}px must fit`);
+  }
+  assert.equal(fitAmountSize(44, 40, 226), 16);
 });
