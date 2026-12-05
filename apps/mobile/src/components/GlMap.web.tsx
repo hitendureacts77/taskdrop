@@ -178,7 +178,7 @@ export const MAX_PITCH = 60;
 export function installLayers(map: Gl.Map, colours: LayerColours): void {
   const style = map.getStyle();
   if (!style) return;
-  const before = style.layers.find((l) => l.type === 'symbol')?.id;
+  const before = style.layers.find((l) => l.type === 'symbol' && !l.id.startsWith('td-'))?.id; // skip our own td- layers: a re-install would otherwise add a layer before itself
   const add = (spec: LayerSpec) => {
     if (map.getLayer(spec.id)) map.removeLayer(spec.id);
     map.addLayer(spec as unknown as Gl.LayerSpecification, before);

@@ -309,7 +309,7 @@ export const WorkCard = memo(function WorkCard({
         </RNText>
         <WhyLine role="earn" why={task.match_why} match={forYou} />
         {unit ? <RNText style={tx('600', 11.5, cSub, { fontVariant: ['tabular-nums'] })} numberOfLines={1}>{unit}</RNText> : null}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: onAccept ? 8 : 10 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: onAccept ? 8 : 10, rowGap: 6 }}>
           <RNText style={tx('800', 20, cPrice, { fontVariant: ['tabular-nums'], letterSpacing: -0.3, flexShrink: 0 })}>{rupees(task.benchmark_minor / 100)}</RNText>
           {clock}
           <View style={{ flex: 1, minWidth: 0 }} />

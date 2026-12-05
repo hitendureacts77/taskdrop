@@ -176,6 +176,7 @@ export function ListingEditScreen() {
     <ListingCard
       task={preview ?? ({ id: 'preview', title, description: details, benchmark_minor: Math.round((priceNum || 0) * 100), time_limit_minutes: days * 1440, category, status: 'OPEN' } as Task)}
       onPress={() => {}}
+      inert
     />
   );
   const linkStyle = desktop
