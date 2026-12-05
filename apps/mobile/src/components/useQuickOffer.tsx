@@ -6,11 +6,9 @@ import { isNeedsAccount, needAccount } from '../lib/guest';
 import { noteFirstAction } from '../lib/appPrompt';
 import { isDuplicateOfferError } from '../lib/offerState';
 import { noteMyOffer } from '../lib/useMyOffers';
-import { takeHomeLine } from '../lib/heldWords';
 import { offerSentWords } from '../lib/offerWords';
 import { markSafetyCardSeen, needsSafetyCard } from '../lib/safetyCard';
 import { reportError } from '../lib/errors';
-import { useFees } from '../lib/useFees';
 import { ConfirmDialog } from './kit';
 import { SafetyCardSheet } from './SafetyCardSheet';
 import { formatINR } from './ui';
@@ -33,7 +31,6 @@ export type QuickJob = {
 export function useQuickOffer({ onSent, onDuplicate }: { onSent?: () => void; onDuplicate: (taskId: string) => void }) {
   const { userId, guest } = useAuth();
   const { celebrate, flash } = useActions();
-  const { commission } = useFees();
   const [confirm, setConfirm] = useState<QuickJob | null>(null);
   const [safety, setSafety] = useState<QuickJob | null>(null);
   const sending = useRef(false);
@@ -83,7 +80,6 @@ export function useQuickOffer({ onSent, onDuplicate }: { onSent?: () => void; on
           confirm
             ? [
                 `${formatINR(confirm.priceMinor)} for “${confirm.title}”.`,
-                takeHomeLine(confirm.priceMinor, commission, formatINR),
                 confirm.auto ? 'This task is auto-hire: you may be hired straight away.' : 'You can edit your offer until the customer picks someone.',
               ]
                 .filter(Boolean)
