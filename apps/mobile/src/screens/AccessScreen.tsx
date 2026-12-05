@@ -19,7 +19,7 @@ import { Icon } from '../components/Icon';
 import { BottomSheet, Field, PrimaryButton } from '../components/kit';
 import { HitArea, tx } from '../components/primitives';
 import { useTheme } from '../providers/ThemeProvider';
-import { onHero } from '../theme';
+import { desktopUi, onHero } from '../theme';
 import { useAppConfig } from '../components/AppGate';
 import { useNav } from '../providers/NavProvider';
 import { useActions } from '../providers/AppStateProvider';
@@ -304,9 +304,9 @@ export function AccessScreen() {
 
   // Desktop buttons (task 1.27, canvas artboard "Sign-in"): rectangles with radius 12, no glow. The main ones (WhatsApp,
   // the code button) are 48 tall like the number box; the secondary ones (Google, Username, Cancel) 44.
-  const mainBtn = { borderRadius: u(12), minHeight: u(48), paddingVertical: 0, paddingHorizontal: 20, shadowOpacity: 0 };
-  const outlined = desktop ? { height: u(44), borderRadius: u(12) } : { paddingVertical: 13, borderRadius: 16 };
-  const waBtn = desktop ? { height: u(48), borderRadius: u(12) } : { paddingVertical: 15, borderRadius: 999 };
+  const mainBtn = { borderRadius: u(desktopUi.button.lg.radius), minHeight: u(desktopUi.button.lg.height), paddingVertical: 0, paddingHorizontal: 20, shadowOpacity: 0 };
+  const outlined = desktop ? { height: u(44), borderRadius: u(desktopUi.radius.button) } : { paddingVertical: 13, borderRadius: 16 };
+  const waBtn = desktop ? { height: u(desktopUi.button.lg.height), borderRadius: u(desktopUi.button.lg.radius) } : { paddingVertical: 15, borderRadius: 999 };
 
   return (
     <Screen padded={false} style={desktop ? { backgroundColor: t.colors.surface } : undefined}>
@@ -470,7 +470,7 @@ export function AccessScreen() {
                   (under the tall picture), so it scrolls itself above the keyboard when it gets focus. */}
               {desktop ? (
                 <>
-                  <RNText style={tx('600', u(13), t.colors.ink, { marginTop: u(20) })}>Mobile number</RNText>
+                  <RNText style={tx('600', u(desktopUi.type.label.fontSize), t.colors.ink, { marginTop: u(20) })}>Mobile number</RNText>
                   <Pressable
                     accessible={false}
                     tabIndex={-1}
@@ -478,11 +478,11 @@ export function AccessScreen() {
                     style={{
                       flexDirection: 'row',
                       alignItems: 'center',
-                      height: u(48),
+                      height: u(desktopUi.field.height),
                       marginTop: u(8),
                       paddingLeft: u(6),
                       paddingRight: u(14),
-                      borderRadius: u(12),
+                      borderRadius: u(desktopUi.field.radius),
                       borderWidth: 1,
                       borderColor: phoneFocused || numberReady ? t.colors.accent : t.colors.line,
                       backgroundColor: t.colors.surface,

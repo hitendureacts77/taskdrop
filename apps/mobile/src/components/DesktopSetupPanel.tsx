@@ -3,6 +3,7 @@ import { useTheme } from '../providers/ThemeProvider';
 import { useLayout } from '../lib/layout';
 import { KeyboardScrollView } from './KeyboardScrollView';
 import { tx } from './primitives';
+import { desktopUi } from '../theme';
 
 /**
  * The first-run forms on a desktop (task 1.27, professional UI pass): setting up the account, picking a username.
@@ -20,7 +21,8 @@ export function useDeskPx() {
 /** The main button of a first-run form on a desktop: 48 tall, radius 12, no glow (task 1.27 standard). */
 export function useDeskMainButton() {
   const u = useDeskPx();
-  return { minHeight: u(48), borderRadius: u(12), paddingVertical: 0, shadowOpacity: 0 } as const;
+  const b = desktopUi.button.lg;
+  return { minHeight: u(b.height), borderRadius: u(b.radius), paddingVertical: 0, shadowOpacity: 0 } as const;
 }
 
 export function DesktopSetupPanel({
@@ -54,12 +56,12 @@ export function DesktopSetupPanel({
       <View
         style={
           bare
-            ? { width: '100%', maxWidth: u(440) }
+            ? { width: '100%', maxWidth: u(desktopUi.formMaxWidth) }
             : {
                 width: '100%',
-                maxWidth: u(440 + 2 * 40),
+                maxWidth: u(desktopUi.formMaxWidth + 2 * 40),
                 backgroundColor: t.colors.surface,
-                borderRadius: u(16),
+                borderRadius: u(desktopUi.radius.card),
                 borderWidth: 1,
                 borderColor: t.colors.line,
                 paddingHorizontal: u(40),
@@ -70,7 +72,7 @@ export function DesktopSetupPanel({
         {progress ? (
           <View style={{ marginBottom: u(28) }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: u(24) }}>
-              <RNText style={tx('600', u(13), t.colors.muted)}>{`Step ${step} of ${total}`}</RNText>
+              <RNText style={tx('600', u(desktopUi.type.label.fontSize), t.colors.muted)}>{`Step ${step} of ${total}`}</RNText>
               {onBack ? (
                 <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" hitSlop={10}>
                   <RNText style={tx('700', u(13), t.colors.accentDeep)}>Back</RNText>

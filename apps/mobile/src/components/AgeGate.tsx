@@ -5,6 +5,7 @@ import { Screen } from './ui';
 import { Icon } from './Icon';
 import { PrimaryButton } from './kit';
 import { tx } from './primitives';
+import { desktopUi } from '../theme';
 import { BirthDateField, EMPTY_BIRTH_DATE, type BirthDateParts } from './BirthDateField';
 import { DesktopAuthFrame } from './DesktopAuthFrame';
 import { DesktopSetupPanel, useDeskMainButton, useDeskPx } from './DesktopSetupPanel';
@@ -238,7 +239,7 @@ export function AgeLocked({
   const deskBtn = useDeskMainButton();
   return (
     <Screen padded={false}>
-      <View style={{ flex: 1, padding: 22, justifyContent: 'center', ...(desktop ? { width: '100%', maxWidth: u(440) + 44, alignSelf: 'center' } : null) }}>
+      <View style={{ flex: 1, padding: 22, justifyContent: 'center', ...(desktop ? { width: '100%', maxWidth: u(desktopUi.formMaxWidth) + 44, alignSelf: 'center' } : null) }}>
         <View
           style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: t.colors.signalSoft, alignItems: 'center', justifyContent: 'center' }}
         >

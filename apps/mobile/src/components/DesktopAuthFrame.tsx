@@ -3,7 +3,7 @@ import { View, Text as RNText } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { useLayout } from '../lib/layout';
 import { useNav } from '../providers/NavProvider';
-import { onHero } from '../theme';
+import { desktopUi, onHero } from '../theme';
 import { HeroBackground } from './Hero';
 import { Drop } from './Ripples';
 import { tx } from './primitives';
@@ -122,7 +122,7 @@ export function DesktopAuthFrame({ children }: { children: React.ReactNode }) {
         {ownPanel ? (
           children
         ) : (
-          <View style={{ flex: 1, width: '100%', maxWidth: u(440) + 2 * u(32), alignSelf: 'center', paddingHorizontal: u(32), paddingVertical: u(short ? 16 : 32) }}>
+          <View style={{ flex: 1, width: '100%', maxWidth: u(desktopUi.formMaxWidth) + 2 * u(32), alignSelf: 'center', paddingHorizontal: u(32), paddingVertical: u(short ? 16 : 32) }}>
             {children}
           </View>
         )}

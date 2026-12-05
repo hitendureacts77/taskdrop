@@ -5,7 +5,7 @@ import { tx } from './primitives';
 import { useTheme } from '../providers/ThemeProvider';
 import { useLayout } from '../lib/layout';
 import { birthDateProblem, clampDay, daysInMonth, days, months, years, type BirthDateItem, type BirthDateParts } from '../lib/birthDate';
-import { fontFamilyFor } from '../theme';
+import { desktopUi, fontFamilyFor } from '../theme';
 
 // Same names as BirthDateField.tsx, so every importer works on both builds.
 export { EMPTY_BIRTH_DATE } from '../lib/birthDate';
@@ -52,9 +52,9 @@ export function BirthDateField({
   const selectStyle = (chosen: boolean): CSSProperties => ({
     width: '100%',
     minWidth: 0,
-    height: desktop ? u(48) : 52,
+    height: desktop ? u(desktopUi.field.height) : 52,
     padding: '0 12px',
-    borderRadius: desktop ? u(12) : 14,
+    borderRadius: desktop ? u(desktopUi.field.radius) : 14,
     border: `1.5px solid ${t.colors.line}`,
     backgroundColor: t.colors.surface,
     color: chosen ? t.colors.ink : t.colors.muted,
@@ -78,7 +78,7 @@ export function BirthDateField({
   ) => (
     <View style={{ flex }}>
       {desktop ? (
-        <RNText style={tx('600', u(13), t.colors.ink, { marginBottom: u(8) })}>{name}</RNText>
+        <RNText style={tx('600', u(desktopUi.type.label.fontSize), t.colors.ink, { marginBottom: u(8) })}>{name}</RNText>
       ) : (
         <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 1.2, textAlign: 'center', height: 24 })}>{name.toUpperCase()}</RNText>
       )}
