@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text as RNText, ScrollView, RefreshControl, Pressable, Share, useWindowDimensions } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
+import { View, Text as RNText, ScrollView, RefreshControl, Pressable, Modal, useWindowDimensions } from 'react-native';
 import { Screen, formatINR, cardSurface } from '../components/ui';
 import { AppHeader } from '../components/AppHeader';
 import { TabTitle } from '../components/TabTitle';
@@ -21,10 +20,8 @@ import { onHero } from '../theme';
 import { useNav, useFocusTick } from '../providers/NavProvider';
 import { useMode } from '../providers/ModeProvider';
 import { useApp } from '../providers/AppStateProvider';
-import { useAuth } from '../providers/AuthProvider';
 import { reportError } from '../lib/errors';
-import { getMoneyLedger, getProfile, listPayouts, type MoneyHeldTask, type MoneyLedger, type MoneyLedgerRow, type Payout } from '../data/api';
-import { countMyReferrals } from '../data/extras';
+import { getMoneyLedger, listPayouts, type MoneyHeldTask, type MoneyLedger, type MoneyLedgerRow, type Payout } from '../data/api';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { useFees } from '../lib/useFees';
 import { onWayLine, posterHeldLine, walletNow, workerHeldLine } from '../lib/walletNow';
@@ -68,7 +65,6 @@ export function MoneyScreen() {
   const { go } = useNav();
   const { mode } = useMode();
   const { flash } = useApp();
-  const { userId } = useAuth();
   const fees = useFees();
   const focusTick = useFocusTick();
   const { mode: money, refresh: refreshMode } = useMoneyMode();
@@ -79,8 +75,7 @@ export function MoneyScreen() {
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [getPaid, setGetPaid] = useState(false);
-  const [code, setCode] = useState<string | null>(null);
-  const [joined, setJoined] = useState(0);
+  const [oldOpen, setOldOpen] = useState(false);
   const [txTab, setTxTab] = useState(0);
   const [txAll, setTxAll] = useState(false);
   // Hire (owner, 1 Dec, row H): the Wallet shows what is held now; past payments stay one tap away, folded.
@@ -107,21 +102,6 @@ export function MoneyScreen() {
   useEffect(() => {
     void load();
   }, [focusTick]);
-
-  // The invite card, as the old Wallet had it.
-  useEffect(() => {
-    if (!userId) return;
-    let alive = true;
-    void getProfile(userId)
-      .then((p) => alive && setCode(p?.referral_code ?? null))
-      .catch(() => {});
-    void countMyReferrals()
-      .then((n) => alive && setJoined(n))
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [userId, focusTick]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -176,19 +156,8 @@ export function MoneyScreen() {
   const dateOf = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   const taskOf = (r: MoneyLedgerRow) => (r.task_title && r.kind !== 'paid' ? r.task_title : '');
 
-  const shareCode = async () => {
-    if (!code) return;
-    const message = `I use TaskDrop to get things done and earn. Sign up with my code ${code}.`;
-    try {
-      await Share.share({ message });
-    } catch {
-      await Clipboard.setStringAsync(message);
-      flash('Invite copied');
-    }
-  };
-
   const boxCard = {
-    marginTop: desktop ? 0 : 16,
+    marginTop: desktop ? 0 : 12,
     ...cardSurface(t, 18),
     padding: 14,
   } as const;
@@ -307,7 +276,7 @@ export function MoneyScreen() {
 
   // The worker's "Get paid" card (set up, being checked, try again, paused), as before.
   const payeeBox = card ? (
-    <View style={{ ...cardSurface(t), marginTop: 16, padding: 16, borderColor: t.colors.accentBorder, backgroundColor: t.colors.accentSoft }}>
+    <View style={{ ...cardSurface(t), marginTop: 12, padding: 14, borderColor: t.colors.accentBorder, backgroundColor: t.colors.accentSoft }}>
       <RNText style={tx('800', 15, t.colors.accentDeep)}>{card.title}</RNText>
       <RNText style={tx('400', 13, t.colors.ink, { marginTop: 5, lineHeight: 19 })}>{card.body}</RNText>
       {card.action ? (
@@ -323,16 +292,18 @@ export function MoneyScreen() {
 
   const chart = worker && data ? <WeekEarningsChart rows={rows} full={rows.length >= LEDGER_LIMIT} /> : null;
 
+  // One small line (the phone header already has the "How fees work" button; the computer page has no such button).
   const feesCard = (
-    <View style={{ ...boxCard, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <Icon name="tag" size={16} color={t.colors.goldInk} />
-      <View style={{ flex: 1 }}>
-        <RNText style={tx('700', 13, t.colors.ink)}>{worker ? 'TaskDrop fee on each task' : 'Service fee on each task'}</RNText>
+    <View style={{ marginTop: desktop ? 0 : 14, flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+      <Icon name="tag" size={14} color={t.colors.goldInk} />
+      <RNText style={tx('500', 12.5, t.colors.muted)}>
+        {worker ? 'TaskDrop fee on each task' : 'Service fee on each task'}: {pct(worker ? fees.commission : fees.posterFee)}
+      </RNText>
+      {desktop ? (
         <Pressable onPress={() => go('pricing')} accessibilityRole="button">
-          <RNText style={tx('600', 12, t.colors.accentDeep, { marginTop: 2 })}>How fees work ›</RNText>
+          <RNText style={tx('600', 12.5, t.colors.accentDeep)}>How fees work ›</RNText>
         </Pressable>
-      </View>
-      <RNText style={tx('800', 14, t.colors.ink)}>{pct(worker ? fees.commission : fees.posterFee)}</RNText>
+      ) : null}
     </View>
   );
 
@@ -346,29 +317,6 @@ export function MoneyScreen() {
         </RNText>
       </View>
     ) : null;
-
-  const referral = code ? (
-    <View style={{ ...boxCard, marginTop: desktop ? 0 : 32, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <Icon name="gift" size={20} color={t.colors.accentDeep} />
-      <View style={{ flex: 1 }}>
-        <RNText style={tx('700', 13, t.colors.ink)}>Bring a friend to TaskDrop</RNText>
-        <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })}>
-          Your code {code} · {joined} joined so far
-        </RNText>
-      </View>
-      <Pressable
-        onPress={() => void Clipboard.setStringAsync(code).then(() => flash('Code copied'))}
-        hitSlop={8}
-        accessibilityRole="button"
-        accessibilityLabel="Copy referral code"
-      >
-        <Icon name="copy" size={19} color={t.colors.accentDeep} />
-      </Pressable>
-      <Pressable onPress={() => void shareCode()} hitSlop={8} accessibilityRole="button" accessibilityLabel="Share invite">
-        <Icon name="share" size={19} color={t.colors.accentDeep} />
-      </Pressable>
-    </View>
-  ) : null;
 
   // ---- Transactions: the old tabs and rows, read from the money record ----
   const txNotices = (
@@ -552,50 +500,96 @@ export function MoneyScreen() {
         : k === 'waiting'
           ? { ink: t.colors.goldInk, bg: t.colors.goldSoft }
           : { ink: t.colors.muted, bg: t.colors.surface2 };
+  const waitingCount = payouts.filter((p) => withdrawalLine(p, dateOf).tone === 'waiting').length;
   const withdrawals =
     worker && payouts.length > 0 ? (
-      <View nativeID="walletWithdrawals" style={{ marginTop: desktop ? 28 : 32 }}>
-        <SectionTitle title="Old wallet withdrawals" icon="send" />
-        <RNText style={tx('400', 12, t.colors.muted, { marginTop: 4, lineHeight: 17 })}>
-          Money you asked to take out of your old TaskDrop wallet, and what our team did with it.
+      <Pressy
+        onPress={() => setOldOpen(true)}
+        label="Old wallet withdrawals"
+        style={{
+          marginTop: desktop ? 20 : 18,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 8,
+          paddingVertical: 10,
+        }}
+      >
+        <Icon name="send" size={15} color={t.colors.muted} />
+        <RNText style={tx('600', 13, t.colors.muted, { flex: 1 })}>
+          Old wallet withdrawals · {waitingCount > 0 ? `${waitingCount} waiting` : 'all done'}
         </RNText>
-        <View style={desktop ? { ...cardSurface(t, 18), marginTop: 12, paddingHorizontal: 16 } : { marginTop: 4 }}>
-          {payouts.map((p, i) => {
-            const w = withdrawalLine(p, dateOf);
-            const c = chipTone(w.tone);
-            return (
-              <View
-                key={p.id}
-                style={{
-                  paddingVertical: 14,
-                  borderBottomWidth: i === payouts.length - 1 ? 0 : 1,
-                  borderBottomColor: t.colors.line,
-                }}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                  <RNText style={tx('800', 15, t.colors.ink, { flex: 1, fontVariant: ['tabular-nums'] })}>
-                    {formatINR(p.amount_minor)}
-                  </RNText>
-                  <RNText
-                    style={tx('700', 11, c.ink, {
-                      backgroundColor: c.bg,
-                      paddingHorizontal: 9,
-                      paddingVertical: 4,
-                      borderRadius: 999,
-                      overflow: 'hidden',
-                    })}
+        <Icon name="chevronRight" size={15} color={t.colors.muted} />
+      </Pressy>
+    ) : null;
+  const withdrawalsSheet =
+    worker && payouts.length > 0 ? (
+      <Modal visible={oldOpen} transparent animationType="slide" onRequestClose={() => setOldOpen(false)}>
+        <View nativeID="walletWithdrawals" style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' }}>
+          <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={() => setOldOpen(false)} accessibilityLabel="Close" />
+          <View
+            style={{
+              backgroundColor: t.colors.bg,
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              paddingHorizontal: 20,
+              paddingTop: 18,
+              paddingBottom: 28,
+              maxHeight: '85%',
+              width: '100%',
+              maxWidth: 560,
+              alignSelf: 'center',
+            }}
+          >
+            <RNText style={tx('800', 20, t.colors.ink, { letterSpacing: -0.4 })}>Old wallet withdrawals</RNText>
+            <RNText style={tx('400', 12, t.colors.muted, { marginTop: 4, lineHeight: 17 })}>
+              Money you asked to take out of your old TaskDrop wallet, and what our team did with it.
+            </RNText>
+            <ScrollView style={{ marginTop: 8 }} showsVerticalScrollIndicator={false}>
+              {payouts.map((p, i) => {
+                const w = withdrawalLine(p, dateOf);
+                const c = chipTone(w.tone);
+                return (
+                  <View
+                    key={p.id}
+                    style={{
+                      paddingVertical: 14,
+                      borderBottomWidth: i === payouts.length - 1 ? 0 : 1,
+                      borderBottomColor: t.colors.line,
+                    }}
                   >
-                    {w.label}
-                  </RNText>
-                </View>
-                <RNText style={tx('400', 12, w.tone === 'returned' ? t.colors.signalDeep : t.colors.muted, { marginTop: 4, lineHeight: 17 })}>
-                  {w.detail}
-                </RNText>
-              </View>
-            );
-          })}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <RNText style={tx('800', 15, t.colors.ink, { flex: 1, fontVariant: ['tabular-nums'] })}>
+                        {formatINR(p.amount_minor)}
+                      </RNText>
+                      <RNText
+                        style={tx('700', 11, c.ink, {
+                          backgroundColor: c.bg,
+                          paddingHorizontal: 9,
+                          paddingVertical: 4,
+                          borderRadius: 999,
+                          overflow: 'hidden',
+                        })}
+                      >
+                        {w.label}
+                      </RNText>
+                    </View>
+                    <RNText style={tx('400', 12, w.tone === 'returned' ? t.colors.signalDeep : t.colors.muted, { marginTop: 4, lineHeight: 17 })}>
+                      {w.detail}
+                    </RNText>
+                  </View>
+                );
+              })}
+            </ScrollView>
+            <Pressy
+              onPress={() => setOldOpen(false)}
+              label="Close"
+              style={{ marginTop: 12, backgroundColor: t.colors.btn, borderRadius: 999, paddingVertical: 12, alignItems: 'center' }}
+            >
+              <RNText style={tx('700', 14, t.colors.onAccent)}>Close</RNText>
+            </Pressy>
+          </View>
         </View>
-      </View>
+      </Modal>
     ) : null;
 
   // ---- Desktop page: three cards across, the buttons, the tabs as a list beside a table ----
@@ -821,7 +815,7 @@ export function MoneyScreen() {
     </View>
   );
   // The shield note says what the "How it is kept safe" card says, so on a computer it is left out.
-  const dMore = [chart, feesCard, referral].filter((x): x is React.JSX.Element => x !== null);
+  const dMore = [chart, feesCard].filter((x): x is React.JSX.Element => x !== null);
   const dPage = (
     <View style={{ width: '100%', maxWidth: FEED_MAX, alignSelf: 'center' }}>
       {dCards}
@@ -902,12 +896,12 @@ export function MoneyScreen() {
               </>
             )}
             {withdrawals}
-            {referral}
           </>
         )}
         <PaymentProblemLink />
       </ScrollView>
 
+      {withdrawalsSheet}
       <GetPaidSheet visible={getPaid} onClose={() => setGetPaid(false)} onDone={() => void refreshMode()} />
     </Screen>
   );
