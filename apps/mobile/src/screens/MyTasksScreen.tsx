@@ -312,7 +312,12 @@ function MyPosted() {
   const heldTextOf = (task: Task) =>
     formatINR(task.funded_minor ?? people.get(task.id)?.escrowMinor ?? posterEscrowCharge(priceOf(task), fees.posterFee));
   const closedTextOf = (task: Task) =>
-    closedLine(task, { money: formatINR, fineMinor: Math.round((task.locked_minor ?? 0) * cancelPct), finePct: Math.round(cancelPct * 100) });
+    closedLine(task, {
+      money: formatINR,
+      fineMinor: Math.round((task.locked_minor ?? 0) * cancelPct),
+      finePct: Math.round(cancelPct * 100),
+      hired: people.get(task.id)?.hired,
+    });
 
   const close = async (task: Task) => {
     setClosing(true);

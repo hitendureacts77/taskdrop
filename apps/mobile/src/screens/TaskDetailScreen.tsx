@@ -3,7 +3,7 @@ import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { NowBadge } from '../components/NowParts';
 import { isNowTask } from '../lib/nowTask';
 import { unitLine } from '../lib/priceUnit';
-import { Badge, BackButton, EmptyState, IconButton, LoadFailed, TopBar, systemHeader, timeAgo, timeLeft } from '../components/kit';
+import { Badge, BackButton, ConfirmDialog, EmptyState, IconButton, LoadFailed, TopBar, systemHeader, timeAgo, timeLeft } from '../components/kit';
 import { ReportSheet } from '../components/ReportSheet';
 import { TaskQuestions } from '../components/TaskQuestions';
 import { Icon } from '../components/Icon';
@@ -523,11 +523,14 @@ function TaskDetailBody() {
   };
 
 
-  const sendQuote = async () => {
+  // A counteroffer asks first, as the task cards do (useQuickOffer); a plain accept at the budget sends in one tap.
+  const [counterConfirm, setCounterConfirm] = useState(false);
+  const onSendPress = () => void sendQuote(false);
+  const sendQuote = async (confirmed = true) => {
     if (busy) return;
     if (worker) {
       if (!realId) return;
-      if (guest) return needAccount('offer', () => void sendQuote());
+      if (guest) return needAccount('offer', () => void sendQuote(false));
       if (!userId) return flash('Sign in to send an offer');
       if (quoteNote) return flash(quoteNote);
       if (proposalShort) return flash('Tell the customer a little about how you will do it');
@@ -536,6 +539,10 @@ function TaskDetailBody() {
       const pick = timing && (noDate ? timing.mode === 'date' || timing.mode === 'hours' : timing.mode === 'keep' || timing.mode === 'more') ? timing : initialTiming(noDate);
       const timed = timingFields(pick, noDate ? null : (live?.dueAt ?? null), Date.now());
       if ('error' in timed) return flash(timed.error);
+      if (countering && !confirmed) {
+        setCounterConfirm(true);
+        return;
+      }
       const lines = [...(withProposal ? [maskContacts(proposal.trim()).text] : []), ...timed.lines];
       setBusy(true);
       try {
@@ -1151,7 +1158,7 @@ function TaskDetailBody() {
           <Button
             label={busy ? 'Sending…' : cta}
             disabled={busy || proposalShort || proposalIssue !== null || (worker && underMin)}
-            onPress={sendQuote}
+            onPress={onSendPress}
             style={{ marginTop: t.spacing.lg }}
           />
           <RNText style={tx('500', 12, t.colors.muted, { marginTop: 10, textAlign: 'center' })}>
@@ -1162,6 +1169,19 @@ function TaskDetailBody() {
 
   const sheets = (
       <>
+      <ConfirmDialog
+        visible={counterConfirm}
+        icon="send"
+        title="Send this counteroffer?"
+        message={`${formatINR(quote)} to ${displayName} (their budget is ${formatINR(detail.amountMinor)}). You can edit your offer until they pick someone.`}
+        confirmLabel={`Send ${formatINR(quote)}`}
+        cancelLabel="Not yet"
+        onConfirm={() => {
+          setCounterConfirm(false);
+          void sendQuote(true);
+        }}
+        onCancel={() => setCounterConfirm(false)}
+      />
       <BidSheet
         task={bidTask}
         visible={bidTask !== null}

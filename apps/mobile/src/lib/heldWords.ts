@@ -25,15 +25,6 @@ export function pctWords(rate: number): string {
   return `${p}%`;
 }
 
-/**
- * "You get ₹X after the N% fee": what an offer or asking price of `priceMinor` pays the helper (review I9, B10),
- * said where the price is named. A preview from the live rate; the server prices the payout. Null with no price.
- */
-export function takeHomeLine(priceMinor: number, commission: number, money: (minor: number) => string): string | null {
-  if (!(priceMinor > 0)) return null;
-  return `You get ${money(workerEarnsMinor(0, { commission, posterFee: 0 }, priceMinor))} after the ${pctWords(commission)} TaskDrop fee`;
-}
-
 /** The poster's release question: it names what is held, not who gets all of it. */
 export function releaseMessage(heldText: string): string {
   return `${heldText} is held for this task. Releasing it pays the worker (less the TaskDrop fee) and it cannot be taken back. Only do this if the work is done to your satisfaction. If something is wrong, ask for changes or report a problem instead.`;
