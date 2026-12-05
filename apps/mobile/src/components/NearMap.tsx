@@ -36,7 +36,7 @@ import { FAIR_RULES_HELPERS, auctionIds, liftPromoted, pickPromotedItems } from 
 import { usePromotedLive } from '../lib/usePromotedLive';
 import { FairRulesNote } from './PromotedPill';
 import { REMOTE_LIMIT, capped, matchesSearch } from '../lib/findWorkRead';
-import { DEFAULT_FILTERS, KM_STEPS, changedFilters, clearJobFilters, filterJobs, WORK_LABELS, jobsSummary, mapPillText, matchesJob, narrowsJobs, type MapFilters } from '../lib/mapFilters';
+import { DEFAULT_FILTERS, KM_STEPS, changedFilters, clearJobFilters, filterJobs, WORK_LABELS, jobsSummary, mapPillText, matchesJob, narrowsJobs, searchTail, type MapFilters } from '../lib/mapFilters';
 import { setJobFilters, useJobFilters } from '../lib/jobFiltersStore';
 import { REFRESH_DEBOUNCE_MS, createRefreshCache, refreshKey, shouldRefresh } from '../lib/mapRefresh';
 import { activeFirst, areaName, farText, jobPin, kmBetween, offerOf, personPin, taskIcon } from './mapPins';
@@ -191,6 +191,7 @@ export function NearMap({
   placeIsMine = true,
   onChangePlace,
   onUseMyPlace,
+  onClearSearch,
   tabHeader,
 }: {
   layer: NearMapLayer;
@@ -215,6 +216,8 @@ export function NearMap({
   areaLabel?: string;
   /** The Explore list's search, applied to the jobs shown (Jobs layer only). */
   listFilter?: NearMapListFilter;
+  /** Empties the list's search box: the map's search chip and its empty state take the search off here (1.30 E). */
+  onClearSearch?: () => void;
   /** False when `centre` is a place the person picked to look around (another city), not their own area. */
   placeIsMine?: boolean;
   /** "Change" on the place row: the parent opens its place picker. */
@@ -469,7 +472,9 @@ export function NearMap({
   }, [mode, tick]);
 
   // The Explore list's search narrows the jobs too.
-  const filterQuery = (listFilter?.query ?? '').trim().toLowerCase();
+  // The words as typed, for the chip and the count line; lower case for matching.
+  const searchWords = mode === 'jobs' ? (listFilter?.query ?? '').trim() : '';
+  const filterQuery = searchWords.toLowerCase();
   const filterIds = listFilter?.ids ?? null;
   const matchesList = useMemo(
     () => (j: MapJob) => matchesSearch(j, filterQuery, filterIds),
@@ -712,9 +717,10 @@ export function NearMap({
   const title = mode === 'jobs' ? (fromHome ? 'Remote work' : 'Work near you') : 'Workers near you';
   const within = fromHome ? 'from anywhere' : `within ${radius} km`;
   // Jobs: the one shared line ("62 jobs within 10 km · 20 remote"), the same as the Find work list and card (B170).
+  // A search left in the list's box narrows the map too (plan D27): the line says so, as the list's does (1.30 E).
   const countWords =
     mode === 'jobs'
-      ? withNowTail(jobsSummary(nearJobs.length, homeCount, radius, filters.work, mapCaps), countNow(nearJobs))
+      ? withNowTail(`${jobsSummary(nearJobs.length, homeCount, radius, filters.work, mapCaps)}${searchTail(searchWords)}`, countNow(nearJobs))
       : `${count} ${count === 1 ? words.one : words.many}`;
   const withinTail = mode === 'jobs' ? '' : ` · ${within}`;
   // Wide panel: the count under the title; the place is in the control box once (no repeated facts).
@@ -741,6 +747,8 @@ export function NearMap({
           ...(fromHome ? [] : [<QuickChip key="km" label={`${radius} km`} open onPress={openFilters} />]),
           // Each set filter, with an x that takes it off; the rest are in the Filters sheet.
           <JobChips key="set" filters={filters} onChange={applyFilters} />,
+          // The list's search narrows the map too (plan D27: the same chips on both, each with an x to drop it).
+          ...(searchWords && onClearSearch ? [<QuickChip key="search" label={`“${searchWords}”`} on clear onPress={onClearSearch} />] : []),
         ]
       : [
           <QuickChip key="km" label={`${radius} km`} open onPress={openFilters} />,
@@ -779,7 +787,7 @@ export function NearMap({
         meta: [categoryLabel(bestJob), ...where, today].filter(Boolean).join(' · '),
         onFocus: () => (bestJob.remote ? openJob(bestJob) : pick(bestJob.id)),
         onOpen: () => openJob(bestJob),
-        summary: jobsSummary(nearJobs.length, homeCount, radius, filters.work, mapCaps),
+        summary: `${jobsSummary(nearJobs.length, homeCount, radius, filters.work, mapCaps)}${searchTail(searchWords)}`,
       };
     }
     const near = [...listPeople].sort((a, b) => a.km - b.km)[0];
@@ -856,6 +864,15 @@ export function NearMap({
                 style={{ height: 40, paddingHorizontal: 16, borderRadius: 20, backgroundColor: t.colors.btn, alignItems: 'center', justifyContent: 'center' }}
               >
                 <RNText style={tx('800', 13, t.colors.onBtn)}>Show within {nextReach} km</RNText>
+              </Pressy>
+            ) : null}
+            {searchWords && onClearSearch ? (
+              <Pressy
+                onPress={onClearSearch}
+                label="Clear search"
+                style={{ height: 40, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1, borderColor: t.colors.line, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <RNText style={tx('700', 13, t.colors.ink)}>Clear search</RNText>
               </Pressy>
             ) : null}
             {jobFilters ? (

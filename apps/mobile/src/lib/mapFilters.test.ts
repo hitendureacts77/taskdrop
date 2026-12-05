@@ -15,7 +15,9 @@ import {
   priceLabel,
   PRICE_PRESETS,
   taskKm,
+  searchTail,
 } from './mapFilters.ts';
+import { matchesSearch } from './findWorkRead.ts';
 
 const KONDAPUR = { lat: 17.4699, lng: 78.3578 };
 const NOW = Date.parse('2026-11-11T08:00:00Z');
@@ -170,4 +172,26 @@ test('a typed custom max is inclusive: a ₹1,000 job stays under a ₹1,000 cei
   assert.deepEqual(ids({ minPay: 100, maxPay: 1000 }), ['a', 'b']);
   // The real one-tap range still leaves the edge to the next range.
   assert.deepEqual(ids({ minPay: 300, maxPay: 1000 }), ['a']);
+});
+
+test('1.30 E: the map counts every task the Home card counts, and a search it keeps from the list is said on its line', () => {
+  // Home's card: every pinned task within 10 km of the place. 124 there, like staging around Kondapur on 5 Dec.
+  const near = Array.from({ length: 124 }, (_, i) => ({ ...job(`n${i}`, KONDAPUR.lat + (i % 10) * 0.005, KONDAPUR.lng, 500 + i), title: i < 3 ? 'Maths tuition for class 8' : 'Fix my tap' }));
+  const remote = Array.from({ length: 38 }, (_, i) => ({ ...job(`r${i}`, null, null, 400), title: i === 0 ? 'Teach maths online' : 'Write my bio' }));
+  const homeCard = near.filter((j) => matchesJob(j, DEFAULT_FILTERS, NOW)).length;
+  // The map: its own filters, then the list's search (empty = every task).
+  const onMap = (query: string, ids: ReadonlySet<string> | null) => {
+    const keep = (j: { id: string; title: string }) => matchesSearch(j, query, ids);
+    const shown = filterJobs(near.filter(keep), remote.filter(keep), KONDAPUR, DEFAULT_FILTERS, NOW);
+    const nearCount = shown.filter((j) => j.loc_lat != null).length;
+    return { nearCount, line: `${jobsSummary(nearCount, shown.length - nearCount, 10, 'all')}${searchTail(query)}` };
+  };
+  const all = onMap('', null);
+  assert.equal(all.nearCount, homeCard);
+  assert.equal(all.line, '124 tasks within 10 km · 38 remote');
+  // A search left in the list's box narrows the map, and the line says which search, as the list's line does.
+  const found = new Set([...near.slice(0, 3), remote[0]!].map((j) => j.id));
+  const searched = onMap('maths tuition', found);
+  assert.equal(searched.line, '3 tasks within 10 km · 1 remote for “maths tuition”');
+  assert.equal(searchTail('  '), '');
 });
