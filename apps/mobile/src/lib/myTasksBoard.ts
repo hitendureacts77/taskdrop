@@ -504,9 +504,10 @@ export function customerShown(task: { started_at?: string | null; status?: strin
  * Paid after: back less the cancel fine. Until the refund is recorded it is "being processed".
  */
 export function closedLine(
-  task: BoardTask & { funded_minor?: number | null },
-  x: { money: (minor: number) => string; fineMinor: number; finePct: number },
+  task: BoardTask & { funded_minor?: number | null; locked_minor?: number | null },
+  x: { money: (minor: number) => string; fineMinor: number; finePct: number; hired?: boolean },
 ): string {
+  if (workerWalkedOff(task, x.hired)) return `${x.money(0)} charged · all your money came back`;
   if (!task.funded_at) return `${x.money(0)} charged · closed before you paid`;
   if (!task.wallet_refunded_at) return 'Closed · your refund is being processed';
   const paid = task.funded_minor ?? 0;
@@ -717,8 +718,19 @@ export function hiredPersonLine(x: {
   return { name: x.done ? 'Your worker' : 'Hired', sub: null, known: false };
 }
 
+/**
+ * A closed post whose hired worker walked off after the customer paid, and the customer then closed it. The database
+ * marks it without a new column: cancel_task (a worker walking away) sets their assignment to 'refunded' and puts the
+ * task back to OPEN with funded_at and locked_minor cleared, so a closed post that has a hire on record (myTaskPeople
+ * `hired`) yet no payment and no locked price was one. A hire the customer dropped before paying keeps its locked price.
+ */
+export function workerWalkedOff(task: Pick<BoardTask, 'funded_at' | 'started_at'> & { locked_minor?: number | null }, hired?: boolean): boolean {
+  return hired === true && !task.funded_at && !task.started_at && task.locked_minor == null;
+}
+
 /** Who a closed post's row names: closing after hiring is not "before anyone was hired". */
-export function closedWho(task: Pick<BoardTask, 'funded_at' | 'started_at'> & { locked_minor?: number | null }): string {
+export function closedWho(task: Pick<BoardTask, 'funded_at' | 'started_at'> & { locked_minor?: number | null }, hired?: boolean): string {
+  if (workerWalkedOff(task, hired)) return 'Closed after your worker left';
   if (task.started_at) return 'Closed after the work started';
   if (task.funded_at) return 'Closed after you paid';
   if (task.locked_minor != null) return 'Closed before you paid';

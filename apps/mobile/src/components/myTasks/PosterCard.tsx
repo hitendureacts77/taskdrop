@@ -104,7 +104,7 @@ export function PosterCard(p: PosterCardProps) {
   const person = closed ? (
     <PersonRow
       face={<QuietFace icon="tag" />}
-      name={<PersonName>{closedWho(task)}</PersonName>}
+      name={<PersonName>{closedWho(task, p.hired)}</PersonName>}
       money={<MoneyBlock price={rupees(task.benchmark_minor / 100)} sub="your price" />}
     />
   ) : hired ? (
