@@ -39,6 +39,7 @@ import {
   moneyText,
   parseBudget,
   payNote,
+  keepBudget,
   raisedBudget,
   refusalProblem,
   type PromoteProblem,
@@ -152,7 +153,10 @@ function PromoteBody() {
   const service = worker || quote?.kind === 'service';
   const post = service ? 'service' : 'task';
   const resultsId = live?.id ?? (showResults && !quote?.promotion ? pastId : null);
-  const raised = budget === null ? null : raisedBudget(budget, limits);
+  // The amount "Keep" returns to: remembered when "Use" is tapped, only while the budget is still that pair.
+  const [kept, setKept] = useState<number | null>(null);
+  const keepBase = keepBudget(kept, budget, limits);
+  const raised = keepBase === null ? null : raisedBudget(keepBase, limits);
   const busyBox = quote && !quote.remote ? busyNote(quote.others, quote.areaKm, quote.areaPriceMinor) : null;
 
   const label = (s: string, extra?: TextStyle, color?: string) => (
@@ -404,12 +408,20 @@ function PromoteBody() {
             })()}
           </View>
         ) : null}
-        {busyBox && raised !== null && budget !== null ? (
+        {busyBox && raised !== null && budget !== null && keepBase !== null ? (
           <View style={{ flexDirection: 'row', gap: 6, marginTop: 10 }}>
-            <Chip label={`Keep ${moneyText(budget * 100)}`} active={budget !== raised} onPress={() => undefined} />
+            <Chip
+              label={`Keep ${moneyText(keepBase * 100)}`}
+              active={budget !== raised}
+              onPress={() => {
+                setCustomOpen(false);
+                setChosen(keepBase);
+              }}
+            />
             <Chip
               label={`Use ${moneyText(raised * 100)}`}
               onPress={() => {
+                setKept(keepBase);
                 setCustomOpen(false);
                 setChosen(raised);
               }}
