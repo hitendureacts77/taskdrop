@@ -2540,6 +2540,8 @@ done 1.18
 - [x] Phone update: installed the staging app (build r2dec) over USB, as you asked instead of an OTA; it opens with no crash, and zoomed out the Find work map shows each group's highest price, none red · Done 2 Dec
 - [x] [opus] Map: where two price labels overlap, the bigger price now sits on top (seen on your phone: ₹3,500 half covered ₹4,500); phone map and website (PR 739) · Done 2 Dec
 - [x] [sonnet] Row K (1 Dec video): a worker's skills are learned from the jobs they finish ("Repairs ×3"), kept apart from the skills they picked, hideable when wrong, and used to match Find work; migration 293 (PR 726) · Done 3 Dec
+- [x] [sonnet] Row M (1 Dec video): Profile shows the reviews you got as a customer in Hire and as a worker in Earn, never mixed or left over after switching (PR 722) · Done 2 Dec
+- [x] [sonnet] Row L (1 Dec video): the "How TaskDrop works" map pictures are busy and colourful: Earn shows many task prices around you, Hire many worker service icons; retaken 5 Dec with today's words (task, worker) · Done 5 Dec
 - [x] [sonnet] Wallet rows H, I, J (owner video 1 Dec; PR 724, merged 2 Dec on top of PR 761): the poster's card shows only **Held safely by Razorpay** and a "Held now" list (one row per task, its title and amount, newest first) with older payments folded under "Past payments" — never a spent total; the worker's card shows **Held for you by Razorpay** next to **On its way to your bank** (approved, or released in the last 3 days); the card is livelier (count-up numbers, rows slide in). Migration 295 (my_money_ledger only adds keys) · Done 2 Dec
 - [x] admin.taskdrop.in rebuild · Done 3 Dec (rebuilt from admin PR 111)
 
@@ -7501,6 +7503,7 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 
 ## Changelog
 
+- **2026-12-05 (1 Dec video rows L and M · Done 5 Dec):** [x] busy walkthrough maps retaken with today's words; Profile reviews per role (PR 722) recorded under task 1.23.
 - **2026-12-05 (Find work map on a short screen, fix drawn · design only):** two options in `docs/design/short-screen-map/index.html`; waiting for your pick. Nothing in the app changed.
 - **2026-12-04 (Browser tests green again · Done 4 Dec, PR 845):** [x] the three red tests are fixed and the full run on `6ee4d043` passed. Found while checking: on a short screen the Find work map is hidden behind the bottom sheet (noted in R.2).
 - **2026-12-04 (Plan tidy-up: out-of-date lines · Done 4 Dec):** [x] closed lines that events had overtaken (SMS safety 2.8, keyboard 1.8 you had accepted, branches already deleted, picomatch, old app update, D32 Home look, Vercel and custom-domain follow-ups). 2.16, 3.3c, 5.8, 5.8b and 5.10 are now reference cards, not open tasks. The "Do these now" table is current. Found while checking: the browser tests are red.

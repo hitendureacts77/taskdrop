@@ -8,6 +8,7 @@ export type IconName =
   | 'camera'
   | 'repeat'
   | 'heart'
+  | 'heartFilled'
   | 'home'
   | 'search'
   | 'orders'
@@ -172,6 +173,7 @@ const STROKE: Partial<Record<IconName, string>> = {
 const FILLED: Partial<Record<IconName, string>> = {
   star: 'M12 3.2l2.5 5.4 5.9.6-4.4 4 1.2 5.8L12 16.9 6.8 19l1.2-5.8-4.4-4 5.9-.6L12 3.2Z',
   play: 'M8 5v14l11-7z',
+  heartFilled: 'M12 20s-7.5-4.6-8.9-9.3C2 7.2 4.2 4.5 7.3 4.5c2 0 3.6 1.1 4.7 2.7 1.1-1.6 2.7-2.7 4.7-2.7 3.1 0 5.3 2.7 4.2 6.2C19.5 15.4 12 20 12 20Z',
 };
 
 export function Icon({
