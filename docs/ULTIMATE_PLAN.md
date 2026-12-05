@@ -2728,6 +2728,34 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 
 **Left, waiting on you:** look at the app on your phone (installed 5 Dec 16:48) and say what still looks off.
 </details>
+<details id="t1-31" data-short="5 Dec 5:03 PM video notes">
+<summary>[CLAUDE] <b>1.31</b> Your 5 Dec 5:03 PM video notes: smaller cards, no fee line, one filter row, swipe rows, Show more / Show less, ₹1 crore limit, permissions at start, every flow and button checked <small>· added 5 Dec · PENDING-STATUS</small></summary>
+
+**What you said (5 Dec, one 9-minute recording):** the task card is too big, make it smaller; remove "You get ₹180 after the 10% TaskDrop fee" from every task, it is covered in the Terms; the red Emergency card's buttons come out of the card; Find work has two sliders, keep one; some buttons work and some do not, check them all; lists without Show more / Show less make the app cluttered; think as a UI designer and say which skills or plugins to install; the Hire Home card should be smaller; Ideas to post and Start from a template should scroll sideways; create tasks and test every flow from posted to done for both the poster and the worker, cancel cases too; there is no money limit, take one crore; ask for all permissions (map, voice) when the app or taskdrop.in first opens; find all the bugs first, then fix them; do not change the core design, only adjust it.
+
+**Built (all merged into redesigned-2.0 on 5 Dec):**
+- [x] Task card (Earn Home "Tasks for you", Find work): about a quarter shorter (153 px against 208 at phone width); price, date, Accept and Apply share one row; no empty gap under a one-line title; the "You get ₹X after the 10% TaskDrop fee" line is gone from every card and from the worker's task page offer box. It still shows once in the offer sheet while you type a price and in the "Send this offer?" confirm (PRs 890, 893).
+- [x] Emergency card: same compact row, so Accept and Apply stay inside the red card (PR 890).
+- [x] Find work: one filter row, All · For you · Near you · Remote · Today; the All / Nearby / Remote switch under it is gone on phone; Filters and the 10 km picker stay (PR 890).
+- [x] Hire Home: the "What do you need done?" card is smaller on phone (smaller title, tighter spacing, shorter input box), every part kept; Ideas to post is one sideways swipe row, no Show more button (PR 889).
+- [x] Explore: "Start from a template" is one sideways swipe row on phone and tablet (PR 889).
+- [x] My tasks (phone): 5 cards, then Show more (5 at a time), then Show less, in every tab (PR 889).
+- [x] Show more / Show less: Profile reviews (3, then 5 at a time, now with Show less; the list you saw had been opened with Show more and had no way back), Wallet "Held now" (3 first), Earn skills chips (two rows first), Streaks badges, Promotions, Invites, Regulars and Notifications (PR 892).
+- [x] Money limit: no task, offer, counteroffer, invite price or top-up can pass ₹1,00,00,000. The app says "The most a task can be is ₹1,00,00,000"; the server and the database refuse anything above it (migration 326, on staging). There was a limit before, ₹1,00,000, so this raises it 100 times. A Razorpay payment above your Razorpay account's own maximum now gets a clear message instead of a dead button (PR 891).
+- [x] Permissions: on the first open (app and website, guests too, before the walkthrough) one sheet, "Allow these so TaskDrop works well", lists Location, Microphone and Notifications with one Allow button and "Not now"; it asks each in turn, skips what is already answered, and never shows again on that device (PR 888).
+- PENDING-ROW-F (every task flow tested for poster and worker)
+- PENDING-ROW-H (button audit: `reports/button-audit-1-31.md` found 1 dead button, 2 controls that looked tappable but were not, 1 map console error, a repeated "All" on Notifications, 2 cut-off texts)
+
+**Checked:** typecheck, lint, unit tests, api contract and money and access rules green on every PR. The CI browser test of the desktop map failed on all of them for one reason: staging was overloaded by several test runs at once and the map never finished loading. PENDING-CHECKS
+
+**Found on the way:** the sign-in page hides the phone box unless the address has `?phone-door=1`, which stopped three test runs; a package reinstall through a shared folder link emptied the main checkout's packages (restored); staging cannot take several scripted test runs at once.
+
+**Skills worth adding (you asked):** mobile-mcp (lets Claude see and tap the real Android app), Maestro (repeatable phone flows and screenshot comparison), Callstack's react-native-best-practices skill; then an accessibility skill for React Native. Nothing was installed.
+
+**Production:** needs the normal release: migration 326 (your Approve on production-database), then the api, money, money-webhook, razorpay and inngest functions, then the web app.
+
+**Left, waiting on you:** PENDING-LEFT
+</details>
 
 
 > **GATE 1: do not start Step 3 until all of these are true** (Step 2 can start at the same time as Step 1)
