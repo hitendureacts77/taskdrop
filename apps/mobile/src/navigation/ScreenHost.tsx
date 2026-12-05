@@ -6,7 +6,7 @@ import { useAuth } from '../providers/AuthProvider';
 import { usesAuthFrame, usesFullPage } from './frame';
 import { titleForScreen } from './webAddress';
 import { useMode } from '../providers/ModeProvider';
-import { BottomTabBar } from '../components/BottomTabBar';
+import { BottomTabBar, TAB_BAR_HEIGHT } from '../components/BottomTabBar';
 import { SideNav } from '../components/SideNav';
 import { MAIN_ID, SkipToContent, useFocusMainOnChange } from '../components/SkipToContent';
 import { useReducedMotion } from '../lib/motion';
@@ -16,6 +16,7 @@ import { DesktopPageFrame, DesktopPageScope } from './DesktopPage';
 import { FadeIn, tx } from '../components/primitives';
 import { useKeyboardOpen } from '../lib/useKeyboardOpen';
 import { CreateFab } from '../components/CreateFab';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Placeholder } from '../screens/Placeholder';
 import { REGISTRY } from './registry';
 import { isFresh, screenMayReuse, stamp, type Stamp } from '../lib/freshness';
@@ -60,6 +61,7 @@ export function ScreenHost() {
   const { userId, guest } = useAuth();
   const { desktop, tablet, gutter, contentWidth, twoPane } = useLayout();
   const keyboardOpen = useKeyboardOpen();
+  const insets = useSafeAreaInsets();
   const Comp = REGISTRY[screen];
 
   // Which tabs are alive, with the params each last had and how many times it
@@ -186,7 +188,8 @@ export function ScreenHost() {
       <View nativeID={MAIN_ID} role="main" tabIndex={-1} style={{ flex: 1, alignItems: 'center' }}>
         <View style={{ flex: 1, width: '100%', maxWidth: rail && !FULL.includes(screen) ? TABLET_CONTENT : undefined }}>
           {content}
-          {phoneBars && screen === 'home' && !keyboardOpen && <CreateFab />}
+          {/* 16 above the tab bar, as in the Android app. */}
+          {phoneBars && screen === 'home' && !keyboardOpen && <CreateFab bottom={TAB_BAR_HEIGHT + insets.bottom + 16} />}
           {phoneBars && TABBED.includes(screen) && !keyboardOpen && <BottomTabBar />}
         </View>
       </View>
