@@ -225,7 +225,7 @@ function faceFor(weight?: string): string {
 }
 
 /** Space scale: 4 · 8 · 12 · 16 · 20 · 24 · 32. */
-export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, gutter: 20, xl: 24, xxl: 32 } as const;
+export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, gutter: 20, xl: 24, xxl: 32, xxxl: 48 } as const;
 /** Radius scale: 8 tag · 14 input · 18 card · 22 hero · 26 sheet · pill. */
 export const radius = { sm: 8, md: 14, lg: 18, xl: 22, sheet: 26, pill: 999 } as const;
 
@@ -239,6 +239,49 @@ export const typography = {
   caption: { fontSize: 12, fontWeight: '500' as const },
   mono: { fontSize: 12, fontWeight: '600' as const },
 } as const;
+
+/**
+ * The desktop web standard (plan task 1.27; design canvas "One component standard"). Used from 1024 px wide on
+ * the website only: the Android app and phone-width web keep the sizes above. Ask `useLayout().desktop` (or
+ * `isDesktopWeb()` outside a component) and read these instead of writing one-off numbers. Sizes are layout px,
+ * like the rest of the app. The spacing steps are `spacing` xs 4, sm 8, md 12, lg 16, xl 24, xxl 32, xxxl 48.
+ */
+export const desktopUi = {
+  /** Six text sizes and no others. */
+  type: {
+    pageTitle: { fontSize: 40, fontWeight: '800' as const, letterSpacing: -0.8 },
+    section: { fontSize: 24, fontWeight: '700' as const, letterSpacing: -0.4 },
+    cardTitle: { fontSize: 18, fontWeight: '700' as const, letterSpacing: -0.2 },
+    body: { fontSize: 15, fontWeight: '400' as const },
+    label: { fontSize: 13, fontWeight: '600' as const },
+    badge: { fontSize: 12, fontWeight: '700' as const },
+  },
+  /** Nothing is drawn smaller than this (`tx()` holds the floor). */
+  minFontSize: 12,
+  /** Radii: 10 small controls, 12 buttons and fields, 16 cards, 24 hero and dialogs. */
+  radius: { control: 10, button: 12, field: 12, card: 16, hero: 24 },
+  /** Two button heights: `lg` for a form's main action, `md` inside cards, rows and bars. */
+  button: {
+    lg: { height: 48, radius: 12, padX: 24, fontSize: 16 },
+    md: { height: 40, radius: 10, padX: 18, fontSize: 14 },
+  },
+  /** A text box is as tall as the big button; its label sits above it. */
+  field: { height: 48, radius: 12, padX: 14, fontSize: 16, focusWidth: 2 },
+  /** One card: 1 px edge, no shadow. */
+  card: { radius: 16, padding: 16 },
+  /** A form is one column, at most this wide, centred in its panel. */
+  formMaxWidth: 440,
+  /** Hover on a filled control: 6% lighter. */
+  hoverBrightness: 1.06,
+} as const;
+
+/** A card's corner on desktop: whatever the phone asks for, snapped to the desktop set. Pills stay pills. */
+export function desktopRadius(r: number): number {
+  if (r >= radius.pill || r <= 10) return r;
+  if (r <= 13) return desktopUi.radius.button;
+  if (r <= 20) return desktopUi.radius.card;
+  return desktopUi.radius.hero;
+}
 
 /**
  * Motion tokens (SYS-Motion). Exits are faster than entrances; loops only run
