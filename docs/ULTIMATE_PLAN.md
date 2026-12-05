@@ -2710,6 +2710,25 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 
 **Left, waiting on you:** connect the phone (USB debugging on), then look at the app on your phone and say what still looks off.
 </details>
+<details id="t1-30" data-short="5 Dec 3:41 PM video notes">
+<summary>[CLAUDE] <b>1.30</b> Your 5 Dec 3:41 PM video notes: simpler Wallet, Profile reviews, Ways to earn swipe, My location button, Find work map count <small>· added 5 Dec · Done 5 Dec 2026 · built in parallel and merged 5 Dec (PRs 881, 882, 883, 884, 885) · waiting for your phone on USB to install the new staging app, then your look</small></summary>
+
+**What you said (5 Dec, three recordings):** Wallet looks cluttered and huge: keep Show 18 more, make the rest simple, and remove Old wallet withdrawals if it is not needed (we use no wallet now), keeping every feature. Profile: put worker reviews in one place, show 2-3, then Show more; the blue profile card looks so-so, improve it. Maps need a "locate me" button like Google Maps, on every map. Earn Home Ways to earn: swipe sideways instead of Show more. The Find work map shows very few tasks: make sure it works as planned and shows them.
+
+**Built:**
+- [x] Wallet: the Old wallet withdrawals section is gone; people who have old rows see one line "Old wallet withdrawals · N waiting / all done" that opens the list in a sheet. The fee card is one small line, "How fees work" shows once, the Bring a friend card left Wallet (Invite stays on Profile), tighter spacing. Razorpay card, buttons, weekly chart, Transactions + Show more and "Problem with a payment?" kept (PR 884).
+- [x] Profile: reviews sit in one card, 3 newest, then Show more (5 at a time), on Profile (Earn and Hire) and on See as others; the header card says "★ 4.7 · 10 reviews" once, with a fine border, bordered chips and a divider above See as others / Share my profile (PR 881).
+- [x] Earn Home Ways to earn: one sideways swipe row, the next card peeks at the edge and snaps per card; no Show more. Desktop grid unchanged (PR 882).
+- [x] Every map (Find work, Hire full map, Home strips full screen, Explore): a round "My location" button at the bottom right uses the phone's real GPS, moves the You dot there and turns solid blue while centred on you; if location is off it goes back to your area and says "Turn on location to find you". It replaces the old compass "Back to my area" button (PR 883).
+- [x] Find work map count: the map was not missing tasks (124 open within 10 km on staging); a search left in the Find work search box narrowed it silently. The map now shows the search as a chip with an x, the count reads "… for "<search>"", and the empty map has Clear search (PR 885).
+
+**Checked:** CI green on every PR (typecheck, lint, unit tests, api contract, money and access rules); new unit test for the search wording.
+
+**Plan notes found:** D27 says the default order is Best pay, the app uses Newest (on purpose, a test locks it); the map centres on live GPS and the Home card on your saved area, so counts can differ by one or two.
+
+**Left, waiting on you:** connect the phone (USB debugging on) so the new staging app installs, then look and say what still looks off.
+</details>
+
 
 > **GATE 1: do not start Step 3 until all of these are true** (Step 2 can start at the same time as Step 1)
 
