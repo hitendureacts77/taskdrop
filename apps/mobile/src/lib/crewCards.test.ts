@@ -101,3 +101,17 @@ test('crew: each helper line on the crew page says where their part stands', () 
   assert.equal(slotStateLabel('AUTO_COMPLETED'), 'Done');
   assert.equal(slotStateLabel('CANCELLED'), 'Closed');
 });
+
+test('crew: finished slots the customer moved to Closed move the crew card to Closed; a solo post moves alone', () => {
+  const at = '2026-12-05T10:00:00Z';
+  const done = [slot(1, 'COMPLETED'), slot(2, 'COMPLETED')];
+  assert.equal(crewSummary(done).tab, 2);
+  const moved = done.map((x) => ({ ...x, poster_closed_at: at }));
+  const s = crewSummary(moved);
+  assert.equal(s.tab, 3);
+  // The words still say what happened: the work was completed.
+  assert.equal(s.state, 'Completed');
+  assert.equal(crewSummary([moved[0]!, done[1]!]).tab, 2);
+  const units = groupPosts([{ ...solo('a', 'COMPLETED'), poster_closed_at: at }, solo('b', 'COMPLETED')]);
+  assert.deepEqual(units.map((u) => unitTab(u)), [3, 2]);
+});
