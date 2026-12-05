@@ -130,6 +130,9 @@ function IdeaTile({ item: x, onPress }: { item: IdeaItem; onPress: () => void })
   );
 }
 
+/** Card width in the sideways swipe rows: the next card peeks at the edge of a phone screen. */
+const SWIPE_CARD = 232;
+
 /** One idea card with its price and button (Earn's Ways to earn). A component so it can read the Rail's width. */
 function IdeaCard({
   idea: x,
@@ -153,10 +156,10 @@ function IdeaCard({
   testID?: string;
 }) {
   const t = useTheme();
-  const { desktop, tablet } = useLayout();
+  const { desktop } = useLayout();
   const railWidth = useRailItemWidth(230);
   // Desktop: the Rail's grid width; tablets keep the 230 they always had; the phone rail is narrower (Ways to earn).
-  const width = fill ? undefined : desktop ? railWidth : tablet ? 230 : 176;
+  const width = fill ? undefined : desktop ? railWidth : SWIPE_CARD;
   return (
     <Pressy
       testID={testID}
@@ -210,22 +213,17 @@ const ADD_SKILL: PosterIdea = { icon: 'star', title: 'Add a skill', problem: 'Te
 export function WaysToEarn({
   onSearch,
   onAddSkill,
-  collapsible = false,
 }: {
   onSearch: (q: string) => void;
   onAddSkill: () => void;
-  /** Phone Earn Home: two ideas side by side, "Show more" opens the rest (task 1.29). */
-  collapsible?: boolean;
 }) {
   const t = useTheme();
-  const { desktop, tablet } = useLayout();
-  const [open, setOpen] = useState(false);
-  const grid = collapsible && !desktop && !tablet;
+  const { desktop } = useLayout();
   const cards = [
     ...EARN_IDEAS.map((x) => (
-      <IdeaCard key={x.title} idea={x} onPress={() => onSearch(x.search)} priceLabel="People often pay" cta="Find tasks like this" fill={grid} />
+      <IdeaCard key={x.title} idea={x} onPress={() => onSearch(x.search)} priceLabel="People often pay" cta="Find tasks like this" />
     )),
-    <IdeaCard key="add-skill" testID="home-add-skill" idea={ADD_SKILL} onPress={onAddSkill} hidePrice cta="Add to my skills" dashed fill={grid} />,
+    <IdeaCard key="add-skill" testID="home-add-skill" idea={ADD_SKILL} onPress={onAddSkill} hidePrice cta="Add to my skills" dashed />,
   ];
   return (
     <View testID="home-earn-templates" style={{ marginTop: desktop ? 0 : 32 }}>
@@ -235,33 +233,25 @@ export function WaysToEarn({
         </RNText>
         <IdeaTag plural />
       </View>
-      <View style={{ marginTop: desktop ? 16 : 12 }}>
-        {grid ? (
-          <>
-            {Array.from({ length: Math.ceil((open ? cards.length : 2) / 2) }, (_, r) => (
-              <View key={r} style={{ flexDirection: 'row', gap: 10, marginTop: r ? 10 : 0 }}>
-                {cards.slice(r * 2, r * 2 + 2).map((c, i) => (
-                  <View key={i} style={{ flex: 1, flexDirection: 'row' }}>{c}</View>
-                ))}
-                {cards.slice(r * 2, r * 2 + 2).length === 1 ? <View style={{ flex: 1 }} /> : null}
-              </View>
-            ))}
-            <Pressy
-              onPress={() => setOpen((v) => !v)}
-              label={open ? 'Show fewer ideas' : 'Show more ideas'}
-              style={{ marginTop: 12, minHeight: 44, borderRadius: 14, borderWidth: 1, borderColor: t.colors.line, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <RNText style={tx('700', 13, t.colors.accentDeep)}>{open ? 'Show less' : 'Show more'}</RNText>
-            </Pressy>
-          </>
-        ) : desktop || tablet ? (
-          <Rail min={desktop ? 240 : 220} rows={1}>{cards}</Rail>
-        ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 4 }}>
-            {cards}
-          </ScrollView>
-        )}
-      </View>
+      {desktop ? (
+        <View style={{ marginTop: 16 }}>
+          <Rail min={240} rows={1}>{cards}</Rail>
+        </View>
+      ) : (
+        // Phone + tablet: one sideways swipe row, the next card peeks at the right edge (task 1.30 C). Bleeds to the screen edges.
+        <ScrollView
+          testID="home-earn-swipe"
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          snapToInterval={SWIPE_CARD + 10}
+          snapToAlignment="start"
+          decelerationRate="fast"
+          style={{ marginTop: 12, marginHorizontal: -20 }}
+          contentContainerStyle={{ gap: 10, paddingHorizontal: 20 }}
+        >
+          {cards}
+        </ScrollView>
+      )}
     </View>
   );
 }
