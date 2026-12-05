@@ -6,6 +6,8 @@ import { useAuth } from '../providers/AuthProvider';
 import { loadNewHereCard, setNewHereCard } from '../lib/newHereCard';
 import { Icon } from './Icon';
 import { tx } from './primitives';
+import { desktopUi } from '../theme';
+import { useLayout } from '../lib/layout';
 
 export const NEW_HERE_COPY = {
   title: 'New here? How TaskDrop works',
@@ -20,6 +22,7 @@ export const NEW_HERE_COPY = {
  */
 export function HomeNewHereCard() {
   const t = useTheme();
+  const { desktop } = useLayout();
   const { go } = useNav();
   const { userId } = useAuth();
   const [on, setOn] = useState(false);
@@ -33,6 +36,7 @@ export function HomeNewHereCard() {
     };
   }, [userId]);
 
+  // Desktop (task 1.27): the page's gap sits above it, radius 16, 16 / 14 text.
   if (!on || !userId) return null;
   const close = () => {
     setOn(false);
@@ -45,10 +49,10 @@ export function HomeNewHereCard() {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        marginTop: 14,
-        padding: 12,
-        paddingLeft: 14,
-        borderRadius: 18,
+        marginTop: desktop ? 0 : 14,
+        padding: desktop ? 16 : 12,
+        paddingLeft: desktop ? 20 : 14,
+        borderRadius: desktop ? 16 : 18,
         borderWidth: 1,
         borderColor: t.colors.line,
         backgroundColor: t.colors.accentSoft,
@@ -58,8 +62,8 @@ export function HomeNewHereCard() {
         <Icon name="sparkle" size={18} color={t.colors.accentDeep} />
       </View>
       <View style={{ flex: 1 }}>
-        <RNText style={tx('800', 14, t.colors.ink)}>{NEW_HERE_COPY.title}</RNText>
-        <RNText style={tx('400', 12.5, t.colors.muted, { marginTop: 2 })}>{NEW_HERE_COPY.body}</RNText>
+        <RNText style={tx('800', desktop ? desktopUi.type.cardTitle.fontSize : 14, t.colors.ink)}>{NEW_HERE_COPY.title}</RNText>
+        <RNText style={tx('400', desktop ? desktopUi.type.body.fontSize : 12.5, t.colors.muted, { marginTop: 2 })}>{NEW_HERE_COPY.body}</RNText>
       </View>
       <Pressable
         onPress={() => go('intro', { replay: true })}
