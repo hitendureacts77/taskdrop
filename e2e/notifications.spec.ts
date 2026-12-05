@@ -71,7 +71,8 @@ test("notification settings: kind chips, the gear, and a switch the server keeps
   try {
     const page = await context.newPage();
     await page.goto("/notifications");
-    for (const chip of ["All", "Offers", "Messages", "Money", "Updates"]) {
+    // The first chip is "Any type" (plan 1.31 D, PR 894).
+    for (const chip of ["Any type", "Offers", "Messages", "Money", "Updates"]) {
       await expect(page.getByRole("button", { name: chip, exact: true }).first()).toBeVisible();
     }
     await page.getByRole("button", { name: "Money", exact: true }).first().click();

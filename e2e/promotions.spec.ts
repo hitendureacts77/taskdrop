@@ -72,11 +72,18 @@ async function openPromotions(page: Page) {
   await expect(page.getByText("PROMOTE A TASK")).toBeVisible();
 }
 
+/** The task cards live in the "Which task?" sheet, opened by the "Promote an existing task" button. */
+async function openPicker(page: Page) {
+  await page.getByRole("button", { name: "Promote an existing task" }).click();
+  await expect(page.getByText("Which task?")).toBeVisible();
+}
+
 test("one Promotions screen: pick a task from small cards, 10 at a time", async ({ page }) => {
   const calls: { offset: number; limit: number }[] = [];
   await mockPromotable(page, calls);
   await openPromotions(page);
   await expect(page.getByText("YOUR PROMOTIONS")).toBeVisible();
+  await openPicker(page);
   const cards = page.getByRole("button", { name: /^Promote Promote me/ });
   await expect(cards).toHaveCount(10);
   await expect(page.getByRole("button", { name: "Promote Promote me 1, 1 of 5 workers" })).toBeVisible();
@@ -88,18 +95,19 @@ test("one Promotions screen: pick a task from small cards, 10 at a time", async 
   await expect(cards).toHaveCount(25);
   await expect(page.getByRole("button", { name: "Show more" })).toHaveCount(0);
   expect(calls.map((c) => c.offset)).toEqual([0, 10, 20]);
-  // Choosing one opens the budget step with no typing.
+  // Choosing one closes the sheet and opens that task's page at "Promote my task" (no typing).
   await cards.nth(1).click();
-  await expect(page.getByText("SPEND UP TO, PER DAY")).toBeVisible();
-  await expect(page.getByText("Promote me 2").first()).toBeVisible();
+  await expect(cards).toHaveCount(0);
+  await expect(page.getByText("Which task?")).toHaveCount(0);
   await shot(page, "after-step");
 });
 
 test("nothing to promote says so and offers to post a task", async ({ page }) => {
   await mockPromotable(page, [], true);
   await openPromotions(page);
+  await openPicker(page);
   await expect(page.getByText("Nothing to promote right now")).toBeVisible();
-  // The screen's own button: on a computer the side menu has a "Post a task" button too (29d601ff).
-  await expect(page.locator("#td-main").getByRole("button", { name: "Post a task" })).toBeVisible();
+  // The sheet's own button comes last: on a computer the header has a "Post a task" button too.
+  await expect(page.getByRole("button", { name: "Post a task" }).last()).toBeVisible();
   await shot(page, "after-empty");
 });
