@@ -67,7 +67,7 @@ So "the application is complete" is a fair sentence on Sunday night. "TaskDrop i
 | Maps: MapLibre with OpenFreeMap | Keep | Free | Free | OpenFreeMap allows business use with no limit. MapTiler's and Stadia's free plans do not |
 | Place search: Google | Keep | Free monthly allowance | Capped at 2,000 a day (5.3) | The ₹1,000 budget alert |
 | Android builds: Expo (EAS) | Keep, **build on this PC first** | Free (15 cloud builds a month) | Free; own project | $19 a month above 1,000 people getting app updates |
-| Phone sign-in | WhatsApp: the person sends the message (S.6), ₹0. No SMS (you, 3 Dec) | WhatsApp, or the code shown on screen for testing | Google or username | A real WhatsApp number is needed before more than 5 phones can use it |
+| Phone sign-in | WhatsApp: the person sends the message (S.6), ₹0. No SMS (you, 3 Dec) | WhatsApp and Google only on every screen (you, 5 Dec); the on-screen test code is kept for automated tests only | Google or username | A real WhatsApp number is needed before more than 5 phones can use it |
 | Sign-in emails | Add before launch, only if any sign-in email is sent | Not needed | Resend's free plan (3,000 a month) as Supabase's mail sender. Supabase's own sender is 2 an hour, team addresses only | $20 a month above 3,000 |
 | Payments: Razorpay | Keep (decision 3) | Test mode | Live mode: 2% + GST a payment, Route 0.25% a transfer | See decision 59 |
 | Code: GitHub | Keep. Public today, which is why checks cost nothing | | | Decision 60 |
@@ -7482,6 +7482,7 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 
 ## Changelog
 
+- **2026-12-05 (No phone code on screen; Enhance with AI for guests · Done 5 Dec):** [x] the guest "Post my task" sheet and the sign-in page no longer show the number box or texted code: WhatsApp and Google only (you, 5 Dec: "We are not using any OTP features"). The admin switch stays on for staging because automated tests sign in with the on-screen code; only test browsers (or a staging link with `?phone-door=1`) see it. "Enhance my post with AI" was already live on taskdrop.in but hidden from guests; guests now see it, sign in with WhatsApp or Google on tap, and the rewrite runs by itself. Production: switch `signin_phone` off there with the S.6 release.
 - **2026-12-05 (Find work map on a short screen, fix drawn · design only):** two options in `docs/design/short-screen-map/index.html`; waiting for your pick. Nothing in the app changed.
 - **2026-12-04 (Browser tests green again · Done 4 Dec, PR 845):** [x] the three red tests are fixed and the full run on `6ee4d043` passed. Found while checking: on a short screen the Find work map is hidden behind the bottom sheet (noted in R.2).
 - **2026-12-04 (Plan tidy-up: out-of-date lines · Done 4 Dec):** [x] closed lines that events had overtaken (SMS safety 2.8, keyboard 1.8 you had accepted, branches already deleted, picomatch, old app update, D32 Home look, Vercel and custom-domain follow-ups). 2.16, 3.3c, 5.8, 5.8b and 5.10 are now reference cards, not open tasks. The "Do these now" table is current. Found while checking: the browser tests are red.

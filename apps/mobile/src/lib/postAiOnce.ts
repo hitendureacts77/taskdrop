@@ -6,9 +6,13 @@
 
 export type PostDraft = { id: string; prompt: string; savedAt: number; aiUsed?: boolean };
 
-/** Whether the button is offered: to a signed-in person whose post has not had its one rewrite. */
-export function offerEnhance(s: { signedIn: boolean; used: boolean; busy: boolean; unavailable: boolean }): boolean {
-  return s.signedIn && !s.used && !s.busy && !s.unavailable;
+/**
+ * Whether the button is offered: to anyone whose post has not had its one rewrite. A guest sees it too (owner,
+ * 5 Dec 2026: it looked missing on taskdrop.in); their tap asks them to sign in first (WhatsApp or Google), and
+ * the server still answers only a signed-in person.
+ */
+export function offerEnhance(s: { used: boolean; busy: boolean; unavailable: boolean }): boolean {
+  return !s.used && !s.busy && !s.unavailable;
 }
 
 /**

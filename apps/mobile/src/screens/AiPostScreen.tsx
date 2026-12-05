@@ -80,11 +80,14 @@ import { readGuestArea } from '../lib/guestAreaStore';
 import { loadRecentPlaces } from '../lib/recentPlaces';
 import { PLACE_MISSING_LINE, PROMPT_MAX, WIZARD_VERSION, isStale, normalize, ownerMatches, placeMissing, promptTooLong, resumable, type WizardSnapshot } from '../lib/postWizard';
 import {
+  askEnhanceAfterSignIn,
   clearWizard,
+  dropEnhanceAfterSignIn,
   loadWizard,
   peekWizard,
   requestResumeSubmit,
   saveWizard,
+  takeEnhanceAfterSignIn,
   takeResumeSubmit,
   useResumeSignal,
 } from '../lib/postWizardStore';
@@ -191,6 +194,7 @@ export function AiPostScreen() {
   const { userId, guest } = useAuth();
   const draftOwner = userId ?? (guest ? GUEST_DRAFTS_OWNER : null);
   const postRef = useRef<() => Promise<void>>(async () => {});
+  const enhanceRef = useRef<() => void>(() => {});
   const { setMode } = useMode();
   // Desktop web (>= 1024): the steps sit on a FormPage card with a live preview beside it. Layout only.
   const { desktop } = useLayout();
@@ -301,6 +305,8 @@ export function AiPostScreen() {
   const [safetyOpen, setSafetyOpen] = useState(false);
   // Review A2: a guest's "Post my task" opens the sign-in sheet over Review; once the account is ready it posts.
   const [guestSheet, setGuestSheet] = useState(false);
+  // What the sheet is for: posting, or "Enhance my post with AI" (needs an account; it runs once signed in).
+  const [guestFor, setGuestFor] = useState<'post' | 'enhance'>('post');
   const postedFromGuest = useRef(false);
 
   // Auto-hire accepts an offer the moment it arrives, so the money has to be
@@ -557,6 +563,14 @@ export function AiPostScreen() {
     void postRef.current();
   }, [hydrated, userId, resumeSignal]);
 
+  // Signed in from "Enhance my post with AI" on the guest sheet: run the rewrite once, now the account is here and
+  // the kept post is back in place (this screen may be a new copy of the one the guest tapped on).
+  useEffect(() => {
+    if (!hydrated || !userId || guestSheet) return;
+    if (!takeEnhanceAfterSignIn()) return;
+    enhanceRef.current();
+  }, [hydrated, userId, guestSheet]);
+
   // Start from where the poster lives: most jobs are near home. The address saved as Home
   // first, then the profile's area. Never over a place already chosen or put back.
   const placeRef = useRef(place);
@@ -660,7 +674,19 @@ export function AiPostScreen() {
    * text as it is and does not use up the one rewrite.
    */
   const enhance = () => {
-    if (aiSending.current || aiBusy || aiUsed || !userId) return;
+    if (aiSending.current || aiBusy || aiUsed) return;
+    if (!userId) {
+      // A guest signs in on the sheet first (WhatsApp or Google); the rewrite then runs by itself. The steps are
+      // kept first, so Google's round trip on the web brings the post back (one more tap there).
+      if (!guest) return;
+      cancelSave();
+      const s = snapshot();
+      if (s) void saveWizard(s);
+      askEnhanceAfterSignIn();
+      setGuestFor('enhance');
+      setGuestSheet(true);
+      return;
+    }
     aiSending.current = true;
     // What "Back to my text" returns to: the text as it stood before the rewrite.
     const before = { title, description, category };
@@ -903,6 +929,8 @@ export function AiPostScreen() {
       const s = snapshot();
       if (s) await saveWizard({ ...s, submitAfterAuth: true });
       resumeArmed.current = true;
+      dropEnhanceAfterSignIn();
+      setGuestFor('post');
       setGuestSheet(true);
       return;
     }
@@ -992,6 +1020,7 @@ export function AiPostScreen() {
     }
   };
   postRef.current = () => post();
+  enhanceRef.current = () => enhance();
 
   // Each step opens at its top.
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -1473,7 +1502,7 @@ export function AiPostScreen() {
   // and its waiting line take the same room, so nothing below moves.
   const aiControls = (
     <>
-      {hydrated && (aiBusy || offerEnhance({ signedIn: !!userId, used: aiUsed, busy: aiBusy, unavailable: aiGone || aiUsedUp })) ? (
+      {hydrated && (aiBusy || offerEnhance({ used: aiUsed, busy: aiBusy, unavailable: aiGone || aiUsedUp })) ? (
         <View style={{ marginTop: 12 }}>
           {aiBusy ? (
             <View
@@ -2333,9 +2362,15 @@ export function AiPostScreen() {
       />
       <GuestPostSheet
         visible={guestSheet}
-        onClose={() => setGuestSheet(false)}
+        reason={guestFor}
+        onClose={() => {
+          setGuestSheet(false);
+          dropEnhanceAfterSignIn();
+        }}
         onReady={() => {
           setGuestSheet(false);
+          // Signed in for the AI: the effect above runs the rewrite once the account shows here.
+          if (guestFor === 'enhance') return;
           postedFromGuest.current = true;
           requestResumeSubmit();
         }}

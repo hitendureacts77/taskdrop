@@ -34,6 +34,7 @@ import { AgeLocked, TurnedAway } from '../components/AgeGate';
 import { KeyboardScrollView, RevealWhen } from '../components/KeyboardScrollView';
 import { maskedMobile } from '../lib/whatsappSignIn';
 import { useSignInFlow } from '../lib/useSignInFlow';
+import { phoneCodeOffered } from '../lib/phoneCodeDoor';
 import { ResendLink } from '../components/ResendLink';
 import { LiveStrip, liveStripShows, useLiveCounts } from '../components/LiveStrip';
 import { FROM_GUEST, clearGuestHandoff, declineAccount, markGuestHandoff, releaseAccountHold, runPendingAfterSignIn } from '../lib/guest';
@@ -91,6 +92,8 @@ export function AccessScreen() {
   }, [fromGuest]);
   // Sign-in methods the admin panel has switched off are not offered (the server refuses them too, except Google).
   const { features } = useAppConfig();
+  // No texted codes for people (owner, 5 Dec 2026): WhatsApp and Google; the number box is for test browsers.
+  const phoneOn = phoneCodeOffered(features.signInPhone);
 
   const flow = useSignInFlow({
     // Signed in by code: a hiccup while choosing the next page must not say the code was wrong and leave them here.
@@ -215,7 +218,7 @@ export function AccessScreen() {
     stage === 'number'
       ? {
           title: 'Get help, near or far.\nOr earn.',
-          sub: !features.signInPhone
+          sub: !phoneOn
             ? 'New or returning, we’ll know.'
             : desktop
               ? 'All it takes is your mobile number. New or returning, we’ll know.'
@@ -454,7 +457,7 @@ export function AccessScreen() {
                   </Pressable>
                   {/* Desktop keeps the column short (task 1.27): the line is the button's hint there. */}
                   {desktop ? null : <RNText style={tx('500', 12, t.colors.muted, { marginTop: 8, textAlign: 'center' })}>No code to type</RNText>}
-                  {features.signInPhone ? (
+                  {phoneOn ? (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: desktop ? u(20) : 18 }}>
                       <View style={{ flex: 1, height: 1, backgroundColor: t.colors.line }} />
                       <RNText style={tx('500', desktop ? u(13) : 12, t.colors.muted)}>or</RNText>
@@ -464,7 +467,7 @@ export function AccessScreen() {
                 </>
               ) : null}
               {/* Text codes can be switched off (admin, Controls): then no number field and no code button. */}
-              {features.signInPhone ? (
+              {phoneOn ? (
               <>
               {/* The number, big, on a line that fills as it is typed. On a phone the box sits low
                   (under the tall picture), so it scrolls itself above the keyboard when it gets focus. */}
