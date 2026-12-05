@@ -212,7 +212,7 @@ export function NotificationsScreen() {
     </View>
   );
   const chips = (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel="Kinds of alerts" contentContainerStyle={{ gap: 8 }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityLabel="Kinds of alerts" contentContainerStyle={{ gap: 8, paddingRight: 24 }}>
       {KIND_CHIPS.map((c) => (
         <Chip key={c.key} label={c.label} active={chip === c.key} onPress={() => setChip(c.key)} />
       ))}

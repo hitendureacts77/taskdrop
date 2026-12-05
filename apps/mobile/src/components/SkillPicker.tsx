@@ -31,8 +31,19 @@ export function useCatalog(kind: CatalogKind): CatalogItem[] {
   return items;
 }
 
-function TermPill({ label, on, fresh, onPress }: { label: string; on: boolean; fresh?: boolean; onPress: () => void }) {
+function TermPill({ label, on, fresh, onPress }: { label: string; on: boolean; fresh?: boolean; onPress?: () => void }) {
   const t = useTheme();
+  // No handler: a plain label (the "already covered by" line), not a button.
+  if (!onPress) {
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: t.colors.accentSoft, borderWidth: 1.5, borderColor: t.colors.accent, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 13 }}>
+        <Icon name="check" size={14} color={t.colors.accentDeep} strokeWidth={2.6} />
+        <RNText style={tx('700', 13, t.colors.accentDeep)} numberOfLines={1}>
+          {label}
+        </RNText>
+      </View>
+    );
+  }
   return (
     <Pressable
       onPress={onPress}
@@ -184,7 +195,7 @@ export function AddTermCard({
         <View style={box(t.colors.surface2, t.colors.line)}>
           <RNText style={tx('600', 13.5, t.colors.text)}>This is already covered by</RNText>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <TermPill label={res.term.label} on onPress={() => undefined} />
+            <TermPill label={res.term.label} on />
             {res.term.uses > 0 ? <RNText style={tx('500', 12.5, t.colors.muted)}>{w.usesLine(res.term.uses)}</RNText> : null}
           </View>
           <PrimaryButton

@@ -150,6 +150,15 @@ export function raisedBudget(rupees: number, limits: Limits): number | null {
   return out > rupees ? out : null;
 }
 
+/**
+ * The amount the "Keep" chip returns to. `kept` is remembered when "Use" is tapped; it only counts while the budget
+ * is still that pair (the kept amount or its raised one). Anything else (another chip, a typed amount) resets it.
+ */
+export function keepBudget(kept: number | null, budget: number | null, limits: Limits): number | null {
+  if (kept !== null && budget !== null && (budget === kept || budget === raisedBudget(kept, limits))) return kept;
+  return budget;
+}
+
 /** "90 to 140 top shows a day". */
 export function estimateText(dayMinor: number, areaPriceMinor: number | null | undefined): string {
   const { low, high } = estimateTopShows(dayMinor, areaPriceMinor);

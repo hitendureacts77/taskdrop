@@ -28,11 +28,14 @@ export function ListingCard({
   owner,
   onPress,
   width,
+  inert,
 }: {
   task: Task | TaskWithPoster;
   owner?: boolean;
   onPress: () => void;
   width?: number;
+  /** A preview: same look, not pressable. */
+  inert?: boolean;
 }) {
   const t = useTheme();
   const w = useRailItemWidth(width ?? 0) || width;
@@ -45,6 +48,7 @@ export function ListingCard({
   return (
     <Pressy
       onPress={onPress}
+      disabled={inert}
       scaleTo={0.985}
       label={task.title}
       style={[cardSurface(t, 20), { width: w, overflow: 'hidden' }]}

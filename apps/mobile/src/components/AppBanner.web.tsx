@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, Text as RNText, View } from 'react-native';
+import { Pressable, Text as RNText, View, useWindowDimensions } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import {
   BANNER_SCROLL_PX,
@@ -31,6 +31,7 @@ export function AppBanner() {
   const t = useTheme();
   const [kind, setKind] = useState<BannerKind | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
+  const narrow = useWindowDimensions().width < 640;
 
   useEffect(() => {
     const { ua, touch } = browserInfo();
@@ -80,10 +81,10 @@ export function AppBanner() {
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <RNText style={tx('700', 14, t.colors.ink)} numberOfLines={1}>
-            {desktop ? 'Get the TaskDrop Android app' : 'TaskDrop for Android'}
+            {narrow ? 'Get the Android app' : desktop ? 'Get the TaskDrop Android app' : 'TaskDrop for Android'}
           </RNText>
           <RNText style={tx('400', 12, t.colors.muted)} numberOfLines={1}>
-            {desktop
+            {desktop && !narrow
               ? 'Free · scan the code with your Android phone · alerts the second someone replies'
               : 'Free · alerts the second someone replies'}
           </RNText>

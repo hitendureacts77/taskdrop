@@ -12,6 +12,7 @@ import {
   limitsFrom,
   parseBudget,
   clampBudget,
+  keepBudget,
   raisedBudget,
   estimateText,
   busyNote,
@@ -207,4 +208,12 @@ test('the alert line counts workers', () => {
   assert.equal(alertedText(18), 'We also sent one alert to 18 workers nearby.');
   assert.equal(alertedText(1), 'We also sent one alert to 1 worker nearby.');
   assert.equal(alertedText(0), '');
+});
+
+test('Keep returns to the amount kept before Use, and forgets it once the budget moves elsewhere', () => {
+  assert.equal(keepBudget(null, 80, LIMITS), 80);
+  assert.equal(keepBudget(80, 150, LIMITS), 80); // after "Use": 150 is the raised pair of 80
+  assert.equal(keepBudget(80, 80, LIMITS), 80);
+  assert.equal(keepBudget(80, 400, LIMITS), 400); // moved to another amount
+  assert.equal(keepBudget(80, null, LIMITS), null);
 });

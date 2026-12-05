@@ -8,7 +8,7 @@
 export type KindChip = 'all' | 'offers' | 'messages' | 'money' | 'updates';
 
 export const KIND_CHIPS: { key: KindChip; label: string }[] = [
-  { key: 'all', label: 'All' },
+  { key: 'all', label: 'Any type' },
   { key: 'offers', label: 'Offers' },
   { key: 'messages', label: 'Messages' },
   { key: 'money', label: 'Money' },
