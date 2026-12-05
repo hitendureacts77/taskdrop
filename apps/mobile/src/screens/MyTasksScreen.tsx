@@ -8,7 +8,6 @@ import { AppHeader } from '../components/AppHeader';
 import { Icon } from '../components/Icon';
 import { BottomSheet, ConfirmDialog, EmptyState, Grid, LoadFailed, MenuRow, Pill, PillTabs, Shimmer, StatTile, timeAgo, useSwipeTabs } from '../components/kit';
 import { WorkCard } from '../components/WorkCard';
-import { BidSheet } from '../components/BidSheet';
 import { useUnsaveConfirm } from '../components/UnsaveConfirm';
 import { DateTimeSheet, formatDeadline } from '../components/DateTimeSheet';
 import { dueFor } from '../lib/taskBrief';
@@ -926,7 +925,6 @@ function MyWork() {
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const unsaveConfirm = useUnsaveConfirm();
   const [stats, setStats] = useState<MyStats | null>(null);
-  const [bidTask, setBidTask] = useState<Task | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
   const [limit, setLimit] = useState(DESK_PAGE);
@@ -1054,15 +1052,13 @@ function MyWork() {
   // No stats yet (or they failed), or no offers sent: a dash like the other tiles, not a made-up 0%.
   const success = w ? successPercent(w.quotesPlaced, w.quotesWon, counts[1]) : '–';
 
-  // A pending quote opens back up for editing: price, pitch, hours, date.
-  const editQuote = async (taskId?: string) => {
-    if (!taskId) return;
-    const task = await getTask(taskId).catch(() => null);
-    if (!task) return flash('That task is no longer available');
-    setBidTask(task);
+  // A pending offer opens the task page on its offer box (task 1.32 A, owner 5 Dec 2026): the task, the offer and
+  // Edit offer in one place, not a bare sheet over the list. The page says so when the task is gone.
+  const editQuote = (taskId?: string) => {
+    if (taskId) go('taskDetail', { taskId, focus: 'offer' });
   };
   const openWorkRow = (row: ViewRow) =>
-    tab === 1 && row.state === 'PENDING' ? void editQuote(row.taskId) : openRow(row, { go, flash, setOpenTask, startedOf });
+    tab === 1 && row.state === 'PENDING' ? editQuote(row.taskId) : openRow(row, { go, flash, setOpenTask, startedOf });
 
   const needItems = useMemo(
     () =>
@@ -1157,7 +1153,7 @@ function MyWork() {
       quoted={offers.has(task.id)}
       commission={fees.commission}
       onOpen={() => go('taskDetail', { row: taskToFeedRow(task) })}
-      onApply={() => setBidTask(task)}
+      onApply={() => go('taskDetail', { row: taskToFeedRow(task), focus: 'offer' })}
       onToggleSave={() => unsaveConfirm.ask(() => void unsave(task.id))}
     />
   );
@@ -1358,7 +1354,6 @@ function MyWork() {
           onEndReachedThreshold={1}
         />
       )}
-      <BidSheet task={bidTask} visible={bidTask !== null} onClose={() => setBidTask(null)} onPlaced={() => void refresh()} />
       {unsaveConfirm.dialog}
     </Screen>
   );

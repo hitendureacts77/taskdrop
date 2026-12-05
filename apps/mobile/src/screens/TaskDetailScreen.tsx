@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { NowBadge } from '../components/NowParts';
 import { isNowTask } from '../lib/nowTask';
 import { unitLine } from '../lib/priceUnit';
-import { Badge, BackButton, ConfirmDialog, EmptyState, IconButton, LoadFailed, TopBar, systemHeader, timeAgo, timeLeft } from '../components/kit';
+import { Badge, BackButton, ConfirmDialog, EmptyState, IconButton, LoadFailed, SwipeTabs, TopBar, UnderlineTabs, systemHeader, timeAgo, timeLeft } from '../components/kit';
 import { ReportSheet } from '../components/ReportSheet';
 import { TaskQuestions } from '../components/TaskQuestions';
 import { Icon } from '../components/Icon';
-import { View, Text as RNText, Pressable, TextInput, Platform } from 'react-native';
+import { View, Text as RNText, Pressable, TextInput, Platform, ScrollView, type ScrollViewInstance } from 'react-native';
 import { findContactIssue, maskContacts, offerIssueMessage } from '../lib/mask';
 import { Screen, Card, Button, formatINR, cardSurface } from '../components/ui';
 import { AmountField } from '../components/AmountField';
@@ -50,7 +50,7 @@ import { initialTiming, timingFields, type OfferTiming } from '../lib/offerTimin
 import { roughPlace } from '../lib/place';
 import { PresenceLabel } from '../components/PresenceDot';
 import { PersonFace } from '../components/JobPageParts';
-import { TaskOffersBoard } from '../components/TaskOffersBoard';
+import { TaskOffersBoard, TaskOffersCard, useTaskOffers } from '../components/TaskOffersBoard';
 import { HuntFinderPanel } from '../components/Hunt';
 import { isHunt } from '../lib/hunt';
 import { OFFER_COPY, isDuplicateOfferError } from '../lib/offerState';
@@ -163,16 +163,18 @@ function TaskLoadFailed() {
 function TaskById() {
   const { params, back, replace } = useNav();
   const taskId = typeof params.taskId === 'string' ? params.taskId : null;
+  const focusOffer = params.focus === 'offer';
   useEffect(() => {
     if (!taskId) return;
     let alive = true;
     void readTaskLink(taskId, getTask, roughPlace).then((to) => {
-      if (alive) replace(to.screen, { ...to.params, taskId });
+      // An Apply or Edit offer that opened the page by id keeps asking for the offer box (task 1.32 A).
+      if (alive) replace(to.screen, { ...to.params, taskId, ...(focusOffer ? { focus: 'offer' } : {}) });
     });
     return () => {
       alive = false;
     };
-  }, [taskId, replace]);
+  }, [taskId, replace, focusOffer]);
   if (!taskId) return <TaskUnavailable />;
   return (
     <Screen padded={false}>
@@ -671,8 +673,30 @@ function TaskDetailBody() {
       : { title: detail.title, onBack: back, right: actions },
   );
   const desk = deskHeader !== undefined;
+  // Phones (and the website under desktop width): one column of cards (task 1.32 A).
+  const phone = !desk;
+  // What other workers are offering is open to a signed-in worker on someone's open request (V08b, migration 324).
+  const boardOn =
+    worker && !guest && !!userId && !!realId && !isService && !huntTask && live?.kind === 'request' && live.open && otherId !== userId;
+  // Owner, 5 Dec 2026 (task 1.32 A): on a phone a worker's open request reads like the customer's own task page, with
+  // an Overview tab (the task card, then the offer box) and an Offers tab. Until the task is read, a request opened
+  // in Earn mode is drawn that way already, so the page does not jump when it arrives.
+  const tabbed = phone && worker && !guest && !!userId && !!realId && (live ? boardOn : !isService && otherId !== userId);
+  const [tab, setTab] = useState(0);
+  const board = useTaskOffers(tabbed ? realId : null, offersKey);
+  const offersTotal = board?.total ?? 0;
+  // Apply and Edit offer open the page on the offer box (task 1.32 A): the scroll follows it while the page settles
+  // (the task and the customer arrive), and stops once the person scrolls.
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const focusUntil = useRef(params.focus === 'offer' ? Date.now() + 2500 : 0);
+  const onOfferLayout = (y: number) => {
+    if (Date.now() > focusUntil.current) return;
+    scrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: false });
+  };
+  // The one-line header holds the title when it fits; a longer one stays in full on the task card as well.
+  const titleInHeader = tabbed && detail.title.length <= 28;
   // The header holds one line: a title too long for it stays in full in the first card as well.
-  const titleInPage = !desk || detail.title.length > 56;
+  const titleInPage = phone ? !titleInHeader : detail.title.length > 56;
   const deskCard = { ...cardSurface(t, 18), padding: 22 } as const;
 
   const headerRow = (
@@ -692,10 +716,8 @@ function TaskDetailBody() {
             flexDirection: 'row',
             alignItems: 'center',
             gap: 13,
-            marginTop: split ? 12 : desk ? 0 : 16,
-            paddingBottom: split || desk ? 0 : 15,
-            borderBottomWidth: split || desk ? 0 : 1,
-            borderBottomColor: t.colors.line,
+            // On a phone it sits on a card of its own too (task 1.32 A), like the desktop's one column.
+            marginTop: split ? 12 : 0,
           }}
         >
           {/* The customer's face is jade and a worker's royal blue, whatever mode you are in (V08a, "two palettes"). */}
@@ -704,7 +726,7 @@ function TaskDetailBody() {
             look="solid"
             name={displayName}
             lastSeen={other ? other.lastSeen : undefined}
-            ring={desk ? t.colors.surface : t.colors.bg}
+            ring={t.colors.surface}
           />
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
@@ -730,7 +752,6 @@ function TaskDetailBody() {
     <View
       testID="now-task-card"
       style={{
-        marginTop: desk ? 0 : 16,
         backgroundColor: t.colors.nowFill,
         borderRadius: 26,
         padding: 20,
@@ -747,7 +768,9 @@ function TaskDetailBody() {
         {live?.createdAt ? <RNText style={tx('700', 13, t.colors.onNowSoft)}>Posted {timeAgo(live.createdAt)}</RNText> : null}
       </View>
       <View style={{ gap: 6 }}>
-        <RNText accessibilityRole="header" style={tx('800', 30, t.colors.onNow, { letterSpacing: -0.8, lineHeight: 36 })}>{detail.title}</RNText>
+        {titleInHeader ? null : (
+          <RNText accessibilityRole="header" style={tx('800', 30, t.colors.onNow, { letterSpacing: -0.8, lineHeight: 36 })}>{detail.title}</RNText>
+        )}
         <RNText style={tx('800', 56, t.colors.onNow, { letterSpacing: -2.2, lineHeight: 60, fontVariant: ['tabular-nums'] })}>{formatINR(detail.amountMinor)}</RNText>
         {live?.unit ? <RNText style={tx('700', 14, t.colors.onNowSoft, { fontVariant: ['tabular-nums'] })}>{live.unit}</RNText> : null}
       </View>
@@ -771,9 +794,10 @@ function TaskDetailBody() {
 
   const titleBlock = (
         <>
-        {nowHead}
+        {/* A phone draws the red card above the task card, not inside it. */}
+        {phone ? null : nowHead}
         {isNow ? null : (
-        <RNText style={tx('700', 10, tagInk(t, detail.tag), { letterSpacing: 1.6, marginTop: desk ? 0 : 16 })}>
+        <RNText style={tx('700', 10, tagInk(t, detail.tag), { letterSpacing: 1.6 })}>
           {detail.category ? detail.category.toUpperCase() : detail.tag}
         </RNText>
         )}
@@ -860,31 +884,20 @@ function TaskDetailBody() {
 
   const questionsBlock =
     worker && !isService && realId && !verdict ? (
-      <TaskQuestions taskId={realId} role="ask" posterName={other?.name} style={{ marginTop: desk ? 0 : t.spacing.xl }} />
+      <TaskQuestions taskId={realId} role="ask" posterName={other?.name} style={{ marginTop: 0 }} />
     ) : null;
-
-  const detailBlock = (
-        <>
-        {detailRowsBlock}
-        {questionsBlock}
-        </>
-  );
 
   // What other workers are offering on this open request, before and after sending your own (V08b). Workers
   // only, signed in, never on a service, a City Hunt or your own task; the server decides the rest (migration 324).
+  // On a phone the list is the Offers tab (task 1.32 A), drawn from the page's own read below.
   const offersBoard =
-    worker && !guest && userId && realId && !isService && !huntTask && live?.kind === 'request' && live.open && otherId !== userId ? (
-      // On a phone it follows the offer card, whose own bottom margin is the gap above it.
-      <TaskOffersBoard taskId={realId} refreshKey={offersKey} style={split ? { marginTop: 16 } : desk ? undefined : { marginBottom: t.spacing.xl }} />
+    boardOn && realId && !phone ? (
+      <TaskOffersBoard taskId={realId} refreshKey={offersKey} style={split ? { marginTop: 16 } : undefined} />
     ) : null;
 
-  // Two panes: the offer card sits at the top of the right column, with the poster card under it. Desktop's one
-  // column of cards spaces them itself.
-  const offerGap = split
-    ? { marginTop: 0, marginBottom: 12 }
-    : desk
-      ? { marginTop: 0, marginBottom: 0 }
-      : { marginTop: t.spacing.xl, marginBottom: t.spacing.xl };
+  // Two panes: the offer card sits at the top of the right column, with the poster card under it. A column of cards
+  // (desktop, phone) spaces them itself.
+  const offerGap = split ? { marginTop: 0, marginBottom: 12 } : { marginTop: 0, marginBottom: 0 };
   // Plan B invite (task 292): a helper invited with several others sees it here; it draws nothing when there is none.
   const inviteCard =
     worker && realId && userId ? (
@@ -1173,7 +1186,7 @@ function TaskDetailBody() {
             </View>
           ) : (
             // With the offers list on the page, the line over the button says who sees what: not twice.
-            worker && realId && !offersBoard ? (
+            worker && realId && !boardOn ? (
               <RNText style={tx('400', 13, t.colors.muted, { marginTop: 14, textAlign: 'center' })}>
                 Quick. The customer sees your price and your profile.
               </RNText>
@@ -1422,19 +1435,99 @@ function TaskDetailBody() {
     );
   }
 
-  return (
-    <Screen scroll padded={false}>
-      <FadeIn style={{ paddingHorizontal: 20, paddingTop: 8 }}>
-        {headerRow}
-        {posterCard}
+  // Phone (task 1.32 A, owner 5 Dec 2026: "the task card and what was written should come in one place"): the
+  // customer on a card, then ONE card with the whole task, then what the worker can do with it.
+  const phoneCard = { ...cardSurface(t, 18), padding: 16 } as const;
+  const overview = (
+    <FadeIn style={{ gap: 16 }}>
+      {tabbed ? null : headerRow}
+      <View style={{ ...phoneCard, paddingVertical: 14 }}>{posterCard}</View>
+      {nowHead}
+      <View testID="task-card" style={phoneCard}>
         {titleBlock}
         {priceRow}
         {optionsRow}
-        {detailBlock}
-        {inviteCard}
-        {offerPanel}
-        {offersBoard}
-      </FadeIn>
+        {detailRowsBlock}
+      </View>
+      {offerPanel ? <View onLayout={(e) => onOfferLayout(e.nativeEvent.layout.y)}>{offerPanel}</View> : null}
+      {inviteCard}
+      {questionsBlock}
+      {tabbed ? (
+        <Pressable
+          onPress={() => {
+            setTab(1);
+            scrollRef.current?.scrollTo({ y: 0, animated: false });
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="See all offers"
+          style={({ pressed }) => ({
+            ...phoneCard,
+            paddingVertical: 14,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            opacity: pressed ? 0.85 : 1,
+          })}
+        >
+          {/* The count is on the Offers tab above: said once a screen. */}
+          <RNText style={tx('700', 14.5, t.colors.accentDeep)}>See all offers</RNText>
+          <Icon name="chevronRight" size={16} color={t.colors.accentDeep} />
+        </Pressable>
+      ) : null}
+    </FadeIn>
+  );
+  const scroller = (content: ReactNode) => (
+    <ScrollView
+      ref={scrollRef}
+      style={{ flex: 1 }}
+      contentContainerStyle={{ paddingHorizontal: 20, paddingTop: tabbed ? 12 : 8, paddingBottom: t.spacing.xxl }}
+      showsVerticalScrollIndicator={false}
+      onScrollBeginDrag={() => {
+        focusUntil.current = 0;
+      }}
+    >
+      {content}
+    </ScrollView>
+  );
+
+  if (!tabbed) {
+    // A closed task, a service, a City Hunt, a guest, Hire mode or your own task: the same cards in one column.
+    return (
+      <Screen padded={false}>
+        {scroller(overview)}
+        {sheets}
+      </Screen>
+    );
+  }
+
+  // A worker on someone's open request: the customer's page layout (TaskManageScreen), header, status, then two tabs.
+  return (
+    <Screen padded={false}>
+      <TopBar title={titleInHeader ? detail.title : 'Task'} onBack={back} right={actions} />
+      {live ? (
+        <View style={{ flexDirection: 'row', gap: 6, paddingHorizontal: 20, marginTop: Platform.OS === 'web' ? -4 : 8 }}>
+          <Badge label="Open" tone="accent" />
+          {live.auto ? <Badge label="Auto-hire" tone="neutral" /> : null}
+        </View>
+      ) : null}
+      <View style={{ marginTop: 10 }}>
+        <UnderlineTabs tabs={['Overview', offersTotal > 0 ? `Offers (${offersTotal})` : 'Offers']} active={tab} onPick={setTab} />
+      </View>
+      <SwipeTabs index={tab} count={2} onChange={setTab}>
+        {scroller(
+          tab === 0 ? (
+            overview
+          ) : (
+            <FadeIn>
+              {board === null ? (
+                <RNText style={tx('600', 13.5, t.colors.muted)}>Couldn’t load the offers. Open the task again to try once more.</RNText>
+              ) : (
+                <TaskOffersCard board={board} bare />
+              )}
+            </FadeIn>
+          ),
+        )}
+      </SwipeTabs>
       {sheets}
     </Screen>
   );

@@ -19,10 +19,21 @@ const FIRST = 5;
  * and sends only those fields: never anyone's message, contacts or place. Draws nothing when the read fails.
  */
 export function TaskOffersBoard({ taskId, refreshKey = 0, style }: { taskId: string; refreshKey?: number; style?: ViewStyle }) {
+  const board = useTaskOffers(taskId, refreshKey);
+  if (board === null) return null;
+  return <TaskOffersCard board={board} style={style} />;
+}
+
+/**
+ * The read behind the board, for a page that needs the count too (the worker's task page puts it on its Offers tab,
+ * task 1.32 A): undefined while loading, null when the read failed or there is no task id, read again on focus.
+ */
+export function useTaskOffers(taskId: string | null, refreshKey = 0): TaskOfferBoard | null | undefined {
   const focusTick = useFocusTick();
   const [board, setBoard] = useState<TaskOfferBoard | null | undefined>(undefined);
 
   useEffect(() => {
+    if (!taskId) return;
     let alive = true;
     void listTaskOffers(taskId)
       .then((b) => alive && setBoard(b))
@@ -32,12 +43,20 @@ export function TaskOffersBoard({ taskId, refreshKey = 0, style }: { taskId: str
     };
   }, [taskId, refreshKey, focusTick]);
 
-  if (board === null) return null;
-  return <TaskOffersCard board={board} style={style} />;
+  return taskId ? board : null;
 }
 
 /** The card itself: undefined while loading. Split from the read so it can be drawn from any data. */
-export function TaskOffersCard({ board, style }: { board: TaskOfferBoard | undefined; style?: ViewStyle }) {
+export function TaskOffersCard({
+  board,
+  style,
+  bare = false,
+}: {
+  board: TaskOfferBoard | undefined;
+  style?: ViewStyle;
+  /** Under a tab that already names the list and its count: no heading of its own (each fact once a screen). */
+  bare?: boolean;
+}) {
   const t = useTheme();
   const [all, setAll] = useState(false);
   const offers = board?.offers ?? [];
@@ -47,17 +66,19 @@ export function TaskOffersCard({ board, style }: { board: TaskOfferBoard | undef
 
   return (
     <View testID="task-offers-board" style={[cardSurface(t, 18), { padding: 16 }, style]}>
-      <RNText accessibilityRole="header" style={tx('800', 15, t.colors.ink)}>
-        {total > 0 ? `Offers on this task (${total})` : 'Offers on this task'}
-      </RNText>
+      {bare ? null : (
+        <RNText accessibilityRole="header" style={tx('800', 15, t.colors.ink)}>
+          {total > 0 ? `Offers on this task (${total})` : 'Offers on this task'}
+        </RNText>
+      )}
       {/* Said once a screen: no "(0)" or order line over "No offers yet", and who sees the messages is said
           next to the offer box, not again here. */}
-      {offers.length > 0 ? <RNText style={tx('400', 12, t.colors.muted, { marginTop: 3, lineHeight: 17 })}>Lowest price first.</RNText> : null}
+      {offers.length > 0 ? <RNText style={tx('400', 12, t.colors.muted, { marginTop: bare ? 0 : 3, lineHeight: 17 })}>Lowest price first.</RNText> : null}
 
       {board === undefined ? (
-        <ActivityIndicator color={t.colors.muted} style={{ marginTop: 14, alignSelf: 'flex-start' }} />
+        <ActivityIndicator color={t.colors.muted} style={{ marginTop: bare ? 0 : 14, alignSelf: 'flex-start' }} />
       ) : offers.length === 0 ? (
-        <RNText style={tx('600', 13.5, t.colors.text, { marginTop: 14 })}>No offers yet. Be the first.</RNText>
+        <RNText style={tx('600', 13.5, t.colors.text, { marginTop: bare ? 0 : 14 })}>No offers yet. Be the first.</RNText>
       ) : (
         <View style={{ marginTop: 6 }}>
           {shown.map((o, i) => (

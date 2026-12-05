@@ -12,7 +12,6 @@ import { JOB_CHIPS, type JobsChip } from '../lib/homeJobs';
 import { reportError } from '../lib/errors';
 import { TrendingSection } from '../components/Trending';
 import { WorkCard, categoryLabel } from '../components/WorkCard';
-import { BidSheet } from '../components/BidSheet';
 import { useUnsaveConfirm } from '../components/UnsaveConfirm';
 import { FairRulesNote } from '../components/PromotedPill';
 import { NOW_LIST_NOTE, countNow, nowFirst } from '../lib/nowTask';
@@ -805,7 +804,6 @@ function FindWork({
   }, [clearSearchKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [saved, setSavedIds] = useState<Set<string>>(new Set());
   const unsaveConfirm = useUnsaveConfirm();
-  const [bidTask, setBidTask] = useState<Task | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const voice = useVoiceInput((text) => setQ((cur) => (cur ? cur + ' ' + text : text)), flash);
@@ -1064,7 +1062,11 @@ function FindWork({
   // Steady handlers per card, so WorkCard's memo can skip the cards nothing changed on.
   const cardActions = useItemHandlers((task: TaskWithPoster) => task.id, {
     open,
-    apply: (task: TaskWithPoster) => setBidTask(task),
+    // Apply opens the task page on its offer box (task 1.32 A): the task and the offer in one place.
+    apply: (task: TaskWithPoster) => {
+      if (promo?.badged.has(task.id)) void recordAdClick(task.id).catch(() => {});
+      go('taskDetail', { row: taskToFeedRow(task), focus: 'offer' });
+    },
     accept: (task: TaskWithPoster) =>
       quick.accept({ id: task.id, title: task.title, priceMinor: task.benchmark_minor, auto: task.assignment_mode === 'auto', inPerson: task.loc_lat !== null }),
     save: (task: TaskWithPoster) => toggleSave(task.id),
@@ -1264,7 +1266,6 @@ function FindWork({
   );
   const sheets = (
     <>
-      <BidSheet task={bidTask} visible={bidTask !== null} onClose={() => setBidTask(null)} onPlaced={() => void refresh()} />
       {unsaveConfirm.dialog}
       {quick.dialogs}
       <BottomSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="Filters">
