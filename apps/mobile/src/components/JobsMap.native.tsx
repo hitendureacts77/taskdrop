@@ -5,6 +5,8 @@ import { ML, type MapLibre } from '../lib/mapLibreNative';
 import { useTheme } from '../providers/ThemeProvider';
 import { tx } from './primitives';
 import { Icon } from './Icon';
+import { LocateButton } from './LocateButton';
+import { useLocateMe } from '../lib/useLocateMe';
 import { project, unproject } from './MapPicker.tiles';
 import {
   CLUSTER_PX,
@@ -160,6 +162,7 @@ function NativeJobsMap({ me, pins, selectedId, onSelect, height = 320, ringKm = 
   const [size, setSize] = useState({ w: 0, h: height });
   const [view, setView] = useState<ViewNow>({ lat: start.lat, lng: start.lng, glZoom: tileToGl(startZoom), pitch: 0 });
   const below = useFirstSymbolLayer(t.isDark);
+  const locating = useLocateMe();
   // Once the first location arrives, start there; after that the map is the person's to move.
   const moved = useRef(false);
 
@@ -242,13 +245,17 @@ function NativeJobsMap({ me, pins, selectedId, onSelect, height = 320, ringKm = 
   const spreadLive = usePinEpoch(zoom >= SPREAD_ZOOM ? 'spread' : 'stacked', SPREAD_MS + 100);
   const freshIds = useMemo(() => [...pins.filter((p) => p.fresh).slice(0, MAX_FRESH).map((p) => p.id)], [pins]);
 
-  const youAt = me ? project(me.lat, me.lng, zoom) : null;
+  // The real GPS position once "My location" found it, else the saved area.
+  const you = locating.gps ?? me;
+  const youKind = locating.gps ? 'live' : meKind;
+  const youAt = you ? project(you.lat, you.lng, zoom) : null;
+  const onYou = !!youAt && Math.abs(youAt.x - c.x) < 8 && Math.abs(youAt.y - c.y) < 8 && !!locating.gps;
   const youOnScreen = youAt ? { x: youAt.x - left, y: youAt.y - top } : null;
   // Names that would overlap step back, and pins under the buttons step aside (P1-14, lib/mapLabels.ts).
   const order = drawOrder(items, (id) => byId.get(id)?.amount);
   const labels = pinLabels(items, byId, offers, selectedId, mapWords(tone).many, {
-    avoid: youOnScreen ? [youRect(youOnScreen.x, youOnScreen.y, meKind === 'live')] : [],
-    controls: controlsRect(size, { right: 8, top: 8 + padTop, button: 36, gap: 6, count: bare ? 0 : (onExpand ? 1 : 0) + 2 + (me ? 1 : 0) }),
+    avoid: youOnScreen ? [youRect(youOnScreen.x, youOnScreen.y, youKind === 'live')] : [],
+    controls: controlsRect(size, { right: 8, top: 8 + padTop, button: 36, gap: 6, count: bare ? 0 : (onExpand ? 1 : 0) + 2 }),
   }, people);
 
   const delays = useMemo(() => introDelays(items, youOnScreen), [items, youOnScreen?.x, youOnScreen?.y]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -348,7 +355,7 @@ function NativeJobsMap({ me, pins, selectedId, onSelect, height = 320, ringKm = 
           </>
         ) : null}
 
-        {me ? <YouDot at={me} color={blue} kind={meKind} /> : null}
+        {you ? <YouDot at={you} color={blue} kind={youKind} /> : null}
 
         {/* Smallest offer first, and each pin lifted a little by its rank, so a bigger price that overlaps a smaller one sits on top. */}
         {order.map((i, rank) => {
@@ -461,17 +468,23 @@ function NativeJobsMap({ me, pins, selectedId, onSelect, height = 320, ringKm = 
         {onExpand ? control('Open the full map', onExpand, <Icon name="expand" size={16} color={t.colors.ink} />) : null}
         {control('Zoom in', () => move(here, Math.round(zoom) + 1, 250), <RNText style={tx('700', 18, t.colors.ink)}>+</RNText>)}
         {control('Zoom out', () => move(here, Math.round(zoom) - 1, 250), <RNText style={tx('700', 18, t.colors.ink)}>−</RNText>)}
-        {me
-          ? control(
-              'Back to my area',
-              () => {
-                move(me, START_ZOOM, 250);
-                moved.current = false;
-              },
-              <Icon name="compass" size={18} color={blue} />,
-            )
-          : null}
       </View>
+      )}
+
+      {bare ? null : (
+        <LocateButton
+          on={onYou}
+          busy={locating.busy}
+          note={locating.note}
+          blue={blue}
+          size={fill ? 48 : 40}
+          right={fill ? 16 : 8}
+          bottom={(fill ? 40 : 38) + padBottom}
+          onPress={async () => {
+            const at = await locating.locate((p) => move(p, 14, 500));
+            if (!at && me) move(me, START_ZOOM, 400);
+          }}
+        />
       )}
 
       {/* On the full map these notes live in the sheet (plan D14). */}
