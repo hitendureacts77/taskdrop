@@ -2694,7 +2694,7 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 </details>
 
 <details id="t1-29" data-short="5 Dec afternoon video notes">
-<summary>[CLAUDE] <b>1.29</b> Your 5 Dec afternoon video notes: calmer Home, map switch, simpler Explore, Show more <small>· added 5 Dec · Done 5 Dec 2026 · design approved by you 5 Dec · built in parallel and merged 5 Dec (PRs 875, 876, 877, 878) · staging app built 5 Dec (apk/taskdrop-staging-5dec-1-29-aa069b79.apk), installs when your phone is on USB · waiting for your look</small></summary>
+<summary>[CLAUDE] <b>1.29</b> Your 5 Dec afternoon video notes: calmer Home, map switch, simpler Explore, Show more <small>· added 5 Dec · Done 5 Dec 2026 · design approved by you 5 Dec · built in parallel and merged 5 Dec (PRs 875, 876, 877, 878) · staging app installed on your phone 5 Dec 15:27 · waiting for your look</small></summary>
 
 **What you said (5 Dec, two recordings):** the Hire map needs the same Tasks | Workers switch as the Earn map, and it should switch smoothly. Hire Home looks cluttered. Remove "All 25 in My tasks". Remove the "10 on time in a row" strip on Earn Home. Count workers registered near you, not only online. Explore is too cluttered: show 2-3 items, then Show more, and keep templates short. Long task lists: a few, then Show more, again and again. Before building you asked for a hi-fi design (https://claude.ai/artifact/JJSZVLWhrip9zysajLiBXP), kept the "What do you need done?" card on Hire Home, asked for a smaller map and the worker level card on top of Earn Home, then approved it. When approving you decided the map is not needed on Hire Home, only on Earn Home.
 
@@ -2706,9 +2706,9 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 
 **Checked:** `npm run check` and CI green on every PR; the four branches merged together cleanly and passed typecheck, lint and unit tests; security review found nothing. Existing cards, components and animations reused.
 
-**Your phone:** the staging app was built here from aa069b79 (JavaScript only, same runtime 0ef216b2). Your phone was not seen on USB at 15:20, so it installs as soon as it is connected.
+**Your phone:** the staging app was built here from aa069b79 (JavaScript only, same runtime 0ef216b2). Installed over USB 5 Dec 15:27 (apk/taskdrop-staging-5dec-1-29-aa069b79.apk); it opens with no crash, and Hire Home shows the ask card first, no map, and the "19 workers" pill on one row.
 
-**Left, waiting on you:** connect the phone (USB debugging on), then look at the app on your phone and say what still looks off.
+**Left, waiting on you:** look at the app on your phone and say what still looks off.
 </details>
 <details id="t1-30" data-short="5 Dec 3:41 PM video notes">
 <summary>[CLAUDE] <b>1.30</b> Your 5 Dec 3:41 PM video notes: simpler Wallet, Profile reviews, Ways to earn swipe, My location button, Find work map count <small>· added 5 Dec · Done 5 Dec 2026 · built in parallel and merged 5 Dec (PRs 881, 882, 883, 884, 885) · staging app installed on your phone 5 Dec 16:48 (apk/taskdrop-staging-5dec-1-30-97c75b42.apk), opens fine · waiting for your look</small></summary>
