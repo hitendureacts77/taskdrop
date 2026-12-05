@@ -11,9 +11,10 @@
 --
 -- 2. Cancelling an open task told nobody who had sent an offer. on_task_changed tells the hired worker; with
 --    nobody hired yet, the workers waiting on their offers heard nothing (their My work card did turn "Closed").
---    Now each worker with an offer still out on it gets one notice.
+--    Now each worker with an offer still out on it gets one notice (not a worker once hired on it who walked off
+--    or was dropped: the walk-off rule W2 keeps them out of the task's notices).
 --
--- Adds only (two trigger functions, two triggers, one backfill of a timestamp). Undo:
+-- Adds only (three trigger functions, three triggers, one backfill of a timestamp). Undo:
 -- supabase/undo/327_flow_fixes_refund_mark_and_offer_close_notice.down.sql.
 
 create or replace function private.plan_b_mark_task_refunded()
@@ -41,6 +42,36 @@ create trigger task_holds_mark_task_refunded
   when (new.status in ('refunded', 'split') and old.status is distinct from new.status)
   execute function private.plan_b_mark_task_refunded();
 
+-- The other order: the hold had already ended refunded/split when the task turned CANCELLED (no flow does that
+-- today: cancel_task only asks for the refund, the move is recorded later; covered so the mark can never be missed).
+create or replace function private.plan_b_mark_cancelled_task()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_hold public.task_holds;
+begin
+  v_hold := private.task_hold(new.id);
+  if v_hold.id is not null and v_hold.status in ('refunded', 'split') then
+    update public.tasks
+       set wallet_refunded_at = coalesce(v_hold.settled_at, now())
+     where id = new.id and wallet_refunded_at is null;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function private.plan_b_mark_cancelled_task() from public, anon, authenticated;
+
+drop trigger if exists tasks_mark_refunded_on_cancel on public.tasks;
+create trigger tasks_mark_refunded_on_cancel
+  after update of status on public.tasks
+  for each row
+  when (new.status = 'CANCELLED' and old.status is distinct from 'CANCELLED')
+  execute function private.plan_b_mark_cancelled_task();
+
 -- The cancelled Plan B tasks whose refund already went through.
 update public.tasks t
    set wallet_refunded_at = coalesce(h.settled_at, h.updated_at)
@@ -62,7 +93,11 @@ declare
   v_bid  record;
 begin
   for v_bid in
-    select distinct b.worker_id from public.bids b where b.task_id = new.id and not b.is_locked and b.worker_id <> new.poster_id
+    select distinct b.worker_id from public.bids b
+     where b.task_id = new.id and not b.is_locked and b.worker_id <> new.poster_id
+       -- Anyone once hired on it (walked off, or an unpaid hire the customer dropped) is not "waiting on an
+       -- offer": the walk-off rules (W2) keep them out of this task's notices, and they had their own notice.
+       and not exists (select 1 from public.assignments a where a.task_id = new.id and a.worker_id = b.worker_id)
   loop
     perform private.notify(v_bid.worker_id, 'cancelled', v_cust || ' closed a task you offered on',
       v_task || ' was closed before anyone was picked. You can offer on other tasks.', new.id);
