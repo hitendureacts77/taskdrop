@@ -68,7 +68,7 @@ import { readNearJobs } from '../lib/nearReads';
 import { setJobFilters, useJobFilters } from '../lib/jobFiltersStore';
 import { jobsSummary, matchesJob } from '../lib/mapFilters';
 import { NEAR_PEOPLE_KM, useNearPeople } from '../lib/useNearPeople';
-import { helpersLiveText, peopleCountText, peopleCounts, workersNearText } from '../lib/presence';
+import { helpersLiveText, peopleCountText, peopleCounts, workersNearShort, workersNearText } from '../lib/presence';
 import { useMyArea } from '../lib/useMyArea';
 import { guestAreaFromPicked } from '../lib/guestArea';
 import { readGuestArea, saveGuestArea } from '../lib/guestAreaStore';
@@ -179,7 +179,8 @@ function useAskLocationOnArrival(opts: {
 function PostTop({ footer }: { footer?: React.ReactNode }) {
   const t = useTheme();
   // The wide composer gets its picture beside it (W2).
-  const { desktop, contentWidth, short } = useLayout();
+  const { desktop, tablet, nativeWide, contentWidth, short } = useLayout();
+  const phoneWidth = !desktop && !tablet && !nativeWide;
   const wideHero = desktop;
   // D9: the hero is a 7/5 row (composer, art); the picture grows a little once the column is wide.
   const artSize = contentWidth('feed') >= 1100 ? 260 : 220;
@@ -310,7 +311,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
   const pill = desktop ? (
     <LivePill text={liveText} label={`${liveText}. Opens what is live near you`} onPress={() => setLiveOpen(true)} />
   ) : (
-    <LivePill text={nearText} label={`${nearText}. Opens the full map`} onPress={() => go('explore')} />
+    <LivePill text={phoneWidth ? workersNearShort(nearKnown.value) : nearText} label={`${nearText}. Opens the full map`} onPress={() => go('explore')} />
   );
   const pillUpdating = desktop ? pulseKnown.updating : nearKnown.updating;
 
