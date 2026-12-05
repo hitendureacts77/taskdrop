@@ -10,11 +10,10 @@ import { useTheme } from '../providers/ThemeProvider';
 import { WorkCard } from '../components/WorkCard';
 import { useFees } from '../lib/useFees';
 import { useUnsaveConfirm } from '../components/UnsaveConfirm';
-import { BidSheet } from '../components/BidSheet';
 import { useNav } from '../providers/NavProvider';
 import { useActions } from '../providers/AppStateProvider';
 import { useMode } from '../providers/ModeProvider';
-import { attachPosters, getTask, myPastCounts, type Task, type TaskWithPoster } from '../data/api';
+import { attachPosters, getTask, myPastCounts, type TaskWithPoster } from '../data/api';
 import { useAuth } from '../providers/AuthProvider';
 import { loadGuestSavedTasks, setGuestSaved } from '../lib/guestSaves';
 import { listSavedTasks, setSaved } from '../data/extras';
@@ -40,7 +39,6 @@ export function SavedScreen() {
   const { setMode } = useMode();
   const { guest, userId } = useAuth();
   const [rows, setRows] = useState<TaskWithPoster[] | null>(null);
-  const [bidTask, setBidTask] = useState<Task | null>(null);
   // The read failed (offline, server hiccup): say so with a retry, not "Nothing saved yet".
   const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);
@@ -109,7 +107,7 @@ export function SavedScreen() {
       quoted={offers.has(task.id)}
       commission={commission}
       onOpen={() => go('taskDetail', { row: taskToFeedRow(task) })}
-      onApply={() => setBidTask(task)}
+      onApply={() => go('taskDetail', { row: taskToFeedRow(task), focus: 'offer' })}
       onToggleSave={() => unsaveConfirm.ask(() => void unsave(task.id))}
     />
   );
@@ -165,7 +163,6 @@ export function SavedScreen() {
           onEndReachedThreshold={1}
         />
       )}
-      <BidSheet task={bidTask} visible={bidTask !== null} onClose={() => setBidTask(null)} />
       {unsaveConfirm.dialog}
     </Screen>
   );

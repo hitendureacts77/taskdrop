@@ -44,7 +44,6 @@ import { statusBadge } from '../screens/MyTasksScreen';
 import { Icon } from './Icon';
 import { ConfirmDialog, Grid, SectionTitle, Shimmer, rupees } from './kit';
 import { WorkCard } from './WorkCard';
-import { BidSheet } from './BidSheet';
 import { useFees } from '../lib/useFees';
 import { JobsNearHero } from './JobsNearHero';
 import { MapShortcuts } from './MapShortcuts';
@@ -875,7 +874,6 @@ function EarnTop() {
   const [remote, setRemote] = useState<TaskWithPoster[] | null>(null);
   const [urgent, setUrgent] = useState<TaskWithPoster[] | null>(null);
   const [saved, setSavedIds] = useState<Set<string>>(new Set());
-  const [bidTask, setBidTask] = useState<Task | null>(null);
   // The saved job waiting on "Remove from saved?" (owner, 28 Nov): saving is one tap, removing asks first.
   const [unsaveId, setUnsaveId] = useState<string | null>(null);
   const [showAll, setShowAll] = useState<Record<string, boolean>>({});
@@ -1088,7 +1086,8 @@ function EarnTop() {
       quoted={offers.has(task.id)}
       commission={commission}
       onOpen={() => go('taskDetail', { row: taskToFeedRow(task) })}
-      onApply={() => setBidTask(task)}
+      // Apply opens the task page on its offer box (task 1.32 A): the task and the offer in one place.
+      onApply={() => go('taskDetail', { row: taskToFeedRow(task), focus: 'offer' })}
       onToggleSave={() => void toggleSave(task.id)}
     />
   );
@@ -1397,7 +1396,6 @@ function EarnTop() {
   const sheets = (
     <>
       <SafeSheet visible={safeOpen} onClose={() => setSafeOpen(false)} worker />
-      <BidSheet task={bidTask} visible={bidTask !== null} onClose={() => setBidTask(null)} onPlaced={() => void load()} />
       <ConfirmDialog
         visible={unsaveId !== null}
         icon="bookmark"
