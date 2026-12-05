@@ -2670,7 +2670,7 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 </details>
 
 <details id="t1-28" data-short="5 Dec video notes">
-<summary>[CLAUDE] <b>1.28</b> Your 5 Dec video notes: three phone recordings, 6 changes <small>· added 5 Dec · Done 5 Dec 2026 · built in parallel and merged 5 Dec (PRs 867, 868, 869, 870, 871) · migration 325 on staging · taskdrop.in has it after the deploy · waiting for your look, and your OK for the phone update</small></summary>
+<summary>[CLAUDE] <b>1.28</b> Your 5 Dec video notes: three phone recordings, 6 changes <small>· added 5 Dec · Done 5 Dec 2026 · built in parallel and merged 5 Dec (PRs 867, 868, 869, 870, 871) · migration 325 on staging · taskdrop.in has it after the deploy · staging app installed on your phone 5 Dec · waiting for your look</small></summary>
 
 **What you said (5 Dec, three recordings):** Hire Home should not show Your regulars and Book again; the map is the hero, so put the real map inside the workers-near-you card (like desktop), right after Needs you now, with Workers near you and Full map kept. On desktop Explore and Find work, the top card should scroll away with the list like the phone sheet. A finished task needs a way to be pushed from Completed to Closed. Profile looks poor, its mode buttons are too big, and Share my profile should be in Hire too. Promotions should not list every task: the task itself gets "Promote my task", and Promotions only shows your promoted tasks, a "Promote an existing task" button that opens the task at that card, and a how-to walkthrough.
 
@@ -2683,7 +2683,9 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 
 **Checked:** `npm run check` green on every PR; the closing flag tried on staging (counts moved and back); desktop panel scroll and pin pick, Profile Hire and Earn, Promotions picker and task focus seen in the browser.
 
-**Left, waiting on you:** look at taskdrop.in and the app, and say yes to send the update to your phone. Not yet seen on the phone.
+**On your phone (5 Dec 12:43):** you asked for the update. Staging app built locally from 40d3d441 (JavaScript only) and installed over USB; it opens with no crash, and Share my profile shows in Hire.
+
+**Left, waiting on you:** look at taskdrop.in and the app. Only Hire Home's top and the Hire Profile were checked on the phone.
 </details>
 
 > **GATE 1: do not start Step 3 until all of these are true** (Step 2 can start at the same time as Step 1)
