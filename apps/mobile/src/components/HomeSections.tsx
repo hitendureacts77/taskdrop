@@ -1375,7 +1375,7 @@ function EarnTop() {
 
       {phoneJobs}
 
-      <WaysToEarn collapsible onSearch={(q) => go('explore', { q })} onAddSkill={() => go('profileEdit', { tab: 'skills' })} />
+      <WaysToEarn onSearch={(q) => go('explore', { q })} onAddSkill={() => go('profileEdit', { tab: 'skills' })} />
 
       <Pressable
         onPress={() => go('explore')}
