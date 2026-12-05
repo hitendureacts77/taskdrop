@@ -1,4 +1,4 @@
-import type { Fetch, MoneyProvider, MoveInput, MoveResult, PayeeStatus, WebhookEvent } from "./types.ts";
+import { AmountTooBig, isAmountTooBigAnswer, type Fetch, type MoneyProvider, type MoveInput, type MoveResult, type PayeeStatus, type WebhookEvent } from "./types.ts";
 import { callJson, esc, hmacHex, MOVE_CALL_MS, num, PERSON_CALL_MS, payeeHint, refusalNote, safeEqual, sha256Hex, str } from "./util.ts";
 
 /**
@@ -125,6 +125,7 @@ export function razorpayRouteProvider(cfg: RazorpayConfig, f: Fetch = fetch): Mo
           notes: { hold_id: input.holdId },
         }],
       }, {}, PERSON_CALL_MS);
+      if (isAmountTooBigAnswer(a.status, a.body)) throw new AmountTooBig(refusalNote(a));
       if (a.status >= 400) throw new Error(refusalNote(a));
       const id = str(a.body.id);
       if (!id) throw new Error("Razorpay did not return an order id");
@@ -163,6 +164,7 @@ export function razorpayRouteProvider(cfg: RazorpayConfig, f: Fetch = fetch): Mo
           capture_options: { manual_expiry_period: Math.max(12, Math.round(input.acceptMinutes)), refund_speed: "normal" },
         },
       }, {}, PERSON_CALL_MS);
+      if (isAmountTooBigAnswer(a.status, a.body)) throw new AmountTooBig(refusalNote(a));
       if (a.status >= 400) throw new Error(refusalNote(a));
       const id = str(a.body.id);
       if (!id) throw new Error("Razorpay did not return an order id");

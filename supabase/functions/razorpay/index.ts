@@ -10,7 +10,7 @@ import { inRefusalShape, refuseDb } from "../_shared/refusal.ts";
 import { isDuplicateReference, linkReference } from "../_shared/linkReference.ts";
 import { guarded, captureSecurityEvent, captureServerError, logServer } from "../_shared/monitoring.ts";
 import { paidAmountMatches } from "../_shared/paymentAmount.ts";
-import { topupRefusal } from "../_shared/money/index.ts";
+import { AMOUNT_TOO_BIG_CODE, AMOUNT_TOO_BIG_MESSAGE, isAmountTooBigAnswer, topupRefusal } from "../_shared/money/index.ts";
 import { PLATFORM_HEADER, VERSION_HEADER, parseControls, readClient, featureOffMessage } from "../_shared/controls.ts";
 
 /**
@@ -359,6 +359,8 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
     if (!res.ok) {
       await logServer("error", "razorpay", "Razorpay rejected the payment link", { purpose, task_id: body.taskId ?? null, http_status: res.status, reason: link?.error?.description ?? null, user_id: userId });
       // The provider's own words (a test-mode limit, a bank error) never reach the person; the log above keeps them.
+      // 1.31 E: above the account's most for one payment, "try again" would never work, so say what to do instead.
+      if (isAmountTooBigAnswer(res.status, link)) return json({ error: AMOUNT_TOO_BIG_MESSAGE, code: AMOUNT_TOO_BIG_CODE }, 422);
       return json({ error: res.status === 429 ? "Payments are busy right now. Nothing was charged. Please try again in a few minutes." : "We could not start the payment. Nothing was charged. Please try again." }, 502);
     }
 

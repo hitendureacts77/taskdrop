@@ -1,10 +1,15 @@
-import { PRICE_LIMITS } from '@taskdrop/rules';
+import { MAX_PRICE_MESSAGE, PRICE_LIMITS, indianDigits } from '@taskdrop/rules';
 
 /** The smallest task budget or offer, in rupees (₹20; the server refuses less, see packages/rules). */
 export const MIN_PRICE_INR = PRICE_LIMITS.MIN_MINOR / 100;
 
-/** The most a task or an offer may carry, in rupees (₹1,00,000 by default; the server refuses more, see packages/rules). */
+/** The most a task or an offer may carry, in rupees (₹1,00,00,000, task 1.31 E; the server and database refuse more). */
 export const MAX_PRICE_INR = PRICE_LIMITS.MAX_MINOR / 100;
+
+/** "The most a task can be is ₹1,00,00,000": the same words the server answers with. */
+export function maxPriceNote(): string {
+  return MAX_PRICE_MESSAGE;
+}
 
 /** Where an amount typed in rupees stands against the limits. */
 export function priceState(rupees: number | null | undefined): 'empty' | 'low' | 'high' | 'ok' {
@@ -20,7 +25,7 @@ export function priceState(rupees: number | null | undefined): 'empty' | 'low' |
  */
 export function priceNote(rupees: number | null | undefined): string | null {
   const s = priceState(rupees);
-  if (s === 'empty' || s === 'low') return `The lowest price is ₹${MIN_PRICE_INR.toLocaleString('en-IN')}`;
-  if (s === 'high') return `The most is ₹${MAX_PRICE_INR.toLocaleString('en-IN')}`;
+  if (s === 'empty' || s === 'low') return `The lowest price is ₹${indianDigits(MIN_PRICE_INR)}`;
+  if (s === 'high') return MAX_PRICE_MESSAGE;
   return null;
 }

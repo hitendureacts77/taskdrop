@@ -6,7 +6,7 @@ import { useAuth } from '../providers/AuthProvider';
 import { isNeedsAccount, needAccount, useAccountHold } from '../lib/guest';
 import { noteFirstAction } from '../lib/appPrompt';
 import { canQuoteOn, getMyBid, placeBid, updateBid, type Bid, type Task } from '../data/api';
-import { MAX_PRICE_INR, MIN_PRICE_INR } from '../lib/limits';
+import { MAX_PRICE_INR, MIN_PRICE_INR, maxPriceNote } from '../lib/limits';
 import { maskContacts } from '../lib/mask';
 import { reportError } from '../lib/errors';
 import { DateTimeSheet } from './DateTimeSheet';
@@ -165,7 +165,7 @@ export function BidSheet({
     price.trim() && (!Number.isFinite(asked) || asked < MIN_PRICE_INR)
       ? `Enter at least ₹${MIN_PRICE_INR}`
       : asked > MAX_PRICE_INR
-        ? `Enter at most ₹${MAX_PRICE_INR.toLocaleString('en-IN')}`
+        ? maxPriceNote()
         : null;
   // No fixed date (posted that way, or its date passed, plan 1.19 J and K): ask when the worker can finish.
   // Optional; on acceptance the task takes this date (migration 216).
