@@ -536,12 +536,16 @@ export function TemplateGrid({
   const { desktop } = useLayout();
   // Six tiles first; each "Show more templates" opens six more (task 1.29).
   const more = useShowMore(6);
-  const shown = limit ? items.slice(0, limit) : items.slice(0, more.count);
-  return (
+  // Phone + tablet: one sideways swipe row (next card peeks, snaps per card), no Show more (task 1.31 C).
+  const swipe = !desktop && !limit;
+  const shown = limit ? items.slice(0, limit) : swipe ? items : items.slice(0, more.count);
+  const rowStyle = swipe
+    ? undefined
+    : ({ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 } as const);
+  const body = (
     <>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
         {shown.map((x, i) => (
-          <FadeIn key={x.key} duration={300} delay={Math.min(i, 8) * 35} style={{ width: desktop ? '32.5%' : '47.5%' }}>
+          <FadeIn key={x.key} duration={300} delay={Math.min(i, 8) * 35} style={{ width: swipe ? 200 : desktop ? '32.5%' : '47.5%' }}>
             <Pressy
               onPress={() => onPick(x.prompt)}
               scaleTo={0.98}
@@ -576,8 +580,27 @@ export function TemplateGrid({
             </Pressy>
           </FadeIn>
         ))}
-      </View>
-      {limit ? null : <ShowMore shown={Math.min(more.count, items.length)} total={items.length} step={6} label="Show more templates" onMore={more.more} />}
+    </>
+  );
+  return (
+    <>
+      {swipe ? (
+        <ScrollView
+          testID="explore-templates-swipe"
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          snapToInterval={210}
+          snapToAlignment="start"
+          decelerationRate="fast"
+          style={{ marginTop: 12, marginHorizontal: -20 }}
+          contentContainerStyle={{ gap: 10, paddingHorizontal: 20 }}
+        >
+          {body}
+        </ScrollView>
+      ) : (
+        <View style={rowStyle}>{body}</View>
+      )}
+      {limit || swipe ? null : <ShowMore shown={Math.min(more.count, items.length)} total={items.length} step={6} label="Show more templates" onMore={more.more} />}
     </>
   );
 }
