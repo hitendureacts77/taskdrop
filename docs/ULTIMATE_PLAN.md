@@ -2631,7 +2631,7 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 **Left, waiting on you:** try the points above. Back after paying needs one test payment by you.
 </details>
 <details id="t1-27" data-short="Professional UI pass">
-<summary>[CLAUDE] <b>1.27</b> Professional UI pass: desktop first, then phone web = APK <small>· added 4 Dec · look and layout only, every feature kept · built and merged 4-5 Dec (PRs 844, 847, 848, 849, 853, 854) · Done 5 Dec 2026 · taskdrop.in has it · waiting for your look, and your OK for the phone update</small></summary>
+<summary>[CLAUDE] <b>1.27</b> Professional UI pass: desktop first, then phone web = APK <small>· added 4 Dec · look and layout only, every feature kept · built and merged 4-5 Dec (PRs 844, 847, 848, 849, 853, 854) · Done 5 Dec 2026 · taskdrop.in has it · staging app installed on your phone 5 Dec · waiting for your look</small></summary>
 
 **What you said (4 Dec):** location must be asked the moment someone opens the app (guest or signed in), in Chrome and in the app. The map is Home's hero but desktop hides it. Onboarding, sign-in and buttons on Chrome desktop look amateur: some parts tiny, some oversized, buttons badly framed. You want a professional website standard on desktop, and Chrome at phone width to look exactly like the APK.
 
@@ -2660,7 +2660,9 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 
 **How it was run:** you said to go fast with parallel sessions (4 Dec), so the build started without waiting for a sign-off on the design; the canvas above is the reference.
 
-**Left, waiting on you:** look at taskdrop.in on Chrome desktop and at phone width and say what still looks off; your OK to send the phone update (Expo's CI minutes are used up until 1 Jan, so it goes out as a locally built OTA or APK).
+**Installed on your phone (5 Dec):** staging app built here from 5dbe0a91 (Expo's CI minutes are used up until 1 Jan), saved as `apk/taskdrop-staging-5dec-127.apk`, installed over USB; Home opens with no crash. The "All in My work" link is now clear of the floating button, but the button still overlaps the bottom corner of the Your Tasks card (small point left). Only Home was looked at on the phone.
+
+**Left, waiting on you:** look at taskdrop.in on Chrome desktop and at phone width, and at the app on your phone, and say what still looks off.
 </details>
 
 > **GATE 1: do not start Step 3 until all of these are true** (Step 2 can start at the same time as Step 1)
