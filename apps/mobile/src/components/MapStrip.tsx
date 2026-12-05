@@ -39,6 +39,8 @@ export function MapStrip({
   testID,
   shade,
   updating = false,
+  height = STRIP_HEIGHT,
+  topLeft,
 }: {
   map: React.ReactNode;
   kicker: string;
@@ -54,6 +56,10 @@ export function MapStrip({
   shade?: string | null;
   /** The figures are the last known ones; fresh ones are on the way (J7). */
   updating?: boolean;
+  /** Taller map (Earn Home, task 1.29). */
+  height?: number;
+  /** A control floating over the map's top left (Earn: the Tasks | Workers switch). */
+  topLeft?: React.ReactNode;
 }) {
   const t = useTheme();
   const { desktop } = useLayout();
@@ -63,9 +69,10 @@ export function MapStrip({
     </RNText>
   );
   return (
-    <View testID={testID} style={{ height: STRIP_HEIGHT, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.line, backgroundColor: t.colors.surface2 }}>
+    <View testID={testID} style={{ height, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.line, backgroundColor: t.colors.surface2 }}>
       <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}>{map}</View>
       {shade ? <MapShade name={shade} /> : null}
+      {topLeft ? <View pointerEvents="box-none" style={{ position: 'absolute', left: 10, top: 10 }}>{topLeft}</View> : null}
       <View
         pointerEvents="box-none"
         style={{

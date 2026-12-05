@@ -136,10 +136,13 @@ function IdeaCard({
   cta = 'Post this idea',
   hidePrice = false,
   dashed = false,
+  fill = false,
   testID,
 }: {
   idea: PosterIdea;
   onPress: () => void;
+  /** Fill the grid cell (the phone's two-up Ways to earn) instead of the rail's fixed width. */
+  fill?: boolean;
   priceLabel?: string;
   cta?: string;
   /** The Add skill card has no price to show. */
@@ -151,14 +154,14 @@ function IdeaCard({
   const { desktop, tablet } = useLayout();
   const railWidth = useRailItemWidth(230);
   // Desktop: the Rail's grid width; tablets keep the 230 they always had; the phone rail is narrower (Ways to earn).
-  const width = desktop ? railWidth : tablet ? 230 : 176;
+  const width = fill ? undefined : desktop ? railWidth : tablet ? 230 : 176;
   return (
     <Pressy
       testID={testID}
       onPress={onPress}
       scaleTo={0.97}
       label={hidePrice ? `${x.title}. ${x.problem} ${cta}` : `${x.title}. Idea. ${x.problem} ${priceLabel} ${offerLine(x.price)}. ${cta}`}
-      style={[cardSurface(t, 16), { width, padding: 12, gap: 8 }, dashed ? { borderStyle: 'dashed', borderColor: t.colors.accentBorder } : null]}
+      style={[cardSurface(t, 16), fill ? { flex: 1, padding: 12, gap: 8 } : { width, padding: 12, gap: 8 }, dashed ? { borderStyle: 'dashed', borderColor: t.colors.accentBorder } : null]}
     >
       <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: t.colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name={x.icon} size={17} color={t.colors.accentDeep} />
@@ -202,14 +205,25 @@ const ADD_SKILL: PosterIdea = { icon: 'star', title: 'Add a skill', problem: 'Te
  * "Ways to earn" (Earn Home, task 1.19 F): a rail of the kinds of work people post, each leading to Find work searched
  * for that kind of job, and "Add a skill" last. Royal blue: Earn's accent tokens.
  */
-export function WaysToEarn({ onSearch, onAddSkill }: { onSearch: (q: string) => void; onAddSkill: () => void }) {
+export function WaysToEarn({
+  onSearch,
+  onAddSkill,
+  collapsible = false,
+}: {
+  onSearch: (q: string) => void;
+  onAddSkill: () => void;
+  /** Phone Earn Home: two ideas side by side, "Show more" opens the rest (task 1.29). */
+  collapsible?: boolean;
+}) {
   const t = useTheme();
   const { desktop, tablet } = useLayout();
+  const [open, setOpen] = useState(false);
+  const grid = collapsible && !desktop && !tablet;
   const cards = [
     ...EARN_IDEAS.map((x) => (
-      <IdeaCard key={x.title} idea={x} onPress={() => onSearch(x.search)} priceLabel="People often pay" cta="Find tasks like this" />
+      <IdeaCard key={x.title} idea={x} onPress={() => onSearch(x.search)} priceLabel="People often pay" cta="Find tasks like this" fill={grid} />
     )),
-    <IdeaCard key="add-skill" testID="home-add-skill" idea={ADD_SKILL} onPress={onAddSkill} hidePrice cta="Add to my skills" dashed />,
+    <IdeaCard key="add-skill" testID="home-add-skill" idea={ADD_SKILL} onPress={onAddSkill} hidePrice cta="Add to my skills" dashed fill={grid} />,
   ];
   return (
     <View testID="home-earn-templates" style={{ marginTop: desktop ? 0 : 32 }}>
@@ -220,7 +234,25 @@ export function WaysToEarn({ onSearch, onAddSkill }: { onSearch: (q: string) => 
         <IdeaTag plural />
       </View>
       <View style={{ marginTop: desktop ? 16 : 12 }}>
-        {desktop || tablet ? (
+        {grid ? (
+          <>
+            {Array.from({ length: Math.ceil((open ? cards.length : 2) / 2) }, (_, r) => (
+              <View key={r} style={{ flexDirection: 'row', gap: 10, marginTop: r ? 10 : 0 }}>
+                {cards.slice(r * 2, r * 2 + 2).map((c, i) => (
+                  <View key={i} style={{ flex: 1, flexDirection: 'row' }}>{c}</View>
+                ))}
+                {cards.slice(r * 2, r * 2 + 2).length === 1 ? <View style={{ flex: 1 }} /> : null}
+              </View>
+            ))}
+            <Pressy
+              onPress={() => setOpen((v) => !v)}
+              label={open ? 'Show fewer ideas' : 'Show more ideas'}
+              style={{ marginTop: 12, minHeight: 44, borderRadius: 14, borderWidth: 1, borderColor: t.colors.line, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <RNText style={tx('700', 13, t.colors.accentDeep)}>{open ? 'Show less' : 'Show more'}</RNText>
+            </Pressy>
+          </>
+        ) : desktop || tablet ? (
           <Rail min={desktop ? 240 : 220} rows={1}>{cards}</Rail>
         ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 4 }}>
