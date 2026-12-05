@@ -183,7 +183,7 @@ export const onHero = {
   line: 'rgba(255,255,255,0.3)',
   chip: 'rgba(0,0,0,0.16)',
   chipHover: 'rgba(0,0,0,0.24)',
-  /** Letters on the white circles of the hero art: the deep Earn blue, the same in both themes. */
+  /** Letters on white circles and white buttons on a hero: the deep Earn blue, the same in both themes. */
   letter: light.purpleDeep,
   /** Presence ("Active now") on a hero band: the band is deep in both themes, so the light green reads on both. */
   online: dark.online,
