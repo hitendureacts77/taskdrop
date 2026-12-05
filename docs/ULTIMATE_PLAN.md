@@ -2693,6 +2693,24 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 **Left, waiting on you:** look at taskdrop.in and the app. Only Hire Home's top and the Hire Profile were checked on the phone.
 </details>
 
+<details id="t1-29" data-short="5 Dec afternoon video notes">
+<summary>[CLAUDE] <b>1.29</b> Your 5 Dec afternoon video notes: calmer Home, map switch, simpler Explore, Show more <small>· added 5 Dec · Done 5 Dec 2026 · design approved by you 5 Dec · built in parallel and merged 5 Dec (PRs 875, 876, 877, 878) · staging app built 5 Dec (apk/taskdrop-staging-5dec-1-29-aa069b79.apk), installs when your phone is on USB · waiting for your look</small></summary>
+
+**What you said (5 Dec, two recordings):** the Hire map needs the same Tasks | Workers switch as the Earn map, and it should switch smoothly. Hire Home looks cluttered. Remove "All 25 in My tasks". Remove the "10 on time in a row" strip on Earn Home. Count workers registered near you, not only online. Explore is too cluttered: show 2-3 items, then Show more, and keep templates short. Long task lists: a few, then Show more, again and again. Before building you asked for a hi-fi design (https://claude.ai/artifact/JJSZVLWhrip9zysajLiBXP), kept the "What do you need done?" card on Hire Home, asked for a smaller map and the worker level card on top of Earn Home, then approved it. When approving you decided the map is not needed on Hire Home, only on Earn Home.
+
+**Built:**
+- [x] Hire Home (phone): "What do you need done?" stays first; the map card and its chips are gone; the area pill says "N workers" (registered workers within 5 km, the `workersNear` read; full words for screen readers) and opens the full map; no "All N in My tasks" link; Ideas show 2, then Show more ideas. Desktop unchanged (PR 877).
+- [x] Full map: the Show switch (Workers | locked Tasks in Hire, Tasks | locked Workers in Earn) is on every full map, including the one opened from Home; the locked side opens the switch sheet and you stay on the map (PR 878).
+- [x] Earn Home (phone): level card first, then a 300-tall map with the Tasks | Workers switch, Your tasks, Tasks for you (3, then "Show 5 more · N left"), Ways to earn (2, then Show more). The streak strip, "All N in My work" and the chip row are gone (PR 875).
+- [x] Explore: Services nearby 3 at a time, template chips gone (6 tiles, then Show more; "People often ask for" folded in), "How TaskDrop works" one row, Busy now 4 at a time; Find work list 5 at a time with "Show 5 more · N left" and emergency tasks on top. One shared Show more button (PR 876).
+
+**Checked:** `npm run check` and CI green on every PR; the four branches merged together cleanly and passed typecheck, lint and unit tests; security review found nothing. Existing cards, components and animations reused.
+
+**Your phone:** the staging app was built here from aa069b79 (JavaScript only, same runtime 0ef216b2). Your phone was not seen on USB at 15:20, so it installs as soon as it is connected.
+
+**Left, waiting on you:** connect the phone (USB debugging on), then look at the app on your phone and say what still looks off.
+</details>
+
 > **GATE 1: do not start Step 3 until all of these are true** (Step 2 can start at the same time as Step 1)
 
 - [-] Every decision has an answer (1.1). **Future scope (your decision, 1 Nov 2026):** no gate waits on it; each open decision is answered when the task that needs it comes up.
