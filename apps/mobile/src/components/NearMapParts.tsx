@@ -12,7 +12,7 @@ import { isNowTask } from '../lib/nowTask';
 import { hireColours } from './MapMarkers';
 import { Icon } from './Icon';
 import { rupees } from './kit';
-import { Pressy, tx } from './primitives';
+import { HitArea, Pressy, tx } from './primitives';
 import { wholeText } from '../lib/rupeeInput';
 import { unitLine } from '../lib/priceUnit';
 import { PromotedPill } from './PromotedPill';
@@ -497,6 +497,53 @@ export function HeroCard({
           {summary}
         </RNText>
       ) : null}
+    </View>
+  );
+}
+
+/**
+ * The hero as one slim row, for the wide panel's small control box (owner video, 5 Dec 2026): the label over
+ * the amount and what it is, and a small open button, so the list below gets the height.
+ */
+export function HeroStrip({
+  tone,
+  label,
+  value,
+  title,
+  onFocus,
+  onOpen,
+  openLabel = 'View task',
+}: {
+  tone: MapTone;
+  label: string;
+  value: string;
+  title: string;
+  onFocus?: () => void;
+  onOpen: () => void;
+  openLabel?: string;
+}) {
+  const t = useTheme();
+  const c = useTone(tone);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, paddingVertical: 7, paddingLeft: 12, paddingRight: 7, backgroundColor: c.soft, borderWidth: 1, borderColor: c.border }}>
+      <Pressy onPress={onFocus} label={`${label}: ${value}, ${title}`} scaleTo={0.98} style={{ flex: 1, minWidth: 0 }}>
+        <RNText style={tx('800', 10, c.ink, { letterSpacing: 0.6 })} numberOfLines={1}>
+          {label}
+        </RNText>
+        <RNText style={tx('700', 12.5, t.colors.muted)} numberOfLines={1}>
+          <RNText style={tx('800', 15, t.colors.ink, { fontVariant: ['tabular-nums'] })}>{value}</RNText>
+          {`  ${title}`}
+        </RNText>
+      </Pressy>
+      <Pressy
+        onPress={onOpen}
+        label={`${openLabel}: ${title}`}
+        style={{ height: 32, paddingHorizontal: 12, borderRadius: 11, backgroundColor: t.colors.btn, flexDirection: 'row', alignItems: 'center', gap: 4 }}
+      >
+        <HitArea y={4} />
+        <RNText style={tx('800', 12, t.colors.onBtn)}>{openLabel}</RNText>
+        <Icon name="chevronRight" size={12} color={t.colors.onBtn} />
+      </Pressy>
     </View>
   );
 }

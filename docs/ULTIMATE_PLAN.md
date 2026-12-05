@@ -2662,6 +2662,8 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 
 **Installed on your phone (5 Dec):** staging app built here from 5dbe0a91 (Expo's CI minutes are used up until 1 Jan), saved as `apk/taskdrop-staging-5dec-127.apk`, installed over USB; Home opens with no crash. The "All in My work" link is now clear of the floating button, but the button still overlaps the bottom corner of the Your Tasks card (small point left). Only Home was looked at on the phone.
 
+**Find work panel: controls in one small box (5 Dec, your screen recording):** on desktop the top-pay card, Tasks / Workers, All / Nearby / Remote, the place, km and Filters now sit in one compact box at the top of the panel, and the task list gets the height (about 7 tasks show at 1600x900 instead of 2). The count line moved under the title, so the place shows once. Hire (Workers) uses the same box. Phone layout unchanged. Checked on localhost (guest, Earn and Hire). Done 5 Dec 2026; taskdrop.in gets it with the merge.
+
 **Floating button fix (5 Dec, PR 860):** the Post / Offer a service pill shows its label when Home opens, then folds to a round + after 3 s or at the first scroll, so it no longer covers the Your Tasks card. Merged; taskdrop.in gets it with the next deploy. Not on your phone yet (needs a new APK build). All six 1.27 sessions checked 5 Dec: every PR merged, no work left in their folders. Still open from them: the other screens not compared with the app on the phone, and the Find work panel gap on Earn desktop.
 
 **Left, waiting on you:** look at taskdrop.in on Chrome desktop and at phone width, and at the app on your phone, and say what still looks off.

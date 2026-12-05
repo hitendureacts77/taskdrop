@@ -34,38 +34,47 @@ export function PlaceRow({
   mine,
   onChange,
   onUseMine,
+  compact = false,
 }: {
   label: string;
   /** True: it is your own area ("Near me"). False: a place you picked. */
   mine: boolean;
   onChange?: () => void;
   onUseMine?: () => void;
+  /** The wide panel's small control box: a 32 px chip-sized row that shares its line with the other chips. */
+  compact?: boolean;
 }) {
   const t = useTheme();
+  const h = compact ? 32 : 44;
+  const r = compact ? 16 : 14;
+  const fill = compact ? t.colors.bg : t.colors.surface;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: compact ? 6 : 8, ...(compact ? { flex: 1, minWidth: 120 } : {}) }}>
       <Pressy
         onPress={onChange}
         disabled={!onChange}
         label={`${mine ? 'Near me' : 'Looking around'} ${label}${onChange ? '. Change the place' : ''}`}
         scaleTo={0.98}
-        style={{ flex: 1, minWidth: 0, height: 44, borderRadius: 14, borderWidth: 1, borderColor: t.colors.line, backgroundColor: t.colors.surface, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12 }}
+        style={{ flex: 1, minWidth: 0, height: h, borderRadius: r, borderWidth: 1, borderColor: t.colors.line, backgroundColor: fill, flexDirection: 'row', alignItems: 'center', gap: compact ? 6 : 8, paddingHorizontal: compact ? 10 : 12 }}
       >
-        <Icon name={mine ? 'compass' : 'pin'} size={16} color={t.colors.ink} />
-        <RNText style={tx('700', 13, t.colors.ink, { flex: 1, minWidth: 0 })} numberOfLines={1}>
-          {mine ? 'Near me · ' : ''}
+        {compact ? <HitArea y={4} /> : null}
+        <Icon name={mine ? 'compass' : 'pin'} size={compact ? 13 : 16} color={t.colors.ink} />
+        <RNText style={tx('700', compact ? 12 : 13, t.colors.ink, { flex: 1, minWidth: 0 })} numberOfLines={1}>
+          {/* Compact: the compass already says "near me"; the area name gets the room. */}
+          {mine && !compact ? 'Near me · ' : ''}
           {label}
         </RNText>
-        {onChange ? <RNText style={tx('800', 12.5, t.colors.accentDeep)}>Change</RNText> : null}
+        {onChange ? <RNText style={tx('800', compact ? 11.5 : 12.5, t.colors.accentDeep)}>Change</RNText> : null}
       </Pressy>
       {!mine && onUseMine ? (
         <Pressy
           onPress={onUseMine}
           label="Back to my area"
-          style={{ height: 44, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: t.colors.line, backgroundColor: t.colors.surface, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+          style={{ height: h, paddingHorizontal: compact ? 10 : 12, borderRadius: r, borderWidth: 1, borderColor: t.colors.line, backgroundColor: fill, flexDirection: 'row', alignItems: 'center', gap: 6 }}
         >
-          <Icon name="compass" size={14} color={t.colors.ink} />
-          <RNText style={tx('700', 12.5, t.colors.ink)}>My area</RNText>
+          {compact ? <HitArea y={4} /> : null}
+          <Icon name="compass" size={compact ? 12 : 14} color={t.colors.ink} />
+          <RNText style={tx('700', compact ? 11.5 : 12.5, t.colors.ink)}>My area</RNText>
         </Pressy>
       ) : null}
     </View>

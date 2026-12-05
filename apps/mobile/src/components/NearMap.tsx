@@ -16,6 +16,7 @@ import {
   AreaRow,
   FadeList,
   HeroCard,
+  HeroStrip,
   HelperRow,
   JobCard,
   JobRow,
@@ -34,7 +35,7 @@ import { FAIR_RULES_HELPERS, auctionIds, liftPromoted, pickPromotedItems } from 
 import { usePromotedLive } from '../lib/usePromotedLive';
 import { FairRulesNote } from './PromotedPill';
 import { REMOTE_LIMIT, capped, matchesSearch } from '../lib/findWorkRead';
-import { DEFAULT_FILTERS, KM_STEPS, changedFilters, clearJobFilters, filterJobs, jobsSummary, mapPillText, matchesJob, narrowsJobs, type MapFilters } from '../lib/mapFilters';
+import { DEFAULT_FILTERS, KM_STEPS, changedFilters, clearJobFilters, filterJobs, WORK_LABELS, jobsSummary, mapPillText, matchesJob, narrowsJobs, type MapFilters } from '../lib/mapFilters';
 import { setJobFilters, useJobFilters } from '../lib/jobFiltersStore';
 import { REFRESH_DEBOUNCE_MS, createRefreshCache, refreshKey, shouldRefresh } from '../lib/mapRefresh';
 import { activeFirst, areaName, farText, jobPin, kmBetween, offerOf, personPin, taskIcon } from './mapPins';
@@ -707,13 +708,14 @@ export function NearMap({
   const fromHome = mode === 'jobs' && filters.work === 'remote';
   const title = mode === 'jobs' ? (fromHome ? 'Remote work' : 'Work near you') : 'Workers near you';
   const within = fromHome ? 'from anywhere' : `within ${radius} km`;
-  const sub = loading ? 'Looking around…' : `${placeName} · ${within}${mode === 'people' && live > 0 ? ` · ${live} active now` : ''}`;
   // Jobs: the one shared line ("62 jobs within 10 km · 20 remote"), the same as the Find work list and card (B170).
   const countWords =
     mode === 'jobs'
       ? withNowTail(jobsSummary(nearJobs.length, homeCount, radius, filters.work, mapCaps), countNow(nearJobs))
       : `${count} ${count === 1 ? words.one : words.many}`;
   const withinTail = mode === 'jobs' ? '' : ` · ${within}`;
+  // Wide panel: the count under the title; the place is in the control box once (no repeated facts).
+  const wideSub = loading ? 'Looking around…' : `${countWords}${withinTail}${mode === 'people' && live > 0 ? ` · ${live} active now` : ''}`;
   const pillText = busy ? 'Looking around…' : fromHome ? 'Remote tasks are in the list, not on the map' : mapPillText(total, mode === 'jobs' ? nearJobs.length : count, radius, words);
   const nextReach = KM_STEPS.find((k) => k > radius) ?? null;
 
@@ -927,6 +929,42 @@ export function NearMap({
     </View>
   );
 
+  // Wide panel (owner video, 5 Dec 2026): the hero and every control in one small box, so the list gets the
+  // height. A slim top-pay row, Show + Nearby/Remote side by side, then the place, the chips and Filters on one line.
+  const controlBox = (
+    <View style={{ gap: 8, padding: 8, borderRadius: 18, borderWidth: 1, borderColor: t.colors.line, backgroundColor: t.colors.surface2 }}>
+      {hero && !pickedHelper ? (
+        <HeroStrip
+          tone={mode}
+          label={hero.label}
+          value={hero.value}
+          title={hero.title}
+          onFocus={hero.onFocus}
+          onOpen={hero.onOpen}
+          {...(hero.openLabel ? { openLabel: hero.openLabel } : {})}
+        />
+      ) : null}
+      {layerSwitch || mode === 'jobs' ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+          {layerSwitch}
+          {mode === 'jobs' ? (
+            <Segmented
+              label="Nearby or remote"
+              value={filters.work}
+              onChange={setWork}
+              options={(['all', 'local', 'remote'] as MapFilters['work'][]).map((w) => ({ value: w, label: WORK_LABELS[w] }))}
+            />
+          ) : null}
+        </View>
+      ) : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <PlaceRow compact label={placeName} mine={placeIsMine} {...(onChangePlace ? { onChange: onChangePlace } : {})} {...(onUseMyPlace ? { onUseMine: onUseMyPlace } : {})} />
+        {quickChips}
+        <FiltersButton count={mode === 'jobs' ? changedFilters(filters) : 0} onPress={openFilters} />
+      </View>
+    </View>
+  );
+
   // How many a draft of the filters would show, for the sheet's button.
   const countFor = (f: MapFilters) =>
     mode === 'jobs'
@@ -1030,14 +1068,14 @@ export function NearMap({
                 elevation: 8,
               }}
             >
-              <View style={{ padding: 16, paddingBottom: 12, gap: 12 }}>
+              <View style={{ padding: 16, paddingBottom: 10, gap: 10 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <RNText accessibilityRole="header" style={tx('800', 20, t.colors.ink, { letterSpacing: -0.3 })} numberOfLines={1}>
                       {title}
                     </RNText>
                     <RNText style={tx('600', 12.5, t.colors.muted)} numberOfLines={2}>
-                      {sub}
+                      {wideSub}
                     </RNText>
                   </View>
                   {leadingControl(34)}
@@ -1047,8 +1085,7 @@ export function NearMap({
                     </View>
                   </Pressy>
                 </View>
-                {pickedHelper ? null : heroCard(false)}
-                {controls}
+                {controlBox}
               </View>
 
               {pickedHelper ? (
