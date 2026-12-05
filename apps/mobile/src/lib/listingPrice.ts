@@ -1,6 +1,6 @@
-import { PRICE_LIMITS } from '@taskdrop/rules';
+import { PRICE_LIMITS, indianDigits } from '@taskdrop/rules';
 
-const inr = (minor: number) => '₹' + Math.round(minor / 100).toLocaleString('en-IN');
+const inr = (minor: number) => '₹' + indianDigits(Math.round(minor / 100));
 
 /**
  * The plain-words problem with a service price typed in whole rupees, or null when it is fine.

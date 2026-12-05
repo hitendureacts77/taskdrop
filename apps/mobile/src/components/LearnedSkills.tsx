@@ -13,11 +13,17 @@ import { Icon } from './Icon';
  * for Work for you) and shown again. Nothing here changes the skills the worker picked. Draws nothing until
  * there is at least one.
  */
+/** Two chip rows: 32px chips, an 8px gap. */
+const TWO_ROWS = 72;
+
 export function LearnedSkills({ desk, refreshKey }: { desk: boolean; refreshKey?: unknown }) {
   const t = useTheme();
   const { flash } = useActions();
   const [list, setList] = useState<LearnedSkill[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // Two rows of chips, then a Show more / Show less chip (task 1.31): the full height is measured, the box clips to two rows.
+  const [open, setOpen] = useState(false);
+  const [fullH, setFullH] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -55,7 +61,11 @@ export function LearnedSkills({ desk, refreshKey }: { desk: boolean; refreshKey?
         Learned from the tasks you finished, so matching work finds you. Your own skills stay as you set them.
       </RNText>
       {shown.length > 0 && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+        <View style={{ marginTop: 12, ...(open || fullH <= TWO_ROWS ? {} : { maxHeight: TWO_ROWS, overflow: 'hidden' as const }) }}>
+        <View
+          onLayout={(e) => setFullH(e.nativeEvent.layout.height)}
+          style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}
+        >
           {shown.map((l) => (
             <View
               key={l.category_key}
@@ -95,6 +105,32 @@ export function LearnedSkills({ desk, refreshKey }: { desk: boolean; refreshKey?
             </View>
           ))}
         </View>
+        </View>
+      )}
+      {fullH > TWO_ROWS && (
+        <Pressable
+          onPress={() => setOpen((o) => !o)}
+          accessibilityRole="button"
+          accessibilityLabel={open ? 'Show less skills' : 'Show more skills'}
+          style={({ pressed }) => ({
+            alignSelf: 'flex-start',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 5,
+            paddingHorizontal: 12,
+            height: 32,
+            marginTop: 8,
+            borderRadius: 999,
+            borderWidth: 1,
+            borderColor: t.colors.accentBorder,
+            opacity: pressed ? 0.6 : 1,
+          })}
+        >
+          <RNText style={tx('700', 13, t.colors.accentDeep)}>{open ? 'Show less' : 'Show more'}</RNText>
+          <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}>
+            <Icon name="chevronRight" size={12} color={t.colors.accentDeep} strokeWidth={2.2} />
+          </View>
+        </Pressable>
       )}
       {hidden.length > 0 && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 12 }}>

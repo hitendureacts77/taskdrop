@@ -256,6 +256,8 @@ export async function stabilise(
         // The cookie bar (PR 418) shows until a choice is stored and sits over the phone tab bar. Pre-set the
         // privacy-friendly one, "Essential only" (no crash reports), the same value the app writes (lib/consent.ts),
         // so no picture contains the bar and nothing in the page has to click it away.
+        // The first-open permissions sheet (task 1.31 G) would cover the page; this is the flag the app writes.
+        localStorage.setItem("taskdrop.permissions.asked.v1", "1");
         localStorage.setItem("taskdrop.consent.v1", JSON.stringify({ analytics: false, at: "2026-11-17T00:00:00.000Z", v: 1 }));
       } catch {
         /* a browser without storage: the app keeps its defaults */

@@ -46,7 +46,7 @@ import { useVoiceInput } from '../lib/speech';
 import { NearYou } from '../components/NearYou';
 import { JobsNearHero } from '../components/JobsNearHero';
 import { NearMap, type NearMapLayer } from '../components/NearMap';
-import { DropFilters, FiltersButton, FiltersPanel, JobChips, QuickChip, WorkSwitch } from '../components/MapFilterParts';
+import { DropFilters, FiltersButton, FiltersPanel, JobChips, QuickChip } from '../components/MapFilterParts';
 import { FIND_WORK_LIMIT, REMOTE_LIMIT, capped, findWorkSearches, joinFindWork } from '../lib/findWorkRead';
 import { SORT_LABELS, changedFilters, clearJobFilters, filterList, jobsSummary, narrowsJobs, searchTail, taskKm, type MapFilters } from '../lib/mapFilters';
 import { setJobFilters, useJobFilters } from '../lib/jobFiltersStore';
@@ -536,12 +536,16 @@ export function TemplateGrid({
   const { desktop } = useLayout();
   // Six tiles first; each "Show more templates" opens six more (task 1.29).
   const more = useShowMore(6);
-  const shown = limit ? items.slice(0, limit) : items.slice(0, more.count);
-  return (
+  // Phone + tablet: one sideways swipe row (next card peeks, snaps per card), no Show more (task 1.31 C).
+  const swipe = !desktop && !limit;
+  const shown = limit ? items.slice(0, limit) : swipe ? items : items.slice(0, more.count);
+  const rowStyle = swipe
+    ? undefined
+    : ({ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 } as const);
+  const body = (
     <>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
         {shown.map((x, i) => (
-          <FadeIn key={x.key} duration={300} delay={Math.min(i, 8) * 35} style={{ width: desktop ? '32.5%' : '47.5%' }}>
+          <FadeIn key={x.key} duration={300} delay={Math.min(i, 8) * 35} style={{ width: swipe ? 200 : desktop ? '32.5%' : '47.5%' }}>
             <Pressy
               onPress={() => onPick(x.prompt)}
               scaleTo={0.98}
@@ -576,8 +580,27 @@ export function TemplateGrid({
             </Pressy>
           </FadeIn>
         ))}
-      </View>
-      {limit ? null : <ShowMore shown={Math.min(more.count, items.length)} total={items.length} step={6} label="Show more templates" onMore={more.more} />}
+    </>
+  );
+  return (
+    <>
+      {swipe ? (
+        <ScrollView
+          testID="explore-templates-swipe"
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          snapToInterval={210}
+          snapToAlignment="start"
+          decelerationRate="fast"
+          style={{ marginTop: 12, marginHorizontal: -20 }}
+          contentContainerStyle={{ gap: 10, paddingHorizontal: 20 }}
+        >
+          {body}
+        </ScrollView>
+      ) : (
+        <View style={rowStyle}>{body}</View>
+      )}
+      {limit || swipe ? null : <ShowMore shown={Math.min(more.count, items.length)} total={items.length} step={6} label="Show more templates" onMore={more.more} />}
     </>
   );
 }
@@ -1102,7 +1125,13 @@ function FindWork({
   // The For you / Near you / Remote / Today chips (review B7). Near, Remote and Today set the shared job filters (the
   // same ones Nearby / Remote and "Due in 24 h" use), so the rest of the list reads them; For you is its own list.
   const activeChip: JobsChip | null = forYouNow ? 'you' : filters.dueSoon ? 'today' : filters.work === 'remote' ? 'remote' : filters.work === 'local' ? 'near' : null;
-  const pickChip = (key: JobsChip) => {
+  const pickChip = (key: JobsChip | 'all') => {
+    if (key === 'all') {
+      // All (1.31): the old All / Nearby / Remote switch folded in, so this is its "All" end.
+      setForYouOn(false);
+      setJobFilters({ ...filters, work: 'all', dueSoon: false });
+      return;
+    }
     if (key === 'you') {
       setForYouOn(activeChip !== 'you');
       return;
@@ -1116,6 +1145,7 @@ function FindWork({
   const chipRow = (
     <View testID="find-work-chips">
       <ChipRow>
+        <Chip testID="find-work-chip-all" label="All" on={activeChip === null} onPress={() => pickChip('all')} />
         {JOB_CHIPS.filter((c) => c.key !== 'you' || Boolean(userId)).map((c) => (
           <Chip key={c.key} testID={`find-work-chip-${c.key}`} label={c.label} on={activeChip === c.key} onPress={() => pickChip(c.key)} />
         ))}
@@ -1382,10 +1412,8 @@ function FindWork({
             busyNow
           ) : (
             <>
-              {/* The same filters as the map: Nearby or remote, then one row of what is set, each with an x. */}
+              {/* One chip row (All, For you, Near you, Remote, Today), then the Filters button and what is set, each with an x. */}
               {chipRow}
-              <View style={{ height: 10 }} />
-              <WorkSwitch value={filters.work} onChange={(work) => setJobFilters({ ...filters, work })} />
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10, marginHorizontal: -20 }} contentContainerStyle={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20 }}>
                 <FiltersButton count={changedFilters(filters)} onPress={() => setFiltersOpen(true)} />
                 {filters.work === 'remote' || !at ? null : <QuickChip label={`${filters.km} km`} open onPress={() => setFiltersOpen(true)} />}

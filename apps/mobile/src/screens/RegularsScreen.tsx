@@ -4,6 +4,7 @@ import { Avatar, Screen, cardSurface } from '../components/ui';
 import { ConfirmDialog, EmptyState, LoadFailed, Shimmer, TopBar, timeAgo } from '../components/kit';
 import { Icon } from '../components/Icon';
 import { FadeIn, tx } from '../components/primitives';
+import { ShowMore, useShowMore } from '../components/ShowMore';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { loadMyRegulars, removeRegular, type Regular } from '../data/api';
@@ -27,6 +28,7 @@ export function RegularsScreen() {
   const { desktop } = useLayout();
   const { flash } = useActions();
   const [list, setList] = useState<Regular[] | null>(null);
+  const regList = useShowMore(5, 5);
   const [notify, setNotify] = useState<NotifyHelper | null>(null);
   const [notifyAll, setNotifyAll] = useState(false);
   const [removing, setRemoving] = useState<Regular | null>(null);
@@ -227,7 +229,7 @@ export function RegularsScreen() {
         ) : (
           <>
             {notifyAllBlock}
-            {list.map((r, i) => (
+            {list.slice(0, regList.count).map((r, i) => (
               <FadeIn key={r.profile.id} translateY={10} delay={Math.min(i, t.motion.staggerMax) * t.motion.stagger}>
                 <View style={{ ...cardSurface(t, 18), padding: 15, marginTop: 12 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -271,6 +273,15 @@ export function RegularsScreen() {
                 </View>
               </FadeIn>
             ))}
+            {list.length > 5 ? (
+              <ShowMore
+                shown={Math.min(regList.count, list.length)}
+                total={list.length}
+                step={5}
+                onMore={regList.more}
+                onLess={regList.count > 5 ? regList.less : undefined}
+              />
+            ) : null}
           </>
         )}
       </ScrollView>

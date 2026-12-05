@@ -9,6 +9,7 @@ import { PROVIDER_SLOW, PROVIDER_SLOW_CODE, refuse, refuseDb } from "../_shared/
 import { guarded, captureSecurityEvent, captureServerError, logServer } from "../_shared/monitoring.ts";
 import { PLATFORM_HEADER, VERSION_HEADER } from "../_shared/controls.ts";
 import {
+  AMOUNT_TOO_BIG_CODE, AMOUNT_TOO_BIG_MESSAGE, AmountTooBig,
   type Environment, fundSyncStatus, holdSyncStatus, makeProvider, type MoneyProvider, readPayee, runCapture, runMoves, UnknownOutcome,
 } from "../_shared/money/index.ts";
 
@@ -207,6 +208,8 @@ Deno.serve(guarded("money", async (req: Request) => {
         // F12: a slow Razorpay is answered within the app's wait. The order is kept per hold (plan_b_set_order),
         // so a second tap re-uses whichever order was made; an order made after we gave up is simply never paid.
         if (e instanceof UnknownOutcome) return slow();
+        // 1.31 E: above the account's most for one payment. Trying again will not help, so say so plainly.
+        if (e instanceof AmountTooBig) return json(refuse(AMOUNT_TOO_BIG_MESSAGE, AMOUNT_TOO_BIG_CODE), 422);
         await captureServerError(e, { fn: "money", step: "checkout" });
         return json(refuse("The payment company did not open the payment. Nothing was charged. Please try again.", "PROVIDER_ERROR", { retryable: true }), 502);
       }
@@ -250,6 +253,7 @@ Deno.serve(guarded("money", async (req: Request) => {
       } catch (e) {
         await logServer("error", "money", "could not start the invite payment", { task_id: taskId, provider: provider.name, error: e instanceof Error ? e.message : String(e) });
         if (e instanceof UnknownOutcome) return slow();
+        if (e instanceof AmountTooBig) return json(refuse(AMOUNT_TOO_BIG_MESSAGE, AMOUNT_TOO_BIG_CODE), 422);
         await captureServerError(e, { fn: "money", step: "fund-checkout" });
         return json(refuse("The payment company did not open the payment. Nothing was charged. Please try again.", "PROVIDER_ERROR", { retryable: true }), 502);
       }

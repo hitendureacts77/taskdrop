@@ -14,10 +14,24 @@ export const FEES = {
   POST_START_CANCEL_PENALTY_PCT: 0.05,
 } as const;
 
+/** One crore at most (owner, 5 Dec 2026, task 1.31 E); the database checks the same (migration 326). */
 export const PRICE_LIMITS = {
   MIN_MINOR: 2000,
-  MAX_MINOR: 10_000_000,
+  MAX_MINOR: 1_000_000_000,
 } as const;
+
+export const MAX_PRICE_RUPEES = PRICE_LIMITS.MAX_MINOR / 100;
+
+/** Whole rupees in Indian digit grouping ("1,00,00,000"); see packages/rules. */
+export function indianDigits(n: number): string {
+  const s = String(Math.trunc(Math.abs(n)));
+  const sign = n < 0 ? "-" : "";
+  if (s.length <= 3) return sign + s;
+  const head = s.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ",");
+  return `${sign}${head},${s.slice(-3)}`;
+}
+
+export const MAX_PRICE_MESSAGE = `The most a task can be is ₹${indianDigits(MAX_PRICE_RUPEES)}`;
 
 /** What a proof of work may hold: the same numbers as the task_proofs table constraints (B98). */
 export const PROOF_LIMITS = {

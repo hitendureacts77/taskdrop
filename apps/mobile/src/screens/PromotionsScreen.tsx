@@ -4,6 +4,7 @@ import { Screen, cardSurface } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { BottomSheet, LoadFailed, PrimaryButton, Shimmer, TopBar } from '../components/kit';
 import { tx } from '../components/primitives';
+import { ShowMore, useShowMore } from '../components/ShowMore';
 import { useTheme, PersonTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { useMode } from '../providers/ModeProvider';
@@ -34,6 +35,7 @@ const STATE_WORDS: Record<PromoState, string> = {
  */
 export function PromotionsScreen() {
   const t = useTheme();
+  const promoList = useShowMore(5, 5);
   const { back, go } = useNav();
   const { mode } = useMode();
   const { flash } = useActions();
@@ -112,9 +114,20 @@ export function PromotionsScreen() {
             {worker ? 'You have not promoted a service yet. ' : 'You have not promoted a task yet. '}A promotion you start shows up here with how it did.
           </RNText>
         ) : (
-          sorted.map((p) => (
-            <PromotionRow key={p.id} p={p} r={results[p.id]} onOpen={() => go('promote', { taskId: p.task_id, results: true })} />
-          ))
+          <>
+            {sorted.slice(0, promoList.count).map((p) => (
+              <PromotionRow key={p.id} p={p} r={results[p.id]} onOpen={() => go('promote', { taskId: p.task_id, results: true })} />
+            ))}
+            {sorted.length > 5 ? (
+              <ShowMore
+                shown={Math.min(promoList.count, sorted.length)}
+                total={sorted.length}
+                step={5}
+                onMore={promoList.more}
+                onLess={promoList.count > 5 ? promoList.less : undefined}
+              />
+            ) : null}
+          </>
         )}
 
         {worker ? (

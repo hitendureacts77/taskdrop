@@ -33,6 +33,7 @@ import { Pressy, tx } from '../components/primitives';
 import { AddFundsSheet } from '../components/AddFundsSheet';
 import { AppHeader } from '../components/AppHeader';
 import { TabTitle } from '../components/TabTitle';
+import { ShowMore, useShowMore } from '../components/ShowMore';
 import { walletHeldMinor, walletLine } from '../lib/tabLines';
 import { Icon } from '../components/Icon';
 import { LoadFailed, Pill, SectionTitle, TopBar, UnderlineTabs } from '../components/kit';
@@ -352,6 +353,8 @@ function WalletBody({ insights = false }: { insights?: boolean } = {}) {
   const [txTab, setTxTab] = useState(0);
   const TX_FIRST = 7;
   const [txAll, setTxAll] = useState(false);
+  // "Where your held money is": three tasks, then Show more / Show less (task 1.31).
+  const heldMore = useShowMore(3, 5);
   useEffect(() => setTxAll(false), [txTab, worker, period]);
   const txRows =
     // Withdrawals also lists requests still waiting from before the period, so one never disappears.
@@ -560,7 +563,7 @@ function WalletBody({ insights = false }: { insights?: boolean } = {}) {
                 <Icon name="lock" size={16} color={t.colors.gold} />
                 <RNText style={tx('800', 14, t.colors.ink, { flex: 1 })}>Where your held money is</RNText>
               </View>
-              {held.map((h) => (
+              {held.slice(0, heldMore.count).map((h) => (
                 <View key={h.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <RNText style={tx('600', 13, t.colors.ink)} numberOfLines={1}>
@@ -575,6 +578,15 @@ function WalletBody({ insights = false }: { insights?: boolean } = {}) {
                   </RNText>
                 </View>
               ))}
+              {held.length > 3 ? (
+                <ShowMore
+                  shown={Math.min(heldMore.count, held.length)}
+                  total={held.length}
+                  step={5}
+                  onMore={heldMore.more}
+                  onLess={heldMore.count > 3 ? heldMore.less : undefined}
+                />
+              ) : null}
               <View
                 style={{
                   flexDirection: 'row',

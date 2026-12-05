@@ -13,6 +13,7 @@ import { useUnsaveConfirm } from '../components/UnsaveConfirm';
 import { DateTimeSheet, formatDeadline } from '../components/DateTimeSheet';
 import { dueFor } from '../lib/taskBrief';
 import { tx } from '../components/primitives';
+import { ShowMore } from '../components/ShowMore';
 import { listDrafts, removeDraft, type PostDraft } from '../lib/drafts';
 import { useTheme, ring } from '../providers/ThemeProvider';
 import { useNav, useFocusTick } from '../providers/NavProvider';
@@ -96,6 +97,8 @@ const rowKey = (r: ListRow) => r.key;
 const drawRow = ({ item }: { item: ListRow }) => <View>{item.node()}</View>;
 /** Cards drawn straight away, after the blocks above the list. */
 const FIRST_CARDS = 8;
+/** Phone: cards of My tasks shown before "Show more" (and each tap adds this many). */
+const PHONE_FIRST = 5;
 
 /**
  * My Tasks (posting) / My Work (earning), the Upwork way (D31 v11).
@@ -160,6 +163,8 @@ function MyPosted() {
   const [people, setPeople] = useState<Map<string, MyTaskPerson>>(new Map());
   // Desktop: how many table rows are shown.
   const [limit, setLimit] = useState(DESK_PAGE);
+  // Phone: five cards first, then Show more / Show less (task 1.31 C).
+  const [phoneLimit, setPhoneLimit] = useState(PHONE_FIRST);
   const { columns } = useLayout();
   // Completed and closed tasks come a page at a time; the server counts them for the tabs meanwhile (F17).
   const { wanted: pastWanted, more: morePast, done: pastRead, next: nextPast, all: allPast } = usePaged();
@@ -269,7 +274,10 @@ function MyPosted() {
   }, [units, tab, q, needs, quotes]);
 
   // A new tab, filter or search starts the desktop table from its first page.
-  useEffect(() => setLimit(DESK_PAGE), [tab, needs, q]);
+  useEffect(() => {
+    setLimit(DESK_PAGE);
+    setPhoneLimit(PHONE_FIRST);
+  }, [tab, needs, q]);
 
   // A search looks through all of history; a history tab with only a few rows loaded asks for the next page.
   const shownCount = shown?.length ?? 0;
@@ -642,8 +650,9 @@ function MyPosted() {
       return [{ key: 'loading', node: () => swiped([0, 1].map((i) => <Shimmer key={i} height={110} style={{ marginTop: 12 }} />), 320, 4) }];
     }
     if (empty) return [{ key: 'empty', node: () => swiped(empty, 320, 4) }];
-    const lines = chunk(shown, columns);
-    return lines.map((line, n) => ({
+    const vis = shown.slice(0, phoneLimit);
+    const lines = chunk(vis, columns);
+    const rows: ListRow[] = lines.map((line, n) => ({
       key: line[0]!.kind === 'crew' ? line[0]!.key : line[0]!.task.id,
       node: () =>
         swiped(
@@ -653,6 +662,26 @@ function MyPosted() {
           n === 0 ? 4 : undefined,
         ),
     }));
+    const total = historyTab && morePast && !q.trim() ? Math.max(shown.length, counts[tab] ?? 0) : shown.length;
+    if (total > PHONE_FIRST) {
+      rows.push({
+        key: 'show-more',
+        node: () => (
+          <ShowMore
+            style={{ marginHorizontal: px }}
+            shown={Math.min(phoneLimit, shown.length)}
+            total={total}
+            step={PHONE_FIRST}
+            onMore={() => {
+              setPhoneLimit((n) => n + PHONE_FIRST);
+              if (historyTab && phoneLimit + PHONE_FIRST > shown.length) nextPast();
+            }}
+            onLess={phoneLimit > PHONE_FIRST ? () => setPhoneLimit(PHONE_FIRST) : undefined}
+          />
+        ),
+      });
+    }
+    return rows;
   };
 
   const table = (
@@ -749,8 +778,6 @@ function MyPosted() {
           stickyHeaderIndices={[stickyAt]}
           initialNumToRender={stickyAt + 1 + FIRST_CARDS}
           windowSize={11}
-          onEndReached={historyTab ? () => nextPast() : undefined}
-          onEndReachedThreshold={1}
           keyboardShouldPersistTaps="handled"
         />
       )}

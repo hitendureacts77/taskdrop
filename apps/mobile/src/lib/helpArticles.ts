@@ -110,7 +110,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: 'How do I post a task?',
     body: [
       'Tap Post a task and describe what you need in your own words. Set a price, then post. Posting is free and the task is open to everyone, local or remote.',
-      'A task can carry a price from ₹20 up to ₹1,00,000. Only the area name shows until you pick a worker; your exact address and contact details are shared when work starts.',
+      'A task can carry a price from ₹20 up to ₹1,00,00,000. Only the area name shows until you pick a worker; your exact address and contact details are shared when work starts.',
     ],
     keywords: 'create new request price minimum maximum address',
   },

@@ -5,6 +5,7 @@ import { Screen, cardSurface } from '../components/ui';
 import { Field, LoadFailed, PrimaryButton, Shimmer, TopBar, rupees } from '../components/kit';
 import { Icon } from '../components/Icon';
 import { FadeIn, tx } from '../components/primitives';
+import { ShowMore, useShowMore } from '../components/ShowMore';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { useActions } from '../providers/AppStateProvider';
@@ -24,6 +25,7 @@ const STROKE = 14;
  */
 export function StreaksScreen() {
   const t = useTheme();
+  const badgeList = useShowMore(6, 6);
   const { back } = useNav();
   const { flash } = useActions();
   const { desktop } = useLayout();
@@ -194,7 +196,7 @@ export function StreaksScreen() {
           </RNText>
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-          {badges.map((b, i) => (
+          {badges.slice(0, badgeList.count).map((b, i) => (
             <FadeIn key={b.key} translateY={8} delay={Math.min(i, t.motion.staggerMax) * t.motion.stagger} style={{ width: desktop ? '23%' : '31%', flexGrow: 1 }}>
               <View style={{ ...cardSurface(t, 18), padding: 12, alignItems: 'center', minHeight: 130 }}>
                 <View
@@ -220,6 +222,16 @@ export function StreaksScreen() {
             </FadeIn>
           ))}
         </View>
+        {badges.length > 6 ? (
+          <ShowMore
+            shown={Math.min(badgeList.count, badges.length)}
+            total={badges.length}
+            step={6}
+            label="Show more badges"
+            onMore={badgeList.more}
+            onLess={badgeList.count > 6 ? badgeList.less : undefined}
+          />
+        ) : null}
       </ScrollView>
     </Screen>
   );

@@ -171,4 +171,29 @@ export class UnknownOutcome extends Error {
   }
 }
 
+/**
+ * The payment company refused an order because the amount is above the most its account takes in one payment
+ * (Razorpay answers 400 "Amount exceeds maximum amount allowed", task 1.31 E). Nothing was charged; trying again
+ * will not help, so the person is told plainly instead of seeing "try again".
+ */
+export class AmountTooBig extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AmountTooBig";
+  }
+}
+
+/** What the person reads when the payment company refuses an amount as too big for one payment. */
+export const AMOUNT_TOO_BIG_MESSAGE =
+  "This amount is more than one online payment can carry right now. Nothing was charged. Please write to support@taskdrop.in and we will help you pay.";
+export const AMOUNT_TOO_BIG_CODE = "AMOUNT_TOO_BIG";
+
+/** True when a payment company answer says the amount is above its per-payment maximum. */
+export function isAmountTooBigAnswer(status: number, body: unknown): boolean {
+  if (status !== 400 || !body || typeof body !== "object") return false;
+  const err = (body as { error?: { description?: unknown } }).error;
+  const text = typeof err?.description === "string" ? err.description : "";
+  return /exceeds (the )?maximum amount/i.test(text);
+}
+
 export type Fetch = typeof fetch;
