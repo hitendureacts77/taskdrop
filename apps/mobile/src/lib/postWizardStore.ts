@@ -114,6 +114,25 @@ export function takeResumeSubmit(): boolean {
   return fresh;
 }
 
+/**
+ * A guest tapped "Enhance my post with AI" and is signing in (owner, 5 Dec 2026). Kept here, not in the screen,
+ * because the posting screen can open again once the account exists; the screen that is there then takes it and
+ * runs the rewrite. Ten minutes covers a WhatsApp round trip; not kept across a reload.
+ */
+let enhanceAskedAt = 0;
+export function askEnhanceAfterSignIn(): void {
+  enhanceAskedAt = Date.now();
+}
+export function dropEnhanceAfterSignIn(): void {
+  enhanceAskedAt = 0;
+}
+/** True once per ask, and only for ten minutes after it. */
+export function takeEnhanceAfterSignIn(): boolean {
+  const fresh = enhanceAskedAt > 0 && Date.now() - enhanceAskedAt < 10 * 60_000;
+  enhanceAskedAt = 0;
+  return fresh;
+}
+
 /** Changes whenever a request is made; put it in an effect's dependencies, then takeResumeSubmit(). */
 export function useResumeSignal(): number {
   return useSyncExternalStore(subscribe, () => resumeVersion, () => resumeVersion);

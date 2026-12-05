@@ -30,6 +30,7 @@ import { useReducedMotion } from '../lib/motion';
 import { normalizeMobileInput, spacedMobile } from '../lib/phone';
 import { maskedMobile } from '../lib/whatsappSignIn';
 import { useSignInFlow } from '../lib/useSignInFlow';
+import { phoneCodeOffered } from '../lib/phoneCodeDoor';
 import { ACCOUNT_COPY, clearGuestHandoff, markGuestHandoff } from '../lib/guest';
 import { autoUsername } from '../lib/autoUsername';
 import { isPlaceholderName, neighbourName } from '../lib/placeholderName';
@@ -47,7 +48,19 @@ import { ageStatus } from '../data/age';
  * extra screen. Once the account is ready, `onReady` posts the task. Rises in 220 ms; with reduced motion it is
  * simply there.
  */
-export function GuestPostSheet({ visible, onClose, onReady }: { visible: boolean; onClose: () => void; onReady: () => void }) {
+export function GuestPostSheet({
+  visible,
+  onClose,
+  onReady,
+  reason = 'post',
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onReady: () => void;
+  /** Posting the task, or signing in for "Enhance my post with AI" (owner, 5 Dec 2026). */
+  reason?: 'post' | 'enhance';
+}) {
+  const forAi = reason === 'enhance';
   const t = useTheme();
   const { desktop, tablet, nativeWide } = useLayout();
   const wide = desktop || tablet || nativeWide;
@@ -187,8 +200,10 @@ export function GuestPostSheet({ visible, onClose, onReady }: { visible: boolean
     );
   }
 
-  const copy = ACCOUNT_COPY.post;
-  const phoneOn = features.signInPhone;
+  const copy = forAi ? { title: 'Sign in to enhance your post.' } : ACCOUNT_COPY.post;
+  const doneLabel = forAi ? 'Sign in' : 'Post my task';
+  // No texted codes for people (owner, 5 Dec 2026): WhatsApp and Google only; the number box is for test browsers.
+  const phoneOn = phoneCodeOffered(features.signInPhone);
   const cap = (label: string, top: number) => (
     <RNText style={tx('700', 11, t.colors.muted, { letterSpacing: 1.2, marginTop: top })}>{label}</RNText>
   );
@@ -320,9 +335,9 @@ export function GuestPostSheet({ visible, onClose, onReady }: { visible: boolean
   // The main button follows the step: a code first, then the post itself.
   const main =
     stage === 'code'
-      ? { label: 'Post my task', onPress: () => void verify(), disabled: !complete, busy: busy && complete }
+      ? { label: doneLabel, onPress: () => void verify(), disabled: !complete, busy: busy && complete }
       : stage === 'birth'
-        ? { label: waBirth ? 'Post my task' : 'Text me a code', onPress: () => void confirmBirth(), disabled: !parseBirthDate(dob.day, dob.month, dob.year), busy }
+        ? { label: waBirth ? doneLabel : 'Text me a code', onPress: () => void confirmBirth(), disabled: !parseBirthDate(dob.day, dob.month, dob.year), busy }
         : { label: busy ? 'Sending…' : 'Text me a code', onPress: () => void sendCode(), disabled: !numberReady, busy };
 
   const others = stage === 'number' && (features.signInWhatsApp || features.signInGoogle) && phoneOn;
@@ -333,13 +348,13 @@ export function GuestPostSheet({ visible, onClose, onReady }: { visible: boolean
         {finishing === 'wait' ? (
           <>
             <ActivityIndicator color={t.colors.accent} />
-            <RNText style={tx('600', 14, t.colors.muted, { marginTop: 10 })}>Posting your task…</RNText>
+            <RNText style={tx('600', 14, t.colors.muted, { marginTop: 10 })}>{forAi ? 'Signing you in…' : 'Posting your task…'}</RNText>
           </>
         ) : (
           <>
             <RNText accessibilityRole="alert" style={tx('700', 15, t.colors.ink, { textAlign: 'center' })}>Could not finish setup</RNText>
             <RNText style={tx('400', 13, t.colors.muted, { marginTop: 6, textAlign: 'center', lineHeight: 19 })}>
-              You are signed in and your task is still here. Try again to post it.
+              {forAi ? 'You are signed in and your task is still here. Try again.' : 'You are signed in and your task is still here. Try again to post it.'}
             </RNText>
             <PrimaryButton label="Try again" onPress={() => void finish()} style={{ marginTop: 16, alignSelf: 'stretch' }} />
           </>
@@ -389,7 +404,7 @@ export function GuestPostSheet({ visible, onClose, onReady }: { visible: boolean
           You must be 18 or older. We pick a username for you; change it any time in Account.
         </RNText>
         <PrimaryButton label={main.label} onPress={main.onPress} busy={main.busy} disabled={main.disabled} style={{ marginTop: 14, borderRadius: 999 }} />
-        {stage === 'code' && door === 'signin' ? (
+        {stage === 'code' && door === 'signin' && !forAi ? (
           <RNText style={tx('500', 12, t.colors.muted, { marginTop: 8, textAlign: 'center' })}>Welcome back: your task posts once the code matches.</RNText>
         ) : null}
         {others ? (
@@ -439,7 +454,13 @@ export function GuestPostSheet({ visible, onClose, onReady }: { visible: boolean
               <RNText accessibilityRole="header" style={tx('800', 24, t.colors.ink, { letterSpacing: -0.6, lineHeight: 30, marginTop: wide ? 12 : 0 })}>
                 {copy.title}
               </RNText>
-              <RNText style={tx('400', 14, t.colors.muted, { marginTop: 6, lineHeight: 21 })}>Post it with your number. Your task stays saved while you do.</RNText>
+              <RNText style={tx('400', 14, t.colors.muted, { marginTop: 6, lineHeight: 21 })}>
+                {forAi
+                  ? 'AI help needs an account. Sign in with WhatsApp or Google; your task stays saved and the AI rewrites it right after.'
+                  : phoneOn
+                    ? 'Post it with your number. Your task stays saved while you do.'
+                    : 'Sign in with WhatsApp or Google to post it. Your task stays saved while you do.'}
+              </RNText>
               {body}
               {finishing === 'wait' ? null : (
                 <Pressable onPress={notNow} accessibilityRole="button" accessibilityLabel="Not now" hitSlop={6} style={{ alignSelf: 'center', paddingVertical: 12, paddingHorizontal: 16, marginTop: 4 }}>

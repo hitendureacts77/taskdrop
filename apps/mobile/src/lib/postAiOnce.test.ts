@@ -2,13 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { enhanceOutcome, keptAiCarries, markDraftAi, offerEnhance, putDraft, type EnhanceReply, type PostDraft } from './postAiOnce.ts';
 
-const fresh = { signedIn: true, used: false, busy: false, unavailable: false };
+const fresh = { used: false, busy: false, unavailable: false };
 
-test('the button is offered once: not after the rewrite, while waiting, to a guest, or when AI is unavailable', () => {
+test('the button is offered once (guests too, who sign in on tap): not after the rewrite, while waiting, or when AI is unavailable', () => {
   assert.equal(offerEnhance(fresh), true);
   assert.equal(offerEnhance({ ...fresh, used: true }), false);
   assert.equal(offerEnhance({ ...fresh, busy: true }), false);
-  assert.equal(offerEnhance({ ...fresh, signedIn: false }), false);
   assert.equal(offerEnhance({ ...fresh, unavailable: true }), false);
 });
 
