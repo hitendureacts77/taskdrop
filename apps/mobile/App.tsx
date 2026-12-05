@@ -11,6 +11,7 @@ import { AccountPrompt } from './src/components/AccountPrompt';
 import { PayoutNudge } from './src/components/PayoutNudge';
 import { StagingWelcome } from './src/components/StagingWelcome';
 import { WalkthroughHost } from './src/components/WalkthroughHost';
+import { PermissionsSheet } from './src/components/PermissionsSheet';
 import { AppSheet } from './src/components/AppSheet';
 import { WebShell } from './src/components/WebShell';
 import { ConsentBanner } from './src/components/ConsentBanner';
@@ -55,6 +56,7 @@ function Routes() {
               <ResumePost />
               {/* Inside AgeGate, like the phone apps (NativeRoot): it opens only once the screens are really there. */}
               <ErrorBoundary silent>
+                <PermissionsSheet />
                 <WalkthroughHost />
               </ErrorBoundary>
             </AgeGate>

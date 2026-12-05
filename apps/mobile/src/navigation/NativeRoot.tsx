@@ -14,6 +14,7 @@ import { AccountPrompt } from '../components/AccountPrompt';
 import { PayoutNudge } from '../components/PayoutNudge';
 import { StagingWelcome } from '../components/StagingWelcome';
 import { WalkthroughHost } from '../components/WalkthroughHost';
+import { PermissionsSheet } from '../components/PermissionsSheet';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { ScreenBoundary } from '../AppProviders';
 import { fontFamilyFor } from '../theme';
@@ -88,7 +89,8 @@ export function NativeRoot() {
           <ResumePost />
           {/* Inside AgeGate: while it checks the age the stack is unmounted, and an open sent then was lost. */}
           <ErrorBoundary silent>
-            <WalkthroughHost />
+            <PermissionsSheet />
+                <WalkthroughHost />
           </ErrorBoundary>
         </AgeGate>
       </ScreenBoundary>
