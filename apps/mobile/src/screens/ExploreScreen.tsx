@@ -48,7 +48,7 @@ import { JobsNearHero } from '../components/JobsNearHero';
 import { NearMap, type NearMapLayer } from '../components/NearMap';
 import { DropFilters, FiltersButton, FiltersPanel, JobChips, QuickChip, WorkSwitch } from '../components/MapFilterParts';
 import { FIND_WORK_LIMIT, REMOTE_LIMIT, capped, findWorkSearches, joinFindWork } from '../lib/findWorkRead';
-import { SORT_LABELS, changedFilters, clearJobFilters, filterList, jobsSummary, narrowsJobs, taskKm, type MapFilters } from '../lib/mapFilters';
+import { SORT_LABELS, changedFilters, clearJobFilters, filterList, jobsSummary, narrowsJobs, searchTail, taskKm, type MapFilters } from '../lib/mapFilters';
 import { setJobFilters, useJobFilters } from '../lib/jobFiltersStore';
 import { aiJobTerms, looksLikeSentence } from '../lib/aiHelper';
 import { LooksLikeYouMean, SearchEmpty, SearchLoading, SearchUnderstood, TypoNote } from '../components/SmartSearch';
@@ -125,6 +125,12 @@ export function ExploreScreen() {
   const [lookAt, setLookAt] = useState<{ lat: number; lng: number; label: string } | null>(null);
   // What the list is filtered by, so the map opens with the same jobs.
   const [listFilter, setListFilter] = useState<{ query: string; ids?: ReadonlySet<string> | null }>({ query: '' });
+  // Goes up when the map's search chip is tapped: the list empties its box (task 1.30 row E).
+  const [clearSearchKey, setClearSearchKey] = useState(0);
+  const clearSearch = () => {
+    setListFilter({ query: '' });
+    setClearSearchKey((k) => k + 1);
+  };
 
   // The tab stays mounted while another tab or a job is in front (R4), so the view is steered by where
   // the person came from. The focus tick is no help: it does not move when the tab was seen under 30 s ago.
@@ -235,6 +241,7 @@ export function ExploreScreen() {
               placeIsMine={!lookAt}
               onChangePlace={() => setPickFor(area ? 'look' : 'mine')}
               onUseMyPlace={() => setLookAt(null)}
+              onClearSearch={clearSearch}
               tabHeader={desktop || tablet ? undefined : (live) => (
                 <>
                   <AppHeader />
@@ -259,6 +266,7 @@ export function ExploreScreen() {
             <FindWork
               onMap={() => setView('map')}
               onFilter={setListFilter}
+              clearSearchKey={clearSearchKey}
               at={centre}
               place={{
                 label: placeLabel ?? 'Choose your area',
@@ -655,11 +663,14 @@ export function SearchBox({
 function FindWork({
   onMap,
   onFilter,
+  clearSearchKey,
   at,
   place,
 }: {
   onMap: () => void;
   onFilter: (f: { query: string; ids?: ReadonlySet<string> | null }) => void;
+  /** Goes up when the search was taken off from the map: the box empties here too. */
+  clearSearchKey: number;
   /** The place the map is around (your area, or one you picked); null = none yet. */
   at: { lat: number; lng: number } | null;
   place: { label: string; mine: boolean; onChange: () => void; onUseMine: () => void };
@@ -761,6 +772,14 @@ function FindWork({
     if (handoff === undefined) setJobFilters(clearJobFilters(filters));
     setTab(0);
   }, [handedQ, handoff]);
+  // The map's search chip took the search off: empty the box, so the list and the map agree again (1.30 E).
+  const lastClear = useRef(clearSearchKey);
+  useEffect(() => {
+    if (lastClear.current === clearSearchKey) return;
+    lastClear.current = clearSearchKey;
+    setQ('');
+    setQuery('');
+  }, [clearSearchKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const [saved, setSavedIds] = useState<Set<string>>(new Set());
   const unsaveConfirm = useUnsaveConfirm();
   const [bidTask, setBidTask] = useState<Task | null>(null);
@@ -1066,8 +1085,8 @@ function FindWork({
       ? 'Loading…'
       : at
         ? // The same words and numbers as the map and the card above (B170).
-          `${jobsSummary(shown.filter((j) => j.loc_lat != null).length, shown.filter((j) => j.loc_lat == null).length, filters.km, filters.work, caps)}${filters.work !== 'remote' ? ` · ${place.label.split(',')[0]}` : ''}${query ? ` for “${query}”` : ''}`
-        : `${shown.length}${caps.near ? '+' : ''} ${filters.work === 'remote' ? 'remote ' : ''}${shown.length === 1 && !caps.near ? 'task' : 'tasks'}${query ? ` for “${query}”` : ''}`;
+          `${jobsSummary(shown.filter((j) => j.loc_lat != null).length, shown.filter((j) => j.loc_lat == null).length, filters.km, filters.work, caps)}${filters.work !== 'remote' ? ` · ${place.label.split(',')[0]}` : ''}${searchTail(query)}`
+        : `${shown.length}${caps.near ? '+' : ''} ${filters.work === 'remote' ? 'remote ' : ''}${shown.length === 1 && !caps.near ? 'task' : 'tasks'}${searchTail(query)}`;
   const clearAllButton =
     narrowed || query !== '' ? (
       <Pressable onPress={clearAll} hitSlop={8} accessibilityRole="button" accessibilityLabel="Clear all filters">

@@ -214,7 +214,16 @@ export function mapPillText(onMap: number, inReach: number, km: number, words: {
   return `${onMap} ${noun} on the map · ${inReach} within ${km} km`;
 }
 
-/** "4 jobs within 10 km · 3 remote": the one line under the best offer. */
+/**
+ * ` for “maths tuition”`: the Find work search narrows the list and the map alike (plan D27), so every count it
+ * narrows says so. The map once showed "3 tasks within 10 km" for a search left in the list's box, with no word
+ * of it, while Home said 124 (task 1.30 row E). Empty for no search.
+ */
+export function searchTail(query: string | null | undefined): string {
+  const q = (query ?? '').trim();
+  return q ? ` for “${q}”` : '';
+}
+
 /**
  * The one way every Find work count is said (card, list and map, B170). `capped` marks a count whose read came
  * back full, so the true total is unknown: it reads "200+", never the read's limit as if it were a count.
