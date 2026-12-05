@@ -24,7 +24,7 @@ Everything below those four is detail. You open it only when a task sends you th
 | | |
 |---|---|
 | **Done today** | (1) This pass, with decisions 56 to 60 (PR 574). (2) Production's database is level with staging: 202 of 202 changes. (3) The staging server code deploys by itself from GitHub Actions on every merge (5.12 step 3, PR 481). (4) The Cloudflare build of the user website is merged, as a dry run only (steps 4 and 5, PR 575). (5) The admin was tested on Cloudflare and works on the $5 plan (step 6, admin draft pull request 76, not merged); it waits for money day, and the admin stays on Vercel Hobby (free) until then. (6) DNSSEC is off at Spaceship since 15:36, so the nameserver move is allowed from 15:45 on Saturday 28 Nov. (7) The "Release to production" button is built (decision 57, PRs 577 and 578) and ran green once: run 45985440027, tagged `production-20261127-1053` |
-| **Waiting on you** | (00) Open work from the sessions of 3 Dec is listed in task R.2: approve the production release when the link arrives, new SIM for WhatsApp sign-in, trust the `Taskdrop administrator` folder, and your next "build <id>" picks (https://claude.ai/artifact/BHgLF5DWdFiAifSCRDQ1WY; A2, I18 and J3-B already picked). (0) Connect the phone by USB to install the APK r28e (it installs by itself). (1) Task 1.21 row W: your OK on the fourth-pass desktop design (draft PR 572 holds the earlier, rejected passes and is not merged), and row G: your pick of hero features. (2) Decision 59: your one word on the free pilot. (3) Send the S.4 question to Razorpay and book the CA (S.2). (4) **Staging/production finish: all done 29 Nov.** Google sign-in works on the production website (your hitendureacts account; finish its set-up steps whenever you like) and the production admin (dashboard opens), and a test email to admin@taskdrop.in came back to your inbox through Cloudflare DNS |
+| **Waiting on you** | (00) Open work from the sessions of 3 Dec is listed in task R.2: the production release (you said OK on 5 Dec; Claude starts it when the tests on the final code are green, then you click Approve on the link), new SIM for WhatsApp sign-in, trust the `Taskdrop administrator` folder, and your next "build <id>" picks (https://claude.ai/artifact/BHgLF5DWdFiAifSCRDQ1WY; A2, I18 and J3-B already picked). (0) Connect the phone by USB to install the APK r28e (it installs by itself). (1) Task 1.21 row W: your OK on the fourth-pass desktop design (draft PR 572 holds the earlier, rejected passes and is not merged), and row G: your pick of hero features. (2) Decision 59: your one word on the free pilot. (3) Send the S.4 question to Razorpay and book the CA (S.2). (4) **Staging/production finish: all done 29 Nov.** Google sign-in works on the production website (your hitendureacts account; finish its set-up steps whenever you like) and the production admin (dashboard opens), and a test email to admin@taskdrop.in came back to your inbox through Cloudflare DNS |
 | **Done later on 27 Nov** | (8) Both user websites run on Cloudflare Workers Free: staging `https://taskdrop-staging.hitendureacts.workers.dev` (deployed on every merge to `redesigned-2.0`) and production `https://taskdrop-production.hitendureacts.workers.dev` (only from the release button). 5.12 steps 7 and 8 are done (PRs 584 and 586: the sign-in allow-lists, then the full test there). (9) The first full production release, run 46025653216, finished green on 27 Nov. (10) Gate 2a is ticked (checked against the code). (11) The website finish list's 404 page and page titles (3.6). (12) Task 1.21 merged on your word ("Merge all the changes", 27 Nov): rows A to E (PRs 566 to 570) next to row X (PR 594), so the feature freeze now holds: only fixes go in |
 | **Not done yet** | The admin stays on Vercel Hobby (free) until money day; then Workers Paid, the admin Cloudflare change (branch `feat/5-12-admin-opennext`, pull request 76 closed 5 Dec) and the move. `taskdrop.in` runs on Cloudflare DNS since 29 Nov (DNS only, still served by Vercel; 5.12 step 9 done). The admin release step is built (PR 627, 28 Nov): the production admin on Vercel now updates only during a "Release to production" run, and the old Vercel production website never builds; proven 29 Nov: release run 46177116612 (tag production-20261129-0234) sent the database, functions, website and admin, all green |
 | **Seen and parked** | The Vercel build limit lifted on 28 Nov; `taskdrop.in` and both admins rebuild again. Expo's free Android builds return on 1 December; until then the apps are built on this PC |
@@ -428,7 +428,7 @@ The progress of the whole review is in `docs/APPLICATION_ANALYSIS_AND_IMPROVEMEN
 
 **Production and sign-in**
 
-- [ ] **Production release (wallet session):** not started. The two-person test was running on `418e6a67` and the browser tests on the newest app code (`7a91ad64`) were queued. When both are green, Claude starts the release and sends you the Approve link. Until then, do not merge app or server code and do not test on staging (docs-only merges are fine). No full browser run on the newest code has finished yet. · Checked 4 Dec: still not released since 2 Dec, and the 3 red browser tests were fixed the same day (PR 845; full run on `6ee4d043` passed).
+- [ ] **Production release (wallet session):** you said OK on 5 Dec. Tests on the final code (`6667a16d`) re-started 5 Dec after the staging restart; the release starts when they are green. Before that: The two-person test was running on `418e6a67` and the browser tests on the newest app code (`7a91ad64`) were queued. When both are green, Claude starts the release and sends you the Approve link. Until then, do not merge app or server code and do not test on staging (docs-only merges are fine). No full browser run on the newest code has finished yet. · Checked 4 Dec: still not released since 2 Dec, and the 3 red browser tests were fixed the same day (PR 845; full run on `6ee4d043` passed).
 - [ ] **WhatsApp sign-in on production (S.6):** waiting for your new SIM, in a phone with no WhatsApp on it. Say "SIM ready".
 - [ ] **Google sign-in showing taskdrop.in (2.22 (e)):** switched on in the live `taskdrop.in` code (checked 5 Dec). Waiting for your one Google sign-in there to check it.
 
@@ -2587,7 +2587,7 @@ done 1.18
 
 </details>
 <details id="t1-26" data-short="Your 4 Dec video notes">
-<summary>[CLAUDE] <b>1.26</b> Your 4 Dec video notes: ten phone recordings, 13 fixes <small>· added 4 Dec · fixes to existing screens (workers seeing other offers is the one new thing, you asked for it) · built and checked 4 Dec · Done 4 Dec 2026 · taskdrop.in updates with the merge · older problems fixed and merged 4 Dec · newest app installed on your phone 5 Dec, Profile repeats fixed; waiting for your look</small></summary>
+<summary>[CLAUDE] <b>1.26</b> Your 4 Dec video notes: ten phone recordings, 13 fixes <small>· added 4 Dec · fixes to existing screens (workers seeing other offers is the one new thing, you asked for it) · built and checked 4 Dec · Done 4 Dec 2026 · taskdrop.in updates with the merge · older problems fixed and merged 4 Dec · newest app installed on your phone 5 Dec, Profile repeats fixed; looked at by you 5 Dec</small></summary>
 
 **What you said (4 Dec):** ten screen recordings of the staging app on your phone, spoken over. All 13 points below are built.
 
@@ -2631,10 +2631,10 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 
 **Profile fixed (5 Dec, you said "yes, fix and update"):** "See as others", the rating and the city now show once, and "Share my profile" is readable in dark mode (PR 856). Installed and checked on your phone: `apk/taskdrop-staging-5dec-profile-00d1506a.apk`.
 
-**Left, waiting on you:** try the points above. Back after paying needs one test payment by you.
+**Left, waiting on you:** ~~try the points above~~ looked at by you 5 Dec. Back after paying needs one test payment by you.
 </details>
 <details id="t1-27" data-short="Professional UI pass">
-<summary>[CLAUDE] <b>1.27</b> Professional UI pass: desktop first, then phone web = APK <small>· added 4 Dec · look and layout only, every feature kept · built and merged 4-5 Dec (PRs 844, 847, 848, 849, 853, 854, 860) · Done 5 Dec 2026 · taskdrop.in has it · staging app installed on your phone 5 Dec · waiting for your look</small></summary>
+<summary>[CLAUDE] <b>1.27</b> Professional UI pass: desktop first, then phone web = APK <small>· added 4 Dec · look and layout only, every feature kept · built and merged 4-5 Dec (PRs 844, 847, 848, 849, 853, 854, 860) · Done 5 Dec 2026 · taskdrop.in has it · staging app installed on your phone 5 Dec · looked at by you 5 Dec</small></summary>
 
 **What you said (4 Dec):** location must be asked the moment someone opens the app (guest or signed in), in Chrome and in the app. The map is Home's hero but desktop hides it. Onboarding, sign-in and buttons on Chrome desktop look amateur: some parts tiny, some oversized, buttons badly framed. You want a professional website standard on desktop, and Chrome at phone width to look exactly like the APK.
 
@@ -2669,11 +2669,11 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 
 **Floating button fix (5 Dec, PR 860):** the Post / Offer a service pill shows its label when Home opens, then folds to a round + after 3 s or at the first scroll, so it no longer covers the Your Tasks card. Merged; taskdrop.in gets it with the next deploy. Installed on your phone 5 Dec 09:56 (staging app, built locally from eaa0ecb5; it opens, no crash). Same APK installed again over USB at 10:14 when you asked for the latest one (phone file matched it already; opens, no crash). The folded round + was seen on Home on your phone 5 Dec 13:08. All six 1.27 sessions checked 5 Dec: every PR merged, no work left in their folders. Still open from them: the other screens not compared with the app on the phone, and the Find work panel gap on Earn desktop.
 
-**Left, waiting on you:** look at taskdrop.in on Chrome desktop and at phone width, and at the app on your phone, and say what still looks off.
+**Looked at by you, 5 Dec.**
 </details>
 
 <details id="t1-28" data-short="5 Dec video notes">
-<summary>[CLAUDE] <b>1.28</b> Your 5 Dec video notes: three phone recordings, 6 changes <small>· added 5 Dec · Done 5 Dec 2026 · built in parallel and merged 5 Dec (PRs 867, 868, 869, 870, 871) · migration 325 on staging · taskdrop.in has it after the deploy · staging app installed on your phone 5 Dec · waiting for your look</small></summary>
+<summary>[CLAUDE] <b>1.28</b> Your 5 Dec video notes: three phone recordings, 6 changes <small>· added 5 Dec · Done 5 Dec 2026 · built in parallel and merged 5 Dec (PRs 867, 868, 869, 870, 871) · migration 325 on staging · taskdrop.in has it after the deploy · staging app installed on your phone 5 Dec · looked at by you 5 Dec</small></summary>
 
 **What you said (5 Dec, three recordings):** Hire Home should not show Your regulars and Book again; the map is the hero, so put the real map inside the workers-near-you card (like desktop), right after Needs you now, with Workers near you and Full map kept. On desktop Explore and Find work, the top card should scroll away with the list like the phone sheet. A finished task needs a way to be pushed from Completed to Closed. Profile looks poor, its mode buttons are too big, and Share my profile should be in Hire too. Promotions should not list every task: the task itself gets "Promote my task", and Promotions only shows your promoted tasks, a "Promote an existing task" button that opens the task at that card, and a how-to walkthrough.
 
@@ -2690,11 +2690,11 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 
 **Newer app on your phone (5 Dec 13:08):** after every pull request was merged, the staging app was built here from a0a68d51 (JavaScript only) and installed over USB (`apk/taskdrop-staging-5dec-allmerged-a0a68d51.apk`). It opens on Home, still signed in, with no crash. The no-code sign-in screen shows only when signed out, so it was not seen on the phone. Waiting for your look.
 
-**Left, waiting on you:** look at taskdrop.in and the app. Only Hire Home's top and the Hire Profile were checked on the phone.
+**Looked at by you, 5 Dec.**
 </details>
 
 <details id="t1-29" data-short="5 Dec afternoon video notes">
-<summary>[CLAUDE] <b>1.29</b> Your 5 Dec afternoon video notes: calmer Home, map switch, simpler Explore, Show more <small>· added 5 Dec · Done 5 Dec 2026 · design approved by you 5 Dec · built in parallel and merged 5 Dec (PRs 875, 876, 877, 878) · staging app installed on your phone 5 Dec 15:27 · waiting for your look</small></summary>
+<summary>[CLAUDE] <b>1.29</b> Your 5 Dec afternoon video notes: calmer Home, map switch, simpler Explore, Show more <small>· added 5 Dec · Done 5 Dec 2026 · design approved by you 5 Dec · built in parallel and merged 5 Dec (PRs 875, 876, 877, 878) · staging app installed on your phone 5 Dec 15:27 · looked at by you 5 Dec</small></summary>
 
 **What you said (5 Dec, two recordings):** the Hire map needs the same Tasks | Workers switch as the Earn map, and it should switch smoothly. Hire Home looks cluttered. Remove "All 25 in My tasks". Remove the "10 on time in a row" strip on Earn Home. Count workers registered near you, not only online. Explore is too cluttered: show 2-3 items, then Show more, and keep templates short. Long task lists: a few, then Show more, again and again. Before building you asked for a hi-fi design (https://claude.ai/artifact/JJSZVLWhrip9zysajLiBXP), kept the "What do you need done?" card on Hire Home, asked for a smaller map and the worker level card on top of Earn Home, then approved it. When approving you decided the map is not needed on Hire Home, only on Earn Home.
 
@@ -2708,10 +2708,10 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 
 **Your phone:** the staging app was built here from aa069b79 (JavaScript only, same runtime 0ef216b2). Installed over USB 5 Dec 15:27 (apk/taskdrop-staging-5dec-1-29-aa069b79.apk); it opens with no crash, and Hire Home shows the ask card first, no map, and the "19 workers" pill on one row.
 
-**Left, waiting on you:** look at the app on your phone and say what still looks off.
+**Looked at by you, 5 Dec.**
 </details>
 <details id="t1-30" data-short="5 Dec 3:41 PM video notes">
-<summary>[CLAUDE] <b>1.30</b> Your 5 Dec 3:41 PM video notes: simpler Wallet, Profile reviews, Ways to earn swipe, My location button, Find work map count <small>· added 5 Dec · Done 5 Dec 2026 · built in parallel and merged 5 Dec (PRs 881, 882, 883, 884, 885) · staging app installed on your phone 5 Dec 16:48 (apk/taskdrop-staging-5dec-1-30-97c75b42.apk), opens fine · waiting for your look</small></summary>
+<summary>[CLAUDE] <b>1.30</b> Your 5 Dec 3:41 PM video notes: simpler Wallet, Profile reviews, Ways to earn swipe, My location button, Find work map count <small>· added 5 Dec · Done 5 Dec 2026 · built in parallel and merged 5 Dec (PRs 881, 882, 883, 884, 885) · staging app installed on your phone 5 Dec 16:48 (apk/taskdrop-staging-5dec-1-30-97c75b42.apk), opens fine · looked at by you 5 Dec</small></summary>
 
 **What you said (5 Dec, three recordings):** Wallet looks cluttered and huge: keep Show 18 more, make the rest simple, and remove Old wallet withdrawals if it is not needed (we use no wallet now), keeping every feature. Profile: put worker reviews in one place, show 2-3, then Show more; the blue profile card looks so-so, improve it. Maps need a "locate me" button like Google Maps, on every map. Earn Home Ways to earn: swipe sideways instead of Show more. The Find work map shows very few tasks: make sure it works as planned and shows them.
 
@@ -2726,10 +2726,10 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 
 **Plan notes found:** D27 says the default order is Best pay, the app uses Newest (on purpose, a test locks it); the map centres on live GPS and the Home card on your saved area, so counts can differ by one or two.
 
-**Left, waiting on you:** look at the app on your phone (installed 5 Dec 16:48) and say what still looks off.
+**Looked at by you, 5 Dec.**
 </details>
 <details id="t1-31" data-short="5 Dec 5:03 PM video notes">
-<summary>[CLAUDE] <b>1.31</b> Your 5 Dec 5:03 PM video notes: smaller cards, no fee line, one filter row, swipe rows, Show more / Show less, ₹1 crore limit, permissions at start, every flow and button checked <small>· added 5 Dec · Built and merged 5 Dec · waiting for your look on the phone and your call on the staging server</small></summary>
+<summary>[CLAUDE] <b>1.31</b> Your 5 Dec 5:03 PM video notes: smaller cards, no fee line, one filter row, swipe rows, Show more / Show less, ₹1 crore limit, permissions at start, every flow and button checked <small>· added 5 Dec · Built and merged 5 Dec · Done 5 Dec 2026 · looked at by you, staging restarted by you 5 Dec · waiting for your answers on (3) and (4) below</small></summary>
 
 **What you said (5 Dec, one 9-minute recording):** the task card is too big, make it smaller; remove "You get ₹180 after the 10% TaskDrop fee" from every task, it is covered in the Terms; the red Emergency card's buttons come out of the card; Find work has two sliders, keep one; some buttons work and some do not, check them all; lists without Show more / Show less make the app cluttered; think as a UI designer and say which skills or plugins to install; the Hire Home card should be smaller; Ideas to post and Start from a template should scroll sideways; create tasks and test every flow from posted to done for both the poster and the worker, cancel cases too; there is no money limit, take one crore; ask for all permissions (map, voice) when the app or taskdrop.in first opens; find all the bugs first, then fix them; do not change the core design, only adjust it.
 
@@ -2758,7 +2758,9 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 
 **Phone build:** `apk/taskdrop-staging-5dec-1-31-6667a16d.apk` is built from the final code (same runtime as the 1.30 build) and was installed on your phone over USB at 8:25 PM on 5 Dec; the app opens and Hire Home loads.
 
-**Left, waiting on you:** (1) look at the new build on your phone; (2) the staging server: restart it from the Supabase dashboard (I cannot from here), and decide whether to keep the free plan or move staging to a paid size (costs money, your call); after the restart the signed-in check and the live flow re-run get finished and the 8 s limit goes back; (3) build or not: withdraw an offer, decline an offer, a "not picked" notice; (4) the fee line still shows once in the offer sheet while a worker types a price, say if it should go from there too; (5) the production release above.
+**Done by you, 5 Dec:** (1) the new build looked at; (2) staging restarted (up again about 9 PM, sign-in answers; the `authenticator` time limit is back at 8 s). Claude then started the browser tests and the two-person test on the final code (runs 47535579965 and 47535596989); the live re-run of the fixed flows rides on them.
+
+**Left, waiting on you:** (3) build or not: withdraw an offer, decline an offer, a "not picked" notice; (4) the fee line still shows once in the offer sheet while a worker types a price, say if it should go from there too; (5) the production release above.
 </details>
 
 
