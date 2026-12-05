@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  closeMoveOf,
   closedLine,
   customerShown,
   dueIn,
@@ -15,6 +16,7 @@ import {
   posterNextStep,
   posterPill,
   posterStage,
+  posterListTab,
   posterTabOf,
   statusBadge,
   whereLine,
@@ -244,4 +246,20 @@ test('the box leaves out the task whose card is the only one under it', () => {
   assert.deepEqual(needsBesides(rows, 't1').map((n) => n.key), ['offers']);
   assert.deepEqual(needsBesides(rows, 't2').map((n) => n.key), ['a', 'offers']);
   assert.deepEqual(needsBesides(rows, undefined).map((n) => n.key), ['a', 'offers']);
+});
+
+test('a completed task the customer moved to Closed sits under Closed, its status unchanged; only finished tasks move', () => {
+  const at = '2026-12-05T10:00:00Z';
+  assert.equal(posterListTab(task('COMPLETED')), 2);
+  assert.equal(posterListTab(task('COMPLETED', { poster_closed_at: at })), 3);
+  assert.equal(posterListTab(task('AUTO_COMPLETED', { poster_closed_at: at })), 3);
+  assert.equal(posterListTab(task('CANCELLED')), 3);
+  // The flag only files a finished task: on any other status the tab is the status's own.
+  assert.equal(posterListTab(task('OPEN', { poster_closed_at: at })), 0);
+  assert.equal(posterListTab(task('TASK_STARTED', { poster_closed_at: at })), 1);
+  assert.equal(closeMoveOf(task('COMPLETED')), true);
+  assert.equal(closeMoveOf(task('AUTO_COMPLETED', { poster_closed_at: at })), false);
+  assert.equal(closeMoveOf(task('OPEN')), null);
+  assert.equal(closeMoveOf(task('CANCELLED')), null);
+  assert.equal(closeMoveOf(task('WORK_DONE')), null);
 });

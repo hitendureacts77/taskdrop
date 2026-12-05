@@ -45,6 +45,7 @@ import {
   myStats,
   myTaskPeople,
   refundEscrow,
+  setTaskClosed,
   setTaskDue,
   type MyStats,
   type MyTaskPerson,
@@ -57,7 +58,8 @@ import { mergeById, nearEnd } from '../lib/pagedPast';
 import { chunk } from '../lib/chunk';
 import { usePaged } from '../lib/usePaged';
 import { openPostedTask, openRow, workerRows, type ViewRow } from '../lib/taskRows';
-import { closedLine, customerShown, isHired, needsBesides, posterNeeds, posterTabOf, workerNeeds, type Need } from '../lib/myTasksBoard';
+import { closeMoveOf, closedLine, customerShown, isHired, needsBesides, posterNeeds, posterTabOf, workerNeeds, type Need } from '../lib/myTasksBoard';
+import { messageOf } from '../lib/errors';
 import { ListingCard } from '../components/ListingCard';
 import { AlertsCard } from '../components/AlertsCard';
 import { taskToFeedRow } from '../lib/openTask';
@@ -339,6 +341,29 @@ function MyPosted() {
       void load().catch(() => {});
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Could not change the date');
+    }
+  };
+
+  // Owner video notes 5 Dec: file a completed task under Closed once everything is done, or move it back. Only a
+  // flag on the task (migration 325); its status stays Completed. Moved at once here, put back if the server says no.
+  const moveClosed = async (task: Task, closed: boolean) => {
+    const at = closed ? new Date().toISOString() : null;
+    const moves = (x: Task) => x.id === task.id || Boolean(task.crew_id && x.crew_id === task.crew_id && closeMoveOf(x) !== null);
+    const before = new Map((tasks ?? []).filter(moves).map((x) => [x.id, x.poster_closed_at ?? null]));
+    const put = (value: (x: Task) => string | null) =>
+      setTasks((prev) => (prev ? prev.map((x) => (before.has(x.id) ? { ...x, poster_closed_at: value(x) } : x)) : prev));
+    const shift = closed ? 1 : -1;
+    const count = (by: number) => setPastCounts((prev) => (prev ? { completed: Math.max(0, prev.completed - by), closed: Math.max(0, prev.closed + by) } : prev));
+    put(() => at);
+    count(shift);
+    flash(closed ? 'Moved to Closed' : 'Moved back to Completed');
+    try {
+      await setTaskClosed(task.id, closed);
+      void load().catch(() => {});
+    } catch (e) {
+      put((x) => before.get(x.id) ?? null);
+      count(-shift);
+      flash(messageOf(e, closed ? 'Could not move that task to Closed. Please try again.' : 'Could not move that task back. Please try again.'));
     }
   };
 
@@ -737,6 +762,11 @@ function MyPosted() {
             <MenuRow icon="copy" label="Create similar" sub="Start a new post from this one" onPress={() => { const m = menu; setMenu(null); go('aiPost', { similar: m }); }} />
             {canTopUp(menu) ? (
               <MenuRow icon="plus" label="Top up" sub="Offer workers a bit more to get offers sooner" onPress={() => { const m = menu; setMenu(null); setTopUp(m); }} />
+            ) : null}
+            {closeMoveOf(menu) === true ? (
+              <MenuRow icon="check" label="Move to Closed" sub="All done? File it under Closed. You can move it back." onPress={() => { const m = menu; setMenu(null); void moveClosed(m, true); }} />
+            ) : closeMoveOf(menu) === false ? (
+              <MenuRow icon="refresh" label="Move back to Completed" onPress={() => { const m = menu; setMenu(null); void moveClosed(m, false); }} />
             ) : null}
             {['OPEN', 'LOCKED', 'TASK_STARTED', 'OVERDUE'].includes(menu.status) ? (
               <MenuRow

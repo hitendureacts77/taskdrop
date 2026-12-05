@@ -18,6 +18,8 @@ export type CrewTask = {
   crew_id?: string | null;
   crew_size?: number | null;
   crew_slot?: number | null;
+  /** A finished slot the customer moved to the Closed tab (migration 325). */
+  poster_closed_at?: string | null;
 };
 
 /** Same tones as the status pill (lib/myTasksBoard PillTone). */
@@ -53,6 +55,12 @@ function tabOf(status: string): number {
   if (IN_PROGRESS.includes(status)) return 1;
   if (DONE.includes(status)) return 2;
   return 3;
+}
+
+/** The list tab of one slot: a finished slot the customer moved to Closed sits under Closed (myTasksBoard posterListTab). */
+function listTabOf(task: CrewTask): number {
+  const tab = tabOf(task.status);
+  return tab === 2 && task.poster_closed_at ? 3 : tab;
 }
 
 type SlotNeed = 'review' | 'pay' | 'choose' | null;
@@ -112,8 +120,10 @@ export function crewSummary(tasks: readonly CrewTask[], offersOf: (id: string) =
     tone = 'closed';
   }
 
-  // The crew sits where its most live slot is: any hired slot still going makes it In progress.
-  const tab = tabs.includes(1) ? 1 : tabs.includes(0) ? 0 : tabs.includes(2) ? 2 : 3;
+  // The crew sits where its most live slot is: any hired slot still going makes it In progress. Finished slots the
+  // customer moved to Closed count as closed here only (the state above still says Completed).
+  const listTabs = tasks.map(listTabOf);
+  const tab = listTabs.includes(1) ? 1 : listTabs.includes(0) ? 0 : listTabs.includes(2) ? 2 : 3;
 
   return { crewId, size, hired, needYou, label: `Crew · ${hired} of ${size} hired`, state, tone, detail: parts.length ? parts.join(' · ') : null, tab };
 }
@@ -148,7 +158,7 @@ export function groupPosts<T extends CrewTask>(tasks: readonly T[], offersOf: (i
 
 /** The tab a card belongs in. */
 export function unitTab(unit: PostUnit<CrewTask>): number {
-  return unit.kind === 'crew' ? unit.summary.tab : tabOf(unit.task.status);
+  return unit.kind === 'crew' ? unit.summary.tab : listTabOf(unit.task);
 }
 
 /** Every task row a card stands for. */

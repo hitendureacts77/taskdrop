@@ -47,6 +47,20 @@ test("history tabs count cards, a crew once and only when none of its slots is s
   assert.deepEqual(pastTaskCounts(rows, new Set(["live"])), { completed: 3, closed: 2 });
 });
 
+test("a finished task the customer moved to Closed counts under Closed, and back again when the flag clears", () => {
+  const at = "2026-12-05T10:00:00Z";
+  const rows = [
+    { status: "COMPLETED", crew_id: null, poster_closed_at: at },
+    { status: "AUTO_COMPLETED", crew_id: null, poster_closed_at: null },
+    { status: "COMPLETED", crew_id: "moved", poster_closed_at: at },
+    { status: "COMPLETED", crew_id: "moved", poster_closed_at: at },
+    { status: "COMPLETED", crew_id: "half", poster_closed_at: at },
+    { status: "COMPLETED", crew_id: "half", poster_closed_at: null },
+  ];
+  assert.deepEqual(pastTaskCounts(rows, new Set()), { completed: 2, closed: 2 });
+  assert.deepEqual(pastTaskCounts(rows.map((r) => ({ ...r, poster_closed_at: null })), new Set()), { completed: 4, closed: 0 });
+});
+
 test("the worker's closed count is hires that are over plus offers no hire came from", () => {
   const hires = [{ task_id: "1", status: "released" }, { task_id: "2", status: "started" }, { task_id: "3", status: "refunded" }];
   assert.equal(pastWorkCount(hires, [{ task_id: "1" }, { task_id: "2" }, { task_id: "9" }]), 3);

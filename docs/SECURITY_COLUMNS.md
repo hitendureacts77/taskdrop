@@ -74,6 +74,7 @@ A person's **own** profile read adds only `referral_code`, `weekly_goal_minor` a
 | wallet_refunded_at | parties only | A refund to the poster's wallet. |
 | preferred_worker_id | parties only | Names the person a poster asked first; nobody else needs it. The app does not read it. |
 | revision_requested_at | parties only | When the poster last asked for changes (migration 310). Mark done needs proof written after it; the job screen uses it to tell earlier proof from new. |
+| poster_closed_at | parties only | When the customer moved a finished task to the Closed tab of My tasks (migration 325). A filing flag for their own list; only `set_task_poster_closed` writes it. |
 
 A task answer about someone else's task has these parties-only columns removed. A **party** is the poster, or a worker with an assignment on the task. A bidder whose offer was not accepted is not a party: `listMyBids` keeps the money fields only on the task whose accepted offer is theirs.
 
