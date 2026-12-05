@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { View, Text as RNText, Pressable } from 'react-native';
 import { Image } from 'expo-image';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
@@ -11,6 +11,7 @@ import { tx } from '../components/primitives';
 import { PersonTheme, useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { useAuth } from '../providers/AuthProvider';
+import { ReviewsCard } from '../components/ReviewsCard';
 import { getProfile, listReviewsAbout, type Profile, type Review } from '../data/api';
 import { publicProfileStats, type PublicStats } from '../data/extras';
 import { imageSource, signedMediaUrl } from '../lib/media';
@@ -316,21 +317,11 @@ function PublicProfileBody() {
 
           {asWorker && id ? <ProofPhotosSection workerId={id} /> : null}
 
-          <View style={desk ? { ...deskCard, marginTop: asWorker || skillsShown || languagesShown ? 16 : 0 } : undefined}>
-          <RNText style={tx('800', 15, t.colors.ink, { marginTop: desk ? 0 : 20 })}>Reviews</RNText>
-          {reviews.length === 0 ? (
-            <RNText style={tx('400', 13, t.colors.muted, { marginTop: 8 })}>No reviews yet.</RNText>
-          ) : (
-            reviews.map((r, i) => (
-              <View
-                key={r.id}
-                style={{
-                  paddingVertical: 12,
-                  borderBottomWidth: desk && i === reviews.length - 1 ? 0 : 1,
-                  borderBottomColor: t.colors.line,
-                  ...(desk && i === reviews.length - 1 ? { paddingBottom: 0 } : null),
-                }}
-              >
+          <ReviewsCard
+            title="Reviews"
+            style={{ marginTop: desk ? (asWorker || skillsShown || languagesShown ? 16 : 0) : 20 }}
+            rows={reviews.map((r) => (
+              <Fragment key={r.id}>
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   <RNText style={tx('700', 13, t.colors.ink)}>{r.author?.display_name ?? 'Someone'}</RNText>
                   <RNText style={tx('500', 12, t.colors.accentDeep)}>★ {r.rating.toFixed(1)}</RNText>
@@ -348,10 +339,13 @@ function PublicProfileBody() {
                     <RNText style={tx('600', 12, t.colors.muted)}>Report</RNText>
                   </Pressable>
                 ) : null}
-              </View>
-            ))
-          )}
-          </View>
+              </Fragment>
+            ))}
+          >
+            {reviews.length === 0 ? (
+              <RNText style={tx('400', 13, t.colors.muted, { paddingHorizontal: 16, paddingBottom: 14 })}>No reviews yet.</RNText>
+            ) : null}
+          </ReviewsCard>
         </View>
         }
       />

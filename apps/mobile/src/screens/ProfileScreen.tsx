@@ -14,6 +14,7 @@ import { verificationState } from '../data/extras';
 import { imageSource, signedMediaUrl } from '../lib/media';
 import { HitArea, tx } from '../components/primitives';
 import { Icon, type IconName } from '../components/Icon';
+import { ReviewsCard } from '../components/ReviewsCard';
 import { ConfirmDialog } from '../components/kit';
 import { AppHeader } from '../components/AppHeader';
 import { TabTitle } from '../components/TabTitle';
@@ -226,14 +227,10 @@ export function ProfileScreen() {
   const ratingLine = guest
     ? 'Looking around'
     : hasRating
-      ? '★ ' + Number(ratingAvg ?? 0).toFixed(1) + (worker ? ' as a worker' : ' as a customer')
+      ? '★ ' + Number(ratingAvg ?? 0).toFixed(1) + ' · ' + ratingCount + (ratingCount === 1 ? ' review' : ' reviews')
       : worker
         ? 'New worker · no reviews yet'
         : 'New customer · no reviews yet';
-  const doneLine =
-    !guest && hasRating
-      ? ratingCount + (ratingCount === 1 ? ' review' : ' reviews')
-      : null;
   const progress = profile && !guest ? profileProgress(profile, worker) : null;
   const themeNote =
     pref === 'system' ? `Following your device · currently ${t.isDark ? 'dark' : 'light'}` : 'Set by you';
@@ -260,6 +257,8 @@ export function ProfileScreen() {
             ...(split || desk ? { borderRadius: 16 } : null),
             ...(desk && !split ? { marginHorizontal: 20, marginTop: 12 } : null),
             overflow: 'hidden',
+            borderWidth: 1,
+            borderColor: 'rgba(255,255,255,0.14)',
           }}
         >
           <HeroBackground radius={0} />
@@ -297,17 +296,16 @@ export function ProfileScreen() {
               </RNText>
               <RNText style={tx('600', 13, 'rgba(255,255,255,0.88)', { marginTop: 4 })}>
                 {ratingLine}
-                {doneLine ? ' · ' + doneLine : ''}
               </RNText>
               {guest ? null : <RNText style={tx('600', 12, onHero.online, { marginTop: 4 })}>● Active now</RNText>}
             </View>
           </View>
           {chips.length > 0 ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
               {chips.map((c) => (
                 <View
                   key={c}
-                  style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.16)' }}
+                  style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }}
                 >
                   <RNText style={tx('700', 11.5, '#FFFFFF')}>{c}</RNText>
                 </View>
@@ -315,7 +313,7 @@ export function ProfileScreen() {
             </View>
           ) : null}
           {userId && !guest ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16, paddingTop: 12, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.18)' }}>
               <Pressable
                 {...linkTo(pathForEntry('publicProfile', { userId }), () => go('publicProfile', { userId, role: worker ? 'worker' : 'poster' }))}
                 accessibilityRole="link"
@@ -599,52 +597,41 @@ export function ProfileScreen() {
   );
 
   const reviewsBlock = (
-        <>
-          {guest ? null : sectionLabel(worker ? 'WORKER REVIEWS' : 'CUSTOMER REVIEWS', { marginTop: desk ? 0 : 24 })}
-          {!guest && reviews === null && (
-            <View accessibilityLabel="Loading reviews" style={{ marginTop: 12, gap: 10 }}>
-              {[0, 1].map((k) => (
-                <View key={k} style={{ height: 52, borderRadius: 10, backgroundColor: t.colors.line, opacity: 0.5 }} />
-              ))}
-            </View>
-          )}
-          {!guest && reviews !== null && reviews.length === 0 && (
-            <RNText style={tx('400', 13, t.colors.muted, { marginTop: 12, lineHeight: 19.5 })}>
-              {worker
-                ? 'No reviews as a worker yet. Finish a task and the customer’s review shows up here.'
-                : 'No reviews as a customer yet. Post a task and the worker’s review shows up here.'}
-            </RNText>
-          )}
-          {(reviews ?? []).map((r, i) => (
-            <SlideIn key={r.id} delay={i * 80}>
-              <View
-                style={{
-                  paddingVertical: 14,
-                  borderBottomWidth: desk && i === (reviews ?? []).length - 1 ? 0 : 1,
-                  borderBottomColor: t.colors.line,
-                  ...(desk && i === (reviews ?? []).length - 1 ? { paddingBottom: 0 } : null),
-                }}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
-                  <RNText style={tx('700', 13, t.colors.ink)}>{r.author?.display_name ?? 'Someone'}</RNText>
-                  <RNText style={tx('400', 12, t.colors.accentDeep)}>★ {r.rating.toFixed(1)}</RNText>
-                  <RNText style={tx('400', 11, t.colors.muted, { marginLeft: 'auto' })}>
-                    {formatReviewDate(r.created_at)}
-                  </RNText>
-                </View>
-                {r.comment ? (
-                  <RNText style={tx('400', 13, t.colors.muted, { marginTop: 6, lineHeight: 19.5 })}>
-                    {r.comment}
-                  </RNText>
-                ) : null}
-              </View>
-            </SlideIn>
+    <ReviewsCard
+      title={worker ? 'Worker reviews' : 'Customer reviews'}
+      style={{ marginTop: desk ? 0 : 24 }}
+      rows={(reviews ?? []).map((r, i) => (
+        <SlideIn key={r.id} delay={i * 80}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+            <RNText style={tx('700', 13, t.colors.ink)}>{r.author?.display_name ?? 'Someone'}</RNText>
+            <RNText style={tx('400', 12, t.colors.accentDeep)}>★ {r.rating.toFixed(1)}</RNText>
+            <RNText style={tx('400', 11, t.colors.muted, { marginLeft: 'auto' })}>{formatReviewDate(r.created_at)}</RNText>
+          </View>
+          {r.comment ? (
+            <RNText style={tx('400', 13, t.colors.muted, { marginTop: 6, lineHeight: 19.5 })}>{r.comment}</RNText>
+          ) : null}
+        </SlideIn>
+      ))}
+    >
+      {reviews === null && (
+        <View accessibilityLabel="Loading reviews" style={{ paddingHorizontal: 16, paddingBottom: 14, gap: 10 }}>
+          {[0, 1].map((k) => (
+            <View key={k} style={{ height: 52, borderRadius: 10, backgroundColor: t.colors.line, opacity: 0.5 }} />
           ))}
-        </>
+        </View>
+      )}
+      {reviews !== null && reviews.length === 0 && (
+        <RNText style={tx('400', 13, t.colors.muted, { paddingHorizontal: 16, paddingBottom: 14, lineHeight: 19.5 })}>
+          {worker
+            ? 'No reviews as a worker yet. Finish a task and the customer’s review shows up here.'
+            : 'No reviews as a customer yet. Post a task and the worker’s review shows up here.'}
+        </RNText>
+      )}
+    </ReviewsCard>
   );
 
   const themeCard = desk ? <View style={deskCard}>{themeBlock}</View> : themeBlock;
-  const reviewsCard = guest ? null : desk ? <View style={deskCard}>{reviewsBlock}</View> : reviewsBlock;
+  const reviewsCard = guest ? null : reviewsBlock;
 
   // Terms, Privacy and Sign out: one small line of links.
   const links = (
