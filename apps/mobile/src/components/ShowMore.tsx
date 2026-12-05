@@ -22,7 +22,7 @@ export function ShowMore({
   total: number;
   step: number;
   onMore: () => void;
-  /** When given, a "Show less" button folds an opened list back to its first rows (task 1.31 C). */
+  /** Pass it once anything is expanded: adds "Show less", which collapses back to the first few. */
   onLess?: () => void;
   /** Overrides "Show N more", e.g. "Show more templates". */
   label?: string;
@@ -58,17 +58,30 @@ export function ShowMore({
         </View>
       </Pressable>
       ) : null}
-      {left > 0 ? <RNText style={tx('500', 12, t.colors.muted, { marginTop: 8, textAlign: 'center' })}>{`Showing ${shown} of ${total}`}</RNText> : null}
       {onLess ? (
         <Pressable
           onPress={onLess}
           accessibilityRole="button"
           accessibilityLabel="Show less"
-          style={({ pressed }) => ({ marginTop: left > 0 ? 4 : 0, alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 18, opacity: pressed ? 0.7 : 1 })}
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+            paddingVertical: left > 0 ? 10 : 14,
+            marginTop: left > 0 ? 4 : 0,
+            borderRadius: 999,
+            ...(left > 0 ? {} : { borderWidth: 1, borderColor: t.colors.line, backgroundColor: t.colors.surface }),
+            opacity: pressed ? 0.7 : 1,
+          })}
         >
           <RNText style={tx('700', 13.5, t.colors.accentDeep)}>Show less</RNText>
+          <View style={{ transform: [{ rotate: '-90deg' }] }}>
+            <Icon name="chevronRight" size={14} color={t.colors.accentDeep} strokeWidth={2.2} />
+          </View>
         </Pressable>
       ) : null}
+      <RNText style={tx('500', 12, t.colors.muted, { marginTop: 8, textAlign: 'center' })}>{`Showing ${shown} of ${total}`}</RNText>
     </View>
   );
 }
@@ -76,5 +89,5 @@ export function ShowMore({
 /** How many rows of a list are open: starts at `first`, grows by `step` on each "Show more". */
 export function useShowMore(first: number, step: number = first) {
   const [count, setCount] = useState(first);
-  return { count, more: () => setCount((c) => c + step), reset: () => setCount(first) };
+  return { count, more: () => setCount((c) => c + step), reset: () => setCount(first), less: () => setCount(first) };
 }
