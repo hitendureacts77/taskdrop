@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   captureFrom, fundSyncStatus, holdSyncStatus, makeProvider, moveFrom, readPayee, runCapture, runMove, runMoves, type Rpc, topupRefusal,
-  UnknownOutcome,
+  AmountTooBig, AMOUNT_TOO_BIG_MESSAGE, isAmountTooBigAnswer, UnknownOutcome,
 } from "./index.ts";
 import { razorpayRouteProvider } from "./razorpayRoute.ts";
 import { hmacHex, payeeHint } from "./util.ts";
@@ -464,4 +464,23 @@ test("callJson: a provider that does not answer in time is an unknown outcome, n
   } finally {
     clearTimeout(keepAlive);
   }
+});
+
+test("1.31 E: an order above the account's most for one payment is a plain refusal, not a retry", async () => {
+  const tooBig = { error: { code: "BAD_REQUEST_ERROR", description: "Amount exceeds maximum amount allowed." } };
+  assert.equal(isAmountTooBigAnswer(400, tooBig), true);
+  assert.equal(isAmountTooBigAnswer(400, { error: { description: "The amount must be atleast INR 1.00" } }), false);
+  assert.equal(isAmountTooBigAnswer(500, tooBig), false);
+  assert.equal(isAmountTooBigAnswer(400, null), false);
+  const f = (async () => new Response(JSON.stringify(tooBig), { status: 400, headers: { "Content-Type": "application/json" } })) as typeof fetch;
+  const p = razorpayRouteProvider({ keyId: "rzp_test_x", keySecret: "s", webhookSecret: "w" }, f);
+  await assert.rejects(
+    p.startPayment({ holdId: "h1", taskId: "t1", title: "T", chargedMinor: 1_030_000_000, workerShareMinor: 900_000_000, payeeAccountId: "acc_1", posterId: USER, posterPhone: null, posterEmail: null, returnUrl: null }),
+    (e) => e instanceof AmountTooBig,
+  );
+  await assert.rejects(
+    p.startFunding({ fundId: "f1", taskId: "t1", title: "T", amountMinor: 1_030_000_000, acceptMinutes: 30, posterId: USER, returnUrl: null }),
+    (e) => e instanceof AmountTooBig,
+  );
+  assert.match(AMOUNT_TOO_BIG_MESSAGE, /Nothing was charged/);
 });

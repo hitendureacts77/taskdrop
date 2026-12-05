@@ -18,6 +18,14 @@ export const MIGRATIONS = join(dirname(fileURLToPath(import.meta.url)), '..', 's
 export const ACCEPTED = new Map([
   // Example: ['public.some_function: The old refusal', 'replaced by the shared guard in 150'],
   [
+    'public.raise_task_topup: The most a task can offer is Rs 1,00,000 with the top-up. Pick a smaller top-up.',
+    '326: the limit is one crore now (owner, 5 Dec 2026); the same check refuses with the ₹1,00,00,000 wording',
+  ],
+  [
+    'private.bid_limits: An offer must be between ₹20 and ₹1,00,000',
+    '326: the limit is one crore now (owner, 5 Dec 2026); the same check refuses with the ₹1,00,00,000 wording',
+  ],
+  [
     'private.shape_poster_options: You can offer a task first only to someone you hired before',
     '231: the helper to notify is dropped quietly instead (no hold any more), so the task still posts',
   ],

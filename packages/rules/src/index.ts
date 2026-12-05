@@ -34,13 +34,32 @@ export const TIMING = {
 
 /**
  * The smallest amount a task or an offer may carry (owner decision 2026-10-25: ₹20), in paise, and the
- * most (B90, round 4: a default of ₹1,00,000 until the owner picks a number; change it here and in
- * supabase/functions/_shared/rules.ts, a test keeps the two equal).
+ * most: one crore, ₹1,00,00,000 (owner, 5 Dec 2026, task 1.31 E; it was a ₹1,00,000 default from B90).
+ * Change it here and in supabase/functions/_shared/rules.ts (a test keeps the two equal) and in the
+ * database checks (migration 326). Every money column is bigint, so a crore in paise (10^9) and sums of it fit.
  */
 export const PRICE_LIMITS = {
   MIN_MINOR: 2000,
-  MAX_MINOR: 10_000_000,
+  MAX_MINOR: 1_000_000_000,
 } as const;
+
+/** The most a task or an offer may carry, in whole rupees (₹1,00,00,000). */
+export const MAX_PRICE_RUPEES = PRICE_LIMITS.MAX_MINOR / 100;
+
+/**
+ * Whole rupees in Indian digit grouping ("1,00,00,000"), the same on every phone: some JS engines ignore
+ * the 'en-IN' locale, so this does not rely on toLocaleString.
+ */
+export function indianDigits(n: number): string {
+  const s = String(Math.trunc(Math.abs(n)));
+  const sign = n < 0 ? '-' : '';
+  if (s.length <= 3) return sign + s;
+  const head = s.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',');
+  return `${sign}${head},${s.slice(-3)}`;
+}
+
+/** The one sentence shown at the top limit, in the app and from the server. */
+export const MAX_PRICE_MESSAGE = `The most a task can be is ₹${indianDigits(MAX_PRICE_RUPEES)}`;
 
 /** What a proof of work may hold: the same numbers as the task_proofs table constraints (B98). */
 export const PROOF_LIMITS = {

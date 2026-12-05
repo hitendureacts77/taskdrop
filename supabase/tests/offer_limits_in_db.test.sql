@@ -1,6 +1,6 @@
 -- An offer's price and note limits hold for a direct database write (migration 288, worker flow sweep 2 Dec 2026).
 --
---   * a signed-in worker inserting straight into public.bids cannot offer under ₹20 or over ₹1,00,000;
+--   * a signed-in worker inserting straight into public.bids cannot offer under ₹20 or over ₹1,00,00,000 (326);
 --   * nor send a note longer than 2,000 characters;
 --   * nor edit an offer down to ₹1, or its note past 2,000 characters;
 --   * an ordinary offer, and an edit that keeps the price, still go through;
@@ -63,7 +63,7 @@ begin
   values (v_asha, 'services', 'offer limits job two', 50000, 240) returning id into v_task2;
 
   perform pg_temp.become(v_ravi);
-  -- Under ₹20 (₹1, and 1 paisa) and over ₹1,00,000: refused.
+  -- Under ₹20 (₹1, and 1 paisa) and over ₹1,00,00,000 (one crore, migration 326): refused.
   v_err := pg_temp.try(format(
     'insert into public.bids (task_id, worker_id, price_minor, time_limit_minutes) values (%L, %L, 100, 60)', v_task, v_ravi));
   if v_err is null then raise exception 'FAIL: a direct ₹1 offer was stored'; end if;
@@ -71,8 +71,8 @@ begin
     'insert into public.bids (task_id, worker_id, price_minor, time_limit_minutes) values (%L, %L, 1, 60)', v_task, v_ravi));
   if v_err is null then raise exception 'FAIL: a direct 1 paisa offer was stored'; end if;
   v_err := pg_temp.try(format(
-    'insert into public.bids (task_id, worker_id, price_minor, time_limit_minutes) values (%L, %L, 10000001, 60)', v_task, v_ravi));
-  if v_err is null then raise exception 'FAIL: a direct offer over ₹1,00,000 was stored'; end if;
+    'insert into public.bids (task_id, worker_id, price_minor, time_limit_minutes) values (%L, %L, 1000000100, 60)', v_task, v_ravi));
+  if v_err is null then raise exception 'FAIL: a direct offer over ₹1,00,00,000 was stored'; end if;
   -- A note over 2,000 characters: refused.
   v_err := pg_temp.try(format(
     'insert into public.bids (task_id, worker_id, price_minor, time_limit_minutes, message) values (%L, %L, 50000, 60, %L)',

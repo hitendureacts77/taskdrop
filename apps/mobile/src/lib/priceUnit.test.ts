@@ -36,7 +36,8 @@ test('the server rule: unit, count range, whole rupees, and total = rate x count
   assert.match(priceUnitProblem({ ...ok, totalMinor: 70000 })!, /times the/);
   assert.match(priceUnitProblem({ unit: 'task', qty: 3, rateMinor: 20000, totalMinor: 60000 })!, /no count/);
   // The total's own limits are checked where the total is: a valid unit can still make too big a total.
-  assert.ok(unitTotalMinor(1000, 200) > PRICE_LIMITS.MAX_MINOR);
+  assert.ok(unitTotalMinor(1000, 200) <= PRICE_LIMITS.MAX_MINOR);
+  assert.ok(unitTotalMinor(1_000_000, 12) > PRICE_LIMITS.MAX_MINOR);
 });
 
 test('the count box keeps a whole number within the unit', () => {

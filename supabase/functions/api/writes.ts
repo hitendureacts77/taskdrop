@@ -218,7 +218,7 @@ function invitePicks(a: Args): { p_bid_ids: string[]; p_prices: number[] } {
   for (const x of v) {
     if (!x || typeof x !== "object" || Array.isArray(x)) throw bad("invites");
     ids.push(uuid(x as Args, "bidId"));
-    prices.push(int(x as Args, "priceMinor", 1, MONEY_MAX));
+    prices.push(priceMinor(x as Args, "priceMinor", 1, PRICE_LIMITS.MAX_MINOR));
   }
   return { p_bid_ids: ids, p_prices: prices };
 }
@@ -740,7 +740,7 @@ export const WRITE_OPS: Record<string, Op> = {
   },
   /**
    * "Top up" on an open post (D31, migration 194): raise the top-up to a bigger step. The database decides
-   * everything (own open request only, upward only, new price, crew slots, the ₹1,00,000 cap). An auto-hire task
+   * everything (own open request only, upward only, new price, crew slots, the ₹1,00,00,000 cap, migration 326). An auto-hire task
    * pays from the wallet the moment an offer arrives, so, like createTask, the wallet must cover the new amount.
    */
   raiseTopUp: async (ctx, a) => {

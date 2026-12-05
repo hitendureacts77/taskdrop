@@ -1,5 +1,5 @@
 -- Migration 194: "Top up" on an open post. Only the poster, only an open request, only upward to a top-up step;
--- the offer moves with it from the price before any top-up; crew slots move together; the ₹1,00,000 cap holds.
+-- the offer moves with it from the price before any top-up; crew slots move together; the ₹1,00,00,000 cap holds (326).
 -- One transaction, rolled back, so no rows are left behind.
 --
 -- Run with:  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/raise_topup.test.sql
@@ -98,10 +98,10 @@ begin
     raise exception 'FAIL 7: a cancelled task was topped up';
   end if;
 
-  -- The ₹1,00,000 cap: ₹95,000 + 10% would be ₹1,04,500.
+  -- The one crore cap (326): ₹95,00,000 + 10% would be ₹1,04,50,000.
   perform pg_temp.as_admin();
   insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes)
-  values (v_poster, 'services', 'too big', 9500000, 240) returning id into v_task;
+  values (v_poster, 'services', 'too big', 950000000, 240) returning id into v_task;
   perform pg_temp.become(v_poster);
   v_failed := false;
   begin
@@ -109,7 +109,7 @@ begin
   exception when others then v_failed := true;
   end;
   if not v_failed then
-    raise exception 'FAIL 8: a top-up went over ₹1,00,000';
+    raise exception 'FAIL 8: a top-up went over ₹1,00,00,000';
   end if;
 
   -- A crew of two moves together.
