@@ -360,6 +360,9 @@ export const WRITE_OPS: Record<string, Op> = {
   cancelInvite: rpcOp("plan_b_cancel_invite", (a) => ({ ...taskOnly(a), p_worker: uuidOrNull(a, "workerId") })),
   acceptInvite: rpcOp("plan_b_accept_invite", taskOnly),
   declineInvite: rpcOp("plan_b_decline_invite", taskOnly),
+  // 328: the worker takes back their offer while nobody is hired from it; the customer declines one.
+  withdrawOffer: rpcOp("withdraw_offer", taskOnly),
+  declineOffer: rpcOp("decline_offer", (a) => ({ p_bid_id: uuid(a, "bidId") })),
   payTaskFromWallet: rpcOp("pay_task_from_wallet", taskOnly),
   startTask: rpcOp("start_task", taskOnly),
   markWorkDone: rpcOp("mark_work_done", taskOnly),

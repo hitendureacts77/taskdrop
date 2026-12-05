@@ -32,6 +32,8 @@ const ICON: Record<string, IconName> = {
   task_alert: 'briefcase',
   quote: 'tag',
   picked: 'check',
+  offer_declined: 'close',
+  offer_not_picked: 'tag',
   funded: 'lock',
   started: 'play',
   submitted: 'flag',

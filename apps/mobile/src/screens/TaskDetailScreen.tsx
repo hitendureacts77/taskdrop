@@ -25,6 +25,7 @@ import {
   getProfile,
   getTask,
   getMyBid,
+  withdrawOffer,
   type Bid,
   type Profile,
   type Task,
@@ -261,8 +262,11 @@ function TaskDetailBody() {
   // Why this person cannot send a new offer here, asked before the button is drawn.
   // "The task closed" or "you already sent an offer" (then the offer is fetched so it can be edited) —
   // a worker looking at his own request is redirected to the poster side instead of refused.
-  const [verdict, setVerdict] = useState<{ code: 'own' | 'closed' | 'duplicate'; reason: string } | null>(null);
+  const [verdict, setVerdict] = useState<{ code: 'own' | 'closed' | 'duplicate' | 'declined'; reason: string } | null>(null);
   const [myOffer, setMyOffer] = useState<Bid | null>(null);
+  // Withdraw your offer (migration 328): the confirm sheet and the call in flight.
+  const [withdrawAsk, setWithdrawAsk] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
   const [live, setLive] = useState<{
     body: string;
     mediaPath: string | null;
@@ -886,6 +890,24 @@ function TaskDetailBody() {
     worker && realId && userId ? (
       <WorkerInviteCard taskId={realId} title={detail.title} style={offerGap} />
     ) : null;
+  // Take the offer back: the row is deleted on the server, so the page goes back to the price box.
+  const doWithdraw = async () => {
+    if (!realId || withdrawing) return;
+    setWithdrawing(true);
+    try {
+      await withdrawOffer(realId);
+      setWithdrawAsk(false);
+      setMyOffer(null);
+      setVerdict(null);
+      setOffersKey((k) => k + 1);
+      flash('Offer withdrawn');
+    } catch (e) {
+      setWithdrawAsk(false);
+      flash(e instanceof Error && e.message ? e.message : 'Could not withdraw the offer');
+    } finally {
+      setWithdrawing(false);
+    }
+  };
   const offerPanel = huntTask ? (
           <View style={offerGap}>
             <HuntFinderPanel task={huntTask} />
@@ -916,6 +938,28 @@ function TaskDetailBody() {
                 style={{ marginTop: t.spacing.lg }}
               />
             )}
+            {verdict.code === 'duplicate' && !myOffer?.is_locked ? (
+              <>
+                <Button
+                  label="Withdraw offer"
+                  variant="ghost"
+                  onPress={() => setWithdrawAsk(true)}
+                  style={{ marginTop: t.spacing.sm, borderWidth: 1.5, borderColor: t.colors.signalDeep }}
+                />
+                <ConfirmDialog
+                  visible={withdrawAsk}
+                  icon="close"
+                  danger
+                  busy={withdrawing}
+                  title="Withdraw your offer?"
+                  message={`${displayName} will not see it any more. You can send a new one while the task is open.`}
+                  confirmLabel="Withdraw"
+                  cancelLabel="Keep it"
+                  onConfirm={() => void doWithdraw()}
+                  onCancel={() => setWithdrawAsk(false)}
+                />
+              </>
+            ) : null}
           </Card>
         ) : view.panel === 'switchToEarn' ? (
           /* Hire mode on someone's request: it is their ask, not a service. Offers are sent from Earn mode. */

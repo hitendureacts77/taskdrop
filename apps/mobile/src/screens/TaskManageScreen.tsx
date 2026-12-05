@@ -89,7 +89,8 @@ import { HireConfirm } from '../components/HireMoneyFlow';
 import { ReportCard, WorkTracker, type ReportInfo } from '../components/TaskProgressCards';
 import { orderTimeline, showsWorkTracker, workDeadline, type TimelineStage } from '../lib/taskProgress';
 import { listDisputeReasons } from '../data/extras';
-import { listProofs, type Proof } from '../data/api';
+import { declineOffer, listProofs, type Proof } from '../data/api';
+import { createDeclineQueue, type DeclineQueue } from '../lib/declineQueue';
 
 type QuoteFilter = 'newest' | 'cheapest' | 'budget' | 'rated' | 'fastest';
 const QUOTE_FILTERS: { key: QuoteFilter; label: string }[] = [
@@ -138,6 +139,21 @@ export function TaskManageScreen() {
   const focusTick = useFocusTick();
   useDocumentTitle(detail?.task.title);
   const [bids, setBids] = useState<(Bid & { profiles: Profile | null })[]>([]);
+  // Decline with an Undo (migration 328): rows folded to one grey line for 5 s, then the decline is sent.
+  const [folded, setFolded] = useState<string[]>([]);
+  const declineQ = useRef<DeclineQueue | null>(null);
+  if (!declineQ.current) {
+    declineQ.current = createDeclineQueue({
+      onChange: setFolded,
+      send: (id) => {
+        declineOffer(id)
+          .then(() => setBids((b) => b.filter((x) => x.id !== id)))
+          .catch((e) => flash(e instanceof Error && e.message ? e.message : 'Could not decline that offer'));
+      },
+    });
+  }
+  // Leaving the page inside the 5 s sends the decline then.
+  useEffect(() => () => declineQ.current?.flush(), []);
   // 'offers' in the address (My tasks, the new-offer alert) opens the Worker offers tab straight away.
   const [tab, setTab] = useState(params.tab === 'offers' ? 1 : 0);
   const share = useShare(flash);
@@ -904,6 +920,23 @@ export function TaskManageScreen() {
               // When they can finish (plan 1.19 J, 26 Nov): a date, hours, or more time than the customer's date.
               const timing = offerTimingLine(b as { proposed_due_at?: string | null; message?: string | null }, datePassed ? null : task.due_at, (d) => formatDeadline(d));
               const shownMessage = messageWithoutTiming(b.message);
+              if (folded.includes(b.id)) {
+                return (
+                  <View
+                    key={b.id}
+                    style={[card, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: t.colors.surface2 }]}
+                  >
+                    <RNText style={tx('600', 13, t.colors.muted)} numberOfLines={1}>{`${name} · Declined`}</RNText>
+                    <RNText
+                      accessibilityRole="button"
+                      onPress={() => declineQ.current?.undo(b.id)}
+                      style={tx('800', 13, t.colors.accentDeep, { paddingVertical: 4, paddingLeft: 12 })}
+                    >
+                      Undo
+                    </RNText>
+                  </View>
+                );
+              }
               return (
                 <FadeIn key={b.id} duration={300} delay={Math.min(i, 6) * 50}>
                   <View style={card}>
@@ -985,7 +1018,11 @@ export function TaskManageScreen() {
                             {picked.includes(b.id) ? 'Ticked' : 'Tick to invite'}
                           </RNText>
                         </Pressable>
-                      ) : (
+                      ) : null}
+                    </View>
+                    {!inviteMode ? (
+                      <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+                        <View style={{ flex: 2 }}>
                       <Pressable
                         onPress={() =>
                           setSelecting({
@@ -1000,6 +1037,7 @@ export function TaskManageScreen() {
                         accessibilityRole="button"
                         accessibilityLabel={`Select ${name}'s offer of ${rupees(b.price_minor / 100)}`}
                         style={({ pressed }) => ({
+                          justifyContent: 'center',
                           flexDirection: 'row',
                           alignItems: 'center',
                           gap: 6,
@@ -1013,8 +1051,26 @@ export function TaskManageScreen() {
                         <Icon name="check" size={14} color={t.colors.onAccent} strokeWidth={2.4} />
                         <RNText style={tx('800', 13, t.colors.onAccent)}>{timing?.kind === 'more' ? 'Choose with the new date' : 'Choose this offer'}</RNText>
                       </Pressable>
-                      )}
-                    </View>
+                        </View>
+                        <Pressable
+                          onPress={() => declineQ.current?.start(b.id)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Decline ${name}'s offer`}
+                          style={({ pressed }) => ({
+                            flex: 1,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            paddingVertical: 10,
+                            borderRadius: 999,
+                            borderWidth: 1.5,
+                            borderColor: t.colors.line,
+                            transform: [{ scale: pressed ? 0.96 : 1 }],
+                          })}
+                        >
+                          <RNText style={tx('800', 13, t.colors.ink)}>Decline</RNText>
+                        </Pressable>
+                      </View>
+                    ) : null}
                   </View>
                 </FadeIn>
               );
