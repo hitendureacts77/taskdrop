@@ -890,6 +890,8 @@ function EarnTop() {
   // The saved job waiting on "Remove from saved?" (owner, 28 Nov): saving is one tap, removing asks first.
   const [unsaveId, setUnsaveId] = useState<string | null>(null);
   const [showAll, setShowAll] = useState<Record<string, boolean>>({});
+  // Phone Tasks for you (task 1.29): three to start, each "Show 5 more" adds five.
+  const [phoneShown, setPhoneShown] = useState(3);
   const [safeOpen, setSafeOpen] = useState(false);
   // The chip they tapped; until then the list opens on the one their skills call for (lib/homeJobs).
   const [pickedChip, setPickedChip] = useState<JobsChip | null>(null);
@@ -1310,18 +1312,81 @@ function EarnTop() {
     </View>
   );
 
+  // Phone (task 1.29): one list, no chip row. It is the list the worker's skills and area call for, three at a time.
+  const phoneRows: (TaskWithPoster & { km?: number })[] | null =
+    chip === 'you' ? recs : chip === 'near' ? near : chip === 'remote' ? remote : urgent;
+  const phoneLeft = phoneRows ? Math.max(0, phoneRows.length - phoneShown) : 0;
+  const phoneJobs = (
+    <View testID="home-jobs-for-you">
+      <SectionTitle title="Tasks for you" icon="star" action="Edit skills" onAction={() => go('profileEdit', { tab: 'skills' })} style={{ marginTop: 32 }} />
+      {chip === 'near' && !place ? (
+        guest ? null : (
+          setAreaCard
+        )
+      ) : (
+        <>
+          {line(
+            chip === 'near'
+              ? areaName
+                ? `Near ${areaName}`
+                : 'Near you'
+              : guest
+                ? 'Open tasks on TaskDrop right now'
+                : skills && skills.length
+                  ? skills.slice(0, 3).join(' · ')
+                  : 'Add skills to your profile for sharper matches',
+          )}
+          {phoneRows === null ? (
+            <Shimmer height={110} style={{ marginTop: 12 }} />
+          ) : phoneRows.length === 0 ? (
+            <View style={[cardSurface(t), { marginTop: 12, padding: 16 }]}>{plain('Nothing open right now. Check back soon.')}</View>
+          ) : (
+            <>
+              {cards(nowFirst(phoneRows).slice(0, phoneShown).map((task, i) => card(task, i, task.km)))}
+              {phoneLeft > 0 ? (
+                <Pressable
+                  onPress={() => setPhoneShown((n) => n + 5)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Show ${Math.min(5, phoneLeft)} more tasks`}
+                  style={({ pressed }) => ({
+                    marginTop: 12,
+                    minHeight: 46,
+                    borderRadius: 14,
+                    borderWidth: 1,
+                    borderColor: t.colors.line,
+                    backgroundColor: t.colors.surface,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    opacity: pressed ? 0.7 : 1,
+                  })}
+                >
+                  <RNText style={tx('700', 13.5, t.colors.accentDeep)}>{`Show ${Math.min(5, phoneLeft)} more · ${phoneLeft} left`}</RNText>
+                </Pressable>
+              ) : null}
+            </>
+          )}
+        </>
+      )}
+    </View>
+  );
+
   const sections = (
     <>
-      {/* D32: a short live map of jobs near you, right after the hero (the desktop header holds the search). */}
-      <View testID="home-jobs-map" style={{ marginTop: desktop ? 0 : 20 }}>
-        <JobsNearHero onOpenMap={() => go('explore')} hideSetArea={guest} />
-        <MapShortcuts worker />
-        <StreakLine />
+      {/* The map right under the level card, 300 tall, with the Tasks | Workers switch over it. */}
+      <View testID="home-jobs-map" style={{ marginTop: 16 }}>
+        <JobsNearHero onOpenMap={() => go('explore')} hideSetArea={guest} withSwitch />
       </View>
 
-      {jobsForYou}
+      {/* Your tasks, under the map (task 1.29); no "All in My work" link here. */}
+      {workerNeeds.items.length > 0 ? (
+        <View testID="home-needs-now" style={{ marginHorizontal: -20, marginTop: 8 }}>
+          <NeedsNow items={workerNeeds.items.slice(0, 2)} onPick={pickNeed} desktop={false} side="earn" title="Your tasks" />
+        </View>
+      ) : null}
 
-      <WaysToEarn onSearch={(q) => go('explore', { q })} onAddSkill={() => go('profileEdit', { tab: 'skills' })} />
+      {phoneJobs}
+
+      <WaysToEarn collapsible onSearch={(q) => go('explore', { q })} onAddSkill={() => go('profileEdit', { tab: 'skills' })} />
 
       <Pressable
         onPress={() => go('explore')}
@@ -1367,7 +1432,6 @@ function EarnTop() {
     </>
   );
 
-  const liveCount = workerNeeds.rows.filter((r) => r.bucket === 1 || r.bucket === 2).length;
 
   if (desktop) {
     // Task 1.27: the live map of task price pins leads the page, "Find your next task" over its left side. Without
@@ -1505,7 +1569,6 @@ function EarnTop() {
       <View style={{ paddingHorizontal: 20, marginTop: 8 }}>{levelCard}</View>
 
       <View style={{ paddingHorizontal: 20 }}>
-        <HomeNeedsNow items={workerNeeds.items} side="earn" onPick={pickNeed} allCount={liveCount} />
         {sections}
       </View>
       {sheets}

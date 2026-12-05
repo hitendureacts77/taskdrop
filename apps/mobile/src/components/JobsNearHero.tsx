@@ -18,6 +18,7 @@ import { Shimmer, rupees } from './kit';
 import { JobsMap, type JobPin } from './JobsMap';
 import { jobPin } from './mapPins';
 import { LocationSheet } from './LocationSheet';
+import { ModeLockSheet } from './ModeLockSheet';
 import { cardSurface } from './ui';
 import { Pressy, tx } from './primitives';
 import { MapStrip, STRIP_FILL, STRIP_HEIGHT } from './MapStrip';
@@ -27,7 +28,19 @@ import { MapStrip, STRIP_FILL, STRIP_HEIGHT } from './MapStrip';
  * chose (price pins), with what is near over its left side and "Open the map".
  * Without an area it is one line that opens the area picker. Never an empty box.
  */
-export function JobsNearHero({ onOpenMap, hideSetArea }: { onOpenMap?: () => void; hideSetArea?: boolean }) {
+/** Earn Home's taller map (task 1.29). */
+const EARN_MAP_HEIGHT = 300;
+
+export function JobsNearHero({
+  onOpenMap,
+  hideSetArea,
+  withSwitch = false,
+}: {
+  onOpenMap?: () => void;
+  hideSetArea?: boolean;
+  /** Earn Home: the "Tasks · N | Workers" switch floats over the map and the map is 300 tall. */
+  withSwitch?: boolean;
+}) {
   const t = useTheme();
   const { go } = useNav();
   const { area, loaded, choose } = useMyArea();
@@ -40,6 +53,8 @@ export function JobsNearHero({ onOpenMap, hideSetArea }: { onOpenMap?: () => voi
   const full = all ? capped(all.length, FIND_WORK_LIMIT) : false;
   const [at, setAt] = useState(0);
   const [pickPlace, setPickPlace] = useState(false);
+  const [lockOpen, setLockOpen] = useState(false);
+  const mapH = withSwitch ? EARN_MAP_HEIGHT : STRIP_HEIGHT;
   const { userId, guest } = useAuth();
   // J7: the last counts show at once with an "updating" dot; the map box shimmers with the area name until tiles arrive.
   const [tilesReady, setTilesReady] = useState(Platform.OS !== 'web');
@@ -90,7 +105,7 @@ export function JobsNearHero({ onOpenMap, hideSetArea }: { onOpenMap?: () => voi
 
   let body: React.ReactNode;
   if (!area && !loaded) {
-    body = <Shimmer height={STRIP_HEIGHT} />;
+    body = <Shimmer height={mapH} />;
   } else if (!area && hideSetArea) {
     // The page already asks for the area once (the bar at the top): no second card.
     return null;
@@ -110,7 +125,7 @@ export function JobsNearHero({ onOpenMap, hideSetArea }: { onOpenMap?: () => voi
       </Pressy>
     );
   } else if (rows === null && !known.value) {
-    body = <Shimmer height={STRIP_HEIGHT} />;
+    body = <Shimmer height={mapH} />;
   } else {
     const { count, best, nearest, full: knownFull } = known.value!;
     const nearestText = nearest !== null ? (nearest < 1 ? '< 1 km' : `${nearest.toFixed(nearest < 10 ? 1 : 0)} km`) : '';
@@ -126,7 +141,7 @@ export function JobsNearHero({ onOpenMap, hideSetArea }: { onOpenMap?: () => voi
               const hit = (rows ?? []).find((r) => r.id === id);
               if (hit) go('taskDetail', { row: taskToFeedRow(hit) });
             }}
-            height={STRIP_HEIGHT}
+            height={mapH}
             fill={STRIP_FILL}
             ringKm={radius}
             bare
@@ -141,6 +156,24 @@ export function JobsNearHero({ onOpenMap, hideSetArea }: { onOpenMap?: () => voi
         sub={count > 0 ? `Top pay ${rupees(best / 100)}${nearestText ? ` · nearest ${nearestText} away` : ''}` : 'Tap the distance to widen it, or try remote work'}
         subMuted={count === 0}
         onOpenMap={openMap}
+        height={mapH}
+        topLeft={
+          withSwitch ? (
+            <View style={{ flexDirection: 'row', gap: 2, padding: 3, borderRadius: 999, backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.line }}>
+              <View accessibilityRole="tab" accessibilityState={{ selected: true }} style={{ paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999, backgroundColor: t.colors.btn }}>
+                <RNText style={tx('800', 12.5, t.colors.onBtn)}>Tasks · {count}</RNText>
+              </View>
+              <Pressy
+                onPress={() => setLockOpen(true)}
+                label="Workers"
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999 }}
+              >
+                <Icon name="lock" size={12} color={t.colors.muted} />
+                <RNText style={tx('600', 12.5, t.colors.muted)}>Workers</RNText>
+              </Pressy>
+            </View>
+          ) : undefined
+        }
       />
     );
   }
@@ -148,6 +181,7 @@ export function JobsNearHero({ onOpenMap, hideSetArea }: { onOpenMap?: () => voi
   return (
     <View>
       {body}
+      <ModeLockSheet visible={lockOpen} want="helpers" onClose={() => setLockOpen(false)} />
       <LocationSheet
         visible={pickPlace}
         askForDetails={false}
