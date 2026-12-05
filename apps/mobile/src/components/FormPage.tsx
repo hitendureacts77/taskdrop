@@ -8,9 +8,11 @@ import { tx } from './primitives';
 /**
  * The desktop form page (docs/design/desktop-web/PLAN.md, 4.2 a): onboarding,
  * worker setup, posting, profile edit, withdraw and the like. On a desktop
- * (`useLayout().desktop`) the form sits on a 720-wide card with an optional
- * 320-wide `aside` beside it that stays in view while the page scrolls; the
- * `actions` (an `ActionBar`) end the card and stick to the bottom of the window.
+ * (`useLayout().desktop`) a panel fills the page column, lined up with the page
+ * title, with an optional 320-wide `aside` beside it that stays in view while the
+ * page scrolls. The form itself is one column, at most `formWidth` (480) wide and
+ * centred in the panel (task 1.27), so fields and buttons never stretch; the
+ * `actions` (an `ActionBar`) end it and stick to the bottom of the window.
  *
  * Everywhere else it renders exactly what the screen rendered before: its
  * `KeyboardScrollView` with the same props, the children, and the actions
@@ -24,9 +26,12 @@ export function FormPage({
   aside,
   phoneActions = 'inline',
   scrollProps,
+  formWidth = FORM_COLUMN,
 }: {
   children: React.ReactNode;
   actions?: React.ReactNode;
+  /** Desktop only: the widest the column inside the panel gets (a reading page may ask for more than a form). */
+  formWidth?: number;
   /** Desktop only: the column beside the card (a live preview, the steps, tips). */
   aside?: React.ReactNode;
   /** Off desktop: actions at the end of the scroll, or under it. */
@@ -52,26 +57,27 @@ export function FormPage({
       ref={desktopScrollRef(scrollProps)}
       nativeID="formPage"
       style={{ flex: 1 }}
-      contentContainerStyle={{ paddingTop: 8, paddingBottom: 28 }}
+      contentContainerStyle={{ paddingTop: 16, paddingBottom: 32, paddingHorizontal: 20 }}
       keyboardShouldPersistTaps="handled"
       {...desktopScrollProps(scrollProps)}
     >
-      <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start', gap: 24 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 24 }}>
         <View
           nativeID="formPage-card"
           style={{
             flex: 1,
-            maxWidth: 720,
             minWidth: 0,
             backgroundColor: t.colors.surface,
             borderWidth: 1,
             borderColor: t.colors.line,
-            borderRadius: t.radius.lg,
-            padding: 28,
+            borderRadius: 16,
+            padding: 32,
           }}
         >
-          {children}
-          {actions}
+          <View nativeID="formPage-column" style={{ width: '100%', maxWidth: formWidth, alignSelf: 'center' }}>
+            {children}
+            {actions}
+          </View>
         </View>
         {aside ? (
           <View nativeID="formPage-aside" style={[{ width: 320, flexShrink: 0 }, stickyTop]}>
@@ -82,6 +88,9 @@ export function FormPage({
     </ScrollView>
   );
 }
+
+/** The widest a desktop form column gets (the owner's standard, task 1.27). */
+export const FORM_COLUMN = 480;
 
 /** The few scroll props that still mean something on the desktop page (a test id, the scroll handler). */
 function desktopScrollProps(props: ScrollViewProps | undefined): ScrollViewProps {

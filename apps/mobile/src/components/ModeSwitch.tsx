@@ -13,8 +13,9 @@ const COMPACT_H = 28;
 /**
  * The Hire / Earn switch (SYS-Motion "Mode switch"): the knob glides under
  * the chosen side with a little overshoot and takes that side's colour --
- * deep jade for Hire, blue for Earn. `full` stretches it to its container
- * (the desktop side menu); `stacked` is the tablet rail's vertical version.
+ * deep jade for Hire, blue for Earn. `full` stretches it to its container as a
+ * rounded rectangle with 36 px halves (the desktop side menu, task 1.27);
+ * `stacked` is the tablet rail's vertical version.
  */
 export function ModeSwitch({
   full = false,
@@ -60,7 +61,7 @@ export function ModeSwitch({
       style={{
         flexDirection: stacked ? 'column' : 'row',
         backgroundColor: t.colors.surface2,
-        borderRadius: stacked ? 14 : 999,
+        borderRadius: stacked ? 14 : full ? 12 : 999,
         padding: pad,
         alignSelf: full || stacked ? 'stretch' : 'flex-start',
       }}
@@ -74,7 +75,7 @@ export function ModeSwitch({
             top: pad,
             width: slotW,
             height: slotH,
-            borderRadius: stacked ? 10 : 999,
+            borderRadius: stacked ? 10 : full ? 9 : 999,
             backgroundColor: t.colors.btn,
             transform: stacked
               ? [{ translateY: pos.interpolate({ inputRange: [0, 1], outputRange: [0, slotH] }) }]
@@ -96,15 +97,15 @@ export function ModeSwitch({
               flex: full || stacked ? 1 : undefined,
               alignItems: 'center',
               justifyContent: 'center',
-              paddingVertical: stacked ? 7 : full ? 9 : 0,
-              height: compact ? COMPACT_H : undefined,
+              paddingVertical: stacked ? 7 : 0,
+              height: compact ? COMPACT_H : full ? 36 : undefined,
               paddingHorizontal: stacked ? 6 : full ? 13 : 0,
               // Equal halves, so the knob always fits the word under it.
               width: compact ? halfW : undefined,
               minWidth: stacked ? 44 : undefined,
             }}
           >
-            <RNText style={tx(stacked ? '800' : '700', stacked || narrow ? 11 : full ? 13 : 12, on ? t.colors.onBtn : t.colors.muted)}>
+            <RNText style={tx(stacked ? '800' : '700', stacked || narrow ? 11 : full ? 14 : 12, on ? t.colors.onBtn : t.colors.muted)}>
               {label}
             </RNText>
           </Pressable>

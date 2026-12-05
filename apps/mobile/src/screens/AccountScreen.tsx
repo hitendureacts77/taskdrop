@@ -327,7 +327,7 @@ export function AccountScreen() {
     }
   };
 
-  const card = { ...cardSurface(t, 18), padding: desk ? 20 : 15, marginTop: 14 } as const;
+  const card = { ...cardSurface(t, desk ? 16 : 18), padding: desk ? 20 : 15, marginTop: 14 } as const;
   // A desktop button is as wide as its label (at least 160), never the whole card.
   const deskBtn = desk ? ({ alignSelf: 'flex-start' } as const) : null;
   // Desktop: single-column fields (passwords) stop at a readable width inside the wide cards.
@@ -616,6 +616,7 @@ export function AccountScreen() {
     <Screen padded={false}>
       <TopBar title="Account & settings" onBack={back} />
       <TwoPane
+        inset={20}
         width={240}
         left={<View style={{ paddingTop: 14 }}><UnderlineTabs vertical tabs={TABS} active={tab} onPick={setTab} /></View>}
         right={body}

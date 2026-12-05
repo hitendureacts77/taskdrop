@@ -74,7 +74,7 @@ function PublicProfileBody() {
   useDocumentTitle(p?.display_name);
   // Desktop web (docs/design/desktop-web/PLAN.md, package 10): what they do and their reviews sit on cards. Under 1024
   // and in the apps desk is false and the page is as it was.
-  const deskCard = desk ? ({ ...cardSurface(t, 18), padding: 20 } as const) : null;
+  const deskCard = desk ? ({ ...cardSurface(t, 16), padding: 20 } as const) : null;
 
   useEffect(() => {
     if (!id) return setP(null);
@@ -221,6 +221,7 @@ function PublicProfileBody() {
       ) : null}
       {/* Wide desktop: who they are on the left, what they do and their reviews on the right. */}
       <TwoPane
+        inset={20}
         width={Math.round(Math.min(480, Math.max(380, contentWidth('feed') * 0.34)))}
         singleContent={{ paddingBottom: 28, ...(desk ? { paddingTop: 12 } : null) }}
         left={

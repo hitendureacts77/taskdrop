@@ -109,7 +109,7 @@ export function DesktopPageHeader({
     >
       <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 0, justifyContent: 'center', minHeight: 76, paddingVertical: 14 }}>
         {showDefaultTitle && name ? (
-          <RNText accessibilityRole="header" style={tx('800', 26, t.colors.ink, { letterSpacing: -0.6 })} numberOfLines={1}>
+          <RNText accessibilityRole="header" style={tx('800', 24, t.colors.ink, { letterSpacing: -0.5 })} numberOfLines={1}>
             {name}
           </RNText>
         ) : null}

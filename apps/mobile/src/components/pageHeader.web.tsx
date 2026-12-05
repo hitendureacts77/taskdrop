@@ -59,7 +59,7 @@ export function useDesktopHeaderPortal({
               {/* Pages in the side menu have no "Back" link: the menu is the way out (design D5/D7). */}
               {onBack && !(SIDE_MENU_PAGES as string[]).includes(scope.screen ?? screen) ? <BackLink onBack={onBack} /> : null}
               {title ? (
-                <RNText accessibilityRole="header" style={tx('800', 26, t.colors.ink, { letterSpacing: -0.6 })} numberOfLines={1}>
+                <RNText accessibilityRole="header" style={tx('800', 24, t.colors.ink, { letterSpacing: -0.5 })} numberOfLines={1}>
                   {title}
                 </RNText>
               ) : null}

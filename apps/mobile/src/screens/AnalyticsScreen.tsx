@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackButton, LoadFailed } from '../components/kit';
+import { BackButton, LoadFailed, TopBar } from '../components/kit';
 import { reportError } from '../lib/errors';
 import { isNeedsAccount } from '../lib/guest';
 import { View, Text as RNText, Pressable } from 'react-native';
@@ -208,15 +208,20 @@ export function AnalyticsScreen() {
 
 
   const day = stats && picked !== null ? stats.daily[picked] : null;
+  const title = worker ? 'My earnings and tasks' : 'My spending and tasks';
 
   return (
     <Screen padded={false} scroll onRefresh={() => void load(days)} refreshing={loading && !!stats}>
+      {/* Desktop: the title sits in the page header, like every other page. */}
+      {desktop ? <TopBar title={title} onBack={back} /> : null}
       <View style={{ paddingHorizontal: 20, paddingTop: 6 }}>
-        <BackButton onBack={back} />
+        {desktop ? null : (
+          <>
+            <BackButton onBack={back} />
 
-        <RNText style={tx('800', 24, t.colors.ink, { letterSpacing: -0.72, marginTop: 14 })}>
-          {worker ? 'My earnings and tasks' : 'My spending and tasks'}
-        </RNText>
+            <RNText style={tx('800', 24, t.colors.ink, { letterSpacing: -0.72, marginTop: 14 })}>{title}</RNText>
+          </>
+        )}
 
         {/* The person's own numbers, first, because they are the ones they
             came for. Platform totals are a separate thing further down. */}

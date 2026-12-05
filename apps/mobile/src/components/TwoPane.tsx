@@ -10,6 +10,8 @@ import { useLayout } from '../lib/layout';
  * tabs) stays in view while the long one scrolls: that is what `position:
  * sticky` would give, without a shared scroll to stick in. Each pane is at most
  * the screen's height, so its last control is always reachable (Q6).
+ * `inset` keeps that many px free each side, to line the panes up with the page
+ * title (screens that wrap the panes themselves leave it out).
  *
  * Only when `useLayout().twoPane` (desktop, feed column ≥ 940). Otherwise, and
  * on every tablet, phone and native app, it renders `single`: the screen's own
@@ -22,6 +24,7 @@ export function TwoPane({
   width,
   single,
   singleContent,
+  inset = 0,
 }: {
   left: React.ReactNode;
   right: React.ReactNode;
@@ -35,6 +38,8 @@ export function TwoPane({
    */
   single?: React.ReactNode;
   singleContent?: StyleProp<ViewStyle>;
+  /** Two panes only: px kept free each side. */
+  inset?: number;
 }) {
   const { twoPane, gutter } = useLayout();
   if (!twoPane) {
@@ -63,7 +68,7 @@ export function TwoPane({
     </View>
   );
   return (
-    <View nativeID="twoPane" style={{ flex: 1, flexDirection: 'row', gap: gutter, minHeight: 0 }}>
+    <View nativeID="twoPane" style={{ flex: 1, flexDirection: 'row', gap: gutter, minHeight: 0, paddingHorizontal: inset }}>
       {pane(left, fixed === 'left', 'left')}
       {pane(right, fixed === 'right', 'right')}
     </View>

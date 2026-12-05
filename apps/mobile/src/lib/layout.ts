@@ -28,12 +28,11 @@ export const RAIL_WIDTH = 84;
  * Desktop columns (docs/design/desktop-fit/PLAN.md, Q1). FULL fills the area
  * beside the menu (maps); FEED, READ and FORM fill it less a gutter, up to a cap.
  * READ and FORM keep a small cap on purpose: line length, one form at a time.
- * FEED stops at 1760 (was 1280, docs/design/desktop-web/PLAN.md, 4.1): with the 0.92 page zoom (task 1.19 S) a
- * 1280 cap left ~280 px empty beside the menu on a 1920 px screen. 1760 fills a 1920 screen less the gutter and
- * still stops the page stretching edge to edge on bigger monitors. ListPage (LIST_MAX) and Wallet use the same cap.
+ * FEED is 1200: the owner's desktop standard (task 1.27, 4 Dec) is a content column of at most 1160, centred, and
+ * screens keep 20 px inside the column each side. Only a map goes wider. ListPage (LIST_MAX) and Wallet use the same cap.
  */
 export type ColumnClass = 'full' | 'feed' | 'read' | 'form';
-export const FEED_MAX = 1760;
+export const FEED_MAX = 1200;
 export const READ_MAX = 960;
 export const FORM_MAX = 760;
 export const GUTTER_MIN = 24;

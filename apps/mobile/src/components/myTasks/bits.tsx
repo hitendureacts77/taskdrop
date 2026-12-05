@@ -249,7 +249,7 @@ export function HeaderButton({ label, onPress }: { label: string; onPress: () =>
 // ------------------------------------------------------------------------------------------------
 
 /** The status pill: words always, colour never alone. Ringed = waiting on you; coral = a problem; grey = the other person or closed. */
-export function StatusPill({ label, tone }: { label: string; tone: PillTone }) {
+export function StatusPill({ label, tone, wrap = false }: { label: string; tone: PillTone; /** In a table column: long words take a second line, never spill into the next column. */ wrap?: boolean }) {
   const t = useTheme();
   const look =
     tone === 'problem'
@@ -266,8 +266,9 @@ export function StatusPill({ label, tone }: { label: string; tone: PillTone }) {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
-        flexShrink: 0,
-        borderRadius: 999,
+        flexShrink: wrap ? 1 : 0,
+        maxWidth: wrap ? '100%' : undefined,
+        borderRadius: wrap ? 12 : 999,
         paddingVertical: tone === 'you' ? 2.5 : 4,
         paddingLeft: tone === 'you' ? 6.5 : 8,
         paddingRight: tone === 'you' ? 8.5 : 10,
@@ -277,7 +278,7 @@ export function StatusPill({ label, tone }: { label: string; tone: PillTone }) {
       }}
     >
       <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: look.fg }} />
-      <RNText numberOfLines={1} style={tx('800', 12, look.fg)}>{label}</RNText>
+      <RNText numberOfLines={wrap ? 2 : 1} style={tx('800', 12, look.fg, wrap ? { flexShrink: 1 } : undefined)}>{label}</RNText>
     </View>
   );
 }

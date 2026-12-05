@@ -17,6 +17,7 @@ import {
   type NotificationSettingsChange,
 } from '../data/extras';
 import { messageOf } from '../lib/errors';
+import { useLayout } from '../lib/layout';
 
 type PushKey = 'offers' | 'messages' | 'updates' | 'tips';
 
@@ -47,6 +48,8 @@ export function NotificationSettingsScreen() {
   const { back } = useNav();
   const { guest } = useAuth();
   const { flash } = useApp();
+  // Desktop: the cards fill the page column, so they line up with the page title.
+  const { desktop: desk } = useLayout();
   const [s, setS] = useState<NotificationSettings | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -173,7 +176,7 @@ export function NotificationSettingsScreen() {
   return (
     <Screen scroll padded={false} onRefresh={() => void load()}>
       <TopBar title="Notification settings" onBack={back} />
-      <View style={{ paddingHorizontal: 20, paddingBottom: 30, width: '100%', maxWidth: 640, alignSelf: 'center' }}>{body}</View>
+      <View style={{ paddingHorizontal: 20, paddingBottom: 30, width: '100%', maxWidth: desk ? undefined : 640, alignSelf: 'center' }}>{body}</View>
     </Screen>
   );
 }
