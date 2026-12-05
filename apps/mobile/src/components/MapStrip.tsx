@@ -18,8 +18,10 @@ function MapShade({ name }: { name: string }) {
   );
 }
 
-/** The strip is short on purpose: a taste of the map, the full one is a tap away. */
-export const STRIP_HEIGHT = 150;
+/** The map is the hero of the card (owner, 5 Dec): tall, with the words in a small card floating over its bottom. */
+export const STRIP_HEIGHT = 280;
+/** Room kept clear of pins under the floating text card, so the map centres its pins in what is left above it. */
+export const STRIP_FILL = { top: 0, bottom: 128 } as const;
 
 /**
  * The Home map card shared by Earn (jobs) and Hire (helpers): a short live map with what is near over its
@@ -62,23 +64,27 @@ export function MapStrip({
   );
   return (
     <View testID={testID} style={{ height: STRIP_HEIGHT, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.line, backgroundColor: t.colors.surface2 }}>
-      {map}
+      <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}>{map}</View>
       {shade ? <MapShade name={shade} /> : null}
       <View
         pointerEvents="box-none"
         style={{
           position: 'absolute',
-          left: 0,
-          top: 0,
-          bottom: 0,
-          maxWidth: '78%',
-          paddingVertical: 14,
-          paddingHorizontal: 16,
+          left: 10,
+          bottom: 10,
+          maxWidth: '88%',
+          paddingVertical: 12,
+          paddingHorizontal: 14,
           gap: 3,
-          justifyContent: 'center',
+          borderRadius: 16,
+          borderWidth: 1,
+          borderColor: t.colors.line,
           backgroundColor: t.colors.surface,
-          borderTopRightRadius: 20,
-          borderBottomRightRadius: 20,
+          shadowColor: '#000',
+          shadowOpacity: t.isDark ? 0.4 : 0.16,
+          shadowRadius: 14,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: 4,
         }}
       >
         <RNText style={tx('800', 10.5, t.colors.accentDeep, { letterSpacing: 0.6 })} numberOfLines={1}>

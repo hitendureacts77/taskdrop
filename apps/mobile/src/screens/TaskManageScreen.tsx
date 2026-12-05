@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { HoldLine } from '../components/HoldLine';
 import { TaskPromotionResults } from '../components/PromotionResultsCard';
-import { View, Text as RNText, ScrollView, Pressable, Platform, RefreshControl } from 'react-native';
+import { View, Text as RNText, ScrollView, Pressable, Platform, RefreshControl, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import { Screen, formatINR, cardSurface } from '../components/ui';
 import { Icon, type IconName } from '../components/Icon';
 import {
@@ -80,6 +80,7 @@ import { AddFundsSheet } from '../components/AddFundsSheet';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { hireRefusal } from '../lib/moneyText';
 import { TaskOptionsPanel } from '../components/TaskOptionsPanel';
+import { PromoteMyTaskCard } from '../components/PromoteMyTaskCard';
 import { TaskQuestions } from '../components/TaskQuestions';
 import { HuntPosterPanel } from '../components/Hunt';
 import { isHunt } from '../lib/hunt';
@@ -149,6 +150,37 @@ export function TaskManageScreen() {
   const [confirmClose, setConfirmClose] = useState(false);
   // Owner, 3 Dec: closing a post with a paid promotion running says its money is not refunded.
   const promoted = useRunningPromotions(confirmClose ? taskId : null);
+  // 'focus: promote' (from Promotions, "Promote an existing task"): scroll to the Promote my task card and flash it.
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const promoteRef = useRef<ViewInstance>(null);
+  const [promoteFlash, setPromoteFlash] = useState(false);
+  const wantsPromote = params.focus === 'promote';
+  const ready = detail !== undefined && detail !== null;
+  useEffect(() => {
+    if (!wantsPromote || !ready) return;
+    // Twice: the page below the card (questions, offers) is still loading at first and moves the card down.
+    const goTo = () => {
+      const card = promoteRef.current;
+      const inner = (scrollRef.current as unknown as { getInnerViewRef?: () => ViewInstance | null } | null)?.getInnerViewRef?.();
+      if (!card || !inner) return;
+      card.measureLayout(
+        inner as never,
+        (_x: number, y: number) => scrollRef.current?.scrollTo({ y: Math.max(0, y - 80), animated: true }),
+        () => undefined,
+      );
+    };
+    const first = setTimeout(() => {
+      goTo();
+      setPromoteFlash(true);
+    }, 450);
+    const second = setTimeout(goTo, 1500);
+    const off = setTimeout(() => setPromoteFlash(false), 3500);
+    return () => {
+      clearTimeout(first);
+      clearTimeout(second);
+      clearTimeout(off);
+    };
+  }, [wantsPromote, ready]);
   // The date picker for an open post (plan 1.19 J): a new date, or no fixed date.
   const [dateOpen, setDateOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -679,6 +711,8 @@ export function TaskManageScreen() {
       </View>
       )}
 
+      {task.status === 'OPEN' ? <PromoteMyTaskCard ref={promoteRef} taskId={task.id} highlight={promoteFlash} /> : null}
+
       <View style={card}>
         <RNText style={tx('800', 15, t.colors.ink, { marginBottom: 4 })}>Task details</RNText>
         {/* While open, the offers count is on the tab and the way of choosing is the chip under the title. */}
@@ -1031,6 +1065,7 @@ export function TaskManageScreen() {
 
       {hunting ? (
         <ScrollView
+          ref={scrollRef}
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.colors.accent} />}
@@ -1040,6 +1075,7 @@ export function TaskManageScreen() {
         </ScrollView>
       ) : sideBySide ? (
         <ScrollView
+          ref={scrollRef}
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.colors.accent} />}
@@ -1058,6 +1094,7 @@ export function TaskManageScreen() {
       ) : (
         <SwipeTabs index={tab} count={2} onChange={setTab}>
         <ScrollView
+          ref={scrollRef}
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.colors.accent} />}

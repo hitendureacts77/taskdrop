@@ -102,7 +102,7 @@ export function RegularsScreen() {
         backgroundColor: pressed ? t.colors.accentSoft : 'transparent',
       })}
     >
-      <Icon name="heart" size={20} color={t.colors.signal} />
+      <Icon name="heartFilled" size={20} color={t.colors.signal} />
     </Pressable>
   );
 
@@ -159,7 +159,7 @@ export function RegularsScreen() {
                     <View style={{ flex: 1 }}>
                       <RNText style={tx('800', 15, t.colors.ink)}>{r.profile.display_name}</RNText>
                       <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })} numberOfLines={1}>
-                        {r.jobs} job{r.jobs === 1 ? '' : 's'} with you
+                        {r.jobs} task{r.jobs === 1 ? '' : 's'} with you
                         {r.categories.length ? ` · ${r.categories.slice(0, 2).join(', ')}` : ''}
                         {r.lastAt ? ` · ${timeAgo(r.lastAt)}` : ''}
                       </RNText>
@@ -241,7 +241,7 @@ export function RegularsScreen() {
                       <View style={{ flex: 1 }}>
                         <RNText style={tx('800', 15, t.colors.ink)}>{r.profile.display_name}</RNText>
                         <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })} numberOfLines={1}>
-                          {r.jobs} job{r.jobs === 1 ? '' : 's'} with you
+                          {r.jobs} task{r.jobs === 1 ? '' : 's'} with you
                           {r.categories.length ? ` · ${r.categories.slice(0, 2).join(', ')}` : ''}
                           {r.lastAt ? ` · ${timeAgo(r.lastAt)}` : ''}
                         </RNText>

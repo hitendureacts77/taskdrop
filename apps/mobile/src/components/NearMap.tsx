@@ -287,6 +287,8 @@ export function NearMap({
   const [tip, setTip] = useState(false);
   const reduced = useReducedMotion();
   const list = useRef<ScrollViewInstance>(null);
+  // Desktop: the hero, controls and tabs scroll with the list, so a row's place starts below them.
+  const listHeadH = useRef(0);
 
   // Android Back with a pin's card open closes the card first, then works as usual (P1-4).
   const inFrontHere = screen === hostScreen.current;
@@ -570,7 +572,7 @@ export function NearMap({
   // The panel's list follows a pin picked on the map.
   const scrollToRow = (id: string) => {
     const i = ids.indexOf(id);
-    if (i >= 0) list.current?.scrollTo({ y: Math.max(0, i * (ROW_H + ROW_GAP) - ROW_H), animated: !reduced });
+    if (i >= 0) list.current?.scrollTo({ y: Math.max(0, listHeadH.current + ROW_GAP + i * (ROW_H + ROW_GAP) - ROW_H), animated: !reduced });
   };
   const pick = (id: string | null) => {
     setPicked(id);
@@ -929,8 +931,8 @@ export function NearMap({
     </View>
   );
 
-  // Wide panel (owner video, 5 Dec 2026): the hero and every control in one small box, so the list gets the
-  // height. A slim top-pay row, Show + Nearby/Remote side by side, then the place, the chips and Filters on one line.
+  // Wide panel (owner videos, 5 Dec 2026): the hero and every control in one small box that scrolls away with
+  // the list, so the list gets the height. A slim top-pay row, Show + Nearby/Remote side by side, then the place, the chips and Filters on one line.
   const controlBox = (
     <View style={{ gap: 8, padding: 8, borderRadius: 18, borderWidth: 1, borderColor: t.colors.line, backgroundColor: t.colors.surface2 }}>
       {hero && !pickedHelper ? (
@@ -1085,7 +1087,6 @@ export function NearMap({
                     </View>
                   </Pressy>
                 </View>
-                {controlBox}
               </View>
 
               {pickedHelper ? (
@@ -1093,12 +1094,14 @@ export function NearMap({
                   <HelperSheet worker={pickedHelper} onClose={close} />
                 </ScrollView>
               ) : (
-                <>
-                  <View style={{ paddingHorizontal: 16 }}>{tabRow}</View>
-                  <FadeList listRef={list} contentStyle={{ padding: 8, paddingBottom: 28, gap: ROW_GAP }}>
-                    {rows}
-                  </FadeList>
-                </>
+                <FadeList listRef={list} contentStyle={{ padding: 8, paddingBottom: 28, gap: ROW_GAP }}>
+                  {/* The control box (best offer and controls) and the tabs scroll away with the list, like the phone sheet. */}
+                  <View style={{ paddingHorizontal: 8, gap: 12, paddingBottom: 8 }} onLayout={(e) => (listHeadH.current = e.nativeEvent.layout.height)}>
+                    {controlBox}
+                    {tabRow}
+                  </View>
+                  {rows}
+                </FadeList>
               )}
 
               <View style={{ paddingHorizontal: 16, paddingVertical: 10, borderTopWidth: 1, borderColor: t.colors.line }}>

@@ -51,13 +51,19 @@ export async function wholeCrews<T extends SlotRow>(
   return [...list, ...more].sort((x, y) => String(y.created_at ?? "").localeCompare(String(x.created_at ?? "")));
 }
 
-/** One crew counts once, in the tab crewSummary (apps/mobile/src/lib/crewCards.ts) puts a finished crew in. */
-export function pastTaskCounts(list: { status: string; crew_id: string | null }[], liveCrews: Set<string>): { completed: number; closed: number } {
+/**
+ * One crew counts once, in the tab crewSummary (apps/mobile/src/lib/crewCards.ts) puts a finished crew in. A finished
+ * task the customer moved to Closed (poster_closed_at, migration 325) counts as closed, like the app's posterTabOf.
+ */
+export function pastTaskCounts(
+  list: { status: string; crew_id: string | null; poster_closed_at?: string | null }[],
+  liveCrews: Set<string>,
+): { completed: number; closed: number } {
   let completed = 0;
   let closed = 0;
   const crews = new Map<string, boolean>();
   for (const t of list) {
-    const done = t.status !== "CANCELLED";
+    const done = t.status !== "CANCELLED" && !t.poster_closed_at;
     if (!t.crew_id) {
       if (done) completed++;
       else closed++;
@@ -85,8 +91,8 @@ export function pastWorkCount(hires: { task_id: string; status: string }[], dead
 /** The numbers on the history tabs, from rows of two or three short columns. */
 export const myPastCounts: Op = async (ctx: Ctx, a: Args) => {
   if (oneOf(a, "side", ["poster", "worker"]) === "poster") {
-    const list = rows<{ status: string; crew_id: string | null }>(
-      await ctx.db.from("tasks").select("status, crew_id").eq("poster_id", ctx.userId).eq("kind", "request").limit(LIST_CAP * 2),
+    const list = rows<{ status: string; crew_id: string | null; poster_closed_at: string | null }>(
+      await ctx.db.from("tasks").select("status, crew_id, poster_closed_at").eq("poster_id", ctx.userId).eq("kind", "request").limit(LIST_CAP * 2),
     );
     const past = (PAST_TASK as readonly string[]);
     const live = new Set(list.filter((t) => t.crew_id && !past.includes(t.status)).map((t) => t.crew_id!));

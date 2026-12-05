@@ -2306,6 +2306,7 @@ export type Database = {
           hunt_window: string | null
           idea_kind: string | null
           only_on_taskdrop: boolean | null
+          poster_closed_at: string | null
           updated_at: string
           wallet_refunded_at: string | null
           work_done_at: string | null
@@ -2368,6 +2369,7 @@ export type Database = {
           hunt_window?: string | null
           idea_kind?: string | null
           only_on_taskdrop?: never
+          poster_closed_at?: string | null
           updated_at?: string
           wallet_refunded_at?: string | null
           work_done_at?: string | null
@@ -2430,6 +2432,7 @@ export type Database = {
           hunt_window?: string | null
           idea_kind?: string | null
           only_on_taskdrop?: never
+          poster_closed_at?: string | null
           updated_at?: string
           wallet_refunded_at?: string | null
           work_done_at?: string | null
