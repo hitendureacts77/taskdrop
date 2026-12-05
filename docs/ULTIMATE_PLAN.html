@@ -2756,6 +2756,33 @@ Typical tickets are small, around ₹150 to ₹1,000 per task. All users are 18+
 <p><strong>Seen on your phone, not changed yet:</strong> on Profile, "See as others", the rating and the city each show twice (title line and blue card), and "Share my profile" is faint in dark mode.</p>
 <p><strong>Left, waiting on you:</strong> try the points above. Back after paying needs one test payment by you.</p>
 </details>
+<details id="t1-27" data-short="Professional UI pass">
+<summary>[CLAUDE] <b>1.27</b> Professional UI pass: desktop first, then phone web = APK <small>· added 4 Dec · look and layout only, every feature kept · location fix merged 4 Dec · shared standard + desktop screens merged 5 Dec · Home map hero, sign-in and phone = APK still being built · waiting for your look once all land</small></summary>
+<p><strong>What you said (4 Dec):</strong> location must be asked the moment someone opens the app (guest or signed in), in Chrome and in the app. The map is Home's hero but desktop hides it. Onboarding, sign-in and buttons on Chrome desktop look amateur: some parts tiny, some oversized, buttons badly framed. You want a professional website standard on desktop, and Chrome at phone width to look exactly like the APK.</p>
+<p><strong>The prompt:</strong> <code>docs/design/PROFESSIONAL_UI_PROMPT.md</code> turns your note into the full brief (the checklist every screen is scored on, the rules that stay, the run order). Say "start professional UI pass" to run it.</p>
+<p><strong>Audit (4 Dec, Chrome desktop 1536×695 at 125%, phone-width web, staging APK on your phone):</strong></p>
+<ol start="1">
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>Location was never asked on Hire Home.</strong> The automatic ask lived only in the Earn Home; Hire Home (where guests land) had none. Chrome already allowed location for taskdrop.in and Home still said "Set your location". Fixed: one ask on arrival for both homes (see PR below).</span></label></li>
+<li class="gate-item"><label><input type="checkbox"> <span><strong>No map on desktop Home.</strong> The map card sits in the narrow right rail and is hidden for anyone with no area set (every new guest). The phone shows it as "Near Hyderabad · 40 workers within 5 km · Open the map".</span></label></li>
+<li class="gate-item"><label><input type="checkbox"> <span><strong>Sizes all over the place on desktop:</strong> card text at 10-11 px, empty grey image boxes on service cards, tiles and buttons of different heights, content stopping short of the right edge on wide screens.</span></label></li>
+<li class="gate-item"><label><input type="checkbox"> <span><strong>Sign-in page:</strong> the left half is cramped at the top and shows "0 open tasks · ₹0 top pay today" on staging; the right column is fine but the buttons have mixed heights.</span></label></li>
+<li class="gate-item"><label><input type="checkbox"> <span><strong>Walkthrough (guest's first screen):</strong> the phone picture can show a different step from the text beside it.</span></label></li>
+<li class="gate-item"><label><input type="checkbox"> <span><strong>APK:</strong> looks finished; small points only: the Just posted strip cuts words ("[2p-te"), the floating Post / Offer a service button covers the last row and "All in My Work".</span></label></li>
+<li class="gate-item"><label><input type="checkbox"> <span><strong>Phone-width web vs APK:</strong> close (same header, hero, tab bar); a full screen-by-screen match is part of the build.</span></label></li>
+</ol>
+<p><strong>Design for sign-off:</strong> <a href="https://claude.ai/artifact/1ToBmTXVjVyMjznULCApkV" target="_blank" rel="noopener">TaskDrop desktop: professional pass</a>: desktop Home with the map as a 540 px hero and the "What do you need done?" box on it, the sign-in page, and one component standard (6 type sizes, 2 button heights, one card style, spacing steps).</p>
+<p><strong>Built:</strong></p>
+<ul>
+<li class="gate-item"><label><input type="checkbox" checked> <span>Location asked on arrival in both Hire and Earn Home, guests too (PR 844, merged 4 Dec). Not yet tried on a fresh browser or phone.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>One shared desktop standard for buttons (48/40), fields (label above, 48 tall, 16 px), cards and chips; phone width unchanged (PR 848, merged 5 Dec).</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>Other desktop screens to the standard: side menu, header, list and form pages, My Tasks table, account, help, notifications, profile, orders; content capped at 1160 px (PR 849, merged 5 Dec).</span></label></li>
+<li class="gate-item"><label><input type="checkbox"> <span>Desktop Home with the live map as the hero (PR 847: its map zoom test fails, being fixed).</span></label></li>
+<li class="gate-item"><label><input type="checkbox"> <span>Desktop sign-in, onboarding and walkthrough (built, PR being opened).</span></label></li>
+<li class="gate-item"><label><input type="checkbox"> <span>Phone-width web = APK, plus the Just posted and floating-button nits (being built).</span></label></li>
+</ul>
+<p><strong>How it was run:</strong> you said to go fast with parallel sessions (4 Dec), so the build started without waiting for a sign-off on the design; the canvas above is the reference.</p>
+<p><strong>Left, waiting on you:</strong> once the last three land, look at taskdrop.in on Chrome desktop and at phone width, and say what still looks off. The phone gets the changes with the next OTA (your OK).</p>
+</details>
 <blockquote class="gate" id="gate-1"><strong>GATE 1: do not start Step 3 until all of these are true</strong> (Step 2 can start at the same time as Step 1)</blockquote>
 <ul>
 <li>[-] Every decision has an answer (1.1). <strong>Future scope (your decision, 1 Nov 2026):</strong> no gate waits on it; each open decision is answered when the task that needs it comes up.</li>
