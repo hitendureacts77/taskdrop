@@ -35,6 +35,15 @@ export function peopleCounts(list: readonly { last_seen_at?: string | null }[], 
 }
 
 /**
+ * Hire Home's area pill off the desktop (task 1.29 E): how many workers are registered near the area, never who is
+ * online. "12 workers near you", "50+ workers near you" for a full read; no number while unknown or with nobody near.
+ */
+export function workersNearText(n: number | null): string {
+  if (!n) return 'Workers near you';
+  return `${peopleCountText(n)} ${n === 1 ? 'worker' : 'workers'} near you`;
+}
+
+/**
  * The same words cut short for a phone, so the pill stays on the location row (full app review J4): "4 online",
  * "12 nearby", "3 done today", "Live". Words it does not know are left as they are.
  */

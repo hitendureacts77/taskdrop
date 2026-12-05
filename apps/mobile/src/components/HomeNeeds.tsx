@@ -86,8 +86,9 @@ export function useWorkerNeeds(): { items: Need[]; rows: ViewRow[] } {
 }
 
 /**
- * The card: NeedsNow's own rows (the top two), then "All N in My tasks ›". `inset`: the phone column already pads
- * 20 px each side, and NeedsNow pads itself, so it is pulled back out.
+ * The card: NeedsNow's own rows (the top two), then "All N in My tasks ›" when `allCount` is given (Hire Home leaves
+ * it out, task 1.29: the My tasks tab is the way in). `inset`: the phone column already pads 20 px each side, and
+ * NeedsNow pads itself, so it is pulled back out.
  */
 export function HomeNeedsNow({
   items,
@@ -99,8 +100,8 @@ export function HomeNeedsNow({
   items: Need[];
   side: 'hire' | 'earn';
   onPick: (n: Need) => void;
-  /** Everything live in My tasks / My work, for the link. */
-  allCount: number;
+  /** Everything live in My tasks / My work, for the link; left out, there is no link. */
+  allCount?: number;
   inset?: boolean;
 }) {
   const t = useTheme();
@@ -111,18 +112,20 @@ export function HomeNeedsNow({
   return (
     <View testID="home-needs-now" style={{ marginHorizontal: inset ? -20 : 0 }}>
       <NeedsNow items={items.slice(0, ON_HOME)} onPick={onPick} desktop={false} side={side} title={side === 'earn' ? 'Your tasks' : undefined} />
-      <Pressable
-        onPress={() => go('myTasks')}
-        accessibilityRole="button"
-        hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
-        // On the left on phones: the floating Post / Offer a service pill sits bottom right and covered it.
-        style={{ alignSelf: desktop ? 'flex-end' : 'flex-start', marginHorizontal: 20, marginTop: 8 }}
-      >
-        <HitArea x={8} y={10} />
-        <RNText style={tx('700', 13, t.colors.accentDeep)}>
-          {allCount > 0 ? `All ${allCount} in ${where} ›` : `All in ${where} ›`}
-        </RNText>
-      </Pressable>
+      {allCount === undefined ? null : (
+        <Pressable
+          onPress={() => go('myTasks')}
+          accessibilityRole="button"
+          hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+          // On the left on phones: the floating Post / Offer a service pill sits bottom right and covered it.
+          style={{ alignSelf: desktop ? 'flex-end' : 'flex-start', marginHorizontal: 20, marginTop: 8 }}
+        >
+          <HitArea x={8} y={10} />
+          <RNText style={tx('700', 13, t.colors.accentDeep)}>
+            {allCount > 0 ? `All ${allCount} in ${where} ›` : `All in ${where} ›`}
+          </RNText>
+        </Pressable>
+      )}
     </View>
   );
 }

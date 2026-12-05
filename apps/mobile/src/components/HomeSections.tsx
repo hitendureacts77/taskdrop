@@ -46,7 +46,6 @@ import { ConfirmDialog, Grid, SectionTitle, Shimmer, rupees } from './kit';
 import { WorkCard } from './WorkCard';
 import { BidSheet } from './BidSheet';
 import { useFees } from '../lib/useFees';
-import { HelpersNearHero } from './HelpersNearHero';
 import { JobsNearHero } from './JobsNearHero';
 import { MapShortcuts } from './MapShortcuts';
 import { SafeSheet, TrustLine } from './SafeOnTaskDrop';
@@ -69,7 +68,7 @@ import { readNearJobs } from '../lib/nearReads';
 import { setJobFilters, useJobFilters } from '../lib/jobFiltersStore';
 import { jobsSummary, matchesJob } from '../lib/mapFilters';
 import { NEAR_PEOPLE_KM, useNearPeople } from '../lib/useNearPeople';
-import { helpersLiveText, peopleCountText, peopleCounts, shortLiveText } from '../lib/presence';
+import { helpersLiveText, peopleCountText, peopleCounts, workersNearText } from '../lib/presence';
 import { useMyArea } from '../lib/useMyArea';
 import { guestAreaFromPicked } from '../lib/guestArea';
 import { readGuestArea, saveGuestArea } from '../lib/guestAreaStore';
@@ -180,8 +179,7 @@ function useAskLocationOnArrival(opts: {
 function PostTop({ footer }: { footer?: React.ReactNode }) {
   const t = useTheme();
   // The wide composer gets its picture beside it (W2).
-  const { desktop, tablet, nativeWide, contentWidth, short, width } = useLayout();
-  const phoneWidth = !desktop && !tablet && !nativeWide;
+  const { desktop, contentWidth, short } = useLayout();
   const wideHero = desktop;
   // D9: the hero is a 7/5 row (composer, art); the picture grows a little once the column is wide.
   const artSize = contentWidth('feed') >= 1100 ? 260 : 220;
@@ -215,9 +213,12 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
   const basePulse = pulseKnown.value;
   const shownPulse = basePulse && counts ? { ...basePulse, activeNow: counts.live } : basePulse;
   const withinKm = counts ? { n: counts.n, km: NEAR_PEOPLE_KM } : null;
+  // Task 1.29 E: the phone pill counts workers registered within NEAR_PEOPLE_KM (not who is online), and the last
+  // count this device read shows at once, with the small "updating" dot, until the fresh read is back.
+  const nearKnown = useLastKnown<number>(knownKey(userId ?? (guest ? 'guest' : null), 'helpersNear'), counts ? counts.n : null);
   const needs = usePosterNeeds(active, offers, guest);
   const pickNeed = usePosterNeedPick(active);
-  // Live posts, a crew counted once (lib/crewCards): the "All N in My tasks" link.
+  // Live posts, a crew counted once (lib/crewCards): the desktop table's "All N in My tasks" link.
   const postCount = useMemo(() => groupPosts(active ?? []).length, [active]);
 
   // What is going on around the poster's area, in two real numbers (item 4).
@@ -302,10 +303,16 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
   const postLike = (prompt: string) => go('aiPost', { prompt });
   const busyPick = (c: TrendingCategory) => go('aiPost', { prompt: `I need help with ${c.category.toLowerCase()}: ` });
   const liveText = helpersLiveText(people.list, people.now) ?? livePillText(shownPulse ? { ...shownPulse, activeNow: 0 } : null);
-  // On a phone the short words keep the pill on the location row (J4); a screen reader still hears the full line.
-  const pill = (
-    <LivePill text={phoneWidth ? shortLiveText(liveText) : liveText} label={`${liveText}. Opens what is live near you`} onPress={() => setLiveOpen(true)} />
+  // Task 1.29 E: off the desktop the Hire map is gone from Home (owner, 5 Dec), so the pill is the way to it: "N workers
+  // near you", opening the same full map the old Full map chip opened. The desktop keeps its live pill (its map is on
+  // the page).
+  const nearText = workersNearText(nearKnown.value);
+  const pill = desktop ? (
+    <LivePill text={liveText} label={`${liveText}. Opens what is live near you`} onPress={() => setLiveOpen(true)} />
+  ) : (
+    <LivePill text={nearText} label={`${nearText}. Opens the full map`} onPress={() => go('explore')} />
   );
+  const pillUpdating = desktop ? pulseKnown.updating : nearKnown.updating;
 
   const areaBar = (inHeader: boolean) => (
     <AreaBar
@@ -317,7 +324,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
       right={
         inHeader ? undefined : (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            {pulseKnown.updating ? <UpdatingDot /> : null}
+            {pillUpdating ? <UpdatingDot /> : null}
             {pill}
           </View>
         )
@@ -420,13 +427,6 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
         {wideHero ? <HeroArt size={artSize} /> : null}
       </View>
     </HeroCard>
-  );
-
-  const helpersMap = (
-    <View testID="home-hire-map" style={{ marginTop: desktop ? 0 : 20 }}>
-      <HelpersNearHero />
-      <MapShortcuts worker={false} />
-    </View>
   );
 
   const only = (
@@ -655,21 +655,9 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
         <HomeNewHereCard />
         <JustPosted tasks={posted} onOpenList={() => setLiveOpen(true)} />
 
-        {short && width >= 600 ? (
-          // D18: a phone on its side keeps the phone layout; its cards flow side by side.
-          <View testID="home-short-row" style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginTop: 12 }}>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <HomeNeedsNow items={needs} side="hire" onPick={pickNeed} allCount={postCount} />
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>{helpersMap}</View>
-          </View>
-        ) : (
-          <>
-            <HomeNeedsNow items={needs} side="hire" onPick={pickNeed} allCount={postCount} />
-            {/* 1.19 H: the same short live map card as Earn, in jade, then shortcuts to the map. */}
-            {helpersMap}
-          </>
-        )}
+        {/* Task 1.29 (owner, 5 Dec): no map on Hire Home; the area pill opens it. No "All N in My tasks" link: the
+            My tasks tab is the way in. */}
+        <HomeNeedsNow items={needs} side="hire" onPick={pickNeed} />
 
         {/* D22 H1: what only TaskDrop does, as big icons. Owner, 28 Nov: high on the page, where "Help improve
             TaskDrop" used to be. */}
