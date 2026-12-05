@@ -355,6 +355,7 @@ export function MapPinLayer({ pins, tone, selectedId, onSelect, dim, callout, le
               <Pressable
                 key={key}
                 onPress={into}
+                testID="map-pin"
                 accessibilityRole="button"
                 accessibilityLabel={`${it.ids.length} ${words.many} in ${placeOf(it.ids, byId)} area. Spread them out`}
                 style={[{ position: 'absolute', left: p.x - FACE_STACK.w / 2, top: p.y - FACE_STACK.anchor, zIndex: 1 }, drop]}
@@ -371,6 +372,7 @@ export function MapPinLayer({ pins, tone, selectedId, onSelect, dim, callout, le
             <Pressable
               key={key}
               onPress={into}
+              testID="map-pin"
               accessibilityRole="button"
               accessibilityLabel={`${it.ids.length} ${words.many} in ${placeOf(it.ids, byId)} area, biggest offer ${topPin.label}. Zoom in`}
               style={[{ position: 'absolute', left: p.x - PRICE_PIN.w / 2, top: p.y - PRICE_PIN.anchor, zIndex: best ? 2 : 1 }, drop]}
@@ -391,6 +393,7 @@ export function MapPinLayer({ pins, tone, selectedId, onSelect, dim, callout, le
             <Pressable
               key={'p-' + it.id}
               onPress={pick}
+              testID="map-pin"
               accessibilityRole="button"
               accessibilityLabel={'Promoted. ' + helperSays(pin)}
               accessibilityState={{ selected: on }}
@@ -407,6 +410,7 @@ export function MapPinLayer({ pins, tone, selectedId, onSelect, dim, callout, le
             <Pressable
               key={'p-' + it.id}
               onPress={pick}
+              testID="map-pin"
               accessibilityRole="button"
               accessibilityLabel={helperSays(pin)}
               accessibilityState={{ selected: on }}
@@ -423,6 +427,7 @@ export function MapPinLayer({ pins, tone, selectedId, onSelect, dim, callout, le
             <View key={'j-' + it.id} pointerEvents="box-none" style={{ position: 'absolute', left: 0, top: 0, zIndex: on ? 5 : 4 }}>
               <Pressable
                 onPress={pick}
+                testID="map-pin"
                 accessibilityRole="button"
                 accessibilityLabel={`Promoted. ${jobSays(pin)}`}
                 accessibilityState={{ selected: on }}
@@ -441,6 +446,7 @@ export function MapPinLayer({ pins, tone, selectedId, onSelect, dim, callout, le
             <View key={'n-' + it.id} pointerEvents="box-none" style={{ position: 'absolute', left: 0, top: 0, zIndex: on ? 7 : 6 }}>
               <Pressable
                 onPress={pick}
+                testID="map-pin"
                 accessibilityRole="button"
                 accessibilityLabel={`Needs help now. ${jobSays(pin)}`}
                 accessibilityState={{ selected: on }}
@@ -459,6 +465,7 @@ export function MapPinLayer({ pins, tone, selectedId, onSelect, dim, callout, le
           <View key={'j-' + it.id} pointerEvents="box-none" style={{ position: 'absolute', left: 0, top: 0, zIndex: on ? 3 : best ? 2 : 1 }}>
             <Pressable
               onPress={pick}
+              testID="map-pin"
               accessibilityRole="button"
               accessibilityLabel={jobSays(pin)}
               accessibilityState={{ selected: on }}

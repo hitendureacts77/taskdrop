@@ -77,12 +77,21 @@ function measureOverflow() {
     }
     return false;
   };
+  // A map pin may hang past the map's edge: the map cuts it off, and dragging the map brings it back. Cut off on the
+  // left or top adds no scroll width, so scrollsSideways cannot see it.
+  const pinCutByMap = (el: Element) => {
+    if (!el.matches('[data-testid="map-pin"]')) return false;
+    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+      if (/(hidden|clip)/.test(getComputedStyle(a).overflowX)) return true;
+    }
+    return false;
+  };
   const outside: string[] = [];
   for (const el of Array.from(document.querySelectorAll('button,a,[role="button"],[role="link"],[role="tab"]'))) {
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) continue;
     if ((el as HTMLElement).checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) === false) continue;
-    if ((r.left < -1 || r.right > vw + 1) && !scrollsSideways(el)) {
+    if ((r.left < -1 || r.right > vw + 1) && !scrollsSideways(el) && !pinCutByMap(el)) {
       outside.push(`${(el.getAttribute("aria-label") || el.textContent || el.tagName).trim().slice(0, 40)} (${Math.round(r.left)}..${Math.round(r.right)} of ${vw})`);
     }
   }
