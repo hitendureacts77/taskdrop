@@ -625,6 +625,10 @@ export function workerPill(state: string, taskStatus?: string | null): { label: 
       return taskStatus === 'REVISION_REQUESTED' ? { label: 'Changes asked', tone: 'you' } : { label: 'Waiting for approval', tone: 'wait' };
     case 'DONE · PAID':
       return { label: '✓ Paid', tone: 'moving' };
+    // A reported problem is live, not closed: the same words and coral as the customer's card (1.31 row F; it read
+    // "In review · taskdrop team" in closed grey).
+    case 'IN REVIEW · TASKDROP TEAM':
+      return { label: 'Problem reported', tone: 'problem' };
     case 'NOT SELECTED':
       return { label: 'Not picked', tone: 'closed' };
     case 'OFFER ACCEPTED':

@@ -226,6 +226,19 @@ test('worker pill words and tones', () => {
   assert.deepEqual(workerPill('WORK DONE · WAITING FOR CUSTOMER', 'REVISION_REQUESTED'), { label: 'Changes asked', tone: 'you' });
   assert.deepEqual(workerPill('DONE · PAID'), { label: '✓ Paid', tone: 'moving' });
   assert.deepEqual(workerPill('NOT SELECTED'), { label: 'Not picked', tone: 'closed' });
+  // 1.31 row F: a reported problem reads the same on both sides, in coral, not "In review · taskdrop team" in grey.
+  assert.deepEqual(workerPill('IN REVIEW · TASKDROP TEAM', 'DISPUTED'), { label: 'Problem reported', tone: 'problem' });
+});
+
+test('a cancelled Plan B task reads refunded once the server marks it (1.31 row F, migration 327)', () => {
+  const money = (m: number) => `₹${m / 100}`;
+  const paid = { id: 't', status: 'CANCELLED', title: 'x', funded_at: '2026-12-05T10:00:00Z', funded_minor: 10300 };
+  assert.equal(closedLine({ ...paid, wallet_refunded_at: null }, { money, fineMinor: 0, finePct: 5 }), 'Closed · your refund is being processed');
+  assert.equal(closedLine({ ...paid, wallet_refunded_at: '2026-12-05T10:05:00Z' }, { money, fineMinor: 0, finePct: 5 }), '₹103 refunded to you');
+  assert.equal(
+    closedLine({ ...paid, started_at: '2026-12-05T10:01:00Z', wallet_refunded_at: '2026-12-05T10:05:00Z' }, { money, fineMinor: 500, finePct: 5 }),
+    '₹98 refunded to you · less the 5% fine',
+  );
 });
 
 test('a post that switched to no fixed date still reads as a passed date (plan 1.19 J)', () => {
