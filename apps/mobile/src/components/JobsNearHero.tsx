@@ -20,7 +20,7 @@ import { jobPin } from './mapPins';
 import { LocationSheet } from './LocationSheet';
 import { cardSurface } from './ui';
 import { Pressy, tx } from './primitives';
-import { MapStrip, STRIP_HEIGHT } from './MapStrip';
+import { MapStrip, STRIP_FILL, STRIP_HEIGHT } from './MapStrip';
 
 /**
  * The top of Find work: a short live map strip of open jobs round the area they
@@ -127,6 +127,7 @@ export function JobsNearHero({ onOpenMap, hideSetArea }: { onOpenMap?: () => voi
               if (hit) go('taskDetail', { row: taskToFeedRow(hit) });
             }}
             height={STRIP_HEIGHT}
+            fill={STRIP_FILL}
             ringKm={radius}
             bare
           />

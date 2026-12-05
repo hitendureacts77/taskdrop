@@ -51,7 +51,7 @@ import { JobsNearHero } from './JobsNearHero';
 import { MapShortcuts } from './MapShortcuts';
 import { SafeSheet, TrustLine } from './SafeOnTaskDrop';
 import { HomeImproveCard } from './HomeImproveCard';
-import { BookAgainCard, RegularsCard, RotatingExample, StreakLine, UpdatingDot, useRegularsHome } from './HomeExtras';
+import { RotatingExample, StreakLine, UpdatingDot } from './HomeExtras';
 import { useLastKnown } from '../lib/lastKnown';
 import { knownKey } from '../lib/lastKnownCore';
 import { HomeNewHereCard } from './HomeNewHereCard';
@@ -205,7 +205,6 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
   const [areaRead, setAreaRead] = useState(false);
   const [pulse, setPulse] = useState<NearbyPulse | null>(null);
   const [askPaused, setAskPaused] = useState(false);
-  const { regulars, last: lastApproved } = useRegularsHome();
   // J7: the last pulse this device read shows at once, with a small "updating" dot, until the fresh one arrives.
   const pulseKnown = useLastKnown<NearbyPulse>(knownKey(userId ?? (guest ? 'guest' : null), 'pulse'), pulse);
   const [posted, setPosted] = useState<Task[]>([]);
@@ -667,8 +666,6 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
         ) : (
           <>
             <HomeNeedsNow items={needs} side="hire" onPick={pickNeed} allCount={postCount} />
-            <RegularsCard regulars={regulars} />
-            <BookAgainCard last={lastApproved} />
             {/* 1.19 H: the same short live map card as Earn, in jade, then shortcuts to the map. */}
             {helpersMap}
           </>
