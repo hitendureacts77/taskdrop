@@ -2667,6 +2667,23 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 **Left, waiting on you:** look at taskdrop.in on Chrome desktop and at phone width, and at the app on your phone, and say what still looks off.
 </details>
 
+<details id="t1-28" data-short="5 Dec video notes">
+<summary>[CLAUDE] <b>1.28</b> Your 5 Dec video notes: three phone recordings, 6 changes <small>· added 5 Dec · Done 5 Dec 2026 · built in parallel and merged 5 Dec (PRs 867, 868, 869, 870, 871) · migration 325 on staging · taskdrop.in has it after the deploy · waiting for your look, and your OK for the phone update</small></summary>
+
+**What you said (5 Dec, three recordings):** Hire Home should not show Your regulars and Book again; the map is the hero, so put the real map inside the workers-near-you card (like desktop), right after Needs you now, with Workers near you and Full map kept. On desktop Explore and Find work, the top card should scroll away with the list like the phone sheet. A finished task needs a way to be pushed from Completed to Closed. Profile looks poor, its mode buttons are too big, and Share my profile should be in Hire too. Promotions should not list every task: the task itself gets "Promote my task", and Promotions only shows your promoted tasks, a "Promote an existing task" button that opens the task at that card, and a how-to walkthrough.
+
+**Built:**
+- [x] Hire Home (phone): Your regulars and Book again removed (still in Profile → My regulars). The map card is now a tall live map with the words in a small card over its bottom, for Hire (jade) and Earn (blue) (PR 869).
+- [x] Desktop Explore / Find work panel: the hero card, filters and tabs scroll away with the list; only the title row stays. A pin picked on the map still scrolls the list to its row (PR 868).
+- [x] My tasks: "Move to Closed" on a Completed task's ⋯ menu, and "Move back to Completed" from Closed. The task status stays COMPLETED (money and reviews untouched); a new flag files it, written only by the task's own customer through the server (migration 325, applied on staging; api op `setTaskClosed` deployed) (PR 867).
+- [x] Profile: one compact Hire / Earn switch instead of two big boxes, Share my profile in Hire too, tidier spacing, My regulars shown once (PR 871).
+- [x] Promotions: header with "Promote an existing task" (pick a task, it opens at the new "Promote my task" card and flashes it) and "How promoting works" (4 steps), then Your promotions. Every open task page has the "Promote my task" card; a promoted one says so with See results. Same for services on the Earn side (PR 870).
+
+**Checked:** `npm run check` green on every PR; the closing flag tried on staging (counts moved and back); desktop panel scroll and pin pick, Profile Hire and Earn, Promotions picker and task focus seen in the browser.
+
+**Left, waiting on you:** look at taskdrop.in and the app, and say yes to send the update to your phone. Not yet seen on the phone.
+</details>
+
 > **GATE 1: do not start Step 3 until all of these are true** (Step 2 can start at the same time as Step 1)
 
 - [-] Every decision has an answer (1.1). **Future scope (your decision, 1 Nov 2026):** no gate waits on it; each open decision is answered when the task that needs it comes up.
