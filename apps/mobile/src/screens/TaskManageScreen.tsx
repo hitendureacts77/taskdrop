@@ -648,7 +648,8 @@ export function TaskManageScreen() {
   addRow('Category', categoryLabel(task));
   if (task.difficulty) addRow('Difficulty', task.difficulty.charAt(0).toUpperCase() + task.difficulty.slice(1));
   if (task.status !== 'OPEN') addRow('Assignment', task.assignment_mode === 'auto' ? 'Auto-hire' : 'See offers');
-  addRow('Location', detail?.address ?? task.loc_label ?? 'Not set');
+  // A remote task has no place: say so, in the worker page's words, not "Not set" (1.32 live check).
+  addRow('Location', detail?.address ?? task.loc_label ?? (task.loc_lat == null ? 'Remote / online' : 'Not set'));
   if ((task.skills ?? []).length > 0) {
     detailRows.push({
       label: 'Skills required',
