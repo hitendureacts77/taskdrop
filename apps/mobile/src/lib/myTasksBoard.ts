@@ -361,7 +361,7 @@ export type BoardRow = {
 };
 
 /**
- * The worker's list: jobs paid and ready to start (first to start gets it), jobs under way that need finishing
+ * The worker's list: jobs paid and ready to start, jobs under way that need finishing
  * with proof, changes the customer asked for, hires that cannot be paid until the worker adds a UPI or bank, and the
  * offers still waiting for an answer (one row; it opens the Offers tab). The tab badge counts the same
  * (supabase/functions/api/needs.ts).

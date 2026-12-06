@@ -365,7 +365,7 @@ summary { border-radius: 14px; list-style: none; cursor: pointer; padding: 11px 
 summary::-webkit-details-marker { display: none; }
 summary:hover { background: var(--soft); }
 details.task[open], details.role-card[open] { box-shadow: 0 4px 18px rgba(0,0,0,.06); }
-details.done { opacity: .62; }
+details.done:not([open]) { opacity: .62; }
 summary .ttl { flex: 1; font-weight: 600; min-width: 0; }
 summary .ttl b { color: var(--muted); margin-right: 4px; }
 summary .ttl small { display: block; font-weight: 400; color: var(--muted); font-size: .82rem; }
