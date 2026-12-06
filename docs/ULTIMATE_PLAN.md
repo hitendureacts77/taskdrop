@@ -2795,7 +2795,7 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 - [ ] Build: a repo script that records the clips from the real app, the new intro screen, the setup step removed, tests.
 </details>
 <details id="t1-34" data-short="Same task card for worker">
-<summary>[CLAUDE] <b>1.34</b> Your 6 Dec ask: the worker sees the same task card as the poster, with the offer box under it <small>· added 6 Dec · Done 6 Dec 2026 (PR PRNUM) · waiting for your look on the phone</small></summary>
+<summary>[CLAUDE] <b>1.34</b> Your 6 Dec ask: the worker sees the same task card as the poster, with the offer box under it <small>· added 6 Dec · Done 6 Dec 2026 (PR 920) · waiting for your look on the phone</small></summary>
 
 **What you said (6 Dec):** "the card will be same for both poster and worker; for worker, he will have an extra functionality to offer and counter offer."
 
