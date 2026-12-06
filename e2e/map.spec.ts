@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { ASHA, FEED_TAB, continueAsGuest, expectSignedIn, openFeedTab } from "./helpers";
+import { FRESH_BROWSER } from "./freshBrowser";
 
 // The Explore tab opens on the full-screen map (plan D20, docs/design/map-tab/PLAN.md). This file runs in the
 // desktop project only (see playwright.config.ts: the phone project runs ui.spec.ts alone).
@@ -142,7 +143,7 @@ test.describe("signed in as the seed poster", () => {
 });
 
 test.describe("as a guest", { tag: "@smoke" }, () => {
-  test.use({ storageState: { cookies: [], origins: [] } });
+  test.use({ storageState: FRESH_BROWSER });
 
   test("a guest sees the map and no People chip", async ({ page }) => {
     await page.goto("/");
@@ -177,7 +178,7 @@ test.describe("as a guest", { tag: "@smoke" }, () => {
 // (Ctrl + wheel) and a double-click zoom the MAP and never the page. Since D23 the map moves over the whole world.
 // The map element carries data-zoom and data-centre for these checks; tiles are never asserted.
 test.describe("D21: the map zooms like Google Maps (guest)", { tag: "@smoke" }, () => {
-  test.use({ storageState: { cookies: [], origins: [] } });
+  test.use({ storageState: FRESH_BROWSER });
 
   // The visible map: Home keeps its own map hero mounted (hidden) behind the Explore tab.
   const glMap = (page: Page) => page.locator("[data-zoom]").filter({ visible: true }).first();

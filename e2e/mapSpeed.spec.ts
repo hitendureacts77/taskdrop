@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { answerConsent, continueAsGuest, openFeedTab } from "./helpers";
+import { FRESH_BROWSER } from "./freshBrowser";
 
 // Plan D33 step E: how smooth is the map with 2,000 pins? Needs a web build made with EXPO_PUBLIC_E2E_FAKE_PINS=1
 // (npm run web:export with that set, plus E2E_FAKE_PINS_BUILD=1, which the export guard asks for); the pins come from `?fakepins=2000` (lib/fakePins.ts). Without that build the
@@ -10,7 +11,7 @@ import { answerConsent, continueAsGuest, openFeedTab } from "./helpers";
 // a floor, not what a phone or a laptop with a graphics chip shows; the assertion (median >= 30 fps locally with a graphics chip, >= 5 on CI software GL) is the floor.
 
 test.use({
-  storageState: { cookies: [], origins: [] },
+  storageState: FRESH_BROWSER,
   viewport: { width: 1400, height: 900 },
   geolocation: { latitude: 12.9716, longitude: 77.5946 },
   permissions: ["geolocation"],

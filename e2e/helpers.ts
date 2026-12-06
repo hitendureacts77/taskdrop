@@ -218,16 +218,9 @@ export async function expectSignedIn(page: Page) {
 /**
  * A fresh browser, once signed in, is shown "How staging works" (components/StagingWelcome.tsx), which covers the
  * screen until it is closed. It may open a moment after the page, so wait a little for it. Closing it is kept in
- * the browser's storage: a saved sign-in made after this never shows it again. After it, "How TaskDrop works"
- * opens once by itself (components/WalkthroughHost.tsx, task 1.19 row N); it is closed here too, and remembered.
+ * the browser's storage: a saved sign-in made after this never shows it again. The onboarding demo (plan 1.33) is
+ * not handled here: browsers start with it already played (e2e/freshBrowser.ts); walkthrough.spec.ts covers it.
  */
-/**
- * The walkthrough's Close, never the install banner's. Since PR 788 (skip link first in tab order) the banner sits
- * LAST in page order, so ".last()" picked it; the banner's Close follows its "Get the TaskDrop Android app" link.
- */
-export const walkthroughClose = (page: Page) =>
-  page.locator('[role="button"][aria-label="Close"]:not([aria-label="Get the TaskDrop Android app"] ~ *)').last();
-
 export async function closeStagingCard(page: Page): Promise<void> {
   const staging = page.getByRole("button", { name: "Got it", exact: true });
   await staging.waitFor({ timeout: 4_000 }).then(
@@ -235,9 +228,6 @@ export async function closeStagingCard(page: Page): Promise<void> {
     () => undefined,
   );
   await expect(staging).toHaveCount(0);
-  const walk = walkthroughClose(page);
-  const opened = await page.getByRole("heading", { name: "How TaskDrop works", exact: true }).waitFor({ timeout: 5_000 }).then(() => true, () => false);
-  if (opened) await walk.click();
 }
 
 /**
@@ -248,11 +238,6 @@ export async function closeStagingCard(page: Page): Promise<void> {
 export async function continueAsGuest(page: Page): Promise<void> {
   await answerConsent(page);
   await page.getByRole("button", { name: /^(Look around first|Continue as guest)$/ }).first().click();
-  // Owner, 27 Nov: "How TaskDrop works" opens by itself once on Home right after "Continue as guest" (walkthrough.spec.ts
-  // protects that). Tests that only want the app behind it close it, like a person would.
-  const walk = page.getByRole("heading", { name: "How TaskDrop works", exact: true }).first();
-  if (await walk.waitFor({ state: "visible", timeout: 8000 }).then(() => true, () => false)) {
-    await walkthroughClose(page).click();
-    await walk.waitFor({ state: "hidden", timeout: 5000 }).catch(() => undefined);
-  }
+  // A browser that already played the demo (e2e/freshBrowser.ts) goes straight to the guest's Home: the sign-in page is gone.
+  await expect(page.getByPlaceholder("98765 43210")).toHaveCount(0);
 }

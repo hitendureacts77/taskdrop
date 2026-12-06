@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { ASHA, expectSignedIn } from "./helpers";
+import { FRESH_BROWSER } from "./freshBrowser";
 
 // The screens, at desktop and phone sizes (see the two projects in playwright.config.ts).
 
@@ -25,7 +26,7 @@ async function answerOp(page: Page, op: string, data: unknown) {
 }
 
 test.describe("signed out", { tag: "@smoke" }, () => {
-  test.use({ storageState: { cookies: [], origins: [] } });
+  test.use({ storageState: FRESH_BROWSER });
 
   test("the front door asks for a mobile number and offers Google and username", async ({ page }) => {
     await page.goto("/");
