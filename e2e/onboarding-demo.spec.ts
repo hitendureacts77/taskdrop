@@ -21,8 +21,6 @@ const videoState = (page: Page) =>
 
 async function expectPlaying(page: Page, file: RegExp) {
   await expect.poll(async () => (await videoState(page))?.src ?? "", { timeout: 20_000 }).toMatch(file);
-  // Muted autoplay is allowed in headless Chromium; nudge it if the browser held it back.
-  await page.evaluate(() => document.querySelector("video")?.play().catch(() => undefined));
   await expect.poll(async () => (await videoState(page))?.t ?? 0, { timeout: 20_000 }).toBeGreaterThan(0.5);
 }
 
@@ -80,4 +78,17 @@ test("with the videos blocked, the app draws the captions itself; Continue runs 
   for (let i = 0; i < 14 && (await title(page).count()) > 0; i++) await btn(page, "Continue").click({ timeout: 3000 }).catch(() => undefined);
   await expect(title(page)).toHaveCount(0, { timeout: 20_000 });
   await expect(page.getByText("What do you need done?").first()).toBeVisible();
+});
+
+test("a video that comes late (weak mobile data) takes over from the still pictures", async ({ page }) => {
+  await page.route("**/functions/v1/app-media/**", async (r) => {
+    await new Promise((ok) => setTimeout(ok, 11_000));
+    await r.continue().catch(() => undefined);
+  });
+  await enterAsGuest(page);
+  // The 8 s wait is over at the second part or later; nothing here presses play.
+  await expect.poll(async () => (await videoState(page))?.t ?? 0, { timeout: 45_000 }).toBeGreaterThan(1);
+  const t = (await videoState(page))!.t;
+  await page.waitForTimeout(1500);
+  expect((await videoState(page))!.t).toBeGreaterThan(t);
 });

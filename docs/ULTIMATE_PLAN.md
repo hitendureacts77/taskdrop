@@ -2992,6 +2992,7 @@ flowchart LR
 - [x] "Look around first" (guest): Home, the Allow sheet, then "How TaskDrop works" opens by itself: the old title and Hire / Earn switch on top, the new video where the pictures were, then the map video. Skip or the end goes straight back to Home.
 - [x] Every account gets it once at its first sign-in on a phone, a brand-new customer too (after setup). Before, the phone remembered only "someone has seen it", so signing in after guest mode showed nothing.
 - [x] The "?" bug: on Android the video player says "finished" while it is still empty, so "?" jumped to the white page with no video. An end now counts only after the video has really played (unit test).
+- [x] On weak mobile data the video used to stay on still pictures for good if it took more than 8 seconds to come. Now a late video takes over from the part being shown.
 - [x] Setup has its two steps back (About you, then "What brings you to TaskDrop?" with skills), because the page that had replaced the question is gone.
 - [x] The website follows the same flow. Browser tests rewritten for it (they include the test fixes of PR 928).
 </details>
