@@ -36,6 +36,7 @@ export const FUNCTIONS = {
   inngest: { kind: 'signature' },
   'whatsapp-webhook': { kind: 'signature' },
   'app-config': { kind: 'public', why: 'tells the app what the admin switched (maintenance, minimum version, banner); read before sign-in and holds nothing secret' },
+  'app-media': { kind: 'public', why: 'the onboarding demo videos, played before sign-in; only redirects to a signed link (at most an hour) for a fixed list of file names in the private app-media bucket, holds no secret' },
   'app-download': { kind: 'public', why: 'the website Download button (and QR) for visitors with no account; only redirects to the newest build under https://expo.dev/artifacts/, caches 60 s, holds no secret' },
 };
 
