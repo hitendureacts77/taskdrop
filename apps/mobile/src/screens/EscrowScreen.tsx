@@ -23,11 +23,11 @@ import { FEES, planBSplit, posterEscrowCharge } from '@taskdrop/rules';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { paymentReturnUrl } from '../lib/links';
 import { claimCheckoutWindow, dropCheckoutWindow, fillCheckoutWindow, spendAutoPayToken, takeHandedCheckoutWindow } from '../lib/checkoutWindow';
-import { canTapPay, openPaidTask, payButtonMode, payOutcome, payWaitExpired, type PayOutcome } from '../lib/payStep';
+import { canDropHire, canTapPay, openPaidTask, payButtonMode, payOutcome, payWaitExpired, type PayOutcome } from '../lib/payStep';
 import { PaymentSheet } from '../components/PaymentSheet';
 import { hireFineNote } from '../lib/closeTaskText';
 import { MoneyFlowSteps, firstName } from '../components/HireMoneyFlow';
-import { isWaitingForPayee, waitingOnWorkerPayee, JUST_ADDED_PAYEE } from '../lib/moneyText';
+import { isWaitingForPayee, waitingOnWorkerPayee } from '../lib/moneyText';
 import { useFees } from '../lib/useFees';
 import { Pressy, tx } from '../components/primitives';
 import { AddFundsSheet } from '../components/AddFundsSheet';
@@ -142,6 +142,7 @@ export function EscrowScreen() {
 
   // Migration 281: the worker may be hired before they add a UPI or bank. Then only the poster's payment waits.
   const [payeeWait, setPayeeWait] = useState(false);
+  const [unpaid, setUnpaid] = useState(false);
   useEffect(() => {
     if (!modeLoaded || !planB || !taskId) return;
     let alive = true;
@@ -149,6 +150,7 @@ export function EscrowScreen() {
       .then((h) => {
         if (!alive || !h) return;
         setPayeeWait(waitingOnWorkerPayee(h));
+        setUnpaid(h.status === 'awaiting_payment');
         // Back on this screen after the money landed or the hire ended: no live Pay button.
         const outcome = payOutcome(h.status);
         if (outcome !== 'open') setEnded(outcome);
@@ -159,7 +161,7 @@ export function EscrowScreen() {
     };
   }, [taskId, planB, modeLoaded, focusTick]);
 
-  // Poster drops a hire that is only waiting for the worker's UPI and goes back to the offers.
+  // Poster drops a hire that is not paid yet (332: any unpaid hire) and goes back to the offers.
   const [dropAsk, setDropAsk] = useState(false);
   const [dropping, setDropping] = useState(false);
   const dropHire = async () => {
@@ -171,15 +173,12 @@ export function EscrowScreen() {
       flash('Hire dropped. Pick another offer.');
       go('taskManage', { taskId });
     } catch (e) {
-      const msg = e instanceof Error ? e.message : 'Could not drop this hire';
       setDropAsk(false);
-      if (msg === JUST_ADDED_PAYEE) {
-        // They added their UPI while we looked: re-read the hold so the Pay button appears.
-        void getTaskHold(taskId)
-          .then((h) => setPayeeWait(waitingOnWorkerPayee(h)))
-          .catch((er) => reportError(er, 'money'));
-      }
-      flash(msg);
+      flash(e instanceof Error ? e.message : 'Could not drop this hire');
+      // Refused because it was paid or ended meanwhile: show that, not a live button.
+      void getTaskHold(taskId)
+        .then((h) => payOutcome(h?.status) !== 'open' && afterCheck(h?.status))
+        .catch((er) => reportError(er, 'money'));
     } finally {
       setDropping(false);
     }
@@ -592,6 +591,14 @@ export function EscrowScreen() {
       </View>
     ) : null;
 
+  // 332: a wrong or automatic pick can be changed before paying, without closing the post.
+  const dropLink =
+    planB && !payeeWait && !ended && canDropHire({ unpaid, mode, sheetOpen: payOpen || testPay }) ? (
+      <Pressy onPress={() => setDropAsk(true)} disabled={dropping} style={[linkStyle, { marginTop: 10 }]}>
+        <RNText style={tx('600', 13, t.colors.accentDeep)}>Pick someone else</RNText>
+      </Pressy>
+    ) : null;
+
   const addFunds = planB ? (
     <>
       <PaymentSheet
@@ -634,9 +641,9 @@ export function EscrowScreen() {
         visible={dropAsk}
         icon="close"
         title="Pick someone else?"
-        message={`${who ?? 'The worker'} will be told you went with another offer. Your task goes back to taking offers, and their offer stays in the list in case they add their UPI later.`}
+        message={`${who ?? 'The worker'} will be told you are choosing again. Your task goes back to taking offers, and their offer stays in the list. Nothing is charged.`}
         confirmLabel="Pick someone else"
-        cancelLabel="Keep waiting"
+        cancelLabel={payeeWait ? 'Keep waiting' : `Keep ${firstName(who)}`}
         busy={dropping}
         onCancel={() => setDropAsk(false)}
         onConfirm={() => void dropHire()}
@@ -677,6 +684,7 @@ export function EscrowScreen() {
             {rowsView}
             {walletBox}
             {payStatus}
+            {dropLink}
           </FormSection>
         </FormPage>
         {addFunds}
@@ -702,6 +710,7 @@ export function EscrowScreen() {
         {payButton}
         {/* "Phone numbers are shared once the work starts" is step 2 of How paying works, not said again here. */}
         {payStatus}
+        {dropLink}
       </KeyboardSafe>
 
       {addFunds}

@@ -25,6 +25,7 @@ import {
   type Bit,
   type CardHint,
 } from '../../lib/myTasksBoard';
+import { settledMoney } from '../../lib/taskMoney';
 import type { Profile, Task } from '../../data/api';
 import { clockBits, jobClock, jobDeadline } from '../../lib/jobClock';
 import {
@@ -32,6 +33,7 @@ import {
   CardAct,
   CardTop,
   ChatButton,
+  DotsButton,
   Face,
   HintLine,
   MoneyBlock,
@@ -51,8 +53,13 @@ export function areaOf(task: Pick<Task, 'loc_lat' | 'loc_label'> | null): string
   return roughPlace(task.loc_label)?.split(',')[0] ?? null;
 }
 
-/** What the worker is paid for a row: the agreed price less the commission (a preview; the server prices it). */
+/**
+ * What the worker is paid for a row: the agreed price less the commission (a preview; the server prices it). A
+ * finished job is what was recorded, so a split decision shows the worker's part.
+ */
 export function earnOf(row: ViewRow, task: Task | null, rates: HeldRates): number {
+  const paid = row.state === 'DONE · PAID' ? settledMoney(task?.money) : null;
+  if (paid) return paid.workerMinor;
   return workerEarnsMinor(row.escrowMinor ?? 0, rates, task?.locked_minor ?? (row.escrowMinor ? null : row.priceMinor));
 }
 
@@ -89,6 +96,8 @@ export type WorkerCardProps = {
   /** The card tap: the row's live action (or Edit offer for an offer still out). */
   onOpen: () => void;
   onChat: () => void;
+  /** Only on a job the worker can still leave. */
+  onMenu?: () => void;
 };
 
 /** The date bits under a worker's card. */
@@ -99,7 +108,7 @@ export function workerDateBits(row: ViewRow, task: Task | null, now: number, sen
       return [{ t: 'Sent ' }, { t: sentAt ? timeAgo(sentAt) : 'just now', b: true }, ...due];
     case 'ACCEPTED · SWIPE TO START':
     case 'WAITING ON PAYMENT':
-      return task?.due_at ? [{ t: 'Due ' }, { t: dueShort(task.due_at, now), b: true }] : [{ t: row.meta }];
+      return task?.due_at ? [{ t: 'Due ' }, { t: dueShort(task.due_at, now), b: true }] : row.wait ? [] : [{ t: row.meta }];
     case 'ACTIVE · TIMER RUNNING': {
       // "Submit by Sun, 6 Dec, 9:03 am · 1d 23h left" or "Was due … · 3d ago": the same deadline and words
       // as the job page (lib/jobClock.ts, V10). Never a line that starts with a dot.
@@ -127,11 +136,11 @@ export function workerDateBits(row: ViewRow, task: Task | null, now: number, sen
  * (named only once the job starts) and what the worker earns, a thin 5-step track, the date, an optional hint and
  * ONE main button standing for the live action.
  */
-export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, onChat }: WorkerCardProps) {
+export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, onChat, onMenu }: WorkerCardProps) {
   const t = useTheme();
   const now = useMinuteNow(row.state === 'ACTIVE · TIMER RUNNING');
   const stage = workerStage(row.state);
-  const button = workerButton(row.state);
+  const button = workerButton(row.state, row.wait);
   const pending = row.state === 'PENDING';
   const active = row.bucket === 1;
   const closed = row.bucket === 3;
@@ -139,7 +148,7 @@ export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, 
   const next = active ? workerNextStep(row, task, now) : null;
   const shown = customerShown(task);
   const area = areaOf(task);
-  const pill = workerPill(row.state, task?.status);
+  const pill = workerPill(row.state, task?.status, row.wait);
 
   // The money block already says what was earned, so the hint keeps only when it clears.
   const clears = row.state === 'DONE · PAID' ? earnedLine(earn, task, now).split(' · ')[1] : undefined;
@@ -186,7 +195,7 @@ export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, 
   return (
     <FadeIn duration={320} delay={Math.min(index, 6) * 60} translateY={8} style={{ marginTop: 12 }}>
       <Pressy containsControls onPress={onOpen} scaleTo={0.985} style={{ ...cardSurface(t, 20), padding: 14, opacity: closed ? 0.82 : 1 }}>
-        <CardTop pill={<StatusPill label={pill.label} tone={pill.tone} />} meta={whereLine(task ? categoryLabel(task) : '', area)} />
+        <CardTop pill={<StatusPill label={pill.label} tone={pill.tone} />} meta={whereLine(task ? categoryLabel(task) : '', area)} right={onMenu ? <DotsButton onPress={onMenu} /> : undefined} />
         <RNText style={tx('800', 16, t.colors.ink, { marginTop: 9, letterSpacing: -0.2, lineHeight: 21 })} numberOfLines={2}>
           {row.title}
         </RNText>

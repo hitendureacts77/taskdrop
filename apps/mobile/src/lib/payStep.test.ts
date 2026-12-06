@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canTapPay, listView, offerChosenToast, openPaidTask, PAY_WAIT_MS, payButtonMode, payOutcome, payWaitExpired, releaseReady } from './payStep.ts';
+import { canDropHire, canTapPay, listView, offerChosenToast, openPaidTask, PAY_WAIT_MS, payButtonMode, payOutcome, payWaitExpired, releaseReady } from './payStep.ts';
 
 test('A7: Pay is not tappable while the payment page is open or starting', () => {
   assert.equal(canTapPay(payButtonMode({ busy: true, waiting: false, stale: false })), false);
@@ -13,6 +13,15 @@ test('A7: after the wait the screen says so instead of going back to a plain Pay
   assert.equal(canTapPay('stale'), false);
   assert.equal(payWaitExpired(0, PAY_WAIT_MS), false);
   assert.equal(payWaitExpired(0, PAY_WAIT_MS + 1), true);
+});
+
+test('332: Pick someone else needs an unpaid hire and no payment under way', () => {
+  assert.equal(canDropHire({ unpaid: true, mode: 'ready', sheetOpen: false }), true);
+  assert.equal(canDropHire({ unpaid: false, mode: 'ready', sheetOpen: false }), false);
+  assert.equal(canDropHire({ unpaid: true, mode: 'ready', sheetOpen: true }), false);
+  for (const mode of ['starting', 'waiting', 'stale'] as const) {
+    assert.equal(canDropHire({ unpaid: true, mode, sheetOpen: false }), false);
+  }
 });
 
 test('A10: nothing can be released while the amount is a dash', () => {

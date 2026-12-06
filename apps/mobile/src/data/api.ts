@@ -18,6 +18,7 @@ import { outsideAreaMessage } from '../lib/launchAreas';
 import { signInRouteFor, type SignInRoute } from '../lib/username';
 import type { Database, Tables, Enums } from '@taskdrop/db-types';
 import type { IdeaKind } from '../lib/onlyOnTaskDrop';
+import type { TaskMoney } from '../lib/taskMoney';
 
 /**
  * Every read and write the app performs, by name.
@@ -28,8 +29,10 @@ import type { IdeaKind } from '../lib/onlyOnTaskDrop';
  * this bundle. The types below are compile-time only and do not ship.
  */
 
-export type Task = Tables<'tasks'>;
-export type Bid = Tables<'bids'>;
+/** `money`: the recorded money of my own posts and jobs, on the My lists and the task page (migration 334). */
+export type Task = Tables<'tasks'> & { money?: TaskMoney | null };
+/** `once_hired`: this worker was hired on the task before, so the offer can no longer be declined or withdrawn. */
+export type Bid = Tables<'bids'> & { once_hired?: boolean };
 export type Assignment = Tables<'assignments'>;
 export type Wallet = Tables<'wallets'>;
 export type Profile = Tables<'profiles'>;

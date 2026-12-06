@@ -40,6 +40,7 @@ import { needsFor } from '../lib/hunt';
 import { crewShareMinor, looksLikePlaceQuestion, suggestOptions } from '../lib/posterOptions';
 import { AddFundsSheet } from '../components/AddFundsSheet';
 import { useMoneyMode } from '../lib/useMoneyMode';
+import { useHuntsOn } from '../lib/useHuntsOn';
 import { SafetyCardSheet } from '../components/SafetyCardSheet';
 import { ExplainerSheet, useExplainerOnce } from '../components/ExplainerSheet';
 import { HuntHelpLink } from '../components/Hunt';
@@ -315,6 +316,8 @@ export function AiPostScreen() {
   const [walletMinor, setWalletMinor] = useState<number | null>(null);
   // Plan B (pay per task): no wallet to check. The offer is accepted and the poster is asked to pay.
   const { planB } = useMoneyMode();
+  // City Hunt is paused under pay per task: it is not offered, and a kept post that had it goes on as a normal task.
+  const { on: huntsOn, paused: huntsPaused } = useHuntsOn();
   const [topUpMinor, setTopUpMinor] = useState<number | null>(null);
 
   // Options: all off until the poster switches one on. "Book again" from the
@@ -329,6 +332,9 @@ export function AiPostScreen() {
         ? huntOn(NO_OPTIONS, false)
         : NO_OPTIONS,
   );
+  useEffect(() => {
+    if (huntsPaused && opts.hunt) setOpts((o) => ({ ...o, hunt: null }));
+  }, [huntsPaused, opts.hunt]);
   // People hired before, to pick from when "Book again" chose one.
   const [regulars, setRegulars] = useState<Regular[]>([]);
   useEffect(() => {
@@ -376,7 +382,7 @@ export function AiPostScreen() {
   const [hydrated, setHydrated] = useState(false);
   // "What is a Hunt?": opens by itself the first time this person (or guest) starts a Hunt on this
   // device, never for a resumed post, and any "How a Hunt works" link opens it again.
-  const huntHelp = useExplainerOnce('hunt', viewer ?? GUEST_DRAFTS_OWNER, hydrated && params.hunt === true && params.resume !== true);
+  const huntHelp = useExplainerOnce('hunt', viewer ?? GUEST_DRAFTS_OWNER, hydrated && huntsOn && params.hunt === true && params.resume !== true);
   // "Post my request" was pressed as a guest in this page session: post it when the sign-in signal comes.
   const resumeArmed = useRef(false);
   // Posted or closed: nothing more is saved.
@@ -844,8 +850,8 @@ export function AiPostScreen() {
     [regulars, category],
   );
   const suggestions = useMemo(
-    () => suggestOptions({ text: `${prompt} ${title}`, whenNow: whenKey === 'now', remote }),
-    [prompt, title, whenKey, remote],
+    () => suggestOptions({ text: `${prompt} ${title}`, whenNow: whenKey === 'now', remote, hunts: huntsOn }),
+    [prompt, title, whenKey, remote, huntsOn],
   );
 
   /**
@@ -1917,6 +1923,7 @@ export function AiPostScreen() {
         remote={remote}
         priceMinor={price * 100}
         onHuntHelp={huntHelp.show}
+        hunts={huntsOn}
       />
     );
   }

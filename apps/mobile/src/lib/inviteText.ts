@@ -24,6 +24,11 @@ export function canCancelInvite(status: InviteStatus): boolean {
   return status === 'invited' || status === 'waiting_payment';
 }
 
+/** An invite still in play: the server keeps the offer behind it, so it cannot be declined or withdrawn. */
+export function inviteIsLive(status: InviteStatus): boolean {
+  return canCancelInvite(status) || status === 'accepted';
+}
+
 /** A short label for one invite row. */
 export function inviteStatusLabel(status: InviteStatus): string {
   switch (status) {

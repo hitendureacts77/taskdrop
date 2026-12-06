@@ -47,7 +47,7 @@ declare
     'admin_resolve_dispute', 'admin_set_admin', 'platform_earnings',
     'record_birth_date', 'admin_set_payout_method', 'set_task_address',
     'crew_overview', 'worker_proof_photos', 'my_streaks', 'set_task_repeat', 'set_task_due', 'raise_task_topup',
-    'my_money_mode', 'my_task_hold', 'my_money_ledger'
+    'my_money_mode', 'my_task_hold', 'my_money_ledger', 'my_task_money'
   ];
   -- Service role only. A grant here is the hole 047 closed.
   must_not_be_callable text[] := array[

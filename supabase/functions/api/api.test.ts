@@ -2164,7 +2164,7 @@ await t("a batch runs several reads at once and answers each in order", async ()
   assert.equal(replies.length, 3);
   assert.ok(replies[0].ok && replies[1].ok);
   assert.ok(!replies[2].ok && replies[2].error?.code === "UNKNOWN_OP", "an unknown name fails alone");
-  assert.deepEqual(f.calls.map((c) => c.table).sort(), ["tasks", "wallets"]);
+  assert.deepEqual(f.calls.filter((c) => c.table).map((c) => c.table).sort(), ["tasks", "wallets"]);
 });
 
 await t("a batch never carries a write, an upload or another batch", async () => {
@@ -3637,6 +3637,38 @@ await t("F17: the history tabs are counted from the caller's own rows", async ()
   for (const [table, col] of [["assignments", "worker_id"], ["bids", "worker_id"], ["saved_tasks", "user_id"]] as const) {
     assert.deepEqual(steps(w.calls.find((c) => c.table === table)!, "eq").find(([c]) => c === col), [col, UID], table);
   }
+});
+
+await t("334: the My lists and the task page carry the recorded money, read once for the whole list", async () => {
+  const other = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const money = { status: "split", refund_minor: 6300, release_minor: 4000 };
+  const row = (id: string) => ({ id, poster_id: UID, status: "COMPLETED" });
+  const f = fake((c) => c.rpc === "my_task_money"
+    ? { data: { [TASK]: money }, error: null }
+    : { data: c.table === "tasks" ? [row(TASK), row(other)] : c.table === "assignments" ? [{ tasks: row(TASK) }, { tasks: null }] : [], error: null });
+  const list = await runOp("listMyTasks", { kind: "request" }, ctx(f));
+  assert.deepEqual(list.ok && list.data, [{ ...row(TASK), money }, row(other)]);
+  assert.equal(f.calls.filter((c) => c.rpc === "my_task_money").length, 1);
+  const jobs = await runOp("listMyAssignments", {}, ctx(f));
+  assert.deepEqual(jobs.ok && jobs.data, [{ tasks: { ...row(TASK), money } }, { tasks: null }]);
+  // The read failing (a database without 334) leaves the list as it was.
+  const g = fake((c) => c.rpc ? { data: null, error: { message: "no such function", code: "PGRST202" } } : { data: [row(TASK)], error: null });
+  const plain = await runOp("listMyTasks", { kind: "request" }, ctx(g));
+  assert.deepEqual(plain.ok && plain.data, [row(TASK)]);
+});
+
+await t("334: an offer says whether its worker was hired on the task before", async () => {
+  const f = fake((c) => ({ data: c.table === "bids" ? [{ id: BID, worker_id: OTHER }, { id: "b2", worker_id: UID }] : c.table === "assignments" ? [{ worker_id: OTHER }] : [], error: null }));
+  const r = await runOp("listBidsForTask", { taskId: TASK }, ctx(f));
+  assert.deepEqual(r.ok && (r.data as { once_hired: boolean }[]).map((b) => b.once_hired), [true, false]);
+  const none = await runOp("getMyBid", { taskId: TASK }, ctx(fake(() => ({ data: null, error: null }))));
+  assert.equal(none.ok && none.data, null);
+});
+
+await t("334: My complaints lists a report only for a worker who did the work", async () => {
+  const f = fake(() => ({ data: [], error: null }));
+  await runOp("listMyDisputes", {}, ctx(f));
+  assert.deepEqual(steps(f.calls.find((c) => c.table === "assignments")!, "in"), [["status", ["started", "released"]]]);
 });
 
 await t("S1-19: a guest's lists are held to the guest limits", async () => {

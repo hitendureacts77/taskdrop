@@ -26,6 +26,7 @@ import { uploadMedia, type PickedMedia } from '../lib/media';
 import { resolveCurrentPlace } from '../lib/location';
 import { useFees } from '../lib/useFees';
 import { useMoneyMode } from '../lib/useMoneyMode';
+import { useHuntsOn } from '../lib/useHuntsOn';
 import { isNeedsAccount, needAccount } from '../lib/guest';
 import { reportError } from '../lib/errors';
 import { HUNT_LINK } from '../lib/explainers';
@@ -247,7 +248,8 @@ export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged
 
   const shown = (finds ?? []).filter((f) => f.status !== 'declined');
   const declined = (finds ?? []).length - shown.length;
-  const canAnswer = phase === 'live' || phase === 'reviewing';
+  // Under pay per task a find cannot be accepted yet (the server refuses it), so there is nothing to answer.
+  const canAnswer = !planB && (phase === 'live' || phase === 'reviewing');
   const card = { ...cardSurface(t, 18), padding: 12, marginTop: 10 } as const;
 
   return (
@@ -267,13 +269,15 @@ export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged
       >
         <Icon name="lock" size={16} color={t.colors.accentDeep} strokeWidth={2.2} />
         <RNText style={tx('600', 12.5, t.colors.accentDeep, { flex: 1, lineHeight: 18 })}>
-          The photo, the shop’s name and the pin unlock when you tap This is it. That pays the finder.
+          {planB && task.status === 'OPEN'
+            ? 'Hunts are paused for now: this one takes no finds, and nobody can be paid for one. Cancel it and post a normal task if you still need it.'
+            : 'The photo, the shop’s name and the pin unlock when you tap This is it. That pays the finder.'}
         </RNText>
       </View>
       <HuntHelpLink onPress={() => setHelp(true)} />
       <ExplainerSheet which="hunt" visible={help} onClose={() => setHelp(false)} />
 
-      {phase === 'reviewing' ? (
+      {phase === 'reviewing' && !planB ? (
         <RNText style={tx('500', 12.5, t.colors.muted, { marginTop: 10, lineHeight: 18 })}>
           This Hunt stopped taking finds. You can still accept one for a day.
         </RNText>
@@ -450,7 +454,8 @@ export function HuntFinderPanel({ task }: { task: HuntTask }) {
   const [looking, setLooking] = useState(false);
   const [help, setHelp] = useState(false);
   const phase = huntPhase(task, now);
-  const live = phase === 'live';
+  const { paused } = useHuntsOn();
+  const live = phase === 'live' && !paused;
 
   const load = useCallback(async () => {
     if (!userId) return;
@@ -493,7 +498,9 @@ export function HuntFinderPanel({ task }: { task: HuntTask }) {
       <RNText style={tx('500', 12.5, t.colors.muted, { marginTop: 12, lineHeight: 18 })}>
         {live
           ? `Find it, take a photo there and send it. If yours is the one the customer accepts, you get ${rupees(task.benchmark_minor / 100)}. Only the find that is accepted is paid.`
-          : 'This Hunt is not taking finds any more.'}
+          : paused && phase === 'live'
+            ? 'Hunts are paused for now, so this one is not taking finds.'
+            : 'This Hunt is not taking finds any more.'}
       </RNText>
       <HuntHelpLink onPress={() => setHelp(true)} marginTop={6} />
       <ExplainerSheet which="huntFinder" visible={help} onClose={() => setHelp(false)} />

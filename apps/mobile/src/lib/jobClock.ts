@@ -46,11 +46,12 @@ export function shortSpan(ms: number): string {
   return `${Math.max(1, m)}m`;
 }
 
-type TaskTimes = { due_at?: string | null; started_at?: string | null; time_limit_minutes?: number | null };
+type TaskTimes = { due_at?: string | null };
 
 /**
- * When the work must be sent: the task's date, or (a task with no date) the start plus the hours the worker
- * agreed. Null when there is neither, or the task has not started and has no date.
+ * When the work must be sent: the task's date, or null when it has none. Hours a worker promised on a no-date
+ * task become the date when they start (migration 331). Never the start plus the post's time limit: that is a
+ * stand-in (a week on a no-date post) nobody agreed to, and it showed "overdue" while the server said on time.
  */
 export function jobDeadline(task: TaskTimes | null | undefined): number | null {
   if (!task) return null;
@@ -58,9 +59,7 @@ export function jobDeadline(task: TaskTimes | null | undefined): number | null {
     const due = new Date(task.due_at).getTime();
     if (!Number.isNaN(due)) return due;
   }
-  const started = task.started_at ? new Date(task.started_at).getTime() : NaN;
-  if (Number.isNaN(started) || !task.time_limit_minutes || task.time_limit_minutes <= 0) return null;
-  return started + task.time_limit_minutes * 60_000;
+  return null;
 }
 
 export type JobClock =

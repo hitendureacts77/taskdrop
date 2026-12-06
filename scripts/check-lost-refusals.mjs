@@ -41,6 +41,14 @@ export const ACCEPTED = new Map([
     'public.plan_b_checkout_terms: This worker has not set up payments yet',
     '282: same refusal, reworded for the poster ("Waiting for the worker to add their UPI or bank...")',
   ],
+  [
+    'public.plan_b_drop_unpaid_hire: They just added their UPI or bank. You can pay now.',
+    '332: any unpaid hire can be dropped now; a payment that lands late is sent back by plan_b_mark_paid',
+  ],
+  [
+    'public.plan_b_accept_invite: Your offer changed after the invite. Ask the poster to invite you again.',
+    '332: same refusal (price, and now the finish date), reworded: customer, not poster',
+  ],
 ]);
 
 const HEAD = /create\s+or\s+replace\s+function\s+([a-z_]+\.)?([a-z0-9_]+)\s*\(/gi;

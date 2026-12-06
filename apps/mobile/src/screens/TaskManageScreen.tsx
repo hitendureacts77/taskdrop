@@ -31,7 +31,7 @@ import { ReportSheet } from '../components/ReportSheet';
 import { AvatarPresence, PresenceLabel } from '../components/PresenceDot';
 import { useTheme } from '../providers/ThemeProvider';
 import { useFocusTick, useNav } from '../providers/NavProvider';
-import { MAX_INVITES, inviteButtonLabel, roundHeadline, togglePick } from '../lib/inviteText';
+import { MAX_INVITES, inviteButtonLabel, inviteIsLive, roundHeadline, roundIsOpen, togglePick } from '../lib/inviteText';
 import { useAuth } from '../providers/AuthProvider';
 import { noteOffersSeen } from '../lib/seenOffersStore';
 import { workersNear } from '../data/extras';
@@ -63,9 +63,12 @@ import { openRow, posterRow } from '../lib/taskRows';
 import { statusBadge } from './MyTasksScreen';
 import { useLayout } from '../lib/layout';
 import { DateTimeSheet, formatDeadline } from '../components/DateTimeSheet';
+import { ReportProblemSheet } from '../components/ReportProblemSheet';
+import { canGiveMoreTime, canReportTask, moreTimeStart } from '../lib/taskRights';
 import { messageWithoutTiming, offerTimingLine } from '../lib/offerTiming';
 import { dueFor } from '../lib/taskBrief';
 import { openDatePassed, ratedLabel } from '../lib/myTasksBoard';
+import { liveRound, settledMoney } from '../lib/taskMoney';
 import { useFees } from '../lib/useFees';
 import { claimCheckoutWindow, dropCheckoutWindow, handOffCheckoutWindow, newAutoPayToken } from '../lib/checkoutWindow';
 import { offerChosenToast } from '../lib/payStep';
@@ -120,7 +123,7 @@ export function TaskManageScreen() {
   const t = useTheme();
   const { twoPane, desktop } = useLayout();
   const { params, back, go } = useNav();
-  const { flash, celebrate, setOpenTask, startedOf } = useApp();
+  const { flash, celebrate, setOpenTask } = useApp();
   const taskId = typeof params.taskId === 'string' ? params.taskId : null;
   // Opened straight after posting (AiPostScreen): the card leads with "Share your task" (task 128).
   const justPosted = params.posted === true || params.posted === '1';
@@ -192,6 +195,7 @@ export function TaskManageScreen() {
   }, [wantsPromote, ready]);
   // The date picker for an open post (plan 1.19 J): a new date, or no fixed date.
   const [dateOpen, setDateOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   // The first load failed (not the same as a task that does not exist).
   const [loadFailed, setLoadFailed] = useState(false);
@@ -340,7 +344,16 @@ export function TaskManageScreen() {
     );
   }
 
-  const { task, assignment, worker } = detail;
+  const { task } = detail;
+  // A hire that ended while the task went back to offers is over: nobody is on an open task, and nothing is due.
+  const ended = task.status === 'OPEN' && detail.assignment?.status === 'refunded';
+  const assignment = ended ? null : detail.assignment;
+  const worker = ended ? null : detail.worker;
+  // While an invite round is live the server takes no other choice: the invites page is where it goes on.
+  const roundLive = task.status === 'OPEN' && (invites?.mine === 'poster' ? roundIsOpen(invites.status) : liveRound(task) !== null);
+  const invited = new Set(invites?.mine === 'poster' ? invites.invites.filter((i) => inviteIsLive(i.status)).map((i) => i.worker_id) : []);
+  // The server keeps the offer of someone hired here before, and one with a live invite: no Decline on those.
+  const keepsOffer = (b: (typeof bids)[number]) => Boolean(b.once_hired) || invited.has(b.worker_id);
   const badge = statusBadge(task);
   const row = posterRow(task, bids.length);
   const milestones = milestonesOf(task.milestones);
@@ -371,7 +384,7 @@ export function TaskManageScreen() {
     ...(task.started_at ? [{ at: task.started_at, title: 'Work started', icon: 'play', stage: 'started' } as Event] : []),
     ...(task.work_done_at ? [{ at: task.work_done_at, title: 'Work submitted', body: task.status === 'WORK_DONE' ? 'Review it and release the payment' : undefined, icon: 'flag', stage: 'submitted' } as Event] : []),
     // A closed task also carries completed_at; only an approved one paid anybody.
-    ...(task.completed_at && (task.status === 'COMPLETED' || task.status === 'AUTO_COMPLETED') ? [{ at: task.completed_at, title: 'Completed', body: reportShown ? undefined : 'Payment released to the worker', icon: 'trophy', stage: 'end' } as Event] : []),
+    ...(task.completed_at && (task.status === 'COMPLETED' || task.status === 'AUTO_COMPLETED') ? [{ at: task.completed_at, title: 'Completed', body: reportShown || settledMoney(task.money)?.backMinor ? undefined : 'Payment released to the worker', icon: 'trophy', stage: 'end' } as Event] : []),
     ...(task.status === 'CANCELLED' ? [{ at: task.updated_at, title: 'Task closed', icon: 'close', stage: 'end' } as Event] : []),
   ]);
   // What happened before the hire, shown at the top of the work tracker.
@@ -402,22 +415,24 @@ export function TaskManageScreen() {
       ? // No offers: no button (the notice above says it is waiting). The count is on the tab, not repeated here.
         bids.length === 0
         ? null
-        : { label: bids.length === 1 ? 'Review the offer' : 'Compare offers', onPress: () => openRow(row, { go, flash, setOpenTask, startedOf }) }
+        : roundLive
+          ? { label: 'See invites', onPress: () => go('invites', { taskId: task.id, title: task.title }) }
+        : { label: bids.length === 1 ? 'Review the offer' : 'Compare offers', onPress: () => openRow(row, { go, flash, setOpenTask }) }
       : row.act === 'pay'
-        ? { label: `Pay ${formatINR(escrow)} now`, onPress: () => openRow(row, { go, flash, setOpenTask, startedOf }) }
+        ? { label: `Pay ${formatINR(escrow)} now`, onPress: () => openRow(row, { go, flash, setOpenTask }) }
         : row.act === 'confirm'
-          ? { label: 'Review the work and release', onPress: () => openRow(row, { go, flash, setOpenTask, startedOf }) }
+          ? { label: 'Review the work and release', onPress: () => openRow(row, { go, flash, setOpenTask }) }
           : row.act === 'active'
             ? // The progress is on this page now (Work progress card); this opens the live work page with the proof.
-              { label: task.status === 'WORK_DONE' ? 'Review the work' : 'Open the work page', onPress: () => openRow(row, { go, flash, setOpenTask, startedOf }) }
+              { label: task.status === 'WORK_DONE' ? 'Review the work' : 'Open the work page', onPress: () => openRow(row, { go, flash, setOpenTask }) }
             : row.act === 'review'
               ? {
                   // Once rated, the button reads the review back (read-only); there is no second review.
                   label: myRating != null ? ratedLabel(myRating) : 'Rate the worker',
                   onPress: () => {
-                    const price = formatINR(escrow);
+                    const price = formatINR(settledMoney(task.money)?.paidMinor ?? escrow);
                     setOpenTask({ title: task.title, price });
-                    go('review', { title: task.title, taskId: task.id, price });
+                    go('review', { title: task.title, taskId: task.id, price, side: 'hire' });
                   },
                 }
               : null;
@@ -630,7 +645,7 @@ export function TaskManageScreen() {
     budget: rupees(task.benchmark_minor / 100),
     acceptedOffer: task.locked_minor ? rupees(task.locked_minor / 100) : null,
     // An open report shows the money held in its own Money row.
-    payment: task.status === 'DISPUTED' && task.funded_at ? null : paymentLine(task, !!assignment, formatINR(escrow), Boolean(tracker)),
+    payment: task.status === 'DISPUTED' && task.funded_at ? null : paymentLine(task, !!assignment, formatINR(escrow), Boolean(tracker), formatINR),
     // No countdown once the work is sent, reported or the task has ended.
     closes:
       trackDeadline || reportShown || ['WORK_DONE', 'COMPLETED', 'AUTO_COMPLETED', 'CANCELLED'].includes(task.status)
@@ -652,7 +667,8 @@ export function TaskManageScreen() {
       {tracker}
       {twoPane ? null : toldCard}
       {/* With a progress or report card on the page, where the money is is said there; only a stuck hold is added. */}
-      <HoldLine taskId={task.id} onlyStuck={Boolean(reportCard || tracker)} />
+      {/* On a finished or closed task the payment row below says where the money went. */}
+      <HoldLine taskId={task.id} onlyStuck={Boolean(reportCard || tracker) || (settledMoney(task.money) !== null && task.status !== 'OPEN')} />
       <TaskPromotionResults taskId={task.id} />
       {datePassed ? (
         <View style={{ ...card, backgroundColor: t.colors.goldSoft, borderColor: t.colors.goldSoft }}>
@@ -712,7 +728,7 @@ export function TaskManageScreen() {
       </View>
       )}
 
-      {task.status === 'OPEN' ? <PromoteMyTaskCard ref={promoteRef} taskId={task.id} highlight={promoteFlash} /> : null}
+      {task.status === 'OPEN' && !(hunting && planB) ? <PromoteMyTaskCard ref={promoteRef} taskId={task.id} highlight={promoteFlash} /> : null}
     </>
   );
   // A small card linking to the invite round, when this task has one.
@@ -783,7 +799,7 @@ export function TaskManageScreen() {
         ) : (
           <>
             {invitesCard}
-            {planB && bids.length >= 2 && !(invites && invites.mine === 'poster' && (invites.status === 'awaiting_payment' || invites.status === 'authorized')) ? (
+            {planB && bids.length >= 2 && !roundLive ? (
               <View style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <Pressable
                   onPress={() => {
@@ -821,10 +837,12 @@ export function TaskManageScreen() {
                 />
               </View>
             ) : null}
-            <RNText style={tx('400', 12, t.colors.muted, { marginTop: 14, lineHeight: 17 })}>
-              {/* How many is on the tab ("Worker offers (3)"); this line only says what to do. */}
-              {bids.length === 1 ? 'Select it now, or wait for more.' : 'Filter them, then select the one you want.'}
-            </RNText>
+            {roundLive ? null : (
+              <RNText style={tx('400', 12, t.colors.muted, { marginTop: 14, lineHeight: 17 })}>
+                {/* How many is on the tab ("Worker offers (3)"); this line only says what to do. */}
+                {bids.length === 1 ? 'Select it now, or wait for more.' : 'Filter them, then select the one you want.'}
+              </RNText>
+            )}
             {/* Desktop: the filters wrap inside the column instead of scrolling sideways (the last one was cut off). */}
             <ScrollView
               horizontal={!desktop}
@@ -975,8 +993,10 @@ export function TaskManageScreen() {
                         </Pressable>
                       ) : null}
                     </View>
-                    {!inviteMode ? (
+                    {!inviteMode && !(roundLive && keepsOffer(b)) ? (
                       <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+                        {/* No "Choose" while invites are out; the Invites card above leads on. */}
+                        {roundLive ? null : (
                         <View style={{ flex: 2 }}>
                       <Pressable
                         onPress={() =>
@@ -1007,6 +1027,8 @@ export function TaskManageScreen() {
                         <RNText style={tx('800', 13, t.colors.onAccent)}>{timing?.kind === 'more' ? 'Choose with the new date' : 'Choose this offer'}</RNText>
                       </Pressable>
                         </View>
+                        )}
+                        {keepsOffer(b) ? null : (
                         <Pressable
                           onPress={() => declineQ.current?.start(b.id)}
                           accessibilityRole="button"
@@ -1024,6 +1046,7 @@ export function TaskManageScreen() {
                         >
                           <RNText style={tx('800', 13, t.colors.ink)}>Decline</RNText>
                         </Pressable>
+                        )}
                       </View>
                     ) : null}
                   </View>
@@ -1135,15 +1158,16 @@ export function TaskManageScreen() {
 
       <DateTimeSheet
         visible={dateOpen}
-        title="Close this task by"
-        subtitle="Workers see this date on your post."
-        confirmLabel="Set closing time"
-        initial={task.due_at && new Date(task.due_at).getTime() > Date.now() ? new Date(task.due_at) : dueFor('2days')}
+        title={task.status === 'OPEN' ? 'Close this task by' : 'Give more time until'}
+        subtitle={task.status === 'OPEN' ? 'Workers see this date on your post.' : 'The worker is told the new date.'}
+        confirmLabel={task.status === 'OPEN' ? 'Set closing time' : 'Give more time'}
+        initial={task.status !== 'OPEN' ? moreTimeStart(task, Date.now()) : task.due_at && new Date(task.due_at).getTime() > Date.now() ? new Date(task.due_at) : dueFor('2days')}
         onCancel={() => setDateOpen(false)}
         onConfirm={(d) => void changeDate(d)}
-        onOpenEnded={() => void changeDate(null)}
+        onOpenEnded={task.status === 'OPEN' ? () => void changeDate(null) : undefined}
         openEndedLabel={datePassed ? 'Keep no fixed date' : undefined}
       />
+      <ReportProblemSheet taskId={task.id} visible={reporting} onClose={() => setReporting(false)} onReported={() => void load().catch((e) => reportError(e, 'task-manage'))} />
       <BottomSheet visible={menu} onClose={() => setMenu(false)} title="Task options">
         {task.status === 'OPEN' ? (
           <MenuRow icon="share" label="Share this task" sub="Optional: send its link to a group or friend" onPress={() => { setMenu(false); shareTask(); }} />
@@ -1168,6 +1192,11 @@ export function TaskManageScreen() {
         ) : null}
         {task.status === 'OPEN' ? (
           <MenuRow icon="calendar" label="Change the date" sub="A new date, or no fixed date" onPress={() => { setMenu(false); setDateOpen(true); }} />
+        ) : canGiveMoreTime(task) ? (
+          <MenuRow icon="calendar" label="Give more time" sub="Move the agreed date later" onPress={() => { setMenu(false); setDateOpen(true); }} />
+        ) : null}
+        {canReportTask('poster', task, Date.now()) ? (
+          <MenuRow icon="flag" label="Report a problem" sub="The payment stays held until our team decides" onPress={() => { setMenu(false); setReporting(true); }} />
         ) : null}
         {assignment ? (
           <MenuRow icon="chat" label="Message the worker" onPress={() => { setMenu(false); go('chat', { taskId: task.id, title: task.title }); }} />

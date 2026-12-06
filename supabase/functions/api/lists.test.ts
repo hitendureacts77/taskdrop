@@ -65,3 +65,10 @@ test("the worker's closed count is hires that are over plus offers no hire came 
   const hires = [{ task_id: "1", status: "released" }, { task_id: "2", status: "started" }, { task_id: "3", status: "refunded" }];
   assert.equal(pastWorkCount(hires, [{ task_id: "1" }, { task_id: "2" }, { task_id: "9" }]), 3);
 });
+
+test("plan 1.36: a hire that ended with the offer still in is under Offers, not Closed", () => {
+  const ended = (is_locked: boolean, status = "OPEN") => [{ task_id: "1", status: "refunded", bids: { is_locked }, tasks: { status } }];
+  assert.equal(pastWorkCount(ended(false), []), 0);
+  assert.equal(pastWorkCount(ended(true), []), 1);
+  assert.equal(pastWorkCount(ended(false, "LOCKED"), []), 1);
+});

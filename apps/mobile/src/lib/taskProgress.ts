@@ -50,8 +50,6 @@ export type TrackTask = {
   completed_at?: string | null;
   due_at?: string | null;
   auto_complete_at?: string | null;
-  /** A task with no date: the hours the worker agreed, counted from the start (lib/jobClock jobDeadline). */
-  time_limit_minutes?: number | null;
 };
 
 export type TrackStep = { key: string; label: string; at: string | null; state: 'done' | 'now' | 'next' };
@@ -103,7 +101,7 @@ export function workNowLine(task: TrackTask, name: string, x: { autoDays: number
     case 'TASK_STARTED':
       return 'You will get a notification when the work is sent.';
     case 'OVERDUE':
-      return `Message ${name} to check in, or get help from the task menu.`;
+      return `Message ${name} to check in. The task menu has Give more time and Report a problem.`;
     case 'WORK_DONE':
       return task.auto_complete_at
         ? `If you do not approve or ask for changes by ${dayTime(new Date(task.auto_complete_at))}, it is approved automatically and ${name} is paid.`

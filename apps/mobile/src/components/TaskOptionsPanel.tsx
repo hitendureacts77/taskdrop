@@ -8,6 +8,7 @@ import { useNav } from '../providers/NavProvider';
 import { useActions } from '../providers/AppStateProvider';
 import { useReducedMotion } from '../lib/motion';
 import { setRepeat, type Task } from '../data/api';
+import { canSwitchRepeat } from '../lib/posterOptions';
 
 /**
  * The options a poster switched on for this task (migration 134), on the
@@ -24,9 +25,9 @@ export function TaskOptionsPanel({ task, onChanged }: { task: Task; onChanged: (
 
   const open = task.status === 'OPEN';
   const flashLeft = open && task.flash_until ? new Date(task.flash_until).getTime() - now : 0;
-  const canRepeat = !task.crew_id && task.status !== 'CANCELLED';
+  const canRepeat = canSwitchRepeat(task);
   const any =
-    flashLeft > 0 || task.crew_id || task.repeat_every || task.want_photos || task.live_answer || task.repeated_from;
+    flashLeft > 0 || task.crew_id || task.want_photos || task.live_answer || task.repeated_from;
   if (!any && !canRepeat) return null;
 
   const toggleRepeat = async () => {

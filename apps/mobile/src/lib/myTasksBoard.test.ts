@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import {
   closeMoveOf,
   closedLine,
+  closedWho,
   customerShown,
   dueIn,
   elapsed,
   firstName,
+  posterActions,
   posterDateBits,
   posterHint,
   lapsedDay,
@@ -98,14 +100,14 @@ test('worker needs: start, finish, then one row for offers waiting', () => {
 test('review B9: Earn Home also lists the jobs waiting on the customer, with what they pay', () => {
   const rows = [
     { taskId: 'w', state: 'WORK DONE · WAITING FOR CUSTOMER', title: 'Sent job', act: 'active', meta: '' },
-    { taskId: 'r', state: 'WORK DONE · WAITING FOR CUSTOMER', title: 'Redo job', act: 'active', meta: '' },
-    { taskId: 'c', state: 'WAITING ON PAYMENT', title: 'Picked job', act: null, meta: '' },
+    { taskId: 'r', state: 'WORK DONE · WAITING FOR CUSTOMER', title: 'Redo job', act: 'active', meta: '', changes: true },
+    { taskId: 'c', state: 'WAITING ON PAYMENT', title: 'Picked job', act: null, meta: 'The customer has not paid yet' },
     { taskId: 'b', state: 'ACCEPTED · SWIPE TO START', title: 'Fix a fan', act: 'start', meta: '' },
     { taskId: 'z', state: 'DONE · PAID', title: 'Old job', act: 'active', meta: '' },
   ];
   const needs = workerHomeNeeds(rows, {
     dueOf: () => null,
-    statusOf: (id) => (id === 'r' ? 'REVISION_REQUESTED' : 'WORK_DONE'),
+
     earnsOf: () => '₹90',
     pendingOffers: 1,
     now: NOW,
@@ -113,7 +115,7 @@ test('review B9: Earn Home also lists the jobs waiting on the customer, with wha
   assert.deepEqual(needs.map((n) => n.kind), ['start', 'finish', 'accepted', 'waiting', 'offers']);
   assert.equal(needs[1]!.lead, 'Changes asked');
   assert.equal(needs[3]!.lead, 'Waiting for approval: ₹90');
-  assert.equal(workerHomeNeeds([], { dueOf: () => null, statusOf: () => null, earnsOf: () => '', pendingOffers: 0, now: NOW }).length, 0);
+  assert.equal(workerHomeNeeds([], { dueOf: () => null, earnsOf: () => '', pendingOffers: 0, now: NOW }).length, 0);
 });
 
 test('worker track, next step and button', () => {
@@ -135,20 +137,72 @@ test('the customer is named only once the job has started', () => {
 });
 
 test('closed line: a worker who walked off, then the customer closed the post, got all their money back', () => {
-  const x = { money, fineMinor: 2000, finePct: 5, hired: true };
+  const x = { money, hired: true };
   assert.equal(closedLine(task('CANCELLED'), x), '₹0 charged · all your money came back');
   assert.equal(closedLine(task('CANCELLED', { locked_minor: 80000 }), x), '₹0 charged · closed before you paid');
   assert.equal(closedLine(task('CANCELLED'), { ...x, hired: false }), '₹0 charged · closed before you paid');
 });
 
-test('closed line: nothing charged, refund pending, refunded less the fine', () => {
-  const x = { money, fineMinor: 2000, finePct: 5 };
+test('plan 1.36: the customer is not asked to pay while the worker’s UPI or an invite payment is in the way', () => {
+  const x = { offersOf: () => 2, nameOf: () => 'Ravi Kumar', payText: () => '₹103', now: NOW };
+  const acts = { offers: 2, now: NOW, canNotify: false, canNewDate: false, canTopUp: false };
+  const locked = (m: object) => task('LOCKED', { money: m });
+  assert.equal(posterNeeds([locked({ payee: 'ready' })], x).length, 1);
+  for (const [m, label] of [
+    [{ payee: 'missing' }, 'Waiting for their UPI'],
+    [{ payee: 'checking' }, 'Their UPI is being checked'],
+    [{ payee: 'ready', by_invite: true }, 'Payment being confirmed'],
+  ] as const) {
+    assert.deepEqual(posterNeeds([locked(m)], x), []);
+    assert.deepEqual(posterPill(locked(m), 2, NOW), { label, tone: 'wait' });
+    assert.equal(posterActions(locked(m), acts)[0]!.key, 'open');
+  }
+  assert.equal(posterHint(locked({ payee: 'missing' }), { offers: 2, name: 'Ravi Kumar', now: NOW })!.text, 'You can pay once Ravi adds a UPI or bank.');
+});
+
+test('plan 1.36: while invites are live the customer sees the invites, not "Choose an offer"', () => {
+  const open = task('OPEN', { money: { round: 'authorized' } });
+  const need = posterNeeds([open], { offersOf: () => 2, nameOf: () => null, payText: () => '', now: NOW })[0]!;
+  assert.equal(need.action, 'See invites');
+  assert.deepEqual(posterActions(open, { offers: 2, now: NOW, canNotify: false, canNewDate: false, canTopUp: true }).map((a) => a.key), ['invites']);
+  assert.equal(posterPill(open, 2, NOW).label, 'Invites sent');
+});
+
+test('plan 1.36: the worker’s list has changes asked for and a missing UPI', () => {
+  const rows = [
+    { taskId: 'r', state: 'WORK DONE · WAITING FOR CUSTOMER', title: 'Redo', act: 'active', meta: '', changes: true },
+    { taskId: 'u', state: 'WAITING ON PAYMENT', title: 'Picked', act: 'active', meta: '', wait: 'upi' as const },
+    { taskId: 'p', state: 'WAITING ON PAYMENT', title: 'Unpaid', act: 'active', meta: '' },
+  ];
+  assert.deepEqual(workerNeeds(rows, { dueOf: () => null, pendingOffers: 0, now: NOW }).map((n) => n.taskId), ['r', 'u']);
+  assert.equal(workerButton('WAITING ON PAYMENT', 'upi')!.label, 'Add UPI or bank');
+  assert.equal(workerPill('WAITING ON PAYMENT', 'LOCKED', 'confirming').label, 'Payment being confirmed');
+});
+
+test('plan 1.36: a closed post says what was recorded, never a worked-out fine', () => {
+  const closed = (m: object, extra: object = {}) => task('CANCELLED', { funded_at: 'x', started_at: 'z', money: { paid_at: 'x', charged_minor: 10300, ...m }, ...extra });
+  const x = { money };
+  assert.equal(closedLine(closed({ status: 'split', refund_minor: 9800, release_minor: 500 }), x), '₹98 refunded to you · ₹5 to the worker');
+  // A report decided for the customer takes no fine.
+  assert.equal(closedLine(closed({ status: 'refunded', refund_minor: 10300, release_minor: 0 }), x), '₹103 refunded to you');
+  assert.match(closedLine(closed({ status: 'refund_asked', refund_minor: 10300 }), x), /being processed/);
+  // The worker left a paid task; a hire dropped before paying is not that.
+  const left = closed({ status: 'refunded', refund_minor: 10300, worker_left: true }, { funded_at: null, started_at: null });
+  assert.equal(closedWho(left), 'Closed after your worker left');
+  assert.equal(closedLine(left, x), '₹0 charged · all your money came back');
+  const dropped = task('CANCELLED', { money: { status: 'expired', paid_at: null, worker_left: false } });
+  assert.equal(closedWho(dropped, true), 'Closed before you paid');
+  assert.equal(closedLine(dropped, { money, hired: true }), '₹0 charged · closed before you paid');
+});
+
+test('closed line: nothing charged, refund pending, refunded', () => {
+  const x = { money };
   assert.equal(closedLine(task('CANCELLED'), x), '₹0 charged · closed before you paid');
   assert.match(closedLine(task('CANCELLED', { funded_at: 'x' }), x), /being processed/);
   assert.equal(closedLine(task('CANCELLED', { funded_at: 'x', wallet_refunded_at: 'y', funded_minor: 41200 }), x), '₹412 refunded to you');
   assert.equal(
     closedLine(task('CANCELLED', { funded_at: 'x', wallet_refunded_at: 'y', started_at: 'z', funded_minor: 41200 }), x),
-    '₹392 refunded to you · less the 5% fine',
+    'Refunded to you',
   );
 });
 
@@ -240,11 +294,11 @@ test('worker pill words and tones', () => {
 test('a cancelled Plan B task reads refunded once the server marks it (1.31 row F, migration 327)', () => {
   const money = (m: number) => `₹${m / 100}`;
   const paid = { id: 't', status: 'CANCELLED', title: 'x', funded_at: '2026-12-05T10:00:00Z', funded_minor: 10300 };
-  assert.equal(closedLine({ ...paid, wallet_refunded_at: null }, { money, fineMinor: 0, finePct: 5 }), 'Closed · your refund is being processed');
-  assert.equal(closedLine({ ...paid, wallet_refunded_at: '2026-12-05T10:05:00Z' }, { money, fineMinor: 0, finePct: 5 }), '₹103 refunded to you');
+  assert.equal(closedLine({ ...paid, wallet_refunded_at: null }, { money }), 'Closed · your refund is being processed');
+  assert.equal(closedLine({ ...paid, wallet_refunded_at: '2026-12-05T10:05:00Z' }, { money }), '₹103 refunded to you');
   assert.equal(
-    closedLine({ ...paid, started_at: '2026-12-05T10:01:00Z', wallet_refunded_at: '2026-12-05T10:05:00Z' }, { money, fineMinor: 500, finePct: 5 }),
-    '₹98 refunded to you · less the 5% fine',
+    closedLine({ ...paid, started_at: '2026-12-05T10:01:00Z', wallet_refunded_at: '2026-12-05T10:05:00Z' }, { money }),
+    'Refunded to you',
   );
 });
 

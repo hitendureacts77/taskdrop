@@ -6,6 +6,9 @@
  * Nothing here decides money: amounts arrive already worked out (packages/rules previews) and formatted.
  */
 
+// @ts-expect-error TS5097: the unit tests run this file in plain Node, which needs the .ts extension
+import { liveRound, payWait, settledMoney, type PayWait, type TaskMoney } from './taskMoney.ts';
+
 /** The fields of a posted task these words read. */
 export type BoardTask = {
   id: string;
@@ -19,7 +22,22 @@ export type BoardTask = {
   started_at?: string | null;
   completed_at?: string | null;
   wallet_refunded_at?: string | null;
+  /** The recorded money (lib/taskMoney.ts). */
+  money?: TaskMoney | null;
 };
+
+/** An unpaid hire that is not waiting on the customer: what the customer's card calls it, and why. */
+const PAY_WAITS: Record<Exclude<PayWait, 'pay'>, { label: string; hint: (who: string) => string }> = {
+  upi: { label: 'Waiting for their UPI', hint: (who) => `You can pay once ${who} adds a UPI or bank.` },
+  checking: { label: 'Their UPI is being checked', hint: () => 'You can pay once Razorpay has checked it.' },
+  confirming: { label: 'Payment being confirmed', hint: (who) => `Nothing more to pay. ${who === 'the worker' ? 'The worker' : who} can start once it is confirmed.` },
+};
+
+/** The same, or null when there is nothing to pay or it is the customer's turn. */
+function payWaitWords(task: Pick<BoardTask, 'status' | 'funded_at' | 'money'>) {
+  const wait = payWait(task);
+  return wait && wait !== 'pay' ? PAY_WAITS[wait] : null;
+}
 
 /**
  * `accent` = moving (soft mode colour), `you` = waiting on YOU (the mode colour with a ring), `signal` = a problem
@@ -28,7 +46,9 @@ export type BoardTask = {
 export type Tone = 'accent' | 'you' | 'gold' | 'signal' | 'blue' | 'neutral';
 
 /** Status pill of a posted task (shared with Home's sections and the task page). */
-export function statusBadge(task: Pick<BoardTask, 'status' | 'funded_at'>): { label: string; tone: Tone } {
+export function statusBadge(task: Pick<BoardTask, 'status' | 'funded_at' | 'money'>): { label: string; tone: Tone } {
+  const wait = payWaitWords(task);
+  if (wait) return { label: wait.label, tone: 'neutral' };
   switch (task.status) {
     case 'OPEN':
       return { label: 'Open', tone: 'accent' };
@@ -263,7 +283,7 @@ export function posterNeeds(
         action: 'Review the work',
         primary: true,
       });
-    } else if (task.status === 'LOCKED' && !task.funded_at) {
+    } else if (payWait(task) === 'pay') {
       pay.push({
         key: 'pay-' + task.id,
         kind: 'pay',
@@ -278,7 +298,21 @@ export function posterNeeds(
     } else if (task.status === 'OPEN') {
       const n = x.offersOf(task.id);
       const passed = openDatePassed(task, x.now);
-      if (n > 0) {
+      const round = liveRound(task);
+      if (round && n > 0) {
+        // While invites are live the server takes no other choice: the invites page is where it goes on.
+        choose.push({
+          key: 'choose-' + task.id,
+          kind: 'choose',
+          taskId: task.id,
+          lead: round === 'awaiting_payment' ? 'Pay to send your invites' : 'Your invites are out',
+          rest: task.title,
+          hint: round === 'awaiting_payment' ? 'Workers are told once you pay' : 'The first worker to accept gets the task',
+          tone: 'accent',
+          action: 'See invites',
+          primary: round === 'awaiting_payment',
+        });
+      } else if (n > 0) {
         choose.push({
           key: 'choose-' + task.id,
           kind: 'choose',
@@ -314,11 +348,23 @@ export function needsBesides(items: Need[], onlyCardTaskId: string | undefined):
 }
 
 /** The fields of a worker's row (lib/taskRows ViewRow) these words read. */
-export type BoardRow = { taskId?: string; state: string; title: string; act: string | null; meta: string };
+export type BoardRow = {
+  taskId?: string;
+  state: string;
+  title: string;
+  act: string | null;
+  meta: string;
+  /** Hired and not paid yet, and it is not the customer's turn. */
+  wait?: Exclude<PayWait, 'pay'>;
+  /** The customer asked for changes: the worker's move. */
+  changes?: boolean;
+};
 
 /**
  * The worker's list: jobs paid and ready to start (first to start gets it), jobs under way that need finishing
- * with proof, and the offers still waiting for an answer (one row; it opens the Offers tab).
+ * with proof, changes the customer asked for, hires that cannot be paid until the worker adds a UPI or bank, and the
+ * offers still waiting for an answer (one row; it opens the Offers tab). The tab badge counts the same
+ * (supabase/functions/api/needs.ts).
  */
 export function workerNeeds(rows: BoardRow[], x: { dueOf: (taskId?: string) => string | null | undefined; pendingOffers: number; now: number }): Need[] {
   const out: Need[] = [];
@@ -343,6 +389,14 @@ export function workerNeeds(rows: BoardRow[], x: { dueOf: (taskId?: string) => s
       });
     }
   }
+  for (const row of rows) {
+    if (row.changes)
+      out.push({ key: 'changes-' + row.taskId, kind: 'finish', taskId: row.taskId, lead: 'Changes asked', rest: row.title, hint: 'Open the task to see them', tone: 'gold', action: 'Open task', primary: true });
+  }
+  for (const row of rows) {
+    if (row.wait === 'upi')
+      out.push({ key: 'upi-' + row.taskId, kind: 'accepted', taskId: row.taskId, lead: 'Offer accepted', rest: row.title, hint: 'The customer can pay once you add your UPI or bank', tone: 'signal', action: 'Add UPI or bank', primary: true });
+  }
   if (x.pendingOffers > 0) {
     out.push({
       key: 'offers',
@@ -360,13 +414,12 @@ export function workerNeeds(rows: BoardRow[], x: { dueOf: (taskId?: string) => s
 /**
  * Earn Home's "Your jobs" strip (review B9): the list above, plus the jobs that are waiting on the customer, so a
  * helper sees every live job and its next step without opening My work. In order: start, finish, changes asked,
- * accepted but not paid, sent and waiting for approval (with what they will be paid), then offers still out.
+ * UPI to add, accepted but not paid, sent and waiting for approval (with what they will be paid), then offers still out.
  */
 export function workerHomeNeeds<R extends BoardRow>(
   rows: R[],
   x: {
     dueOf: (taskId?: string) => string | null | undefined;
-    statusOf: (taskId?: string) => string | null | undefined;
     /** What this row pays the helper, as money words. */
     earnsOf: (row: R) => string;
     pendingOffers: number;
@@ -374,21 +427,16 @@ export function workerHomeNeeds<R extends BoardRow>(
   },
 ): Need[] {
   const base = workerNeeds(rows, x);
-  const changes: Need[] = [];
   const accepted: Need[] = [];
   const waiting: Need[] = [];
   for (const row of rows) {
-    if (row.state === 'WAITING ON PAYMENT') {
-      accepted.push({ key: 'accepted-' + row.taskId, kind: 'accepted', taskId: row.taskId, lead: 'Offer accepted', rest: row.title, hint: 'The customer has not paid yet. Don’t start until it says Paid.', tone: 'gold', action: 'Open My work', primary: false });
-    } else if (row.state === 'WORK DONE · WAITING FOR CUSTOMER') {
-      if (x.statusOf(row.taskId) === 'REVISION_REQUESTED') {
-        changes.push({ key: 'changes-' + row.taskId, kind: 'finish', taskId: row.taskId, lead: 'Changes asked', rest: row.title, hint: 'Open the task to see them', tone: 'gold', action: 'Open task', primary: true });
-      } else {
-        waiting.push({ key: 'waiting-' + row.taskId, kind: 'waiting', taskId: row.taskId, lead: `Waiting for approval: ${x.earnsOf(row)}`, rest: row.title, hint: 'Sent. This is what you get when it is approved.', tone: 'accent', action: 'Open task', primary: false });
-      }
+    if (row.state === 'WAITING ON PAYMENT' && row.wait !== 'upi') {
+      accepted.push({ key: 'accepted-' + row.taskId, kind: 'accepted', taskId: row.taskId, lead: 'Offer accepted', rest: row.title, hint: `${row.meta}. Don’t start until it says Paid.`, tone: 'gold', action: 'Open My work', primary: false });
+    } else if (row.state === 'WORK DONE · WAITING FOR CUSTOMER' && !row.changes) {
+      waiting.push({ key: 'waiting-' + row.taskId, kind: 'waiting', taskId: row.taskId, lead: `Waiting for approval: ${x.earnsOf(row)}`, rest: row.title, hint: 'Sent. This is what you get when it is approved.', tone: 'accent', action: 'Open task', primary: false });
     }
   }
-  return [...base.filter((n) => n.kind !== 'offers'), ...changes, ...accepted, ...waiting, ...base.filter((n) => n.kind === 'offers')];
+  return [...base.filter((n) => n.kind !== 'offers'), ...accepted, ...waiting, ...base.filter((n) => n.kind === 'offers')];
 }
 
 // ------------------------------------------------------------- next step -----
@@ -398,6 +446,8 @@ export type NextStep = { tone: 'accent' | 'gold' | 'signal'; text: string };
 /** The tinted "Next step" box of a hired card: one sentence, with the deadline when there is one. */
 export function posterNextStep(task: BoardTask, x: { name: string | null; payText: string; now: number }): NextStep | null {
   const who = firstName(x.name);
+  const wait = payWaitWords(task);
+  if (wait) return { tone: 'accent', text: wait.hint(who ?? 'the worker') };
   switch (task.status) {
     case 'LOCKED':
       return task.funded_at
@@ -451,6 +501,8 @@ export function workerNextStep(
       return { tone: 'accent', text: 'The first worker to start gets the task.' };
     case 'WAITING ON PAYMENT':
       // Not "The customer has not paid yet": the pill says Waiting for payment.
+      if (row.wait === 'upi') return { tone: 'signal', text: 'The customer can pay once you add it. Don’t start until it says Paid.' };
+      if (row.wait === 'checking') return { tone: 'signal', text: 'The customer can pay after the check. Don’t start until it says Paid.' };
       return { tone: 'signal', text: 'Don’t start until it says Paid.' };
     case 'ACTIVE · TIMER RUNNING':
       // Overdue: the pill says Overdue, the date line when it was due, the button Finish and send proof; no hint.
@@ -470,7 +522,9 @@ export function workerNextStep(
 }
 
 /** The worker card's one button, standing for the row's live action; null when there is nothing to press. */
-export function workerButton(state: string): { label: string; kind: 'swipe' | 'primary' | 'quiet' } | null {
+export function workerButton(state: string, wait?: BoardRow['wait']): { label: string; kind: 'swipe' | 'primary' | 'quiet' } | null {
+  // The job page it opens has the "Add UPI or bank" card.
+  if (state === 'WAITING ON PAYMENT' && wait === 'upi') return { label: 'Add UPI or bank', kind: 'primary' };
   switch (state) {
     case 'ACCEPTED · SWIPE TO START':
       return { label: 'Swipe to start', kind: 'swipe' };
@@ -500,19 +554,25 @@ export function customerShown(task: { started_at?: string | null; status?: strin
 // ---------------------------------------------------------------- closed -----
 
 /**
- * The money line of a closed post. Nothing paid: nothing charged. Paid before the work started: all of it back.
- * Paid after: back less the cancel fine. Until the refund is recorded it is "being processed".
+ * The money line of a closed post. Nothing paid: nothing charged. Paid: what came back and what the worker got, as
+ * recorded (a fine is never worked out here: a report decided for the customer takes none). Until the refund is
+ * recorded it is "being processed".
  */
 export function closedLine(
   task: BoardTask & { funded_minor?: number | null; locked_minor?: number | null },
-  x: { money: (minor: number) => string; fineMinor: number; finePct: number; hired?: boolean },
+  x: { money: (minor: number) => string; hired?: boolean },
 ): string {
-  if (workerWalkedOff(task, x.hired)) return `${x.money(0)} charged · all your money came back`;
+  const ended = settledMoney(task.money);
+  const processing = 'Closed · your refund is being processed';
+  if (workerWalkedOff(task, x.hired)) return ended && !ended.done ? processing : `${x.money(0)} charged · all your money came back`;
   if (!task.funded_at) return `${x.money(0)} charged · closed before you paid`;
-  if (!task.wallet_refunded_at) return 'Closed · your refund is being processed';
-  const paid = task.funded_minor ?? 0;
-  if (task.started_at && x.fineMinor > 0) return `${x.money(Math.max(0, paid - x.fineMinor))} refunded to you · less the ${x.finePct}% fine`;
-  return `${x.money(paid)} refunded to you`;
+  if (ended) {
+    if (!ended.done) return processing;
+    return `${x.money(ended.backMinor)} refunded to you${ended.workerMinor > 0 ? ` · ${x.money(ended.workerMinor)} to the worker` : ''}`;
+  }
+  if (!task.wallet_refunded_at) return processing;
+  // No record to read: after a start part of it may have gone to the worker, so no amount is claimed.
+  return task.started_at ? 'Refunded to you' : `${x.money(task.funded_minor ?? 0)} refunded to you`;
 }
 
 // ------------------------------------------------------------ task cards -----
@@ -539,17 +599,19 @@ export function whereLine(category: string, area: string | null): string {
 
 /** The pill of a posted task: words from statusBadge(), except an open post says how its offers stand. */
 export function posterPill(
-  task: Pick<BoardTask, 'status' | 'funded_at' | 'due_at' | 'due_lapsed_at'>,
+  task: Pick<BoardTask, 'status' | 'funded_at' | 'due_at' | 'due_lapsed_at' | 'money'>,
   offers: number,
   now: number,
 ): { label: string; tone: PillTone } {
   if (task.status === 'OPEN') {
+    const round = liveRound(task);
+    if (round) return round === 'authorized' ? { label: 'Invites sent', tone: 'wait' } : { label: 'Invites not paid yet', tone: 'you' };
     if (offers > 0) return { label: `${offers} ${offers === 1 ? 'offer' : 'offers'} in`, tone: 'you' };
     // A passed date switches the post to no fixed date (plan 1.19 J): still open, waiting for offers.
     return { label: openDatePassed(task, now) ? 'No fixed date' : 'Waiting for offers', tone: 'wait' };
   }
   const b = statusBadge(task);
-  if (b.tone === 'neutral') return { label: b.label, tone: task.status === 'REVISION_REQUESTED' ? 'wait' : 'closed' };
+  if (b.tone === 'neutral') return { label: b.label, tone: task.status === 'REVISION_REQUESTED' || task.status === 'LOCKED' ? 'wait' : 'closed' };
   return { label: b.label, tone: b.tone === 'you' ? 'you' : b.tone === 'signal' ? 'problem' : 'moving' };
 }
 
@@ -593,6 +655,8 @@ export type CardHint = { tone: 'acc' | 'mut' | 'coral'; text: string };
 /** The optional hint line of a posted task's card. */
 export function posterHint(task: BoardTask, x: { offers: number; name: string | null; now: number }): CardHint | null {
   const who = firstName(x.name) ?? 'The worker';
+  const wait = payWaitWords(task);
+  if (wait) return { tone: 'mut', text: wait.hint(firstName(x.name) ?? 'the worker') };
   switch (task.status) {
     case 'OPEN':
       return openDatePassed(task, x.now) ? { tone: 'mut', text: datePassedNote(task, x.offers) } : null;
@@ -612,12 +676,14 @@ export function posterHint(task: BoardTask, x: { offers: number; name: string | 
 }
 
 /** The pill of a worker's row (My work): words from the row's state. */
-export function workerPill(state: string, taskStatus?: string | null): { label: string; tone: PillTone } {
+export function workerPill(state: string, taskStatus?: string | null, wait?: BoardRow['wait']): { label: string; tone: PillTone } {
   switch (state) {
     case 'PENDING':
       return { label: 'Offer sent', tone: 'wait' };
     case 'WAITING ON PAYMENT':
-      return { label: 'Waiting for payment', tone: 'wait' };
+      if (wait === 'upi') return { label: 'Your UPI is needed', tone: 'you' };
+      if (wait === 'checking') return { label: 'Your UPI is being checked', tone: 'wait' };
+      return { label: wait === 'confirming' ? PAY_WAITS.confirming.label : 'Waiting for payment', tone: 'wait' };
     case 'ACCEPTED · SWIPE TO START':
       return { label: 'You’re picked', tone: 'moving' };
     case 'ACTIVE · TIMER RUNNING':
@@ -660,7 +726,7 @@ export function ratedLabel(rating: number): string {
   return `You rated ★${rating}`;
 }
 
-export type PosterActKey = 'choose' | 'open' | 'newDate' | 'topUp' | 'again' | 'pay' | 'reviewWork' | 'track' | 'review' | 'rated' | 'notify';
+export type PosterActKey = 'choose' | 'invites' | 'open' | 'newDate' | 'topUp' | 'again' | 'pay' | 'reviewWork' | 'track' | 'review' | 'rated' | 'notify';
 /** One button of a posted task: `primary` filled (the next step is mine), `outline` waiting, `quiet` a side door. */
 export type PosterAct = { key: PosterActKey; label: string; kind: 'primary' | 'outline' | 'quiet' };
 
@@ -670,7 +736,7 @@ export type PosterAct = { key: PosterActKey; label: string; kind: 'primary' | 'o
  * `myRating` undefined = not known yet (still loading): the review button shows, and the server refuses a repeat.
  */
 export function posterActions(
-  task: Pick<BoardTask, 'status' | 'funded_at' | 'due_at' | 'due_lapsed_at'>,
+  task: Pick<BoardTask, 'status' | 'funded_at' | 'due_at' | 'due_lapsed_at' | 'money'>,
   x: { offers: number; now: number; myRating?: number | null; canNotify: boolean; canNewDate: boolean; canTopUp: boolean },
 ): PosterAct[] {
   const tab = posterTabOf(task.status);
@@ -682,6 +748,8 @@ export function posterActions(
   }
   if (tab === 0) {
     const passed = openDatePassed(task, x.now);
+    const round = liveRound(task);
+    if (round) return [{ key: 'invites', label: 'See invites', kind: round === 'awaiting_payment' ? 'primary' : 'outline' }];
     if (x.offers > 0) {
       const side: PosterAct | null =
         passed && x.canNewDate ? { key: 'newDate', label: 'Set a new date', kind: 'quiet' } : x.canTopUp ? { key: 'topUp', label: 'Top up', kind: 'quiet' } : null;
@@ -690,7 +758,8 @@ export function posterActions(
     if (passed) return [x.canNewDate ? { key: 'newDate', label: 'Set a new date', kind: 'outline' } : { key: 'again', label: 'Post again', kind: 'primary' }];
     return [{ key: 'open', label: 'Open task', kind: 'outline' }, ...(x.canTopUp ? [{ key: 'topUp', label: 'Top up', kind: 'quiet' } as PosterAct] : [])];
   }
-  if (task.status === 'LOCKED' && !task.funded_at) return [{ key: 'pay', label: 'Pay to start', kind: 'primary' }];
+  const wait = payWait(task);
+  if (wait) return [wait === 'pay' ? { key: 'pay', label: 'Pay to start', kind: 'primary' } : { key: 'open', label: 'Open task', kind: 'outline' }];
   if (task.status === 'WORK_DONE') return [{ key: 'reviewWork', label: 'Review the work', kind: 'primary' }];
   // A reported problem is with TaskDrop now: nothing to track, the task page shows where it stands.
   if (task.status === 'DISPUTED') return [{ key: 'open', label: 'See the report', kind: 'outline' }];
@@ -723,16 +792,19 @@ export function hiredPersonLine(x: {
  * marks it without a new column: cancel_task (a worker walking away) sets their assignment to 'refunded' and puts the
  * task back to OPEN with funded_at and locked_minor cleared, so a closed post that has a hire on record (myTaskPeople
  * `hired`) yet no payment and no locked price was one. A hire the customer dropped before paying keeps its locked price.
+ * With the recorded money known, that decides instead: only a hire that was paid for counts.
  */
-export function workerWalkedOff(task: Pick<BoardTask, 'funded_at' | 'started_at'> & { locked_minor?: number | null }, hired?: boolean): boolean {
+export function workerWalkedOff(task: Pick<BoardTask, 'funded_at' | 'started_at' | 'money'> & { locked_minor?: number | null }, hired?: boolean): boolean {
+  if (task.money) return task.money.worker_left === true;
   return hired === true && !task.funded_at && !task.started_at && task.locked_minor == null;
 }
 
 /** Who a closed post's row names: closing after hiring is not "before anyone was hired". */
-export function closedWho(task: Pick<BoardTask, 'funded_at' | 'started_at'> & { locked_minor?: number | null }, hired?: boolean): string {
+export function closedWho(task: Pick<BoardTask, 'funded_at' | 'started_at' | 'money'> & { locked_minor?: number | null }, hired?: boolean): string {
   if (workerWalkedOff(task, hired)) return 'Closed after your worker left';
   if (task.started_at) return 'Closed after the work started';
   if (task.funded_at) return 'Closed after you paid';
-  if (task.locked_minor != null) return 'Closed before you paid';
+  // `money` with nothing paid: someone was hired and the hire ended before the payment.
+  if (task.locked_minor != null || task.money?.status) return 'Closed before you paid';
   return 'Closed before anyone was hired';
 }

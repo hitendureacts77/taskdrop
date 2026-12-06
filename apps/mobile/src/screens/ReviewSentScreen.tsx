@@ -29,7 +29,7 @@ export function ReviewSentScreen() {
   const { userId } = useAuth();
   const { flash } = useActions();
 
-  const hire = mode !== 'worker';
+  const hire = params.side ? params.side !== 'earn' : mode !== 'worker';
   const taskId = typeof params.taskId === 'string' ? params.taskId : null;
   const workerId = typeof params.workerId === 'string' ? params.workerId : null;
   const workerName = typeof params.workerName === 'string' && params.workerName.trim() ? params.workerName.trim() : null;

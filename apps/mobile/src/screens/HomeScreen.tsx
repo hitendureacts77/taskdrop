@@ -17,6 +17,7 @@ import { useSearchUnderstood } from '../lib/useSmartSearch';
 import { HOME_FEED_RADIUS_KM, nearThenRemote } from '../lib/homePlace';
 import { useAuth } from '../providers/AuthProvider';
 import { isHunt } from '../lib/hunt';
+import { huntsPausedNow } from '../lib/useHuntsOn';
 import { useMyOffers } from '../lib/useMyOffers';
 import { moveGuestSaves } from '../lib/guestSaves';
 import { useItemHandlers } from '../lib/itemHandlers';
@@ -295,6 +296,7 @@ const FeedCard = memo(function FeedCard({
   // A Hunt takes finds, and a second offer on the same task is refused: either way one button opens the task.
   const hunt = worker && Boolean(row.hunt);
   const single = hunt || (worker && Boolean(quoted));
+  const huntPaused = hunt && huntsPausedNow();
   return (
     <FadeIn duration={400} delay={Math.min(index, 8) * 70} translateY={10} style={{ marginTop: 12 }}>
       <Pressy containsControls
@@ -401,7 +403,7 @@ const FeedCard = memo(function FeedCard({
           )}
           <Pressy
             onPress={single ? onOpen : onAccept}
-            label={single ? (hunt ? `I’m looking for ${row.title}` : `Edit your offer for ${row.title}`) : undefined}
+            label={single ? (huntPaused ? `See ${row.title}` : hunt ? `I’m looking for ${row.title}` : `Edit your offer for ${row.title}`) : undefined}
             style={{
               backgroundColor: t.colors.btn,
               borderRadius: 999,
@@ -414,7 +416,7 @@ const FeedCard = memo(function FeedCard({
               elevation: 3,
             }}
           >
-            <RNText style={tx('700', 13, t.colors.onAccent)}>{hunt ? 'I’m looking' : quoted ? 'Edit your offer' : 'Accept'}</RNText>
+            <RNText style={tx('700', 13, t.colors.onAccent)}>{huntPaused ? 'See it' : hunt ? 'I’m looking' : quoted ? 'Edit your offer' : 'Accept'}</RNText>
           </Pressy>
           </View>
         </View>

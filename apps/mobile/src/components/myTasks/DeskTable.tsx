@@ -22,6 +22,7 @@ import {
   type Bit,
   type PosterActKey,
 } from '../../lib/myTasksBoard';
+import { payWait } from '../../lib/taskMoney';
 import { canTopUp } from '../../lib/topUp';
 import { presenceOf } from '../../lib/presence';
 import { newOffersLabel } from '../../lib/seenOffers';
@@ -297,7 +298,8 @@ export function PosterDeskRow({
   const budget = (
     <Two
       top={rupees((task.locked_minor ?? task.benchmark_minor) / 100)}
-      sub={done ? `${heldText} paid` : unpaid ? 'Not paid yet' : task.funded_at && !closed ? `${heldText} held` : null}
+      // "Payment being confirmed" is the pill's.
+      sub={done ? `${heldText} paid` : unpaid ? (payWait(task) === 'confirming' ? null : 'Not paid yet') : task.funded_at && !closed ? `${heldText} held` : null}
       subInk={unpaid ? t.colors.signalDeep : t.colors.accentDeep}
       icon={!done && !unpaid && task.funded_at ? 'lock' : undefined}
     />
@@ -318,6 +320,7 @@ export function PosterDeskRow({
   });
   const press: Record<PosterActKey, (() => void) | undefined> = {
     choose: onOpen,
+    invites: () => go('invites', { taskId: task.id, title: task.title }),
     open: onOpen,
     pay: onOpen,
     reviewWork: onOpen,
@@ -364,6 +367,7 @@ export function WorkerDeskRow({
   sentAt,
   rates,
   onOpen,
+  onMenu,
   first = false,
 }: {
   /** The table's first row: the only one whose button may be filled. */
@@ -374,6 +378,8 @@ export function WorkerDeskRow({
   sentAt?: string;
   rates: HeldRates;
   onOpen: () => void;
+  /** Only on a job the worker can still leave. */
+  onMenu?: () => void;
 }) {
   const t = useTheme();
   const now = Date.now();
@@ -381,7 +387,7 @@ export function WorkerDeskRow({
   const active = row.bucket === 1;
   const earn = earnOf(row, task, rates);
   const shown = customerShown(task);
-  const button = workerButton(row.state);
+  const button = workerButton(row.state, row.wait);
 
   const person = active ? (
     shown && customer?.display_name ? (
@@ -411,7 +417,7 @@ export function WorkerDeskRow({
     />
   );
 
-  const pill = workerPill(row.state, task?.status);
+  const pill = workerPill(row.state, task?.status, row.wait);
 
   const action = button ? (
     <ActionButton row kind={button.kind === 'quiet' || !first ? 'outline' : 'primary'} label={button.label} onPress={onOpen} a11y={`${button.label}: ${row.title}`} />
@@ -431,7 +437,14 @@ export function WorkerDeskRow({
         price,
         // A closed row's Customer column already says what happened.
         <DateText key="d" bits={row.bucket === 3 && row.state !== 'DONE · PAID' ? [] : workerDateBits(row, task, now, sentAt)} />,
-        action,
+        onMenu ? (
+          <>
+            {action}
+            <DotsButton boxed onPress={onMenu} />
+          </>
+        ) : (
+          action
+        ),
       ]}
     />
   );

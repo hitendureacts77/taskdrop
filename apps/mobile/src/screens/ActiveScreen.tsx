@@ -9,6 +9,11 @@ import { Icon } from '../components/Icon';
 import { BackButton, ConfirmDialog, EmptyState, Field, LoadFailed, Shimmer, systemHeader } from '../components/kit';
 import { reportError } from '../lib/errors';
 import { ReportProblemSheet } from '../components/ReportProblemSheet';
+import { DateTimeSheet, formatDeadline } from '../components/DateTimeSheet';
+import { canGiveMoreTime, canReportTask, moreTimeStart } from '../lib/taskRights';
+import { payWait, settledMoney } from '../lib/taskMoney';
+import { posterHint, statusBadge } from '../lib/myTasksBoard';
+import { LEAVE_LABEL, LeaveJobDialog } from '../components/LeaveJobDialog';
 import { HelpWithTask } from '../components/HelpWithTask';
 import { AvatarPresence, PresenceLabel } from '../components/PresenceDot';
 import { TwoPane } from '../components/TwoPane';
@@ -36,6 +41,7 @@ import {
   listProofs,
   markWorkDone,
   requestRevision,
+  setTaskDue,
   submitProof,
   type Proof,
   type TaskDetail,
@@ -128,7 +134,9 @@ export function ActiveScreen() {
   const sentProofRef = useRef<string | null>(null);
   // Releasing the money cannot be undone, so the button asks first (owner decision 2026-10-25).
   const [confirmingRelease, setConfirmingRelease] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [moreTime, setMoreTime] = useState(false);
   // Ask for changes: the poster says what to fix; it reaches the worker in the chat.
   const [changing, setChanging] = useState(false);
   const [changeNote, setChangeNote] = useState('');
@@ -173,16 +181,11 @@ export function ActiveScreen() {
   const status = task?.status;
   const doneAt = task?.work_done_at ? new Date(task.work_done_at).getTime() : null;
   const startedAt = task?.started_at ? new Date(task.started_at).getTime() : null;
-  const deadline = task
-    ? task.due_at
-      ? new Date(task.due_at).getTime()
-      : (startedAt ?? Date.now()) + task.time_limit_minutes * 60000
-    : Date.now();
   const running = status === 'TASK_STARTED' || status === 'OVERDUE' || status === 'REVISION_REQUESTED';
 
   // The screen redraws once, when the deadline passes (it turns "late"). The counting words keep their own
   // one-second clock (components/Ticking).
-  const dueMs = task?.due_at || startedAt !== null ? deadline : null;
+  const dueMs = jobDeadline(task);
   useEffect(() => {
     if (!running || dueMs === null) return;
     // setTimeout holds at most about 24 days.
@@ -211,9 +214,6 @@ export function ActiveScreen() {
       live = false;
     };
   }, [reportFor, status]);
-
-  const clockNow = doneAt ?? now;
-  const remaining = deadline - clockNow;
 
   // Lists open in-progress tasks straight here; the overview (quotes, timeline,
   // details) stays one tap away for the poster. In the system header on phones,
@@ -285,23 +285,28 @@ export function ActiveScreen() {
   const otherName = startedAt ? (other?.display_name ?? (worker ? 'The customer' : 'The worker')) : 'Shown when the task starts';
   const escrowMinor = detail.assignment?.escrow_minor ?? task.locked_minor ?? 0;
   // The worker sees their own earnings (price less the commission), not the poster's held total (round 7, W3-2).
-  const earnsMinor = workerEarnsMinor(escrowMinor, fees, task.locked_minor);
+  const finished = status === 'COMPLETED' || status === 'AUTO_COMPLETED';
+  // A finished job's money is what was recorded (a report can be decided as part paid, part refunded).
+  const settled = finished ? (settledMoney(hold) ?? settledMoney(task.money)) : null;
+  const splitPaid = settled && settled.backMinor > 0 ? settled : null;
+  const earnsMinor = settled?.workerMinor ?? workerEarnsMinor(escrowMinor, fees, task.locked_minor);
   // The agreed price inside the held figure: the poster's held total less the service fee.
   const offerMinor = agreedMinor(escrowMinor, fees.posterFee, task.locked_minor);
-  const finished = status === 'COMPLETED' || status === 'AUTO_COMPLETED';
   const cancelled = status === 'CANCELLED';
   const disputed = status === 'DISPUTED';
   // Paid: the task says so, or its Plan B hold does (the hold knows first). One answer for every line on the page,
   // so it never says "not paid yet" beside "Paid and held by Razorpay" (V09).
   const funded = jobPaid(Boolean(task.funded_at), hold);
+  // Hired here now, not a hire that ended: only then is the job theirs to start or to leave.
+  const onJob = worker && Boolean(userId) && detail.assignment?.worker_id === userId && ['assigned', 'started'].includes(detail.assignment?.status ?? '');
   // Wallet words only for a job whose money goes through the old wallet; the server decides where it goes.
   const onWallet = jobOnWallet(money?.flow ?? null, hold, Boolean(task.funded_at));
   // Time left, or time past the deadline, in days / hours / minutes; still once the work is done (V10). The same
   // formatter and deadline as the My Work card (lib/jobClock.ts), so the two never disagree.
-  const clockDeadline = jobDeadline(task);
-  const overdue = !doneAt && clockDeadline !== null && remaining < 0;
+  const clockDeadline = dueMs;
+  const overdue = !doneAt && clockDeadline !== null && clockDeadline < now;
   const late = running && (status === 'OVERDUE' || overdue);
-  const dueText = when(new Date(deadline).toISOString());
+  const dueText = clockDeadline === null ? 'No fixed date' : when(new Date(clockDeadline).toISOString());
   const clockAt = (at: number): JobClock => jobClock({ deadline: clockDeadline, startedAt, now: at, doneAt });
 
   const steps = [
@@ -310,7 +315,7 @@ export function ActiveScreen() {
     { label: 'Work started · contacts shared', at: task.started_at, reached: Boolean(task.started_at) },
     { label: 'Work done · proof sent', at: task.work_done_at, reached: Boolean(task.work_done_at) },
     {
-      label: status === 'AUTO_COMPLETED' ? 'Released automatically' : 'Approved',
+      label: splitPaid ? 'Decided by TaskDrop' : status === 'AUTO_COMPLETED' ? 'Released automatically' : 'Approved',
       at: task.completed_at,
       reached: finished,
     },
@@ -413,9 +418,23 @@ export function ActiveScreen() {
       celebrate('Payment released');
       await load();
       // Same as the Confirm screen: once the money is released, ask how it went.
-      go('review', { title: task.title ?? '', taskId: task.id, price: formatINR(escrowMinor) });
+      go('review', { title: task.title ?? '', taskId: task.id, price: formatINR(escrowMinor), side: 'hire' });
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Could not release payment');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const giveMoreTime = async (at: Date) => {
+    setMoreTime(false);
+    setBusy(true);
+    try {
+      await setTaskDue(task.id, at.toISOString());
+      flash(`More time given: ${formatDeadline(at)}.`);
+      await load();
+    } catch (e) {
+      flash(e instanceof Error ? e.message : 'Could not change the date');
     } finally {
       setBusy(false);
     }
@@ -476,6 +495,7 @@ export function ActiveScreen() {
     if (disputed)
       return { tone: 'signal', icon: 'flag', title: 'A problem was reported', body: 'TaskDrop is reviewing it and the payment stays on hold until it is decided.' };
     if (cancelled) return { tone: 'neutral', icon: 'close', title: 'This task was cancelled' };
+    if (splitPaid) return { tone: 'accent', icon: 'check', title: 'Part paid, part refunded' };
     if (finished)
       return {
         tone: 'accent',
@@ -532,10 +552,18 @@ export function ActiveScreen() {
         body: <>{clock}. The worker is on it. You’ll be notified when they send the work.</>,
       };
     }
-    if (!funded)
-      return worker
-        ? { tone: 'gold', icon: 'clock', title: 'Waiting on payment' }
-        : { tone: 'signal', icon: 'card', title: 'Waiting for your payment', body: 'Pay so the worker can start.' };
+    if (!funded) {
+      const wait = payWait(task);
+      if (worker)
+        return {
+          tone: 'gold',
+          icon: 'clock',
+          title: wait === 'upi' ? 'Waiting for your UPI or bank' : wait === 'checking' ? 'Your UPI or bank is being checked' : wait === 'confirming' ? 'Payment being confirmed' : 'Waiting on payment',
+        };
+      // Not the customer's turn: the worker's UPI is missing, or an accepted invite is being collected.
+      if (wait && wait !== 'pay') return { tone: 'gold', icon: 'clock', title: statusBadge(task).label, body: posterHint(task, { offers: 0, name: null, now })?.text };
+      return { tone: 'signal', icon: 'card', title: 'Waiting for your payment', body: 'Pay so the worker can start.' };
+    }
     // Paid, not started. Not "Payment held safely" (the Progress step says it), not the due date (the Deadline card
     // has it) and not that the name shows when the task starts (the person card says it).
     return { tone: 'accent', icon: 'lock', title: worker ? 'Ready to start' : 'Waiting for the worker to start' };
@@ -604,17 +632,51 @@ export function ActiveScreen() {
         style={{ marginTop: 12 }}
       />
     ) : null;
+  // Paid and not started: the real swipe is on its own screen.
+  const startButton =
+    onJob && status === 'LOCKED' && funded ? (
+      <PrimaryAction label="Swipe to start" onPress={() => go('swipe', { taskId: task.id, title: task.title, priceMinor: offerMinor, escrowMinor })} />
+    ) : null;
   // An open report: the report card replaces the banner, which said the same (reported, TaskDrop reviewing, on hold).
   const bannerView = (
     <>
       {disputed && reportCard ? null : <StatusBanner {...banner} />}
+      {startButton}
       {reportCard}
     </>
   );
 
   // Either side can raise a problem while the job is under way; it freezes the payment for the team to decide.
-  // A job the poster's worker has only just started (no proof yet) is the poster's to cancel, not report (open_dispute, 148).
-  const canReport = !disputed && (running || status === 'WORK_DONE') && !(!worker && status === 'TASK_STARTED');
+  // A job the poster's worker has only just started (no proof yet) is the poster's to cancel, not report (lib/taskRights).
+  const canReport = canReportTask(worker ? 'worker' : 'poster', task, now);
+  // Late work: the customer can move the agreed date (the late notice says so).
+  const moreTimeLink =
+    !worker && late && canGiveMoreTime(task) ? (
+      <Pressable
+        onPress={() => setMoreTime(true)}
+        disabled={busy}
+        accessibilityRole="button"
+        accessibilityLabel="Give more time"
+        style={{ alignSelf: 'center', marginTop: 10, padding: 8 }}
+      >
+        <RNText style={tx('700', 13, t.colors.accentDeep)}>Give more time</RNText>
+      </Pressable>
+    ) : null;
+  // Changes were asked, and the customer is happy with the work after all.
+  const approveAsIs =
+    !worker && status === 'REVISION_REQUESTED' ? (
+      <Pressable onPress={() => setConfirmingRelease(true)} disabled={busy} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: 10, padding: 8 }}>
+        <RNText style={tx('700', 13, t.colors.accentDeep)}>Approve as it is</RNText>
+      </Pressable>
+    ) : null;
+  // The worker's way out until the work is sent; after that a problem is reported instead.
+  const leaveLink =
+    onJob && (status === 'LOCKED' || status === 'TASK_STARTED' || status === 'OVERDUE') ? (
+      <Pressable onPress={() => setLeaving(true)} disabled={busy} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: 10, padding: 8 }}>
+        <RNText style={tx('700', 13, t.colors.muted)}>{LEAVE_LABEL}</RNText>
+      </Pressable>
+    ) : null;
+
   const reportLink = (
     <Pressable
       onPress={() => setReporting(true)}
@@ -657,7 +719,7 @@ export function ActiveScreen() {
     // The worker rates the customer too (submit_review takes it); there was no way to reach it from here (sweep 2 Dec).
     <PrimaryAction
       label="Rate the customer"
-      onPress={() => go('review', { title: task.title ?? '', taskId: task.id, price: formatINR(offerMinor) })}
+      onPress={() => go('review', { title: task.title ?? '', taskId: task.id, price: formatINR(splitPaid ? earnsMinor : offerMinor), side: 'earn' })}
     />
   ) : null;
 
@@ -777,7 +839,8 @@ export function ActiveScreen() {
   const moneyNote = disputed ? <MoneyNote tone="signal" icon="flag">On hold until TaskDrop decides.</MoneyNote> : null;
   // The TaskDrop fee line only once the job is completed (V09, owner: "it is already in the terms"); until then
   // only what the worker earns. The fee was shown before the offer was sent ("You get ₹X after the N% fee").
-  const feeShown = showWorkerFee(status);
+  // A split decision has no offer-less-fee sum: only the worker's part.
+  const feeShown = showWorkerFee(status) && !splitPaid;
   // A cancelled task earns the worker nothing from the price, so no "You earn" card; only what the hold says.
   const moneyCard = worker && cancelled ? (
     taskId ? <HoldLine taskId={taskId} /> : null
@@ -793,7 +856,7 @@ export function ActiveScreen() {
             <View style={{ height: 1, backgroundColor: t.colors.line, marginVertical: 6 }} />
           </>
         ) : null}
-        <MoneyRow label={feeShown ? 'You earned' : 'You earn'} value={formatINR(earnsMinor)} strong big color={t.colors.accentDeep} />
+        <MoneyRow label={feeShown || splitPaid ? 'You earned' : 'You earn'} value={formatINR(earnsMinor)} strong big color={t.colors.accentDeep} />
       </View>
       {moneyNote}
       {/* Not paid yet: the banner says it. On hold: the note above says it. Paid and held: the Progress step says it. */}
@@ -811,14 +874,15 @@ export function ActiveScreen() {
           feeRate={fees.posterFee}
           feeMinor={Math.max(0, escrowMinor - offerMinor)}
           heldMinor={escrowMinor}
-          heldValue={cancelled ? formatINR(0) : !funded ? 'Not paid yet' : finished ? formatINR(0) : formatINR(escrowMinor)}
+          heldValue={cancelled ? formatINR(0) : !funded ? (payWait(task) === 'confirming' ? 'Being confirmed' : 'Not paid yet') : finished ? formatINR(0) : formatINR(escrowMinor)}
           note={false}
         />
-        {cancelled ? null : <MoneyRow label="Released" value={formatINR(finished ? escrowMinor : 0)} />}
+        {cancelled ? null : <MoneyRow label="Released" value={formatINR(splitPaid ? splitPaid.paidMinor : finished ? escrowMinor : 0)} />}
+        {splitPaid ? <MoneyRow label={splitPaid.done ? 'Refunded to you' : 'Coming back to you'} value={formatINR(splitPaid.backMinor)} /> : null}
       </View>
       {moneyNote}
-      {/* The Progress step says it is held; the hold line adds only a later state. */}
-      {taskId ? <HoldLine taskId={taskId} onlyStuck={hold?.status === 'held'} /> : null}
+      {/* The Progress step says it is held, and a split is in the rows above; the hold line adds only another state. */}
+      {taskId ? <HoldLine taskId={taskId} onlyStuck={hold?.status === 'held' || Boolean(splitPaid)} /> : null}
     </View>
   );
 
@@ -904,6 +968,9 @@ export function ActiveScreen() {
 
   const bottomReport = (
     <>
+      {approveAsIs}
+      {moreTimeLink}
+      {leaveLink}
       {canReport && !reviewing ? reportLink : null}
       <HelpWithTask taskId={task.id} title={task.title} />
     </>
@@ -925,6 +992,16 @@ export function ActiveScreen() {
           void approve();
         }}
       />
+      <DateTimeSheet
+        visible={moreTime}
+        title="Give more time until"
+        subtitle="The worker is told the new date."
+        confirmLabel="Give more time"
+        initial={moreTimeStart(task, now)}
+        onCancel={() => setMoreTime(false)}
+        onConfirm={(d) => void giveMoreTime(d)}
+      />
+      <LeaveJobDialog job={leaving ? { taskId: task.id, paid: funded } : null} onClose={() => setLeaving(false)} onLeft={() => go('myTasks')} />
       <ReportProblemSheet taskId={task.id} visible={reporting} onClose={() => setReporting(false)} onReported={() => void load()} />
     </>
   );

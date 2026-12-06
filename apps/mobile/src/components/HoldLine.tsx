@@ -6,6 +6,7 @@ import { getTaskHold, moneySettle, type TaskHold } from '../data/api';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { holdLine } from '../lib/moneyText';
 import { Pressy, tx } from './primitives';
+import { formatINR } from './ui';
 import { GetPaidSheet } from './GetPaidSheet';
 
 const ASKED = new Set(['release_asked', 'refund_asked', 'split_asked']);
@@ -39,7 +40,7 @@ export function HoldLine({ taskId, onlyStuck = false }: { taskId: string; /** On
   }, [planB, taskId, focusTick]);
 
   if (!planB || !hold) return null;
-  const line = holdLine(hold.status, hold.stuck, hold.mine);
+  const line = holdLine(hold.status, hold.stuck, hold.mine, { worker: formatINR(hold.release_minor), back: formatINR(hold.refund_minor) });
   if (!line) return null;
   // Hired before adding where to be paid (migration 281): the worker is asked to add it so the poster can pay.
   const addPayee = hold.mine === 'worker' && hold.status === 'awaiting_payment' && mode?.payee?.status !== 'active' && mode?.payee?.status !== 'pending';

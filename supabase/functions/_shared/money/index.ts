@@ -235,6 +235,17 @@ export function topupRefusal(flow: unknown): string | null {
 
 // ------------------------------------------------------------------------------- Get paid --
 
+/**
+ * Whether a worker whose details already work may change them now. Money already held is safe either way: a release
+ * or refund uses that payment's own transfer. But a payment a customer has opened (the order names the old account),
+ * or one being collected after an accept, must finish on the details it started with. Returns the refusal, or null.
+ */
+export function payeeChangeRefusal(now: { status: string | null; openPayments: number; collecting: number }): string | null {
+  if (now.status !== "active" || (now.openPayments <= 0 && now.collecting <= 0)) return null;
+  return "A customer is paying for a task with you right now, to your current details. " +
+    "Change them once it is paid, or when their time to pay is over.";
+}
+
 const PAN = /^[A-Z]{3}P[A-Z][0-9]{4}[A-Z]$/; // the 4th letter is P for a person
 const IFSC = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 const UPI = /^[A-Za-z0-9._-]{2,256}@[A-Za-z][A-Za-z0-9]{1,63}$/;

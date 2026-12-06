@@ -29,6 +29,14 @@ export function canTapPay(mode: PayButtonMode): boolean {
   return mode === 'ready';
 }
 
+/**
+ * 332: "Pick someone else" is there for any unpaid hire, but not while a payment is open or being confirmed.
+ * `unpaid` is the server's answer (the hold waits for payment), so a screen that has not heard yet shows nothing.
+ */
+export function canDropHire(s: { unpaid: boolean; mode: PayButtonMode; sheetOpen: boolean }): boolean {
+  return s.unpaid && s.mode === 'ready' && !s.sheetOpen;
+}
+
 /** True once the payment screen has waited long enough to tell the person. */
 export function payWaitExpired(startedAt: number, now: number): boolean {
   return now - startedAt > PAY_WAIT_MS;

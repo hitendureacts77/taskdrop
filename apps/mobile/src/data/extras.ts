@@ -502,6 +502,8 @@ export type Fees = {
   clearingDays: number;
   /** Paid to the worker when the customer cancels after work started. Absent from older servers. */
   cancelFine?: number;
+  /** The money flow that is on. Absent from older servers and when the read failed. */
+  flow?: 'wallet' | 'plan_b';
 };
 
 export const platformFees = () =>

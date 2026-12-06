@@ -14,6 +14,9 @@
 
 begin;
 
+-- Hunts run on the wallet flow only (migration 333); around_task_logic_333.test.sql checks the pay per task side.
+update public.settings set value = to_jsonb('wallet'::text) where key = 'money_flow';
+
 -- psql runs as postgres, which private.is_admin() treats as staff (migration 040); use the rule app callers get.
 create or replace function private.is_admin() returns boolean
 language sql stable security definer set search_path = 'public' as

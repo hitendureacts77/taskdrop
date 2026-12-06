@@ -22,6 +22,7 @@ import { newOffersLabel } from '../../lib/seenOffers';
 import { canTopUp } from '../../lib/topUp';
 import type { Profile, Task } from '../../data/api';
 import type { PosterActKey } from '../../lib/myTasksBoard';
+import { liveRound, payWait } from '../../lib/taskMoney';
 import {
   ActionButton,
   CardAct,
@@ -117,7 +118,8 @@ export function PosterCard(p: PosterCardProps) {
         done ? (
           <MoneyBlock price={p.heldText} sub="paid" />
         ) : unpaid ? (
-          <MoneyBlock price={p.payText} sub="not paid yet" />
+          // "Payment being confirmed" is the pill's.
+          <MoneyBlock price={p.payText} sub={payWait(task) === 'confirming' ? undefined : 'not paid yet'} />
         ) : (
           <MoneyBlock price={p.heldText} sub="held safely" held />
         )
@@ -127,7 +129,8 @@ export function PosterCard(p: PosterCardProps) {
     <PersonRow
       face={<QuietFace icon="users" />}
       name={<PersonName>{offers > 0 ? `${offers} ${offers === 1 ? 'offer' : 'offers'}` : 'No offers yet'}</PersonName>}
-      sub={<PersonSub>{offers > 0 ? (fresh ? `${fresh} · compare and pick one` : 'Compare and pick one') : 'Workers nearby and online can see it'}</PersonSub>}
+      // While invites are live they decide, so there is nothing to pick.
+      sub={liveRound(task) ? undefined : <PersonSub>{offers > 0 ? (fresh ? `${fresh} · compare and pick one` : 'Compare and pick one') : 'Workers nearby and online can see it'}</PersonSub>}
       money={<MoneyBlock price={rupees(task.benchmark_minor / 100)} sub="your price" />}
     />
   );
@@ -143,6 +146,7 @@ export function PosterCard(p: PosterCardProps) {
   });
   const press: Record<PosterActKey, (() => void) | undefined> = {
     choose: p.onOpen,
+    invites: () => go('invites', { taskId: task.id, title: task.title }),
     open: p.onOpen,
     pay: p.onOpen,
     reviewWork: p.onOpen,

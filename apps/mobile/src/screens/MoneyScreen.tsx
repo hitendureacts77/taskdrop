@@ -7,7 +7,7 @@ import { WalletHero } from '../components/WalletHero';
 import { CountUp } from '../components/CountUp';
 import { SlideIn } from '../components/SlideIn';
 import { Icon } from '../components/Icon';
-import { LoadFailed, SectionTitle, UnderlineTabs } from '../components/kit';
+import { ConfirmDialog, LoadFailed, SectionTitle, UnderlineTabs } from '../components/kit';
 import { PaymentProblemLink } from '../components/HelpWithTask';
 import { DataTable } from '../components/DataTable';
 import { FEED_MAX, useLayout } from '../lib/layout';
@@ -25,7 +25,7 @@ import { getMoneyLedger, listPayouts, type MoneyHeldTask, type MoneyLedger, type
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { useFees } from '../lib/useFees';
 import { onWayLine, posterHeldLine, walletNow, workerHeldLine } from '../lib/walletNow';
-import { ledgerIncoming, ledgerLabel, ledgerSide, payeeCard, withdrawalLine, type WithdrawalTone } from '../lib/moneyText';
+import { CHANGE_PAYEE_LINE, ledgerIncoming, ledgerLabel, ledgerSide, payeeCard, withdrawalLine, type WithdrawalTone } from '../lib/moneyText';
 import { ShowMore, useShowMore } from '../components/ShowMore';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
 import { WeekEarningsChart } from '../components/WeekEarningsChart';
@@ -76,6 +76,7 @@ export function MoneyScreen() {
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [getPaid, setGetPaid] = useState(false);
+  const [changePayee, setChangePayee] = useState(false);
   const [oldOpen, setOldOpen] = useState(false);
   const [txTab, setTxTab] = useState(0);
   const [txAll, setTxAll] = useState(false);
@@ -143,7 +144,9 @@ export function MoneyScreen() {
   // The worker's payee line is said once: on a computer the "Where your money goes" card says it, and while setup
   // is unfinished the "Get paid" card does. Only then is it left out from under the buttons.
   const underButtons = !worker ? 'Paid per task · held by Razorpay until you approve' : desktop || card ? null : payeeLine;
-  const canEditPayee = !payee || payee.status === 'rejected';
+  const canEditPayee = !payee || payee.status === 'rejected' || payee.status === 'active';
+  // Details that work already: say what a change means before the form.
+  const editPayee = () => (payee?.status === 'active' ? setChangePayee(true) : setGetPaid(true));
 
   // Desktop: one title, "Wallet", with the sentence under it, in the page header (no second "Money" heading).
   const headerPortal = useDesktopHeaderPortal({ title: 'Wallet', subtitle: WALLET_LINE });
@@ -199,7 +202,7 @@ export function MoneyScreen() {
     ? {
         label: 'Bank or UPI',
         on: canEditPayee,
-        onPress: () => (canEditPayee ? setGetPaid(true) : flash(payeeLine)),
+        onPress: () => (canEditPayee ? editPayee() : flash(payeeLine)),
       }
     : { label: 'My tasks', on: true, onPress: () => go('myTasks') };
   const buttonPrimary = (wide: boolean) => (
@@ -650,8 +653,8 @@ export function MoneyScreen() {
               {payeeLine}
             </RNText>
             {canEditPayee ? (
-              <Pressable onPress={() => setGetPaid(true)} accessibilityRole="button">
-                <RNText style={tx('700', 12.5, t.colors.accentDeep, { marginTop: 8 })}>{card?.action ?? 'Set up'} ›</RNText>
+              <Pressable onPress={editPayee} accessibilityRole="button">
+                <RNText style={tx('700', 12.5, t.colors.accentDeep, { marginTop: 8 })}>{payee?.status === 'active' ? 'Change' : (card?.action ?? 'Set up')} ›</RNText>
               </Pressable>
             ) : card ? (
               <RNText style={dNote}>{card.body}</RNText>
@@ -914,6 +917,17 @@ export function MoneyScreen() {
       </ScrollView>
 
       {withdrawalsSheet}
+      <ConfirmDialog
+        visible={changePayee}
+        title="Change where your money goes?"
+        message={CHANGE_PAYEE_LINE}
+        confirmLabel="Change details"
+        onConfirm={() => {
+          setChangePayee(false);
+          setGetPaid(true);
+        }}
+        onCancel={() => setChangePayee(false)}
+      />
       <GetPaidSheet visible={getPaid} onClose={() => setGetPaid(false)} onDone={() => void refreshMode()} />
     </Screen>
   );

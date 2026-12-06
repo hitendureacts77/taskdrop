@@ -701,6 +701,7 @@ export function ChatScreen() {
           targetId={reporting}
           personId={other?.id ?? null}
           personName={counterpartyName}
+          taskStatus={status}
         />
 
         {warning ? (

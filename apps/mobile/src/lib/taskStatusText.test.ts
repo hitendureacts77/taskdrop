@@ -49,3 +49,16 @@ test('success ignores offers still waiting (B159)', () => {
   assert.equal(successPercent(5, 0, 5), '–');
   assert.equal(successPercent(0, 0, 0), '–');
 });
+
+test('plan 1.36: the payment line says what was recorded', () => {
+  const inr = (m: number) => `₹${m / 100}`;
+  const ended = (status: string, refund_minor: number, release_minor: number) => ({ status, paid_at: 'x', charged_minor: 10300, refund_minor, release_minor });
+  const line = (status: string, money: object | null, funded = true) => paymentLine({ status, funded_at: funded ? 'x' : null, money }, true, '₹103', false, inr);
+  assert.equal(line('COMPLETED', ended('split', 6300, 4000)), '₹63 refunded · ₹40 to the worker');
+  assert.equal(line('CANCELLED', ended('split_asked', 9800, 500)), '₹98 coming back · ₹5 to the worker');
+  assert.equal(line('CANCELLED', ended('refunded', 10300, 0)), '₹103 refunded');
+  assert.equal(line('COMPLETED', ended('released', 0, 9700)), '₹103 paid');
+  assert.equal(line('CANCELLED', null, false), 'Nothing paid');
+  // Open again after a worker left: nobody to pay.
+  assert.equal(line('OPEN', ended('refunded', 10300, 0), false), 'Paid when you accept an offer');
+});

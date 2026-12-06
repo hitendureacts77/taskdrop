@@ -142,7 +142,7 @@ export function OrdersScreen() {
   const t = useTheme();
   const { go } = useNav();
   const { mode } = useMode();
-  const { flash, setOpenTask, startedOf } = useApp();
+  const { flash, setOpenTask } = useApp();
   const { userId } = useAuth();
   // Desktop: a ListPage (tabs as a segmented control in the toolbar, the cards in a grid, the title in the page
   // header). Everywhere else the screen is drawn exactly as before.
@@ -302,7 +302,7 @@ export function OrdersScreen() {
     }
   };
 
-  const openRow = (row: ViewRow) => openTaskRow(row, { go, flash, setOpenTask, startedOf });
+  const openRow = (row: ViewRow) => openTaskRow(row, { go, flash, setOpenTask });
 
   const emptyLine = worker ? 'Offers you send show up here.' : 'Tasks you post show up here.';
 

@@ -78,13 +78,10 @@ test('V07: the deadline says what is left, or how late, in days/hours/minutes', 
   assert.equal(workDeadline({ status: 'TASK_STARTED', due_at: null }, now), null);
 });
 
-test('V10: the tracker deadline matches the worker card (no date: start plus the agreed hours)', () => {
+test('331: the tracker shows no deadline on a task with no date, started or not', () => {
   const now = Date.parse('2026-12-04T09:00:00Z');
-  const started = '2026-12-04T08:00:00Z';
-  const d = workDeadline({ status: 'TASK_STARTED', due_at: null, started_at: started, time_limit_minutes: 180 }, now);
-  assert.ok(d && !d.late);
-  assert.match(d!.text, /^Submit by .+ · 2h left$/);
-  assert.equal(workDeadline({ status: 'LOCKED', due_at: null, started_at: null, time_limit_minutes: 180 }, now), null);
+  assert.equal(workDeadline({ status: 'TASK_STARTED', due_at: null, started_at: '2026-12-04T08:00:00Z' }, now), null);
+  assert.equal(workDeadline({ status: 'LOCKED', due_at: null, started_at: null }, now), null);
 });
 
 test('dayTime reads like "Sun, 6 Dec, 9:03 am"', () => {

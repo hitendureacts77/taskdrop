@@ -96,8 +96,7 @@ Hold states (forward only):
 awaiting_payment ─► held ─► release_asked ─► released
         │             ├──► refund_asked ─► refunded
         │             └──► split_asked  ─► split        (cancel after start)
-        └──► expired  (not paid within 24 h, or the poster dropped a hire still waiting for the
-                       worker's UPI: the task opens again)
+        └──► expired  (not paid within 24 h, or the poster dropped the unpaid hire: the task opens again)
 any "…_asked" ─► failed (provider refused; staff can retry)
 ```
 
@@ -109,9 +108,9 @@ Changed functions, **only when `money_flow = 'plan_b'`** (under `wallet` they be
   (a worker the poster picks) also hires a worker without an active payout account, who is told to add
   UPI or bank; `plan_b_checkout_terms` refuses the poster's payment until the account is active, and the
   poster is told when it is. Auto-hire still skips such a worker: nobody chose them, and an unpaid hire
-  would block the task for up to 24 h. While the worker still cannot be paid, the poster can drop the hire
-  (`plan_b_drop_unpaid_hire`, 282) and pick another offer at once: no checkout can exist then, so no money
-  is in flight. The hold ends as expired, the task reopens, the worker keeps their offer and is told.
+  would block the task for up to 24 h. The poster can drop any unpaid hire (`plan_b_drop_unpaid_hire`, 282;
+  since 332 also when the worker can be paid) and pick another offer at once. A payment that lands after the
+  drop finds the hold expired and `plan_b_mark_paid` sends all of it back. The hold ends as expired, the task reopens, the worker keeps their offer and is told.
 - `confirm_release`, `auto_complete_due`, `admin_resolve_dispute` (worker wins): no wallet credit. The
   hold moves to `release_asked` and an outbox event `money_move` is written.
 - `cancel_task` and `admin_resolve_dispute` (poster wins): no wallet refund or fine credit. The hold moves

@@ -10,7 +10,7 @@ import { guarded, captureSecurityEvent, captureServerError, logServer } from "..
 import { PLATFORM_HEADER, VERSION_HEADER } from "../_shared/controls.ts";
 import {
   AMOUNT_TOO_BIG_CODE, AMOUNT_TOO_BIG_MESSAGE, AmountTooBig,
-  type Environment, fundSyncStatus, holdSyncStatus, makeProvider, type MoneyProvider, readPayee, runCapture, runMoves, UnknownOutcome,
+  type Environment, fundSyncStatus, holdSyncStatus, makeProvider, type MoneyProvider, payeeChangeRefusal, readPayee, runCapture, runMoves, UnknownOutcome,
 } from "../_shared/money/index.ts";
 
 /**
@@ -120,6 +120,23 @@ Deno.serve(guarded("money", async (req: Request) => {
     if ("error" in input) return json(refuse(input.error, "INVALID"), 400);
     input.email = user.email ?? null;
     input.phone = user.phone ? `+${user.phone.replace(/^\+/, "")}` : null;
+
+    // Changing details that already work: not while a customer's payment is open on them (payeeChangeRefusal).
+    const [acc, open, collecting] = await Promise.all([
+      admin.from("payout_accounts").select("status").eq("user_id", userId).maybeSingle(),
+      admin.from("task_holds").select("id").eq("worker_id", userId).eq("status", "awaiting_payment")
+        .not("provider_order_id", "is", null).limit(1),
+      admin.from("task_funds").select("id").eq("winner_id", userId).eq("status", "capture_asked").limit(1),
+    ]);
+    const unread = acc.error ?? open.error ?? collecting.error;
+    if (unread) {
+      await captureServerError(unread, { fn: "money", step: "payout-setup-check" });
+      return json(refuse("Could not check your account. Nothing was changed. Please try again.", "UNAVAILABLE", { retryable: true }), 503);
+    }
+    const wait = payeeChangeRefusal({
+      status: acc.data?.status ?? null, openPayments: open.data?.length ?? 0, collecting: collecting.data?.length ?? 0,
+    });
+    if (wait) return json(refuse(wait, "PAYMENT_OPEN"), 409);
 
     const provider = await providerFor(admin, cfg.provider, environment);
     if (provider instanceof Response) return provider;

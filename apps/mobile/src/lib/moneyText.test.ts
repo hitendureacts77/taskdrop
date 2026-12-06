@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { afterWorkNote, earningsNote, ledgerSide, earningsStatusLine, hireRefusal, jobOnWallet, waitingOnWorkerPayee, withdrawalLine, JUST_ADDED_PAYEE } from './moneyText.ts';
+import { afterWorkNote, earningsNote, holdLine, ledgerSide, earningsStatusLine, hireRefusal, jobOnWallet, waitingOnWorkerPayee, withdrawalLine } from './moneyText.ts';
 
 const day = (iso: string) => iso.slice(0, 10);
 const base = {
@@ -88,12 +88,17 @@ test('waitingOnWorkerPayee: only an unpaid hire whose worker is not payable', ()
   assert.equal(waitingOnWorkerPayee(null), false);
 });
 
-test('JUST_ADDED_PAYEE is the exact server refusal the Pay screen watches for', () => {
-  assert.equal(JUST_ADDED_PAYEE, 'They just added their UPI or bank. You can pay now.');
-});
-
 test('ledgerSide: the poster pays and is refunded; everything else is the worker side (poster sweep)', () => {
   assert.equal(ledgerSide('paid'), 'poster');
   assert.equal(ledgerSide('refunded'), 'poster');
   for (const k of ['on_hold', 'released', 'fine_paid', 'hold_cancelled'] as const) assert.equal(ledgerSide(k), 'worker');
+});
+
+test('plan 1.36: a split or refund is said from the reader’s side, with the recorded amounts', () => {
+  const split = { worker: '₹40', back: '₹63' };
+  assert.equal(holdLine('split_asked', false, 'worker', split), '₹40 is being sent to your bank or UPI');
+  assert.equal(holdLine('split', false, 'poster', split), '₹63 refunded to you · ₹40 to the worker');
+  assert.equal(holdLine('refunded', false, 'worker'), 'The customer was refunded');
+  // A hire dropped or cancelled before paying is not "not paid in time".
+  assert.doesNotMatch(holdLine('expired', false, 'poster'), /in time/);
 });
