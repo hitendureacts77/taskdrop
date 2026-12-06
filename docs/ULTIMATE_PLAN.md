@@ -2795,6 +2795,15 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 - [x] Build (6 Dec): on a phone (the app, and the website at phone width) a new install opens after the splash on "I want to hire / I want to earn", plays that side's video and then the map video, then a start card with real buttons (post or find work as a guest, Create my account, Look around first); Continue jumps to the next part, Skip goes to the start card. Setup is one step (About you): the pick sets the intent and the side. The videos (720x1600, 60 fps) sit in the private bucket app-media (migration 330) and play through the new app-media function (a signed link of at most an hour), kept on the phone by expo-video; only the three poster pictures ship in the app; the pick starts loading both side videos; with no internet the poster and the lines play. Every "?" and Profile replay plays one video. Desktop and tablet keep the walkthrough page. expo-video is a new native module, so phones need a new APK (an OTA cannot add it). The recorder and renderer stay in the design folder (design material is not committed).
 - [ ] At the production release: copy the three videos to the production app-media bucket (the app shows the poster and the lines until they are there).
 </details>
+<details id="t1-34" data-short="Same task card for worker">
+<summary>[CLAUDE] <b>1.34</b> Your 6 Dec ask: the worker sees the same task card as the poster, with the offer box under it <small>· added 6 Dec · Done 6 Dec 2026 (PR 920) · waiting for your look on the phone</small></summary>
+
+**What you said (6 Dec):** "the card will be same for both poster and worker; for worker, he will have an extra functionality to offer and counter offer."
+
+**Built:**
+- [x] One shared card (`components/TaskCard.tsx`, rows in `lib/taskCardRows.ts` with a unit test): header ("Your task" for the customer, "The task" for the worker), the description with its facts, the photo, and the Steps card. Your page looks exactly as before.
+- [x] The worker's page (phone Overview, desktop and two-pane) shows that card for a request: Budget, Closes by, Category, Difficulty, Location (typed address only once hired, else the area, else Remote / online), Distance, Skills, Steps; then the offer or counteroffer box, questions and "See all offers". Never Offers, Accepted offer, Your payment or Assignment. "Tasks posted" now sits once under the customer's name. Services, City Hunts, emergency tasks and Hire mode keep their cards.
+</details>
 
 
 > **GATE 1: do not start Step 3 until all of these are true** (Step 2 can start at the same time as Step 1)

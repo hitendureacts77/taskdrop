@@ -38,7 +38,11 @@ import { TASK_LOAD_FAILED, TASK_UNAVAILABLE, readTaskLink } from '../lib/taskLin
 import { type Theme } from '../theme';
 import type { FeedRow } from './HomeScreen';
 import { FadeIn, tx } from '../components/primitives';
-import { TaskDescription } from '../components/TaskDescription';
+import { TaskDescription, parseDescription } from '../components/TaskDescription';
+import { TaskCard, milestonesOf } from '../components/TaskCard';
+import { categoryLabel } from '../components/WorkCard';
+import { formatDeadline } from '../components/DateTimeSheet';
+import { taskCardLocation, taskCardRows } from '../lib/taskCardRows';
 import { TaskMediaHero } from '../components/TaskMediaHero';
 import { PersonSheet } from '../components/PersonSheet';
 import { BidSheet } from '../components/BidSheet';
@@ -297,6 +301,9 @@ function TaskDetailBody() {
     unit: string | null;
   } | null>(null);
   const [huntTask, setHuntTask] = useState<Task | null>(null);
+  // The whole task row and the address the server gave this person (task 1.34: the worker reads the poster's card).
+  const [fullTask, setFullTask] = useState<Task | null>(null);
+  const [fullAddress, setFullAddress] = useState<string | null>(null);
 
   useEffect(() => {
     // Also signed out: a shared link (/task/<id>) opens this page for anyone, and getTaskDetail and getPosterStats
@@ -323,6 +330,8 @@ function TaskDetailBody() {
           return;
         }
         if (td?.task) {
+          setFullTask(td.task);
+          setFullAddress(td.address ?? null);
           const kind = td.task.media_kind;
           setLive({
             body: td.task.description ?? '',
@@ -494,6 +503,10 @@ function TaskDetailBody() {
         // The emergency card already says how far it is.
         ...(distanceValue && !isNow ? [{ label: 'Distance', value: distanceValue }] : []),
       ];
+
+  // Task 1.34 (owner 6 Dec 2026): a worker on a request reads the same task card the customer sees, with the offer box
+  // under it. Services, City Hunts, emergency tasks and Hire mode keep their own cards.
+  const sameCard = worker && view.asRequest && !huntTask && !isNow;
 
   // Asking for the posted price is an offer; asking for a different one is a
   // counteroffer, and the button says which, so nobody wonders what it sends.
@@ -736,6 +749,8 @@ function TaskDetailBody() {
               ) : null}
             </View>
             <RNText style={tx('400', 12, t.colors.muted, { marginTop: 3 })}>{displayMeta}</RNText>
+            {/* "Tasks posted" lives here, once, when the task card itself no longer carries it (the two panes show it below). */}
+            {sameCard && !split && posterRecord ? <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })}>{posterRecord}</RNText> : null}
             {other ? (
               <View style={{ marginTop: 5 }}>
                 <PresenceLabel lastSeen={other.lastSeen} />
@@ -881,6 +896,56 @@ function TaskDetailBody() {
         </RNText>
         </>
   );
+
+  const sameCardBlock = (() => {
+    if (!sameCard) return null;
+    const closes = live
+      ? live.dueAt && !noDate
+        ? formatDeadline(new Date(live.dueAt)) + (timeLeft(live.dueAt) ? ` · ${timeLeft(live.dueAt)}` : '')
+        : 'No fixed date · open task'
+      : detail.by || null;
+    const lat = live ? live.lat : detail.lat;
+    const location =
+      live || lat !== undefined
+        ? taskCardLocation('worker', { address: fullAddress, locLabel: fullTask?.loc_label ?? null, hasPin: lat !== null && lat !== undefined, rough: roughPlace })
+        : null;
+    const steps = milestonesOf(fullTask?.milestones);
+    const rows = taskCardRows({
+      viewer: 'worker',
+      descFacts: parseDescription(body).facts,
+      budget: formatINR(detail.amountMinor) + (live?.unit ? ` · ${live.unit}` : ''),
+      closes,
+      category: fullTask ? categoryLabel(fullTask) : (detail.category ?? detail.tag),
+      difficulty: fullTask?.difficulty ?? null,
+      location,
+      distance: distanceValue && distanceValue !== 'Remote / online' ? distanceValue : null,
+      skills: fullTask?.skills ?? [],
+    });
+    const lead =
+      (titleInPage && !isNow) || live?.only || optionsRow ? (
+        <View style={{ marginBottom: 12 }}>
+          {live?.only ? <OnlyOnTaskDropPill style={{ marginBottom: 8 }} /> : null}
+          {titleInPage ? <RNText style={tx('800', 20, t.colors.ink, { letterSpacing: -0.5, lineHeight: 26 })}>{detail.title}</RNText> : null}
+          {optionsRow}
+        </View>
+      ) : null;
+    return (
+      <>
+        <TaskCard
+          viewer="worker"
+          title={detail.title}
+          description={body}
+          rows={rows}
+          media={mediaPath ? { path: mediaPath, kind: mediaKind === 'video' ? 'video' : 'image', seconds: mediaSeconds } : null}
+          steps={steps}
+          base={fullTask?.benchmark_minor ?? detail.amountMinor}
+          topGap={0}
+          lead={lead}
+        />
+        <RNText style={tx('400', 12, t.colors.muted, { lineHeight: 18, marginTop: 10 })}>Phone numbers stay hidden until the work starts.</RNText>
+      </>
+    );
+  })();
 
   const questionsBlock =
     worker && !isService && realId && !verdict ? (
@@ -1296,18 +1361,24 @@ function TaskDetailBody() {
   // Desktop cards: the task (title card, details) on the left, the price, offer and poster on the right.
   const deskLeft = (top: number) => (
     <View style={{ paddingTop: top, gap: 16 }}>
-      <View style={deskCard}>
-        {titleBlock}
-        {optionsRow}
-      </View>
-      <View style={{ ...deskCard, paddingVertical: 8 }}>{detailRowsBlock}</View>
+      {sameCardBlock ? (
+        <View testID="task-card">{sameCardBlock}</View>
+      ) : (
+        <>
+          <View style={deskCard}>
+            {titleBlock}
+            {optionsRow}
+          </View>
+          <View style={{ ...deskCard, paddingVertical: 8 }}>{detailRowsBlock}</View>
+        </>
+      )}
       {questionsBlock}
       {offersBoard}
     </View>
   );
   const deskRight = (top: number) => (
     <View style={{ paddingTop: top, gap: 16 }}>
-      {priceRow ? <View style={{ ...deskCard, paddingVertical: 0 }}>{priceRow}</View> : null}
+      {priceRow && !sameCardBlock ? <View style={{ ...deskCard, paddingVertical: 0 }}>{priceRow}</View> : null}
       {inviteCard}
       {offerPanel}
       <View style={{ ...deskCard, padding: 18 }}>{posterCard}</View>
@@ -1357,6 +1428,7 @@ function TaskDetailBody() {
           width={Math.round(Math.min(440, Math.max(340, contentWidth('feed') * 0.27)))}
           left={
             <FadeIn>
+              {sameCardBlock ? <View testID="task-card">{sameCardBlock}</View> : (
               <View style={[cardSurface(t), { padding: 24 }]}>
                 <RNText style={tx('800', 11.5, tagInk(t, detail.tag), { letterSpacing: 1.2 })}>{detail.category ? detail.category.toUpperCase() : detail.tag}</RNText>
                 {live?.only ? <OnlyOnTaskDropPill style={{ marginTop: 8 }} /> : null}
@@ -1393,6 +1465,7 @@ function TaskDetailBody() {
                   <RNText style={tx('400', 12.5, t.colors.muted)}>Phone numbers stay hidden until the work starts.</RNText>
                 </View>
               </View>
+              )}
               {worker && !isService && realId && !verdict ? <TaskQuestions taskId={realId} role="ask" posterName={other?.name} style={{ marginTop: 16 }} /> : null}
               {offersBoard}
             </FadeIn>
@@ -1443,12 +1516,16 @@ function TaskDetailBody() {
       {tabbed ? null : headerRow}
       <View style={{ ...phoneCard, paddingVertical: 14 }}>{posterCard}</View>
       {nowHead}
-      <View testID="task-card" style={phoneCard}>
-        {titleBlock}
-        {priceRow}
-        {optionsRow}
-        {detailRowsBlock}
-      </View>
+      {sameCardBlock ? (
+        <View testID="task-card">{sameCardBlock}</View>
+      ) : (
+        <View testID="task-card" style={phoneCard}>
+          {titleBlock}
+          {priceRow}
+          {optionsRow}
+          {detailRowsBlock}
+        </View>
+      )}
       {offerPanel ? <View onLayout={(e) => onOfferLayout(e.nativeEvent.layout.y)}>{offerPanel}</View> : null}
       {inviteCard}
       {questionsBlock}

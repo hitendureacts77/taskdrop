@@ -2888,6 +2888,15 @@ Typical tickets are small, around ₹150 to ₹1,000 per task. All users are 18+
 <li class="gate-item"><label><input type="checkbox"> <span>At the production release: copy the three videos to the production app-media bucket (the app shows the poster and the lines until they are there).</span></label></li>
 </ul>
 </details>
+<details id="t1-34" data-short="Same task card for worker">
+<summary>[CLAUDE] <b>1.34</b> Your 6 Dec ask: the worker sees the same task card as the poster, with the offer box under it <small>· added 6 Dec · Done 6 Dec 2026 (PR 920) · waiting for your look on the phone</small></summary>
+<p><strong>What you said (6 Dec):</strong> "the card will be same for both poster and worker; for worker, he will have an extra functionality to offer and counter offer."</p>
+<p><strong>Built:</strong></p>
+<ul>
+<li class="gate-item"><label><input type="checkbox" checked> <span>One shared card (<code>components/TaskCard.tsx</code>, rows in <code>lib/taskCardRows.ts</code> with a unit test): header ("Your task" for the customer, "The task" for the worker), the description with its facts, the photo, and the Steps card. Your page looks exactly as before.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>The worker's page (phone Overview, desktop and two-pane) shows that card for a request: Budget, Closes by, Category, Difficulty, Location (typed address only once hired, else the area, else Remote / online), Distance, Skills, Steps; then the offer or counteroffer box, questions and "See all offers". Never Offers, Accepted offer, Your payment or Assignment. "Tasks posted" now sits once under the customer's name. Services, City Hunts, emergency tasks and Hire mode keep their cards.</span></label></li>
+</ul>
+</details>
 <blockquote class="gate" id="gate-1"><strong>GATE 1: do not start Step 3 until all of these are true</strong> (Step 2 can start at the same time as Step 1)</blockquote>
 <ul>
 <li>[-] Every decision has an answer (1.1). <strong>Future scope (your decision, 1 Nov 2026):</strong> no gate waits on it; each open decision is answered when the task that needs it comes up.</li>

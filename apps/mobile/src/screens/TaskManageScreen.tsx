@@ -23,9 +23,10 @@ import {
   timeLeft,
 } from '../components/kit';
 import { categoryLabel } from '../components/WorkCard';
-import { TaskMediaThumb } from '../components/TaskMediaThumb';
 import { FadeIn, tx } from '../components/primitives';
-import { TaskDescription, parseDescription, type ExtraRow } from '../components/TaskDescription';
+import { parseDescription } from '../components/TaskDescription';
+import { StepsCard, TaskCard, milestonesOf } from '../components/TaskCard';
+import { taskCardLocation, taskCardRows } from '../lib/taskCardRows';
 import { ReportSheet } from '../components/ReportSheet';
 import { AvatarPresence, PresenceLabel } from '../components/PresenceDot';
 import { useTheme } from '../providers/ThemeProvider';
@@ -101,18 +102,10 @@ const QUOTE_FILTERS: { key: QuoteFilter; label: string }[] = [
   { key: 'fastest', label: 'Fastest' },
 ];
 
-type Milestone = { title: string; pct: number };
 type Event = { at: string; title: string; body?: string; icon: IconName; stage: TimelineStage };
 
 /** Statuses that may carry a report: open now, or decided (the task then ends COMPLETED or CANCELLED). */
 const REPORT_STATUSES = ['DISPUTED', 'COMPLETED', 'AUTO_COMPLETED', 'CANCELLED'];
-
-function milestonesOf(v: unknown): Milestone[] {
-  if (!Array.isArray(v)) return [];
-  return v
-    .map((m) => m as Partial<Milestone>)
-    .filter((m): m is Milestone => typeof m.title === 'string' && typeof m.pct === 'number');
-}
 
 /**
  * One of my tasks, as its poster manages it: the overview (description,
@@ -629,41 +622,27 @@ export function TaskManageScreen() {
   const trackDeadline = tracker ? workDeadline(task, Date.now()) : null;
   // One details list (owner, 5 Dec): the description's own facts, then the task's facts, all under "Your task".
   const descFacts = parseDescription(task.description).facts;
-  const detailRows: ExtraRow[] = [];
-  const addRow = (label: string, value: string) => {
-    const same = descFacts.find((f) => f.label.toLowerCase() === label.toLowerCase());
-    if (same && same.value.trim().toLowerCase() === value.trim().toLowerCase()) return;
-    detailRows.push({ label: same ? (label === 'Location' ? 'Address' : `${label} (task)`) : label, value });
-  };
-  // While open, the offers count is on the tab and the way of choosing is the chip under the title.
-  if (!(task.status === 'OPEN' || trackShown)) addRow('Offers', String(bids.length));
-  addRow('Budget', rupees(task.benchmark_minor / 100));
-  if (task.locked_minor) addRow('Accepted offer', rupees(task.locked_minor / 100));
-  // An open report shows the money held in its own Money row.
-  if (!(task.status === 'DISPUTED' && task.funded_at)) addRow('Your payment', paymentLine(task, !!assignment, formatINR(escrow), Boolean(tracker)));
-  // No countdown once the work is sent, reported or the task has ended.
-  if (!(trackDeadline || reportShown || ['WORK_DONE', 'COMPLETED', 'AUTO_COMPLETED', 'CANCELLED'].includes(task.status))) {
-    addRow('Closes by', task.due_at ? formatDeadline(new Date(task.due_at)) + (left ? ` · ${left}` : '') : 'No fixed date · open task');
-  }
-  addRow('Category', categoryLabel(task));
-  if (task.difficulty) addRow('Difficulty', task.difficulty.charAt(0).toUpperCase() + task.difficulty.slice(1));
-  if (task.status !== 'OPEN') addRow('Assignment', task.assignment_mode === 'auto' ? 'Auto-hire' : 'See offers');
-  // A remote task has no place: say so, in the worker page's words, not "Not set" (1.32 live check).
-  addRow('Location', detail?.address ?? task.loc_label ?? (task.loc_lat == null ? 'Remote / online' : 'Not set'));
-  if ((task.skills ?? []).length > 0) {
-    detailRows.push({
-      label: 'Skills required',
-      node: (
-        <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {task.skills.map((s) => (
-            <View key={s} style={{ borderWidth: 1, borderColor: t.colors.line, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 }}>
-              <RNText style={tx('600', 11, t.colors.text)}>{s}</RNText>
-            </View>
-          ))}
-        </View>
-      ),
-    });
-  }
+  const detailRows = taskCardRows({
+    viewer: 'poster',
+    descFacts,
+    // While open, the offers count is on the tab and the way of choosing is the chip under the title.
+    offers: task.status === 'OPEN' || trackShown ? null : String(bids.length),
+    budget: rupees(task.benchmark_minor / 100),
+    acceptedOffer: task.locked_minor ? rupees(task.locked_minor / 100) : null,
+    // An open report shows the money held in its own Money row.
+    payment: task.status === 'DISPUTED' && task.funded_at ? null : paymentLine(task, !!assignment, formatINR(escrow), Boolean(tracker)),
+    // No countdown once the work is sent, reported or the task has ended.
+    closes:
+      trackDeadline || reportShown || ['WORK_DONE', 'COMPLETED', 'AUTO_COMPLETED', 'CANCELLED'].includes(task.status)
+        ? null
+        : task.due_at ? formatDeadline(new Date(task.due_at)) + (left ? ` · ${left}` : '') : 'No fixed date · open task',
+    category: categoryLabel(task),
+    difficulty: task.difficulty,
+    assignment: task.status !== 'OPEN' ? (task.assignment_mode === 'auto' ? 'Auto-hire' : 'See offers') : null,
+    // A remote task has no place: say so, in the worker page's words, not "Not set" (1.32 live check).
+    location: taskCardLocation('poster', { address: detail?.address, locLabel: task.loc_label, hasPin: task.loc_lat != null, rough: roughPlace }),
+    skills: task.skills ?? [],
+  });
   const hasNotices = Boolean(reportCard || tracker || (!twoPane && toldCard) || datePassed);
   const overview = (
     <>
@@ -690,43 +669,18 @@ export function TaskManageScreen() {
         </View>
       ) : null}
       {/* A clear break between the notices above and the task itself (V04a). */}
-      <View
-        accessibilityRole="header"
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: hasNotices ? 26 : 16 }}
-      >
-        <RNText style={tx('800', 17, t.colors.ink, { letterSpacing: -0.3 })}>Your task</RNText>
-        <View style={{ flex: 1, height: 1, backgroundColor: t.colors.line }} />
-      </View>
-      <View style={{ ...card, marginTop: 10, padding: 16 }}>
-        <TaskDescription text={task.description} title={task.title} size="sm" extraRows={detailRows} />
-        {task.media_path ? (
-          <View style={{ marginTop: 12 }}>
-            <TaskMediaThumb
-              path={task.media_path}
-              kind={task.media_kind === 'video' ? 'video' : 'image'}
-              seconds={task.media_seconds}
-              size={84}
-            />
-          </View>
-        ) : null}
-      </View>
+      <TaskCard
+        viewer="poster"
+        title={task.title}
+        description={task.description}
+        rows={detailRows}
+        media={task.media_path ? { path: task.media_path, kind: task.media_kind === 'video' ? 'video' : 'image', seconds: task.media_seconds } : null}
+        topGap={hasNotices ? 26 : 16}
+      />
 
       <TaskOptionsPanel task={task} onChanged={() => void load().catch((e) => reportError(e, 'task-manage'))} />
 
-      {milestones.length > 0 ? (
-        <View style={card}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Icon name="flag" size={16} color={t.colors.accent} />
-            <RNText style={tx('800', 15, t.colors.ink)}>Steps ({milestones.length})</RNText>
-          </View>
-          {milestones.map((m, i) => (
-            <View key={m.title} style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10, backgroundColor: t.colors.surface2, borderRadius: 10, padding: 11 }}>
-              <RNText style={tx('600', 13, t.colors.ink, { flex: 1 })}>{i + 1}. {m.title}</RNText>
-              <RNText style={tx('700', 12, t.colors.accentDeep)}>{rupees((base / 100) * (m.pct / 100))}</RNText>
-            </View>
-          ))}
-        </View>
-      ) : null}
+      <StepsCard steps={milestones} base={base} />
 
       <TaskQuestions taskId={task.id} role="answer" style={{ padding: 15, marginTop: 12 }} />
 
