@@ -460,6 +460,7 @@ begin
        and not exists (select 1 from public.task_invites i
                         where i.bid_id = b.id and i.status in ('waiting_payment', 'invited'))
        and not exists (select 1 from public.user_suspensions s where s.user_id = b.worker_id and s.lifted_at is null)
+       and not private.blocked_between(v_from.poster_id, b.worker_id)
        and not private.crew_hired_elsewhere(p_from, b.worker_id)
      order by b.created_at, b.id
        for update of b skip locked
@@ -543,6 +544,8 @@ begin
     select b.worker_id from public.bids b
      where b.task_id = new.id and b.worker_id <> new.poster_id
        and not exists (select 1 from public.assignments a where a.task_id = new.id and a.worker_id = b.worker_id)
+       and not private.blocked_between(new.poster_id, b.worker_id)
+       and not exists (select 1 from public.user_suspensions s where s.user_id = b.worker_id and s.lifted_at is null)
        -- Only someone whose last word from us was "your offer is closed".
        and (select n.kind from public.notifications n
              where n.user_id = b.worker_id and n.task_id = new.id and n.kind in ('offer_not_picked', 'offer_open_again')

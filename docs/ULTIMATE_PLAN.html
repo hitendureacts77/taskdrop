@@ -2900,6 +2900,151 @@ Typical tickets are small, around ₹150 to ₹1,000 per task. All users are 18+
 <li class="gate-item"><label><input type="checkbox" checked> <span>Your 6 Dec 4:30 PM recording: "for active tasks I can't see the poster task description" · Done 6 Dec: the job page (My Work, then a task that is hired, working or waiting for approval) now shows the same card, for the worker right under "You earn" and above the proof, for the customer after the money. The Deadline joins its rows when the banner does not already say it; the old Deadline and Where cards are gone.</span></label></li>
 </ul>
 </details>
+<details id="t1-36" data-short="Every flow checked and drawn">
+<summary>[CLAUDE] <b>1.36</b> Your 6 Dec ask: every flow in the app checked like a person would, drawn here, and the logic bugs fixed <small>· added 6 Dec · Done 6 Dec 2026 (PR 923) · waiting for your answer on 3 questions</small></summary>
+<p><strong>What you said (6 Dec):</strong> "go through all the flows ... it may be cancelled in middle, at third step, fourth step, after hire ... create that flow diagram in ultimate plan ... find logical bugs and fix them ... I want my app to be logically correct."</p>
+<p><strong>How to read the drawings:</strong> they show how the app works after the fixes below. Round boxes are where a task ends.</p>
+<p><strong>Drawing 1. The life of a task, when all goes well</strong></p>
+<div class="diagram"><pre class="mermaid">flowchart TD
+  Open["OPEN&lt;br/&gt;workers send offers"] --&gt;|"customer picks, or auto-hire"| Unpaid["HIRED, NOT PAID&lt;br/&gt;24 hours to pay"]
+  Open --&gt;|"customer pays and invites workers"| Invite["INVITED&lt;br/&gt;first to accept gets it"]
+  Unpaid --&gt;|"customer pays"| Paid["HIRED AND PAID&lt;br/&gt;money held"]
+  Invite --&gt;|"a worker accepts"| Paid
+  Paid --&gt;|"worker starts"| Started["WORKING&lt;br/&gt;address and contacts open"]
+  Started --&gt;|"worker sends proof"| Review["WORK SENT&lt;br/&gt;3 days to check it"]
+  Review --&gt;|"changes asked"| Changes["CHANGES ASKED"]
+  Changes --&gt;|"sent again"| Review
+  Review --&gt;|"approved, or 3 days with no answer"| Done(["COMPLETED&lt;br/&gt;worker is paid"])
+  Changes --&gt;|"approve as it is"| Done</pre></div>
+<p><strong>Drawing 1b. A hire that falls through: the task opens again</strong></p>
+<div class="diagram"><pre class="mermaid">flowchart LR
+  I["INVITED"] --&gt;|"all decline, or 24 hours pass"| O(["OPEN AGAIN&lt;br/&gt;anything paid comes back&lt;br/&gt;other offers count again"])
+  U["HIRED, NOT PAID"] --&gt;|"24 hours pass, customer picks someone else, or worker leaves"| O
+  P["HIRED AND PAID"] --&gt;|"worker can't do it"| O
+  W["WORKING"] --&gt;|"worker can't do it"| O
+  L["LATE"] --&gt;|"worker can't do it"| O</pre></div>
+<p><strong>Drawing 1c. The customer cancels</strong></p>
+<div class="diagram"><pre class="mermaid">flowchart LR
+  O["OPEN or INVITED"] --&gt;|"anything paid comes back"| C(["CANCELLED"])
+  U["HIRED, NOT PAID"] --&gt;|"nothing was paid"| C
+  P["HIRED AND PAID"] --&gt;|"full refund"| C
+  W["WORKING or LATE"] --&gt;|"5% to the worker, rest back"| C
+  R["WORK SENT or later"] --&gt;|"cannot cancel"| X["Approve, ask for changes or report"]</pre></div>
+<p><strong>Drawing 1d. Late work and problems</strong></p>
+<div class="diagram"><pre class="mermaid">flowchart LR
+  W["WORKING"] --&gt;|"finish time passes"| L["LATE"]
+  L --&gt;|"customer gives more time"| W
+  W --&gt;|"no finish time, 3 silent days"| R["REPORTED&lt;br/&gt;staff decide"]
+  L --&gt;|"problem reported"| R
+  S["WORK SENT or CHANGES ASKED"] --&gt;|"problem reported"| R
+  X["Worker suspended while working"] --&gt; R
+  R --&gt;|"pay the worker, or split"| D(["COMPLETED"])
+  R --&gt;|"refund the customer"| C(["CANCELLED"])</pre></div>
+<p><strong>Drawing 2. Stopping at each step, and where the money goes</strong></p>
+<div class="tablewrap"><table>
+<thead><tr><th>The task is at</th><th>Customer stops it</th><th>Worker stops it</th><th>Nobody does anything</th></tr></thead>
+<tbody>
+<tr><td>Open, offers coming in</td><td>Closed. Nothing was paid</td><td>Takes the offer back</td><td>Stays open; the "urgent" mark goes when its time passes</td></tr>
+<tr><td>Workers invited, customer paid</td><td>Closed, money back in full</td><td>Declines; the others can still accept</td><td>After 24 hours the invites end and the money goes back</td></tr>
+<tr><td>Hired, not paid</td><td>"Pick someone else" opens the task again, or cancel closes it. Nothing was paid</td><td>Task opens again, other offers count again</td><td>After 24 hours the task opens again</td></tr>
+<tr><td>Hired and paid, not started</td><td>Cancelled, full refund</td><td>Full refund, task opens again</td><td>Both are reminded once; either can stop it</td></tr>
+<tr><td>Working</td><td>Cancelled. 5% goes to the worker, the rest comes back</td><td>Full refund, task opens again</td><td>Becomes late when the finish time passes. With no finish time, the customer can report after 3 silent days</td></tr>
+<tr><td>Late</td><td>Give more time, report a problem, or cancel (5% still goes to the worker, see decision 1)</td><td>Full refund, task opens again</td><td>Stays late; the customer is told what they can do</td></tr>
+<tr><td>Work sent</td><td>Cannot cancel: approve, ask for changes or report</td><td>Cannot leave; can report</td><td>After 3 days it is approved and the worker is paid</td></tr>
+<tr><td>Changes asked</td><td>Approve or report</td><td>Send again or report</td><td>Waits for either person</td></tr>
+<tr><td>Reported</td><td>Staff decide: pay, refund or split</td><td>Same</td><td>Staff queue</td></tr>
+</tbody>
+</table></div>
+<p><strong>Drawing 3. The money</strong></p>
+<div class="diagram"><pre class="mermaid">flowchart TD
+  Pay["Customer pays offer + 3%"] --&gt; Held["Held by the payment company"]
+  Held --&gt;|"approved"| W(["Worker gets the offer minus 10%"])
+  Held --&gt;|"stopped before the start, or the worker leaves"| C(["Customer gets everything back"])
+  Held --&gt;|"customer cancels after the start"| F(["5% to the worker, rest to the customer"])
+  Held --&gt;|"report"| S["Staff decide"]
+  S --&gt; W
+  S --&gt; C
+  S --&gt; Split(["Shared: each sees their own true amount"])</pre></div>
+<p><strong>Drawing 4. The special kinds of task</strong></p>
+<div class="diagram"><pre class="mermaid">flowchart LR
+  A["AUTO-HIRE"] --&gt; A1["First offer within budget, for your date,&lt;br/&gt;from a worker who can be paid"] --&gt; A2["Hired, 24 hours to pay"]
+  B["REPEAT"] --&gt;|"completed"| B1["Next one is posted by itself"]
+  B --&gt;|"cancelled, or a problem was reported"| B2(["Repeating ends"])
+  C["CREW"] --&gt; C1["One place per worker"] --&gt;|"a place is filled"| C2["Other offers move to the next open place"]
+  D["EMERGENCY"] --&gt; D1["Workers nearby alerted at once&lt;br/&gt;(at night: only those using the app)"] --&gt;|"time passes"| D2["Red mark goes, post stays open"]
+  E["SERVICE"] --&gt; E1["Customer sends that worker a task"] --&gt; E2["Normal task with offers"]</pre></div>
+<p><strong>Drawing 5. People: account, chat, reviews</strong></p>
+<div class="diagram"><pre class="mermaid">flowchart TD
+  G["Guest taps Post or Offer"] --&gt; S["Sign in"] --&gt; Age{"18 or older?"}
+  Age --&gt;|"no"| L(["Locked"])
+  Age --&gt;|"yes"| N["Username"] --&gt; A["Account active&lt;br/&gt;what they started goes on"]
+  A --&gt;|"deletes account"| Q{"Live task or money?"}
+  Q --&gt;|"yes"| W["Finish it first"]
+  Q --&gt;|"no"| E(["Posts closed, details erased"])</pre></div>
+<div class="diagram"><pre class="mermaid">flowchart LR
+  S["WORKER SUSPENDED"] --&gt;|"work not started"| S1["Task opens again, customer refunded"]
+  S --&gt;|"work started"| S2["Becomes a report, staff decide"]
+  H["HIRED"] --&gt; C["Private chat opens"]
+  C --&gt;|"completed"| C1["Open 48 hours more, then deleted&lt;br/&gt;each side can review the other once"]
+  C --&gt;|"cancelled"| C2["Closed, can be read for 48 hours"]</pre></div>
+<p><strong>Logic bugs found and fixed:</strong></p>
+<p>*Dates and silence*</p>
+<ul>
+<li class="gate-item"><label><input type="checkbox" checked> <span>A hire with a later finish date changed your own date for good. When that hire ends, your date comes back.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>A worker who promised "5 hours" on a task with no date was never late. The hours now count from the start.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>You could not give a late worker more time. "Give more time" is now on the task (only later, never earlier).</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>A started task with no date and a silent worker had no way out except paying 5%. After 3 silent days you can report it for free.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>Paid but never started: nobody was told. Both people are now reminded once.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>Auto-hire took offers asking for a later date than yours. It now leaves those for you to decide.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>Your 24 hours to pay ran out while the worker was still setting up their UPI. They now start when paying is possible.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>"Your offer is closed" was the last word even when the task opened again. Those workers now hear their offer counts again, and workers hear when an open task's date changes.</span></label></li>
+</ul>
+<p>*Hiring and offers*</p>
+<ul>
+<li class="gate-item"><label><input type="checkbox" checked> <span>A new account could pay to invite a worker whose price was over its limit, and then nobody could accept. Refused before paying now.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>An invite kept the price but not the finish date. Both are kept now.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>An offer whose invite was over could never be taken back or declined. It can now.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>You paid for invites, then the last invited worker was blocked, suspended or deleted: the task got stuck. The round now ends and your money comes back.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>"Pick someone else" worked only while the worker had no UPI. It now works on any hire you have not paid for; a payment that lands late is sent back in full.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>Crew: one worker could be hired for two places, and good offers were closed when one place was filled. Now one place per worker, and the other offers move to the next open place.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>A worker suspended in the middle of a task left your money stuck. Not started: full refund and the task opens again. Started: it becomes a report and staff decide.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>A worker had no button to leave a task. "I can't do this task" is there until the work is sent.</span></label></li>
+</ul>
+<p>*Around the task*</p>
+<ul>
+<li class="gate-item"><label><input type="checkbox" checked> <span>A repeat task lost its "per hour" price, and repeated even after a reported problem. Both fixed.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>Emergency alerts could be held back for a test group or until 8 am. They now go at once; at night only to people using the app.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>City Hunts could be posted but never paid under the new money flow. Hidden and refused for now.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>A paid promotion ended for good when someone was hired, even if the hire fell through. It now waits and goes on.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>A worker was not told when their UPI was accepted or refused, and could never change it. Both work now, and a change is always told to the owner of the account.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>"Send a task" did not reach workers you never hired. It now reaches any worker with skills.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>After a cancel the worker could no longer read the chat. Both can read it until it is deleted.</span></label></li>
+</ul>
+<p>*What the screens say*</p>
+<ul>
+<li class="gate-item"><label><input type="checkbox" checked> <span>A shared decision showed the full price to both people, and a full refund showed a fine. Screens now show the recorded amounts.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>"The customer has not paid" showed when the worker's own UPI was missing, or while the payment was being confirmed. Each case has its own words now.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>You could not approve after asking for changes. "Approve as it is" is there now.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>A task that opened again still showed the old worker. Gone; that worker's offer is back under Offers.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>"Needs you" missed changes asked and counted reported tasks. Fixed, and the badge counts the same.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>Buttons the server would refuse (choose an offer during invites, decline a once-hired worker) are hidden.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>A review could go to the wrong side when Hire / Earn was switched. The task decides now.</span></label></li>
+</ul>
+<p><strong>Waiting for your answer (nothing is broken while you decide):</strong></p>
+<ol start="1">
+<li>You cancel a task when the worker is already late: should the worker still get the 5%? Today yes; reporting is free. Claude's advice: no.</li>
+<li>City Hunt has no way to pay under the new money flow, so it is hidden. Build it, or keep it hidden until after launch? Advice: keep hidden.</li>
+<li>A wrong birth date locks a person out and support cannot undo it. Add an admin button? Advice: yes.</li>
+</ol>
+<p><strong>For later (small, not blocking launch):</strong></p>
+<ul>
+<li>A problem report cannot be taken back once the two people have settled it themselves.</li>
+<li>Auto-hire does not look again at an offer lowered into the budget, or after you raise the budget.</li>
+<li>Crew: a per-hour price is shared between the workers, and "Post again" on one place posts only that share.</li>
+<li>Hidden reviews count in streaks, invited workers are not told when a round ends, and a suspended customer's open posts still collect offers (H64).</li>
+<li>The Terms still describe the old rules in a few places (promotion money, splitting a report, the wallet). For the lawyer pass (S.3).</li>
+</ul>
+</details>
 <blockquote class="gate" id="gate-1"><strong>GATE 1: do not start Step 3 until all of these are true</strong> (Step 2 can start at the same time as Step 1)</blockquote>
 <ul>
 <li>[-] Every decision has an answer (1.1). <strong>Future scope (your decision, 1 Nov 2026):</strong> no gate waits on it; each open decision is answered when the task that needs it comes up.</li>
@@ -7153,6 +7298,7 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
 <hr>
 <h2 id="changelog">Changelog</h2>
 <ul>
+<li><strong>2026-12-06 (Every flow checked, drawn and fixed, task 1.36 · Done 6 Dec):</strong> [x] you asked for every flow to be checked like a person would. Task 1.36 has the flow drawings (the life of a task, stopping at each step and the money, special tasks, people), the logic bugs fixed (migrations 331 to 334, PR 923) and 3 questions waiting for your answer.</li>
 <li><strong>2026-12-05 (Every open pull request merged or closed · Done 5 Dec):</strong> [x] you asked for no open pull requests. Merged: app 858, 862 (no phone code), 863 (Find work box), 865, 873, 785 (playbook), 817 (GitHub Actions versions); admin 103 and 104 (package updates). Closed unmerged: 839, 805 and 819 (out-of-date plan notes; the Google sign-in state is rewritten under 2.22 (e)), 818 (package update that broke the type check), admin 76 (Cloudflare draft that waits for money day; branch kept). Then the staging app with all of it was installed on your phone at 13:08; staging server and website deploy run passed.</li>
 <li><strong>2026-12-05 (No phone code on screen; Enhance with AI for guests · Done 5 Dec):</strong> [x] the guest "Post my task" sheet and the sign-in page no longer show the number box or texted code: WhatsApp and Google only (you, 5 Dec: "We are not using any OTP features"). The admin switch stays on for staging because automated tests sign in with the on-screen code; only test browsers (or a staging link with <code>?phone-door=1</code>) see it. "Enhance my post with AI" was already live on taskdrop.in but hidden from guests; guests now see it, sign in with WhatsApp or Google on tap, and the rewrite runs by itself. Production: switch <code>signin_phone</code> off there with the S.6 release.</li>
 <li><strong>2026-12-05 (1 Dec video rows L and M · Done 5 Dec):</strong> [x] busy walkthrough maps retaken with today's words; Profile reviews per role (PR 722) recorded under task 1.23.</li>

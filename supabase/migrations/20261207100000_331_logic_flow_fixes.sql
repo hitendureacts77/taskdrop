@@ -484,6 +484,8 @@ begin
       from public.task_holds h join public.tasks t on t.id = h.task_id
      where h.worker_id = p_worker and h.status = 'awaiting_payment'
        and (h.expires_at is null or h.expires_at > now())
+       -- A hire paid by an invite round has nothing more to pay.
+       and not exists (select 1 from public.task_funds f where f.hold_id = h.id)
   loop
     -- 331: the poster could not pay until now, so their full time to pay starts here.
     update public.task_holds
