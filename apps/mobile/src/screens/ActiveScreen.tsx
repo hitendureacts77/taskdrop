@@ -15,7 +15,6 @@ import { TwoPane } from '../components/TwoPane';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
 import {
   Caption,
-  DetailRow,
   MoneyNote,
   MoneyRow,
   PersonFace,
@@ -65,6 +64,11 @@ import { clockBig, clockSentence, jobClock, jobDeadline, whenText, type JobClock
 import { jobPaid, showWorkerFee } from '../lib/workerMoney';
 import { ReportCard, type ReportInfo } from '../components/TaskProgressCards';
 import { listDisputeReasons } from '../data/extras';
+import { TaskCard, milestonesOf } from '../components/TaskCard';
+import { parseDescription } from '../components/TaskDescription';
+import { categoryLabel } from '../components/WorkCard';
+import { taskCardLocation, taskCardRows, type CardRow } from '../lib/taskCardRows';
+import { roughPlace } from '../lib/place';
 
 /** Statuses that may carry a report: open now, or decided (the task then ends approved or closed). */
 const WORKER_REPORT_STATUSES = ['DISPUTED', 'COMPLETED', 'AUTO_COMPLETED', 'CANCELLED'];
@@ -846,38 +850,45 @@ export function ActiveScreen() {
   // Time on the job, as a small stat: frozen once the work is done.
   const timeOnJob = startedAt ? (doneAt ? `Done in ${span(doneAt - startedAt)}` : running ? <Ticking text={(at) => `${span(at - startedAt)} so far`} /> : null) : null;
 
-  // The poster's job details in one card; the worker's board keeps Deadline and Where as their own cards.
-  // The exact address: only the customer and the person hired can read it (the database decides).
-  const detailsCards = worker ? (
+  // The task itself, on the same card both sides read on the Apply and task pages (owner, 6 Dec 2026: "for active
+  // tasks I can't see the poster task description here"). The deadline joins its rows unless the banner's clock
+  // already says it; the exact address shows only to the customer and the person hired (the database decides).
+  const viewer = worker ? 'worker' : 'poster';
+  const cardRows: CardRow[] = taskCardRows({
+    viewer,
+    descFacts: parseDescription(task.description).facts,
+    budget: formatINR(task.benchmark_minor),
+    closes: null,
+    category: categoryLabel(task),
+    difficulty: task.difficulty,
+    location: taskCardLocation(viewer, { address: detail.address, locLabel: task.loc_label, hasPin: task.loc_lat != null, rough: roughPlace }),
+    skills: task.skills ?? [],
+  });
+  if (!(running && startedAt && clockDeadline !== null)) {
+    cardRows.splice(cardRows.findIndex((r) => r.label === 'Budget') + 1, 0, { label: 'Deadline', value: dueText });
+  }
+  const detailsCards = (
     <>
-      {/* While the work runs, the banner's clock says "Submit by …" / "Was due …"; the date is not repeated here. */}
-      {running && startedAt && clockDeadline !== null ? null : (
-        <SectionCard caption="Deadline">
-          <RNText style={tx('800', 14, t.colors.ink, { marginTop: 4 })}>{dueText}</RNText>
-          <RNText style={tx('400', 11, t.colors.muted, { marginTop: 2 })}>Set by the customer</RNText>
-        </SectionCard>
-      )}
+      <TaskCard
+        viewer={viewer}
+        title={task.title}
+        description={task.description}
+        rows={cardRows}
+        media={task.media_path ? { path: task.media_path, kind: task.media_kind === 'video' ? 'video' : 'image', seconds: task.media_seconds } : null}
+        steps={milestonesOf(task.milestones)}
+        base={task.benchmark_minor}
+        topGap={split ? 4 : 22}
+        testID="active-task-card"
+      />
       {detail.address ? (
-        <SectionCard caption="Where">
-          <RNText style={tx('700', 14, t.colors.ink, { marginTop: 4 })}>{detail.address}</RNText>
-          <RNText style={tx('400', 11, t.colors.muted, { marginTop: 2 })}>Shared only with the person on this task</RNText>
-        </SectionCard>
+        <RNText style={tx('400', 12, t.colors.muted, { lineHeight: 18, marginTop: 8 })}>The address is shared only with the person on this task.</RNText>
       ) : null}
-      {timeOnJob && doneAt ? (
+      {timeOnJob && (doneAt || !worker) ? (
         <SectionCard caption="Time on task">
           <RNText style={tx('700', 14, t.colors.ink, { marginTop: 4 })}>{timeOnJob}</RNText>
         </SectionCard>
       ) : null}
     </>
-  ) : (
-    <SectionCard caption="Task details">
-      <View style={{ marginTop: 4 }}>
-        {/* While the work runs, the banner's clock already says the deadline. */}
-        {running && startedAt && clockDeadline !== null ? null : <DetailRow icon="calendar" value={dueText} sub="Deadline · set by you" />}
-        {detail.address ? <DetailRow icon="pin" value={detail.address} sub="Shared only with the person on this task" /> : null}
-        {timeOnJob ? <DetailRow icon={doneAt ? 'check' : 'clock'} value={timeOnJob} sub="Time on task" /> : null}
-      </View>
-    </SectionCard>
   );
 
   // What happens after the worker sends the work, in the live rule numbers.
@@ -964,6 +975,7 @@ export function ActiveScreen() {
         {worker ? (
           <>
             {moneyCard}
+            {detailsCards}
             {proofCard ?? proofForm}
             {historyCard}
           </>
@@ -972,11 +984,11 @@ export function ActiveScreen() {
             {proofCard}
             {historyCard}
             {moneyCard}
+            {detailsCards}
           </>
         )}
         {progressCard}
         {crewCard}
-        {detailsCards}
         {whatNext}
         {bottomReport}
       </View>
