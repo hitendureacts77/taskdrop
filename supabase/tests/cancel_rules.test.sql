@@ -97,6 +97,41 @@ begin
     raise exception 'FAIL: the cancellation log does not record the fine';
   end if;
 
+  -- ---- a late worker gets no fine: the customer gets everything back (335) -----
+  foreach v_status in array array['TASK_STARTED', 'OVERDUE', 'PAID_LATE'] loop
+    perform set_config('role', 'postgres', true);
+    update public.wallets set balance_minor = 5000000 where user_id = v_poster;
+    update public.wallets set balance_minor = 0 where user_id = v_worker;
+    insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes)
+    values (v_poster, 'services', 'late ' || v_status, 100000, 240) returning id into v_task;
+    perform pg_temp.become(v_worker);
+    insert into public.bids (task_id, worker_id, price_minor, time_limit_minutes)
+    values (v_task, v_worker, 200000, 240) returning id into v_bid;
+    perform pg_temp.become(v_poster);
+    perform public.lock_bid(v_bid);
+    perform pg_temp.become(v_worker);
+    perform public.start_task(v_task);
+    perform set_config('role', 'postgres', true);
+    perform set_config('request.jwt.claims', '', true);
+    update public.tasks
+       set due_at = now() - interval '1 hour',
+           funded_at = case when v_status = 'PAID_LATE' then now() else now() - interval '2 days' end,
+           status = case when v_status = 'TASK_STARTED' then 'TASK_STARTED' else 'OVERDUE' end::public.task_status
+     where id = v_task;
+    perform pg_temp.become(v_poster);
+    perform public.cancel_task(v_task);
+    -- A customer who paid only after the date made the delay: the fine stays.
+    v_fine := case when v_status = 'PAID_LATE'
+                   then round(200000 * private.setting_num('post_start_cancel_penalty_pct', 0.05))::bigint else 0 end;
+    perform set_config('role', 'postgres', true);
+    if (select balance_minor from public.wallets where user_id = v_worker) <> v_fine
+       or (select balance_minor from public.wallets where user_id = v_poster) <> 5000000 - v_fine then
+      raise exception 'FAIL: % cancelled late: the worker has %, the customer %, expected a fine of %', v_status,
+        (select balance_minor from public.wallets where user_id = v_worker),
+        (select balance_minor from public.wallets where user_id = v_poster), v_fine;
+    end if;
+  end loop;
+
   -- ---- a worker stepping off hands the task back to the market ----------
   insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes)
   values (v_poster, 'services', 'worker quits', 100000, 240) returning id into v_task;

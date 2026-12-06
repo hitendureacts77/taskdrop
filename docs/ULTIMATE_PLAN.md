@@ -2808,7 +2808,7 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 - [x] Your 6 Dec 4:30 PM recording: "for active tasks I can't see the poster task description" · Done 6 Dec: the job page (My Work, then a task that is hired, working or waiting for approval) now shows the same card, for the worker right under "You earn" and above the proof, for the customer after the money. The Deadline joins its rows when the banner does not already say it; the old Deadline and Where cards are gone.
 </details>
 <details id="t1-36" data-short="Every flow checked and drawn">
-<summary>[CLAUDE] <b>1.36</b> Your 6 Dec ask: every flow in the app checked like a person would, drawn here, and the logic bugs fixed <small>· added 6 Dec · Done 6 Dec 2026 (PR 923) · waiting for your answer on 3 questions</small></summary>
+<summary>[CLAUDE] <b>1.36</b> Your 6 Dec ask: every flow in the app checked like a person would, drawn here, and the logic bugs fixed <small>· added 6 Dec · Done 6 Dec 2026 (PR 923; your 3 answers built, migration 335)</small></summary>
 
 **What you said (6 Dec):** "go through all the flows ... it may be cancelled in middle, at third step, fourth step, after hire ... create that flow diagram in ultimate plan ... find logical bugs and fix them ... I want my app to be logically correct."
 
@@ -2848,7 +2848,8 @@ flowchart LR
   O["OPEN or INVITED"] -->|"anything paid comes back"| C(["CANCELLED"])
   U["HIRED, NOT PAID"] -->|"nothing was paid"| C
   P["HIRED AND PAID"] -->|"full refund"| C
-  W["WORKING or LATE"] -->|"5% to the worker, rest back"| C
+  W["WORKING, on time"] -->|"5% to the worker, rest back"| C
+  W2["LATE"] -->|"full refund"| C
   R["WORK SENT or later"] -->|"cannot cancel"| X["Approve, ask for changes or report"]
 ```
 
@@ -2875,7 +2876,7 @@ flowchart LR
 | Hired, not paid | "Pick someone else" opens the task again, or cancel closes it. Nothing was paid | Task opens again, other offers count again | After 24 hours the task opens again |
 | Hired and paid, not started | Cancelled, full refund | Full refund, task opens again | Both are reminded once; either can stop it |
 | Working | Cancelled. 5% goes to the worker, the rest comes back | Full refund, task opens again | Becomes late when the finish time passes. With no finish time, the customer can report after 3 silent days |
-| Late | Give more time, report a problem, or cancel (5% still goes to the worker, see decision 1) | Full refund, task opens again | Stays late; the customer is told what they can do |
+| Late | Give more time, report a problem, or cancel with a full refund (the worker gets nothing) | Full refund, task opens again | Stays late; the customer is told what they can do |
 | Work sent | Cannot cancel: approve, ask for changes or report | Cannot leave; can report | After 3 days it is approved and the worker is paid |
 | Changes asked | Approve or report | Send again or report | Waits for either person |
 | Reported | Staff decide: pay, refund or split | Same | Staff queue |
@@ -2887,7 +2888,8 @@ flowchart TD
   Pay["Customer pays offer + 3%"] --> Held["Held by the payment company"]
   Held -->|"approved"| W(["Worker gets the offer minus 10%"])
   Held -->|"stopped before the start, or the worker leaves"| C(["Customer gets everything back"])
-  Held -->|"customer cancels after the start"| F(["5% to the worker, rest to the customer"])
+  Held -->|"customer cancels while the worker is late"| C
+  Held -->|"customer cancels after the start, worker on time"| F(["5% to the worker, rest to the customer"])
   Held -->|"report"| S["Staff decide"]
   S --> W
   S --> C
@@ -2912,6 +2914,7 @@ flowchart LR
 flowchart TD
   G["Guest taps Post or Offer"] --> S["Sign in"] --> Age{"18 or older?"}
   Age -->|"no"| L(["Locked"])
+  L -->|"typed it wrong: support checks their age and fixes the date"| Age
   Age -->|"yes"| N["Username"] --> A["Account active<br/>what they started goes on"]
   A -->|"deletes account"| Q{"Live task or money?"}
   Q -->|"yes"| W["Finish it first"]
@@ -2967,10 +2970,10 @@ flowchart LR
 - [x] Buttons the server would refuse (choose an offer during invites, decline a once-hired worker) are hidden.
 - [x] A review could go to the wrong side when Hire / Earn was switched. The task decides now.
 
-**Waiting for your answer (nothing is broken while you decide):**
-1. You cancel a task when the worker is already late: should the worker still get the 5%? Today yes; reporting is free. Claude's advice: no.
-2. City Hunt has no way to pay under the new money flow, so it is hidden. Build it, or keep it hidden until after launch? Advice: keep hidden.
-3. A wrong birth date locks a person out and support cannot undo it. Add an admin button? Advice: yes.
+**Your answers (6 Dec: "Yes, all three"):**
+1. [x] You cancel a task when the worker is already late: the worker gets nothing and you get everything back. (If you paid only after the date had passed, the delay was not theirs, so the 5% stays.)
+2. [x] City Hunt stays hidden until after launch.
+3. [x] Support can fix a wrong birth date: the button "Fix a wrong birth date" in the admin, on the People page and on a locked person's page. A locked phone gets "Support fixed my birth date".
 
 **For later (small, not blocking launch):**
 - A problem report cannot be taken back once the two people have settled it themselves.
@@ -7798,7 +7801,7 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 
 ## Changelog
 
-- **2026-12-06 (Every flow checked, drawn and fixed, task 1.36 · Done 6 Dec):** [x] you asked for every flow to be checked like a person would. Task 1.36 has the flow drawings (the life of a task, stopping at each step and the money, special tasks, people), the logic bugs fixed (migrations 331 to 334, PR 923) and 3 questions waiting for your answer.
+- **2026-12-06 (Every flow checked, drawn and fixed, task 1.36 · Done 6 Dec):** [x] you asked for every flow to be checked like a person would. Task 1.36 has the flow drawings (the life of a task, stopping at each step and the money, special tasks, people), the logic bugs fixed (migrations 331 to 334, PR 923). You answered its 3 questions the same day ("Yes, all three"): no 5% for a late worker, City Hunt hidden until after launch, support can fix a wrong birth date (migration 335).
 - **2026-12-05 (Every open pull request merged or closed · Done 5 Dec):** [x] you asked for no open pull requests. Merged: app 858, 862 (no phone code), 863 (Find work box), 865, 873, 785 (playbook), 817 (GitHub Actions versions); admin 103 and 104 (package updates). Closed unmerged: 839, 805 and 819 (out-of-date plan notes; the Google sign-in state is rewritten under 2.22 (e)), 818 (package update that broke the type check), admin 76 (Cloudflare draft that waits for money day; branch kept). Then the staging app with all of it was installed on your phone at 13:08; staging server and website deploy run passed.
 - **2026-12-05 (No phone code on screen; Enhance with AI for guests · Done 5 Dec):** [x] the guest "Post my task" sheet and the sign-in page no longer show the number box or texted code: WhatsApp and Google only (you, 5 Dec: "We are not using any OTP features"). The admin switch stays on for staging because automated tests sign in with the on-screen code; only test browsers (or a staging link with `?phone-door=1`) see it. "Enhance my post with AI" was already live on taskdrop.in but hidden from guests; guests now see it, sign in with WhatsApp or Google on tap, and the rewrite runs by itself. Production: switch `signin_phone` off there with the S.6 release.
 - **2026-12-05 (1 Dec video rows L and M · Done 5 Dec):** [x] busy walkthrough maps retaken with today's words; Profile reviews per role (PR 722) recorded under task 1.23.

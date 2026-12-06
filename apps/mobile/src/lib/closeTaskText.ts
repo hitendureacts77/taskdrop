@@ -1,16 +1,38 @@
 /**
  * What "Close task" says before the poster confirms (W2-3). Once the worker has started (TASK_STARTED or
  * OVERDUE, the same statuses cancel_task fines on the server), closing costs the poster a fine that goes to
- * the worker, so "everything comes back" would be wrong. Pure, tested in Node (closeTaskText.test.ts).
+ * the worker, so "everything comes back" would be wrong. A late worker gets no fine (owner, 6 Dec 2026).
+ * Pure, tested in Node (closeTaskText.test.ts).
  */
 
 const STARTED = ['TASK_STARTED', 'OVERDUE'];
+
+/**
+ * The same rule as private.worker_is_late (migration 335): work has started, the agreed date has passed, and the
+ * customer had paid before it. Then cancelling gives the customer everything back.
+ */
+export function workerIsLate(x: { status: string; dueAt?: string | null; fundedAt?: string | null }, now = Date.now()): boolean {
+  if (!STARTED.includes(x.status) || !x.dueAt) return false;
+  const due = Date.parse(x.dueAt);
+  return due < now && (!x.fundedAt || Date.parse(x.fundedAt) < due);
+}
+
+/** What cancelling costs the customer now, in paise: the fine once work has started, nothing when the worker is late. */
+export function cancelFineNow(
+  task: { status: string; locked_minor?: number | null; due_at?: string | null; funded_at?: string | null },
+  pct: number,
+  now = Date.now(),
+): number {
+  if (!task.funded_at || !STARTED.includes(task.status)) return 0;
+  if (workerIsLate({ status: task.status, dueAt: task.due_at, fundedAt: task.funded_at }, now)) return 0;
+  return Math.round((task.locked_minor ?? 0) * pct);
+}
 
 export type CloseTaskInput = {
   title: string;
   status: string;
   funded: boolean;
-  /** The fine in paise (postStartCancelFine of the locked price); used only once work has started. */
+  /** What cancelling costs now, in paise (cancelFineNow); used only once work has started. */
   fineMinor: number;
   /** The fine as a whole percent, for the words ("5%"). */
   finePct: number;
@@ -37,7 +59,7 @@ export function runningPromotionTaskIds(rows: ReadonlyArray<{ task_id: string; s
  */
 export function hireFineNote(x: { fineMinor: number; finePct: number; money: (minor: number) => string }): string {
   if (x.fineMinor <= 0) return 'If the task is cancelled before the worker starts, all of it comes back.';
-  return `If the task is cancelled before the worker starts, all of it comes back. Once they have started, cancelling costs a ${x.finePct}% fine (${x.money(x.fineMinor)} on this offer) that goes to the worker; the rest still comes back.`;
+  return `If the task is cancelled before the worker starts, all of it comes back. Once they have started, cancelling costs a ${x.finePct}% fine (${x.money(x.fineMinor)} on this offer) that goes to the worker; the rest still comes back. If they are late, all of it comes back.`;
 }
 
 export function closeTaskText(x: CloseTaskInput): { sub: string; message: string } {

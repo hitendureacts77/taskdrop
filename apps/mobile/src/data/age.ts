@@ -14,6 +14,8 @@ import { createAgeLock } from '../lib/ageLock';
  * Instagram/Facebook do it; lib/ageLock.ts): the birth step on this device then
  * shows the refusal and a way to contact support, never a date field. The
  * server refuses the same number or email on any device (migration 308).
+ * Only support can put a wrong birth date right (migration 335): the account
+ * then passes on the server, so the device's lock no longer matters to it.
  */
 
 /** The under-18 lock on this device (AsyncStorage; localStorage on the web). */
@@ -45,7 +47,24 @@ export async function ageStatus(userId: string): Promise<AgeStatus> {
     await rememberOk(userId);
     return 'ok';
   }
+  // Support may have corrected the birth date before this account existed. No answer here only means "ask".
+  if (await callApi<boolean>('useAgeFix').catch(() => false)) {
+    await rememberOk(userId);
+    return 'ok';
+  }
   return 'needed';
+}
+
+/**
+ * "Support fixed my birth date" on a locked device made this account a moment ago. 'blocked' means support did not:
+ * the server has deleted the new account again, and the caller should sign out.
+ */
+export async function claimSupportFix(): Promise<'ok' | 'blocked'> {
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) throw new Error('Sign in first');
+  if (!(await callApi<boolean>('useAgeFix', { closeUnused: true }))) return 'blocked';
+  await rememberOk(auth.user.id);
+  return 'ok';
 }
 
 /**

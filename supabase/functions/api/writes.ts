@@ -926,6 +926,9 @@ export const WRITE_OPS: Record<string, Op> = {
     return { p_birth_date: v };
   }),
 
+  /** Did support correct this account's birth date (migration 335)? closeUnused deletes a just-made account when not. */
+  useAgeFix: rpcOp("use_age_fix", (a) => ({ p_close_unused: a.closeUnused === true })),
+
   /**
    * Delete the caller's account (migration 087). The database empties it and
    * signs it out everywhere in one transaction, then hands back the storage

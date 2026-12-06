@@ -39,7 +39,7 @@ Amounts, all in paise, worked out in one place (`packages/rules` `planBSplit`, a
 | 3 | Worker marks done | Nothing moves. 3 days to approve or report | The payment company |
 | 4 | Poster approves, or 3 days pass | The hold becomes "release asked". The money worker releases `worker_share` to the worker. TaskDrop's part settles to TaskDrop | Worker and TaskDrop |
 | 5 | Poster cancels before work starts | Full refund of `charged` to the original card or UPI | Back to the poster |
-| 6 | Poster cancels after work starts | `fine` = `round(offer × 0.05)` is released to the worker; `charged − fine` is refunded | Split |
+| 6 | Poster cancels after work starts | `fine` = `round(offer × 0.05)` is released to the worker; `charged − fine` is refunded. No fine when the worker is late (agreed date passed, customer paid before it; migration 335): full refund | Split |
 | 7 | Worker walks away | Full refund of `charged`; the task opens again; a new hire pays again | Back to the poster |
 | 8 | Dispute | The hold stays on hold. Staff decide: worker wins = row 4, poster wins = row 5 | The payment company |
 

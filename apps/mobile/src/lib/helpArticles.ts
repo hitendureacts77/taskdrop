@@ -65,7 +65,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: 'What does TaskDrop charge?',
     body: [
       'Posting a task and making offers are free. TaskDrop is free to join.',
-      'You pay a service fee added on top of the offer you accept. The worker pays a TaskDrop fee, taken from the task’s price when payment is released. There is also a fee if the customer cancels after work has started.',
+      'You pay a service fee added on top of the offer you accept. The worker pays a TaskDrop fee, taken from the task’s price when payment is released. There is also a fee if the customer cancels after work has started, unless the worker is late.',
       'The How fees work page always shows the current figures.',
     ],
     keywords: 'cost price fee charge percent service fee taskdrop fee commission',
@@ -87,6 +87,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     body: [
       '• If you cancel before work starts, it costs nothing and your money comes back.',
       '• If you cancel after the worker has started, they are paid a small cancellation fee for the time they put in and the rest is refunded.',
+      '• If the agreed date has passed and the work is not sent, you can cancel and get everything back.',
       '• If a dispute is decided in your favour, you get back everything you paid for the task, including the service fee.',
       'Once the work has been handed in, open a dispute instead of cancelling.',
     ],
@@ -137,7 +138,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     topic: 'posting',
     title: 'Can I cancel a task?',
     body: [
-      'Yes. Before work starts it costs nothing and your money comes back. If the worker has already started, they are paid a small cancellation fee for the time they put in and the rest is refunded.',
+      'Yes. Before work starts it costs nothing and your money comes back. If the worker has already started, they are paid a small cancellation fee for the time they put in and the rest is refunded. If the worker is late, you get everything back.',
       'Once the work has been handed in, open a dispute instead.',
     ],
     keywords: 'cancellation fee stop',

@@ -69,7 +69,7 @@ export function PricingScreen() {
           title: `${pct(fees.cancelFine ?? 0.05)} if you cancel after work starts`,
           body: `Paid to the worker for the time they already put in; ${
             oldWallet ? 'the rest of the task’s price comes back to you' : 'the rest of what was paid goes back to the card or UPI it came from'
-          }. Cancelling before work starts costs nothing.`,
+          }. Cancelling before work starts, or when the worker is late, costs nothing.`,
         },
       ]
     : [];
