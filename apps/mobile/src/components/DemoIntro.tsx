@@ -202,7 +202,10 @@ function DemoStage({
         if (gate.ended()) finish();
       }),
       player.addListener('statusChange', ({ status }) => {
-        if (status === 'error') setFailed(true);
+        if (status === 'error') {
+          broken.current = true;
+          setFailed(true);
+        }
         // A source set just now (a replay, or the map video before it had loaded): play once it can. On the web a
         // play() sent before the file is there is dropped.
         if (status === 'readyToPlay' && !done.current && !failedRef.current) player.play();
@@ -219,10 +222,15 @@ function DemoStage({
     return () => clearTimeout(id);
   }, [shown, failed]);
   const failedRef = useRef(false);
+  // The player itself gave up (a late video has not): the lines play to the end.
+  const broken = useRef(false);
   useEffect(() => {
     failedRef.current = failed;
-    if (failed) player.pause();
-  }, [failed, player]);
+    if (!failed) return;
+    player.pause();
+    fade.setValue(0);
+    setShown(false);
+  }, [failed, player, fade]);
 
   // With no video, the lines step on by themselves; Continue steps at once.
   const [fi, setFi] = useState(0);
@@ -233,6 +241,16 @@ function DemoStage({
   }, [failed, fi, v.chapters.length, finish]);
 
   const onFirstFrame = () => {
+    if (broken.current || done.current) return;
+    // It came after the wait was over (weak mobile data): it takes over from the part the lines have reached.
+    if (failedRef.current) {
+      const at = v.chapters[fi].start;
+      failedRef.current = false;
+      setFailed(false);
+      setT(at);
+      player.currentTime = at;
+      player.play();
+    }
     setShown(true);
     if (reduced) fade.setValue(1);
     else Animated.timing(fade, { toValue: 1, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
@@ -280,11 +298,10 @@ function DemoStage({
       <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: box.h }}>
         {/* Under the video, and in its place with no internet: the poster and the lines, laid out like the video. */}
         <PosterStage demo={demo} ci={ci} r={r} tint={tint} progress={failed || !shown ? (fi + 1) / v.chapters.length : t / v.end} />
-        {!failed ? (
-          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h, opacity: fade }}>
-            <VideoView player={player} nativeControls={false} contentFit="contain" style={{ width: '100%', height: '100%' }} onFirstFrameRender={onFirstFrame} />
-          </Animated.View>
-        ) : null}
+        {/* Kept while the lines play, so a late video can still arrive. */}
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h, opacity: fade }}>
+          <VideoView player={player} nativeControls={false} contentFit="contain" style={{ width: '100%', height: '100%' }} onFirstFrameRender={onFirstFrame} />
+        </Animated.View>
         <Pressable onPress={onSkip} accessibilityRole="button" accessibilityLabel="Skip" style={at(STAGE_SPOTS.skip)} />
         <Pressable onPress={onContinue} accessibilityRole="button" accessibilityLabel="Continue" style={[at(STAGE_SPOTS.cont), { borderRadius: 999 }]} />
       </View>
