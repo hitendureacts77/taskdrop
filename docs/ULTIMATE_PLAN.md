@@ -2783,15 +2783,15 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 **Left on staging (fake data):** a few `[flow-132]` test tasks (open or cancelled); a stray block between seed accounts Meera and Asha (made outside these tests) was removed.
 </details>
 <details id="t1-33" data-short="Onboarding demo like Wrestle AI">
-<summary>[CLAUDE] <b>1.33</b> New first-run: a quick demo of real app recordings, like Wrestle AI, and no questions <small>· added 6 Dec · design done 6 Dec · waiting for your look at the design, then "approve demo"; nothing built</small></summary>
+<summary>[CLAUDE] <b>1.33</b> New first-run: a quick demo of real app recordings, like Wrestle AI, and no questions <small>· added 6 Dec · design done 6 Dec (three smooth videos) · waiting for your look at the design, then "approve demo"; nothing built</small></summary>
 
 **What you said (6 Dec voice note + your screen recording of Wrestle AI's onboarding):** "In the onboarding video they show how to use the app, like a demo, very quickly, so the user understands why we use this app, how to use it and what the features are ... I just want that demo flow, no questions." Then: show it with the real screens.
 
-**Design (not built):** [TaskDrop onboarding demo](https://claude.ai/artifact/6M433DxeXpVSvXMhnzeRBC). Wrestle AI's pattern, our look: each page plays a real TaskDrop screen recording (the app on staging with the sample people) in a phone, with one label, a big headline, one line and Continue; a dot shows each tap. Six pages, about 55 seconds: Hire in jade (say what you need, offers and counter-offers, money held safely, approve and pay), Earn in royal blue (find work on the map and send your price, finish and get paid), then a start card: Post a task / Find work / Create my account. Plays by itself; Continue and Skip always there.
+**Design (not built):** [TaskDrop onboarding demo](https://claude.ai/artifact/6M433DxeXpVSvXMhnzeRBC). Wrestle AI's pattern, our look: three real, continuous videos of the app (staging, sample people), each in a phone with a label, a big headline, one line and Continue. **Hire** (jade, 70 s) follows one task, "Fix my leaking kitchen tap", from posting to offers (a worker's ₹450 counteroffer on ₹400), choosing, paying (held safely), proof, approving and rating. **Earn** (royal blue, 66 s) follows "Carry groceries to 3rd floor": find it, send a ₹350 counteroffer with a note, get picked, start, send proof, mark done, see the money in Wallet. **Map** (44 s): pins and clusters, locate-me, a pin's card, filters, and the helpers map on the Hire side. Owner, 6 Dec: smooth and easy to follow, so each video pauses on the button before every tap with a dot on it, uses slow crossfades and no quick cuts, and hides the staging banner.
 
-**Where it fits:** Splash → **demo** → Sign in → About you → Home on the side picked. It replaces the "What brings you to TaskDrop?" step, the auto-opening How TaskDrop works and its 11 still pictures; it stays the `intro` screen, so Profile, the menu and every "?" button replay it.
+**Where it fits:** Splash → I want to hire / I want to earn → **that side's video, then the map video** → Sign in → About you → Home on the side picked. It replaces the "What brings you to TaskDrop?" step, the auto-opening How TaskDrop works and its 11 still pictures; it stays the `intro` screen, so Profile, the menu and every "?" button replay it.
 
-- [ ] Your look and four picks on the design page (demo before sign-in; drop "What brings you"; move on by itself; tap dot), then "approve demo".
+- [ ] Your look and four picks on the design page (videos before sign-in; map video in onboarding or on first map open; drop "What brings you"; tap dot and pause), then "approve demo".
 - [ ] Build: a repo script that records the clips from the real app, the new intro screen, the setup step removed, tests.
 </details>
 
