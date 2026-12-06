@@ -8,11 +8,15 @@ import { loadPermissionsAsked, permissionsStillToAsk } from '../lib/permissionsD
 import { permissionsSheetBlocksWalkthrough, type PermissionKind } from '../lib/permissionsAsk';
 import { shouldShowWalkthrough, stagingCardIsClear, walkSeenKey } from '../lib/walkthrough';
 import { useAppConfig } from './AppGate';
+import { useLayout } from '../lib/layout';
 
 /**
  * Opens "How TaskDrop works" by itself on Home, once for each person on each device: the first start as a guest, a
  * brand-new account's first sign-in, and an account's first sign-in on this device (owner, 27 + 28 Nov; never on the
  * sign-in page). Renders nothing; the walkthrough is the `intro` screen.
+ *
+ * Desktop and tablet only: on a phone the demo videos play before sign-in instead (plan task 1.33, SplashScreen), and
+ * nothing opens by itself after it.
  *
  * It must sit INSIDE AgeGate, next to the screens (App.tsx, NativeRoot): AgeGate swaps the screens out while it
  * checks a signed-in person's age, and on a phone that unmounts the native stack, so an open sent then was lost.
@@ -25,6 +29,8 @@ export function WalkthroughHost() {
   const seenKey = walkSeenKey({ userId, guest });
   const { screen, go } = useNav();
   const { environment } = useAppConfig();
+  const layout = useLayout();
+  const wide = layout.desktop || layout.tablet;
   const [seen, setSeen] = useState<boolean | null>(null);
   // What this device remembers about the tester card (null until read). Whether the card still blocks is worked out below.
   const [storedSeen, setStoredSeen] = useState<boolean | null>(null);
@@ -65,7 +71,7 @@ export function WalkthroughHost() {
 
   // At most two tries per person per app run, so a store that cannot write can never make it open again and again.
   const tries = useRef<Record<string, number>>({});
-  const show = shouldShowWalkthrough({ entered, seen, screen, stagingCardClear: stagingClear, tries: tries.current[seenKey ?? ''] ?? 0 });
+  const show = wide && shouldShowWalkthrough({ entered, seen, screen, stagingCardClear: stagingClear, tries: tries.current[seenKey ?? ''] ?? 0 });
   useEffect(() => {
     if (!show) return;
     // Not again from this Home visit; IntroScreen writes the stored mark when it opens.

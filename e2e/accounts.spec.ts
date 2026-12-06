@@ -63,9 +63,9 @@ test("a new phone number is asked its birth date, signs up, sets a username and 
   await fillBirthDate(page, "15", "6", "1995");
   await typeTestCode(page);
 
-  // First-run setup in two steps (review fix I15/A3). 1 of 2, About you: name, a username made from the name (free), and a
+  // First-run setup is one step (plan 1.33), About you: name, a username made from the name (free), and a
   // referral code only behind the "Add it" link. The birth date was taken at sign-up, so it shows as saved.
-  await expect(page.getByText("About you").first()).toBeVisible(); // the phone also shows "1 of 2" over a 2-part bar
+  await expect(page.getByText("About you").first()).toBeVisible();
   await page.getByPlaceholder("Your name").fill("E2E Newcomer");
   await expect(page.getByPlaceholder("yourname")).toHaveValue("e2e_newcomer");
   await expect(page.getByPlaceholder("E.g. 7F3A9C21")).toHaveCount(0);
@@ -74,10 +74,7 @@ test("a new phone number is asked its birth date, signs up, sets a username and 
   await page.getByRole("button", { name: "Add a referral code" }).click();
   await expect(page.getByPlaceholder("E.g. 7F3A9C21")).toBeVisible();
   await page.getByText("Continue", { exact: true }).click();
-  // 2 of 2 (phone), What brings you to TaskDrop?: Both is picked; skills are optional chips inside this step.
-  
-  await expect(page.getByText("What brings you to TaskDrop?").first()).toBeVisible();
-  await page.getByText("Start using TaskDrop", { exact: true }).click();
+  // About you's Continue finishes setup (the "What brings you to TaskDrop?" step is gone).
   await expectSignedIn(page); // and closes "How staging works", which a new account is shown
   // Setup no longer opens the full-screen story (A4): a small card under the hero offers it, and its X closes it for good.
   await expect(page.getByText("New here? How TaskDrop works")).toBeVisible();

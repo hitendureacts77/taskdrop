@@ -7,6 +7,8 @@ import { TopInsetUsedCtx } from '../components/topInsetUsed';
 import { tx } from '../components/primitives';
 import { dark } from '../theme';
 import { useReducedMotion } from '../lib/motion';
+import { useLayout } from '../lib/layout';
+import { loadDemoSeen } from '../lib/demoSide';
 
 /** Every edge but the top, for when the staging ribbon or a banner has already used the status-bar gap. */
 const SIDES_AND_BOTTOM: Edge[] = ['right', 'bottom', 'left'];
@@ -47,8 +49,18 @@ const RING_STEP = 220;
  */
 export function SplashScreen() {
   const { reset } = useNav();
-  // Sign-in comes first, for a fresh install too (owner, 26 Nov); "How TaskDrop works" opens after it (WalkthroughHost).
-  const leave = useCallback(() => reset('welcome'), [reset]);
+  // On a phone, a new install opens the demo videos first (plan task 1.33: the Hire/Earn pick, that side's video, the
+  // map video), then sign-in. Once the demo has played on this device, and on desktop and tablet, sign-in comes first
+  // (owner, 26 Nov) and "How TaskDrop works" opens after it (WalkthroughHost).
+  const layout = useLayout();
+  const phone = !(layout.desktop || layout.tablet);
+  const demoSeen = useRef<boolean | null>(null);
+  useEffect(() => {
+    void loadDemoSeen().then((v) => {
+      demoSeen.current = v;
+    });
+  }, []);
+  const leave = useCallback(() => reset(phone && demoSeen.current === false ? 'intro' : 'welcome'), [reset, phone]);
   const reduced = useReducedMotion();
   const topUsed = useContext(TopInsetUsedCtx);
 

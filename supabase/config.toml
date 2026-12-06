@@ -58,6 +58,11 @@ verify_jwt = false
 [functions.app-download]
 verify_jwt = false
 
+# app-media plays the onboarding demo videos before sign-in (plan 1.33). It only redirects to a signed link (at most
+# an hour) for a fixed list of file names in the private app-media bucket.
+[functions.app-media]
+verify_jwt = false
+
 # Inngest calls this to run scheduled and event-driven jobs. It is not a user
 # session, so the platform JWT check is off; the function verifies Inngest's
 # own signature (INNGEST_SIGNING_KEY) on every request instead.
