@@ -123,7 +123,7 @@ async function posterSide(taskId: string) {
     pill: posterPill(t, offers, now).label,
     badge: statusBadge(t).label,
     buttons: posterActions(t, { offers, now, canNotify: false, canNewDate: true, canTopUp: true }).map((a) => a.label),
-    closed: ["CANCELLED"].includes(t.status) ? closedLine(t, { money: (m) => `₹${m / 100}`, fineMinor: Math.round((t.funded_minor ?? 0) * 0.05), finePct: 5 }) : null,
+    closed: ["CANCELLED"].includes(t.status) ? closedLine(t, { money: (m) => `₹${m / 100}` }) : null,
     hold: hold ? `${hold.status} charged ${hold.charged_minor} release ${hold.release_minor} refund ${hold.refund_minor}` : null,
     notes: notes.map((n) => `${n.kind}: ${n.title}`),
     task: t,
@@ -397,13 +397,12 @@ test("7. poster drops an unpaid hire and picks someone else", async () => {
   must(await poster("lockBid", { bidId: raviBid }), "lockBid");
   const drop = await poster("dropUnpaidHire", { taskId: id });
   log.push({ move: "poster drops the unpaid hire", result: drop.ok ? "ok" : drop.error });
-  let { p, w } = await record("poster drops unpaid hire", id);
-  // By design (plan_b_drop_unpaid_hire): the poster may drop an unpaid hire only while the worker has no UPI or bank
-  // to be paid to. Ravi has one, so the answer is "you can pay now"; the hire stays and Meera's offer waits.
-  expect.soft(refused(drop), "drop refused while the worker can be paid").toBe(true);
-  expect.soft(String((drop as { error?: { message?: string } }).error?.message ?? ""), "says why").toMatch(/UPI or bank/i);
-  expect.soft(p.status, "the hire stays").toBe("LOCKED");
-  void w; void meeraBid;
+  const { p, w } = await record("poster drops unpaid hire", id);
+  // Since 332 any unpaid hire can be dropped: the task opens again, Ravi is told, and Meera can be hired at once.
+  expect.soft(drop.ok, "an unpaid hire can be dropped").toBe(true);
+  expect.soft(p.status, "the task takes offers again").toBe("OPEN");
+  expect.soft(hasNote(w.notes, /choosing again/i), "Ravi is told").toBe(true);
+  expect.soft((await poster("lockBid", { bidId: meeraBid })).ok, "Meera can be hired").toBe(true);
   await poster("cancelTask", { taskId: id, reason: "Flow test cleanup." });
   await settle(id);
 });
@@ -556,7 +555,7 @@ test("13. cancel after work started: 5% to the worker", async () => {
   must(await poster("cancelTask", { taskId: id, reason: "Flow test: no longer needed." }), "cancelTask");
   await settle(id);
   const { p, w } = await record("cancel after start", id);
-  expect.soft(p.closed ?? "").toMatch(/less the 5% fine/);
+  expect.soft(p.closed ?? "").toMatch(/refunded to you · ₹5 to the worker|being processed/);
   expect.soft(w.hold ?? "").toMatch(/release 500/);
   expect.soft(hasNote(w.notes, /cancel/i), "Ravi is told about the fine").toBe(true);
 });

@@ -123,7 +123,7 @@ async function posterSide(taskId: string) {
     pill: posterPill(t, offers, now).label,
     badge: statusBadge(t).label,
     buttons: posterActions(t, { offers, now, canNotify: false, canNewDate: true, canTopUp: true }).map((a) => a.label),
-    closed: ["CANCELLED"].includes(t.status) ? closedLine(t, { money: (m) => `₹${m / 100}`, fineMinor: Math.round((t.funded_minor ?? 0) * 0.05), finePct: 5 }) : null,
+    closed: ["CANCELLED"].includes(t.status) ? closedLine(t, { money: (m) => `₹${m / 100}` }) : null,
     hold: hold ? `${hold.status} charged ${hold.charged_minor} release ${hold.release_minor} refund ${hold.refund_minor}` : null,
     notes: notes.map((n) => `${n.kind}: ${n.title}`),
     task: t,
@@ -315,7 +315,7 @@ test("6. cancel after work started: 5% to the worker", async () => {
   must(await poster("cancelTask", { taskId: id, reason: "Flow test: no longer needed." }), "cancelTask");
   await settle(id);
   const { p, w } = await record("cancel after start", id);
-  expect.soft(p.closed ?? "").toMatch(/less the 5% fine/);
+  expect.soft(p.closed ?? "").toMatch(/refunded to you · ₹5 to the worker|being processed/);
   expect.soft(w.hold ?? "").toMatch(/release 500/);
 });
 
