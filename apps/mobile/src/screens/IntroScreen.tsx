@@ -1,7 +1,6 @@
 import { useCallback, useEffect } from 'react';
 import { useLayout } from '../lib/layout';
 import { View, Text as RNText, Pressable } from 'react-native';
-import { Walkthrough } from '../components/Walkthrough';
 import { tx } from '../components/primitives';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
@@ -47,8 +46,8 @@ export function IntroScreen() {
   const seenKey = walkSeenKey({ userId, guest: guest || mode === 'first' });
   useEffect(() => {
     void saveIntroSeen(seenKey);
-    if (!wide) void saveDemoSeen();
-  }, [seenKey, wide]);
+    void saveDemoSeen();
+  }, [seenKey]);
 
   const makeAccount = useCallback(() => {
     void saveIntroSeen(seenKey);
@@ -95,45 +94,39 @@ export function IntroScreen() {
       </View>
     );
 
-  if (!wide) {
-    // full: the whole demo (pick, side video, map) for a phone that never played it (WalkthroughHost).
-    const replayKey: DemoKey = params.video === 'map' ? 'map' : side;
-    const leave = () => (fromSignIn ? back() : skip());
-    return (
-      <DemoIntro
-        first={mode === 'first' || params.full === true}
-        replay={replayKey}
-        onPick={(s: DemoSide) => {
-          void saveDemoSide(s);
-          setMode(s === 'earn' ? 'worker' : 'poster');
-        }}
-        onCta={(k) => {
-          if (k === 'map') {
-            void saveIntroSeen(seenKey);
-            if (fromSignIn) back();
-            else {
-              back();
-              go('explore');
-            }
-          } else finish(k);
-        }}
-        onAccount={account ? makeAccount : undefined}
-        onLeave={leave}
-        leaveLabel={fromSignIn ? WALK_COPY.backSignIn : mode === 'first' ? 'Look around first' : WALK_COPY.backHome}
-        onSignIn={mode === 'first' ? () => reset('welcome') : undefined}
-      />
-    );
-  }
-
-  const walk = (
-    <Walkthrough
-      side={side}
-      onSkip={skip}
-      onFinish={finish}
-      skipLabel={fromSignIn ? WALK_COPY.backSignIn : mode === 'first' ? WALK_COPY.skip : WALK_COPY.backHome}
-      extra={account}
+  // The demo videos are the onboarding on every screen (owner, 6 Dec 2026: replace the old walkthrough in the app and
+  // on the website). full: the whole demo for a device that never played it (WalkthroughHost).
+  const replayKey: DemoKey = params.video === 'map' ? 'map' : side;
+  const leave = () => (fromSignIn ? back() : skip());
+  const demo = (
+    <DemoIntro
+      first={mode === 'first' || params.full === true}
+      replay={replayKey}
+      onPick={(s: DemoSide) => {
+        void saveDemoSide(s);
+        setMode(s === 'earn' ? 'worker' : 'poster');
+      }}
+      onCta={(k) => {
+        if (k === 'map') {
+          void saveIntroSeen(seenKey);
+          if (fromSignIn) back();
+          else {
+            back();
+            go('explore');
+          }
+        } else finish(k);
+      }}
+      onAccount={account ? makeAccount : undefined}
+      onLeave={leave}
+      leaveLabel={fromSignIn ? WALK_COPY.backSignIn : mode === 'first' ? 'Look around first' : WALK_COPY.backHome}
+      onSignIn={mode === 'first' ? () => reset('welcome') : undefined}
     />
   );
-  // Desktop and tablet: the page draws itself full width (no sign-in frame, no menu).
-  return walk;
+  // Desktop and tablet: the portrait video sits in a phone-shaped column in the middle of a dark page.
+  if (!wide) return demo;
+  return (
+    <View style={{ flex: 1, backgroundColor: '#0B0D0F', alignItems: 'center' }}>
+      <View style={{ flex: 1, width: '100%', maxWidth: 460 }}>{demo}</View>
+    </View>
+  );
 }
