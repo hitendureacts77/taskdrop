@@ -226,10 +226,13 @@ export function AgeLocked({
   actionLabel,
   onAction,
   onSupport,
+  onFixed,
 }: {
   actionLabel: string;
   onAction: () => unknown;
   onSupport: () => unknown;
+  /** Signing up on a locked device: go on without a date, because support corrected it (migration 335). */
+  onFixed?: () => Promise<void>;
 }) {
   const t = useTheme();
   const [busy, setBusy] = useState(false);
@@ -275,6 +278,20 @@ export function AgeLocked({
             Think this is a mistake? <RNText style={tx('700', 13, t.colors.accentDeep)}>Contact support</RNText>
           </RNText>
         </Pressable>
+        {onFixed ? (
+          <Pressable
+            disabled={busy}
+            onPress={() => {
+              setBusy(true);
+              void onFixed().finally(() => setBusy(false));
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Support fixed my birth date"
+            style={{ alignSelf: 'center', paddingVertical: 14, opacity: busy ? 0.5 : 1 }}
+          >
+            <RNText style={tx('700', 13, t.colors.accentDeep)}>Support fixed my birth date</RNText>
+          </Pressable>
+        ) : null}
       </View>
     </Screen>
   );

@@ -76,7 +76,7 @@ import { saveTemplate } from '../lib/postTemplatesStore';
 import { reportError } from '../lib/errors';
 import { countOf } from '../lib/plural';
 import { FEES, posterEscrowCharge } from '@taskdrop/rules';
-import { closeTaskText, hireFineNote } from '../lib/closeTaskText';
+import { cancelFineNow, closeTaskText, hireFineNote } from '../lib/closeTaskText';
 import { useRunningPromotions } from '../lib/useRunningPromotions';
 import { KeepTaskSheet } from '../components/KeepTaskSheet';
 import { TopUpSheet } from '../components/TopUpSheet';
@@ -403,7 +403,7 @@ export function TaskManageScreen() {
     title: task.title,
     status: task.status,
     funded: Boolean(task.funded_at),
-    fineMinor: fineOf(task.locked_minor ?? 0),
+    fineMinor: cancelFineNow(task, cancelPct),
     finePct: Math.round(cancelPct * 100),
     money: formatINR,
     refundTo: planB || (task.funded_via ?? 'wallet') !== 'wallet' ? 'source' : 'wallet',

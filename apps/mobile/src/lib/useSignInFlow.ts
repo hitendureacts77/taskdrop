@@ -4,7 +4,7 @@ import { MIN_SIGNUP_AGE, ageOn, parseBirthDate } from '@taskdrop/rules';
 import { useActions } from '../providers/AppStateProvider';
 import { AuthError, useAuth, type WhatsAppStart } from '../providers/AuthProvider';
 import { EMPTY_BIRTH_DATE, type BirthDateParts } from '../components/BirthDateField';
-import { ageLock, recordBirthDate } from '../data/age';
+import { ageLock, claimSupportFix, recordBirthDate } from '../data/age';
 import { birthStep } from './ageLock';
 import { isReadyMobile, spacedMobile } from './phone';
 import { listenForSmsCode } from './webOtp';
@@ -51,6 +51,8 @@ export function useSignInFlow({ onSignedIn }: { onSignedIn: (via: 'code' | 'what
   // reused to verify it, because only 'signup' may create an account.
   const [door, setDoor] = useState<SignInDoor>('signin');
   const [busy, setBusy] = useState(false);
+  // This sign-up goes through "Support fixed my birth date", not a typed date.
+  const viaFix = useRef(false);
 
   // The server refuses a second code within 60 seconds; count it down here
   // rather than letting a tap meet that refusal.
@@ -181,8 +183,11 @@ export function useSignInFlow({ onSignedIn }: { onSignedIn: (via: 'code' | 'what
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage]);
 
+  // The new account's age answer: the date typed before it existed, or (null, a locked device) what support corrected.
+  const answerAge = (date: Date | null) => (date ? recordBirthDate(date) : claimSupportFix()).catch(() => null);
+
   // After the birth date: make the account for the verified WhatsApp number.
-  const finishWa = async (date: Date) => {
+  const finishWa = async (date: Date | null) => {
     const s = waSession.current;
     if (!s || waFinishing.current) return;
     waFinishing.current = true;
@@ -190,7 +195,7 @@ export function useSignInFlow({ onSignedIn }: { onSignedIn: (via: 'code' | 'what
     try {
       await finishWhatsApp(s.ref, s.secret);
       waSession.current = null;
-      if ((await recordBirthDate(date).catch(() => null)) === 'blocked') {
+      if ((await answerAge(date)) === 'blocked') {
         // Signed out on OK: signing out now would reset to the splash and hide the message.
         refusedSignedIn.current = true;
         setAgeLocked(true);
@@ -260,7 +265,22 @@ export function useSignInFlow({ onSignedIn }: { onSignedIn: (via: 'code' | 'what
       return;
     }
     setBirth(date);
-    if (waBirth) return void finishWa(date);
+    viaFix.current = false;
+    await afterBirth(date);
+  };
+
+  /**
+   * "Support fixed my birth date" on a locked device: prove the number first, with no date typed here. The server then
+   * says whether support corrected it; when not, the new account is deleted again and the refusal shows.
+   */
+  const supportFixed = async () => {
+    if (busy) return;
+    viaFix.current = true;
+    await afterBirth(null);
+  };
+
+  const afterBirth = async (date: Date | null) => {
+    if (waBirth) return finishWa(date);
     setBusy(true);
     try {
       codeSent('signup', await requestCode(phone, 'signup'));
@@ -311,8 +331,8 @@ export function useSignInFlow({ onSignedIn }: { onSignedIn: (via: 'code' | 'what
       setDevCode('');
       // The new account answers the question it was asked before the code. If
       // this cannot reach the server, AgeGate asks again after sign-in.
-      if (door === 'signup' && birth) {
-        if ((await recordBirthDate(birth).catch(() => null)) === 'blocked') {
+      if (door === 'signup' && (birth || viaFix.current)) {
+        if ((await answerAge(viaFix.current ? null : birth)) === 'blocked') {
           // Signed out on OK: signing out now would reset to the splash and hide the message.
           refusedSignedIn.current = true;
           setAgeLocked(true);
@@ -351,6 +371,6 @@ export function useSignInFlow({ onSignedIn }: { onSignedIn: (via: 'code' | 'what
   return {
     stage, setStage, phone, setPhone, otp, setOtp, devCode, dob, setDob, birth, turnedAway, setTurnedAway, ageLocked, refusedSignedIn,
     door, busy, resendAt, phoneRef, codeRef, waInfo, waBusy, waBirth, waLast4, numberReady, complete,
-    sendCode, confirmBirth, verify, startWa, cancelWa, openWa, editNumber,
+    sendCode, confirmBirth, supportFixed, verify, startWa, cancelWa, openWa, editNumber,
   };
 }

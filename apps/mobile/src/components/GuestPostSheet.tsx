@@ -122,7 +122,7 @@ export function GuestPostSheet({
   const {
     stage, setStage, phone, setPhone, otp, setOtp, devCode, dob, setDob, turnedAway, setTurnedAway, ageLocked, refusedSignedIn,
     door, busy, resendAt, phoneRef, codeRef, waInfo, waBusy, waBirth, waLast4, numberReady, complete,
-    sendCode, confirmBirth, verify, startWa, cancelWa, openWa, editNumber,
+    sendCode, confirmBirth, supportFixed, verify, startWa, cancelWa, openWa, editNumber,
   } = flow;
   const [codeFocused, setCodeFocused] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
@@ -194,7 +194,7 @@ export function GuestPostSheet({
             }}
           />
         ) : (
-          <AgeLocked actionLabel="Back" onAction={closeRefusal} onSupport={() => { closeRefusal(); onClose(); go('support'); }} />
+          <AgeLocked actionLabel="Back" onAction={closeRefusal} onSupport={() => { closeRefusal(); onClose(); go('support'); }} onFixed={supportFixed} />
         )}
       </Modal>
     );

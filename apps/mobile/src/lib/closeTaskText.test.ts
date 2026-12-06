@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { closeTaskText, hireFineNote, runningPromotionTaskIds } from './closeTaskText.ts';
+import { cancelFineNow, closeTaskText, hireFineNote, runningPromotionTaskIds } from './closeTaskText.ts';
 
 const money = (m: number) => `₹${(m / 100).toFixed(m % 100 ? 2 : 0)}`;
 const base = { title: 'GST invoice', funded: true, fineMinor: 4750, finePct: 5, money, refundTo: 'wallet' as const };
@@ -13,6 +13,20 @@ test('W2-3: once work has started the dialog names the 5% fine', () => {
     assert.doesNotMatch(r.message, /Everything you paid/);
     assert.match(r.sub, /5% fine/);
   }
+});
+
+test('a late worker gets no fine (owner, 6 Dec): same rule as private.worker_is_late', () => {
+  const now = Date.parse('2026-12-06T12:00:00Z');
+  const task = { locked_minor: 100_000, funded_at: '2026-12-01T00:00:00Z', free_cancel_at: '2026-12-06T11:00:00Z' };
+  for (const status of ['TASK_STARTED', 'OVERDUE']) assert.equal(cancelFineNow({ ...task, status }, 0.05, now), 0);
+  // On time, or no date: the fine stays.
+  assert.equal(cancelFineNow({ ...task, status: 'TASK_STARTED', free_cancel_at: '2026-12-07T00:00:00Z' }, 0.05, now), 5_000);
+  assert.equal(cancelFineNow({ ...task, status: 'TASK_STARTED', free_cancel_at: null }, 0.05, now), 5_000);
+  // Not started, or not paid: nothing to fine.
+  assert.equal(cancelFineNow({ ...task, status: 'LOCKED' }, 0.05, now), 0);
+  assert.equal(cancelFineNow({ ...task, status: 'TASK_STARTED', free_cancel_at: null, funded_at: null }, 0.05, now), 0);
+  const r = closeTaskText({ ...base, status: 'OVERDUE', fineMinor: 0 });
+  assert.match(r.message, /Everything you paid, service fee included/);
 });
 
 test('before work starts everything comes back', () => {

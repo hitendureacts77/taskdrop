@@ -102,7 +102,7 @@ export function AccessScreen() {
   const {
     stage, setStage, phone, setPhone, otp, setOtp, devCode, dob, setDob, turnedAway, setTurnedAway, ageLocked, refusedSignedIn,
     door, busy, resendAt, phoneRef, codeRef, waInfo, waBusy, waBirth, waLast4, numberReady, complete,
-    sendCode, confirmBirth, verify, startWa, cancelWa, openWa, editNumber,
+    sendCode, confirmBirth, supportFixed, verify, startWa, cancelWa, openWa, editNumber,
   } = flow;
   const [googleBusy, setGoogleBusy] = useState(false);
   const [appleBusy, setAppleBusy] = useState(false);
@@ -301,6 +301,7 @@ export function AccessScreen() {
           setStage('number');
         }}
         onSupport={() => go('support')}
+        onFixed={supportFixed}
       />
     );
   }

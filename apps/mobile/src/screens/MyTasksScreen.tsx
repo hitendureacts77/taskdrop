@@ -16,7 +16,7 @@ import { ShowMore } from '../components/ShowMore';
 import { listDrafts, removeDraft, type PostDraft } from '../lib/drafts';
 import { useTheme, ring } from '../providers/ThemeProvider';
 import { useNav, useFocusTick } from '../providers/NavProvider';
-import { closeTaskText } from '../lib/closeTaskText';
+import { cancelFineNow, closeTaskText } from '../lib/closeTaskText';
 import { useRunningPromotions } from '../lib/useRunningPromotions';
 import { KeepTaskSheet } from '../components/KeepTaskSheet';
 import { TopUpSheet } from '../components/TopUpSheet';
@@ -305,7 +305,7 @@ function MyPosted() {
       title: task.title,
       status: task.status,
       funded: Boolean(task.funded_at),
-      fineMinor: Math.round((task.locked_minor ?? 0) * cancelPct),
+      fineMinor: cancelFineNow(task, cancelPct),
       finePct: Math.round(cancelPct * 100),
       money: formatINR,
       refundTo: planB || (task.funded_via ?? 'wallet') !== 'wallet' ? 'source' : 'wallet',

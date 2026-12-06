@@ -36,7 +36,7 @@ endpoint (`/api/wallet/listOpenTasks`, `/api/tasks/noSuchOp`) answers **404 UNKN
 | `/api/bids/…` | `listMyBids`, `listBidsForTask`, `listTaskOffers` (the offers on an open task as a worker may see them: price, time, name, rating, never the message; migration 324), `countBidsByTask`, `myBidTaskIds`, `getMyBid`, `canQuoteOn` | `placeBid`, `updateBid`, `lockBid` |
 | `/api/jobs/…` | `listMyAssignments`, `getProof` | `startTask`, `markWorkDone`, `submitProof`, `requestRevision`, `confirmRelease` |
 | `/api/disputes/…` | `listMyDisputes`, `listDisputeReasons` | `openDispute` |
-| `/api/profile/…` | `getProfile`, `isAdmin`, `usernameAvailable`, `ageStatus`, `myStats`, `myStreaks`, `myRegulars` | `updateProfile`, `updateProfileExtras`, `recordBirthDate`, `setWeeklyGoal` |
+| `/api/profile/…` | `getProfile`, `isAdmin`, `usernameAvailable`, `ageStatus`, `myStats`, `myStreaks`, `myRegulars` | `updateProfile`, `updateProfileExtras`, `recordBirthDate`, `useAgeFix`, `setWeeklyGoal` |
 | `/api/reviews/…` | `listReviewsAbout`, `publicProfileStats`, `workerProofPhotos`, `myTaskPeople` (who was hired on my tasks + my own review, migration 284) | `submitReview` (once per person per task) |
 | `/api/workers/…` | `listActiveWorkers`, `workersNear`, `workerServices`, `topEarners` | – |
 | `/api/map/…` | `mapPeople`, `mapSharing` | `setMapSharing`, `setMapAudience`, `clearMapSpot` |

@@ -49,7 +49,7 @@ export const PROFILE_OWNER_SELECT = join([...PROFILE_PUBLIC, ...PROFILE_OWNER_EX
 export const TASK_PARTIES_ONLY = [
   "funded_minor", "funded_credits_minor", "funded_via", "funding_payment_id",
   "locked_minor", "locked_bid_id", "payout_mode", "wallet_refunded_at", "preferred_worker_id",
-  "due_lapsed_at", "revision_requested_at", "poster_closed_at",
+  "due_lapsed_at", "revision_requested_at", "poster_closed_at", "free_cancel_at", "due_moved_at",
 ] as const;
 
 /** Every other column of tasks: what anyone who can see the task may see. */

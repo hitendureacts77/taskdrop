@@ -3,7 +3,7 @@ import { FEES } from '@taskdrop/rules';
 import { ConfirmDialog } from '../components/kit';
 import { KeepTaskSheet } from '../components/KeepTaskSheet';
 import { TopUpSheet } from '../components/TopUpSheet';
-import { closeTaskText } from '../lib/closeTaskText';
+import { cancelFineNow, closeTaskText } from '../lib/closeTaskText';
 import { useRunningPromotions } from '../lib/useRunningPromotions';
 import { useFees } from '../lib/useFees';
 import { useMoneyMode } from '../lib/useMoneyMode';
@@ -241,7 +241,7 @@ export function OrdersScreen() {
         title: confirmClose.title,
         status: confirmClose.status,
         funded: Boolean(confirmClose.funded_at),
-        fineMinor: Math.round((confirmClose.locked_minor ?? 0) * cancelPct),
+        fineMinor: cancelFineNow(confirmClose, cancelPct),
         finePct: Math.round(cancelPct * 100),
         money: formatINR,
         refundTo: planB || (confirmClose.funded_via ?? 'wallet') !== 'wallet' ? 'source' : 'wallet',
@@ -261,8 +261,7 @@ export function OrdersScreen() {
     const posted = postedRef.current.get(row.taskId);
     const funded = Boolean(posted?.funded_at);
     // Cancelled after the work started: part of the payment goes to the worker (the fine), the rest comes back.
-    const fineMinor =
-      funded && (posted?.status === 'TASK_STARTED' || posted?.status === 'OVERDUE') ? Math.round((posted?.locked_minor ?? 0) * cancelPct) : 0;
+    const fineMinor = posted ? cancelFineNow(posted, cancelPct) : 0;
     setCancelling(row.taskId);
     try {
       await cancelTask(row.taskId);

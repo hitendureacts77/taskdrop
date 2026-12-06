@@ -2901,7 +2901,7 @@ Typical tickets are small, around ₹150 to ₹1,000 per task. All users are 18+
 </ul>
 </details>
 <details id="t1-36" data-short="Every flow checked and drawn">
-<summary>[CLAUDE] <b>1.36</b> Your 6 Dec ask: every flow in the app checked like a person would, drawn here, and the logic bugs fixed <small>· added 6 Dec · Done 6 Dec 2026 (PR 923) · waiting for your answer on 3 questions</small></summary>
+<summary>[CLAUDE] <b>1.36</b> Your 6 Dec ask: every flow in the app checked like a person would, drawn here, and the logic bugs fixed <small>· added 6 Dec · Done 6 Dec 2026 (PR 923; your 3 answers built, migration 335)</small></summary>
 <p><strong>What you said (6 Dec):</strong> "go through all the flows ... it may be cancelled in middle, at third step, fourth step, after hire ... create that flow diagram in ultimate plan ... find logical bugs and fix them ... I want my app to be logically correct."</p>
 <p><strong>How to read the drawings:</strong> they show how the app works after the fixes below. Round boxes are where a task ends.</p>
 <p><strong>Drawing 1. The life of a task, when all goes well</strong></p>
@@ -2928,7 +2928,8 @@ Typical tickets are small, around ₹150 to ₹1,000 per task. All users are 18+
   O["OPEN or INVITED"] --&gt;|"anything paid comes back"| C(["CANCELLED"])
   U["HIRED, NOT PAID"] --&gt;|"nothing was paid"| C
   P["HIRED AND PAID"] --&gt;|"full refund"| C
-  W["WORKING or LATE"] --&gt;|"5% to the worker, rest back"| C
+  W["WORKING, on time"] --&gt;|"5% to the worker, rest back"| C
+  W2["LATE"] --&gt;|"full refund"| C
   R["WORK SENT or later"] --&gt;|"cannot cancel"| X["Approve, ask for changes or report"]</pre></div>
 <p><strong>Drawing 1d. Late work and problems</strong></p>
 <div class="diagram"><pre class="mermaid">flowchart LR
@@ -2949,7 +2950,7 @@ Typical tickets are small, around ₹150 to ₹1,000 per task. All users are 18+
 <tr><td>Hired, not paid</td><td>"Pick someone else" opens the task again, or cancel closes it. Nothing was paid</td><td>Task opens again, other offers count again</td><td>After 24 hours the task opens again</td></tr>
 <tr><td>Hired and paid, not started</td><td>Cancelled, full refund</td><td>Full refund, task opens again</td><td>Both are reminded once; either can stop it</td></tr>
 <tr><td>Working</td><td>Cancelled. 5% goes to the worker, the rest comes back</td><td>Full refund, task opens again</td><td>Becomes late when the finish time passes. With no finish time, the customer can report after 3 silent days</td></tr>
-<tr><td>Late</td><td>Give more time, report a problem, or cancel (5% still goes to the worker, see decision 1)</td><td>Full refund, task opens again</td><td>Stays late; the customer is told what they can do</td></tr>
+<tr><td>Late</td><td>Give more time, report a problem, or cancel with a full refund (the worker gets nothing)</td><td>Full refund, task opens again</td><td>Stays late; the customer is told what they can do</td></tr>
 <tr><td>Work sent</td><td>Cannot cancel: approve, ask for changes or report</td><td>Cannot leave; can report</td><td>After 3 days it is approved and the worker is paid</td></tr>
 <tr><td>Changes asked</td><td>Approve or report</td><td>Send again or report</td><td>Waits for either person</td></tr>
 <tr><td>Reported</td><td>Staff decide: pay, refund or split</td><td>Same</td><td>Staff queue</td></tr>
@@ -2960,7 +2961,8 @@ Typical tickets are small, around ₹150 to ₹1,000 per task. All users are 18+
   Pay["Customer pays offer + 3%"] --&gt; Held["Held by the payment company"]
   Held --&gt;|"approved"| W(["Worker gets the offer minus 10%"])
   Held --&gt;|"stopped before the start, or the worker leaves"| C(["Customer gets everything back"])
-  Held --&gt;|"customer cancels after the start"| F(["5% to the worker, rest to the customer"])
+  Held --&gt;|"customer cancels while the worker is late"| C
+  Held --&gt;|"customer cancels after the start, worker on time"| F(["5% to the worker, rest to the customer"])
   Held --&gt;|"report"| S["Staff decide"]
   S --&gt; W
   S --&gt; C
@@ -2977,6 +2979,7 @@ Typical tickets are small, around ₹150 to ₹1,000 per task. All users are 18+
 <div class="diagram"><pre class="mermaid">flowchart TD
   G["Guest taps Post or Offer"] --&gt; S["Sign in"] --&gt; Age{"18 or older?"}
   Age --&gt;|"no"| L(["Locked"])
+  L --&gt;|"typed it wrong: support checks their age and fixes the date"| Age
   Age --&gt;|"yes"| N["Username"] --&gt; A["Account active&lt;br/&gt;what they started goes on"]
   A --&gt;|"deletes account"| Q{"Live task or money?"}
   Q --&gt;|"yes"| W["Finish it first"]
@@ -3030,11 +3033,11 @@ Typical tickets are small, around ₹150 to ₹1,000 per task. All users are 18+
 <li class="gate-item"><label><input type="checkbox" checked> <span>Buttons the server would refuse (choose an offer during invites, decline a once-hired worker) are hidden.</span></label></li>
 <li class="gate-item"><label><input type="checkbox" checked> <span>A review could go to the wrong side when Hire / Earn was switched. The task decides now.</span></label></li>
 </ul>
-<p><strong>Waiting for your answer (nothing is broken while you decide):</strong></p>
+<p><strong>Your answers (6 Dec: "Yes, all three"):</strong></p>
 <ol start="1">
-<li>You cancel a task when the worker is already late: should the worker still get the 5%? Today yes; reporting is free. Claude's advice: no.</li>
-<li>City Hunt has no way to pay under the new money flow, so it is hidden. Build it, or keep it hidden until after launch? Advice: keep hidden.</li>
-<li>A wrong birth date locks a person out and support cannot undo it. Add an admin button? Advice: yes.</li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>You cancel a task when the worker is already late: the worker gets nothing and you get everything back. (If you paid late, or moved the date after their offer, the worker gets that time back first, so nobody can make an on-time worker "late".)</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>City Hunt stays hidden until after launch.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>Support can fix a wrong birth date: the button "Fix a wrong birth date" in the admin, on the People page and on a locked person's page. A locked phone gets "Support fixed my birth date".</span></label></li>
 </ol>
 <p><strong>For later (small, not blocking launch):</strong></p>
 <ul>
@@ -7298,7 +7301,7 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
 <hr>
 <h2 id="changelog">Changelog</h2>
 <ul>
-<li><strong>2026-12-06 (Every flow checked, drawn and fixed, task 1.36 · Done 6 Dec):</strong> [x] you asked for every flow to be checked like a person would. Task 1.36 has the flow drawings (the life of a task, stopping at each step and the money, special tasks, people), the logic bugs fixed (migrations 331 to 334, PR 923) and 3 questions waiting for your answer.</li>
+<li><strong>2026-12-06 (Every flow checked, drawn and fixed, task 1.36 · Done 6 Dec):</strong> [x] you asked for every flow to be checked like a person would. Task 1.36 has the flow drawings (the life of a task, stopping at each step and the money, special tasks, people), the logic bugs fixed (migrations 331 to 334, PR 923). You answered its 3 questions the same day ("Yes, all three"): no 5% for a late worker, City Hunt hidden until after launch, support can fix a wrong birth date (migration 335).</li>
 <li><strong>2026-12-05 (Every open pull request merged or closed · Done 5 Dec):</strong> [x] you asked for no open pull requests. Merged: app 858, 862 (no phone code), 863 (Find work box), 865, 873, 785 (playbook), 817 (GitHub Actions versions); admin 103 and 104 (package updates). Closed unmerged: 839, 805 and 819 (out-of-date plan notes; the Google sign-in state is rewritten under 2.22 (e)), 818 (package update that broke the type check), admin 76 (Cloudflare draft that waits for money day; branch kept). Then the staging app with all of it was installed on your phone at 13:08; staging server and website deploy run passed.</li>
 <li><strong>2026-12-05 (No phone code on screen; Enhance with AI for guests · Done 5 Dec):</strong> [x] the guest "Post my task" sheet and the sign-in page no longer show the number box or texted code: WhatsApp and Google only (you, 5 Dec: "We are not using any OTP features"). The admin switch stays on for staging because automated tests sign in with the on-screen code; only test browsers (or a staging link with <code>?phone-door=1</code>) see it. "Enhance my post with AI" was already live on taskdrop.in but hidden from guests; guests now see it, sign in with WhatsApp or Google on tap, and the rewrite runs by itself. Production: switch <code>signin_phone</code> off there with the S.6 release.</li>
 <li><strong>2026-12-05 (1 Dec video rows L and M · Done 5 Dec):</strong> [x] busy walkthrough maps retaken with today's words; Profile reviews per role (PR 722) recorded under task 1.23.</li>

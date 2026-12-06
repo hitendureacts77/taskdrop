@@ -33,7 +33,7 @@ export const API_GROUPS = {
   jobs: ["listMyAssignments", "startTask", "markWorkDone", "submitProof", "getProof", "listProofs", "requestRevision", "confirmRelease"],
   disputes: ["listMyDisputes", "listDisputeReasons", "openDispute"],
   profile: [
-    "getProfile", "isAdmin", "usernameAvailable", "updateProfile", "updateProfileExtras", "ageStatus", "recordBirthDate",
+    "getProfile", "isAdmin", "usernameAvailable", "updateProfile", "updateProfileExtras", "ageStatus", "recordBirthDate", "useAgeFix",
     "myStats", "myStreaks", "myRegulars", "notifyHelperAboutTask", "notifyRegularsAboutTask", "removeRegular",
     "setWeeklyGoal",
   ],
