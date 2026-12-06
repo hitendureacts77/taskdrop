@@ -2808,7 +2808,7 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 - [x] Your 6 Dec 4:30 PM recording: "for active tasks I can't see the poster task description" · Done 6 Dec: the job page (My Work, then a task that is hired, working or waiting for approval) now shows the same card, for the worker right under "You earn" and above the proof, for the customer after the money. The Deadline joins its rows when the banner does not already say it; the old Deadline and Where cards are gone.
 </details>
 <details id="t1-36" data-short="Every flow checked and drawn">
-<summary>[CLAUDE] <b>1.36</b> Your 6 Dec ask: every flow in the app checked like a person would, drawn here, and the logic bugs fixed <small>· added 6 Dec · Done 6 Dec 2026 (PR 923; your 3 answers built, migration 335)</small></summary>
+<summary>[CLAUDE] <b>1.36</b> Your 6 Dec ask: every flow in the app checked like a person would, drawn here, and the logic bugs fixed <small>· added 6 Dec · Done 6 Dec 2026 (PRs 923 and 926; your 3 answers built, migration 335; staging app a8be26dc installed on your phone 6 Dec)</small></summary>
 
 **What you said (6 Dec):** "go through all the flows ... it may be cancelled in middle, at third step, fourth step, after hire ... create that flow diagram in ultimate plan ... find logical bugs and fix them ... I want my app to be logically correct."
 
