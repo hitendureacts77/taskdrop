@@ -186,10 +186,11 @@ export const WALK_AUTO_TRIES = 2;
  * Where a device remembers that one person has seen the walkthrough: one key per account, one for the guest. A new
  * account, or another account on the same phone, gets its own first time (owner, 28 Nov). `v2` on purpose: the v1
  * flag was one per device and was also set by the old pre-sign-in intro and by a replay from Profile, so on a phone
- * that had run an older build it was already "seen" and the walkthrough never opened again. Null when nobody is in.
+ * that had run an older build it was already "seen" and the walkthrough never opened again. `v3`
+ * since the demo videos replaced the pictures (6 Dec), so everyone gets the new one once. Null when nobody is in.
  */
 export function walkSeenKey(a: { userId: string | null | undefined; guest: boolean }): string | null {
-  if (a.userId) return `taskdrop.walk.seen.v2.${a.userId}`;
-  if (a.guest) return 'taskdrop.walk.seen.v2.guest';
+  if (a.userId) return `taskdrop.walk.seen.v3.${a.userId}`;
+  if (a.guest) return 'taskdrop.walk.seen.v3.guest';
   return null;
 }
