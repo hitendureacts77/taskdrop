@@ -2794,6 +2794,15 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 - [ ] Your look and five picks on the design page (videos before sign-in; map video in onboarding or on first map open; drop "What brings you"; pointing hand and pause; stream with a kept copy or put inside the app), then "approve demo".
 - [ ] Build: a repo script that records the clips from the real app, the new intro screen, the setup step removed, tests.
 </details>
+<details id="t1-34" data-short="Same task card for worker">
+<summary>[CLAUDE] <b>1.34</b> Your 6 Dec ask: the worker sees the same task card as the poster, with the offer box under it <small>· added 6 Dec · Done 6 Dec 2026 (PR PRNUM) · waiting for your look on the phone</small></summary>
+
+**What you said (6 Dec):** "the card will be same for both poster and worker; for worker, he will have an extra functionality to offer and counter offer."
+
+**Built:**
+- [x] One shared card (`components/TaskCard.tsx`, rows in `lib/taskCardRows.ts` with a unit test): header ("Your task" for the customer, "The task" for the worker), the description with its facts, the photo, and the Steps card. Your page looks exactly as before.
+- [x] The worker's page (phone Overview, desktop and two-pane) shows that card for a request: Budget, Closes by, Category, Difficulty, Location (typed address only once hired, else the area, else Remote / online), Distance, Skills, Steps; then the offer or counteroffer box, questions and "See all offers". Never Offers, Accepted offer, Your payment or Assignment. "Tasks posted" now sits once under the customer's name. Services, City Hunts, emergency tasks and Hire mode keep their cards.
+</details>
 
 
 > **GATE 1: do not start Step 3 until all of these are true** (Step 2 can start at the same time as Step 1)
