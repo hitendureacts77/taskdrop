@@ -3,13 +3,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../providers/AuthProvider';
 import { useNav } from '../providers/NavProvider';
 import { showStagingUi, STAGING_CARD_SEEN_KEY } from '../lib/environment';
-import { loadIntroSeen } from '../lib/intro';
 import { loadDemoSeen } from '../lib/demoSide';
 import { loadPermissionsAsked, permissionsStillToAsk } from '../lib/permissionsDevice';
 import { permissionsSheetBlocksWalkthrough, type PermissionKind } from '../lib/permissionsAsk';
 import { shouldShowWalkthrough, stagingCardIsClear, walkSeenKey } from '../lib/walkthrough';
 import { useAppConfig } from './AppGate';
-import { useLayout } from '../lib/layout';
 
 /**
  * Opens "How TaskDrop works" by itself on Home, once for each person on each device: the first start as a guest, a
@@ -31,8 +29,6 @@ export function WalkthroughHost() {
   const seenKey = walkSeenKey({ userId, guest });
   const { screen, go } = useNav();
   const { environment } = useAppConfig();
-  const layout = useLayout();
-  const wide = layout.desktop || layout.tablet;
   const [seen, setSeen] = useState<boolean | null>(null);
   // What this device remembers about the tester card (null until read). Whether the card still blocks is worked out below.
   const [storedSeen, setStoredSeen] = useState<boolean | null>(null);
@@ -47,8 +43,8 @@ export function WalkthroughHost() {
   useEffect(() => {
     let live = true;
     setSeen(null);
-    if (!wide) void loadDemoSeen().then((v) => live && setSeen(v));
-    else if (seenKey) void loadIntroSeen(seenKey).then((v) => live && setSeen(v));
+    // The demo videos are the onboarding on every screen; the mark is per device.
+    void loadDemoSeen().then((v) => live && setSeen(v));
     AsyncStorage.getItem(STAGING_CARD_SEEN_KEY)
       .then((v) => live && setStoredSeen(v === '1'))
       .catch(() => live && setStoredSeen(true));
@@ -60,7 +56,7 @@ export function WalkthroughHost() {
     return () => {
       live = false;
     };
-  }, [screen, environment, recheck, seenKey, wide]);
+  }, [screen, environment, recheck, seenKey]);
 
   // The tester card is only ever shown to a signed-in person (StagingWelcome), so a guest has none to wait for.
   const stagingClear = stagingCardIsClear({ stagingUi: showStagingUi(environment), signedIn: Boolean(userId), storedSeen }) && !permsBlock;
@@ -82,7 +78,7 @@ export function WalkthroughHost() {
     const k = seenKey ?? '';
     tries.current[k] = (tries.current[k] ?? 0) + 1;
     try {
-      go('intro', wide ? { replay: true } : { replay: true, full: true });
+      go('intro', { replay: true, full: true });
     } catch {
       // The phone navigator was not ready: nothing was stored, so it tries again below.
     }
@@ -90,7 +86,7 @@ export function WalkthroughHost() {
     // (Not cleared when `show` turns false, which happens at once; only when this host goes away.)
     if (retry.current) clearTimeout(retry.current);
     retry.current = setTimeout(() => setRecheck((n) => n + 1), 2000);
-  }, [show, go, seenKey, wide]);
+  }, [show, go, seenKey]);
   useEffect(() => () => {
     if (retry.current) clearTimeout(retry.current);
   }, []);
