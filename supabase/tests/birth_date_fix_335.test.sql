@@ -117,12 +117,17 @@ begin
   assert not v_ok, 'FAIL: a number only written in the account''s own metadata took the fix';
   assert exists (select 1 from auth.users where id = v_thief), 'asking without closeUnused deletes nothing';
 
-  v_empty := pg_temp.phone_user('9888800354');
+  -- The person writes a refused stranger's number in their metadata: that refusal must stay.
+  insert into private.age_refusals (subject_hash) select unnest(private.age_subject_hashes(null, '9888800357')) on conflict do nothing;
+  v_empty := pg_temp.phone_user('9888800354', '9888800357');
   perform pg_temp.become(v_empty);
   v_ok := public.use_age_fix(true);
   perform pg_temp.as_owner();
   assert v_ok and (select passed and birth_date = '1991-02-03' from public.age_checks where user_id = v_empty), 'FAIL: the person must get in';
   assert not exists (select 1 from private.age_fixes where subject_hash = any (private.age_proved_hashes(v_empty))), 'a fix is used once';
+  assert not exists (select 1 from private.age_fixes where subject_hash = any (private.age_subject_hashes(null, '9888800354'))), 'FAIL: part of the fix is left';
+  assert not exists (select 1 from private.age_refusals where cleared_at is not null
+                      and subject_hash = any (private.age_subject_hashes(null, '9888800357'))), 'FAIL: a stranger''s refusal was cleared';
   -- Asked again (the app may ask twice): still in, nothing deleted.
   perform pg_temp.become(v_empty);
   v_ok := public.use_age_fix(true);

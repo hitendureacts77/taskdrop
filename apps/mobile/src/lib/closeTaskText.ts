@@ -8,23 +8,21 @@
 const STARTED = ['TASK_STARTED', 'OVERDUE'];
 
 /**
- * The same rule as private.worker_is_late (migration 335): work has started, the agreed date has passed, and the
- * customer had paid before it. Then cancelling gives the customer everything back.
+ * The same rule as private.worker_is_late (migration 335): work has started and free_cancel_at has passed. The server
+ * sets that moment: the agreed date, or later when the customer made the delay. Then cancelling gives everything back.
  */
-export function workerIsLate(x: { status: string; dueAt?: string | null; fundedAt?: string | null }, now = Date.now()): boolean {
-  if (!STARTED.includes(x.status) || !x.dueAt) return false;
-  const due = Date.parse(x.dueAt);
-  return due < now && (!x.fundedAt || Date.parse(x.fundedAt) < due);
+export function workerIsLate(task: { status: string; free_cancel_at?: string | null }, now = Date.now()): boolean {
+  return STARTED.includes(task.status) && !!task.free_cancel_at && Date.parse(task.free_cancel_at) < now;
 }
 
 /** What cancelling costs the customer now, in paise: the fine once work has started, nothing when the worker is late. */
 export function cancelFineNow(
-  task: { status: string; locked_minor?: number | null; due_at?: string | null; funded_at?: string | null },
+  task: { status: string; locked_minor?: number | null; free_cancel_at?: string | null; funded_at?: string | null },
   pct: number,
   now = Date.now(),
 ): number {
   if (!task.funded_at || !STARTED.includes(task.status)) return 0;
-  if (workerIsLate({ status: task.status, dueAt: task.due_at, fundedAt: task.funded_at }, now)) return 0;
+  if (workerIsLate(task, now)) return 0;
   return Math.round((task.locked_minor ?? 0) * pct);
 }
 

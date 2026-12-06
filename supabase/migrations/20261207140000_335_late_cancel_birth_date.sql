@@ -1,23 +1,104 @@
 -- 335 -- Two owner decisions of 6 Dec 2026 (plan 1.36, "Yes, all three").
 --
 --   1. The customer cancels a started task whose worker is already late: no 5% for the worker, the customer gets
---      everything back. Late = the agreed date has passed (OVERDUE, or TASK_STARTED before the timed job marks it) and
---      the customer had paid before that date; a customer who paid after it made the delay, so the 5% stays.
+--      everything back. tasks.free_cancel_at says from when: the agreed date, or later when the customer made the delay
+--      (paid late, or moved the date after the worker's offer), so nobody can make an on-time worker "late".
 --   2. Support can correct a birth date that was typed wrong (admin_fix_birth_date). 308 locked such a person out with
 --      no way back: admin_clear_age_refusal left the account suspended and had no button.
 --
 -- Add-only and safe to run twice.
 
 -- =================================================================== 1: no fine for a late worker
+alter table public.tasks add column if not exists free_cancel_at timestamptz;
+alter table public.tasks add column if not exists due_moved_at timestamptz;
+comment on column public.tasks.free_cancel_at is
+  'Once the work has started, cancelling after this moment costs the customer no fine: the worker is late (335). Set by trigger.';
+comment on column public.tasks.due_moved_at is
+  'When the date of the open post was last set or moved (335). Set by trigger.';
+
+/**
+ * From when a paid hire counts as late. The agreed date, and:
+ *   - the customer gets an hour to pay; what they take beyond that is added to the date
+ *   - the customer set or moved the date after the worker's offer, and the offer has no date of its own: the worker
+ *     has at least 24 hours from the hire or the payment
+ */
+create or replace function private.free_cancel_from(p_task public.tasks)
+returns timestamptz
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_hired   timestamptz;
+  v_payable timestamptz;
+  v_offered timestamptz;
+  v_own     timestamptz;
+  v_at      timestamptz := p_task.due_at;
+begin
+  select a.created_at, b.created_at, b.proposed_due_at into v_hired, v_offered, v_own
+    from public.assignments a left join public.bids b on b.id = a.bid_id
+   where a.task_id = p_task.id and a.status in ('assigned', 'started')
+   order by a.created_at desc limit 1;
+  -- The customer cannot pay before the worker has added their UPI or bank; the time to pay (331) starts there.
+  v_payable := greatest(v_hired, (private.task_hold(p_task.id)).expires_at
+                                 - make_interval(hours => private.setting_num('plan_b_unpaid_hours', 24)::int));
+  if p_task.funded_at > v_payable + interval '1 hour' then
+    v_at := v_at + (p_task.funded_at - v_payable - interval '1 hour');
+  end if;
+  if v_own is null and p_task.due_moved_at > v_offered then
+    v_at := greatest(v_at, greatest(v_hired, p_task.funded_at) + interval '24 hours');
+  end if;
+  return v_at;
+end;
+$$;
+revoke all on function private.free_cancel_from(public.tasks) from public, anon, authenticated;
+
+create or replace function private.task_free_cancel()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  new.due_moved_at := old.due_moved_at;
+  if old.status = 'OPEN' and new.status = 'OPEN' and new.due_at is not null and new.due_at is distinct from old.due_at then
+    new.due_moved_at := now();
+  end if;
+
+  if new.status not in ('LOCKED', 'TASK_STARTED', 'OVERDUE') or new.due_at is null or new.funded_at is null then
+    new.free_cancel_at := null;
+  elsif old.free_cancel_at is not null then
+    -- "Give more time" only ever moves it later.
+    new.free_cancel_at := greatest(old.free_cancel_at, new.due_at);
+  elsif old.status = 'LOCKED' and new.status = 'TASK_STARTED' and old.due_at is null then
+    -- The hours the worker promised, counted from this start (331).
+    new.free_cancel_at := new.due_at;
+  else
+    new.free_cancel_at := private.free_cancel_from(new);
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.task_free_cancel() from public, anon, authenticated;
+
+-- "zz": after the triggers that set the date themselves (331). Its own columns are listed so nobody can write them.
+drop trigger if exists tasks_zz_free_cancel on public.tasks;
+create trigger tasks_zz_free_cancel
+  before update of status, due_at, funded_at, free_cancel_at, due_moved_at on public.tasks
+  for each row execute function private.task_free_cancel();
+
+-- Work that is running now.
+update public.tasks set free_cancel_at = null
+ where status in ('LOCKED', 'TASK_STARTED', 'OVERDUE') and due_at is not null and funded_at is not null and free_cancel_at is null;
+
 create or replace function private.worker_is_late(p_task public.tasks)
 returns boolean
 language sql
 stable
 set search_path = ''
 as $$
-  select p_task.status in ('TASK_STARTED', 'OVERDUE')
-     and p_task.due_at is not null and p_task.due_at < now()
-     and (p_task.funded_at is null or p_task.funded_at < p_task.due_at);
+  select p_task.status in ('TASK_STARTED', 'OVERDUE') and coalesce(p_task.free_cancel_at < now(), false);
 $$;
 revoke all on function private.worker_is_late(public.tasks) from public, anon, authenticated;
 
@@ -171,7 +252,7 @@ begin
      where status = 'TASK_STARTED'
        and due_at is not null
        and due_at < now()
-    returning id, poster_id, title, (funded_at is null or funded_at < due_at) as free_cancel
+    returning id, poster_id, title, coalesce(free_cancel_at < now(), false) as free_cancel
   loop
     v_n := v_n + 1;
     begin
@@ -222,13 +303,17 @@ as $$
   select coalesce(
     (select private.age_subject_hashes(
               case when u.email_confirmed_at is not null then u.email end,
-              case when u.phone_confirmed_at is not null then u.phone end)
+              case when u.phone_confirmed_at is not null and u.phone <> '' then u.phone
+                   -- A phone account's number is in its sign-in address (phone-auth).
+                   when u.email_confirmed_at is not null and u.email ~ '^p[0-9]{10}@phone[.]taskdrop[.]app$'
+                     then substr(u.email, 2, 10) end)
        from auth.users u where u.id = p_user),
     '{}');
 $$;
 revoke all on function private.age_proved_hashes(uuid) from public, anon, authenticated;
 
--- Save a birth date support stands behind: the account passes, and its earlier refusals are cleared.
+-- Save a birth date support stands behind: the account passes, and the refusals of the sign-in details it has
+-- proved are cleared (never those of a number it only wrote in its own metadata: that may be someone else's).
 create or replace function private.pass_age_check(p_user uuid, p_birth_date date, p_by uuid)
 returns void
 language plpgsql
@@ -244,7 +329,7 @@ begin
     set birth_date = excluded.birth_date, passed = true, min_age = excluded.min_age, checked_at = now();
   update private.age_refusals
      set cleared_at = now(), cleared_by = p_by
-   where subject_hash = any (private.age_user_hashes(p_user)) and cleared_at is null;
+   where subject_hash = any (private.age_proved_hashes(p_user)) and cleared_at is null;
   -- The same sign-up event record_birth_date sends for a new account that passes.
   if not v_was and exists (select 1 from public.profiles where id = p_user and onboarded_at is null) then
     perform private.emit_event('user.signed_up', jsonb_build_object('user_id', p_user));
@@ -400,3 +485,22 @@ end;
 $$;
 revoke all on function public.use_age_fix(boolean) from public, anon;
 grant execute on function public.use_age_fix(boolean) to authenticated;
+
+-- From 090; the birth date fixes nobody used go after their 30 days.
+create or replace function public.outbox_prune()
+returns integer
+language plpgsql
+security definer
+set search_path to 'public', 'private', 'pg_temp'
+as $fn$
+declare
+  v_n integer;
+begin
+  perform private.assert_service_caller();
+  delete from private.outbox where sent_at is not null and sent_at < now() - interval '14 days';
+  get diagnostics v_n = row_count;
+  delete from public.admin_alerts where created_at < now() - interval '30 days';
+  delete from private.age_fixes where expires_at < now();
+  return v_n;
+end;
+$fn$;

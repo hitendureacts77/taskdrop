@@ -98,7 +98,7 @@ begin
   end if;
 
   -- ---- a late worker gets no fine: the customer gets everything back (335) -----
-  foreach v_status in array array['TASK_STARTED', 'OVERDUE', 'PAID_LATE'] loop
+  foreach v_status in array array['TASK_STARTED', 'OVERDUE', 'PAID_LATE', 'DATE_MOVED'] loop
     perform set_config('role', 'postgres', true);
     update public.wallets set balance_minor = 5000000 where user_id = v_poster;
     update public.wallets set balance_minor = 0 where user_id = v_worker;
@@ -107,21 +107,31 @@ begin
     perform pg_temp.become(v_worker);
     insert into public.bids (task_id, worker_id, price_minor, time_limit_minutes)
     values (v_task, v_worker, 200000, 240) returning id into v_bid;
+    if v_status = 'DATE_MOVED' then
+      -- The customer moves the date to "in 3 minutes" after the offer, then hires.
+      perform set_config('role', 'postgres', true);
+      update public.bids set created_at = now() - interval '1 day' where id = v_bid;
+      update public.tasks set due_at = now() + interval '3 minutes' where id = v_task;
+    end if;
     perform pg_temp.become(v_poster);
     perform public.lock_bid(v_bid);
     perform pg_temp.become(v_worker);
     perform public.start_task(v_task);
     perform set_config('role', 'postgres', true);
     perform set_config('request.jwt.claims', '', true);
+    -- Paid two days after the hire.
+    if v_status = 'PAID_LATE' then
+      update public.assignments set created_at = now() - interval '2 days' where task_id = v_task;
+    end if;
     update public.tasks
        set due_at = now() - interval '1 hour',
-           funded_at = case when v_status = 'PAID_LATE' then now() else now() - interval '2 days' end,
+           funded_at = case when v_status in ('PAID_LATE', 'DATE_MOVED') then now() else now() - interval '2 days' end,
            status = case when v_status = 'TASK_STARTED' then 'TASK_STARTED' else 'OVERDUE' end::public.task_status
      where id = v_task;
     perform pg_temp.become(v_poster);
     perform public.cancel_task(v_task);
-    -- A customer who paid only after the date made the delay: the fine stays.
-    v_fine := case when v_status = 'PAID_LATE'
+    -- A customer who paid late or moved the date made the delay: the fine stays.
+    v_fine := case when v_status in ('PAID_LATE', 'DATE_MOVED')
                    then round(200000 * private.setting_num('post_start_cancel_penalty_pct', 0.05))::bigint else 0 end;
     perform set_config('role', 'postgres', true);
     if (select balance_minor from public.wallets where user_id = v_worker) <> v_fine

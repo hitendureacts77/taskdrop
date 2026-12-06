@@ -2971,7 +2971,7 @@ flowchart LR
 - [x] A review could go to the wrong side when Hire / Earn was switched. The task decides now.
 
 **Your answers (6 Dec: "Yes, all three"):**
-1. [x] You cancel a task when the worker is already late: the worker gets nothing and you get everything back. (If you paid only after the date had passed, the delay was not theirs, so the 5% stays.)
+1. [x] You cancel a task when the worker is already late: the worker gets nothing and you get everything back. (If you paid late, or moved the date after their offer, the worker gets that time back first, so nobody can make an on-time worker "late".)
 2. [x] City Hunt stays hidden until after launch.
 3. [x] Support can fix a wrong birth date: the button "Fix a wrong birth date" in the admin, on the People page and on a locked person's page. A locked phone gets "Support fixed my birth date".
 
