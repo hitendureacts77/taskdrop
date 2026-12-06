@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { FRESH_BROWSER } from "./e2e/freshBrowser";
 
 /**
  * End-to-end tests on the web build, against the cloud TEST project (fake data
@@ -27,6 +28,8 @@ export default defineConfig({
   snapshotPathTemplate: "{testDir}/{testFileName}-snapshots/{arg}{ext}",
   reporter: [["list"]],
   use: {
+    // Every browser starts as one that has already played the onboarding demo (e2e/freshBrowser.ts); sign-ins saved by auth.setup.ts carry the mark.
+    storageState: FRESH_BROWSER,
     baseURL: `http://localhost:${port}`,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
