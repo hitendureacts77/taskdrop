@@ -3,8 +3,8 @@ import { ScreenLoading } from '../navigation/lazyScreen';
 import type { DemoIntroProps } from './DemoIntro';
 
 /**
- * Website only: the demo videos (DemoIntro + expo-video) are fetched the first time the intro shows at phone width,
- * so they stay out of the first script (scripts/check-web-size.mjs). Desktop and tablet never load them. IntroScreen
+ * Website only: the demo videos (DemoIntro + expo-video) are fetched the first time the intro shows,
+ * so they stay out of the first script (scripts/check-web-size.mjs). IntroScreen
  * itself stays in the first script: the walkthrough opens by itself from Home and must not wait on a download.
  * A failed download is thrown to the screen's error boundary ("Try again"), and the next mount asks again.
  */

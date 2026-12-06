@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
+import { GUEST_WALK_SEEN, WALK_SEEN_PREFIX } from "./freshBrowser";
 import { resolve } from "node:path";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
@@ -218,8 +219,9 @@ export async function expectSignedIn(page: Page) {
 /**
  * A fresh browser, once signed in, is shown "How staging works" (components/StagingWelcome.tsx), which covers the
  * screen until it is closed. It may open a moment after the page, so wait a little for it. Closing it is kept in
- * the browser's storage: a saved sign-in made after this never shows it again. The onboarding demo (plan 1.33) is
- * not handled here: browsers start with it already played (e2e/freshBrowser.ts); walkthrough.spec.ts covers it.
+ * the browser's storage: a saved sign-in made after this never shows it again. After it, "How TaskDrop works"
+ * (the demo videos) opens once for each account on Home; it is skipped here too, and remembered. A browser that
+ * already remembers an account's first time does not wait for it.
  */
 export async function closeStagingCard(page: Page): Promise<void> {
   const staging = page.getByRole("button", { name: "Got it", exact: true });
@@ -228,6 +230,16 @@ export async function closeStagingCard(page: Page): Promise<void> {
     () => undefined,
   );
   await expect(staging).toHaveCount(0);
+  const seen = await page.evaluate(
+    ([prefix, guest]) => Object.keys(localStorage).some((k) => k.startsWith(prefix) && k !== guest),
+    [WALK_SEEN_PREFIX, GUEST_WALK_SEEN],
+  );
+  const walk = page.getByRole("heading", { name: "How TaskDrop works", exact: true });
+  const opened = await walk.waitFor({ timeout: seen ? 500 : 6_000 }).then(() => true, () => false);
+  if (opened) {
+    await page.getByRole("button", { name: "Skip", exact: true }).click();
+    await expect(walk).toHaveCount(0);
+  }
 }
 
 /**

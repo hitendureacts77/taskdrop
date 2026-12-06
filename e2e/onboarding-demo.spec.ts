@@ -1,84 +1,83 @@
 import { expect, test, type Page } from "@playwright/test";
-import { DEMO_SEEN_KEY, NEW_DEVICE } from "./freshBrowser";
+import { GUEST_WALK_SEEN, NEW_DEVICE } from "./freshBrowser";
+import { answerConsent } from "./helpers";
 
 /**
- * Plan 1.33: a brand-new phone-width device opens, after the splash, the Hire/Earn pick, then that side's demo video,
- * the map video and the start card. No sign-in is needed (fresh context, no saved state). The videos stream from the
- * staging storage, so these tests need internet; the offline test blocks them on purpose.
+ * Owner, 6 Dec 2026 (recording): a brand-new phone opens on the sign-in page, as it always did. "Look around first"
+ * goes to Home and "How TaskDrop works" (the demo videos, with the Hire / Earn switch) opens there by itself, once;
+ * the "?" opens the same thing. No "I want to hire / I want to earn" page before it and no start card after it.
+ * The videos stream from the staging storage, so these tests need internet; the offline test blocks them on purpose.
  */
-test.use({
-  viewport: { width: 390, height: 844 },
-  isMobile: true,
-  hasTouch: true,
-  storageState: NEW_DEVICE,
-});
+test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, storageState: NEW_DEVICE });
 
 const btn = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
-
-/** Answers the consent bar when it shows (it can sit over the bottom of the screen). */
-async function consent(page: Page) {
-  const essential = page.getByRole("button", { name: /^Essential only/ });
-  if (await essential.isVisible().catch(() => false)) await essential.click();
-}
-
-async function openPick(page: Page) {
-  await page.goto("/");
-  await expect(btn(page, "I want to earn")).toBeVisible({ timeout: 20_000 });
-  await consent(page);
-}
+const title = (page: Page) => page.getByRole("heading", { name: "How TaskDrop works", exact: true });
 
 const videoState = (page: Page) =>
   page.evaluate(() => {
     const v = document.querySelector("video");
-    return v ? { src: v.currentSrc, t: v.currentTime, paused: v.paused } : null;
+    return v ? { src: v.currentSrc, t: v.currentTime } : null;
   });
 
-test("a new phone picks Earn, the video plays, Continue jumps ahead, Skip lands on the start card", async ({ page }) => {
-  await openPick(page);
-  await expect(page.getByText("Ask for anything. Someone gets it done for you.").first()).toBeVisible();
-  await btn(page, "I want to earn").click();
-
-  await expect.poll(async () => (await videoState(page))?.src ?? "", { timeout: 20_000 }).toMatch(/demo-earn-v2\.mp4/);
-  // currentTime advances (muted autoplay is allowed in headless Chromium; nudge it if the browser held it back).
+async function expectPlaying(page: Page, file: RegExp) {
+  await expect.poll(async () => (await videoState(page))?.src ?? "", { timeout: 20_000 }).toMatch(file);
+  // Muted autoplay is allowed in headless Chromium; nudge it if the browser held it back.
   await page.evaluate(() => document.querySelector("video")?.play().catch(() => undefined));
   await expect.poll(async () => (await videoState(page))?.t ?? 0, { timeout: 20_000 }).toBeGreaterThan(0.5);
+}
 
+/** A new phone: the splash, the sign-in page (never the demo), then "Look around first". */
+async function enterAsGuest(page: Page) {
+  await page.goto("/");
+  await expect(btn(page, "Look around first").first()).toBeVisible({ timeout: 20_000 });
+  await expect(btn(page, "I want to hire")).toHaveCount(0);
+  await expect(title(page)).toHaveCount(0);
+  await answerConsent(page);
+  await btn(page, "Look around first").first().click();
+  const perms = btn(page, "Not now");
+  await perms.or(title(page)).first().waitFor({ timeout: 30_000 });
+  if (await perms.isVisible().catch(() => false)) await perms.click();
+  await expect(title(page)).toBeVisible({ timeout: 15_000 });
+}
+
+test("a new phone: sign-in first, then as a guest the demo opens once, Skip is back on Home, and the ? plays it again", async ({ page }) => {
+  await enterAsGuest(page);
+  // It opens on the side the app is on (a new device starts on Earn).
+  await expectPlaying(page, /demo-earn-v\d+\.mp4/);
+  await page.getByRole("tab", { name: "Hire side" }).click();
+  await expectPlaying(page, /demo-hire-v\d+\.mp4/);
   await btn(page, "Continue").click();
-  await expect.poll(async () => (await videoState(page))?.t ?? 0, { timeout: 15_000 }).toBeGreaterThanOrEqual(14);
+  await expect.poll(async () => (await videoState(page))?.t ?? 0, { timeout: 15_000 }).toBeGreaterThanOrEqual(5.6);
 
   await btn(page, "Skip").click();
-  await expect(btn(page, "Find your first task")).toBeVisible({ timeout: 15_000 });
-  await expect(btn(page, "Create my account")).toBeVisible();
-  await expect(btn(page, "Look around first")).toBeVisible();
+  await expect(title(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sign in" }).first()).toBeVisible();
+  await expect(btn(page, "Post your first task")).toHaveCount(0);
+  expect(await page.evaluate((k) => localStorage.getItem(k), GUEST_WALK_SEEN)).toBe("1");
 
-  // Look around first: into the app as a guest, on the Earn side.
-  await btn(page, "Look around first").click();
-  await expect(btn(page, "Find your first task")).toHaveCount(0, { timeout: 20_000 });
-  await expect(page.getByText(/Earn|Find work|Explore/).first()).toBeVisible({ timeout: 20_000 });
+  await page.getByText("Hire", { exact: true }).first().click();
+  await expect(page.getByText("What do you need done?").first()).toBeVisible();
+  // The "?" on the card: the same demo, playing from the start.
+  await btn(page, "How TaskDrop works").first().click();
+  await expect(title(page)).toBeVisible();
+  await expectPlaying(page, /demo-hire-v\d+\.mp4/);
+  await btn(page, "Skip").click();
+
+  // A second start does not open it again.
+  await page.reload();
+  await page.waitForTimeout(4000);
+  await expect(title(page)).toHaveCount(0);
 });
 
-test("with the videos blocked, the app draws the captions itself and Continue steps through them", async ({ page }) => {
+test("with the videos blocked, the app draws the captions itself; Continue runs through both videos to Home on that side", async ({ page }) => {
   await page.route("**/app-media/**", (r) => r.abort());
-  await openPick(page);
-  await btn(page, "I want to hire").click();
-  // No first frame within 8 s: the poster stage shows the caption of the first part.
+  await enterAsGuest(page);
+  await page.getByRole("tab", { name: "Hire side" }).click();
   await expect(page.getByText("Ask for anything", { exact: true })).toBeVisible({ timeout: 20_000 });
   await btn(page, "Continue").click();
   await expect(page.getByText("A few quick taps", { exact: true })).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByText("Ask for anything", { exact: true })).toHaveCount(0);
-});
-
-test("a second start on the same device goes to sign-in, not the pick", async ({ page }) => {
-  await openPick(page);
-  expect(await page.evaluate((k) => localStorage.getItem(k), DEMO_SEEN_KEY)).toBeTruthy();
-  await page.goto("/");
-  await expect(page.getByPlaceholder("98765 43210").or(btn(page, "Create my account")).first()).toBeVisible({ timeout: 20_000 });
-  await expect(btn(page, "I want to earn")).toHaveCount(0);
-});
-
-test("\"I already have an account\" on the pick goes to sign-in", async ({ page }) => {
-  await openPick(page);
-  await btn(page, "I already have an account").click();
-  await expect(page.getByPlaceholder("98765 43210").or(btn(page, "Create my account")).first()).toBeVisible({ timeout: 20_000 });
-  await expect(btn(page, "I want to earn")).toHaveCount(0);
+  // 8 more parts of Hire, then 5 of the map; the parts also step on by themselves, so stop when it is done.
+  for (let i = 0; i < 14 && (await title(page).count()) > 0; i++) await btn(page, "Continue").click({ timeout: 3000 }).catch(() => undefined);
+  await expect(title(page)).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByText("What do you need done?").first()).toBeVisible();
 });

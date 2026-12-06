@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { intentForSide } from './demoIntent.ts';
-import { DEMO_VIDEOS, STAGE, STAGE_SPOTS, chapterIndexAt, continueTarget, demoQueue, demoUrl, stageRect, type DemoKey } from './demoVideos.ts';
+import { DEMO_VIDEOS, STAGE, STAGE_SPOTS, chapterIndexAt, continueTarget, demoQueue, demoUrl, endGate, stageRect, type DemoKey } from './demoVideos.ts';
 
 const KEYS: DemoKey[] = ['hire', 'earn', 'map'];
 
@@ -38,11 +37,26 @@ test('Continue jumps to the next part, and from the last part to what comes afte
   assert.equal(continueTarget('earn', 70), 'end');
 });
 
-test('a first run plays the side picked, then the map; a replay plays one video', () => {
-  assert.deepEqual(demoQueue({ first: true, key: 'hire' }), ['hire', 'map']);
-  assert.deepEqual(demoQueue({ first: true, key: 'earn' }), ['earn', 'map']);
-  assert.deepEqual(demoQueue({ first: false, key: 'earn' }), ['earn']);
-  assert.deepEqual(demoQueue({ first: false, key: 'map' }), ['map']);
+test('each side plays its own video, then the map', () => {
+  assert.deepEqual(demoQueue('hire'), ['hire', 'map']);
+  assert.deepEqual(demoQueue('earn'), ['earn', 'map']);
+});
+
+test('an empty player that says "played to end" does not end the demo', () => {
+  const g = endGate(88.82);
+  assert.equal(g.ended(), false); // Android, before the video is in the player
+  assert.equal(g.time(0), false);
+  assert.equal(g.ended(), false);
+  assert.equal(g.time(0.2), false);
+  assert.equal(g.time(88.8), true);
+  assert.equal(g.ended(), true);
+});
+
+test('a video started again does not end on the old time it first reports', () => {
+  const g = endGate(88.82);
+  assert.equal(g.time(88.9), false);
+  assert.equal(g.time(0.2), false);
+  assert.equal(g.time(88.9), true);
 });
 
 test('the video fits inside the screen, centred, with the buttons over the drawn ones', () => {
@@ -57,10 +71,4 @@ test('the video fits inside the screen, centred, with the buttons over the drawn
   for (const q of [STAGE_SPOTS.skip, STAGE_SPOTS.cont]) {
     assert.ok(q.x >= 0 && q.y >= 0 && q.x + q.w <= STAGE.w && q.y + q.h <= STAGE.h);
   }
-});
-
-test('the Hire/Earn pick becomes the intent setup saves', () => {
-  assert.equal(intentForSide('hire'), 'post');
-  assert.equal(intentForSide('earn'), 'earn');
-  assert.equal(intentForSide(null), 'both');
 });

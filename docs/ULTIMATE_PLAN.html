@@ -3048,6 +3048,19 @@ Typical tickets are small, around ₹150 to ₹1,000 per task. All users are 18+
 <li>The Terms still describe the old rules in a few places (promotion money, splitting a report, the wallet). For the lawyer pass (S.3).</li>
 </ul>
 </details>
+<details id="t1-37" data-short="Old opening screens back">
+<summary>[CLAUDE] <b>1.37</b> Your 6 Dec 10:58 PM recording: the old opening screens are back, and only the onboarding video is new <small>· added 6 Dec · Done 6 Dec 2026 · waiting for your look on the phone (needs the new app)</small></summary>
+<p><strong>What you said:</strong> "You have changed my old screen. I just asked you to change the onboarding video, that's it." After guest mode, show the onboarding; the "?" must show it too; and a new customer who signs in must get it.</p>
+<p><strong>Built:</strong></p>
+<ul>
+<li class="gate-item"><label><input type="checkbox" checked> <span>A new install opens on the old sign-in page again. The "I want to hire / I want to earn" page and the white "Post your first task" page are gone.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>"Look around first" (guest): Home, the Allow sheet, then "How TaskDrop works" opens by itself: the old title and Hire / Earn switch on top, the new video where the pictures were, then the map video. Skip or the end goes straight back to Home.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>Every account gets it once at its first sign-in on a phone, a brand-new customer too (after setup). Before, the phone remembered only "someone has seen it", so signing in after guest mode showed nothing.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>The "?" bug: on Android the video player says "finished" while it is still empty, so "?" jumped to the white page with no video. An end now counts only after the video has really played (unit test).</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>Setup has its two steps back (About you, then "What brings you to TaskDrop?" with skills), because the page that had replaced the question is gone.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>The website follows the same flow. Browser tests rewritten for it (they include the test fixes of PR 928).</span></label></li>
+</ul>
+</details>
 <blockquote class="gate" id="gate-1"><strong>GATE 1: do not start Step 3 until all of these are true</strong> (Step 2 can start at the same time as Step 1)</blockquote>
 <ul>
 <li>[-] Every decision has an answer (1.1). <strong>Future scope (your decision, 1 Nov 2026):</strong> no gate waits on it; each open decision is answered when the task that needs it comes up.</li>
@@ -7301,6 +7314,7 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
 <hr>
 <h2 id="changelog">Changelog</h2>
 <ul>
+<li><strong>2026-12-06 (Old opening screens back, task 1.37 · Done 6 Dec):</strong> [x] sign-in page first again; the demo video opens after guest mode, at each account's first sign-in and from every "?" (the "?" skipped the video on Android, fixed); two-step setup back. This replaces the 1.33 order (pick page and video before sign-in). Waiting for your look on the phone.</li>
 <li><strong>2026-12-06 (Browser tests match the new demo, tasks 1.33 and 1.36):</strong> [ ] the full browser tests could not pass after the demo videos replaced the old walkthrough: the demo opened over the screens the tests use, and runs hit the 60-minute limit. The tests now start as a device that has already seen the demo, and the walkthrough tests check the demo itself. No app change. The full browser run and the two-person test for PR 926 are running on GitHub.</li>
 <li><strong>2026-12-06 (Every flow checked, drawn and fixed, task 1.36 · Done 6 Dec):</strong> [x] you asked for every flow to be checked like a person would. Task 1.36 has the flow drawings (the life of a task, stopping at each step and the money, special tasks, people), the logic bugs fixed (migrations 331 to 334, PR 923). You answered its 3 questions the same day ("Yes, all three"): no 5% for a late worker, City Hunt hidden until after launch, support can fix a wrong birth date (migration 335).</li>
 <li><strong>2026-12-05 (Every open pull request merged or closed · Done 5 Dec):</strong> [x] you asked for no open pull requests. Merged: app 858, 862 (no phone code), 863 (Find work box), 865, 873, 785 (playbook), 817 (GitHub Actions versions); admin 103 and 104 (package updates). Closed unmerged: 839, 805 and 819 (out-of-date plan notes; the Google sign-in state is rewritten under 2.22 (e)), 818 (package update that broke the type check), admin 76 (Cloudflare draft that waits for money day; branch kept). Then the staging app with all of it was installed on your phone at 13:08; staging server and website deploy run passed.</li>

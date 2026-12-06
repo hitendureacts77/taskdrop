@@ -10,7 +10,9 @@
  * below must match that stage. Plain TypeScript, no React Native imports, so the unit tests can run it.
  */
 
-export type DemoKey = 'hire' | 'earn' | 'map';
+/** The two sides of the app; also the two pills on the demo. */
+export type DemoSide = 'hire' | 'earn';
+export type DemoKey = DemoSide | 'map';
 /** h = Hire (jade), e = Earn (royal blue): the colour behind the phone. */
 export type DemoTint = 'h' | 'e';
 
@@ -20,11 +22,9 @@ export type DemoVideo = {
   path: string;
   /** Seconds. */
   total: number;
-  /** Where the start card begins (drawn by the app, not taken from the video). */
+  /** Where the app stops it: the file ends on a drawn start card the app does not show. */
   end: number;
   chapters: DemoChapter[];
-  /** The start card's main button. */
-  cta: string;
 };
 
 
@@ -33,7 +33,6 @@ export const DEMO_VIDEOS: Record<DemoKey, DemoVideo> = {
     path: 'onboarding/demo-hire-v2.mp4',
     total: 92.22,
     end: 88.82,
-    cta: 'Post your first task',
     chapters: [
       { start: 0, tint: 'h', lab: 'Post a task', head: 'Ask for anything', sub: 'Type what you need, the way you would tell a friend.' },
       { start: 5.7, tint: 'h', lab: 'Details', head: 'A few quick taps', sub: 'Pick a few details. TaskDrop writes the post for you.' },
@@ -50,7 +49,6 @@ export const DEMO_VIDEOS: Record<DemoKey, DemoVideo> = {
     path: 'onboarding/demo-earn-v2.mp4',
     total: 78.22,
     end: 74.82,
-    cta: 'Find your first task',
     chapters: [
       { start: 0, tint: 'e', lab: 'Find work', head: 'Find work near you', sub: 'Search or browse tasks near you, each with its price.' },
       { start: 14.15, tint: 'e', lab: 'Your price', head: 'Send your price', sub: 'Take the posted price, or send your own with a short note.' },
@@ -64,7 +62,6 @@ export const DEMO_VIDEOS: Record<DemoKey, DemoVideo> = {
     path: 'onboarding/demo-map-v2.mp4',
     total: 88.74,
     end: 85.34,
-    cta: 'Open the map',
     chapters: [
       { start: 0, tint: 'e', lab: 'Map', head: 'Pins with prices', sub: 'Every pin is a task near you. Zoom out and they group.' },
       { start: 11.6, tint: 'e', lab: 'Move around', head: 'Find your way', sub: 'Move the map, then tap once to come back to where you are.' },
@@ -104,10 +101,25 @@ export function continueTarget(key: DemoKey, t: number): number | 'end' {
   return i + 1 < ch.length ? ch[i + 1].start : 'end';
 }
 
-/** What a first run plays: the side picked, then the map. A replay plays one video. */
-export function demoQueue(a: { first: boolean; key: DemoKey }): DemoKey[] {
-  if (a.first && a.key !== 'map') return [a.key, 'map'];
-  return [a.key];
+/** What "How TaskDrop works" plays, from the first open and from every "?" alike: that side's video, then the map. */
+export function demoQueue(side: DemoSide): DemoKey[] {
+  return [side, 'map'];
+}
+
+/**
+ * Tells a real end of a video from a false one. Android's player says "played to end" for a player that has no video in
+ * it yet (a "?" tap then closed the demo before it began, owner's 6 Dec recording), and a video started again may first
+ * report the time it stopped at. So an end counts only once this showing has been seen playing before the end.
+ */
+export function endGate(end: number): { time: (t: number) => boolean; ended: () => boolean } {
+  let armed = false;
+  return {
+    time: (t) => {
+      if (t > 0 && t < end - 1) armed = true;
+      return armed && t >= end - 0.05;
+    },
+    ended: () => armed,
+  };
 }
 
 /** The 360x800 stage the video is drawn on. */
@@ -139,9 +151,9 @@ export const STAGE_SPOTS = {
 /**
  * The colours drawn behind the phone in the videos (sampled from the files), so the bands the app adds above and
  * below the video on a taller or wider screen, and the poster screen shown while a video loads, match it exactly.
- * They are part of the video, not the app's theme, so they live here and not in theme.ts.
+ * `edge` runs down the video's side, from 0 (top) to 1 (bottom). They are part of the video, not the app's theme, so they live here and not in theme.ts.
  */
-export const DEMO_TINTS: Record<DemoTint, { top: string; mid: string; bottom: string; button: string }> = {
-  h: { top: '#0B765E', mid: '#0A6F58', bottom: '#03382D', button: '#0A6F58' },
-  e: { top: '#315CEA', mid: '#2F5BEA', bottom: '#152A79', button: '#2F5BEA' },
+export const DEMO_TINTS: Record<DemoTint, { edge: readonly (readonly [number, string])[]; button: string }> = {
+  h: { edge: [[0, '#096752'], [0.22, '#0B745D'], [0.45, '#096952'], [0.65, '#064C3C'], [0.82, '#043A2D'], [1, '#043A2D']], button: '#0A6F58' },
+  e: { edge: [[0, '#2A51D3'], [0.22, '#2F5BEA'], [0.45, '#2A52D5'], [0.65, '#1D3A9C'], [0.82, '#152A79'], [1, '#152A79']], button: '#2F5BEA' },
 };

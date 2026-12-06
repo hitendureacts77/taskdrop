@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../providers/AuthProvider';
 import { useNav } from '../providers/NavProvider';
 import { showStagingUi, STAGING_CARD_SEEN_KEY } from '../lib/environment';
-import { loadDemoSeen } from '../lib/demoSide';
+import { loadIntroSeen } from '../lib/intro';
 import { loadPermissionsAsked, permissionsStillToAsk } from '../lib/permissionsDevice';
 import { permissionsSheetBlocksWalkthrough, type PermissionKind } from '../lib/permissionsAsk';
 import { shouldShowWalkthrough, stagingCardIsClear, walkSeenKey } from '../lib/walkthrough';
@@ -13,10 +13,6 @@ import { useAppConfig } from './AppGate';
  * Opens "How TaskDrop works" by itself on Home, once for each person on each device: the first start as a guest, a
  * brand-new account's first sign-in, and an account's first sign-in on this device (owner, 27 + 28 Nov; never on the
  * sign-in page). Renders nothing; the walkthrough is the `intro` screen.
- *
- * On a phone the demo videos play before sign-in instead (plan task 1.33, SplashScreen). A phone that never played
- * them (someone already signed in when the app update came, owner 6 Dec 2026: "onboarding is not visible") gets the
- * whole demo here once, on Home: the mark is per device (lib/demoSide), written by IntroScreen when it opens.
  *
  * It must sit INSIDE AgeGate, next to the screens (App.tsx, NativeRoot): AgeGate swaps the screens out while it
  * checks a signed-in person's age, and on a phone that unmounts the native stack, so an open sent then was lost.
@@ -43,8 +39,7 @@ export function WalkthroughHost() {
   useEffect(() => {
     let live = true;
     setSeen(null);
-    // The demo videos are the onboarding on every screen; the mark is per device.
-    void loadDemoSeen().then((v) => live && setSeen(v));
+    if (seenKey) void loadIntroSeen(seenKey).then((v) => live && setSeen(v));
     AsyncStorage.getItem(STAGING_CARD_SEEN_KEY)
       .then((v) => live && setStoredSeen(v === '1'))
       .catch(() => live && setStoredSeen(true));
@@ -78,7 +73,7 @@ export function WalkthroughHost() {
     const k = seenKey ?? '';
     tries.current[k] = (tries.current[k] ?? 0) + 1;
     try {
-      go('intro', { replay: true, full: true });
+      go('intro', { replay: true });
     } catch {
       // The phone navigator was not ready: nothing was stored, so it tries again below.
     }

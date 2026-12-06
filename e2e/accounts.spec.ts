@@ -63,7 +63,7 @@ test("a new phone number is asked its birth date, signs up, sets a username and 
   await fillBirthDate(page, "15", "6", "1995");
   await typeTestCode(page);
 
-  // First-run setup is one step (plan 1.33), About you: name, a username made from the name (free), and a
+  // First-run setup in two steps (review fix I15/A3). 1 of 2, About you: name, a username made from the name (free), and a
   // referral code only behind the "Add it" link. The birth date was taken at sign-up, so it shows as saved.
   await expect(page.getByText("About you").first()).toBeVisible();
   await page.getByPlaceholder("Your name").fill("E2E Newcomer");
@@ -74,9 +74,15 @@ test("a new phone number is asked its birth date, signs up, sets a username and 
   await page.getByRole("button", { name: "Add a referral code" }).click();
   await expect(page.getByPlaceholder("E.g. 7F3A9C21")).toBeVisible();
   await page.getByText("Continue", { exact: true }).click();
-  // About you's Continue finishes setup (the "What brings you to TaskDrop?" step is gone).
-  await expectSignedIn(page); // and closes "How staging works", which a new account is shown
-  // Setup no longer opens the full-screen story (A4): a small card under the hero offers it, and its X closes it for good.
+  // 2 of 2, What brings you to TaskDrop?: Both is picked; skills are optional chips inside this step.
+  await expect(page.getByText("What brings you to TaskDrop?").first()).toBeVisible();
+  await page.getByText("Start using TaskDrop", { exact: true }).click();
+  // A new customer gets "How staging works" (staging only), then the demo by itself (owner, 6 Dec 2026).
+  await page.getByRole("button", { name: "Got it", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "How TaskDrop works", exact: true })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Skip", exact: true }).click();
+  await expectSignedIn(page);
+  // A small card under the hero offers it again (A4), and its X closes it for good.
   await expect(page.getByText("New here? How TaskDrop works")).toBeVisible();
   await page.getByRole("button", { name: "Close the How TaskDrop works card" }).click();
   await expect(page.getByText("New here? How TaskDrop works")).toHaveCount(0);
