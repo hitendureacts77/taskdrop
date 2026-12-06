@@ -29,8 +29,8 @@ function earnSteps(reviewDays: number, clearDays: number, oldWallet: boolean): S
   return [
     { scene: 'find', title: 'Find a task', body: 'Tasks near you, or online from anywhere. Matches for your skills are on your home.' },
     { scene: 'quote', title: 'Send your offer', body: 'Your price and why you. You can edit it any time until the customer accepts.', tag: 'No chat yet, only offers' },
-    { scene: 'escrow', title: 'The customer accepts and pays', body: 'TaskDrop holds the money. Do not start until the task says Paid.' },
-    { scene: 'swipe', title: 'Swipe to start', body: "If more than one worker was accepted, the first to start gets the task. The customer's name and address show now.", tag: 'Chat opens' },
+    { scene: 'escrow', title: 'The customer accepts and pays', body: 'TaskDrop holds the money. Do not start until the task says Paid.', tag: 'Chat opens' },
+    { scene: 'swipe', title: 'Swipe to start', body: "Swipe when you begin. The customer's exact address and phone number show now." },
     { scene: 'proof', title: 'Do the work, send proof', body: 'Do the task, then write what you did, add before and after photos, and mark it done.' },
     {
       scene: 'paid',

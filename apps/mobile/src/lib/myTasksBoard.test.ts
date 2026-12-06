@@ -88,7 +88,7 @@ test('tabs and the 5-step track', () => {
 test('worker needs: start, finish, then one row for offers waiting', () => {
   const rows = [
     { taskId: 'a', state: 'ACTIVE · TIMER RUNNING', title: 'Deliver lunch', act: 'active', meta: '' },
-    { taskId: 'b', state: 'ACCEPTED · SWIPE TO START', title: 'Fix a fan', act: 'start', meta: 'Paid · first to start gets the job' },
+    { taskId: 'b', state: 'ACCEPTED · SWIPE TO START', title: 'Fix a fan', act: 'start', meta: 'Paid · you can start now' },
     { taskId: 'c', state: 'WAITING ON PAYMENT', title: 'Tap', act: null, meta: '' },
   ];
   const needs = workerNeeds(rows, { dueOf: (id) => (id === 'a' ? new Date(2026, 10, 18, 13, 0).toISOString() : null), pendingOffers: 2, now: NOW });

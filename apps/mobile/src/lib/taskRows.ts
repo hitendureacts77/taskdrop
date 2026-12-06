@@ -244,7 +244,7 @@ export function workerAssignmentRow(a: Assignment & { tasks: Task | null }, offe
     const meta = { pay: 'The customer has not paid yet', upi: 'The customer can pay once you add your UPI or bank', checking: 'Your UPI or bank is being checked', confirming: 'The payment is being confirmed' }[wait ?? 'pay'];
     return { ...base, bucket: 1, state: 'WAITING ON PAYMENT', tone: 'gold', meta, act: 'active', ...(wait && wait !== 'pay' ? { wait } : {}) };
   }
-  return { ...base, bucket: 1, state: 'ACCEPTED · SWIPE TO START', tone: 'accent', meta: 'Paid · first to start gets the task', act: 'start' };
+  return { ...base, bucket: 1, state: 'ACCEPTED · SWIPE TO START', tone: 'accent', meta: 'Paid · you can start now', act: 'start' };
 }
 
 /** Statuses where the live tracker, not the overview, is what the poster needs. */
