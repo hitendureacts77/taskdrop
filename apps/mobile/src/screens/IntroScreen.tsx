@@ -96,11 +96,12 @@ export function IntroScreen() {
     );
 
   if (!wide) {
+    // full: the whole demo (pick, side video, map) for a phone that never played it (WalkthroughHost).
     const replayKey: DemoKey = params.video === 'map' ? 'map' : side;
     const leave = () => (fromSignIn ? back() : skip());
     return (
       <DemoIntro
-        first={mode === 'first'}
+        first={mode === 'first' || params.full === true}
         replay={replayKey}
         onPick={(s: DemoSide) => {
           void saveDemoSide(s);
