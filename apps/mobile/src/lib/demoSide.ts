@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { DEMO_SEEN_KEY, type DemoSide } from './demoVideos';
+import { DEMO_SEEN_KEY, type DemoSide } from './demoIntent';
 
-export { intentForSide, type DemoSide } from './demoVideos';
+export { intentForSide, type DemoSide } from './demoIntent';
 
 /**
  * The one choice in onboarding (plan task 1.33): "I want to hire" or "I want to earn", made before the demo videos and

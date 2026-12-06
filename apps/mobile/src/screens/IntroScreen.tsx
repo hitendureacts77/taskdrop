@@ -11,7 +11,7 @@ import { FROM_GUEST } from '../lib/guest';
 import { saveIntroSeen } from '../lib/intro';
 import { introMode } from '../lib/introRoute';
 import { walkSeenKey, walkSideFor, WALK_COPY, type WalkSide } from '../lib/walkthrough';
-import { DemoIntro } from '../components/DemoIntro';
+import { DemoIntroLazy as DemoIntro } from '../components/DemoIntroLazy';
 import { saveDemoSeen, saveDemoSide, type DemoSide } from '../lib/demoSide';
 import type { DemoKey } from '../lib/demoVideos';
 

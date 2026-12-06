@@ -8,6 +8,7 @@ import { HomeScreen } from '../screens/HomeScreen';
 import { TaskDetailScreen } from '../screens/TaskDetailScreen';
 import { DetailSheetScreen } from '../screens/DetailSheetScreen';
 import { AccessScreen } from '../screens/AccessScreen';
+import { IntroScreen } from '../screens/IntroScreen';
 import { CreateScreen } from '../screens/CreateScreen';
 import { ExploreScreen } from '../screens/ExploreScreen';
 import { MyTasksScreen } from '../screens/MyTasksScreen';
@@ -18,8 +19,6 @@ import { ProfileScreen } from '../screens/ProfileScreen';
  * first time it is opened (speed review J1, C2, D5): money, the map, AI posting, legal and help pages, and the
  * rarely used ones. A screen added here must also be added to registry.tsx (registry.test.ts checks both).
  */
-// The demo videos (expo-video) and the walkthrough load when the intro opens, not with the first script (plan 1.33).
-const IntroScreen = lazyScreen(() => import('../screens/IntroScreen').then((m) => m.IntroScreen));
 const OnboardingScreen = lazyScreen(() => import('../screens/OnboardingScreen').then((m) => m.OnboardingScreen));
 const PickUsernameScreen = lazyScreen(() => import('../screens/PickUsernameScreen').then((m) => m.PickUsernameScreen));
 const PostDetailsScreen = lazyScreen(() => import('../screens/PostDetailsScreen').then((m) => m.PostDetailsScreen));

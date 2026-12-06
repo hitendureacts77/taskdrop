@@ -13,13 +13,6 @@
 export type DemoKey = 'hire' | 'earn' | 'map';
 /** h = Hire (jade), e = Earn (royal blue): the colour behind the phone. */
 export type DemoTint = 'h' | 'e';
-/** The one choice in onboarding: I want to hire, or I want to earn (kept on the device by demoSide.ts). */
-export type DemoSide = 'hire' | 'earn';
-
-/** The intent setup saves for the pick (profile `intent`): hire = post, earn = earn, no pick = both. */
-export function intentForSide(side: DemoSide | null): 'post' | 'earn' | 'both' {
-  return side === 'hire' ? 'post' : side === 'earn' ? 'earn' : 'both';
-}
 
 export type DemoChapter = { lab: string; head: string; sub: string; start: number; tint: DemoTint };
 export type DemoVideo = {
@@ -142,8 +135,6 @@ export const STAGE_SPOTS = {
   capBottom: 92,
 } as const;
 
-/** Device keys: the person's pick (Hire or Earn) and whether this device has played the demo. */
-export const DEMO_SEEN_KEY = 'taskdrop.demo.seen.v1';
 
 /**
  * The colours drawn behind the phone in the videos (sampled from the files), so the bands the app adds above and

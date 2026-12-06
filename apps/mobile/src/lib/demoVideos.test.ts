@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { intentForSide, DEMO_VIDEOS, STAGE, STAGE_SPOTS, chapterIndexAt, continueTarget, demoQueue, demoUrl, stageRect, type DemoKey } from './demoVideos.ts';
+import { intentForSide } from './demoIntent.ts';
+import { DEMO_VIDEOS, STAGE, STAGE_SPOTS, chapterIndexAt, continueTarget, demoQueue, demoUrl, stageRect, type DemoKey } from './demoVideos.ts';
 
 const KEYS: DemoKey[] = ['hire', 'earn', 'map'];
 
