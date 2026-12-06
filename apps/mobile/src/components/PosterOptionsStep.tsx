@@ -8,6 +8,7 @@ import { CREW_MAX, crewShareMinor, crewSizeFrom, type OptionKey, type Suggestion
 import { HUNT_NEEDS, HUNT_WINDOWS, defaultNeeds, needsFor, type HuntNeed, type HuntWindow } from '../lib/hunt';
 import type { Regular } from '../data/api';
 import { HuntHelpLink } from './Hunt';
+import { useMoneyMode } from '../lib/useMoneyMode';
 
 /**
  * The Options step of posting (owner, 2026-11-01): the extras a poster can
@@ -118,6 +119,7 @@ export function PosterOptionsStep({
   remote,
   priceMinor,
   onHuntHelp,
+  hunts,
 }: {
   value: PosterOptions;
   onChange: (next: PosterOptions) => void;
@@ -129,15 +131,19 @@ export function PosterOptionsStep({
   priceMinor: number;
   /** Opens the "How a Hunt works" sheet; the link shows inside the Hunt's settings. */
   onHuntHelp?: () => void;
+  /** Hunts can be posted now; when not, "Make it a Hunt" is not offered. */
+  hunts: boolean;
 }) {
   const t = useTheme();
+  const { planB } = useMoneyMode();
   const suggested = suggestions.map((s) => s.key);
   // Kept for the whole visit, so switching "Also notify" off does not hide it.
   const [arrivedWithPick] = useState(value.preferWorker !== null);
   // Who was chosen when this step opened ("Notify about a task", or a service listing's owner who is
   // not a regular), so "Also notify" can be switched back on for them after being switched off.
   const [firstPick] = useState(value.preferWorker);
-  const offered: OptionKey[] = arrivedWithPick ? ['regular', ...ALL] : regulars.length > 0 ? [...ALL, 'regular'] : ALL;
+  const all = hunts || value.hunt ? ALL : ALL.filter((k) => k !== 'hunt');
+  const offered: OptionKey[] = arrivedWithPick ? ['regular', ...all] : regulars.length > 0 ? [...all, 'regular'] : all;
   const rest = offered.filter((k) => !suggested.includes(k));
   // Owner, 1 Dec: show only what fits. The other add-ons stay folded, also when none fits; they open by themselves
   // only when one of them is already on (coming back to this step), so a choice is never hidden.
@@ -279,8 +285,9 @@ export function PosterOptionsStep({
     if (key === 'flash') {
       return (
         <RNText style={tx('500', 12, t.colors.signalDeep, { marginTop: 10, lineHeight: 17 })}>
-          Uses Auto-hire: the first offer at or under your price is accepted and paid from your wallet, held safely
-          until you approve.
+          {planB
+            ? 'Uses Auto-hire: the first offer at or under your price is accepted. You then pay for the task, and Razorpay holds the money until you approve the work.'
+            : 'Uses Auto-hire: the first offer at or under your price is accepted and paid from your wallet, held safely until you approve.'}
         </RNText>
       );
     }

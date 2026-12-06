@@ -44,3 +44,14 @@ test("worker: waiting offers are one line, and only on open tasks they are not h
   assert.equal(workerNeedCount([], [{ task_id: "z", tasks: { status: "LOCKED" } }]), 0);
   assert.equal(workerNeedCount([{ task_id: "x", status: "assigned", tasks: { status: "OPEN" } }], [{ task_id: "x", tasks: { status: "OPEN" } }]), 0);
 });
+
+test("plan 1.36: changes asked for count, a reported job does not, and a missing UPI is the worker's to add", () => {
+  const job = (id: string, status: string) => ({ task_id: id, status: status === "LOCKED" ? "assigned" : "started", tasks: { status, funded_at: null } });
+  assert.equal(workerNeedCount([job("r", "REVISION_REQUESTED"), job("d", "DISPUTED"), job("w", "WORK_DONE")], []), 1);
+  const unpaid = [job("a", "LOCKED"), job("b", "LOCKED"), job("c", "LOCKED")];
+  const money = { a: { payee: "missing" }, b: { payee: "checking" }, c: { payee: "ready" } };
+  assert.equal(workerNeedCount(unpaid, [], money), 1);
+  const tasks = ["a", "b", "c", "e"].map((id) => task({ id, status: "LOCKED" }));
+  // Only c is the customer's to pay: e is an accepted invite whose payment is being collected.
+  assert.equal(posterNeedCount(tasks, () => false, NOW, { ...money, e: { payee: "ready", by_invite: true } }), 1);
+});

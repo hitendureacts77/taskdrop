@@ -228,18 +228,21 @@ function RowBody({ p, r, service, onOpen }: { p: Promotion; r: PromotionResults 
   const state = stateOf(p, r);
   const spent = r?.spentMinor ?? p.spent_minor ?? 0;
   const running = state === 'live' || state === 'empty' || state === 'paused';
+  // A hired task is not shown as promoted; if it opens again before the days are over, it is shown again (333).
+  const hired = running && p.task != null && p.task.status !== 'OPEN';
+  const word = hired ? 'NOT SHOWN WHILE HIRED' : STATE_WORDS[state];
   const parts = [
     service ? 'Service' : 'Task',
     running ? `${moneyText(spent)} of ${moneyText(p.amount_minor)}` : `${moneyText(spent)} spent`,
     r ? `${r.topShows.toLocaleString('en-IN')} top shows` : '',
   ].filter(Boolean);
-  const bg = state === 'paused' ? t.colors.goldSoft : state === 'ended' || state === 'waiting' ? t.colors.surface2 : t.colors.accentSoft;
-  const fg = state === 'paused' ? t.colors.goldInk : state === 'ended' || state === 'waiting' ? t.colors.muted : t.colors.accentDeep;
+  const bg = state === 'paused' || hired ? t.colors.goldSoft : state === 'ended' || state === 'waiting' ? t.colors.surface2 : t.colors.accentSoft;
+  const fg = state === 'paused' || hired ? t.colors.goldInk : state === 'ended' || state === 'waiting' ? t.colors.muted : t.colors.accentDeep;
   return (
     <Pressable
       onPress={onOpen}
       accessibilityRole="button"
-      accessibilityLabel={`${p.task?.title ?? 'Your post'}, ${STATE_WORDS[state].toLowerCase()}`}
+      accessibilityLabel={`${p.task?.title ?? 'Your post'}, ${word.toLowerCase()}`}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
@@ -261,7 +264,7 @@ function RowBody({ p, r, service, onOpen }: { p: Promotion; r: PromotionResults 
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: bg, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 }}>
         {state === 'ended' || state === 'waiting' ? null : <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: fg }} />}
-        <RNText style={tx('800', 10, fg, { letterSpacing: 1.1 })}>{STATE_WORDS[state]}</RNText>
+        <RNText style={tx('800', 10, fg, { letterSpacing: 1.1 })}>{word}</RNText>
       </View>
     </Pressable>
   );

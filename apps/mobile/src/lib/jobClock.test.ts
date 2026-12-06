@@ -38,13 +38,10 @@ test('shortSpan keeps the two biggest units and never says 0m', () => {
   assert.equal(shortSpan(10_000), '1m');
 });
 
-test('jobDeadline: the date, else start plus the agreed time, else none', () => {
-  const iso = new Date(DUE).toISOString();
-  assert.equal(jobDeadline({ due_at: iso, started_at: null, time_limit_minutes: 60 }), DUE);
-  const start = new Date(2026, 11, 1, 10, 0);
-  assert.equal(jobDeadline({ due_at: null, started_at: start.toISOString(), time_limit_minutes: 90 }), start.getTime() + 90 * MIN);
-  assert.equal(jobDeadline({ due_at: null, started_at: start.toISOString(), time_limit_minutes: 0 }), null);
-  assert.equal(jobDeadline({ due_at: null, started_at: null, time_limit_minutes: 60 }), null);
+test('jobDeadline: the agreed date or none, never one made up from the post’s time limit (331)', () => {
+  assert.equal(jobDeadline({ due_at: new Date(DUE).toISOString() }), DUE);
+  const noDate = { due_at: null, started_at: new Date(2026, 11, 1, 10, 0).toISOString(), time_limit_minutes: 90 };
+  assert.equal(jobDeadline(noDate), null);
   assert.equal(jobDeadline(null), null);
 });
 

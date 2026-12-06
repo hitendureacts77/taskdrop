@@ -4,6 +4,8 @@ import type { Theme } from '../theme';
 import type { Task, Bid, Assignment } from '../data/api';
 import type { NavParams, ScreenName } from '../providers/NavProvider';
 import type { TaskCtx } from '../providers/AppStateProvider';
+// @ts-expect-error TS5097: the unit tests run this file in plain Node, which needs the .ts extension
+import { liveRound, payWait, settledMoney, type PayWait } from './taskMoney.ts';
 
 /**
  * What a task looks like in someone's own lists, and where tapping it goes.
@@ -34,6 +36,10 @@ export type ViewRow = {
   cancellable?: boolean;
   who?: string;
   payMeta?: string;
+  /** Hired and not paid yet, and it is not the customer's turn (lib/taskMoney payWait). */
+  wait?: Exclude<PayWait, 'pay'>;
+  /** The customer asked for changes: the worker's move. */
+  changes?: boolean;
 };
 
 export function toneDot(tone: Tone, colors: Theme['colors']): string {
@@ -104,13 +110,18 @@ export function posterRow(task: Task, quoteCount = 0): ViewRow {
         bucket: 0,
         state: quoteCount > 0 ? 'OPEN · ' + quoteCount + (quoteCount === 1 ? ' OFFER' : ' OFFERS') : 'OPEN',
         tone: 'blue',
-        meta: quoteCount > 0 ? 'Tap to compare and choose one' : 'Waiting for offers',
+        meta: liveRound(task) ? 'Tap to see your invites' : quoteCount > 0 ? 'Tap to compare and choose one' : 'Waiting for offers',
         act: 'compare',
       };
     case 'LOCKED':
       // "Escrow funded" used to be printed here unconditionally, which was a
       // claim the data did not support: a locked task with funded_at null has
-      // had nothing collected, and the worker cannot start until it does.
+      // had nothing collected, and the worker cannot start until it does. Nor is it the customer's turn while the
+      // worker's UPI is missing or an accepted invite's payment is still being collected.
+      if (payWait(task) === 'confirming')
+        return { ...base, bucket: 0, state: 'PAYMENT BEING CONFIRMED', tone: 'gold', meta: 'Nothing more to pay', act: 'manage' };
+      if (payWait(task) === 'upi' || payWait(task) === 'checking')
+        return { ...base, bucket: 0, state: 'WAITING FOR THEIR UPI', tone: 'gold', meta: 'You can pay once the worker’s UPI or bank is ready', act: 'manage' };
       return task.funded_at
         ? { ...base, bucket: 0, state: 'PAID · WORKER STARTS NEXT', tone: 'accent', meta: 'Paid · worker starts next', act: 'manage' }
         : { ...base, bucket: 0, state: 'WAITING FOR YOUR PAYMENT', tone: 'signal', meta: 'Pay so the worker can start', act: 'pay' };
@@ -176,11 +187,14 @@ export function workerRows(
   assignments: (Assignment & { tasks: Task | null; bids?: { price_minor: number } | null })[],
   bids: (Bid & { tasks: Task | null; hired?: boolean })[],
 ): ViewRow[] {
-  const assigned = new Set(assignments.map((a) => a.task_id));
+  // A hire that ended while the task went back to offers: an offer still in is live again and shows instead.
+  const live = new Set(bids.filter((b) => !b.is_locked && b.tasks?.status === 'OPEN').map((b) => b.task_id));
+  const hires = assignments.filter((a) => !(a.status === 'refunded' && a.tasks?.status === 'OPEN' && live.has(a.task_id)));
+  const assigned = new Set(hires.map((a) => a.task_id));
   const offered = new Map(bids.map((b) => [b.id, b.price_minor]));
   return [
     // A paged hire brings its own offer price, and a paged offer says when a hire not yet loaded covers it.
-    ...assignments.map((a) => workerAssignmentRow(a, offered.get(a.bid_id) ?? a.bids?.price_minor)),
+    ...hires.map((a) => workerAssignmentRow(a, offered.get(a.bid_id) ?? a.bids?.price_minor)),
     ...bids.filter((b) => !assigned.has(b.task_id) && !b.hired).map(workerBidRow),
   ];
 }
@@ -201,8 +215,11 @@ export function workerAssignmentRow(a: Assignment & { tasks: Task | null }, offe
   };
   // A cancelled job sets the hire to 'refunded' too (cancel_task), so the task's own status is read first:
   // "Another worker started first" was shown for a job the customer cancelled (sweep 2 Dec).
-  if (task?.status === 'CANCELLED')
-    return { ...base, bucket: 3, state: 'CANCELLED', tone: 'neutral', meta: 'This task was cancelled. Any pay for your time shows in Wallet.', act: 'active' };
+  if (task?.status === 'CANCELLED') {
+    const forTime = settledMoney(task.money)?.workerMinor ?? 0;
+    const meta = !task.money ? 'This task was cancelled. Any pay for your time shows in Wallet.' : forTime > 0 ? `This task was cancelled. ${formatINR(forTime)} is yours for your time.` : 'This task was cancelled.';
+    return { ...base, bucket: 3, state: 'CANCELLED', tone: 'neutral', meta, act: 'active' };
+  }
   if (a.status === 'refunded') {
     // Taken off a job that went back to offers (the worker stepped back, or the customer dropped an unpaid hire).
     if (task?.status === 'OPEN')
@@ -215,15 +232,18 @@ export function workerAssignmentRow(a: Assignment & { tasks: Task | null }, offe
   if (task?.status === 'DISPUTED')
     return { ...base, bucket: 1, state: 'IN REVIEW · TASKDROP TEAM', tone: 'signal', meta: 'A problem was reported. Our team is looking at it.', act: 'active' };
   if (task?.status === 'REVISION_REQUESTED')
-    return { ...base, bucket: 1, state: 'WORK DONE · WAITING FOR CUSTOMER', tone: 'gold', meta: 'The customer asked for changes. Fix it and send it again.', act: 'active' };
+    return { ...base, bucket: 1, state: 'WORK DONE · WAITING FOR CUSTOMER', tone: 'gold', meta: 'The customer asked for changes. Fix it and send it again.', act: 'active', changes: true };
   if (task?.status === 'WORK_DONE')
     return { ...base, bucket: 1, state: 'WORK DONE · WAITING FOR CUSTOMER', tone: 'gold', meta: 'Customer confirms next', act: 'active' };
   if (task?.status === 'TASK_STARTED' || task?.status === 'OVERDUE' || a.status === 'started')
     return { ...base, bucket: 1, state: 'ACTIVE · TIMER RUNNING', tone: 'gold', meta: 'Task started · timer running', act: 'active' };
   // Sliding to start now fails server-side on an unfunded task, so say so here
   // rather than letting someone swipe into a refusal.
-  if (!task?.funded_at)
-    return { ...base, bucket: 1, state: 'WAITING ON PAYMENT', tone: 'gold', meta: 'The customer has not paid yet', act: 'active' };
+  if (!task?.funded_at) {
+    const wait = payWait(task);
+    const meta = { pay: 'The customer has not paid yet', upi: 'The customer can pay once you add your UPI or bank', checking: 'Your UPI or bank is being checked', confirming: 'The payment is being confirmed' }[wait ?? 'pay'];
+    return { ...base, bucket: 1, state: 'WAITING ON PAYMENT', tone: 'gold', meta, act: 'active', ...(wait && wait !== 'pay' ? { wait } : {}) };
+  }
   return { ...base, bucket: 1, state: 'ACCEPTED · SWIPE TO START', tone: 'accent', meta: 'Paid · first to start gets the task', act: 'start' };
 }
 
@@ -254,10 +274,9 @@ export function openRow(
     go: (s: ScreenName, p?: NavParams) => void;
     flash: (m: string) => void;
     setOpenTask: (t: TaskCtx | null) => void;
-    startedOf: (title: string) => boolean;
   },
 ): void {
-  const { go, flash, setOpenTask, startedOf } = ctx;
+  const { go, flash, setOpenTask } = ctx;
   const task: TaskCtx = { title: row.title, price: row.priceLabel };
   const p = {
     title: row.title,
@@ -277,7 +296,8 @@ export function openRow(
     case 'confirm':
       return go('confirm', p);
     case 'review':
-      return go('review', { ...p, price: row.escrowLabel ?? row.priceLabel });
+      // Only the customer's rows have this act.
+      return go('review', { ...p, side: 'hire', price: row.escrowLabel ?? row.priceLabel });
     case 'active':
       return go('active', p);
     case 'view':
@@ -285,7 +305,8 @@ export function openRow(
     case 'manage':
       return go('taskManage', { taskId: row.taskId });
     case 'start':
-      return startedOf(row.title) ? go('active', p) : go('swipe', p);
+      // The row's own state says it has not started; two tasks can share a title, so the title never decides.
+      return go('swipe', p);
     default:
       return flash(`${row.title} · ${row.priceLabel}`);
   }

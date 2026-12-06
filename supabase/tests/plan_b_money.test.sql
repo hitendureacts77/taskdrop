@@ -223,15 +223,16 @@ begin
   perform public.plan_b_save_payee(v_nopay, 'simulated', 'acc_test_nopay', 'active', 'upi', 'UPI ••••@okaxis');
   assert exists (select 1 from public.notifications where user_id = v_poster and task_id = v_task and kind = 'payee_ready'),
     'the waiting poster should be told they can pay now';
-  -- once the worker is payable the poster pays (or cancels); dropping is refused, so no checkout is cut off
-  perform pg_temp.become(v_poster);
-  v_err := null;
+  -- 332: a payable worker's unpaid hire can be dropped too (a late payment goes back: offer_hire_logic_332.test.sql)
+  declare
+    v_drop uuid := pg_temp.hire(v_poster, v_nopay, v_price, 'planb drop payable hire');
   begin
-    perform public.plan_b_drop_unpaid_hire(v_task);
-  exception when others then v_err := sqlerrm;
+    perform pg_temp.become(v_poster);
+    select * into v_row from public.plan_b_drop_unpaid_hire(v_drop);
+    assert v_row.status = 'OPEN', format('a dropped payable hire should reopen the task, was %s', v_row.status);
+    perform pg_temp.as_operator();
+    assert (pg_temp.hold_of(v_drop)).status = 'expired', 'its unpaid hold should end';
   end;
-  assert v_err like 'They just added%', format('dropping a payable hire must be refused, got %s', v_err);
-  perform pg_temp.as_operator();
   v_json := public.plan_b_checkout_terms(v_task, v_poster);
   assert v_json ->> 'payee_account_id' = 'acc_test_nopay', format('checkout should name the new payee account: %s', v_json);
   perform pg_temp.become(v_poster);

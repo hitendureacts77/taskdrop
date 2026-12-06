@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  captureFrom, fundSyncStatus, holdSyncStatus, makeProvider, moveFrom, readPayee, runCapture, runMove, runMoves, type Rpc, topupRefusal,
+  captureFrom, fundSyncStatus, holdSyncStatus, makeProvider, moveFrom, payeeChangeRefusal, readPayee, runCapture, runMove, runMoves, type Rpc, topupRefusal,
   AmountTooBig, AMOUNT_TOO_BIG_MESSAGE, isAmountTooBigAnswer, UnknownOutcome,
 } from "./index.ts";
 import { razorpayRouteProvider } from "./razorpayRoute.ts";
@@ -17,6 +17,13 @@ test("makeProvider: the simulated provider never runs outside staging", () => {
   assert.throws(() => makeProvider("simulated", { environment: "staging" }), /only runs on staging/);
   assert.throws(() => makeProvider("razorpay_route", STAGING), /not configured/);
   assert.throws(() => makeProvider("cashfree_split", STAGING), /Unknown payment provider/);
+});
+
+test("payeeChangeRefusal: only working details wait, and only while a payment is open on them", () => {
+  assert.equal(payeeChangeRefusal({ status: "active", openPayments: 0, collecting: 0 }), null);
+  assert.match(payeeChangeRefusal({ status: "active", openPayments: 1, collecting: 0 }) ?? "", /to your current details/);
+  assert.match(payeeChangeRefusal({ status: "active", openPayments: 0, collecting: 1 }) ?? "", /once it is paid/);
+  for (const status of [null, "pending", "rejected"]) assert.equal(payeeChangeRefusal({ status, openPayments: 1, collecting: 1 }), null);
 });
 
 test("readPayee: checks every field and keeps only what was asked for", () => {

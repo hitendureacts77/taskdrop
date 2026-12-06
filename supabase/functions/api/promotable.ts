@@ -14,6 +14,8 @@ export type PromotableRow = {
   crew_id: string | null;
   crew_size: number | null;
   crew_slot: number | null;
+  /** Set on a City Hunt. */
+  hunt_until?: string | null;
 };
 
 export type PromotableTask = {
@@ -40,9 +42,12 @@ export function crewFilled(crewRows: { crew_id: string | null; status: string }[
   return out;
 }
 
-/** Open, and the workers wanted are not all found yet. A post nobody has accepted is 0 of 1, so it always passes. */
-export function isPromotable(row: PromotableRow, filled: Record<string, number>): boolean {
-  if (row.status !== "OPEN") return false;
+/**
+ * Open, and the workers wanted are not all found yet. A post nobody has accepted is 0 of 1, so it always passes.
+ * A City Hunt does not while Hunts are paused (pay per task, migration 333): it takes no finds.
+ */
+export function isPromotable(row: PromotableRow, filled: Record<string, number>, huntsPaused = false): boolean {
+  if (row.status !== "OPEN" || (huntsPaused && row.hunt_until)) return false;
   const wanted = row.crew_size ?? 1;
   const have = row.crew_id ? (filled[row.crew_id] ?? 0) : 0;
   return have < wanted;

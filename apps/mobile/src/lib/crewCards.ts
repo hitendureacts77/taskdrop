@@ -7,6 +7,8 @@
  * card opens the crew page (CrewScreen), where each helper is listed with their own job page and actions.
  * Solo posts pass through untouched. No React Native imports, so this is tested from Node (crewCards.test.ts).
  */
+// @ts-expect-error TS5097: the unit tests run this file in plain Node, which needs the .ts extension
+import { payWait, type TaskMoney } from './taskMoney.ts';
 import type { Need } from './myTasksBoard';
 
 /** The fields of a posted task these words read. */
@@ -20,6 +22,7 @@ export type CrewTask = {
   crew_slot?: number | null;
   /** A finished slot the customer moved to the Closed tab (migration 325). */
   poster_closed_at?: string | null;
+  money?: TaskMoney | null;
 };
 
 /** Same tones as the status pill (lib/myTasksBoard PillTone). */
@@ -67,7 +70,7 @@ type SlotNeed = 'review' | 'pay' | 'choose' | null;
 
 function slotNeed(task: CrewTask, offers: number): SlotNeed {
   if (task.status === 'WORK_DONE') return 'review';
-  if (task.status === 'LOCKED' && !task.funded_at) return 'pay';
+  if (payWait(task) === 'pay') return 'pay';
   if (task.status === 'OPEN' && offers > 0) return 'choose';
   return null;
 }

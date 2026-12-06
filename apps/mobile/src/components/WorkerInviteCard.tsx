@@ -7,7 +7,7 @@ import { useTheme } from '../providers/ThemeProvider';
 import { useNav, useFocusTick } from '../providers/NavProvider';
 import { useApp } from '../providers/AppStateProvider';
 import { acceptInvite, declineInvite, getTaskInvites, type TaskInvites } from '../data/api';
-import { closesInText, workerInviteState } from '../lib/inviteText';
+import { closesInText, inviteIsLive, workerInviteState } from '../lib/inviteText';
 
 type Worker = Extract<TaskInvites, { mine: 'worker' }>;
 
@@ -16,7 +16,18 @@ type Worker = Extract<TaskInvites, { mine: 'worker' }>;
  * Royal blue, because it is about earning. Accept needs a UPI or bank to be paid into; without one the button
  * opens the Get paid sheet instead. The server decides who is first.
  */
-export function WorkerInviteCard({ taskId, title, style }: { taskId: string; title?: string; style?: StyleProp<ViewStyle> }) {
+export function WorkerInviteCard({
+  taskId,
+  title,
+  style,
+  onLive,
+}: {
+  taskId: string;
+  title?: string;
+  style?: StyleProp<ViewStyle>;
+  /** Whether an invite is live for this worker: the offer behind it cannot be withdrawn then. */
+  onLive?: (live: boolean) => void;
+}) {
   const t = useTheme();
   const { go } = useNav();
   const { flash, celebrate } = useApp();
@@ -38,6 +49,12 @@ export function WorkerInviteCard({ taskId, title, style }: { taskId: string; tit
     void load();
   }, [load, focusTick]);
 
+  const live = invite !== null && inviteIsLive(invite.status);
+  useEffect(() => onLive?.(live), [live, onLive]);
+
+  // The job page shows the real state: the payment being confirmed, then Swipe to start.
+  const openJob = (priceMinor: number) => go('active', { taskId, ...(title ? { title } : null), priceMinor });
+
   if (!invite) return null;
   const state = workerInviteState(invite.status);
   if (!state) return null;
@@ -56,7 +73,7 @@ export function WorkerInviteCard({ taskId, title, style }: { taskId: string; tit
       <View style={[box, style]}>
         <RNText style={tx('700', 15, t.colors.purpleDeep)}>You got this task.</RNText>
         <Pressy
-          onPress={() => go('swipe', { taskId, ...(title ? { title } : null), priceMinor: invite.offer_minor })}
+          onPress={() => openJob(invite.offer_minor)}
           style={{ marginTop: 12, backgroundColor: t.colors.purpleFill, borderRadius: 999, paddingVertical: 14, alignItems: 'center' }}
         >
           <RNText style={tx('700', 15, t.colors.onAccent)}>Open the task</RNText>
@@ -74,7 +91,7 @@ export function WorkerInviteCard({ taskId, title, style }: { taskId: string; tit
       await acceptInvite(taskId);
       celebrate('You got the task');
       await load();
-      go('swipe', { taskId, ...(title ? { title } : null), priceMinor: invite.offer_minor });
+      openJob(invite.offer_minor);
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Could not accept this invite');
       void load();

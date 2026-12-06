@@ -81,8 +81,11 @@ export function ledgerIncoming(kind: MoneyLedgerRow['kind']): boolean {
   return kind === 'released' || kind === 'fine_paid' || kind === 'refunded';
 }
 
-/** One status line for a task's hold, or null when nothing needs saying. */
-export function holdLine(status: TaskHoldStatus, stuck: boolean, mine: 'poster' | 'worker'): string {
+/**
+ * One status line for a task's hold, or '' when nothing needs saying. A refund or a split is said from the reader's
+ * side; `split` has the recorded amounts, as money words.
+ */
+export function holdLine(status: TaskHoldStatus, stuck: boolean, mine: 'poster' | 'worker', split?: { worker: string; back: string }): string {
   if (stuck) return 'Taking longer than usual. Our team is on it.';
   switch (status) {
     case 'awaiting_payment':
@@ -94,14 +97,18 @@ export function holdLine(status: TaskHoldStatus, stuck: boolean, mine: 'poster' 
     case 'released':
       return mine === 'worker' ? 'Sent to your bank or UPI' : "Sent to the worker's bank or UPI";
     case 'refund_asked':
+      return mine === 'worker' ? 'The customer’s money is going back to them' : 'Refund on its way';
     case 'split_asked':
-      return 'Refund on its way';
+      if (mine === 'worker') return `${split?.worker ?? 'Your part'} is being sent to your bank or UPI`;
+      return split ? `${split.back} is coming back to you · ${split.worker} to the worker` : 'Part of it is coming back to you, the rest goes to the worker';
     case 'split':
-      return 'Refunded, with a fee kept for the worker';
+      if (mine === 'worker') return `${split?.worker ?? 'Your part'} was sent to your bank or UPI`;
+      return split ? `${split.back} refunded to you · ${split.worker} to the worker` : 'Part was refunded to you, the rest went to the worker';
     case 'refunded':
-      return 'Refunded';
+      return mine === 'worker' ? 'The customer was refunded' : 'Refunded';
     case 'expired':
-      return 'Hire expired: not paid in time';
+      // Also a hire the customer dropped or cancelled before paying, not only one that ran out of time.
+      return 'This hire ended. Nothing was charged.';
     default:
       return '';
   }
@@ -138,13 +145,14 @@ export function payeeCard(
   }
 }
 
+/** Said before a set-up worker changes their bank or UPI: what stays with the old details, and what waits. */
+export const CHANGE_PAYEE_LINE =
+  'Money for tasks already paid for still goes to your current details. Razorpay checks the new ones first, and customers can pay you for new tasks once that is done.';
+
 /** The server's answer when the poster tries to pay before the worker has added a UPI or bank (migration 281). */
 export function isWaitingForPayee(message: string): boolean {
   return /waiting for the worker/i.test(message);
 }
-
-/** The server's answer to "pick someone else" when the worker has just added their UPI or bank (migration 282). */
-export const JUST_ADDED_PAYEE = 'They just added their UPI or bank. You can pay now.';
 
 /** A refusal when hiring or paying, in words for the poster. Other messages pass through unchanged. */
 export function hireRefusal(message: string): string {

@@ -18,12 +18,12 @@ export const KIND_CHIPS: { key: KindChip; label: string }[] = [
 const OFFERS = new Set([
   'quote', 'picked', 'offered_first', 'task_invite', 'task_alert', 'flash_drop', 'promoted_task',
   'invite_accepted', 'invite_declined', 'invite_ended', 'invites_ended', 'invites_expired', 'invite_lost',
-  'offer_declined', 'offer_not_picked', 'hunt_find', 'hunt_ask', 'hunt_accepted', 'hunt_declined', 'hunt_closed',
+  'offer_declined', 'offer_not_picked', 'offer_open_again', 'hunt_find', 'hunt_ask', 'hunt_accepted', 'hunt_declined', 'hunt_closed',
 ]);
 const MESSAGES = new Set(['message', 'question', 'support']);
 const MONEY = new Set([
   'funded', 'task_funded', 'payment_held', 'released', 'money_released', 'money_refunded', 'refund_sent', 'wallet',
-  'wallet_refund', 'cancel_fine', 'payout_paid', 'payout_failed', 'payee_needed', 'payee_ready', 'auto_locked',
+  'wallet_refund', 'cancel_fine', 'payout_paid', 'payout_failed', 'payee_needed', 'payee_ready', 'payee_status', 'payee_waiting', 'auto_locked',
   'promotion_payment_kept', 'hire_expired', 'dispute',
 ]);
 

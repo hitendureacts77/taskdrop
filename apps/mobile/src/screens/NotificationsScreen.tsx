@@ -34,11 +34,17 @@ const ICON: Record<string, IconName> = {
   picked: 'check',
   offer_declined: 'close',
   offer_not_picked: 'tag',
+  offer_open_again: 'tag',
+  date_changed: 'clock',
+  more_time: 'clock',
+  not_started: 'clock',
   funded: 'lock',
   started: 'play',
   submitted: 'flag',
   revision: 'refresh',
   released: 'wallet',
+  payee_status: 'wallet',
+  payee_waiting: 'clock',
   cancelled: 'close',
   dispute: 'gavel',
   reopened: 'refresh',
@@ -70,7 +76,7 @@ export function NotificationsScreen() {
   const { back, go } = useNav();
   const { userId, guest } = useAuth();
   const { mode, setMode } = useMode();
-  const { flash, setOpenTask, startedOf } = useApp();
+  const { flash, setOpenTask } = useApp();
   const [tab, setTab] = useState(0);
   // Review fix B12: a kind chip under the tabs, and alike alerts folded into one row that opens.
   const [chip, setChip] = useState<KindChip>('all');
@@ -169,7 +175,7 @@ export function NotificationsScreen() {
     const quick = n.ticket_id || n.kind === 'referral' || n.kind === 'feedback' || n.kind === 'message';
     if (!quick) setOpening(n.id);
     try {
-      await openNotification(n, { userId, go, flash, setMode, setOpenTask, startedOf });
+      await openNotification(n, { userId, go, flash, setMode, setOpenTask });
     } finally {
       setOpening(null);
     }

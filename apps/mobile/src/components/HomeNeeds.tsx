@@ -6,7 +6,7 @@ import { useFocusTick, useNav } from '../providers/NavProvider';
 import { useApp } from '../providers/AppStateProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { listMyAssignments, listMyBids, type Task } from '../data/api';
-import { openPostedTask, openRow, workerAssignmentRow, workerBidRow, type ViewRow } from '../lib/taskRows';
+import { openPostedTask, openRow, workerRows, type ViewRow } from '../lib/taskRows';
 import { posterNeeds, workerHomeNeeds, type Need } from '../lib/myTasksBoard';
 import { mergeCrewNeeds } from '../lib/crewCards';
 import { useFees } from '../lib/useFees';
@@ -63,8 +63,7 @@ export function useWorkerNeeds(): { items: Need[]; rows: ViewRow[] } {
     void Promise.all([listMyAssignments(userId), listMyBids(userId)])
       .then(([assignments, bids]) => {
         if (!alive) return;
-        const assigned = new Set(assignments.map((a) => a.task_id));
-        setRows([...assignments.map(workerAssignmentRow), ...bids.filter((b) => !assigned.has(b.task_id)).map(workerBidRow)]);
+        setRows(workerRows(assignments, bids));
         setTaskOf(new Map(assignments.map((a) => [a.task_id, a.tasks ?? null])));
       })
       .catch(() => {});
@@ -76,7 +75,7 @@ export function useWorkerNeeds(): { items: Need[]; rows: ViewRow[] } {
     const task = (id?: string) => (id ? (taskOf.get(id) ?? null) : null);
     return workerHomeNeeds(rows, {
       dueOf: (id) => task(id)?.due_at,
-      statusOf: (id) => task(id)?.status,
+
       earnsOf: (row) => formatINR(earnOf(row, task(row.taskId), fees)),
       pendingOffers: rows.filter((r) => r.bucket === 2).length,
       now: Date.now(),
@@ -145,11 +144,12 @@ export function usePosterNeedPick(tasks: Task[] | null) {
 /** What a tap on a worker's row does: the same as on My work (offers waiting and unpaid jobs open My work). */
 export function useWorkerNeedPick(rows: ViewRow[]) {
   const { go } = useNav();
-  const { flash, setOpenTask, startedOf } = useApp();
+  const { flash, setOpenTask } = useApp();
   return (n: Need) => {
-    if (n.kind === 'offers' || n.kind === 'accepted') return go('myTasks');
+    // A UPI to add is on the job page; the other accepted ones wait on someone else.
+    if (n.kind === 'offers' || (n.kind === 'accepted' && !n.primary)) return go('myTasks');
     const row = rows.find((r) => r.taskId === n.taskId && r.bucket === 1);
-    if (row) openRow(row, { go, flash, setOpenTask, startedOf });
+    if (row) openRow(row, { go, flash, setOpenTask });
     else go('myTasks');
   };
 }

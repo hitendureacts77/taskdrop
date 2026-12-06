@@ -11,6 +11,9 @@
 
 begin;
 
+-- Hunts run on the wallet flow only (migration 333); around_task_logic_333.test.sql checks the pay per task side.
+update public.settings set value = to_jsonb('wallet'::text) where key = 'money_flow';
+
 create or replace function pg_temp.as_user(p_user uuid) returns void
 language plpgsql as $$
 begin

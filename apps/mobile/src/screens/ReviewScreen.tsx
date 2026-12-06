@@ -78,7 +78,10 @@ function PraiseChip({
 export function ReviewScreen() {
   const t = useTheme();
   const { params, back, go, reset } = useNav();
-  const { mode } = useMode();
+  const { mode: appMode } = useMode();
+  // Which side of the job is reviewing comes from the job that opened this screen, not the Hire/Earn switch (a
+  // reminder tap or an old link has no side: then the switch decides).
+  const mode = params.side === 'hire' ? 'poster' : params.side === 'earn' ? 'worker' : appMode;
   const { openTask, celebrate, flash } = useApp();
   const { desktop } = useLayout();
 
@@ -126,6 +129,7 @@ export function ReviewScreen() {
   const afterParams = (reviewed: boolean) => ({
     taskId: taskId ?? '',
     reviewed: reviewed ? '1' : '0',
+    side: mode === 'worker' ? 'earn' : 'hire',
     ...(mode !== 'worker' && whoId ? { workerId: whoId } : null),
     ...(mode !== 'worker' && whoName ? { workerName: whoName } : null),
   });

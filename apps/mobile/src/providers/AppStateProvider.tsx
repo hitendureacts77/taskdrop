@@ -54,7 +54,6 @@ type AppStateCtx = AppState & {
   setDone: (title: string, level: number) => void;
   addBid: (row: OrderRow) => void;
   doneOf: (title: string) => number;
-  startedOf: (title: string) => boolean;
 };
 
 type Actions = Pick<
@@ -63,7 +62,7 @@ type Actions = Pick<
 >;
 
 const ActionsCtx = createContext<Actions | null>(null);
-const StateCtx = createContext<(AppState & Pick<AppStateCtx, 'doneOf' | 'startedOf'>) | null>(null);
+const StateCtx = createContext<(AppState & Pick<AppStateCtx, 'doneOf'>) | null>(null);
 const FxCtx = createContext<{ toast: string | null; burst: boolean } | null>(null);
 
 const INITIAL: AppState = {
@@ -74,8 +73,8 @@ const INITIAL: AppState = {
   escrow: 0,
   clearing: 0,
   doneMap: { 'Photograph a flat before I rent it': 1 },
-  startMap: { 'Assemble a wardrobe': true },
-  startedAt: { 'Assemble a wardrobe': Date.now() - 9678000 },
+  startMap: {},
+  startedAt: {},
   myBids: [],
   openTask: null,
   toast: null,
@@ -132,7 +131,6 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
   );
   const addBid = useCallback((row: OrderRow) => setS((p) => ({ ...p, myBids: [...p.myBids, row] })), []);
   const doneOf = useCallback((title: string) => s.doneMap[title] ?? 0, [s.doneMap]);
-  const startedOf = useCallback((title: string) => !!s.startMap[title], [s.startMap]);
 
   // Three contexts, so a toast or a money change does not re-render every
   // screen: most components only call flash/celebrate, which never change.
@@ -140,7 +138,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
     () => ({ flash, celebrate, setMoney, setOpenTask, startTask, setDone, addBid }),
     [flash, celebrate, setMoney, setOpenTask, startTask, setDone, addBid],
   );
-  const state = useMemo(() => ({ ...s, doneOf, startedOf }), [s, doneOf, startedOf]);
+  const state = useMemo(() => ({ ...s, doneOf }), [s, doneOf]);
 
   return (
     <ActionsCtx.Provider value={actions}>

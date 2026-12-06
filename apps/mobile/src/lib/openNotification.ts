@@ -5,7 +5,7 @@ import type { NavParams, ScreenName } from '../providers/NavProvider';
 import type { TaskCtx } from '../providers/AppStateProvider';
 
 /** Money alerts the server writes without a task (migrations 100, 128): a tap opens the money page. */
-const WALLET_KINDS = new Set(['payout_paid', 'payout_failed', 'wallet_refund', 'wallet']);
+const WALLET_KINDS = new Set(['payout_paid', 'payout_failed', 'wallet_refund', 'wallet', 'payee_status']);
 
 /** A money alert with no task (or a referral) opens the money page. */
 export function opensMoneyPage(n: NotificationTarget): boolean {
@@ -21,12 +21,11 @@ export type OpenNotificationCtx = {
   flash: (m: string) => void;
   setMode: (m: 'poster' | 'worker') => void;
   setOpenTask: (t: TaskCtx | null) => void;
-  startedOf: (title: string) => boolean;
 };
 
 /** Opens the screen a notification is about. Shared by the Notifications list and push taps. */
 export async function openNotification(n: NotificationTarget, ctx: OpenNotificationCtx): Promise<void> {
-  const { userId, go, flash, setMode, setOpenTask, startedOf } = ctx;
+  const { userId, go, flash, setMode, setOpenTask } = ctx;
   if (n.ticket_id) return go('ticket', { ticketId: n.ticket_id });
   // Money alerts with no task (a payout sent or failed, a refund to the wallet) open the money page.
   if (opensMoneyPage(n)) return go('wallet');
@@ -54,7 +53,7 @@ export async function openNotification(n: NotificationTarget, ctx: OpenNotificat
   // Otherwise the post itself.
   setMode('worker');
   const mine = assignments.find((a) => a.task_id === task.id);
-  if (mine) return openRow(workerAssignmentRow(mine), { go, flash, setOpenTask, startedOf });
+  if (mine) return openRow(workerAssignmentRow(mine), { go, flash, setOpenTask });
   const [withPoster] = await attachPosters([task]);
   go('taskDetail', { row: taskToFeedRow(withPoster!) });
 }

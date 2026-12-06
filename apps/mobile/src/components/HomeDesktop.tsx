@@ -5,8 +5,9 @@ import { useFocusTick, useNav } from '../providers/NavProvider';
 import { useApp } from '../providers/AppStateProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { huntLook, listMyAssignments, listMyBids, type Task, type TaskWithPoster } from '../data/api';
-import { workerAssignmentRow, workerBidRow, openRow, type ViewRow } from '../lib/taskRows';
+import { workerRows, openRow, type ViewRow } from '../lib/taskRows';
 import { huntPhase, isHunt } from '../lib/hunt';
+import { huntsPausedNow } from '../lib/useHuntsOn';
 import { roughPlace } from '../lib/place';
 import { FEED_MAX, useLayout } from '../lib/layout';
 import { desktopUi } from '../theme';
@@ -695,7 +696,7 @@ export function JobRow({
   const t = useTheme();
   // City Hunt: the same buttons as its card (WorkCard): I'm looking while it is live, otherwise open it.
   const hunt = isHunt(task);
-  const huntOpen = hunt && huntPhase(task) === 'live';
+  const huntOpen = hunt && huntPhase(task) === 'live' && !huntsPausedNow();
   const [looking, setLooking] = useState(false);
   const lookThenOpen = async () => {
     if (looking) return;
@@ -777,7 +778,7 @@ export function RadiusSegments({ radii, value, onPick }: { radii: number[]; valu
 export function OnTheGoCard() {
   const t = useTheme();
   const { go } = useNav();
-  const { flash, setOpenTask, startedOf } = useApp();
+  const { flash, setOpenTask } = useApp();
   const { userId } = useAuth();
   const tick = useFocusTick();
   const [rows, setRows] = useState<ViewRow[] | null>(null);
@@ -787,8 +788,7 @@ export function OnTheGoCard() {
     void Promise.all([listMyAssignments(userId), listMyBids(userId)])
       .then(([assignments, bids]) => {
         if (!alive) return;
-        const assigned = new Set(assignments.map((a) => a.task_id));
-        const all = [...assignments.map(workerAssignmentRow), ...bids.filter((b) => !assigned.has(b.task_id)).map(workerBidRow)];
+        const all = workerRows(assignments, bids);
         // In hand first (bucket 1), then offers still waiting (bucket 2); closed ones stay on My Work.
         setRows([...all.filter((r) => r.bucket === 1), ...all.filter((r) => r.bucket === 2)].slice(0, 4));
       })
@@ -812,7 +812,7 @@ export function OnTheGoCard() {
             title={row.title}
             sub={row.meta}
             // A waiting offer opens on My Work, where it can be edited; a job in hand opens like it does there.
-            onPress={() => (row.bucket === 2 ? go('myTasks') : openRow(row, { go, flash, setOpenTask, startedOf }))}
+            onPress={() => (row.bucket === 2 ? go('myTasks') : openRow(row, { go, flash, setOpenTask }))}
           />
         ))
       )}

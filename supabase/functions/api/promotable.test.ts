@@ -18,6 +18,13 @@ test("a post past OPEN cannot", () => {
   }
 });
 
+test("a Hunt cannot while Hunts are paused, and can otherwise", () => {
+  const hunt = row({ hunt_until: "2026-12-08T00:00:00Z" });
+  assert.equal(isPromotable(hunt, {}, true), false);
+  assert.equal(isPromotable(hunt, {}, false), true);
+  assert.equal(isPromotable(row(), {}, true), true);
+});
+
 test("a crew job can while it has fewer workers than wanted", () => {
   const crew = row({ crew_id: "c1", crew_size: 5, crew_slot: 3 });
   assert.equal(isPromotable(crew, { c1: 1 }), true);

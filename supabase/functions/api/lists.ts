@@ -80,11 +80,16 @@ export function pastTaskCounts(
 
 /**
  * The worker's Closed tab (apps/mobile/src/lib/taskRows.ts workerRows): hires that are over, plus offers that no
- * hire came from on tasks no longer taking offers.
+ * hire came from on tasks no longer taking offers. A hire that ended while the task went back to offers is not over
+ * when the worker's offer is still in: it shows under Offers instead.
  */
-export function pastWorkCount(hires: { task_id: string; status: string }[], deadOffers: { task_id: string }[]): number {
+export function pastWorkCount(
+  hires: { task_id: string; status: string; bids?: { is_locked: boolean } | null; tasks?: { status: string } | null }[],
+  deadOffers: { task_id: string }[],
+): number {
   const hired = new Set(hires.map((h) => h.task_id));
-  const over = hires.filter((h) => (PAST_HIRE as readonly string[]).includes(h.status)).length;
+  const offered = (h: (typeof hires)[number]) => h.status === "refunded" && h.tasks?.status === "OPEN" && h.bids?.is_locked === false;
+  const over = hires.filter((h) => (PAST_HIRE as readonly string[]).includes(h.status) && !offered(h)).length;
   return over + deadOffers.filter((b) => !hired.has(b.task_id)).length;
 }
 
@@ -99,7 +104,7 @@ export const myPastCounts: Op = async (ctx: Ctx, a: Args) => {
     return pastTaskCounts(list.filter((t) => past.includes(t.status)), live);
   }
   const [hires, offers, saved] = await Promise.all([
-    ctx.db.from("assignments").select("task_id, status").eq("worker_id", ctx.userId).limit(LIST_CAP * 2),
+    ctx.db.from("assignments").select("task_id, status, tasks(status), bids(is_locked)").eq("worker_id", ctx.userId).limit(LIST_CAP * 2),
     ctx.db.from("bids").select("task_id, tasks!inner(status)").eq("worker_id", ctx.userId).neq("tasks.status", "OPEN")
       .limit(LIST_CAP * 2),
     ctx.db.from("saved_tasks").select("task_id, tasks!inner(status, hunt_until)", { count: "exact", head: true })

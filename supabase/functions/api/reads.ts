@@ -50,6 +50,27 @@ async function forCaller<T extends Task>(ctx: Ctx, list: T[], hired?: Set<string
   return list.map((t) => (t.poster_id === ctx.userId || mine.has(t.id) ? t : redactTask(t)));
 }
 
+/** One task's recorded money, as my_task_money (migration 334) gives it to the two people on the hire. */
+type TaskMoney = Row & { payee?: string | null; by_invite?: boolean | null };
+
+/** The recorded money for these tasks, in one call. A failed read is "nothing known", never a failed list. */
+async function taskMoney(ctx: Ctx, ids: string[]): Promise<Record<string, TaskMoney>> {
+  if (ids.length === 0) return {};
+  try {
+    const res = await ctx.db.rpc("my_task_money", { p_task_ids: [...new Set(ids)] });
+    const data = res.error ? null : res.data;
+    return data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, TaskMoney>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** The tasks with their recorded money as `money`, only on those that have any. */
+async function withMoney<T extends Task>(ctx: Ctx, list: T[]): Promise<T[]> {
+  const money = await taskMoney(ctx, list.map((t) => t.id));
+  return list.map((t) => (money[t.id] ? { ...t, money: money[t.id] } : t));
+}
+
 /** Profiles for a set of ids, keyed by id. Public fields only: the private ones are never in an answer about a person. */
 async function profilesById(ctx: Ctx, ids: (string | null | undefined)[]): Promise<Map<string, Row>> {
   const want = [...new Set(ids.filter((x): x is string => Boolean(x)))];
@@ -232,7 +253,7 @@ export const soonestDue = (x: { due_at?: unknown }, y: { due_at?: unknown }) => 
 /** A task still holding money: chosen and paid for, but not yet finished. */
 const IN_PROGRESS = new Set(["LOCKED", "TASK_STARTED", "OVERDUE", "WORK_DONE", "REVISION_REQUESTED", "DISPUTED"]);
 
-type LiveFees = { commission: number; posterFee: number; clearingDays: number; cancelFine: number };
+type LiveFees = { commission: number; posterFee: number; clearingDays: number; cancelFine: number; flow?: "wallet" | "plan_b" };
 
 /**
  * The fee settings as they are now (the admin can change them), with the
@@ -251,7 +272,7 @@ export async function planBOn(ctx: Ctx): Promise<boolean> {
 
 export async function readFees(ctx: Ctx): Promise<LiveFees> {
   const res = await ctx.db.from("settings").select("key,value")
-    .in("key", ["worker_commission_pct", "poster_service_fee_pct", "clearing_period_days", "post_start_cancel_penalty_pct"]);
+    .in("key", ["worker_commission_pct", "poster_service_fee_pct", "clearing_period_days", "post_start_cancel_penalty_pct", "money_flow"]);
   const list = (res.data ?? []) as { key: string; value: unknown }[];
   // A missing, empty or out-of-range value is "unreadable": the built-in rule is used, not 0%.
   const get = (k: string, d: number, max = 1) => {
@@ -266,6 +287,8 @@ export async function readFees(ctx: Ctx): Promise<LiveFees> {
     clearingDays: get("clearing_period_days", TIMING.CLEARING_PERIOD_DAYS, 366),
     // The Terms point at How fees work for this one too.
     cancelFine: get("post_start_cancel_penalty_pct", FEES.POST_START_CANCEL_PENALTY_PCT),
+    // Which money flow is on, for a guest too (City Hunt is hidden under pay per task). Left out when unread.
+    ...(res.error ? {} : { flow: list.find((r) => r.key === "money_flow")?.value === "plan_b" ? "plan_b" as const : "wallet" as const }),
   };
 }
 
@@ -437,12 +460,14 @@ export const READ_OPS: Record<string, Op> = {
     const kind = kindArg(a);
     const part = partOf(a);
     const mine = () => ctx.db.from("tasks").select(TASK_PARTY_SELECT).eq("poster_id", ctx.userId).eq("kind", kind);
-    if (part === "all") return rows(await mine().order("created_at", { ascending: false }).limit(MY_LIST_MAX));
+    // Only a request is hired and paid for; a service listing has no money to read.
+    const paid = (tasks: Task[]) => (kind === "request" ? withMoney(ctx, tasks) : tasks);
+    if (part === "all") return paid(rows<Task>(await mine().order("created_at", { ascending: false }).limit(MY_LIST_MAX)));
     const list = part === "active"
       ? mine().not("status", "in", `(${PAST_TASK.join(",")})`).order("created_at", { ascending: false }).limit(LIST_CAP)
       : mine().in("status", [...PAST_TASK]).order("created_at", { ascending: false }).order("id", { ascending: false })
         .range(...pageRange(a));
-    return wholeCrews(rows<Task>(await list), (ids) => mine().in("crew_id", ids));
+    return paid(await wholeCrews(rows<Task>(await list), (ids) => mine().in("crew_id", ids)));
   },
 
   listMyBids: async (ctx, a) => {
@@ -479,18 +504,29 @@ export const READ_OPS: Record<string, Op> = {
     if (part === "active") query = query.in("status", [...LIVE_HIRE]);
     if (part === "past") query = query.in("status", [...PAST_HIRE]);
     const ordered = query.order("created_at", { ascending: false });
-    return rows(await (part === "past" ? ordered.order("id", { ascending: false }).range(...pageRange(a)) : ordered.limit(MY_LIST_MAX)));
+    const jobs = rows<Row & { tasks: Task | null }>(
+      await (part === "past" ? ordered.order("id", { ascending: false }).range(...pageRange(a)) : ordered.limit(MY_LIST_MAX)),
+    );
+    const money = await taskMoney(ctx, jobs.flatMap((j) => (j.tasks ? [j.tasks.id] : [])));
+    return jobs.map((j) => (j.tasks && money[j.tasks.id] ? { ...j, tasks: { ...j.tasks, money: money[j.tasks.id] } } : j));
   },
 
   myPastCounts,
 
-  /** Incoming quotes on a task, cheapest first, each with the worker's profile. */
+  /**
+   * Incoming quotes on a task, cheapest first, each with the worker's profile. `once_hired`: this worker was hired on
+   * the task before, so the offer is part of its record and cannot be declined.
+   */
   listBidsForTask: async (ctx, a) => {
-    const bids = rows<Row & { worker_id: string }>(
-      await ctx.db.from("bids").select(BID_SELECT).eq("task_id", uuid(a, "taskId")).order("price_minor"),
-    );
+    const taskId = uuid(a, "taskId");
+    const [bidsRes, hiredRes] = await Promise.all([
+      ctx.db.from("bids").select(BID_SELECT).eq("task_id", taskId).order("price_minor"),
+      ctx.db.from("assignments").select("worker_id").eq("task_id", taskId),
+    ]);
+    const bids = rows<Row & { worker_id: string }>(bidsRes);
+    const hired = new Set(rows<{ worker_id: string }>(hiredRes).map((h) => h.worker_id));
     const people = await profilesById(ctx, bids.map((b) => b.worker_id));
-    return bids.map((b) => ({ ...b, profiles: people.get(b.worker_id) ?? null }));
+    return bids.map((b) => ({ ...b, once_hired: hired.has(b.worker_id), profiles: people.get(b.worker_id) ?? null }));
   },
 
   /**
@@ -570,15 +606,16 @@ export const READ_OPS: Record<string, Op> = {
   /** The task, the assignment holding its escrow, and both people, in one round trip. */
   getTaskDetail: async (ctx, a) => {
     const taskId = uuid(a, "taskId");
-    // The task, its holds, its typed address and the people on it do not depend on each other: ask for all four at
-    // once (this answer is what a job screen waits on, so each round trip saved is a shorter grey wait, B11, F8).
-    const [taskRes, assignmentsRes, privateRow, onIt] = await Promise.all([
+    // The task, its holds, its typed address, the people on it and its money do not depend on each other: ask for all
+    // at once (this answer is what a job screen waits on, so each round trip saved is a shorter grey wait, B11, F8).
+    const [taskRes, assignmentsRes, privateRow, onIt, money] = await Promise.all([
       ctx.db.from("tasks").select(TASK_PARTY_SELECT).eq("id", taskId).maybeSingle(),
       ctx.db.from("assignments").select(ASSIGNMENT_SELECT).eq("task_id", taskId).order("created_at", { ascending: false }),
       // The typed address (migration 126): row-level security lets only the poster, the hired worker and staff read it.
       // A failed read (migration not applied yet) is just "no address", never a failed task page.
       ctx.db.from("task_private").select("address").eq("task_id", taskId).maybeSingle(),
       peopleOfTasks(ctx, [taskId], true),
+      taskMoney(ctx, [taskId]),
     ]);
     const taskRow = take<Task | null>(taskRes);
     if (!taskRow) return null;
@@ -590,7 +627,7 @@ export const READ_OPS: Record<string, Op> = {
     const assignment = list.find((x) => x.status === "started" || x.status === "released") ?? list[0] ?? null;
     const people = await withProfiles(ctx, onIt, [task.poster_id, assignment?.worker_id]);
     return {
-      task,
+      task: money[task.id] ? { ...task, money: money[task.id] } : task,
       address: (privateRow.data as { address?: string | null } | null)?.address ?? null,
       assignment,
       poster: people.get(task.poster_id) ?? null,
@@ -648,10 +685,16 @@ export const READ_OPS: Record<string, Op> = {
     return { profile: take(profile), requestsPosted: (tasks as DbResult).count ?? list.length };
   },
 
-  getMyBid: async (ctx, a) =>
-    take(
-      await ctx.db.from("bids").select(BID_SELECT).eq("task_id", uuid(a, "taskId")).eq("worker_id", ctx.userId).maybeSingle(),
-    ),
+  /** My offer on a task, or null. `once_hired`: I was hired on it before, so the offer cannot be withdrawn. */
+  getMyBid: async (ctx, a) => {
+    const taskId = uuid(a, "taskId");
+    const [bidRes, hiredRes] = await Promise.all([
+      ctx.db.from("bids").select(BID_SELECT).eq("task_id", taskId).eq("worker_id", ctx.userId).maybeSingle(),
+      ctx.db.from("assignments").select("task_id").eq("task_id", taskId).eq("worker_id", ctx.userId).limit(1),
+    ]);
+    const bid = take<Row | null>(bidRes);
+    return bid ? { ...bid, once_hired: rows(hiredRes).length > 0 } : null;
+  },
 
   /** Whether the caller may quote on a task, and why not when they may not. */
   canQuoteOn: async (ctx, a) => {
@@ -721,7 +764,7 @@ export const READ_OPS: Record<string, Op> = {
     const kind = oneOf(a, "kind", ["request", "service"], "request");
     const fetched = rows<PromotableRow>(
       await ctx.db.from("tasks")
-        .select("id,title,category,kind,benchmark_minor,status,crew_id,crew_size,crew_slot")
+        .select("id,title,category,kind,benchmark_minor,status,crew_id,crew_size,crew_slot,hunt_until")
         .eq("poster_id", ctx.userId).eq("kind", kind).eq("status", "OPEN")
         .order("created_at", { ascending: false }).order("id", { ascending: false })
         .range(offset, offset + n),
@@ -736,7 +779,9 @@ export const READ_OPS: Record<string, Op> = {
       rows<{ task_id: string }>(await ctx.db.from("bids").select("task_id").in("task_id", items.map((r) => r.id))),
       (b) => b.task_id,
     );
-    return { items: items.filter((r) => isPromotable(r, filled)).map((r) => toPromotable(r, counts, filled)), hasMore };
+    // A Hunt cannot be promoted while Hunts are paused (333); the flow is read only when the page has one.
+    const huntsPaused = items.some((r) => r.hunt_until) && await planBOn(ctx);
+    return { items: items.filter((r) => isPromotable(r, filled, huntsPaused)).map((r) => toPromotable(r, counts, filled)), hasMore };
   },
 
   /**
@@ -892,8 +937,10 @@ export const READ_OPS: Record<string, Op> = {
   listMyDisputes: async (ctx) => {
     const [mine, worked] = await Promise.all([
       ctx.db.from("tasks").select(TASK_PARTY_SELECT).eq("poster_id", ctx.userId).eq("status", "DISPUTED").limit(MY_LIST_MAX),
-      // Hired on each of these, so a party to every one.
-      ctx.db.from("assignments").select(TASKS_PARTY_EMBED).eq("worker_id", ctx.userId).limit(MY_LIST_MAX),
+      // Doing (or paid for) each of these, so a party to the report. A hire that ended before the work is not:
+      // the report on that task is between the customer and the next worker.
+      ctx.db.from("assignments").select(TASKS_PARTY_EMBED).eq("worker_id", ctx.userId).in("status", ["started", "released"])
+        .limit(MY_LIST_MAX),
     ]);
     const asWorker = rows<{ tasks: Task | null }>(worked).map((r) => r.tasks)
       .filter((t): t is Task => Boolean(t) && t!.status === "DISPUTED");
@@ -1422,16 +1469,19 @@ export const READ_OPS: Record<string, Op> = {
           .in("status", ["OPEN", "LOCKED", "WORK_DONE"]).limit(1, { referencedTable: "bids" }).limit(MY_LIST_MAX),
       );
       const quoted = new Set(mine.filter((t) => t.bids?.length).map((t) => t.id));
-      return posterNeedCount(mine, (id) => quoted.has(id), Date.now());
+      const unpaid = mine.filter((t) => t.status === "LOCKED" && !t.funded_at).map((t) => t.id);
+      return posterNeedCount(mine, (id) => quoted.has(id), Date.now(), await taskMoney(ctx, unpaid));
     }
-    const [jobs, bids] = await Promise.all([
+    const [jobsRes, bids] = await Promise.all([
       ctx.db.from("assignments").select("task_id, status, tasks(status, funded_at)").eq("worker_id", ctx.userId)
         .in("status", ["assigned", "started"]).limit(MY_LIST_MAX),
       // Only an offer on a task still open can be waiting for an answer.
       ctx.db.from("bids").select("task_id, tasks!inner(status)").eq("worker_id", ctx.userId).eq("is_locked", false)
         .eq("tasks.status", "OPEN").limit(MY_LIST_MAX),
     ]);
-    return workerNeedCount(rows<NeedJob>(jobs), rows<NeedBid>(bids));
+    const jobs = rows<NeedJob>(jobsRes);
+    const unpaid = jobs.filter((j) => j.tasks?.status === "LOCKED" && !j.tasks.funded_at).map((j) => j.task_id);
+    return workerNeedCount(jobs, rows<NeedBid>(bids), await taskMoney(ctx, unpaid));
   },
 
   /** Every conversation the caller is part of, newest first. A thread exists from the hire, not the first message. */

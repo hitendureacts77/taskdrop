@@ -60,6 +60,8 @@ import { chunk } from '../lib/chunk';
 import { usePaged } from '../lib/usePaged';
 import { openPostedTask, openRow, workerRows, type ViewRow } from '../lib/taskRows';
 import { closeMoveOf, closedLine, customerShown, isHired, needsBesides, posterNeeds, posterTabOf, workerNeeds, type Need } from '../lib/myTasksBoard';
+import { settledMoney } from '../lib/taskMoney';
+import { LEAVE_LABEL, LeaveJobDialog } from '../components/LeaveJobDialog';
 import { messageOf } from '../lib/errors';
 import { ListingCard } from '../components/ListingCard';
 import { AlertsCard } from '../components/AlertsCard';
@@ -313,16 +315,11 @@ function MyPosted() {
   // Money previews from packages/rules with the live fee rate; the server prices the real charge.
   const priceOf = (task: Task) => task.locked_minor ?? task.benchmark_minor;
   const payTextOf = (task: Task) => formatINR(posterEscrowCharge(priceOf(task), fees.posterFee));
-  // What was held (and, once done, paid): the payment on record, else the hold the server keeps, else the preview.
+  // What was held (and, once done, paid: a split decision less what came back): the payment on record, else the hold
+  // the server keeps, else the preview.
   const heldTextOf = (task: Task) =>
-    formatINR(task.funded_minor ?? people.get(task.id)?.escrowMinor ?? posterEscrowCharge(priceOf(task), fees.posterFee));
-  const closedTextOf = (task: Task) =>
-    closedLine(task, {
-      money: formatINR,
-      fineMinor: Math.round((task.locked_minor ?? 0) * cancelPct),
-      finePct: Math.round(cancelPct * 100),
-      hired: people.get(task.id)?.hired,
-    });
+    formatINR((posterTabOf(task.status) === 2 ? settledMoney(task.money)?.paidMinor : null) ?? task.funded_minor ?? people.get(task.id)?.escrowMinor ?? posterEscrowCharge(priceOf(task), fees.posterFee));
+  const closedTextOf = (task: Task) => closedLine(task, { money: formatINR, hired: people.get(task.id)?.hired });
 
   const close = async (task: Task) => {
     setClosing(true);
@@ -418,7 +415,7 @@ function MyPosted() {
   const review = (task: Task) => {
     const price = heldTextOf(task);
     setOpenTask({ title: task.title, price });
-    go('review', { title: task.title, taskId: task.id, price });
+    go('review', { title: task.title, taskId: task.id, price, side: 'hire' });
   };
 
   const refreshControl = <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.colors.accent} />;
@@ -903,7 +900,7 @@ function MyWork() {
   const { desktop } = useLayout();
   const px = desktop ? 0 : 20;
   const { go, params } = useNav();
-  const { flash, setOpenTask, startedOf } = useApp();
+  const { flash, setOpenTask } = useApp();
   const { userId, guest } = useAuth();
   const fees = useFees();
   const focusTick = useFocusTick();
@@ -930,6 +927,9 @@ function MyWork() {
   const [listings, setListings] = useState<Task[]>([]);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const unsaveConfirm = useUnsaveConfirm();
+  // A job the worker can still leave: its ⋯ menu, then the question.
+  const [jobMenu, setJobMenu] = useState<ViewRow | null>(null);
+  const [leaving, setLeaving] = useState<{ taskId: string; paid: boolean } | null>(null);
   const [stats, setStats] = useState<MyStats | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -1064,7 +1064,7 @@ function MyWork() {
     if (taskId) go('taskDetail', { taskId, focus: 'offer' });
   };
   const openWorkRow = (row: ViewRow) =>
-    tab === 1 && row.state === 'PENDING' ? editQuote(row.taskId) : openRow(row, { go, flash, setOpenTask, startedOf });
+    tab === 1 && row.state === 'PENDING' ? editQuote(row.taskId) : openRow(row, { go, flash, setOpenTask });
 
   const needItems = useMemo(
     () =>
@@ -1078,7 +1078,7 @@ function MyWork() {
   const onNeed = (n: Need) => {
     if (n.kind === 'offers') return setTab(1);
     const row = (rows ?? []).find((r) => r.taskId === n.taskId && r.bucket === 1);
-    if (row) openRow(row, { go, flash, setOpenTask, startedOf });
+    if (row) openRow(row, { go, flash, setOpenTask });
   };
 
   const unsave = async (id: string) => {
@@ -1228,6 +1228,7 @@ function MyWork() {
     sentAt: row.taskId ? sentAt.get(row.taskId) : undefined,
     rates: fees,
     onOpen: () => openWorkRow(row),
+    onMenu: row.cancellable && row.taskId ? () => setJobMenu(row) : undefined,
   });
 
   const results = (
@@ -1360,6 +1361,18 @@ function MyWork() {
           onEndReachedThreshold={1}
         />
       )}
+      <BottomSheet visible={jobMenu !== null} onClose={() => setJobMenu(null)} title={jobMenu?.title}>
+        <MenuRow
+          icon="close"
+          label={LEAVE_LABEL}
+          onPress={() => {
+            const id = jobMenu?.taskId;
+            setJobMenu(null);
+            if (id) setLeaving({ taskId: id, paid: Boolean(taskById.get(id)?.funded_at) });
+          }}
+        />
+      </BottomSheet>
+      <LeaveJobDialog job={leaving} onClose={() => setLeaving(null)} onLeft={() => void refresh()} />
       {unsaveConfirm.dialog}
     </Screen>
   );

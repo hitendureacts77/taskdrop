@@ -1,8 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CREW_MAX, MAX_SUGGESTIONS, crewShareMinor, crewSizeFrom, looksLikePlaceQuestion, suggestOptions } from './posterOptions.ts';
+import { CREW_MAX, MAX_SUGGESTIONS, canSwitchRepeat, crewShareMinor, crewSizeFrom, looksLikePlaceQuestion, suggestOptions } from './posterOptions.ts';
 
 const base = { text: '', whenNow: false, remote: false };
+
+test('Hunts paused (pay per task): a find task gets no Hunt suggestion', () => {
+  const text = 'Find Lantus pens in stock near Kondapur';
+  assert.deepEqual(suggestOptions({ ...base, text }).map((x) => x.key), ['hunt']);
+  assert.deepEqual(suggestOptions({ ...base, text, hunts: false }).map((x) => x.key), []);
+});
+
+test('the Repeat switch shows only while it can still change something', () => {
+  for (const status of ['OPEN', 'LOCKED', 'TASK_STARTED', 'WORK_DONE']) assert.equal(canSwitchRepeat({ status, crew_id: null }), true, status);
+  for (const status of ['COMPLETED', 'AUTO_COMPLETED', 'CANCELLED']) assert.equal(canSwitchRepeat({ status, crew_id: null }), false, status);
+  assert.equal(canSwitchRepeat({ status: 'OPEN', crew_id: 'c1' }), false);
+});
 
 test('shifting a flat and cleaning the old one: crew, with the words used', () => {
   const s = suggestOptions({ ...base, text: 'Shift my 2BHK to Kondapur on Saturday and clean the old flat' });

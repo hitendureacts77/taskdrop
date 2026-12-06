@@ -272,6 +272,7 @@ function TaskDetailBody() {
   const [myOffer, setMyOffer] = useState<Bid | null>(null);
   // Withdraw your offer (migration 328): the confirm sheet and the call in flight.
   const [withdrawAsk, setWithdrawAsk] = useState(false);
+  const [inviteLive, setInviteLive] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   const [live, setLive] = useState<{
     body: string;
@@ -966,7 +967,7 @@ function TaskDetailBody() {
   // Plan B invite (task 292): a helper invited with several others sees it here; it draws nothing when there is none.
   const inviteCard =
     worker && realId && userId ? (
-      <WorkerInviteCard taskId={realId} title={detail.title} style={offerGap} />
+      <WorkerInviteCard taskId={realId} title={detail.title} style={offerGap} onLive={setInviteLive} />
     ) : null;
   // Take the offer back: the row is deleted on the server, so the page goes back to the price box.
   const doWithdraw = async () => {
@@ -1016,7 +1017,8 @@ function TaskDetailBody() {
                 style={{ marginTop: t.spacing.lg }}
               />
             )}
-            {verdict.code === 'duplicate' && !myOffer?.is_locked ? (
+            {/* The server keeps the offer of someone hired here before, and one with a live invite. */}
+            {verdict.code === 'duplicate' && !myOffer?.is_locked && !myOffer?.once_hired && !inviteLive ? (
               <>
                 <Button
                   label="Withdraw offer"

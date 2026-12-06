@@ -5,6 +5,7 @@ import { useTheme } from '../providers/ThemeProvider';
 import { blockUser, reportContent } from '../data/api';
 import { BottomSheet, Field, PrimaryButton } from './kit';
 import { lengthHint } from '../lib/fieldHint';
+import { blockWarning } from '../lib/blockWarning';
 import { tx } from './primitives';
 import { isNeedsAccount, useAccountHold } from '../lib/guest';
 
@@ -22,6 +23,7 @@ export function ReportSheet({
   targetId,
   personId,
   personName,
+  taskStatus,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -30,6 +32,8 @@ export function ReportSheet({
   /** Who to offer to block; omit to hide the option. */
   personId?: string | null;
   personName?: string;
+  /** The status of the task these two have together, when the screen knows it (the chat). */
+  taskStatus?: string | null;
 }) {
   // Steps aside while the account pop-up, or the sign-in page it opened, is showing.
   const held = useAccountHold();
@@ -108,6 +112,11 @@ export function ReportSheet({
           </View>
           <RNText style={tx('600', 14, t.colors.ink, { flex: 1 })}>Also block {personName ?? 'this person'}</RNText>
         </Pressable>
+      ) : null}
+      {personId && block ? (
+        <RNText accessibilityLiveRegion="polite" style={tx('500', 13, t.colors.signalDeep, { marginTop: 8, lineHeight: 18 })}>
+          {blockWarning(taskStatus)}
+        </RNText>
       ) : null}
     </BottomSheet>
   );

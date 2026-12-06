@@ -112,3 +112,25 @@ test('every row opens something: no "Open task" that does nothing (recordings, 4
   assert.equal(workerAssignmentRow(hire('refunded', 'OPEN')).act, 'view');
   assert.equal(workerBidRow(bid('CANCELLED')).act, 'view');
 });
+
+test('plan 1.36: a hire that ended while the task is open again gives way to the offer still in', () => {
+  const ended = hire('refunded', 'OPEN', { funded_at: null });
+  const offer = { id: 'b1', task_id: 't1', price_minor: 50000, is_locked: false, tasks: task('OPEN') } as unknown as Parameters<typeof workerBidRow>[0];
+  assert.deepEqual(workerRows([ended], [offer]).map((r) => r.state), ['PENDING']);
+  assert.deepEqual(workerRows([ended], []).map((r) => r.state), ['NO LONGER HIRED']);
+});
+
+test('plan 1.36: an unpaid hire says who it waits on, for both people', () => {
+  const unpaid = (money: object) => ({ funded_at: null, money });
+  assert.equal(workerAssignmentRow(hire('assigned', 'LOCKED', unpaid({ payee: 'missing' }))).wait, 'upi');
+  assert.equal(workerAssignmentRow(hire('assigned', 'LOCKED', unpaid({ payee: 'ready' }))).wait, undefined);
+  assert.match(workerAssignmentRow(hire('assigned', 'LOCKED', unpaid({ by_invite: true }))).meta, /being confirmed/);
+  assert.equal(posterRow(task('LOCKED', unpaid({ payee: 'missing' }))!).act, 'manage');
+  assert.equal(posterRow(task('LOCKED', unpaid({ payee: 'ready' }))!).act, 'pay');
+});
+
+test('plan 1.36: Swipe to start never depends on another task with the same title', () => {
+  const seen: string[] = [];
+  openRow(workerAssignmentRow(hire('assigned', 'LOCKED')), { go: (s) => void seen.push(s), flash: () => {}, setOpenTask: () => {} });
+  assert.deepEqual(seen, ['swipe']);
+});

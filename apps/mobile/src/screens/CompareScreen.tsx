@@ -12,7 +12,7 @@ import { Screen, formatINR } from '../components/ui';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav, useFocusTick } from '../providers/NavProvider';
 import { useActions } from '../providers/AppStateProvider';
-import { listBidsForTask, lockBid, getTask, isOfferChanged, offerChangedMessage, WalletShortError, type Task } from '../data/api';
+import { listBidsForTask, lockBid, getTaskDetail, isOfferChanged, offerChangedMessage, WalletShortError, type Task } from '../data/api';
 import { AddFundsSheet } from '../components/AddFundsSheet';
 import { reportError } from '../lib/errors';
 import { useMoneyMode } from '../lib/useMoneyMode';
@@ -28,6 +28,7 @@ import { hoursLabel } from '../lib/hoursLabel';
 import { offerKey, pickOffer } from '../lib/pickOffer';
 import { claimCheckoutWindow, dropCheckoutWindow, handOffCheckoutWindow, newAutoPayToken } from '../lib/checkoutWindow';
 import { listView, offerChosenToast } from '../lib/payStep';
+import { liveRound } from '../lib/taskMoney';
 
 type Quote = {
   bidId?: string;
@@ -112,8 +113,9 @@ export function CompareScreen() {
   useEffect(() => {
     if (!taskId) return;
     let alive = true;
-    getTask(taskId)
-      .then((row) => alive && setTask(row))
+    // The task with its recorded money: a live invite round decides the button below.
+    getTaskDetail(taskId)
+      .then((d) => alive && setTask(d?.task ?? null))
       .catch(() => {});
     return () => {
       alive = false;
@@ -475,6 +477,15 @@ export function CompareScreen() {
           <RNText style={tx('400', 12, t.colors.muted, { textAlign: 'center', lineHeight: 18 })}>
             Nothing to choose yet. You will get a notification when the first offer arrives.
           </RNText>
+        ) : liveRound(task) ? (
+        // Invites are live: the server takes no other choice until they end.
+        <Pressy
+          onPress={() => go('invites', { taskId, title })}
+          scaleTo={0.96}
+          style={{ backgroundColor: t.colors.btn, borderRadius: 999, paddingVertical: 16, alignItems: 'center' }}
+        >
+          <RNText style={tx('700', 16, t.colors.onAccent)}>See invites</RNText>
+        </Pressy>
         ) : (
         <>
         <Pressy

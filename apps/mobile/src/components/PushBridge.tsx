@@ -20,7 +20,7 @@ export function PushBridge() {
   const { userId } = useAuth();
   const { go } = useNav();
   const { setMode } = useMode();
-  const { flash, setOpenTask, startedOf } = useApp();
+  const { flash, setOpenTask } = useApp();
 
   useEffect(() => {
     if (!userId) return;
@@ -56,10 +56,10 @@ export function PushBridge() {
         if (data.notificationId) void markNotificationsRead([data.notificationId]).catch(() => {});
         void openNotification(
           target,
-          { userId, go, flash, setMode, setOpenTask, startedOf },
+          { userId, go, flash, setMode, setOpenTask },
         ).catch(() => go('notifications'));
       }),
-    [go, userId, flash, setMode, setOpenTask, startedOf],
+    [go, userId, flash, setMode, setOpenTask],
   );
 
   return null;
