@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { DEMO_SEEN_KEY, NEW_DEVICE } from "./freshBrowser";
 
 /**
  * Plan 1.33: a brand-new phone-width device opens, after the splash, the Hire/Earn pick, then that side's demo video,
@@ -9,10 +10,9 @@ test.use({
   viewport: { width: 390, height: 844 },
   isMobile: true,
   hasTouch: true,
-  storageState: { cookies: [], origins: [] },
+  storageState: NEW_DEVICE,
 });
 
-const DEMO_SEEN = "taskdrop.demo.seen.v1";
 const btn = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
 /** Answers the consent bar when it shows (it can sit over the bottom of the screen). */
@@ -70,7 +70,7 @@ test("with the videos blocked, the app draws the captions itself and Continue st
 
 test("a second start on the same device goes to sign-in, not the pick", async ({ page }) => {
   await openPick(page);
-  expect(await page.evaluate((k) => localStorage.getItem(k), DEMO_SEEN)).toBeTruthy();
+  expect(await page.evaluate((k) => localStorage.getItem(k), DEMO_SEEN_KEY)).toBeTruthy();
   await page.goto("/");
   await expect(page.getByPlaceholder("98765 43210").or(btn(page, "Create my account")).first()).toBeVisible({ timeout: 20_000 });
   await expect(btn(page, "I want to earn")).toHaveCount(0);
