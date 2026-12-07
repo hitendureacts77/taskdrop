@@ -114,7 +114,11 @@ const BLOCKED = new Set([
   'splash', 'intro', 'welcome', 'signup', 'setup', 'pickUsername', 'workerSetup',
   'escrow', 'invites', 'swipe', 'money', 'promote', 'confirm', 'compare',
 ]);
-export const wonMayShowOn = (screen: string): boolean => !BLOCKED.has(screen);
+/** A win that was missed waits for a main screen, so it never lands over a half-written offer or a chat. */
+const CALM = new Set(['home', 'explore', 'myTasks', 'profile', 'notifications']);
+/** Hired this recently, the win is live news and may show on any screen that is not blocked. */
+export const WON_LIVE_MS = 2 * 60 * 1000;
+export const wonMayShowOn = (screen: string, live: boolean): boolean => (live ? !BLOCKED.has(screen) : CALM.has(screen));
 
 /** The hire notices that can carry the win: seeing one arrive is the cue to look for new hires now. */
 export const WIN_KINDS = new Set(['picked', 'payee_needed', 'auto_locked', 'hunt_accepted', 'invite_accepted']);

@@ -16,7 +16,8 @@ import { workTabParams, type ResultChipKey, type WorkTabKey } from '../lib/workT
  * reads (live offers and hires, the first page of past offers, and the bell for declines and invites).
  */
 
-type Counts = { received: number; waiting: number; notAccepted: number };
+/** `more`: older offers are still on the server, so Not accepted reads "14+". */
+type Counts = { received: number; waiting: number; notAccepted: number; more: boolean };
 
 export function MyOffersCard({ userId, desk }: { userId: string; desk: boolean }) {
   const t = useTheme();
@@ -37,7 +38,7 @@ export function MyOffersCard({ userId, desk }: { userId: string; desk: boolean }
         const seen = new Set<string>();
         const bids = [...live, ...past].filter((b) => (seen.has(b.id) ? false : (seen.add(b.id), true)));
         const l = workerLists(workerRows(hires, bids), bell);
-        setCounts({ received: l.received.length, waiting: l.sent.length, notAccepted: l.notAccepted.length });
+        setCounts({ received: l.received.length, waiting: l.sent.length, notAccepted: l.notAccepted.length, more: past.length >= 30 });
       })
       .catch(() => {
         if (alive) setCounts(null);
@@ -47,15 +48,15 @@ export function MyOffersCard({ userId, desk }: { userId: string; desk: boolean }
     };
   }, [userId, focusTick]);
 
-  const cell = (label: string, n: number | null, tab: WorkTabKey, chip?: ResultChipKey) => (
+  const cell = (label: string, n: number | null, tab: WorkTabKey, chip?: ResultChipKey, plus = '') => (
     <Pressable
       key={label}
       onPress={() => go('myTasks', workTabParams(tab, chip))}
       accessibilityRole="button"
-      accessibilityLabel={n === null ? `${label}, open` : `${label}: ${n}, open`}
+      accessibilityLabel={n === null ? `${label}, open` : `${label}: ${n}${plus}, open`}
       style={({ pressed }) => ({ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 12, opacity: pressed ? 0.7 : 1 })}
     >
-      <RNText style={tx('800', 22, n ? t.colors.accentDeep : t.colors.muted, { fontVariant: ['tabular-nums'] })}>{n === null ? '–' : String(n)}</RNText>
+      <RNText style={tx('800', 22, n ? t.colors.accentDeep : t.colors.muted, { fontVariant: ['tabular-nums'] })}>{n === null ? '–' : `${n}${plus}`}</RNText>
       <RNText style={tx('600', 12, t.colors.muted, { marginTop: 2 })}>{label}</RNText>
     </Pressable>
   );
@@ -66,7 +67,7 @@ export function MyOffersCard({ userId, desk }: { userId: string; desk: boolean }
       <View style={{ flexDirection: 'row', marginTop: 6 }}>
         {cell('Received', counts?.received ?? null, 'results', 'received')}
         {cell('Waiting', counts?.waiting ?? null, 'sent')}
-        {cell('Not accepted', counts?.notAccepted ?? null, 'results', 'notAccepted')}
+        {cell('Not accepted', counts?.notAccepted ?? null, 'results', 'notAccepted', counts?.more ? '+' : '')}
       </View>
     </View>
   );

@@ -103,7 +103,7 @@ begin
 
   -- 4. Hunt: chosen while unpaid is "chosen"; the same kind after payment keeps its own words
   insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes, hunt_window, hunt_needs)
-  values (v_cust, 'services', 'Won338 hunt', 50000, 60, '3d', '{photo}') returning id into v_hunt;
+  values (v_cust, 'services', 'Won338 hunt', 50000, 60, '3d', array['place']) returning id into v_hunt;
   update public.tasks set status = 'LOCKED', locked_minor = 50000 where id = v_hunt;
   delete from public.notifications where user_id in (v_cust, v_worker) and task_id = v_hunt;
   perform private.notify(v_worker, 'hunt_accepted', 'old words', 'old words', v_hunt);

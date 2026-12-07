@@ -17,7 +17,7 @@ import { useReducedMotion } from '../lib/motion';
 import { firstName } from '../lib/myTasksBoard';
 import { openRow, workerAssignmentRow, type ViewRow } from '../lib/taskRows';
 import { workTabParams } from '../lib/workTabs';
-import { WIN_KINDS, parseSeen, serializeSeen, wonKey, wonMayShowOn, wonPending, wonStepOf, wonStoreKey, wonView, type WonHire } from '../lib/offerWon';
+import { WIN_KINDS, WON_LIVE_MS, parseSeen, serializeSeen, wonKey, wonMayShowOn, wonPending, wonStepOf, wonStoreKey, wonView, type WonHire } from '../lib/offerWon';
 
 /**
  * "You won the offer!" (plan 1.40 B): a full-screen moment when a customer and the worker agree. Shown once per hire
@@ -108,7 +108,10 @@ export function OfferWonHost() {
     };
   }, [userId, guest, check]);
 
-  const view = useMemo(() => (wonMayShowOn(screen) ? wonView(pending) : null), [pending, screen]);
+  const view = useMemo(() => {
+    const next = wonView(pending);
+    return next && wonMayShowOn(screen, Date.now() - Date.parse(next.hire.hiredAt) < WON_LIVE_MS) ? next : null;
+  }, [pending, screen]);
 
   // The app's confetti, once per win shown (not with reduced motion: the card alone says it).
   useEffect(() => {

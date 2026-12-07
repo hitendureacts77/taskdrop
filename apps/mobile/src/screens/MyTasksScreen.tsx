@@ -1044,7 +1044,7 @@ function MyWork() {
       : i === TAB.services
         ? listings.length
         : i === TAB.results
-          ? lists.received.length + lists.notAccepted.length
+          ? lists.received.length
           : [lists.active, lists.sent, [], lists.closed][i]!.length,
   );
   // The server counts every past offer in "closed"; the ones sorted into Not accepted are not Closed any more.
@@ -1270,7 +1270,7 @@ function MyWork() {
       <View style={{ paddingHorizontal: px, paddingTop: desktop ? 0 : 4, paddingBottom: desktop ? 0 : 4 }}>
         <PillTabs
           inset={0}
-          tabs={RESULT_CHIPS.map((c) => (rows === null ? { label: c.label } : { label: c.label, count: c.key === 'received' ? lists.received.length : lists.notAccepted.length }))}
+          tabs={RESULT_CHIPS.map((c) => (rows === null ? { label: c.label } : c.key === 'received' ? { label: c.label, count: lists.received.length } : moreClosed ? { label: c.label } : { label: c.label, count: lists.notAccepted.length }))}
           active={received ? 0 : 1}
           onPick={(i) => setChip(RESULT_CHIPS[i]!.key)}
         />

@@ -11,7 +11,7 @@ import { AccountPrompt } from './src/components/AccountPrompt';
 import { PayoutNudge } from './src/components/PayoutNudge';
 import { StagingWelcome } from './src/components/StagingWelcome';
 import { WalkthroughHost } from './src/components/WalkthroughHost';
-import { OfferWonHost } from './src/components/OfferWonHost';
+import { OfferWonLazy } from './src/components/OfferWonLazy';
 import { PermissionsSheet } from './src/components/PermissionsSheet';
 import { AppSheet } from './src/components/AppSheet';
 import { WebShell } from './src/components/WebShell';
@@ -59,7 +59,7 @@ function Routes() {
               <ErrorBoundary silent>
                 <PermissionsSheet />
                 <WalkthroughHost />
-                <OfferWonHost />
+                <OfferWonLazy />
               </ErrorBoundary>
             </AgeGate>
           </ScreenBoundary>
