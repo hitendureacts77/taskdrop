@@ -260,3 +260,106 @@ export const TERMS: LegalDoc = {
     },
   ],
 };
+
+export const REFUNDS: LegalDoc = {
+  title: 'Cancellation and Refunds',
+  updated: '7 December 2026',
+  intro: 'How cancelling a task works on TaskDrop, and when money comes back. This page is part of the Terms of Service.',
+  sections: [
+    {
+      heading: 'Cancelling a task',
+      body: [
+        {
+          list: [
+            'Before work starts: cancelling costs nothing and your money comes back.',
+            'After the worker has started: the worker is paid a cancellation fee for the time they put in, and the rest is refunded. The current fee is on the How fees work page in the app.',
+            'If the agreed date has passed and the work has not been sent: you can cancel and get everything back.',
+            'Once the work has been handed in: report a problem on the task instead of cancelling.',
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'If something is wrong with the work',
+      body: [
+        `Either side can report a problem on a task, and the money stays held until TaskDrop decides. We aim to acknowledge a report within ${DISPUTE_ACK_HOURS} hours and decide within ${DISPUTE_DECIDE_WORKING_DAYS} working days.`,
+        'The decision is that the worker is paid, or the customer is refunded what they paid for the task including the service fee, or the money is split between them.',
+      ],
+    },
+    {
+      heading: 'How a refund reaches you',
+      body: [
+        'Refunds go back through Razorpay to the card, UPI account or bank account you paid with. They usually arrive within 5 to 7 working days, depending on your bank.',
+      ],
+    },
+    {
+      heading: 'Promoted posts',
+      body: [
+        'A promotion is paid once, up front. Once it starts it runs to the end and is not refunded, even if you close the post. If our team stops it, the unused part is refunded.',
+      ],
+    },
+    {
+      heading: 'Questions',
+      body: ['For help with a cancellation or a refund, ' + reach + '.'],
+    },
+  ],
+};
+
+export const SHIPPING: LegalDoc = {
+  title: 'Shipping and Delivery',
+  updated: '7 December 2026',
+  intro: 'TaskDrop sells no physical goods, ships nothing and charges no shipping fee. It is a marketplace for services.',
+  sections: [
+    {
+      heading: 'How a service is delivered',
+      body: [
+        {
+          list: [
+            'In person: the worker does the task at the place agreed on the task.',
+            'Online: the worker does the task remotely and sends the work and its proof through TaskDrop.',
+          ],
+        },
+        'The date for each task is agreed between the customer and the worker, and shown on the task.',
+      ],
+    },
+    {
+      heading: 'Checking and approving',
+      body: [
+        'When the worker marks the task done, the customer approves it or asks for changes within the review period shown on the task. The money stays held until then.',
+        'If the agreed date has passed and the work has not been sent, the customer can cancel and get everything back.',
+      ],
+    },
+    {
+      heading: 'Tasks that move an item',
+      body: ['Where a task includes picking up or dropping off an item, the worker does it as part of that task. TaskDrop does not run a courier or shipping service.'],
+    },
+    {
+      heading: 'Questions',
+      body: ['For any question about a task, ' + reach + '.'],
+    },
+  ],
+};
+
+export const CONTACT: LegalDoc = {
+  title: 'Contact Us',
+  updated: '7 December 2026',
+  intro: `${named ? `${who} runs TaskDrop.` : 'TaskDrop.'} We reply within 24 hours, usually much sooner.`,
+  sections: [
+    {
+      heading: 'Write to us',
+      body: [
+        {
+          list: [
+            `Email: ${company.email}`,
+            'In the app: Help & support',
+            ...(company.address ? [`Post: ${company.address}`] : []),
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Complaints',
+      body: ['For a complaint about TaskDrop or content on it, contact our Grievance Officer. We acknowledge complaints within 24 hours and aim to resolve them within 15 days.', { list: officer }],
+    },
+  ],
+};

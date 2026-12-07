@@ -39,7 +39,7 @@ const WIDE: ScreenName[] = ['home', 'explore', 'myTasks', 'orders', 'saved', 'mo
 // with the panel. Every FormPage screen is listed.
 const WIDE_FORMS: ScreenName[] = ['listing', 'confirm', 'escrow', 'invites', 'aiPost', 'postDetails', 'create', 'profileEdit', 'review', 'contact'];
 // One list or one page of text: up to READ_MAX.
-const READ: ScreenName[] = ['search', 'chat', 'copyright', 'terms', 'privacy', 'support', 'ideas', 'ideaDetail', 'helpArticle'];
+const READ: ScreenName[] = ['search', 'chat', 'copyright', 'terms', 'privacy', 'support', 'refunds', 'shipping', 'contact-us', 'ideas', 'ideaDetail', 'helpArticle'];
 // Screens that fill everything beside the menu: a full map has no reading column.
 const FULL: ScreenName[] = ['nearMap', 'explore'];
 // Two-pane pages (components/TwoPane.tsx): the feed width when both panes fit,

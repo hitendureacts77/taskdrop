@@ -106,6 +106,9 @@ export function HelpScreen() {
             {bugReportsOn() ? <LinkRow icon="help" label="Report a bug" onPress={showBugReport} divider /> : null}
             <LinkRow icon="file" label="Terms of Service" onPress={() => go('terms')} divider />
             <LinkRow icon="shield" label="Privacy Policy" onPress={() => go('privacy')} divider />
+            <LinkRow icon="card" label="Cancellation and Refunds" onPress={() => go('refunds')} divider />
+            <LinkRow icon="send" label="Shipping and Delivery" onPress={() => go('shipping')} divider />
+            <LinkRow icon="help" label="Contact Us" onPress={() => go('contact-us')} divider />
           </View>
         ) : null}
       </View>

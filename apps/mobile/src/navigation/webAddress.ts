@@ -9,7 +9,7 @@
  * a chat) keeps the address of the screen under it.
  */
 
-export const PUBLIC_PAGES = ['copyright', 'terms', 'privacy', 'support'] as const;
+export const PUBLIC_PAGES = ['copyright', 'terms', 'privacy', 'support', 'refunds', 'shipping', 'contact-us'] as const;
 export type PublicPage = (typeof PUBLIC_PAGES)[number];
 
 const isPublic = (v: string): v is PublicPage => (PUBLIC_PAGES as readonly string[]).includes(v);
@@ -157,6 +157,9 @@ const TITLES: Record<string, string> = {
   terms: 'Terms of Service',
   privacy: 'Privacy Policy',
   copyright: 'Copyright',
+  refunds: 'Cancellation and Refunds',
+  shipping: 'Shipping and Delivery',
+  'contact-us': 'Contact Us',
   ideas: 'Ideas and feedback',
   welcome: 'Sign in',
   signup: 'Make your account',

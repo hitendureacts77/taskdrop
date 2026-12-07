@@ -1827,6 +1827,8 @@ DMCA agent registered: name ___, email ___, address ___, phone ___. Grievance of
 
 **Why:** live payment keys exist only after the payment company has checked your business. Do this after S.2, and best after the lawyer (S.3) and your gateway choice (S.4).
 
+**Website pages built 7 Dec (step 1 below is done):** `/terms`, `/privacy`, `/refunds`, `/shipping`, `/contact-us`.
+
 1. SAY the text below first. Payment companies check your website for these pages.
 
 ```say
@@ -8198,6 +8200,7 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 
 ## Changelog
 
+- **2026-12-07 (Razorpay website pages, S.8 · Done 7 Dec, waiting for your Razorpay submit):** [x] you asked to fill Razorpay's website check and have its required pages. Added /refunds (cancellation and refunds), /shipping and /contact-us, linked from sign-in, Support and Help. Still yours: which web address Razorpay should review (taskdrop.in is the test copy), the test account password in the form, and the SMS code Razorpay sends you.
 - **2026-12-07 (No wallet, task 1.40 part C · Built 7 Dec, waiting for your look):** [x] the old wallet and withdrawals are out of the app, the server and the admin (migration 339); pay per task is the only money flow. Decisions 12 (daily withdrawal limit) and 17 (PAN before a withdrawal) no longer have a withdrawal to apply to. The old data is cleared (row E, your yes on 7 Dec).
 - **2026-12-07 (Alerts and worker offers, task 1.40 parts A and B · Built 7 Dec, waiting for your look):** [x] about 30 actions say what they cost before they happen; new "Offer results" tab, "My offers" card and "You won the offer!" popup (migration 338).
 - **2026-12-07 (Understand your app, task 1.40 part D):** [x] you asked to see the flows, the architecture, the data flows, the tech stack, the costing, the budget and the marketing in one place. New section **Understand your app** right after "The plan on one page": TaskDrop in 5 lines, one architecture drawing, the customer and worker roads, a step drawing for each kind of post (normal, auto-hire, invite several, Hunt, Emergency, Big Day), what happens when someone stops, seven data flows, the tech stack, costs now, at launch, at 1,000 and at 10,000 users a month (estimates), a 6-month budget (about $218), and marketing on one page. "Your app in one page" was folded into it; drawings 1 to 4 of task 1.36 moved there. Stale lines fixed: pay per task only (no wallet, top-up or withdraw), WhatsApp sign-in and no SMS, no RazorpayX. Facts read from the code on 7 Dec. Task line 1.40 added with five rows; only D is built.

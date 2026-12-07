@@ -14,7 +14,7 @@ export const PRE_AUTH: readonly string[] = ['splash', 'welcome', 'signup', 'setu
  */
 export const FULL_PAGE: readonly string[] = ['intro'];
 /** Pages anyone may read. */
-export const PUBLIC: readonly string[] = ['copyright', 'terms', 'privacy', 'support'];
+export const PUBLIC: readonly string[] = ['copyright', 'terms', 'privacy', 'support', 'refunds', 'shipping', 'contact-us'];
 
 /** True when the screen is drawn in the signed-out hero frame. `inApp`: signed in, or a guest. */
 export function usesAuthFrame(screen: string, inApp: boolean): boolean {
