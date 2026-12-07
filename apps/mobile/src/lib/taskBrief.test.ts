@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { askBrief, askQuestions, quantityFactor, titleFrom } from './taskBrief.ts';
+import { askBrief, askQuestions, briefToDescription, quantityFactor, titleFrom } from './taskBrief.ts';
 
 const categoryOf = (prompt: string) => askBrief(prompt, [], 'friendly').category;
 const wordsOf = (prompt: string) => JSON.stringify(askBrief(prompt, [], 'friendly')) + JSON.stringify(askQuestions(prompt));
@@ -188,4 +188,15 @@ test('"I need my bike washed" is titled by what to do', () => {
   assert.equal(titleFrom('I need my bike washed'), 'Wash my bike');
   assert.equal(titleFrom('Please I want our water tank cleaned today'), 'Clean our water tank today');
   assert.equal(titleFrom('I need my fan fixed'), 'Fix my fan');
+});
+
+test('a Hunt post asks for finds: no offers, visits or proof of work (owner, 7 Dec 2026)', () => {
+  const prompt = 'Find a blue Milton steel bottle urgently';
+  for (const style of ['friendly', 'casual', 'short', 'detailed'] as const) {
+    const text = briefToDescription(askBrief(prompt, [], style, true));
+    assert.match(text, /send your find as soon as you have it/);
+    assert.match(text, /only if it matches what I asked for/);
+    assert.doesNotMatch(text, /offer|proof|before starting|do the work/i);
+  }
+  assert.match(briefToDescription(askBrief(prompt, [], 'friendly')), /send an offer/);
 });

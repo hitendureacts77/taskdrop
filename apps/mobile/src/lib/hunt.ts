@@ -18,6 +18,11 @@ export const HUNT_WINDOWS: { key: HuntWindow; label: string }[] = [
   { key: '3d', label: '3 days' },
 ];
 
+/** A Hunt's time as one line, for the live preview. */
+export function huntWithin(window: HuntWindow): string {
+  return window === 'today' ? 'Find it today' : `Find it within ${HUNT_WINDOWS.find((w) => w.key === window)?.label ?? ''}`;
+}
+
 export const HUNT_NEEDS: { key: HuntNeed; label: string; missing: string }[] = [
   { key: 'photo', label: 'Photo taken now', missing: 'photo' },
   { key: 'place', label: 'Shop name', missing: 'shop name' },

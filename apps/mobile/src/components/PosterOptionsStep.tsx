@@ -80,10 +80,10 @@ export function isOn(o: PosterOptions, key: OptionKey): boolean {
   }
 }
 
-/** The options that are on, as short words for the Review step. */
+/** The options that are on, as short words for the Review step (a Hunt's time has its own row there). */
 export function optionsSummary(o: PosterOptions): string[] {
   const out: string[] = [];
-  if (o.hunt) out.push(`Hunt · ${HUNT_WINDOWS.find((w) => w.key === o.hunt!.window)?.label ?? ''}`);
+  if (o.hunt) out.push('Hunt');
   if (o.flash) out.push('Flash Drop');
   if (o.liveAnswer) out.push('Live answer');
   if (o.crewSize >= 2) out.push(`Crew of ${o.crewSize}`);
