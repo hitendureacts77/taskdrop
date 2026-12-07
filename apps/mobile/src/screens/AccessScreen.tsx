@@ -891,6 +891,9 @@ export function AccessScreen() {
               [
                 ['terms', 'Terms'],
                 ['privacy', 'Privacy'],
+                ['refunds', 'Refunds'],
+                ['shipping', 'Shipping'],
+                ['contact-us', 'Contact'],
                 ['copyright', 'Copyright'],
                 ['support', 'Support'],
               ] as const

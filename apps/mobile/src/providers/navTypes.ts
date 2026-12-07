@@ -67,7 +67,10 @@ export type ScreenName =
   | 'copyright'
   | 'terms'
   | 'privacy'
-  | 'support';
+  | 'support'
+  | 'refunds'
+  | 'shipping'
+  | 'contact-us';
 
 export type NavParams = Record<string, unknown>;
 

@@ -64,6 +64,24 @@ export const ROUTE_PAGES = [
     description: 'Who owns the words, pictures and code on TaskDrop, and how to report content that copies your work.',
   },
   {
+    path: '/refunds',
+    file: 'refunds.html',
+    title: 'Cancellation and Refunds · TaskDrop',
+    description: 'How to cancel a task on TaskDrop, when money comes back and how long a refund takes to reach you.',
+  },
+  {
+    path: '/shipping',
+    file: 'shipping.html',
+    title: 'Shipping and Delivery · TaskDrop',
+    description: 'TaskDrop ships no goods. How a task is delivered in person or online, then checked and approved.',
+  },
+  {
+    path: '/contact-us',
+    file: 'contact-us.html',
+    title: 'Contact Us · TaskDrop',
+    description: 'How to reach TaskDrop: email, postal address, in-app help and the Grievance Officer for complaints.',
+  },
+  {
     path: '/get',
     file: 'get.html',
     title: 'Get TaskDrop for Android',
@@ -198,7 +216,7 @@ export function noscriptBlock({ title, description, heading }) {
   return (
     `<noscript><h1>${escapeHtml(h)}</h1><p>${escapeHtml(description)}</p>` +
     '<p>You need to enable JavaScript to run this app.</p>' +
-    '<p><a href="/">Home</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/support">Help and support</a></p></noscript>'
+    '<p><a href="/">Home</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/refunds">Refunds</a> · <a href="/shipping">Shipping</a> · <a href="/contact-us">Contact</a> · <a href="/support">Help and support</a></p></noscript>'
   );
 }
 
