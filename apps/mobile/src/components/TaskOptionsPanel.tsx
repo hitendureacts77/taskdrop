@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { View, Text as RNText, Pressable, Animated, Easing } from 'react-native';
 import { Icon, type IconName } from './Icon';
 import { tx } from './primitives';
+import { ConfirmDialog } from './kit';
 import { cardSurface } from './ui';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
@@ -9,6 +10,7 @@ import { useActions } from '../providers/AppStateProvider';
 import { useReducedMotion } from '../lib/motion';
 import { setRepeat, type Task } from '../data/api';
 import { canSwitchRepeat } from '../lib/posterOptions';
+import { repeatOnWords } from '../lib/consequences';
 
 /**
  * The options a poster switched on for this task (migration 134), on the
@@ -21,6 +23,7 @@ export function TaskOptionsPanel({ task, onChanged }: { task: Task; onChanged: (
   const { go } = useNav();
   const { flash } = useActions();
   const [saving, setSaving] = useState(false);
+  const [repeatAsk, setRepeatAsk] = useState(false);
   const now = useNow(task.flash_until ? 1000 : 0);
 
   const open = task.status === 'OPEN';
@@ -90,7 +93,7 @@ export function TaskOptionsPanel({ task, onChanged }: { task: Task; onChanged: (
               task.repeat_every ? `Repeats every ${task.repeat_every}` : 'Repeat when done',
               task.repeat_every ? 'When it is done, the next one is posted by itself' : 'Post the same task again automatically',
               <Pressable
-                onPress={() => void toggleRepeat()}
+                onPress={() => (task.repeat_every ? void toggleRepeat() : setRepeatAsk(true))}
                 disabled={saving}
                 accessibilityRole="switch"
                 accessibilityLabel="Repeat this task"
@@ -111,6 +114,15 @@ export function TaskOptionsPanel({ task, onChanged }: { task: Task; onChanged: (
             )
           : null}
       </View>
+      <ConfirmDialog
+        visible={repeatAsk}
+        {...repeatOnWords()}
+        onCancel={() => setRepeatAsk(false)}
+        onConfirm={() => {
+          setRepeatAsk(false);
+          void toggleRepeat();
+        }}
+      />
     </>
   );
 }

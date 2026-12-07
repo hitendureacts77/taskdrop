@@ -90,6 +90,7 @@ import { HuntPosterPanel } from '../components/Hunt';
 import { huntPhase, isHunt } from '../lib/hunt';
 import { paymentLine, showAssignmentChip } from '../lib/taskStatusText';
 import { HireConfirm } from '../components/HireMoneyFlow';
+import { declineOfferWords, moreTimeNote, OPEN_DATE_NOTE } from '../lib/consequences';
 import { ReportCard, WorkTracker, type ReportInfo } from '../components/TaskProgressCards';
 import { orderTimeline, showsWorkTracker, workDeadline, type TimelineStage } from '../lib/taskProgress';
 import { listDisputeReasons } from '../data/extras';
@@ -138,6 +139,7 @@ export function TaskManageScreen() {
   // Decline with an Undo (migration 328): rows folded to one grey line for 5 s, then the decline is sent.
   const [folded, setFolded] = useState<string[]>([]);
   const declineQ = useRef<DeclineQueue | null>(null);
+  const [declineAsk, setDeclineAsk] = useState<{ id: string; name: string } | null>(null);
   if (!declineQ.current) {
     declineQ.current = createDeclineQueue({
       onChange: setFolded,
@@ -408,6 +410,7 @@ export function TaskManageScreen() {
     money: formatINR,
     refundTo: planB || (task.funded_via ?? 'wallet') !== 'wallet' ? 'source' : 'wallet',
     promotionRunning: promoted.has(task.id),
+    repeats: Boolean(task.repeat_every),
   });
 
   const primary: { label: string; onPress: () => void } | null =
@@ -1030,7 +1033,7 @@ export function TaskManageScreen() {
                         )}
                         {keepsOffer(b) ? null : (
                         <Pressable
-                          onPress={() => declineQ.current?.start(b.id)}
+                          onPress={() => setDeclineAsk({ id: b.id, name })}
                           accessibilityRole="button"
                           accessibilityLabel={`Decline ${name}'s offer`}
                           style={({ pressed }) => ({
@@ -1159,7 +1162,7 @@ export function TaskManageScreen() {
       <DateTimeSheet
         visible={dateOpen}
         title={task.status === 'OPEN' ? 'Close this task by' : 'Give more time until'}
-        subtitle={task.status === 'OPEN' ? 'Workers see this date on your post.' : 'The worker is told the new date.'}
+        subtitle={task.status === 'OPEN' ? OPEN_DATE_NOTE : moreTimeNote(task.status, cancelPct)}
         confirmLabel={task.status === 'OPEN' ? 'Set closing time' : 'Give more time'}
         initial={task.status !== 'OPEN' ? moreTimeStart(task, Date.now()) : task.due_at && new Date(task.due_at).getTime() > Date.now() ? new Date(task.due_at) : dueFor('2days')}
         onCancel={() => setDateOpen(false)}
@@ -1234,15 +1237,21 @@ export function TaskManageScreen() {
 
       <ConfirmDialog
         visible={confirmClose}
-        danger
-        icon="close"
-        title="Delete this task?"
-        message={closeWords.message}
-        confirmLabel="Yes, delete"
-        cancelLabel="Keep it"
+        {...closeWords.alert}
         busy={closing}
         onCancel={() => setConfirmClose(false)}
         onConfirm={() => void close()}
+      />
+
+      <ConfirmDialog
+        visible={declineAsk !== null}
+        {...declineOfferWords(declineAsk?.name ?? 'The worker')}
+        onCancel={() => setDeclineAsk(null)}
+        onConfirm={() => {
+          const d = declineAsk;
+          setDeclineAsk(null);
+          if (d) declineQ.current?.start(d.id);
+        }}
       />
 
       <ShareSheet visible={share.open} item={share.item} onClose={share.close} flash={flash} />

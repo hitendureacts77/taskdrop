@@ -7,6 +7,8 @@ import { noteFirstAction } from '../lib/appPrompt';
 import { isDuplicateOfferError } from '../lib/offerState';
 import { noteMyOffer } from '../lib/useMyOffers';
 import { offerSentWords } from '../lib/offerWords';
+import { sendOfferWords } from '../lib/consequences';
+import { useFees } from '../lib/useFees';
 import { markSafetyCardSeen, needsSafetyCard } from '../lib/safetyCard';
 import { reportError } from '../lib/errors';
 import { ConfirmDialog } from './kit';
@@ -31,6 +33,7 @@ export type QuickJob = {
 export function useQuickOffer({ onSent, onDuplicate }: { onSent?: () => void; onDuplicate: (taskId: string) => void }) {
   const { userId, guest } = useAuth();
   const { celebrate, flash } = useActions();
+  const { commission } = useFees();
   const [confirm, setConfirm] = useState<QuickJob | null>(null);
   const [safety, setSafety] = useState<QuickJob | null>(null);
   const sending = useRef(false);
@@ -74,20 +77,12 @@ export function useQuickOffer({ onSent, onDuplicate }: { onSent?: () => void; on
     <>
       <ConfirmDialog
         visible={confirm !== null}
-        icon="send"
-        title="Send this offer?"
-        message={
-          confirm
-            ? [
-                `${formatINR(confirm.priceMinor)} for “${confirm.title}”.`,
-                confirm.auto ? 'This task is auto-hire: you may be hired straight away.' : 'You can edit your offer until the customer picks someone.',
-              ]
-                .filter(Boolean)
-                .join('\n')
-            : ''
-        }
-        confirmLabel="Send offer"
-        cancelLabel="Not now"
+        {...sendOfferWords({
+          message: confirm ? `${formatINR(confirm.priceMinor)} for “${confirm.title}”.` : '',
+          net: formatINR(Math.round((confirm?.priceMinor ?? 0) * (1 - commission))),
+          commission,
+          auto: Boolean(confirm?.auto),
+        })}
         onConfirm={() => {
           const job = confirm;
           setConfirm(null);

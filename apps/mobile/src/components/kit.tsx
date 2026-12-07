@@ -31,6 +31,7 @@ import { NativeHeader } from './NativeHeader';
 import { useDesktopHeaderPortal } from './pageHeader';
 import { LOOP_NATIVE, useReducedMotion } from '../lib/motion';
 import { ApiError } from '../lib/errors';
+import type { Point } from '../lib/consequences';
 
 /**
  * The shared building blocks of the second-wave screens (explore, AI posting,
@@ -471,6 +472,24 @@ export function useSwipeTabs(index: number, count: number, onChange: (next: numb
   return { panHandlers: pan.panHandlers, style: { opacity: fade, transform: [{ translateX: x }] } };
 }
 
+/** What a tap means, one short line each: in ConfirmDialog, and in the sheets and pages that are the confirm step (lib/consequences). */
+export function PointList({ points, color, style }: { points: readonly Point[]; color?: string; style?: StyleProp<ViewStyle> }) {
+  const t = useTheme();
+  const { desktop } = useLayout();
+  return (
+    <View style={[{ gap: 10 }, style]}>
+      {points.map((p) => (
+        <View key={p.text} style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ height: 20, justifyContent: 'center' }}>
+            <Icon name={p.icon} size={16} color={color ?? t.colors.muted} strokeWidth={2} />
+          </View>
+          <RNText style={tx('500', desktop ? 14.5 : 13.5, color ?? t.colors.text, { flex: 1, lineHeight: 20 })}>{p.text}</RNText>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /**
  * "Are you sure?" -- for the taps that cannot be taken back (closing a task,
  * releasing money). A centred card rather than a sheet, so it reads as a
@@ -485,13 +504,16 @@ export function ConfirmDialog({
   danger = false,
   busy = false,
   icon = 'shield',
+  points,
   extra,
   onConfirm,
   onCancel,
 }: {
   visible: boolean;
   title: string;
-  message: string;
+  message?: string;
+  /** What happens if they go on: two to four short lines from lib/consequences. */
+  points?: readonly Point[];
   /** Anything extra under the message, above the buttons (a help row, a link). */
   extra?: React.ReactNode;
   confirmLabel: string;
@@ -554,7 +576,8 @@ export function ConfirmDialog({
             <Icon name={icon} size={24} color={toneIcon} strokeWidth={2} />
           </View>
           <RNText style={tx(desktop ? '700' : '800', desktop ? desktopUi.type.cardTitle.fontSize : 19, t.colors.ink, { marginTop: 14, letterSpacing: -0.3 })}>{title}</RNText>
-          <RNText style={tx('400', desktop ? 15 : 14, t.colors.text, { marginTop: 8, lineHeight: desktop ? 22 : 21 })}>{message}</RNText>
+          {message ? <RNText style={tx('400', desktop ? 15 : 14, t.colors.text, { marginTop: 8, lineHeight: desktop ? 22 : 21 })}>{message}</RNText> : null}
+          {points?.length ? <PointList points={points} style={{ marginTop: 14 }} /> : null}
           {extra}
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 22 }}>
             <Pressable

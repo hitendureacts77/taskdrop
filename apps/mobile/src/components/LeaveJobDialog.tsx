@@ -2,12 +2,30 @@ import { useState } from 'react';
 import { ConfirmDialog } from './kit';
 import { cancelTask } from '../data/api';
 import { useApp } from '../providers/AppStateProvider';
+import { workerIsLate } from '../lib/closeTaskText';
+import { leaveJobWords } from '../lib/consequences';
+import { isHunt } from '../lib/hunt';
+import type { Task } from '../data/api';
 
 /** The quiet way out of a job, on the job page and in the My work card's menu. */
 export const LEAVE_LABEL = 'I can’t do this task';
 
+export type LeavingJob = { taskId: string; paid: boolean; started?: boolean; late?: boolean; hunt?: boolean };
+
+/** The job as the leave question needs it. `task` is missing only when the list has not loaded it. */
+export function leavingJob(taskId: string, task: Task | null | undefined): LeavingJob {
+  if (!task) return { taskId, paid: false };
+  return {
+    taskId,
+    paid: Boolean(task.funded_at),
+    started: task.status === 'TASK_STARTED' || task.status === 'OVERDUE',
+    late: task.status === 'OVERDUE' || workerIsLate(task),
+    hunt: isHunt(task),
+  };
+}
+
 /** Asks a hired worker once before they leave a job, says what happens to the task and the money, then leaves it. */
-export function LeaveJobDialog({ job, onClose, onLeft }: { job: { taskId: string; paid: boolean } | null; onClose: () => void; onLeft: () => void }) {
+export function LeaveJobDialog({ job, onClose, onLeft }: { job: LeavingJob | null; onClose: () => void; onLeft: () => void }) {
   const { flash } = useApp();
   const [busy, setBusy] = useState(false);
   const leave = async () => {
@@ -28,16 +46,7 @@ export function LeaveJobDialog({ job, onClose, onLeft }: { job: { taskId: string
   return (
     <ConfirmDialog
       visible={job !== null}
-      danger
-      icon="close"
-      title="Leave this task?"
-      message={
-        job?.paid
-          ? 'The task opens again for other workers. The customer gets all their money back, and you are not paid.'
-          : 'The task opens again for other workers. The customer has not paid yet, and you are not paid.'
-      }
-      confirmLabel="Yes, leave it"
-      cancelLabel="Keep the task"
+      {...leaveJobWords(job ?? { paid: false })}
       busy={busy}
       onCancel={onClose}
       onConfirm={() => void leave()}

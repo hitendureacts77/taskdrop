@@ -11,7 +11,9 @@ import { useNav } from '../providers/NavProvider';
 import { useApp } from '../providers/AppStateProvider';
 import { reportError } from '../lib/errors';
 import { releaseReady } from '../lib/payStep';
-import { LoadFailed } from '../components/kit';
+import { ConfirmDialog, LoadFailed } from '../components/kit';
+import { askChangesWords, releaseWords } from '../lib/consequences';
+import { isHunt } from '../lib/hunt';
 import {
   confirmRelease as confirmReleaseOnServer,
   requestRevision,
@@ -62,6 +64,7 @@ export function ConfirmScreen() {
   const [busy, setBusy] = useState(false);
   const [detail, setDetail] = useState<TaskDetail | null>(null);
   const [reporting, setReporting] = useState(false);
+  const [asking, setAsking] = useState<'release' | 'changes' | null>(null);
   // The amount held comes from the server. Until it is known, nothing can be released (review A10).
   const [loading, setLoading] = useState(taskId !== null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -200,8 +203,7 @@ export function ConfirmScreen() {
   const note = (
     <Card style={{ backgroundColor: t.colors.accentSoft, borderColor: t.colors.accentBorder, marginBottom: desktop ? 0 : t.spacing.xl }}>
       <Text variant="body" style={{ color: t.colors.accentDeep }}>
-        Releasing pays the worker and closes this task. If something is not right, send it back
-        for changes before you release.
+        Check the work first. Releasing pays the {detail && isHunt(detail.task) ? 'finder' : 'worker'} and closes this task.
       </Text>
     </Card>
   );
@@ -209,16 +211,18 @@ export function ConfirmScreen() {
   const confirmButton = (
     <Button
       label={busy ? 'Releasing…' : 'Approve and release payment'}
-      onPress={handleConfirm}
+      onPress={() => (taskId && !busy ? setAsking('release') : undefined)}
       disabled={!!taskId && !canRelease}
     />
   );
-  const changesButton = (
+  // A find is never sent back for changes (migration 337).
+  const hunt = detail ? isHunt(detail.task) : false;
+  const changesButton = hunt ? null : (
     <Button
       label="Request changes"
       variant="secondary"
       style={desktop ? undefined : { marginTop: t.spacing.md }}
-      onPress={askForChanges}
+      onPress={() => (taskId && !busy ? setAsking('changes') : undefined)}
     />
   );
   const reportLink = (
@@ -234,12 +238,26 @@ export function ConfirmScreen() {
     </Pressable>
   );
   const reportSheet = (
-    <ReportProblemSheet
-      taskId={taskId}
-      visible={reporting}
-      onClose={() => setReporting(false)}
-      onReported={() => go('orders')}
-    />
+    <>
+      <ConfirmDialog
+        visible={asking !== null}
+        {...(asking === 'changes'
+          ? askChangesWords()
+          : releaseWords({ held: formatINR(escrowMinor ?? 0), hunt, canAskChanges: !hunt, repeats: Boolean(detail?.task.repeat_every) }))}
+        onCancel={() => setAsking(null)}
+        onConfirm={() => {
+          const what = asking;
+          setAsking(null);
+          void (what === 'changes' ? askForChanges() : handleConfirm());
+        }}
+      />
+      <ReportProblemSheet
+        taskId={taskId}
+        visible={reporting}
+        onClose={() => setReporting(false)}
+        onReported={() => go('orders')}
+      />
+    </>
   );
 
   if (!desktop) {

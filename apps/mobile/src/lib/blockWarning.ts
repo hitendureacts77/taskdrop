@@ -7,7 +7,8 @@ const ENDED = ['OPEN', 'COMPLETED', 'AUTO_COMPLETED', 'CANCELLED'];
  */
 export function blockWarning(status?: string | null): string {
   const rest = 'messages and calls stop, but the task and any held money go on.';
+  const offers = 'Offers between you on open tasks are removed.';
   return status && !ENDED.includes(status)
-    ? `You have a task together now. If you block them, ${rest} Cancel the task or report a problem on it to stop it.`
-    : `If you have a task together, ${rest}`;
+    ? `You have a task together now. If you block them, ${rest} Cancel the task or report a problem on it to stop it. ${offers}`
+    : `If you have a task together, ${rest} ${offers}`;
 }

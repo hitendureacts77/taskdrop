@@ -61,7 +61,8 @@ import { usePaged } from '../lib/usePaged';
 import { openPostedTask, openRow, workerRows, type ViewRow } from '../lib/taskRows';
 import { closeMoveOf, closedLine, customerShown, isHired, needsBesides, posterNeeds, posterTabOf, workerNeeds, type Need } from '../lib/myTasksBoard';
 import { settledMoney } from '../lib/taskMoney';
-import { LEAVE_LABEL, LeaveJobDialog } from '../components/LeaveJobDialog';
+import { OPEN_DATE_NOTE } from '../lib/consequences';
+import { LEAVE_LABEL, LeaveJobDialog, leavingJob, type LeavingJob } from '../components/LeaveJobDialog';
 import { messageOf } from '../lib/errors';
 import { ListingCard } from '../components/ListingCard';
 import { AlertsCard } from '../components/AlertsCard';
@@ -310,6 +311,7 @@ function MyPosted() {
       money: formatINR,
       refundTo: planB || (task.funded_via ?? 'wallet') !== 'wallet' ? 'source' : 'wallet',
       promotionRunning: promoted.has(task.id),
+      repeats: Boolean(task.repeat_every),
     });
 
   // Money previews from packages/rules with the live fee rate; the server prices the real charge.
@@ -846,7 +848,7 @@ function MyPosted() {
       <DateTimeSheet
         visible={dateFor !== null}
         title="Close this task by"
-        subtitle="Workers see this date on your post."
+        subtitle={OPEN_DATE_NOTE}
         confirmLabel="Set closing time"
         initial={dateFor ? dueFor('2days') : undefined}
         onCancel={() => setDateFor(null)}
@@ -856,12 +858,9 @@ function MyPosted() {
       />
       <ConfirmDialog
         visible={confirmClose !== null}
-        danger
-        icon="close"
         title="Delete this task?"
-        message={confirmClose ? closeWordsFor(confirmClose).message : ''}
         confirmLabel="Yes, delete"
-        cancelLabel="Keep it"
+        {...(confirmClose ? closeWordsFor(confirmClose).alert : null)}
         busy={closing}
         onCancel={() => setConfirmClose(null)}
         onConfirm={() => confirmClose && void close(confirmClose)}
@@ -929,7 +928,7 @@ function MyWork() {
   const unsaveConfirm = useUnsaveConfirm();
   // A job the worker can still leave: its ⋯ menu, then the question.
   const [jobMenu, setJobMenu] = useState<ViewRow | null>(null);
-  const [leaving, setLeaving] = useState<{ taskId: string; paid: boolean } | null>(null);
+  const [leaving, setLeaving] = useState<LeavingJob | null>(null);
   const [stats, setStats] = useState<MyStats | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -1368,7 +1367,7 @@ function MyWork() {
           onPress={() => {
             const id = jobMenu?.taskId;
             setJobMenu(null);
-            if (id) setLeaving({ taskId: id, paid: Boolean(taskById.get(id)?.funded_at) });
+            if (id) setLeaving(leavingJob(id, taskById.get(id)));
           }}
         />
       </BottomSheet>

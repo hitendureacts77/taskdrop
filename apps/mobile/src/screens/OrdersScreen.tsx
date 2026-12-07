@@ -44,6 +44,8 @@ import {
   workerRows,
   type ViewRow,
 } from '../lib/taskRows';
+import { leavingJob } from '../components/LeaveJobDialog';
+import { leaveJobWords } from '../lib/consequences';
 import { FadeIn, Pressy, tx } from '../components/primitives';
 
 /**
@@ -162,6 +164,8 @@ export function OrdersScreen() {
   const [failed, setFailed] = useState(false);
   // The posted tasks behind the rows, so Delete can show the keep-it sheet and the exact refund words.
   const postedRef = useRef<Map<string, Task>>(new Map());
+  // The tasks behind a worker's jobs: what leaving means depends on where the task stands.
+  const jobRef = useRef<Map<string, Task>>(new Map());
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -184,6 +188,7 @@ export function OrdersScreen() {
           listMyAssignments(userId),
         ]);
         // An assignment supersedes the quote it came from.
+        jobRef.current = new Map(assignments.flatMap((a) => (a.tasks ? [[a.task_id, a.tasks as Task] as const] : [])));
         setRows(workerRows(assignments, bids));
       }
       setFailed(false);
@@ -246,6 +251,7 @@ export function OrdersScreen() {
         money: formatINR,
         refundTo: planB || (confirmClose.funded_via ?? 'wallet') !== 'wallet' ? 'source' : 'wallet',
         promotionRunning: promoted.has(confirmClose.id),
+        repeats: Boolean(confirmClose.repeat_every),
       })
     : null;
   // A poster deleting a task they posted sees the keep-it sheet first; a worker stepping off is asked to confirm.
@@ -376,12 +382,9 @@ export function OrdersScreen() {
       <TopUpSheet task={topUp} onClose={() => setTopUp(null)} flash={flash} onRaised={() => void load()} />
       <ConfirmDialog
         visible={confirmClose !== null}
-        danger
-        icon="close"
         title="Delete this task?"
-        message={closeWords?.message ?? ''}
         confirmLabel="Yes, delete"
-        cancelLabel="Keep it"
+        {...closeWords?.alert}
         busy={cancelling !== null}
         onCancel={() => setConfirmClose(null)}
         onConfirm={() => {
@@ -392,12 +395,7 @@ export function OrdersScreen() {
       />
       <ConfirmDialog
         visible={confirmStepBack !== null}
-        danger
-        icon="close"
-        title="Step back from this task?"
-        message="The customer gets their money back and the task goes back to offers. You won’t be paid for it."
-        confirmLabel="Yes, step back"
-        cancelLabel="Keep the task"
+        {...leaveJobWords(leavingJob(confirmStepBack?.taskId ?? '', jobRef.current.get(confirmStepBack?.taskId ?? '')))}
         busy={cancelling !== null}
         onCancel={() => setConfirmStepBack(null)}
         onConfirm={() => {
