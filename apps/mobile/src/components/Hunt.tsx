@@ -19,6 +19,7 @@ import {
   WalletShortError, huntAcceptFind, huntAskPart, huntCounts, huntDeclineFind, huntFinds, huntLook, huntSendFind,
   type HuntCounts, type HuntFind, type Task,
 } from '../data/api';
+import { subscribeToPings } from '../data/extras';
 import {
   HUNT_DECLINE_REASONS, HUNT_NEEDS, MAX_FINDS_PER_HUNT, findAction, findDistanceText, finderFindTitle, hireEndedAt, huntPaySteps, huntPhase, huntTimeLeft,
   pinLink, proofChecks, visibleFind, type HuntDeclineReason, type HuntNeed,
@@ -54,6 +55,11 @@ export function useHuntCounts(taskId: string | null, signedIn: boolean): [HuntCo
   }, [taskId, signedIn]);
   useEffect(load, [load]);
   return [c, load];
+}
+
+/** Read the finds again when a notification comes in (a new find, an answer, a payment), so an open page is never behind. */
+function useHuntPings(userId: string | null, load: () => Promise<void>): void {
+  useEffect(() => (userId ? subscribeToPings(userId, () => void load()) : undefined), [userId, load]);
 }
 
 /** The small "How a Hunt works" link under a Hunt's text: opens the explainer sheet again. */
@@ -174,6 +180,7 @@ function Unlocked({ find }: { find: HuntFind }) {
  */
 export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged: () => void }) {
   const t = useTheme();
+  const { userId } = useAuth();
   const fees = useFees();
   const { planB } = useMoneyMode();
   const { flash, celebrate } = useActions();
@@ -200,9 +207,11 @@ export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged
     }
     reloadCounts();
   }, [task.id, reloadCounts]);
+  // `task` is a new object each time the page is read again (pull down, coming back): the finds follow it.
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, task]);
+  useHuntPings(userId, load);
 
   const accept = async (find: HuntFind) => {
     if (busy) return;
@@ -378,10 +387,10 @@ export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged
                             borderRadius: 12,
                             alignItems: 'center',
                             justifyContent: 'center',
-                            backgroundColor: action.kind === 'ask' ? t.colors.goldSoft : t.colors.gold,
+                            backgroundColor: action.kind === 'ask' ? t.colors.goldSoft : t.colors.goldInk,
                           }}
                         >
-                          <RNText style={tx('800', 13.5, action.kind === 'ask' ? t.colors.goldInk : t.colors.ink)} numberOfLines={1}>
+                          <RNText style={tx('800', 13.5, action.kind === 'ask' ? t.colors.goldInk : t.colors.onGold)} numberOfLines={1}>
                             {busy === f.id ? 'One moment…' : action.label}
                           </RNText>
                         </Pressy>
@@ -507,6 +516,7 @@ export function HuntFinderPanel({ task }: { task: HuntTask }) {
   useEffect(() => {
     void load();
   }, [load]);
+  useHuntPings(userId, load);
 
   const look = async () => {
     if (guest || !userId) return needAccount('offer', () => void look());

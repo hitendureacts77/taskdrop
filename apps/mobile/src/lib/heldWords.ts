@@ -26,6 +26,8 @@ export function pctWords(rate: number): string {
 }
 
 /** The poster's release question: it names what is held, not who gets all of it. */
-export function releaseMessage(heldText: string): string {
+export function releaseMessage(heldText: string, hunt = false): string {
+  // A find is never sent back for changes (migration 337).
+  if (hunt) return `${heldText} is held for this find. Releasing it pays the finder (less the TaskDrop fee) and it cannot be taken back. If something is wrong, report a problem instead.`;
   return `${heldText} is held for this task. Releasing it pays the worker (less the TaskDrop fee) and it cannot be taken back. Only do this if the work is done to your satisfaction. If something is wrong, ask for changes or report a problem instead.`;
 }

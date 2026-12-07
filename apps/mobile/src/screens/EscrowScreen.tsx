@@ -409,6 +409,7 @@ export function EscrowScreen() {
         feeMinor={feeMinor}
         heldMinor={totalMinor}
         note={false}
+        offerLabel={hunt ? 'Reward' : undefined}
         totalLabel="Total"
         extra={by ? [{ label: 'Complete by', value: by }] : undefined}
       />

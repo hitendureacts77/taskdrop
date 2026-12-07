@@ -1032,7 +1032,7 @@ export function ActiveScreen() {
         visible={confirmingRelease}
         icon="shield"
         title="Release the payment?"
-        message={releaseMessage(formatINR(escrowMinor))}
+        message={releaseMessage(formatINR(escrowMinor), hunt)}
         confirmLabel="Yes, release payment"
         cancelLabel="Not yet"
         busy={busy}

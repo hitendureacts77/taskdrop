@@ -1052,7 +1052,7 @@ export function AiPostScreen() {
 
   const whenLabel = WHEN_OPTIONS.find((o) => o.key === whenKey)?.label ?? 'By a date';
   const whereLabel = remote ? 'Remote / online' : (roughPlace(place?.area || place?.label) ?? 'Location not set');
-  const hireLabel = mode === 'auto' ? 'Auto-hire' : 'See offers';
+  const hireLabel = opts.hunt ? 'Pick a find' : mode === 'auto' ? 'Auto-hire' : 'See offers';
 
   const heading = (text: string, sub?: string) => (
     <>
@@ -1988,10 +1988,12 @@ export function AiPostScreen() {
         ) : null}
 
         <View style={{ marginTop: 12, ...cardSurface(t, 20), padding: 16, gap: 8 }}>
-          <FeeBreakdown offerMinor={price * 100} feeRate={fees.posterFee} feeMinor={feeMinor} />
-          <RNText style={tx('400', 11, t.colors.muted, { lineHeight: 16 })}>
-            The final figure follows the offer you accept.
-          </RNText>
+          <FeeBreakdown offerMinor={price * 100} feeRate={fees.posterFee} feeMinor={feeMinor} offerLabel={opts.hunt ? 'Reward' : undefined} />
+          {opts.hunt ? null : (
+            <RNText style={tx('400', 11, t.colors.muted, { lineHeight: 16 })}>
+              The final figure follows the offer you accept.
+            </RNText>
+          )}
         </View>
 
         {/* Two promises just above "Post my request" (plan item 3): what stays private, and when money moves. */}
