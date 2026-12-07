@@ -7,7 +7,7 @@
 --   approve / auto-complete release; cancel before start refunds; cancel after start splits;
 --   walk-away refunds and reopens; disputes both ways; the money stop blocks releases, never refunds;
 --   unpaid hires expire; a late payment for an ended hire goes straight back; the ledger is
---   append-only; the app cannot call the service functions; the wallet path is unchanged when off.
+--   append-only; the app cannot call the service functions (the wallet is gone: no_wallet_339.test.sql).
 -- Rolls back; leaves nothing.
 --
 -- Run with:  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/plan_b_money.test.sql
@@ -145,24 +145,6 @@ begin
      and (v_json ->> 'fee')::bigint = v_charged - v_price and (v_json ->> 'fine')::bigint = v_fine,
     format('plan_b_amounts disagrees with the rules: %s', v_json);
 
-  -- ---- switched off, the wallet path is exactly as before ---------------------------------
-  update public.settings set value = to_jsonb('wallet'::text) where key = 'money_flow';
-  perform pg_temp.become(v_poster);
-  insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes)
-  values (v_poster, 'services', 'planb wallet off', v_price, 240) returning id into v_task;
-  perform pg_temp.become(v_worker);
-  insert into public.bids (task_id, worker_id, price_minor, time_limit_minutes)
-  values (v_task, v_worker, v_price, 240) returning id into v_bid;
-  perform pg_temp.become(v_poster);
-  v_failed := false;
-  begin
-    perform public.lock_bid(v_bid, 'one_time', v_price);
-  exception when others then v_failed := true;
-  end;
-  assert v_failed, 'under the wallet flow an empty wallet must still refuse the hire';
-  perform pg_temp.as_operator();
-  assert not exists (select 1 from public.task_holds where task_id = v_task), 'the wallet flow must not open a hold';
-
   -- ---- switch Plan B on --------------------------------------------------------------------
   perform pg_temp.as_operator();
   update public.settings set value = to_jsonb('plan_b'::text) where key = 'money_flow';
@@ -242,15 +224,6 @@ begin
 
   perform pg_temp.as_operator();
   perform public.plan_b_save_payee(v_worker, 'simulated', 'acc_test_worker', 'active', 'upi', 'UPI ••••@okhdfc');
-
-  -- ---- top-ups and wallet payments are closed --------------------------------------------
-  perform pg_temp.become(v_poster);
-  v_err := null;
-  begin
-    perform public.pay_task_from_wallet(v_task);
-  exception when others then v_err := sqlerrm;
-  end;
-  assert v_err like '%checkout%', format('paying from the wallet must be refused under Plan B, got %s', v_err);
 
   -- ---- row 1-2: hire opens a hold; paying holds it ---------------------------------------
   v_task := pg_temp.hire(v_poster, v_worker, v_price, 'planb approve');
@@ -558,48 +531,6 @@ begin
   exception when others then v_failed := true;
   end;
   assert v_failed, 'only a full admin may switch the money stop';
-
-  -- ---- B1 (migration 256): the money stop also stops withdrawals and wallet payments -----------
-  perform pg_temp.as_operator();
-  assert private.money_paused(), 'the stop is still on';
-  update public.wallets set balance_minor = 50000 where user_id = v_worker;
-  insert into public.payout_destinations (user_id, kind, label, upi_id)
-  values (v_worker, 'upi', 'UPI', 'planb.worker@okaxis') returning id into v_bid;
-  perform pg_temp.become(v_worker);
-  v_err := null;
-  begin
-    perform public.request_withdrawal(10000, null, v_bid);
-  exception when others then v_err := sqlerrm;
-  end;
-  assert v_err ilike '%paused%', format('a withdrawal must be refused while money is paused, got %s', coalesce(v_err, 'success'));
-  perform pg_temp.as_operator();
-  assert (select balance_minor from public.wallets where user_id = v_worker) = 50000, 'a refused withdrawal takes nothing';
-  assert not exists (select 1 from public.payouts where user_id = v_worker), 'a refused withdrawal writes no payout';
-
-  -- a withdrawal asked for before the stop is not handed to the bank while it is on
-  insert into public.payouts (user_id, amount_minor, destination, destination_id, via)
-  values (v_worker, 10000, 'UPI · planb.worker@okaxis', v_bid, 'razorpayx') returning id into v_task;
-  assert (public.claim_payout_for_sending(v_task)).id is null, 'nothing is sent to the bank while money is paused';
-  assert (select status from public.payouts where id = v_task) = 'requested', 'the withdrawal waits';
-
-  -- the old wallet flow's pay-from-wallet is stopped with checkout's words
-  update public.settings set value = to_jsonb('wallet'::text) where key = 'money_flow';
-  perform pg_temp.become(v_poster);
-  v_err := null;
-  begin
-    perform public.pay_task_from_wallet(gen_random_uuid());
-  exception when others then v_err := sqlerrm;
-  end;
-  assert v_err ilike 'Payments are paused%', format('paying from the wallet must be refused while paused, got %s', coalesce(v_err, 'success'));
-  perform pg_temp.as_operator();
-  update public.settings set value = to_jsonb('plan_b'::text) where key = 'money_flow';
-
-  -- switched back on, the same withdrawal goes through
-  update public.settings set value = 'false'::jsonb where key = 'money_paused';
-  perform pg_temp.become(v_worker);
-  perform public.request_withdrawal(10000, null, v_bid);
-  perform pg_temp.as_operator();
-  assert (select balance_minor from public.wallets where user_id = v_worker) = 40000, 'unpaused, a withdrawal works again';
 
   raise notice 'plan_b_money: all checks passed';
 end;

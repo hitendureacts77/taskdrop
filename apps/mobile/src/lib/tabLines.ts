@@ -17,20 +17,10 @@ export function myWorkLine(c: { earned: string | null; done: number | null; acti
   return parts.join(' · ');
 }
 
-/** Wallet: the money held safely, with the amount when there is some. */
-export function walletLine(c: { loaded: boolean; held: string; heldMinor: number; available?: string }): string {
+/** Money: what is held safely, with the amount when there is some. */
+export function moneyLine(c: { loaded: boolean; held: string; heldMinor: number }): string {
   if (!c.loaded) return 'Loading…';
-  const held = c.heldMinor > 0 ? `${c.held} held safely` : 'Nothing held right now';
-  return c.available ? `${c.available} available · ${held}` : held;
-}
-
-/**
- * The old wallet's one "held" figure: the line under the tab name says what the card below it says (J5). The
- * worker's card counts both sides ("frozen in ongoing tasks"); the poster's "Held safely" is only what they
- * paid in (money coming to them from their own work is named separately).
- */
-export function walletHeldMinor(worker: boolean, posterHeldMinor: number, earningHeldMinor: number): number {
-  return worker ? posterHeldMinor + earningHeldMinor : posterHeldMinor;
+  return c.heldMinor > 0 ? `${c.held} held safely` : 'Nothing held right now';
 }
 
 /** Explore / Find work on the map: the map's own count words, then the place. */

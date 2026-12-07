@@ -6,7 +6,6 @@ import { TopUpSheet } from '../components/TopUpSheet';
 import { cancelFineNow, closeTaskText } from '../lib/closeTaskText';
 import { useRunningPromotions } from '../lib/useRunningPromotions';
 import { useFees } from '../lib/useFees';
-import { useMoneyMode } from '../lib/useMoneyMode';
 import {
   View,
   Text as RNText,
@@ -31,7 +30,6 @@ import {
   listMyAssignments,
   countBidsByTask,
   cancelTask,
-  refundEscrow,
   type Task,
 } from '../data/api';
 import { type Theme } from '../theme';
@@ -236,7 +234,6 @@ export function OrdersScreen() {
   const [confirmClose, setConfirmClose] = useState<Task | null>(null);
   // A worker stepping off a job is asked once: one tap used to drop a started job (sweep 2 Dec).
   const [confirmStepBack, setConfirmStepBack] = useState<ViewRow | null>(null);
-  const { planB } = useMoneyMode();
   const fees = useFees();
   const cancelPct = fees.cancelFine ?? FEES.POST_START_CANCEL_PENALTY_PCT;
   // Owner, 3 Dec: closing a post with a paid promotion running says its money is not refunded.
@@ -249,7 +246,6 @@ export function OrdersScreen() {
         fineMinor: cancelFineNow(confirmClose, cancelPct),
         finePct: Math.round(cancelPct * 100),
         money: formatINR,
-        refundTo: planB || (confirmClose.funded_via ?? 'wallet') !== 'wallet' ? 'source' : 'wallet',
         promotionRunning: promoted.has(confirmClose.id),
         repeats: Boolean(confirmClose.repeat_every),
       })
@@ -276,30 +272,14 @@ export function OrdersScreen() {
       flash(
         worker
           ? 'You stepped off — the task is open again'
-          : planB && funded
+          : funded
             ? fineMinor > 0
               ? `Cancelled. ${formatINR(fineMinor)} goes to the worker for the time already spent; the rest goes back to the card or UPI you paid with.`
               : 'Your refund has started. It goes back to the card or UPI you paid with.'
             : 'Task cancelled',
       );
+      // cancel_task itself starts a paid task's refund at the payment company.
       await load();
-
-      // A poster who paid gets that money back now, not when somebody
-      // remembers. The refund is attempted quietly: the cancellation already
-      // succeeded and must not be reported as having failed.
-      // Plan B: cancel_task itself starts the refund at the payment company; the old escrow refund call is
-      // only for the wallet flow (under Plan B it found nothing and could show a wrong "being processed" line).
-      if (!worker && !planB) {
-        try {
-          const out = await refundEscrow(row.taskId);
-          if (!planB && out.refundedMinor > 0) {
-            flash(formatINR(out.refundedMinor) + ' is on its way back to you');
-            await load();
-          }
-        } catch {
-          flash('Cancelled. Your refund is being processed — it can take a few days.');
-        }
-      }
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Could not cancel that');
     } finally {

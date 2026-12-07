@@ -1,18 +1,19 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text as RNText, ScrollView, RefreshControl, Pressable, Modal, useWindowDimensions } from 'react-native';
+import { View, Text as RNText, ScrollView, RefreshControl, Pressable, useWindowDimensions } from 'react-native';
 import { Screen, formatINR, cardSurface } from '../components/ui';
 import { AppHeader } from '../components/AppHeader';
 import { TabTitle } from '../components/TabTitle';
-import { WalletHero } from '../components/WalletHero';
+import { MoneyHero } from '../components/MoneyHero';
 import { CountUp } from '../components/CountUp';
 import { SlideIn } from '../components/SlideIn';
 import { Icon } from '../components/Icon';
 import { ConfirmDialog, LoadFailed, SectionTitle, UnderlineTabs } from '../components/kit';
+import { GuestScreen } from '../components/GuestBits';
 import { PaymentProblemLink } from '../components/HelpWithTask';
 import { DataTable } from '../components/DataTable';
 import { FEED_MAX, useLayout } from '../lib/layout';
 import { fitMoneyPair, fitMoneySize } from '../lib/fitMoney';
-import { walletLine } from '../lib/tabLines';
+import { moneyLine } from '../lib/tabLines';
 import { GetPaidSheet } from '../components/GetPaidSheet';
 import { Pressy, tx } from '../components/primitives';
 import { useTheme } from '../providers/ThemeProvider';
@@ -20,24 +21,22 @@ import { onHero } from '../theme';
 import { useNav, useFocusTick } from '../providers/NavProvider';
 import { useMode } from '../providers/ModeProvider';
 import { useApp } from '../providers/AppStateProvider';
+import { useAuth } from '../providers/AuthProvider';
 import { reportError } from '../lib/errors';
-import { getMoneyLedger, listPayouts, type MoneyHeldTask, type MoneyLedger, type MoneyLedgerRow, type Payout } from '../data/api';
+import { getMoneyLedger, type MoneyHeldTask, type MoneyLedger, type MoneyLedgerRow } from '../data/api';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { useFees } from '../lib/useFees';
-import { onWayLine, posterHeldLine, walletNow, workerHeldLine } from '../lib/walletNow';
-import { CHANGE_PAYEE_LINE, ledgerIncoming, ledgerLabel, ledgerSide, payeeCard, withdrawalLine, type WithdrawalTone } from '../lib/moneyText';
+import { onWayLine, posterHeldLine, moneyNow, workerHeldLine } from '../lib/moneyNow';
+import { CHANGE_PAYEE_LINE, ledgerIncoming, ledgerLabel, ledgerSide, payeeCard } from '../lib/moneyText';
 import { ShowMore, useShowMore } from '../components/ShowMore';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
 import { WeekEarningsChart } from '../components/WeekEarningsChart';
 
-/** How many ledger rows the Wallet reads (the server caps at 300). */
+/** How many ledger rows Money reads (the server caps at 300). */
 const LEDGER_LIMIT = 100;
-/** How many withdrawals the Wallet reads (old wallet payouts, newest first). */
-const PAYOUT_LIMIT = 20;
 
-const WALLET_LINE = 'Each task is paid for on its own and held by TaskDrop until the work is approved.';
+const MONEY_LINE = 'Each task is paid for on its own and held by TaskDrop until the work is approved.';
 
-/** The transaction tabs, as the old Wallet had them; Plan B has no withdrawals, so the last one is refunds. */
 const TX_TABS = ['All', 'Earnings', 'Spending', 'Refunds'];
 const TX_FIRST = 7;
 
@@ -53,7 +52,34 @@ function inTab(tab: number, kind: MoneyLedgerRow['kind'], side: 'poster' | 'work
 }
 
 /**
- * The Wallet tab under Plan B (pay per task), drawn in the old Wallet's design (owner, 28 Nov): the big
+ * The Money tab. Until the server has answered for this person (bank or UPI set up or not), a short wait, never a guess.
+ */
+export function MoneyScreen() {
+  const { loaded } = useMoneyMode();
+  const { guest } = useAuth();
+  if (guest) {
+    return (
+      <GuestScreen
+        title="Money"
+        reason="money"
+        icon="wallet"
+        heading="Your money needs an account"
+        body="Money you pay and earn shows up here once your account is made."
+      />
+    );
+  }
+  if (!loaded) {
+    return (
+      <Screen padded={false}>
+        <AppHeader />
+      </Screen>
+    );
+  }
+  return <MoneyBody />;
+}
+
+/**
+ * Pay per task (design: owner, 28 Nov): the big
  * coloured card with the money that matters to this side, two buttons under it, the transactions with
  * their tabs, the fees card and the invite card; on a computer, three cards across and a table.
  * There is no balance, no top-up and no withdraw: each task is paid for on its own and TaskDrop holds
@@ -61,7 +87,7 @@ function inTab(tab: number, kind: MoneyLedgerRow['kind'], side: 'poster' | 'work
  * lead to the things that move money now (post a task, find work, bank or UPI). Palette follows the
  * mode: jade on Hire, royal blue on Earn (the theme swaps the accent and the card's gradient).
  */
-export function MoneyScreen() {
+function MoneyBody() {
   const t = useTheme();
   const { go } = useNav();
   const { mode } = useMode();
@@ -77,25 +103,19 @@ export function MoneyScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [getPaid, setGetPaid] = useState(false);
   const [changePayee, setChangePayee] = useState(false);
-  const [oldOpen, setOldOpen] = useState(false);
   const [txTab, setTxTab] = useState(0);
   const [txAll, setTxAll] = useState(false);
   // Phone "Held now": three tasks, then Show more (5 at a time) / Show less (task 1.31).
   const heldList = useShowMore(3, 5);
-  // Hire (owner, 1 Dec, row H): the Wallet shows what is held now; past payments stay one tap away, folded.
+  // Hire (owner, 1 Dec, row H): Money shows what is held now; past payments stay one tap away, folded.
   const [pastOpen, setPastOpen] = useState(false);
-  // Withdrawals from the old wallet (B9): Plan B has no withdraw, but one asked for before the switch is still
-  // paid or given back by the team, and the worker must see which. Only the signed-in person's own rows.
-  const [payouts, setPayouts] = useState<Payout[]>([]);
   const { width: screenW, fontScale } = useWindowDimensions();
   const [heroW, setHeroW] = useState(0);
   useEffect(() => setTxAll(false), [txTab, worker]);
 
   const load = async () => {
     try {
-      const [l, p] = await Promise.all([getMoneyLedger(LEDGER_LIMIT), listPayouts(PAYOUT_LIMIT).catch(() => null)]);
-      setData(l);
-      if (p) setPayouts(p);
+      setData(await getMoneyLedger(LEDGER_LIMIT));
       setFailed(false);
     } catch (e) {
       reportError(e, 'money');
@@ -116,10 +136,11 @@ export function MoneyScreen() {
   const loaded = data !== null;
   const rows = data?.rows ?? [];
   const payee = money?.payee ?? null;
-  const card = worker ? payeeCard(payee) : null;
+  // With no answer from the server their bank or UPI is unknown, not missing: say nothing, change nothing.
+  const card = worker && money ? payeeCard(payee) : null;
   // What the card shows (owner, 1 Dec, rows H and I): only money held now, and the worker's money on its way to
   // the bank. Lifetime paid / sent / refunded totals stay in the transactions and "My earnings and jobs".
-  const now = walletNow(data);
+  const now = moneyNow(data);
   const heldForMe = now.workerHeld;
   const myHeld = now.posterHeld;
   const onWay = now.onWay;
@@ -140,16 +161,16 @@ export function MoneyScreen() {
       ? `Get paid is set up${payee.hint ? `: ${payee.hint}` : ''}`
       : card
         ? card.title
-        : 'Add your bank or UPI to be hired';
+        : 'Couldn’t check your bank or UPI. Pull down to try again.';
   // The worker's payee line is said once: on a computer the "Where your money goes" card says it, and while setup
   // is unfinished the "Get paid" card does. Only then is it left out from under the buttons.
   const underButtons = !worker ? 'Paid per task · held by TaskDrop until you approve' : desktop || card ? null : payeeLine;
-  const canEditPayee = !payee || payee.status === 'rejected' || payee.status === 'active';
+  const canEditPayee = !!money && (!payee || payee.status === 'rejected' || payee.status === 'active');
   // Details that work already: say what a change means before the form.
   const editPayee = () => (payee?.status === 'active' ? setChangePayee(true) : setGetPaid(true));
 
-  // Desktop: one title, "Wallet", with the sentence under it, in the page header (no second "Money" heading).
-  const headerPortal = useDesktopHeaderPortal({ title: 'Wallet', subtitle: WALLET_LINE });
+  // Desktop: one title, "Money", with the sentence under it, in the page header.
+  const headerPortal = useDesktopHeaderPortal({ title: 'Money', subtitle: MONEY_LINE });
 
   const dotFor = (k: MoneyLedgerRow['kind']) =>
     k === 'on_hold' || k === 'hold_cancelled'
@@ -194,7 +215,7 @@ export function MoneyScreen() {
   const deskSize = (value: number, max: number, border = 0) =>
     heroW ? fitMoneySize(formatINR(value), heroW - border, max, fontScale) : max;
 
-  // ---- The two buttons under the card: the old Add money / Withdraw look, with today's actions ----
+  // ---- The two buttons under the card: what moves money now ----
   const primary = worker
     ? { label: 'Find work', onPress: () => go('explore') }
     : { label: '+ Post a task', onPress: () => go('aiPost') };
@@ -247,7 +268,7 @@ export function MoneyScreen() {
     ? { onPress: () => go('analytics'), label: 'Opens My earnings and tasks' }
     : { onPress: () => go('myTasks'), label: 'Opens My tasks' };
   const hero = (
-    <WalletHero radius={24} padding={20} onPress={cardTap.onPress} label={cardTap.label}>
+    <MoneyHero radius={24} padding={20} onPress={cardTap.onPress} label={cardTap.label}>
       <View onLayout={(e) => setHeroW(e.nativeEvent.layout.width)}>
         {worker ? (
           <>
@@ -277,7 +298,7 @@ export function MoneyScreen() {
           </>
         )}
       </View>
-    </WalletHero>
+    </MoneyHero>
   );
 
   // The worker's "Get paid" card (set up, being checked, try again, paused), as before.
@@ -324,7 +345,7 @@ export function MoneyScreen() {
       </View>
     ) : null;
 
-  // ---- Transactions: the old tabs and rows, read from the money record ----
+  // ---- Transactions, from the money record ----
   const txNotices = (
     <>
       {failed && !data ? (
@@ -438,7 +459,7 @@ export function MoneyScreen() {
   );
   const phoneHeld =
     now.heldTasks === null ? null : (
-      <View nativeID="walletHeldNow">
+      <View nativeID="moneyHeldNow">
         <SectionTitle title="Held now" icon="shield" style={{ marginTop: 32 }} />
         {heldEmpty}
         {heldTasks.slice(0, heldList.count).map((h, i) => (
@@ -482,7 +503,7 @@ export function MoneyScreen() {
     );
   const pastToggle = (
     <Pressable
-      nativeID="walletPastToggle"
+      nativeID="moneyPastToggle"
       onPress={() => setPastOpen((v) => !v)}
       accessibilityRole="button"
       accessibilityState={{ expanded: pastOpen }}
@@ -504,108 +525,6 @@ export function MoneyScreen() {
       </View>
     </Pressable>
   );
-
-  // ---- Withdrawals (B9): old wallet payouts and what the team did with them. Earn side only, and only when
-  // there is one, so a worker who never withdrew sees no empty section. ----
-  const chipTone = (k: WithdrawalTone) =>
-    k === 'paid'
-      ? { ink: t.colors.accentDeep, bg: t.colors.accentSoft }
-      : k === 'returned'
-        ? { ink: t.colors.signalDeep, bg: t.colors.signalSoft }
-        : k === 'waiting'
-          ? { ink: t.colors.goldInk, bg: t.colors.goldSoft }
-          : { ink: t.colors.muted, bg: t.colors.surface2 };
-  const waitingCount = payouts.filter((p) => withdrawalLine(p, dateOf).tone === 'waiting').length;
-  const withdrawals =
-    worker && payouts.length > 0 ? (
-      <Pressy
-        onPress={() => setOldOpen(true)}
-        label="Old wallet withdrawals"
-        style={{
-          marginTop: desktop ? 20 : 18,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 8,
-          paddingVertical: 10,
-        }}
-      >
-        <Icon name="send" size={15} color={t.colors.muted} />
-        <RNText style={tx('600', 13, t.colors.muted, { flex: 1 })}>
-          Old wallet withdrawals · {waitingCount > 0 ? `${waitingCount} waiting` : 'all done'}
-        </RNText>
-        <Icon name="chevronRight" size={15} color={t.colors.muted} />
-      </Pressy>
-    ) : null;
-  const withdrawalsSheet =
-    worker && payouts.length > 0 ? (
-      <Modal visible={oldOpen} transparent animationType="slide" onRequestClose={() => setOldOpen(false)}>
-        <View nativeID="walletWithdrawals" style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' }}>
-          <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={() => setOldOpen(false)} accessibilityLabel="Close" />
-          <View
-            style={{
-              backgroundColor: t.colors.bg,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
-              paddingHorizontal: 20,
-              paddingTop: 18,
-              paddingBottom: 28,
-              maxHeight: '85%',
-              width: '100%',
-              maxWidth: 560,
-              alignSelf: 'center',
-            }}
-          >
-            <RNText style={tx('800', 20, t.colors.ink, { letterSpacing: -0.4 })}>Old wallet withdrawals</RNText>
-            <RNText style={tx('400', 12, t.colors.muted, { marginTop: 4, lineHeight: 17 })}>
-              Money you asked to take out of your old TaskDrop wallet, and what our team did with it.
-            </RNText>
-            <ScrollView style={{ marginTop: 8 }} showsVerticalScrollIndicator={false}>
-              {payouts.map((p, i) => {
-                const w = withdrawalLine(p, dateOf);
-                const c = chipTone(w.tone);
-                return (
-                  <View
-                    key={p.id}
-                    style={{
-                      paddingVertical: 14,
-                      borderBottomWidth: i === payouts.length - 1 ? 0 : 1,
-                      borderBottomColor: t.colors.line,
-                    }}
-                  >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                      <RNText style={tx('800', 15, t.colors.ink, { flex: 1, fontVariant: ['tabular-nums'] })}>
-                        {formatINR(p.amount_minor)}
-                      </RNText>
-                      <RNText
-                        style={tx('700', 11, c.ink, {
-                          backgroundColor: c.bg,
-                          paddingHorizontal: 9,
-                          paddingVertical: 4,
-                          borderRadius: 999,
-                          overflow: 'hidden',
-                        })}
-                      >
-                        {w.label}
-                      </RNText>
-                    </View>
-                    <RNText style={tx('400', 12, w.tone === 'returned' ? t.colors.signalDeep : t.colors.muted, { marginTop: 4, lineHeight: 17 })}>
-                      {w.detail}
-                    </RNText>
-                  </View>
-                );
-              })}
-            </ScrollView>
-            <Pressy
-              onPress={() => setOldOpen(false)}
-              label="Close"
-              style={{ marginTop: 12, backgroundColor: t.colors.btn, borderRadius: 999, paddingVertical: 12, alignItems: 'center' }}
-            >
-              <RNText style={tx('700', 14, t.colors.onAccent)}>Close</RNText>
-            </Pressy>
-          </View>
-        </View>
-      </Modal>
-    ) : null;
 
   // ---- Desktop page: three cards across, the buttons, the tabs as a list beside a table ----
   const dFigure = tx('800', 30, t.colors.ink, { letterSpacing: -1, marginTop: 4, fontVariant: ['tabular-nums'] });
@@ -629,10 +548,10 @@ export function MoneyScreen() {
       </RNText>
     );
   const dCards = (
-    <View nativeID="walletCards" style={{ flexDirection: 'row', gap: 16, alignItems: 'stretch' }}>
+    <View nativeID="moneyCards" style={{ flexDirection: 'row', gap: 16, alignItems: 'stretch' }}>
       {worker ? (
         <>
-          <WalletHero radius={18} padding={20} style={{ flex: 1, minWidth: 0 }} onPress={cardTap.onPress} label={cardTap.label}>
+          <MoneyHero radius={18} padding={20} style={{ flex: 1, minWidth: 0 }} onPress={cardTap.onPress} label={cardTap.label}>
             <View onLayout={(e) => setHeroW(e.nativeEvent.layout.width)}>
               <RNText style={heroLabel}>Held for you by TaskDrop</RNText>
               {heroNum(heldForMe, deskSize(heldForMe, 40))}
@@ -641,8 +560,8 @@ export function MoneyScreen() {
                 <RNText style={tx('700', 12, onHero.text, { marginTop: 8 })}>+{formatINR(monthEarned)} earned this month</RNText>
               ) : null}
             </View>
-          </WalletHero>
-          <View nativeID="walletOnWay" style={dBox}>
+          </MoneyHero>
+          <View nativeID="moneyOnWay" style={dBox}>
             <RNText style={dLabel}>On its way to your bank</RNText>
             {dNum(onWay, 140)}
             <RNText style={dNote}>{onWayLine(now)}</RNText>
@@ -663,13 +582,13 @@ export function MoneyScreen() {
         </>
       ) : (
         <>
-          <WalletHero radius={18} padding={20} style={{ flex: 2, minWidth: 0 }} onPress={cardTap.onPress} label={cardTap.label}>
+          <MoneyHero radius={18} padding={20} style={{ flex: 2, minWidth: 0 }} onPress={cardTap.onPress} label={cardTap.label}>
             <View onLayout={(e) => setHeroW(e.nativeEvent.layout.width)}>
               <RNText style={heroLabel}>Held safely by TaskDrop</RNText>
               {heroNum(myHeld, deskSize(myHeld, 40))}
               <RNText style={heroNote}>{loaded ? posterHeldLine(now) : ' '}</RNText>
             </View>
-          </WalletHero>
+          </MoneyHero>
           <View style={dBox}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Icon name="shield" size={16} color={t.colors.accentDeep} />
@@ -686,7 +605,7 @@ export function MoneyScreen() {
   );
   const dTabList = (
     <View
-      nativeID="walletTabs"
+      nativeID="moneyTabs"
       accessibilityRole="tablist"
       style={{
         width: 240,
@@ -762,7 +681,7 @@ export function MoneyScreen() {
   );
   const dHeld =
     now.heldTasks === null ? null : (
-      <View nativeID="walletHeldNow" style={{ marginTop: 28 }}>
+      <View nativeID="moneyHeldNow" style={{ marginTop: 28 }}>
         <SectionTitle title="Held now" icon="shield" />
         {heldIntro}
         {heldTasks.length > 0 ? (
@@ -849,7 +768,6 @@ export function MoneyScreen() {
           {pastOpen ? dTx : null}
         </>
       )}
-      {withdrawals}
       {dMore.length > 0 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginTop: 28, alignItems: 'flex-start' }}>
           {dMore.map((node, i) => (
@@ -868,8 +786,8 @@ export function MoneyScreen() {
       <AppHeader />
       {desktop ? null : (
         <TabTitle
-          title="Wallet"
-          live={walletLine({ loaded, held: formatINR(held), heldMinor: held })}
+          title="Money"
+          live={moneyLine({ loaded, held: formatINR(held), heldMinor: held })}
           action={
             <Pressy
               onPress={() => go('pricing')}
@@ -910,13 +828,11 @@ export function MoneyScreen() {
                 {pastOpen ? phoneTransactions : null}
               </>
             )}
-            {withdrawals}
           </>
         )}
         <PaymentProblemLink />
       </ScrollView>
 
-      {withdrawalsSheet}
       <ConfirmDialog
         visible={changePayee}
         title="Change where your money goes?"

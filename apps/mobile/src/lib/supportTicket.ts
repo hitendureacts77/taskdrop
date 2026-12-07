@@ -12,7 +12,7 @@ import type { Tables } from '@taskdrop/db-types';
 export type TicketCategory = 'payment' | 'task' | 'account' | 'safety' | 'bug' | 'other';
 
 export const TICKET_CATEGORIES: { key: TicketCategory; label: string }[] = [
-  { key: 'payment', label: 'Payment or withdrawal' },
+  { key: 'payment', label: 'Payment or getting paid' },
   { key: 'task', label: 'A task or a worker' },
   { key: 'account', label: 'My account' },
   { key: 'safety', label: 'Safety concern' },

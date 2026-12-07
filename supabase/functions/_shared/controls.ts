@@ -118,13 +118,11 @@ export function insideLaunchAreas(la: LaunchAreas, lat: unknown, lng: unknown): 
 }
 
 /** The switches the api can refuse an operation for. */
-export type Feature = "posting" | "bidding" | "topups" | "withdrawals" | "promotions" | "chat_photos";
+export type Feature = "posting" | "bidding" | "promotions" | "chat_photos";
 
 const FEATURE_WORDS: Record<Feature, string> = {
   posting: "Posting new tasks",
   bidding: "Sending offers",
-  topups: "Adding money",
-  withdrawals: "Withdrawals",
   promotions: "Promotions",
   chat_photos: "Sending photos in chat",
 };
@@ -136,7 +134,6 @@ const OP_FEATURE: Record<string, Feature> = {
   updateBid: "bidding",
   // A find is a Hunt's offer.
   huntSendFind: "bidding",
-  requestWithdrawal: "withdrawals",
   startPromotion: "promotions",
 };
 
@@ -156,7 +153,7 @@ export type Refusal = {
 };
 
 /** The operations that need a confirmed phone while `require_phone_verified` is on. */
-const PHONE_OPS = new Set(["createTask", "placeBid", "updateBid", "huntSendFind", "requestWithdrawal"]);
+const PHONE_OPS = new Set(["createTask", "placeBid", "updateBid", "huntSendFind"]);
 export const PHONE_REQUIRED_MESSAGE = "Please confirm your phone number first. You can do it in Settings.";
 
 /** What the api knows about the caller, beyond the switches. */

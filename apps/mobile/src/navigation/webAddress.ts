@@ -2,7 +2,7 @@
  * The website's addresses and tab titles (B171, B179, board fix "Back, refresh and links"). Pure, so it can be
  * unit tested (webAddress.test.ts); NavProvider.tsx (web) applies it through navigation/webHistory.ts.
  *
- * The main screens have readable addresses: /task/<id>, /profile/<id>, /my-tasks, /find-work, /wallet and the rest
+ * The main screens have readable addresses: /task/<id>, /profile/<id>, /my-tasks, /find-work, /money and the rest
  * (APP_PATHS below). Moving to a screen pushes a browser history entry, so Back and Forward walk through screens
  * in the app, a reload stays on the screen, and a task link can be shared. Only ids go in an address: never a
  * phone number, a place, a search or anything else personal. A screen with no address of its own (a form step,
@@ -33,7 +33,9 @@ export const APP_PATHS: readonly { path: string; screen: string; mode?: 'worker'
   { path: '/map', screen: 'nearMap' },
   { path: '/my-tasks', screen: 'myTasks' },
   { path: '/my-work', screen: 'orders' },
-  { path: '/wallet', screen: 'wallet' },
+  { path: '/money', screen: 'money' },
+  // The tab's old address: links already sent out still open it (the bar then shows /money).
+  { path: '/wallet', screen: 'money' },
   { path: '/messages', screen: 'inbox' },
   { path: '/notifications', screen: 'notifications' },
   { path: '/notifications/settings', screen: 'notificationSettings' },
@@ -136,7 +138,7 @@ const TITLES: Record<string, string> = {
   explore: 'Explore',
   nearMap: 'Map',
   myTasks: 'My tasks',
-  wallet: 'Wallet',
+  money: 'Money',
   spending: 'Spending insights',
   profile: 'Profile',
   account: 'Account',
@@ -161,7 +163,7 @@ const TITLES: Record<string, string> = {
   publicProfile: 'Profile',
 };
 
-/** A screen's plain name ("Wallet", "Find work" in Earn mode), or null for one with no name here. */
+/** A screen's plain name ("Money", "Find work" in Earn mode), or null for one with no name here. */
 export function nameForScreen(screen: string, mode: 'poster' | 'worker' = 'poster'): string | null {
   return (screen === 'explore' && mode === 'worker' ? 'Find work' : screen === 'myTasks' && mode === 'worker' ? 'My work' : TITLES[screen]) ?? null;
 }
@@ -186,7 +188,6 @@ const TAB_ONLY_TITLES: Record<string, string> = {
   active: 'Task in progress',
   review: 'Ratings and review',
   reviewSent: 'Thanks for the review',
-  withdraw: 'Withdraw',
   analytics: 'Analytics',
   promote: 'Promote',
   promotions: 'Promotions',
@@ -211,7 +212,7 @@ export const SITE_TITLE = 'TaskDrop · Ask for anything. Someone gets it done fo
 /** The browser tab's title on the "Page not found" page (components/NotFound.tsx and dist/404.html). */
 export const NOT_FOUND_TITLE = 'Page not found · TaskDrop';
 
-/** The browser tab's title for a screen: "Wallet · TaskDrop"; the site's own title for one with no name (never bare "TaskDrop"). */
+/** The browser tab's title for a screen: "Money · TaskDrop"; the site's own title for one with no name (never bare "TaskDrop"). */
 export function titleForScreen(screen: string, mode: 'poster' | 'worker' = 'poster'): string {
   const name = nameForScreen(screen, mode) ?? TAB_ONLY_TITLES[screen] ?? null;
   return name ? `${name} · TaskDrop` : SITE_TITLE;
@@ -239,11 +240,11 @@ export function isKnownPath(pathname: string | null | undefined): boolean {
  * finishes, its result replaces it in history, so browser Back never lands on the emptied form (board fix, PR 606).
  */
 export const FORM_SCREENS: readonly string[] = [
-  'aiPost', 'create', 'postDetails', 'listing', 'workerSetup', 'confirm', 'escrow', 'invites', 'swipe', 'review', 'withdraw',
+  'aiPost', 'create', 'postDetails', 'listing', 'workerSetup', 'confirm', 'escrow', 'invites', 'swipe', 'review',
   'promote', 'profileEdit', 'ticket', 'contact', 'bigDay',
 ];
 /** Where a finished form sends people: a list, a tab or the task it made. */
-const FORM_RESULTS: readonly string[] = ['home', 'explore', 'myTasks', 'orders', 'wallet', 'profile', 'taskManage', 'myQuotes', 'promotions'];
+const FORM_RESULTS: readonly string[] = ['home', 'explore', 'myTasks', 'orders', 'money', 'profile', 'taskManage', 'myQuotes', 'promotions'];
 /** Pages with an offer box: sending the offer opens the offers list. */
 const OFFER_PAGES: readonly string[] = ['taskDetail', 'detailSheet'];
 

@@ -5,7 +5,7 @@ import * as c from './consequences.ts';
 
 const money = (m: number) => `₹${m / 100}`;
 const said = (w: c.AlertWords) => w.points.map((p) => p.text).join(' ');
-const del = { title: 'Fix a tap', fineMinor: 0, finePct: 5, money, refundTo: 'source' as const };
+const del = { title: 'Fix a tap', fineMinor: 0, finePct: 5, money };
 
 const leave = [
   c.leaveJobWords({ paid: false }),

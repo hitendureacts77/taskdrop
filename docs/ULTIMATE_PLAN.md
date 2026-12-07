@@ -3341,7 +3341,7 @@ flowchart LR
 
 </details>
 <details id="t1-40" data-short="Alerts, Offer results, wallet out, the front door">
-<summary>[CLAUDE] <b>1.40</b> Your 7 Dec ask: alerts with consequences on every flow, the Offer results tab and "You won" popup, the old wallet removed, and one page that explains your whole app <small>· added 7 Dec · parts A, B and D built 7 Dec 2026, C being built, E waiting for your yes</small></summary>
+<summary>[CLAUDE] <b>1.40</b> Your 7 Dec ask: alerts with consequences on every flow, the Offer results tab and "You won" popup, the old wallet removed, and one page that explains your whole app <small>· added 7 Dec · parts A to D · Done 7 Dec 2026 · E waiting for your yes</small></summary>
 
 **What you said (7 Dec):** "Show me the different flows and everything in the ultimate plan: all my system architecture, all my data flows, the tech stack, the costing, the budget, the marketing, so that I can see my plan and understand my application even better." The money flow is pay per task only: no wallet, no top-up and no withdraw.
 
@@ -3349,9 +3349,9 @@ flowchart LR
 |---|---|---|
 | A | Alerts with consequences on every flow: each warning says what happens to the money, the other person and your record, and if it can be undone. The full list is below | [x] Built 7 Dec 2026, waiting for your look |
 | B | My work has the tab "Offer results" (Offers received, Not accepted with the reason), the worker's profile has a "My offers" card, and a hire shows "You won the offer!" with confetti and the next step; the notification says the same (migration 338) | [x] Built 7 Dec 2026, waiting for your look |
-| C | The old wallet removed: the app, the server and the admin | [ ] Not done yet |
+| C | The old wallet removed: the app, the server and the admin (PR 943, admin PR 117, migration 339). No balance, no add money, no withdraw, no RazorpayX. `/wallet` opens Money. Terms, Privacy and the Dispute policy say the same; your lawyer should read the changed parts. Before the production release Claude checks that production has no open withdrawal, no balance, and no paid task or open payment link from the old flow | [x] Built 7 Dec 2026, waiting for your look |
 | D | The front door: the new section [Understand your app](#understand-your-app) (architecture, flows, data flows, stack, costs, budget, marketing). Drawings moved from 1.36, "Your app in one page" folded in, stale money, SMS and wallet lines fixed | [x] Built 7 Dec 2026 (docs only; read from the code) |
-| E | Old wallet test data cleared on staging | [ ] Waiting for your yes |
+| E | Old wallet test data cleared on staging, for good: 138 withdrawals, 70 saved bank and UPI details, 14 top-ups, 7 staff wallet changes, 53 old notices; 329 test balances set to zero. No task changes (the 38 open ones first paid from the wallet already run on pay per task). The admin audit log can't be changed, so its old withdrawal lines stay. Script: `docs/design/no-wallet/clear-old-wallet-data.sql` | [ ] Waiting for your yes |
 
 **Every alert (row A).** The words live in `apps/mobile/src/lib/consequences.ts`; change them there when a rule changes.
 
@@ -8198,6 +8198,7 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 
 ## Changelog
 
+- **2026-12-07 (No wallet, task 1.40 part C · Built 7 Dec, waiting for your look):** [x] the old wallet and withdrawals are out of the app, the server and the admin (migration 339); pay per task is the only money flow. Decisions 12 (daily withdrawal limit) and 17 (PAN before a withdrawal) no longer have a withdrawal to apply to. Clearing the old test data waits for your yes (row E).
 - **2026-12-07 (Alerts and worker offers, task 1.40 parts A and B · Built 7 Dec, waiting for your look):** [x] about 30 actions say what they cost before they happen; new "Offer results" tab, "My offers" card and "You won the offer!" popup (migration 338).
 - **2026-12-07 (Understand your app, task 1.40 part D):** [x] you asked to see the flows, the architecture, the data flows, the tech stack, the costing, the budget and the marketing in one place. New section **Understand your app** right after "The plan on one page": TaskDrop in 5 lines, one architecture drawing, the customer and worker roads, a step drawing for each kind of post (normal, auto-hire, invite several, Hunt, Emergency, Big Day), what happens when someone stops, seven data flows, the tech stack, costs now, at launch, at 1,000 and at 10,000 users a month (estimates), a 6-month budget (about $218), and marketing on one page. "Your app in one page" was folded into it; drawings 1 to 4 of task 1.36 moved there. Stale lines fixed: pay per task only (no wallet, top-up or withdraw), WhatsApp sign-in and no SMS, no RazorpayX. Facts read from the code on 7 Dec. Task line 1.40 added with five rows; only D is built.
 - **2026-12-07 (Your six recordings, task 1.38 · Done 7 Dec, PRs 933-936, migrations 336 and 337):** [x] onboarding Continue fixed and three videos with a bar each; the Hunt is back and can be paid; only important notifications; "held by TaskDrop"; staging banner gone; Busy on TaskDrop first. Sent to the phone over the air; the Hunt page's "0.03% service fee" fixed to 3%. Waiting for your look on the phone.

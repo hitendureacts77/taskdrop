@@ -50,7 +50,7 @@ export function SideNav({ rail = false }: { rail?: boolean }) {
     // Earn calls this item Find work, as the bottom tabs and the phone's native tabs already do.
     { key: 'explore', icon: 'map', label: worker ? 'Find work' : 'Explore' },
     { key: 'myTasks', icon: 'orders', label: worker ? 'My Work' : 'My Tasks', badge: waiting },
-    { key: 'wallet', icon: 'wallet', label: 'Wallet' },
+    { key: 'money', icon: 'wallet', label: 'Money' },
     { key: 'inbox', icon: 'chat', label: 'Messages' },
     { key: 'notifications', icon: 'bell', label: 'Notifications' },
     { key: 'profile', icon: 'user', label: 'Profile' },
@@ -62,7 +62,7 @@ export function SideNav({ rail = false }: { rail?: boolean }) {
 
   const item = (it: { key: ScreenName; icon: IconName; label: string; badge?: number }) => {
     const on = screen === it.key;
-    const open = () => (['home', 'explore', 'myTasks', 'wallet', 'profile'].includes(it.key) ? reset(it.key, {}, { tab: true }) : go(it.key, {}, { tab: true }));
+    const open = () => (['home', 'explore', 'myTasks', 'money', 'profile'].includes(it.key) ? reset(it.key, {}, { tab: true }) : go(it.key, {}, { tab: true }));
     return (
       <Pressable
         key={it.key}

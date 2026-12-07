@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { onWayLine, posterHeldLine, walletNow, workerHeldLine } from './walletNow.ts';
+import { onWayLine, posterHeldLine, moneyNow, workerHeldLine } from './moneyNow.ts';
 import type { MoneyLedger } from '../data/api.ts';
 
 const base: MoneyLedger = {
@@ -11,7 +11,7 @@ const base: MoneyLedger = {
 };
 
 test('a server with 295: held now and on its way are kept apart', () => {
-  const w = walletNow({
+  const w = moneyNow({
     ...base,
     held_count: 2,
     held_tasks: [
@@ -34,7 +34,7 @@ test('a server with 295: held now and on its way are kept apart', () => {
 });
 
 test('a server without 295 falls back to the old held figures and shows nothing on its way', () => {
-  const w = walletNow(base);
+  const w = moneyNow(base);
   assert.equal(w.fresh, false);
   assert.equal(w.heldTasks, null);
   assert.equal(w.posterHeldCount, null);
@@ -43,12 +43,12 @@ test('a server without 295 falls back to the old held figures and shows nothing 
 });
 
 test('nothing loaded yet', () => {
-  const w = walletNow(null);
+  const w = moneyNow(null);
   assert.deepEqual([w.posterHeld, w.workerHeld, w.onWay, w.fresh], [0, 0, 0, false]);
 });
 
 test('the held count comes from the list when the server sent only the list', () => {
-  const w = walletNow({ ...base, held_tasks: [{ task_id: 'a', task_title: null, amount_minor: 5, paid_at: null }] });
+  const w = moneyNow({ ...base, held_tasks: [{ task_id: 'a', task_title: null, amount_minor: 5, paid_at: null }] });
   assert.equal(w.posterHeldCount, 1);
 });
 

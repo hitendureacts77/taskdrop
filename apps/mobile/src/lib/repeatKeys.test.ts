@@ -14,30 +14,30 @@ const PAY = { taskId: 'task-1' };
 
 test('each new tap gets a new key once the last one had a clear answer', () => {
   const { keys } = setup();
-  const first = keys.take('payTaskFromWallet', PAY);
-  keys.settle('payTaskFromWallet', PAY, first, false);
-  const second = keys.take('payTaskFromWallet', PAY);
+  const first = keys.take('startTask', PAY);
+  keys.settle('startTask', PAY, first, false);
+  const second = keys.take('startTask', PAY);
   assert.notEqual(first, second);
 });
 
 test('a double tap while the first is on its way shares its key, so the server does it once', () => {
   const { keys } = setup();
-  const first = keys.take('payTaskFromWallet', PAY);
-  assert.equal(keys.take('payTaskFromWallet', PAY), first);
+  const first = keys.take('startTask', PAY);
+  assert.equal(keys.take('startTask', PAY), first);
   // Different arguments or a different write are different requests.
-  assert.notEqual(keys.take('payTaskFromWallet', { taskId: 'task-2' }), first);
-  assert.notEqual(keys.take('startTask', PAY), first);
+  assert.notEqual(keys.take('startTask', { taskId: 'task-2' }), first);
+  assert.notEqual(keys.take('markWorkDone', PAY), first);
 });
 
 test('after a lost answer the same tap reuses the key for 10 minutes, then starts afresh', () => {
   const { keys, later } = setup();
-  const first = keys.take('requestWithdrawal', { amountMinor: 50000 });
-  keys.settle('requestWithdrawal', { amountMinor: 50000 }, first, true);
+  const first = keys.take('raiseTopUp', { amountMinor: 50000 });
+  keys.settle('raiseTopUp', { amountMinor: 50000 }, first, true);
   later(9 * 60_000);
-  assert.equal(keys.take('requestWithdrawal', { amountMinor: 50000 }), first);
-  keys.settle('requestWithdrawal', { amountMinor: 50000 }, first, true);
+  assert.equal(keys.take('raiseTopUp', { amountMinor: 50000 }), first);
+  keys.settle('raiseTopUp', { amountMinor: 50000 }, first, true);
   later(11 * 60_000);
-  assert.notEqual(keys.take('requestWithdrawal', { amountMinor: 50000 }), first);
+  assert.notEqual(keys.take('raiseTopUp', { amountMinor: 50000 }), first);
 });
 
 test('field order does not make a different request', () => {

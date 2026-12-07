@@ -5,14 +5,14 @@ import type { ScreenName } from '../providers/navTypes';
  * (iOS and Android; the web keeps its own tab bar and side menu). `route` is
  * the file under src/app/ that holds the tab.
  */
-export const NATIVE_TABS = ['home', 'explore', 'myTasks', 'wallet', 'profile'] as const;
+export const NATIVE_TABS = ['home', 'explore', 'myTasks', 'money', 'profile'] as const;
 export type NativeTab = (typeof NATIVE_TABS)[number];
 
-export const TAB_ROUTE: Record<NativeTab, { name: string; path: '/' | '/explore' | '/my-tasks' | '/wallet' | '/profile' }> = {
+export const TAB_ROUTE: Record<NativeTab, { name: string; path: '/' | '/explore' | '/my-tasks' | '/money' | '/profile' }> = {
   home: { name: 'index', path: '/' },
   explore: { name: 'explore', path: '/explore' },
   myTasks: { name: 'my-tasks', path: '/my-tasks' },
-  wallet: { name: 'wallet', path: '/wallet' },
+  money: { name: 'money', path: '/money' },
   profile: { name: 'profile', path: '/profile' },
 };
 

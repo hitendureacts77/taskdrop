@@ -14,7 +14,7 @@ export type { DesktopHeaderProps, DesktopCrumb } from './pageHeader';
 const SUB_LINE = 15;
 
 /** The screens that are items of the desktop side menu: no "Back" link above their title. */
-const SIDE_MENU_PAGES: ScreenName[] = ['home', 'explore', 'myTasks', 'wallet', 'inbox', 'notifications', 'profile', 'account', 'help'];
+const SIDE_MENU_PAGES: ScreenName[] = ['home', 'explore', 'myTasks', 'money', 'inbox', 'notifications', 'profile', 'account', 'help'];
 
 /**
  * Desktop web (docs/design/desktop-web/PLAN.md, 4.1): draws a screen's back link, title, subtitle and buttons into

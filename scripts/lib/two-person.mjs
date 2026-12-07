@@ -196,8 +196,7 @@ export function cachePlan(root = ROOT) {
     `1. Person A, person B and a guest each call every shared read (${probes.length} calls each, all at once, up to 3 tries if a number moves between calls):`,
     ...probes.map((p) => `     ${p.op} ${JSON.stringify(p.args)}${p.guest ? '' : '  (guest must be told to make an account)'}`),
     '   The answers must be byte-identical, carry no private key (phone, email, balance, UPI) and none of A\'s or B\'s ids, phone or email (a top helper\'s card id excepted).',
-    `2. Never-reused reads (${neverReuseOpNames(root).length} in NEVER_REUSE): getWallet and listPayoutDestinations must answer with "Cache-Control: no-store",`,
-    '   and B\'s payout list must show a destination added between two calls a moment apart, and stop showing it once removed.',
+    `2. Never-reused reads (${neverReuseOpNames(root).length} in NEVER_REUSE): getWallet and listPayoutDestinations (old wallet reads, now empty) must answer with "Cache-Control: no-store".`,
     '3. Account switch: A reads getWallet, listMyTasks and listNotifications, then B reads the same at once: B\'s answers must never contain A\'s id,',
     '   and B\'s own wallet must show B\'s id (the control that proves the check can see an id).',
   ];

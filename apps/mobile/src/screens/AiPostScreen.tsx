@@ -34,12 +34,10 @@ import { useNav } from '../providers/NavProvider';
 import { useActions } from '../providers/AppStateProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { useMode } from '../providers/ModeProvider';
-import { createTask, getProfile, getWallet, myRegulars, type Regular, type Task } from '../data/api';
+import { createTask, getProfile, myRegulars, type Regular, type Task } from '../data/api';
 import { NO_OPTIONS, PosterOptionsStep, huntOn, optionsSummary, type PosterOptions } from '../components/PosterOptionsStep';
 import { HUNT_WINDOWS, huntWithin, needsFor } from '../lib/hunt';
 import { crewShareMinor, looksLikePlaceQuestion, suggestOptions } from '../lib/posterOptions';
-import { AddFundsSheet } from '../components/AddFundsSheet';
-import { useMoneyMode } from '../lib/useMoneyMode';
 import { SafetyCardSheet } from '../components/SafetyCardSheet';
 import { ExplainerSheet, useExplainerOnce } from '../components/ExplainerSheet';
 import { HuntHelpLink } from '../components/Hunt';
@@ -310,14 +308,6 @@ export function AiPostScreen() {
   const [guestFor, setGuestFor] = useState<'post' | 'enhance'>('post');
   const postedFromGuest = useRef(false);
 
-  // Auto-hire accepts an offer the moment it arrives, so the money has to be
-  // in the wallet already. `walletMinor` is what is there; `topUpMinor` is the
-  // shortfall being added when posting found the wallet short.
-  const [walletMinor, setWalletMinor] = useState<number | null>(null);
-  // Plan B (pay per task): no wallet to check. The offer is accepted and the poster is asked to pay.
-  const { planB } = useMoneyMode();
-  const [topUpMinor, setTopUpMinor] = useState<number | null>(null);
-
   // Options: all off until the poster switches one on. "Book again" from the
   // Regulars screen arrives with that person already chosen.
   const preferParam = params.preferWorker as { id?: unknown; name?: unknown } | undefined;
@@ -519,7 +509,7 @@ export function AiPostScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Saved 400 ms after the last change. Wallet figures and the posting state are never kept.
+  // Saved 400 ms after the last change. The posting state is never kept.
   useEffect(() => {
     if (!hydrated || doneRef.current) return;
     if (prompt.trim().length < 3) {
@@ -553,8 +543,8 @@ export function AiPostScreen() {
     [],
   );
 
-  // Back from signing in, in the same page session: post it, once. The safety card and the
-  // wallet top-up still show if they apply.
+  // Back from signing in, in the same page session: post it, once. The safety card
+  // still shows if it applies.
   const resumeSignal = useResumeSignal();
   useEffect(() => {
     if (!hydrated || !userId || !resumeArmed.current) return;
@@ -837,7 +827,6 @@ export function AiPostScreen() {
   // an offer at the full budget is accepted and paid for at once. A crew is
   // that for every helper's share.
   const crewSize = opts.crewSize >= 2 ? opts.crewSize : 1;
-  const autoNeedMinor = crewSize * posterEscrowCharge(crewShareMinor(price * 100, crewSize), fees.posterFee);
 
   // The people hired before, the one who did this kind of job first.
   const orderedRegulars = useMemo(
@@ -919,17 +908,6 @@ export function AiPostScreen() {
     fromAsk();
   };
 
-  useEffect(() => {
-    if (mode !== 'auto' || !userId || planB) return;
-    let alive = true;
-    void getWallet()
-      .then((w) => alive && setWalletMinor(w?.balance_minor ?? 0))
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [mode, topUpMinor, userId, planB]);
-
   const post = async (safetySeen = false) => {
     if (guest) {
       // Kept with "post when back" before the sign-in page opens: on the web that page replaces this
@@ -957,17 +935,6 @@ export function AiPostScreen() {
     }
     setPosting(true);
     try {
-      if (mode === 'auto' && !planB) {
-        // The server checks this too. Asking here first lets the poster add the
-        // money and carry on, instead of meeting a refusal.
-        const w = await getWallet();
-        const have = w?.balance_minor ?? 0;
-        setWalletMinor(have);
-        if (have < autoNeedMinor) {
-          setTopUpMinor(autoNeedMinor - have);
-          return;
-        }
-      }
       // The date as of this tap: "Right now" or "Today" counted from when it was picked could already be past.
       // A Hunt has its own time (the server sets it), so a date picked before it was switched on does not count.
       const dueNow = opts.hunt ? null : postingDue(whenKey, customDue);
@@ -1901,40 +1868,15 @@ export function AiPostScreen() {
               padding: 14,
               borderRadius: 14,
               borderWidth: 1,
-              borderColor: walletMinor !== null && walletMinor < autoNeedMinor ? t.colors.signal : t.colors.accentBorder,
+              borderColor: t.colors.accentBorder,
               backgroundColor: t.colors.accentSoft,
             }}
           >
-            <RNText style={tx('700', 13, t.colors.accentDeep)}>{planB ? 'Pay when it is accepted' : 'Keep enough in your wallet'}</RNText>
-            {planB ? (
-              <RNText style={tx('400', 12, t.colors.accentDeep, { marginTop: 4, lineHeight: 18 })}>
-                The first offer at or under your budget is accepted straight away. You then pay for the task, and TaskDrop
-                holds the money until you approve the work.
-              </RNText>
-            ) : null}
-            {planB ? null : (
-            <>
+            <RNText style={tx('700', 13, t.colors.accentDeep)}>Pay when it is accepted</RNText>
             <RNText style={tx('400', 12, t.colors.accentDeep, { marginTop: 4, lineHeight: 18 })}>
-              The first offer at or under your budget is accepted straight away and paid from your wallet, so it has to
-              hold {rupees(Math.ceil(autoNeedMinor / 100))} (budget plus the {Math.round(fees.posterFee * 100)}% service
-              fee). TaskDrop holds it until you approve the work.
+              The first offer at or under your budget is accepted straight away. You then pay for the task, and TaskDrop
+              holds the money until you approve the work.
             </RNText>
-            <RNText
-              style={tx(
-                '700',
-                13,
-                walletMinor !== null && walletMinor < autoNeedMinor ? t.colors.signalDeep : t.colors.accentDeep,
-                { marginTop: 8 },
-              )}
-            >
-              {walletMinor === null
-                ? 'Checking your wallet…'
-                : walletMinor >= autoNeedMinor
-                  ? `Your wallet: ${rupees(Math.floor(walletMinor / 100))} · enough`
-                  : `Your wallet: ${rupees(Math.floor(walletMinor / 100))} · add ${rupees(Math.ceil((autoNeedMinor - walletMinor) / 100))} to use auto-hire`}
-            </RNText>
-            </>
-            )}
           </View>
         ) : null}
       </>
@@ -2452,21 +2394,6 @@ export function AiPostScreen() {
           setShowLoc(false);
         }}
         askForDetails
-      />
-      <AddFundsSheet
-        visible={topUpMinor !== null}
-        initialMinor={topUpMinor ?? undefined}
-        reason={
-          topUpMinor !== null
-            ? `Auto-hire needs ${rupees(Math.ceil(autoNeedMinor / 100))} in your wallet to accept an offer the moment it arrives. You are ${rupees(Math.ceil(topUpMinor / 100))} short. Add that much and your task is posted.`
-            : undefined
-        }
-        onClose={() => setTopUpMinor(null)}
-        flash={flash}
-        onFunded={() => {
-          setTopUpMinor(null);
-          void post();
-        }}
       />
     </Screen>
   );

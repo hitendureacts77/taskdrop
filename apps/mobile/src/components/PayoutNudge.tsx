@@ -83,7 +83,7 @@ export function PayoutNudge() {
             : 'Your offer is sent. A customer can hire you once your bank or UPI is added.'}
         </RNText>
         <Pressable onPress={close} accessibilityRole="button" hitSlop={8} style={{ alignSelf: 'center', paddingVertical: 12, marginTop: 6 }}>
-          <RNText style={tx('700', 14, t.colors.muted)}>Later, from Wallet</RNText>
+          <RNText style={tx('700', 14, t.colors.muted)}>Later, from Money</RNText>
         </Pressable>
       </BottomSheet>
       {/* Mounted only while open: nothing typed outlives the sheet, even if the account changes under it. */}

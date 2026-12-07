@@ -5,8 +5,6 @@ import type { Theme } from '../theme';
 import { tx } from './primitives';
 import type { ExplainerScene } from '../lib/explainers';
 import { TIMING } from '@taskdrop/rules';
-import { useFees } from '../lib/useFees';
-import { useMoneyMode } from '../lib/useMoneyMode';
 
 export type Scene = ExplainerScene;
 
@@ -22,9 +20,9 @@ const HIRE: Step[] = [
 /**
  * The earning side, in the order a job really goes (the same states as the
  * Waiting on payment, Swipe to start and Finish and send proof screens). The
- * review and clearing days come from the rules and the live fee settings.
+ * review days come from the rules.
  */
-function earnSteps(reviewDays: number, clearDays: number, oldWallet: boolean): Step[] {
+function earnSteps(reviewDays: number): Step[] {
   const days = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
   return [
     { scene: 'find', title: 'Find a task', body: 'Tasks near you, or online from anywhere. Matches for your skills are on your home.' },
@@ -35,9 +33,7 @@ function earnSteps(reviewDays: number, clearDays: number, oldWallet: boolean): S
     {
       scene: 'paid',
       title: 'Get paid',
-      body: oldWallet
-        ? `The customer has ${days(reviewDays)} to approve, or it is released to you anyway. Earnings clear in ${days(clearDays)}, then withdraw to UPI or bank.`
-        : `The customer has ${days(reviewDays)} to approve, or it is released to you anyway, to your bank or UPI.`,
+      body: `The customer has ${days(reviewDays)} to approve, or it is released to you anyway, to your bank or UPI.`,
     },
   ];
 }
@@ -65,10 +61,7 @@ export function HowItWorks({
   const t = useTheme();
   // Text on the tone circle: white on the deep light-mode shade, dark on the light dark-mode shade.
   const onTone = onToneOverride ?? t.colors.onBtn;
-  const { clearingDays } = useFees();
-  // Wallet words only when the server says this person is on the old wallet; signed out reads pay per task.
-  const oldWallet = useMoneyMode().mode?.flow === 'wallet';
-  const steps = custom ?? (side === 'earn' ? earnSteps(TIMING.REVIEW_WINDOW_DAYS, clearingDays, oldWallet) : HIRE);
+  const steps = custom ?? (side === 'earn' ? earnSteps(TIMING.REVIEW_WINDOW_DAYS) : HIRE);
   const tone = toneOverride ?? (side === 'earn' ? t.colors.purpleDeep : t.colors.accentDeep);
   const soft = softOverride ?? (side === 'earn' ? t.colors.purple + '1F' : t.colors.accentSoft);
 

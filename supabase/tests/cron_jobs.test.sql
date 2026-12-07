@@ -270,12 +270,12 @@ begin
   -- The fixed input and expected text of the old digestAlert test (supabase/functions/inngest/jobs.test.ts).
   v_alert := private.digest_alert(jsonb_build_object(
     'date', '2026-10-12', 'people_total', 40, 'new_people', 3, 'jobs_posted', 7, 'jobs_finished', 5,
-    'earned_rupees', 1234.5, 'withdrawals_waiting', 2, 'withdrawals_waiting_rupees', 800,
+    'earned_rupees', 1234.5,
     'open_disputes', 1, 'open_help_requests', 4));
   if v_alert ->> 'kind' <> 'digest' or v_alert ->> 'title' <> 'Morning brief, 2026-10-12' then
     raise exception 'FAIL: digest kind or title changed: %', v_alert;
   end if;
-  if v_alert ->> 'body' <> E'3 new people (40 in all)\n7 jobs posted, 5 finished\nTaskDrop earned ₹1,234.5\n2 withdrawals waiting (₹800)\n1 open disputes, 4 open help requests
+  if v_alert ->> 'body' <> E'3 new people (40 in all)\n7 jobs posted, 5 finished\nTaskDrop earned ₹1,234.5\n1 open disputes, 4 open help requests
 Needs a look:
 • 1 open dispute' then
     raise exception 'FAIL: digest words changed: %', v_alert ->> 'body';
@@ -401,7 +401,6 @@ begin
   for r in
     select * from (values
       ('auto-complete-due',         '12-59/15 * * * *', interval '45 minutes'),
-      ('settle-cleared-often',      '29 * * * *',   interval '3 hours'),
       ('settle-finished-campaigns', '7 * * * *',    interval '2 hours')
     ) as t(job, schedule, max_gap)
   loop
@@ -424,7 +423,7 @@ begin
   end if;
 
   -- Each sweep runs green through the wrapper, and a second run right after changes no money.
-  for r in select unnest(array['auto-complete-due', 'settle-cleared-often', 'settle-finished-campaigns']) as job loop
+  for r in select unnest(array['auto-complete-due', 'settle-finished-campaigns']) as job loop
     delete from private.job_runs where job = r.job;
     v_out := private.run_cron_job(r.job);
     if v_out ->> 'status' <> 'ok' then
@@ -454,13 +453,28 @@ begin
   -- A failing money sweep is reported as a money job (Sentry "fatal").
   delete from public.admin_alerts where kind = 'job_failed';
   delete from private.outbox where kind = 'job.failed';
-  perform private.report_job_failure('settle-cleared-often', 'P0001', null);
+  perform private.report_job_failure('settle-finished-campaigns', 'P0001', null);
   select data into v_event from private.outbox where kind = 'job.failed' order by created_at desc limit 1;
-  if v_event is null or (v_event ->> 'money')::boolean is not true or v_event ->> 'job' <> 'settle-cleared-often' then
+  if v_event is null or (v_event ->> 'money')::boolean is not true or v_event ->> 'job' <> 'settle-finished-campaigns' then
     raise exception 'FAIL: a failing money sweep was not reported as a money job: %', v_event;
   end if;
-  if not exists (select 1 from public.admin_alerts where kind = 'job_failed' and data ->> 'job' = 'settle-cleared-often') then
+  if not exists (select 1 from public.admin_alerts where kind = 'job_failed' and data ->> 'job' = 'settle-finished-campaigns') then
     raise exception 'FAIL: a failing money sweep left no team alert';
+  end if;
+
+  -- 339: the clearing sweep is gone from pg_cron and the dispatcher; its line in the list stays, may never count as late.
+  if exists (select 1 from cron.job where jobname = 'settle-cleared-often') then
+    raise exception 'FAIL: settle-cleared-often is still scheduled in pg_cron';
+  end if;
+  if pg_get_functiondef('private.cron_dispatch(text)'::regprocedure) like '%settle-cleared-often%'
+     or pg_get_functiondef('private.cron_dispatch(text)'::regprocedure) like '%settle_cleared_earnings%' then
+    raise exception 'FAIL: cron_dispatch still knows the clearing sweep';
+  end if;
+  if not exists (select 1 from private.cron_jobs where job = 'settle-cleared-often' and max_gap = interval '100 years') then
+    raise exception 'FAIL: settle-cleared-often must stay in private.cron_jobs with a 100 year max_gap';
+  end if;
+  if exists (select 1 from private.stopped_cron_jobs() where job = 'settle-cleared-often') then
+    raise exception 'FAIL: the retired clearing sweep shows as stopped';
   end if;
 end $$;
 

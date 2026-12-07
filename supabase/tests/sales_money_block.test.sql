@@ -155,12 +155,13 @@ begin
   if coalesce(v_err, '') not like v_blocked then raise exception 'FAIL: sales read reconciliation runs (%)', v_err; end if;
   v_err := pg_temp.try(format('select public.escrow_refund_due(%L)', v_task));
   if coalesce(v_err, '') not like v_blocked then raise exception 'FAIL: sales read what a refund is due (%)', v_err; end if;
-  v_err := pg_temp.try(format('select public.admin_mark_payout(%L, ''paid'', ''x'')', gen_random_uuid()));
-  if coalesce(v_err, '') not like v_blocked then raise exception 'FAIL: sales marked a payout (%)', v_err; end if;
+  v_err := pg_temp.try(format('select public.admin_cancel_task_with_refund(%L, ''x'')', v_task));
+  -- (its own money-role guard answers, not the money-blind one)
+  if v_err is null then raise exception 'FAIL: sales cancelled a task with a refund'; end if;
   v_err := pg_temp.try(format('select public.admin_resolve_dispute(%L, ''worker'', ''x'')', v_task));
   if coalesce(v_err, '') not like v_blocked then raise exception 'FAIL: sales decided a dispute (%)', v_err; end if;
-  v_err := pg_temp.try('select public.admin_set_payout_method(''manual'')');
-  if coalesce(v_err, '') not like v_blocked then raise exception 'FAIL: sales changed the payout method (%)', v_err; end if;
+  v_err := pg_temp.try(format('select public.admin_plan_b_retry_move(%L, ''x'')', gen_random_uuid()));
+  if coalesce(v_err, '') not like v_blocked then raise exception 'FAIL: sales retried a money move (%)', v_err; end if;
 
   raise notice 'sales_money_block: all assertions passed';
 end;

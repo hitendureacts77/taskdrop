@@ -25,6 +25,21 @@ begin
 end;
 $$;
 
+-- Pay per task: the customer pays the hold that hiring opened (service-role money functions).
+create or replace function pg_temp.pay(p_task uuid) returns void
+language plpgsql as $$
+declare
+  v_hold public.task_holds;
+begin
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform set_config('role', 'postgres', true);
+  select * into v_hold from public.task_holds where task_id = p_task and status = 'awaiting_payment';
+  perform public.plan_b_set_order(v_hold.id, 'order_' || v_hold.id, 'https://checkout.test/' || v_hold.id);
+  perform public.plan_b_mark_paid('order_' || v_hold.id, 'pay_' || v_hold.id, 'tr_' || v_hold.id, v_hold.charged_minor);
+  perform set_config('request.jwt.claims', '', true);
+end;
+$$;
+
 -- "title | body" of the newest notification of one kind for one person on one task.
 create or replace function pg_temp.said(p_user uuid, p_kind text, p_task uuid default null) returns text
 language sql as $$
@@ -101,7 +116,9 @@ begin
   update public.profiles set display_name = 'Ravi Kumar' where id = v_worker;
   update public.profiles set display_name = 'New user'   where id = v_nobody;
   insert into public.wallets (user_id) values (v_cust), (v_worker), (v_nobody) on conflict (user_id) do nothing;
-  update public.wallets set balance_minor = 5000000 where user_id = v_cust;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform public.plan_b_save_payee(v_worker, 'simulated', 'acc_words_worker', 'active', 'upi', 'UPI ••••@okaxis');
+  perform set_config('request.jwt.claims', '', true);
 
   insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes)
   values (v_cust, 'services', 'Fix a leaking kitchen tap', 200000, 240) returning id into v_task;
@@ -120,7 +137,7 @@ begin
   perform pg_temp.expect('offer from an unnamed worker', pg_temp.said(v_cust, 'quote', v_task),
     'A worker offered ₹1,234.56 | To do "Fix a leaking kitchen tap". Open it to compare offers.');
 
-  -- The customer picks Ravi (lock_bid also pays from the wallet).
+  -- The customer picks Ravi (hiring opens the hold), then pays it.
   perform pg_temp.become(v_cust);
   perform public.lock_bid(v_bid);
   perform pg_temp.back_to_admin();
@@ -128,6 +145,7 @@ begin
   if pg_temp.said(v_worker, 'picked', v_task) not like E'\U0001F389 You won the offer! | Asha picked you for "Fix a leaking kitchen tap" at ₹1,500. %' then
     raise exception 'FAIL: picked, got %', pg_temp.said(v_worker, 'picked', v_task);
   end if;
+  perform pg_temp.pay(v_task);
   perform pg_temp.expect('paid', pg_temp.said(v_worker, 'funded', v_task),
     'Asha has paid. You can start | "Fix a leaking kitchen tap": the payment is held safely until the work is approved.');
 
@@ -168,7 +186,7 @@ begin
   perform public.confirm_release(v_task);
   perform pg_temp.back_to_admin();
   perform pg_temp.expect('approved', pg_temp.said(v_worker, 'released', v_task),
-    'Asha approved your work | "Fix a leaking kitchen tap": your earnings will show in your wallet soon.');
+    'Asha approved your work | "Fix a leaking kitchen tap": your money is being sent to your bank or UPI.');
 end;
 $$;
 
@@ -187,7 +205,9 @@ begin
   update public.profiles set display_name = 'Meera Nair'  where id = v_cust;
   update public.profiles set display_name = 'Kiran Das'   where id = v_worker;
   insert into public.wallets (user_id) values (v_cust), (v_worker) on conflict (user_id) do nothing;
-  update public.wallets set balance_minor = 5000000 where user_id = v_cust;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform public.plan_b_save_payee(v_worker, 'simulated', 'acc_words_worker2', 'active', 'upi', 'UPI ••••@okaxis');
+  perform set_config('request.jwt.claims', '', true);
 
   -- Cancelled after the work started: a fine to the worker, the rest back to the customer.
   insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes)
@@ -197,6 +217,7 @@ begin
   values (v_task, v_worker, 100000, 240) returning id into v_bid;
   perform pg_temp.become(v_cust);
   perform public.lock_bid(v_bid);
+  perform pg_temp.pay(v_task);
   perform pg_temp.become(v_worker);
   perform public.start_task(v_task);
   perform pg_temp.become(v_cust);
@@ -204,9 +225,10 @@ begin
   perform pg_temp.back_to_admin();
 
   perform pg_temp.expect('fine', pg_temp.said(v_worker, 'cancel_fine', v_task),
-    'Meera cancelled after you started | You were paid ₹50 for your time on "Paint the living room walls Paint the li…". It is in your wallet.');
-  perform pg_temp.expect('refund', pg_temp.said(v_cust, 'wallet_refund', v_task),
-    '₹980 is back in your wallet | "Paint the living room walls Paint the li…" was cancelled. ₹50 went to the worker for the time already spent.');
+    'Meera cancelled after you started | You get ₹50 for your time on "Paint the living room walls Paint the li…". It is being sent to your bank or UPI.');
+  -- 339: no wallet refund notice; the customer's money goes back to the payment method (a refund notice
+  -- comes when the move is done), so nothing is said about a wallet.
+  perform pg_temp.expect('no wallet refund notice', pg_temp.said(v_cust, 'wallet_refund', v_task), null);
   perform pg_temp.expect('cancelled (customer)', pg_temp.said(v_cust, 'cancelled', v_task),
     'Task cancelled | "Paint the living room walls Paint the li…" was cancelled.');
   perform pg_temp.expect('cancelled (worker)', pg_temp.said(v_worker, 'cancelled', v_task),
@@ -220,6 +242,7 @@ begin
   values (v_task, v_worker, 100000, 240) returning id into v_bid;
   perform pg_temp.become(v_cust);
   perform public.lock_bid(v_bid);
+  perform pg_temp.pay(v_task);
   perform pg_temp.become(v_worker);
   perform public.start_task(v_task);
   insert into public.task_proofs (task_id, worker_id, summary, files)

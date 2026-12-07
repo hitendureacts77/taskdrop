@@ -1,7 +1,7 @@
 /**
  * Whether a person whose token still checks out may use TaskDrop's server functions (task 2.14, H46).
  *
- * `api` has always asked this on every call; `razorpay`, `razorpayx-payouts` and `places-search` now ask the same
+ * `api` has always asked this on every call; `razorpay` and `places-search` now ask the same
  * question the same way, so a suspended or deleted person's token (valid for up to an hour) stops working everywhere.
  *
  * No Deno imports on purpose, so it can be exercised from Node.

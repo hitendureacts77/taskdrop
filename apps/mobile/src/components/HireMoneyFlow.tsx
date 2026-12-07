@@ -12,7 +12,7 @@ import { UNPAID_HIRE_LINE } from '../lib/consequences';
 /**
  * How the money works, for a layman (owner video notes, 4 Dec 2026, V05): four numbered steps that show
  * TaskDrop as the middleman. Every sentence is what the server does today:
- * - the customer pays when hiring and the money is held (Plan B: TaskDrop holds it; wallet: locked in the task);
+ * - the customer pays when hiring and TaskDrop holds the money;
  * - the worker is paid only on approval, or automatically when the review window (3 days, TIMING) runs out;
  * - cancelling before the worker starts gives everything back; after the start the fine applies (hireFineNote,
  *   cancel_task in migration 195);
@@ -34,14 +34,12 @@ const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 export type MoneyFlowProps = {
   /** The worker's first name, or "the worker". */
   name: string;
-  /** Plan B: paid by UPI or card and held by TaskDrop. Wallet: taken from the TaskDrop wallet. */
-  planB: boolean;
   /** hireFineNote(...) for this offer: what cancelling costs before and after the start. */
   fineNote: string;
 };
 
 /** The four steps, numbered, joined by a thin line. Step 1 (paying TaskDrop) is the one that stands out. */
-export function MoneyFlowSteps({ name, planB, fineNote }: MoneyFlowProps) {
+export function MoneyFlowSteps({ name, fineNote }: MoneyFlowProps) {
   const t = useTheme();
   const who = name;
   const Who = cap(name);
@@ -49,9 +47,7 @@ export function MoneyFlowSteps({ name, planB, fineNote }: MoneyFlowProps) {
   const steps: { title: string; body: string }[] = [
     {
       title: `You pay TaskDrop, not ${who}`,
-      body: planB
-        ? 'Your money is held safely by TaskDrop.'
-        : 'It is taken from your wallet and held for this task.',
+      body: 'Your money is held safely by TaskDrop.',
     },
     { title: `${Who} does the work`, body: 'Phone numbers are shared once the work starts.' },
     {
@@ -109,7 +105,6 @@ export function HireConfirm({
   name,
   priceMinor,
   feeRate,
-  planB,
   fineNote,
   newDate,
   busy,
@@ -125,7 +120,6 @@ export function HireConfirm({
   priceMinor: number;
   /** The live service fee rate (useFees().posterFee). */
   feeRate: number;
-  planB: boolean;
   fineNote: string;
   /** The task's new date when the offer asks for more time. */
   newDate?: string;
@@ -151,7 +145,7 @@ export function HireConfirm({
   const scale = pop.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] });
   const first = firstName(name);
   const total = posterEscrowCharge(priceMinor, feeRate);
-  const payLabel = planB ? `Pay ${formatINR(total)} to start` : `Pay ${formatINR(total)} from wallet`;
+  const payLabel = `Pay ${formatINR(total)} to start`;
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={busy ? () => {} : onCancel} statusBarTranslucent>
@@ -185,9 +179,9 @@ export function HireConfirm({
             </View>
 
             <RNText style={tx('800', 14, t.colors.ink, { marginTop: 20, marginBottom: 12 })}>How paying works</RNText>
-            <MoneyFlowSteps name={first} planB={planB} fineNote={fineNote} />
+            <MoneyFlowSteps name={first} fineNote={fineNote} />
 
-            {planB ? <PointList points={[{ icon: 'clock', text: UNPAID_HIRE_LINE }]} style={{ marginTop: 14 }} /> : null}
+            <PointList points={[{ icon: 'clock', text: UNPAID_HIRE_LINE }]} style={{ marginTop: 14 }} />
 
             {newDate ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, backgroundColor: t.colors.goldSoft, borderRadius: 12, padding: 11 }}>

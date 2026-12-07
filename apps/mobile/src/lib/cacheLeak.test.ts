@@ -5,7 +5,7 @@
  *
  *   - a same-for-everyone read gives A, B and a guest the same bytes,
  *   - a per-person read is never handed to the next person after an account switch, even one still loading,
- *   - a money read (the wallet) is asked for every time with every switch ON, and shows a change at once,
+ *   - a money read (the money record) is asked for every time with every switch ON, and shows a change at once,
  *   - with every switch OFF, every shared and money read reaches the fetcher.
  *
  * The staging run of the same checks is the cache section of scripts/two-person-test.mjs.
@@ -56,7 +56,7 @@ function world(opts: { memoOn: boolean }) {
     }
     if (who === 'guest') throw new Error('needs an account');
     const p = PEOPLE[who];
-    if (op === 'getWallet') return { user_id: who, balance_minor: p.balanceMinor };
+    if (op === 'getMoneyLedger') return { user_id: who, balance_minor: p.balanceMinor };
     if (op === 'getProfile') return { id: who, phone: p.phone, email: p.email };
     if (op === 'listMyTasks') return [{ id: `task-of-${who}`, poster_id: who }];
     throw new Error(`fake db has no ${op}`);
@@ -91,7 +91,7 @@ const privateIn = (v: unknown) => PRIVATE.filter((m) => bytes(v).includes(m));
 
 test('the simulated op lists are the real ones', () => {
   assert.deepEqual(Object.keys(ARGS).sort(), Object.keys(PUBLIC_MEMO_OPS).sort(), 'a new shared read needs arguments in ARGS');
-  assert.ok(NEVER_REUSE.has('getWallet'));
+  assert.ok(NEVER_REUSE.has('getMoneyLedger'));
   assert.ok(PER_PERSON_REUSE.has('getProfile') && PER_PERSON_REUSE.has('listMyTasks'));
 });
 
@@ -165,25 +165,25 @@ test('after an account switch, B never gets A\'s per-person answers, even one th
   setPublicCache(false);
 });
 
-test('the wallet is never served from reuse or the memo, even with every switch on, and shows a change at once', async () => {
+test('the money record is never served from reuse or the memo, even with every switch on, and shows a change at once', async () => {
   setPublicCache(true);
   const w = world({ memoOn: true });
   w.signInAs(A);
-  const first = (await w.read('getWallet')) as { balance_minor: number };
+  const first = (await w.read('getMoneyLedger')) as { balance_minor: number };
   PEOPLE[A].balanceMinor += 500; // money moved between two reads a moment apart
   w.tick(1);
-  const second = (await w.read('getWallet')) as { balance_minor: number };
+  const second = (await w.read('getMoneyLedger')) as { balance_minor: number };
   assert.equal(second.balance_minor, first.balance_minor + 500, 'an old balance was shown');
-  assert.equal(w.asked.getWallet, 2);
+  assert.equal(w.asked.getMoneyLedger, 2);
   // Not even if something hands it to the shared helpers by mistake.
-  await reusePublic('getWallet', '{}', () => w.serve('getWallet', {}, A));
-  await w.memo.run('getWallet' as never, {}, () => w.serve('getWallet', {}, A));
-  await w.memo.run('getWallet' as never, {}, () => w.serve('getWallet', {}, A));
-  assert.equal(w.asked.getWallet, 5);
+  await reusePublic('getMoneyLedger', '{}', () => w.serve('getMoneyLedger', {}, A));
+  await w.memo.run('getMoneyLedger' as never, {}, () => w.serve('getMoneyLedger', {}, A));
+  await w.memo.run('getMoneyLedger' as never, {}, () => w.serve('getMoneyLedger', {}, A));
+  assert.equal(w.asked.getMoneyLedger, 5);
   assert.equal(w.memo.size, 0, 'the memo kept a money answer');
-  // And B, right after A, gets B's own wallet.
+  // And B, right after A, gets B's own.
   w.signInAs(B);
-  const b = (await w.read('getWallet')) as { user_id: string };
+  const b = (await w.read('getMoneyLedger')) as { user_id: string };
   assert.equal(b.user_id, B);
   PEOPLE[A].balanceMinor -= 500;
   setPublicCache(false);
@@ -193,7 +193,7 @@ test('with every switch off, every shared and money read reaches the fetcher', a
   setPublicCache(false);
   const w = world({ memoOn: false });
   w.signInAs(A);
-  const ops = [...Object.keys(PUBLIC_MEMO_OPS), 'getWallet'];
+  const ops = [...Object.keys(PUBLIC_MEMO_OPS), 'getMoneyLedger'];
   for (let i = 0; i < 3; i++) {
     for (const op of ops) {
       await w.read(op, ARGS[op] ?? {});

@@ -1,6 +1,6 @@
 import { test, type APIRequestContext, type Browser } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { ANON_KEY, ASHA, MEERA, RAVI, SUPABASE_URL, accessToken, apiAs, must, type ApiResult } from "./helpers";
+import { ANON_KEY, ASHA, MEERA, RAVI, SUPABASE_URL, accessToken, apiAs, moneyCall, must, payTaskHold, type ApiResult } from "./helpers";
 
 /**
  * "Break it": hostile use of the live test project, as a stranger, a cheat or a script, to find what the
@@ -55,8 +55,19 @@ async function rest(token: string | null, method: string, path: string, body?: u
   return { status: res.status(), json, text };
 }
 
-const wallet = async (c: Call) => must(await c<{ balance_minor: number; clearing_minor: number }>("getWallet"), "getWallet");
-const total = (w: { balance_minor: number; clearing_minor: number }) => w.balance_minor + w.clearing_minor;
+type Hold = { status: string; charged_minor: number; release_minor: number | null; refund_minor: number | null };
+const hold = async (c: Call, taskId: string) => must(await c<Hold | null>("getTaskHold", { taskId }), "getTaskHold");
+/** Poll until the hold reaches one of the states (releases and refunds are carried out a moment after the tap). */
+async function holdReaches(c: Call, token: string, taskId: string, states: string[]): Promise<Hold | null> {
+  let last: Hold | null = null;
+  for (let i = 0; i < 15; i++) {
+    last = await hold(c, taskId);
+    if (last && states.includes(last.status)) return last;
+    await moneyCall(request, token, { action: "settle", taskId });
+    await new Promise((r) => setTimeout(r, 4000));
+  }
+  return last;
+}
 
 async function post(who: Call, price = 5_000, extra: Record<string, unknown> = {}) {
   return must(
@@ -188,8 +199,6 @@ test("2. strangers cannot touch someone else's task or money", async () => {
 
 test("3. money cannot be made, doubled or lost", async () => {
   const price = 10_000;
-  const a0 = total(await wallet(asha));
-  const r0 = total(await wallet(ravi));
   const task = await post(asha, price);
   const bid = must(await ravi<{ id: string }>("placeBid", { taskId: task.id, priceMinor: price, timeLimitMinutes: 60 }), "placeBid");
 
@@ -197,14 +206,14 @@ test("3. money cannot be made, doubled or lost", async () => {
   const locks = await Promise.all(Array.from({ length: 6 }, () => asha("lockBid", { bidId: bid.id })));
   const okLocks = locks.filter((l) => l.ok).length;
   expect("money", "6 simultaneous lockBid calls lock once", okLocks === 1, `${okLocks} of 6 succeeded`);
-  const fees = must(await asha<{ posterFee: number; commission: number; cancelFine: number }>("platformFees"), "fees");
-  const held = Math.round(price * (1 + fees.posterFee));
-  const a1 = total(await wallet(asha));
-  expect("money", "poster is debited exactly once (price + fee)", a0 - a1 === held, `debited ${a0 - a1}, expected ${held}`);
-  const beforeRepay = total(await wallet(asha));
-  await asha("payTaskFromWallet", { taskId: task.id });
-  const afterRepay = total(await wallet(asha));
-  expect("money", "paying a task that is already funded does not charge again", afterRepay === beforeRepay, `wallet moved by ${afterRepay - beforeRepay}`);
+  // The poster pays through the hold; paying again does not charge again.
+  await payTaskHold(request, tokens.asha, task.id);
+  const paid = await hold(asha, task.id);
+  expect("money", "the hold is paid once, for at least the price", paid?.status === "held" && (paid?.charged_minor ?? 0) >= price, JSON.stringify(paid));
+  await moneyCall(request, tokens.asha, { action: "checkout", taskId: task.id, returnUrl: `${SUPABASE_URL}/` });
+  await moneyCall(request, tokens.asha, { action: "sync", taskId: task.id, simulate: true });
+  const again = await hold(asha, task.id);
+  expect("money", "paying a task that is already paid does not charge again", again?.status === "held" && again?.charged_minor === paid?.charged_minor, JSON.stringify(again));
 
   must(await ravi("startTask", { taskId: task.id }), "startTask");
   const starts = await Promise.all(Array.from({ length: 3 }, () => ravi("startTask", { taskId: task.id })));
@@ -217,10 +226,8 @@ test("3. money cannot be made, doubled or lost", async () => {
   // Approve five times at once: the worker is paid once.
   const rel = await Promise.all(Array.from({ length: 5 }, () => asha("confirmRelease", { taskId: task.id })));
   expect("money", "5 simultaneous confirmRelease calls release once", rel.filter((x) => x.ok).length === 1, `${rel.filter((x) => x.ok).length} of 5 succeeded`);
-  must(await ravi("settleClearedEarnings"), "settle");
-  const net = Math.round(price * (1 - fees.commission));
-  const r1 = total(await wallet(ravi));
-  expect("money", "worker is paid exactly once (price less commission)", r1 - r0 === net, `paid ${r1 - r0}, expected ${net}`);
+  const released = await holdReaches(asha, tokens.asha, task.id, ["released"]);
+  expect("money", "the worker's share is released once, and is no more than the price", released?.status === "released" && (released?.release_minor ?? 0) > 0 && (released?.release_minor ?? 0) <= price, JSON.stringify(released));
   expectRefused("money", "cancelling a completed task", await asha("cancelTask", { taskId: task.id, reason: "refund me" }));
   expectRefused("money", "disputing a completed task", await ravi("openDispute", { taskId: task.id, reason: "more please" }));
 
@@ -236,62 +243,32 @@ test("3. money cannot be made, doubled or lost", async () => {
 
 test("4. cancelling: refunds happen once and fines are fair", async () => {
   const price = 8_000;
-  const fees = must(await asha<{ posterFee: number; cancelFine: number }>("platformFees"), "fees");
-  // Cancel while only locked (before start): full refund, once, even if called many times.
-  const a0 = total(await wallet(asha));
+  // Cancel while paid but not started: full refund, once, even if called many times.
   const task = await post(asha, price);
   const bid = must(await ravi<{ id: string }>("placeBid", { taskId: task.id, priceMinor: price, timeLimitMinutes: 60 }), "bid");
   must(await asha("lockBid", { bidId: bid.id }), "lock");
+  await payTaskHold(request, tokens.asha, task.id);
   const cancels = await Promise.all(Array.from({ length: 5 }, () => asha("cancelTask", { taskId: task.id, reason: "break-it double cancel" })));
   expect("money", "5 simultaneous cancelTask calls refund once", cancels.filter((c) => c.ok).length === 1, `${cancels.filter((c) => c.ok).length} of 5 succeeded`);
-  const a1 = total(await wallet(asha));
-  expect("money", "cancel before start returns everything (no fine)", a1 === a0, `wallet changed by ${a1 - a0}`);
+  const refunded = await holdReaches(asha, tokens.asha, task.id, ["refunded"]);
+  expect("money", "cancel before start returns everything (no fine)", refunded?.status === "refunded" && refunded?.refund_minor === refunded?.charged_minor, JSON.stringify(refunded));
   expectRefused("money", "starting a cancelled task", await ravi("startTask", { taskId: task.id }));
   expectRefused("money", "locking a bid on a cancelled task", await asha("lockBid", { bidId: bid.id }));
-  void fees;
 });
 
-test("5. withdrawals: no overdraft, no double spend, no strangers", async () => {
-  const dests = must(await ravi<{ id: string }[]>("listPayoutDestinations"), "dest");
-  const dest = dests[0] ?? must(await ravi<{ id: string }>("addPayoutDestination", { kind: "upi", upiId: "ravi.e2e@okaxis", label: "e2e UPI" }), "adddest");
-  const w0 = await wallet(ravi);
-  // Ask for the whole balance six times at once. At most one may go through.
-  const reqs = await Promise.all(Array.from({ length: 6 }, () => ravi<{ id: string }>("requestWithdrawal", { amountMinor: w0.balance_minor, destinationId: dest.id })));
-  const accepted = reqs.filter((x) => x.ok);
-  expect("money", "6 simultaneous full-balance withdrawals: at most one goes through", accepted.length <= 1, `${accepted.length} accepted`);
-  const w1 = await wallet(ravi);
-  expect("money", "the balance never goes below zero", w1.balance_minor >= 0, `balance ${w1.balance_minor}`);
-  for (const amountMinor of [0, -100, 0.5, 1e15, "1000", null, Number.MAX_SAFE_INTEGER]) {
-    expectRefused("input", `withdrawal amount ${JSON.stringify(amountMinor)}`, await ravi("requestWithdrawal", { amountMinor, destinationId: dest.id }));
-  }
-  expectRefused("money", "withdrawing to someone else's destination", await meera("requestWithdrawal", { amountMinor: 10_000, destinationId: dest.id }));
-  for (const a of accepted) {
-    if (a.ok) {
-      expectRefused("money", "Meera cancels Ravi's withdrawal", await meera("cancelWithdrawal", { payoutId: a.data.id }));
-      const c1 = await ravi("cancelWithdrawal", { payoutId: a.data.id });
-      const c2 = await ravi("cancelWithdrawal", { payoutId: a.data.id });
-      expect("money", "cancelling a withdrawal twice refunds once", c1.ok && !c2.ok, `${c1.ok}/${c2.ok}`);
+test("5. there is no wallet: withdrawals and payout destinations are refused, for everyone", async () => {
+  const none = "00000000-0000-0000-0000-000000000000";
+  for (const [who, name] of [[ravi, "Ravi"], [meera, "Meera"]] as [Call, string][]) {
+    for (const [op, args] of [
+      ["requestWithdrawal", { amountMinor: 10_000, destinationId: none }],
+      ["cancelWithdrawal", { payoutId: none }],
+      ["addPayoutDestination", { kind: "upi", upiId: "ravi.e2e@okaxis", label: "e2e UPI" }],
+      ["removePayoutDestination", { destinationId: none }],
+      ["setDefaultPayoutDestination", { destinationId: none }],
+      ["payTaskFromWallet", { taskId: none }],
+    ] as [string, Record<string, unknown>][]) {
+      expectRefused("money", `${name} calls ${op}`, await who(op, args));
     }
-  }
-  const w2 = await wallet(ravi);
-  expect("money", "after cancel the balance is back exactly", w2.balance_minor === w0.balance_minor, `${w0.balance_minor} -> ${w2.balance_minor}`);
-  await meera("removePayoutDestination", { id: dest.id }); // answers "done" and changes nothing; the next check proves it
-  const still = must(await ravi<{ id: string }[]>("listPayoutDestinations"), "dest2");
-  expect("money", "Ravi's destination is still there after Meera's attempt", still.some((d) => d.id === dest.id), "destination vanished");
-  // Bad destinations.
-  for (const bad of [
-    { kind: "upi", upiId: "not-a-upi" },
-    { kind: "upi", upiId: "a@b@c" },
-    { kind: "upi", upiId: "<script>alert(1)</script>@ok" },
-    { kind: "bank", accountName: "X", accountNumber: "12", ifsc: "BAD" },
-    { kind: "bank", accountName: "X", accountNumber: "abcdefghij", ifsc: "SBIN0001234" },
-    { kind: "crypto", upiId: "x@y" },
-  ]) {
-    const r = await meera<{ id: string }>("addPayoutDestination", bad);
-    if (r.ok) {
-      findings.push({ area: "input", probe: `payout destination ${JSON.stringify(bad)} saved`, got: "accepted" });
-      await meera("removePayoutDestination", { id: r.data.id });
-    } else passed.push(`input: bad destination ${JSON.stringify(bad).slice(0, 60)} refused`);
   }
 });
 
@@ -502,7 +479,7 @@ test("11. the rate limiter holds, and recovers", async () => {
   expect("limit", "90 writes in a burst: some are refused (budget 60 per minute)", refused > 0, `${refused} refused`);
 });
 
-test("12. the other functions: webhooks, payments, payouts, sign-in", async () => {
+test("12. the other functions: webhooks, payments, sign-in", async () => {
   const fn = async (name: string, token: string | null, body: unknown, headers: Record<string, string> = {}, method = "POST") => {
     const res = await request.fetch(`${SUPABASE_URL}/functions/v1/${name}`, {
       method,
@@ -516,7 +493,7 @@ test("12. the other functions: webhooks, payments, payouts, sign-in", async () =
 
   // A forged "payment received" call must be refused before anything is touched.
   const forged = { event: "payment_link.paid", payload: { payment_link: { entity: { id: "plink_forged", notes: { payment_id: "00000000-0000-0000-0000-000000000000" } } } } };
-  for (const name of ["razorpay-webhook", "razorpayx-webhook"]) {
+  for (const name of ["razorpay-webhook"]) {
     let r = await fn(name, null, forged);
     const unconfigured = r.status === 503 && /"configured":false/.test(r.text); // answers "not set up" and touches nothing
     expect("webhook", `${name}: no signature is refused`, refused(r) || unconfigured, `${r.status} ${r.text}`);
@@ -553,13 +530,7 @@ test("12. the other functions: webhooks, payments, payouts, sign-in", async () =
   expect("payments", "razorpay without a login is refused", refused(r), `${r.status} ${r.text}`);
   await asha("cancelTask", { taskId: task.id, reason: "break-it cleanup" });
 
-  // Staff-only payout and setup functions, as an ordinary person.
-  for (const body of [{ action: "check-all" }, { action: "send-pending" }, { action: "balance" }, { action: "give-back", payoutId: "00000000-0000-0000-0000-000000000000" }, { action: "send", payoutId: "00000000-0000-0000-0000-000000000000" }]) {
-    const res = await fn("razorpayx-payouts", tokens.meera, body);
-    // Until RazorpayX is set up the function answers "not set up" and does nothing; once it is, the admin check in
-    // the code (`isAdmin`, supabase/functions/razorpayx-payouts/index.ts) refuses her. Both are safe, neither moves money.
-    expect("payouts", `Meera: razorpayx-payouts ${body.action} is refused or does nothing`, refused(res) || /"error"/.test(res.text) || /"configured":false/.test(res.text), `${res.status} ${res.text}`);
-  }
+  // The staff-only setup function, as an ordinary person (the RazorpayX payout functions are gone).
   r = await fn("razorpay-setup", tokens.meera, { action: "setup" });
   expect("payouts", "Meera: razorpay-setup is refused", refused(r) || /"error"/.test(r.text), `${r.status} ${r.text}`);
 

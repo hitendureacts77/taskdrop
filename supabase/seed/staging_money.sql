@@ -19,12 +19,6 @@ select p.id, 'simulated', 'seed_acc_' || p.id, 'active', 'upi', 'success@razorpa
 from profiles p
 where not exists (select 1 from payout_accounts pa where pa.user_id = p.id);
 
--- 2. Old wallet (used only if money_flow goes back to 'wallet'): at least Rs 5,000 + Rs 200 credits each.
-update wallets
-set balance_minor = greatest(balance_minor, 500000),
-    credits_minor = greatest(credits_minor, 20000)
-where balance_minor < 500000 or credits_minor < 20000;
-
 -- 2b. A money pack for every named staging account (not the fake city, not e2e throwaways, not deleted):
 --     as poster 2 finished + 1 running task, as helper 2 finished + 1 running, the other side a fake-city person.
 --     Task, bid and assignment ids start 'bead0000'. Triggers are off for these inserts only (no pushes or alerts),

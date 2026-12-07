@@ -29,7 +29,7 @@ export const RAIL_WIDTH = 84;
  * beside the menu (maps); FEED, READ and FORM fill it less a gutter, up to a cap.
  * READ and FORM keep a small cap on purpose: line length, one form at a time.
  * FEED is 1200: the owner's desktop standard (task 1.27, 4 Dec) is a content column of at most 1160, centred, and
- * screens keep 20 px inside the column each side. Only a map goes wider. ListPage (LIST_MAX) and Wallet use the same cap.
+ * screens keep 20 px inside the column each side. Only a map goes wider. ListPage (LIST_MAX) and Money use the same cap.
  */
 export type ColumnClass = 'full' | 'feed' | 'read' | 'form';
 export const FEED_MAX = 1200;

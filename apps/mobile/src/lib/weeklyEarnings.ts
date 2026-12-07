@@ -1,6 +1,6 @@
 /**
  * "Show my earnings by week" (Ideas board): the money sent to a helper, week by week, for the small chart on
- * the Earn side of the Wallet. Read-only: it only adds up the `released` rows the server already sends in
+ * the Earn side of Money. Read-only: it only adds up the `released` rows the server already sends in
  * `my_money_ledger` (each row is the caller's own). Weeks run Monday to Sunday in local time, as on Streaks.
  * Plain functions, no React Native, so the node test runner can load them.
  */
@@ -29,7 +29,7 @@ export function weekStart(ms: number): number {
 
 /**
  * The last `weeks` weeks, oldest first, ending with this week, each with what was released to the helper in it.
- * Only `released` and `fine_paid` rows count (as in the Wallet's "earned this month"): a hold is not earned yet, and a refund is not the helper's money.
+ * Only `released` and `fine_paid` rows count (as in Money's "earned this month"): a hold is not earned yet, and a refund is not the helper's money.
  */
 export function weeklyEarnings(rows: LedgerLike[], now: number = Date.now(), weeks = 8): WeekTotal[] {
   const n = Math.max(1, Math.min(52, Math.floor(weeks)));

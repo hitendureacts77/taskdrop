@@ -7,7 +7,7 @@ import { tx } from './primitives';
 
 /**
  * The desktop form page (docs/design/desktop-web/PLAN.md, 4.2 a): onboarding,
- * worker setup, posting, profile edit, withdraw and the like. On a desktop
+ * worker setup, posting, profile edit and the like. On a desktop
  * (`useLayout().desktop`) a panel fills the page column, lined up with the page
  * title, with an optional 320-wide `aside` beside it that stays in view while the
  * page scrolls. The form itself is one column, at most `formWidth` (480) wide and

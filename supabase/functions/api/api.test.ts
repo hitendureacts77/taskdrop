@@ -161,13 +161,10 @@ await t("writes take the caller from the session, never from the request", async
   assert.equal(inserted(f.calls.find((c) => c.table === "messages")!).sender_id, UID);
 
   f = fake();
-  await runOp("addPayoutDestination", { kind: "bank", accountName: "A B", accountNumber: "123", ifsc: " hdfc0001234 ", user_id: OTHER }, ctx(f));
-  assert.equal(inserted(f.calls[0]).user_id, UID);
-  assert.equal(inserted(f.calls[0]).ifsc, "HDFC0001234");
 });
 
 await t("'my' reads filter on the session id even when the app sends another", async () => {
-  for (const [op, col] of [["listMyTasks", "poster_id"], ["listMyBids", "worker_id"], ["listMyAssignments", "worker_id"], ["getWallet", "user_id"], ["listPayouts", "user_id"], ["listNotifications", "user_id"]] as const) {
+  for (const [op, col] of [["listMyTasks", "poster_id"], ["listMyBids", "worker_id"], ["listMyAssignments", "worker_id"], ["listNotifications", "user_id"]] as const) {
     const f = fake(() => ({ data: [], error: null }));
     await runOp(op, { userId: OTHER }, ctx(f));
     assert.deepEqual(steps(f.calls[0], "eq").find(([c]) => c === col), [col, UID], op);
@@ -451,7 +448,6 @@ await t("bad ids and out-of-range values never reach the database", async () => 
   await bad("startTask", { taskId: "not-a-uuid" });
   await bad("submitReview", { taskId: TASK, rating: 6 });
   await bad("startPromotion", { taskId: TASK, days: 31, amountMinor: 10 });
-  await bad("requestWithdrawal", { amountMinor: -5 });
   await bad("createTask", { pillar: "x", title: "t", benchmarkMinor: 1, timeLimitMinutes: 1, media: { kind: "image", path: `${OTHER}/a.jpg` } });
   await bad("countBidsByTask", { taskIds: ["x"] });
   await bad("searchTasks", { near: { lat: 999, lng: 0, radiusKm: 1 } });
@@ -739,69 +735,6 @@ await t("an unexpected crash is hidden and reported", async () => {
 });
 
 // -------------------------------------------------------------- logic moved --
-
-await t("wallet activity is assembled on the server, newest first", async () => {
-  const f = fake((c) => {
-    if (c.table === "assignments") return { data: [{ id: "a1", status: "released", escrow_minor: 10300, updated_at: "2026-10-01T00:00:00Z", tasks: { title: "Paint" } }], error: null };
-    if (c.table === "tasks") return { data: [
-      { id: "t1", title: "Fix", status: "COMPLETED", locked_minor: 1000, updated_at: "2026-10-03T00:00:00Z", funded_at: "x", funded_minor: 1030, wallet_refunded_at: null, assignments: [] },
-      { id: "t2", title: "Unpaid", status: "LOCKED", locked_minor: 500, updated_at: "2026-10-04T00:00:00Z", funded_at: null, funded_minor: null, wallet_refunded_at: null, assignments: [] },
-    ], error: null };
-    if (c.table === "payouts") return { data: [{ id: "o1", status: "cancelled", destination: "me@upi", amount_minor: 200, created_at: "2026-10-02T00:00:00Z" }], error: null };
-    return { data: [{ id: "c1", purpose: "topup", amount_minor: 5000, paid_at: "2026-09-30T00:00:00Z", created_at: "x" }], error: null };
-  });
-  const r = await runOp("listWalletActivity", { limit: 10 }, ctx(f));
-  assert.ok(r.ok);
-  const ev = r.data as { id: string; amountMinor: number; incoming: boolean; title: string }[];
-  assert.deepEqual(ev.map((e) => e.id), ["p-t1", "o-o1", "w-a1", "c-c1"]); // unpaid t2 left out
-  assert.equal(ev[2].amountMinor, packageRules.workerNetPayout(Math.round(10300 / 1.03)));
-  assert.equal(ev[1].title, "Withdrawal cancelled");
-  assert.equal(ev[1].incoming, true);
-});
-
-await t("B58: a cancel after work started shows the refund less the fine, and the worker's fine", async () => {
-  const f = fake((c) => {
-    if (c.rpc === "my_cancel_fines") return { data: [
-      { task_id: "t3", fine_minor: 500, side: "poster", at: "2026-10-05T00:00:00Z" },
-      { task_id: "t9", fine_minor: 250, side: "worker", at: "2026-10-06T00:00:00Z" },
-    ], error: null };
-    if (c.table === "assignments") return { data: [{ id: "a9", task_id: "t9", status: "refunded", escrow_minor: 5150, updated_at: "2026-10-06T00:00:00Z", tasks: { title: "Garden" } }], error: null };
-    if (c.table === "tasks") return { data: [
-      { id: "t3", title: "Move", status: "CANCELLED", locked_minor: 10000, updated_at: "x", funded_at: null, funded_minor: 10300, wallet_refunded_at: "2026-10-05T00:00:00Z", assignments: [] },
-      { id: "t4", title: "Clean", status: "CANCELLED", locked_minor: 1000, updated_at: "x", funded_at: null, funded_minor: 1030, wallet_refunded_at: "2026-10-04T00:00:00Z", assignments: [] },
-    ], error: null };
-    return { data: [], error: null };
-  });
-  const r = await runOp("listWalletActivity", { limit: 10 }, ctx(f));
-  assert.ok(r.ok);
-  const ev = r.data as { id: string; kind: string; amountMinor: number; incoming: boolean; title: string; meta: string }[];
-  const fined = ev.find((e) => e.id === "r-t3");
-  assert.equal(fined?.amountMinor, 9800, "paid less the fine came back");
-  assert.match(fined?.meta ?? "", /fine kept for the worker/);
-  assert.doesNotMatch(fined?.meta ?? "", /full refund/);
-  const full = ev.find((e) => e.id === "r-t4");
-  assert.equal(full?.amountMinor, 1030);
-  assert.match(full?.meta ?? "", /full refund/);
-  const mine = ev.find((e) => e.id === "f-t9");
-  assert.equal(mine?.title, "Paid for your time");
-  assert.equal(mine?.kind, "clearing");
-  assert.equal(mine?.amountMinor, 250);
-  assert.equal(mine?.incoming, true);
-  assert.match(mine?.meta ?? "", /^Garden/);
-});
-
-await t("B58: an unreadable fines list still lists the wallet as before", async () => {
-  const f = fake((c) => {
-    if (c.rpc === "my_cancel_fines") return { data: null, error: { message: "function does not exist", code: "42883" } };
-    if (c.table === "tasks") return { data: [
-      { id: "t4", title: "Clean", status: "CANCELLED", locked_minor: 1000, updated_at: "x", funded_at: null, funded_minor: 1030, wallet_refunded_at: "2026-10-04T00:00:00Z", assignments: [] },
-    ], error: null };
-    return { data: [], error: null };
-  });
-  const r = await runOp("listWalletActivity", {}, ctx(f));
-  assert.ok(r.ok);
-  assert.deepEqual((r.data as { id: string; amountMinor: number }[]).map((e) => [e.id, e.amountMinor]), [["r-t4", 1030]]);
-});
 
 await t("escrow held counts only paid-for jobs, for the side asked", async () => {
   const data = [
@@ -1501,25 +1434,6 @@ await t("attaching a picture counts against the upload limit", () => {
   assert.equal(rateBucket("attachMedia"), "upload");
 });
 
-await t("a withdrawal is handed to the payout function after the debit", async () => {
-  const handed: unknown[] = [];
-  const f = fake((c) => (c.rpc === "request_withdrawal" ? { data: { id: "p1" }, error: null } : { data: null, error: null }));
-  const r = await runOp("requestWithdrawal", { amountMinor: 500, destinationId: null }, ctx(f, { callFunction: async (n: string, b: unknown) => { handed.push([n, b]); } }));
-  assert.ok(r.ok);
-  assert.deepEqual(handed, [["razorpayx-payouts", { action: "send", payoutId: "p1" }]]);
-});
-
-await t("while money is paused a withdrawal is refused before anything is asked or sent (B1)", async () => {
-  const handed: unknown[] = [];
-  const f = fake((c) => (c.rpc === "my_money_mode" ? { data: { flow: "wallet", paused: true }, error: null } : { data: { id: "p1" }, error: null }));
-  const r = await runOp("requestWithdrawal", { amountMinor: 500, destinationId: null }, ctx(f, { callFunction: async (n: string, b: unknown) => { handed.push([n, b]); } }));
-  assert.ok(!r.ok);
-  assert.equal(r.error.code, "MONEY_PAUSED");
-  assert.match(r.error.message, /paused/);
-  assert.ok(!f.calls.some((c) => c.rpc === "request_withdrawal"), "the withdrawal must not be asked for");
-  assert.deepEqual(handed, []);
-});
-
 await t("deleting an account passes the confirmation through and removes the files the database lists", async () => {
   const removed: string[][] = [];
   const f = fake((c) =>
@@ -1588,7 +1502,7 @@ await t("the platform and app version come from the request headers; anything el
 
 await t("with everything on, nothing is refused", async () => {
   const f = fake();
-  for (const op of ["createTask", "placeBid", "requestWithdrawal", "startPromotion", "sendMessage", "listOpenTasks"]) {
+  for (const op of ["createTask", "placeBid", "startPromotion", "sendMessage", "listOpenTasks"]) {
     assert.equal(refusalFor(op, controlsWith()), null, op);
   }
   assert.equal(refusalFor("createTask", null), null, "unreadable switches never refuse");
@@ -1601,7 +1515,6 @@ await t("a switch that is off refuses its own operations with a typed error, and
     ["posting", "createTask", { pillar: "x", title: "t", benchmarkMinor: 1, timeLimitMinutes: 1 }],
     ["bidding", "placeBid", { taskId: TASK, priceMinor: 1, timeLimitMinutes: 1 }],
     ["bidding", "updateBid", { bidId: BID, priceMinor: 1, timeLimitMinutes: 1 }],
-    ["withdrawals", "requestWithdrawal", { amountMinor: 500 }],
     ["promotions", "startPromotion", { taskId: TASK, days: 3, amountMinor: 500 }],
     ["chat_photos", "sendMessage", { taskId: TASK, body: "::media::" + UID + "/a.jpg" }],
     ["chat_photos", "createUpload", { purpose: "chat", ext: "jpg" }],
@@ -1621,14 +1534,14 @@ await t("a switch that is off refuses its own operations with a typed error, and
   const f = fake();
   const text = await runOp("sendMessage", { taskId: TASK, body: "hello" }, ctx(f, { controls: controlsWith({ chat_photos: false }) }));
   assert.ok(text.ok);
-  const bid = await runOp("placeBid", { taskId: TASK, priceMinor: 2000, timeLimitMinutes: 1 }, ctx(fake(), { controls: controlsWith({ posting: false, withdrawals: false }) }));
+  const bid = await runOp("placeBid", { taskId: TASK, priceMinor: 2000, timeLimitMinutes: 1 }, ctx(fake(), { controls: controlsWith({ posting: false }) }));
   assert.ok(bid.ok);
   const up = await runOp("createUpload", { purpose: "task", ext: "jpg" }, ctx(fake(), { controls: controlsWith({ chat_photos: false }) }));
   assert.ok(up.ok);
 });
 
 await t("money already in motion is never blocked by a switch", () => {
-  const off = controlsWith({ promotions: false, topups: false, withdrawals: false, posting: false, bidding: false });
+  const off = controlsWith({ promotions: false, posting: false, bidding: false });
   for (const op of ["activatePromotion", "cancelPromotion", "lockBid", "payTaskFromWallet", "cancelWithdrawal", "cancelTask", "confirmRelease", "getWallet"]) {
     assert.equal(refusalFor(op, off), null, op);
   }
@@ -2009,9 +1922,9 @@ await t("the feedback board passes clean arguments to its SQL functions and refu
   for (const op of ["postFeedbackIdea", "voteFeedbackIdea", "commentFeedbackIdea"]) assert.equal(rateBucket(op), "write", op);
 });
 
-await t("the verified-phone switch refuses only a known unverified caller, and only for posting, offers and withdrawals", async () => {
+await t("the verified-phone switch refuses only a known unverified caller, and only for posting and offers", async () => {
   const on = controlsWith({ require_phone_verified: true });
-  for (const op of ["createTask", "placeBid", "updateBid", "requestWithdrawal"]) {
+  for (const op of ["createTask", "placeBid", "updateBid"]) {
     const r = refusalFor(op, on, {}, { phoneVerified: false });
     assert.ok(r && r.code === "PHONE_REQUIRED", op);
     assert.equal(refusalFor(op, on, {}, { phoneVerified: true }), null, op + " verified");
@@ -2030,7 +1943,7 @@ await t("the verified-phone switch refuses only a known unverified caller, and o
 await t("no username, no posting, offers, chat or money; reading and an unknown answer still go ahead (plan 1.18)", async () => {
   const task = { pillar: "services", title: "Fix tap", benchmarkMinor: 10000, timeLimitMinutes: 30 };
   const without = () => Promise.resolve(false as boolean | undefined);
-  for (const op of ["createTask", "placeBid", "sendMessage", "sendCrewMessage", "lockBid", "huntSendFind", "requestWithdrawal"]) {
+  for (const op of ["createTask", "placeBid", "sendMessage", "sendCrewMessage", "lockBid", "huntSendFind"]) {
     const f = fake();
     const r = await runOp(op, {}, ctx(f, { usernameSet: without }));
     assert.ok(!r.ok && r.error.code === "USERNAME_REQUIRED" && r.error.message === "Pick a username first.", op);
@@ -2059,64 +1972,40 @@ await t("a username can be changed but never emptied (plan 1.18)", async () => {
   assert.equal((await runOp("updateProfileExtras", { bio: "Plumber" }, ctx(fake()))).ok, true, "other fields alone are fine");
 });
 
-await t("an auto-hire task cannot be posted unless the wallet covers the budget plus the fee", async () => {
-  const task = { pillar: "services", title: "Fix tap", benchmarkMinor: 10000, timeLimitMinutes: 30, assignmentMode: "auto" };
-  const withWallet = (balance: number) =>
-    fake((c) =>
-      c.table === "wallets" ? { data: { balance_minor: balance }, error: null }
-        : c.table === "settings" ? { data: [], error: null }
-        : { data: [{ id: "row" }], error: null });
-
-  const short = withWallet(10000);
-  const refused = await runOp("createTask", task, ctx(short));
-  assert.ok(!refused.ok);
-  if (!refused.ok) {
-    assert.equal(refused.error.message, "Not enough money in your wallet");
-    assert.equal(refused.error.details, "300", "short by the 3% fee on ₹100");
+await t("there is no wallet (339): the old wallet reads answer nothing, the old writes ask wallet_closed", async () => {
+  const f = fake(() => ({ data: null, error: null }));
+  const w = await runOp("getWallet", {}, ctx(f));
+  assert.ok(w.ok);
+  assert.deepEqual([w.data.balance_minor, w.data.clearing_minor, w.data.credits_minor], [0, 0, 0]);
+  for (const op of ["listWalletActivity", "listPayouts", "listPayoutDestinations"]) {
+    const r = await runOp(op, {}, ctx(f));
+    assert.ok(r.ok && Array.isArray(r.data) && r.data.length === 0, op);
   }
-  assert.ok(!short.calls.some((c) => c.table === "tasks"), "nothing was posted");
-
-  const enough = withWallet(10300);
-  assert.ok((await runOp("createTask", task, ctx(enough))).ok);
-  assert.ok(enough.calls.some((c) => c.table === "tasks"));
-
-  const bids = fake();
-  assert.ok((await runOp("createTask", { ...task, assignmentMode: "bids" }, ctx(bids))).ok, "see-offers tasks need no balance");
-  assert.ok(!bids.calls.some((c) => c.table === "wallets"));
+  assert.equal(f.calls.length, 0, "the old reads ask the database nothing");
+  const g = fake(() => ({ data: null, error: null }));
+  for (const op of ["payTaskFromWallet", "requestWithdrawal", "cancelWithdrawal", "addPayoutDestination", "removePayoutDestination", "setDefaultPayoutDestination"]) {
+    await runOp(op, {}, ctx(g));
+  }
+  assert.equal(g.calls.length, 6);
+  assert.ok(g.calls.every((c) => c.rpc === "wallet_closed"), "each old write is answered by wallet_closed");
+  const q = await runOp("settleClearedEarnings", {}, ctx(fake()));
+  assert.ok(q.ok && q.data === 0);
 });
 
-await t("Plan B: the wallet check is skipped for auto-hire posts, and still applies under the wallet flow", async () => {
+await t("there is no wallet check when posting an auto-hire task or raising its top-up", async () => {
   const task = { pillar: "services", title: "Fix tap", benchmarkMinor: 10000, timeLimitMinutes: 30, assignmentMode: "auto" };
-  const answer = (flow: string) => (c: Call): Reply =>
-    c.rpc === "my_money_mode" ? { data: { flow }, error: null }
-      : c.table === "wallets" ? { data: { balance_minor: 0 }, error: null }
-      : c.table === "settings" ? { data: [], error: null }
-      : { data: [{ id: "row" }], error: null };
-  const wallet = await runOp("createTask", task, ctx(fake(answer("wallet"))));
-  assert.ok(!wallet.ok && wallet.error.code === "WALLET_SHORT");
-  const planB = fake(answer("plan_b"));
-  assert.ok((await runOp("createTask", task, ctx(planB))).ok);
-  assert.ok(!planB.calls.some((c) => c.table === "wallets"), "Plan B never reads the wallet");
-  assert.ok(planB.calls.some((c) => c.table === "tasks"));
-});
-
-await t("Plan B: raising the top-up of an auto-hire task skips the wallet check", async () => {
-  const answer = (flow: string) => (c: Call): Reply =>
-    c.rpc === "my_money_mode" ? { data: { flow }, error: null }
-      : c.rpc === "raise_task_topup" ? { data: [{ id: TASK, topup_pct: 10, benchmark_minor: 11000 }], error: null }
-      : c.table === "wallets" ? { data: { balance_minor: 0 }, error: null }
-      : c.table === "settings" ? { data: [], error: null }
+  const f = fake((c) => (c.table === "settings" ? { data: [], error: null } : { data: [{ id: "row" }], error: null }));
+  assert.ok((await runOp("createTask", task, ctx(f))).ok);
+  assert.ok(f.calls.some((c) => c.table === "tasks"));
+  assert.ok(!f.calls.some((c) => c.table === "wallets"), "posting never reads a wallet");
+  const g = fake((c) =>
+    c.rpc === "raise_task_topup" ? { data: [{ id: TASK, topup_pct: 10, benchmark_minor: 11000 }], error: null }
       : c.table === "tasks" && c.steps.some(([n]) => n === "maybeSingle") ? { data: { assignment_mode: "auto", crew_id: null }, error: null }
       : c.table === "tasks" ? { data: [{ benchmark_minor: 10000, topup_pct: 0 }], error: null }
-      : { data: [], error: null };
-  const wallet = await runOp("raiseTopUp", { taskId: TASK, topUpPct: 10 }, ctx(fake(answer("wallet"))));
-  assert.ok(!wallet.ok && wallet.error.code === "WALLET_SHORT");
-  const planB = fake(answer("plan_b"));
-  const raised = await runOp("raiseTopUp", { taskId: TASK, topUpPct: 10 }, ctx(planB));
-  assert.ok(raised.ok);
-  assert.ok(!planB.calls.some((c) => c.table === "wallets"), "Plan B never reads the wallet");
+      : { data: [], error: null });
+  assert.ok((await runOp("raiseTopUp", { taskId: TASK, topUpPct: 10 }, ctx(g))).ok);
+  assert.ok(!g.calls.some((c) => c.table === "wallets"), "raising a top-up never reads a wallet");
 });
-
 await t("setTaskDue: a new date or none (open task) goes to set_task_due; a past or far date is refused", async () => {
   const soon = new Date(Date.now() + 2 * 86_400_000).toISOString();
   const f = fake(() => ({ data: soon, error: null }));
@@ -2158,18 +2047,18 @@ await t("setTaskClosed: moves a finished task to Closed or back through set_task
 
 await t("a batch runs several reads at once and answers each in order", async () => {
   const f = fake();
-  const res = await runBatch({ calls: [{ op: "getWallet" }, { op: "listMyTasks", args: { kind: "request" } }, { op: "nope" }] }, ctx(f));
+  const res = await runBatch({ calls: [{ op: "listNotifications" }, { op: "listMyTasks", args: { kind: "request" } }, { op: "nope" }] }, ctx(f));
   assert.ok(res.ok);
   const replies = res.data as Array<{ ok: boolean; error?: { code: string } }>;
   assert.equal(replies.length, 3);
   assert.ok(replies[0].ok && replies[1].ok);
   assert.ok(!replies[2].ok && replies[2].error?.code === "UNKNOWN_OP", "an unknown name fails alone");
-  assert.deepEqual(f.calls.filter((c) => c.table).map((c) => c.table).sort(), ["tasks", "wallets"]);
+  assert.deepEqual(f.calls.filter((c) => c.table).map((c) => c.table).sort(), ["notifications", "tasks"]);
 });
 
 await t("a batch never carries a write, an upload or another batch", async () => {
   const f = fake();
-  const res = await runBatch({ calls: [{ op: "lockBid", args: { bidId: BID } }, { op: "createUpload" }, { op: "removeMedia", args: { path: "x" } }, { op: "batch", args: { calls: [{ op: "getWallet" }] } }] }, ctx(f));
+  const res = await runBatch({ calls: [{ op: "lockBid", args: { bidId: BID } }, { op: "createUpload" }, { op: "removeMedia", args: { path: "x" } }, { op: "batch", args: { calls: [{ op: "listNotifications" }] } }] }, ctx(f));
   assert.ok(res.ok);
   const codes = (res.data as Array<{ error?: { code: string } }>).map((r) => r.error?.code);
   assert.deepEqual(codes, ["NOT_BATCHABLE", "NOT_BATCHABLE", "NOT_BATCHABLE", "UNKNOWN_OP"]);
@@ -2178,26 +2067,26 @@ await t("a batch never carries a write, an upload or another batch", async () =>
 
 await t("a batch with no usable list of calls is refused whole", async () => {
   const f = fake();
-  for (const args of [undefined, {}, { calls: [] }, { calls: "x" }, { calls: [null] }, { calls: [{ op: 5 }] }, { calls: Array.from({ length: MAX_BATCH + 1 }, () => ({ op: "getWallet" })) }]) {
+  for (const args of [undefined, {}, { calls: [] }, { calls: "x" }, { calls: [null] }, { calls: [{ op: 5 }] }, { calls: Array.from({ length: MAX_BATCH + 1 }, () => ({ op: "listNotifications" })) }]) {
     const res = await runBatch(args, ctx(f));
     assert.ok(!res.ok && res.error.code === "BAD_ARGS", JSON.stringify(args)?.slice(0, 40));
   }
   assert.equal(f.calls.length, 0);
-  const full = await runBatch({ calls: Array.from({ length: MAX_BATCH }, () => ({ op: "getWallet" })) }, ctx(fake()));
+  const full = await runBatch({ calls: Array.from({ length: MAX_BATCH }, () => ({ op: "listNotifications" })) }, ctx(fake()));
   assert.ok(full.ok, "the largest allowed batch runs");
 });
 
 await t("each call in a batch meets the admin's switches on its own", async () => {
   const f = fake();
-  const res = await runBatch({ calls: [{ op: "getWallet" }, { op: "listMyTasks" }] }, ctx(f, { controls: controlsWith({ maintenance: true }) }));
+  const res = await runBatch({ calls: [{ op: "listNotifications" }, { op: "listMyTasks" }] }, ctx(f, { controls: controlsWith({ maintenance: true }) }));
   assert.ok(res.ok);
   assert.ok((res.data as Array<{ ok: boolean; error?: { code: string } }>).every((r) => !r.ok && r.error?.code === "MAINTENANCE"));
   assert.equal(f.calls.length, 0);
 });
 
 await t("one failing read does not spoil the rest of its batch", async () => {
-  const f = fake((c) => (c.table === "wallets" ? { data: null, error: { message: "boom", code: "XX000" } } : { data: [{ id: "row" }], error: null }));
-  const res = await runBatch({ calls: [{ op: "getWallet" }, { op: "listMyTasks" }] }, ctx(f));
+  const f = fake((c) => (c.table === "notifications" ? { data: null, error: { message: "boom", code: "XX000" } } : { data: [{ id: "row" }], error: null }));
+  const res = await runBatch({ calls: [{ op: "listNotifications" }, { op: "listMyTasks" }] }, ctx(f));
   assert.ok(res.ok);
   const [wallet, tasks] = res.data as Array<{ ok: boolean }>;
   assert.ok(!wallet.ok && tasks.ok);

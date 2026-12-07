@@ -178,7 +178,7 @@ export const dark: Palette = {
  */
 export const onHero = {
   text: '#FFFFFF',
-  /** Labels and notes on a deep hero card, and the rule between its two figures (the Wallet). */
+  /** Labels and notes on a deep hero card, and the rule between its two figures (Money). */
   textSoft: 'rgba(255,255,255,0.85)',
   line: 'rgba(255,255,255,0.3)',
   chip: 'rgba(0,0,0,0.16)',

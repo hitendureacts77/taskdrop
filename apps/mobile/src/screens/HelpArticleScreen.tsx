@@ -7,8 +7,7 @@ import { tx } from '../components/primitives';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { useLayout } from '../lib/layout';
-import { useMoneyMode } from '../lib/useMoneyMode';
-import { HELP_TOPICS, articleById, articlesInTopic, forMoneyFlow, topicOf } from '../lib/helpArticles';
+import { HELP_TOPICS, articleById, articlesInTopic, topicOf } from '../lib/helpArticles';
 import { REPLY_PROMISE } from '../lib/supportTicket';
 
 /** One help article, with "Did this answer your question?" and more from the same topic. Param: articleId. */
@@ -16,7 +15,6 @@ export function HelpArticleScreen() {
   const t = useTheme();
   const { back, go, params } = useNav();
   const { desktop } = useLayout();
-  const oldWallet = useMoneyMode().mode?.flow === 'wallet';
   const found = typeof params.articleId === 'string' ? articleById(params.articleId) : null;
 
   if (!found) {
@@ -30,7 +28,7 @@ export function HelpArticleScreen() {
       </Screen>
     );
   }
-  const article = forMoneyFlow(found, oldWallet);
+  const article = found;
   const topic = topicOf(article.topic) ?? HELP_TOPICS[0]!;
   const related = articlesInTopic(article.topic).filter((a) => a.id !== article.id).slice(0, 3);
 

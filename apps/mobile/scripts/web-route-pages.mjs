@@ -83,6 +83,7 @@ export const APP_ROUTES = [
   '/map',
   '/my-tasks',
   '/my-work',
+  '/money',
   '/wallet',
   '/messages',
   '/notifications',

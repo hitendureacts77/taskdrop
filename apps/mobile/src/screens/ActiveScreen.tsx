@@ -65,8 +65,7 @@ import { agreedMinor, pctWords, workerEarnsMinor } from '../lib/heldWords';
 import { useFees } from '../lib/useFees';
 import { askChangesWords, moreTimeNote, releaseWords, sendWorkWords } from '../lib/consequences';
 import { useLayout } from '../lib/layout';
-import { useMoneyMode } from '../lib/useMoneyMode';
-import { afterWorkNote, earningsNote, jobOnWallet } from '../lib/moneyText';
+import { afterWorkNote } from '../lib/moneyText';
 import { newProofNeeded, proofStillNeeded, proofsBefore } from '../lib/proofNeeds';
 import { isWorkerSide, proofKey } from '../lib/jobSide';
 import { Ticking } from '../components/Ticking';
@@ -120,7 +119,6 @@ export function ActiveScreen() {
   const { flash, celebrate } = useActions();
   const { twoPane: split, contentWidth } = useLayout();
   const fees = useFees();
-  const { mode: money, planB } = useMoneyMode();
   const taskId = typeof params.taskId === 'string' ? params.taskId : null;
 
   const [detail, setDetail] = useState<TaskDetail | null | undefined>(undefined);
@@ -305,8 +303,6 @@ export function ActiveScreen() {
   const funded = jobPaid(Boolean(task.funded_at), hold);
   // Hired here now, not a hire that ended: only then is the job theirs to start or to leave.
   const onJob = worker && Boolean(userId) && detail.assignment?.worker_id === userId && ['assigned', 'started'].includes(detail.assignment?.status ?? '');
-  // Wallet words only for a job whose money goes through the old wallet; the server decides where it goes.
-  const onWallet = jobOnWallet(money?.flow ?? null, hold, Boolean(task.funded_at));
   // Time left, or time past the deadline, in days / hours / minutes; still once the work is done (V10). The same
   // formatter and deadline as the My Work card (lib/jobClock.ts), so the two never disagree.
   const clockDeadline = dueMs;
@@ -530,10 +526,10 @@ export function ActiveScreen() {
         tone: 'accent',
         icon: 'check',
         title: status === 'AUTO_COMPLETED' ? 'Released automatically' : 'Approved and paid',
-        // Said once a screen: the title already says released automatically, and on Plan B the hold line in the
+        // Said once a screen: the title already says released automatically, and the hold line in the
         // money card says where the earnings went.
         body:
-          [status === 'AUTO_COMPLETED' ? 'After the review window.' : '', worker ? (planB ? '' : earningsNote(onWallet)) : 'Thanks for using TaskDrop.']
+          [status === 'AUTO_COMPLETED' ? 'After the review window.' : '', worker ? '' : 'Thanks for using TaskDrop.']
             .filter(Boolean)
             .join(' ') || undefined,
       };
@@ -664,7 +660,6 @@ export function ActiveScreen() {
         otherName={other?.display_name?.trim() || 'the customer'}
         // The money card below already shows what the worker earns and that it is on hold.
         heldText={null}
-        refundTo={planB || (task.funded_via ?? 'wallet') !== 'wallet' ? 'source' : 'wallet'}
         // The full Proof of work card is further down once the work was sent: then the report card has no proof row.
         proof={proof && (doneAt || finished) ? undefined : proof ? { summary: proof.summary, files: Array.isArray(proof.files) ? proof.files.length : 0, at: proof.created_at } : null}
         onAddInfo={() => go('contact', { taskId: task.id, taskTitle: task.title, topic: 'task' })}
@@ -1015,7 +1010,7 @@ export function ActiveScreen() {
     worker && funded && !hunt && !finished && !cancelled && !disputed && status !== 'WORK_DONE' ? (
       <SectionCard caption="What happens next">
         <RNText style={tx('400', 13, t.colors.text, { marginTop: 6, lineHeight: 20 })}>
-          {afterWorkNote(onWallet, TIMING.REVIEW_WINDOW_DAYS, fees.clearingDays)}
+          {afterWorkNote(TIMING.REVIEW_WINDOW_DAYS)}
         </RNText>
       </SectionCard>
     ) : null;

@@ -23,6 +23,20 @@ begin
 end;
 $$;
 
+-- The payment company takes the money for a task's unpaid hold.
+create or replace function pg_temp.pay(p_task uuid) returns void
+language plpgsql as $$
+declare
+  v_hold public.task_holds;
+begin
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform set_config('role', 'postgres', true);
+  select * into v_hold from public.task_holds where task_id = p_task and status = 'awaiting_payment';
+  perform public.plan_b_set_order(v_hold.id, 'order_' || v_hold.id, 'https://checkout.test/' || v_hold.id);
+  perform public.plan_b_mark_paid('order_' || v_hold.id, 'pay_' || v_hold.id, 'tr_' || v_hold.id, v_hold.charged_minor);
+end;
+$$;
+
 do $$
 declare
   v_poster uuid := gen_random_uuid();
@@ -62,7 +76,10 @@ begin
   on conflict (id) do nothing;
   insert into public.wallets (user_id) values (v_poster), (v_worker), (v_other)
   on conflict (user_id) do nothing;
-  update public.wallets set balance_minor = 1000000 where user_id = v_poster;
+  -- Pay per task: the worker needs a payee account before the customer can pay.
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform public.plan_b_save_payee(v_worker, 'simulated', 'acc_options_worker', 'active', 'upi', 'UPI ••••@okaxis');
+  perform set_config('request.jwt.claims', '', true);
 
   -- Flash Drop needs Auto-hire, and its window is set here, not by the app.
   begin
@@ -128,6 +145,7 @@ begin
 
   perform pg_temp.become(v_poster);
   perform public.lock_bid(v_bid);
+  perform pg_temp.pay(v_task);
   perform pg_temp.become(v_worker);
   perform public.start_task(v_task);
   insert into public.task_proofs (task_id, worker_id, summary, files)

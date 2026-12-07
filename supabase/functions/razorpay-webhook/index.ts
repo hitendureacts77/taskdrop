@@ -23,7 +23,7 @@ import { secret } from "../_shared/secrets.ts";
  *
  * Answering fast (full app review F13): the signature is checked before anything is read; the one write that
  * decides the answer is the payment row itself (if it fails we answer 500 and Razorpay sends the event again).
- * What follows from it (funding the task, crediting a top-up, switching a promotion on) runs after the answer:
+ * What follows from it (funding a task an old link was for, switching a promotion on) runs after the answer:
  * each is safe to repeat and is retried by a redelivered event (the "already paid" branch below), by the
  * razorpay function's sync, and reported by the nightly money check if nothing finishes it.
  */
@@ -137,8 +137,7 @@ Deno.serve(guarded("razorpay-webhook", async (req: Request) => {
   }
 
   // Razorpay retries until it gets a 2xx, so the same event can arrive twice.
-  // Settling an already-settled payment must not credit the wallet again.
-  // But a payment that is paid while its task is not funded is one the first attempt could not finish (a
+  // Settling an already-settled payment changes nothing. But a payment that is paid while its task is not funded is one the first attempt could not finish (a
   // database hiccup at the wrong second): nothing else retries it, so try again here (task 2.14, B16).
   // fund_task_from_payment does nothing if the task is already funded, so asking twice is safe.
   if (row.status === "paid") {
@@ -153,7 +152,7 @@ Deno.serve(guarded("razorpay-webhook", async (req: Request) => {
   const payId = event.payload?.payment?.entity?.id ?? null;
 
   // Paid, but not the amount on record: hold it for a person to look at (H76, task 2.18). The row stays
-  // unpaid, so nothing is funded or credited; the payment id is kept so staff can refund it. Answer 200,
+  // unpaid, so nothing is funded; the payment id is kept so staff can refund it. Answer 200,
   // because Razorpay retrying the same message cannot change the figure.
   const reported = link.amount_paid ?? event.payload?.payment?.entity?.amount;
   if (paid && !paidAmountMatches(row.amount_minor, reported)) {
@@ -189,7 +188,7 @@ Deno.serve(guarded("razorpay-webhook", async (req: Request) => {
   return json({ ok: true, status });
 }));
 
-type PaymentRow = { id: string; purpose: string; task_id: string | null; credited_at: string | null };
+type PaymentRow = { id: string; purpose: string; task_id: string | null };
 
 /**
  * What a paid payment leads to, after Razorpay has its answer. Every step is safe to repeat in the database.
@@ -212,14 +211,10 @@ async function finishPaid(admin: SupabaseClient, row: PaymentRow, retry: boolean
         }
       }
     }
-    // A settled top-up becomes task credits; credit_topup locks the row and does nothing once credited_at is
-    // set (W5), so asking again is safe.
-    if (row.purpose === "topup" && !(retry && row.credited_at)) {
-      const { error: creditErr } = await admin.rpc("credit_topup", { p_payment_id: row.id });
-      if (creditErr) {
-        await logServer("error", "razorpay-webhook", "paid but could not credit top-up" + suffix, { payment_id: row.id, error: creditErr.message });
-        await captureServerError(creditErr, { fn: "razorpay-webhook", step: step("credit_topup") });
-      }
+    // Top-ups are closed (339), but an old top-up link has no expiry. Nothing is credited: staff send it back.
+    if (row.purpose === "topup" && !retry) {
+      await logServer("error", "razorpay-webhook", "a top-up was paid after top-ups closed: refund it", { payment_id: row.id });
+      await captureServerError(new Error("a top-up was paid after top-ups closed: refund it"), { fn: "razorpay-webhook", step: "late_topup" });
     }
     // A paid promotion switches its campaign on (W1). Harmless if it already runs.
     if (row.purpose === "promotion") await activatePromotion(admin, row.id, step("activate_promotion"));

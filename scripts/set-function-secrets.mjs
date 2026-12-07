@@ -25,7 +25,7 @@
  *   - Values go to the Supabase CLI through a private temporary --env-file that is deleted straight
  *     after, never as command-line arguments. Only names are printed, never a value.
  *
- * Razorpay / RazorpayX and API_GATEWAY_SECRET are not here: they live in Supabase Vault or in a
+ * Razorpay and API_GATEWAY_SECRET are not here: they live in Supabase Vault or in a
  * function secret already (supabase/functions/_shared/secrets.ts reads the secret first, then Vault),
  * and putting them in both would make two homes. scripts/push-payment-secrets.sh handles those.
  */

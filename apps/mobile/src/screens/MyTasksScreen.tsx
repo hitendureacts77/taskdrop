@@ -20,7 +20,6 @@ import { cancelFineNow, closeTaskText } from '../lib/closeTaskText';
 import { useRunningPromotions } from '../lib/useRunningPromotions';
 import { KeepTaskSheet } from '../components/KeepTaskSheet';
 import { TopUpSheet } from '../components/TopUpSheet';
-import { useMoneyMode } from '../lib/useMoneyMode';
 import { useFees } from '../lib/useFees';
 import { FEES, posterEscrowCharge } from '@taskdrop/rules';
 import { useMode } from '../providers/ModeProvider';
@@ -44,7 +43,6 @@ import {
   myPastCounts,
   myStats,
   myTaskPeople,
-  refundEscrow,
   setTaskClosed,
   setTaskDue,
   type MyStats,
@@ -149,7 +147,6 @@ function MyPosted() {
   const [closing, setClosing] = useState(false);
   const [keepIt, setKeepIt] = useState<Task | null>(null);
   const [confirmClose, setConfirmClose] = useState<Task | null>(null);
-  const { planB } = useMoneyMode();
   // The open post whose Top up picker is showing (D31; the server prices the change, migration 194).
   const [topUp, setTopUp] = useState<Task | null>(null);
   // The open post whose date picker is showing (plan 1.19 J: a passed date, or "No fixed date").
@@ -311,7 +308,6 @@ function MyPosted() {
       fineMinor: cancelFineNow(task, cancelPct),
       finePct: Math.round(cancelPct * 100),
       money: formatINR,
-      refundTo: planB || (task.funded_via ?? 'wallet') !== 'wallet' ? 'source' : 'wallet',
       promotionRunning: promoted.has(task.id),
       repeats: Boolean(task.repeat_every),
     });
@@ -330,16 +326,9 @@ function MyPosted() {
     try {
       await cancelTask(task.id);
       setConfirmClose(null);
-      flash(planB && task.funded_at ? 'Your refund has started. It goes back to the card or UPI you paid with.' : 'Task closed');
-      // Show it closed now: the refund below can take several seconds, and the list sat unchanged until a pull-down (round 7, P1-15).
+      flash(task.funded_at ? 'Your refund has started. It goes back to the card or UPI you paid with.' : 'Task closed');
+      // Show it closed now (round 7, P1-15); cancel_task itself starts the refund at the payment company.
       setTasks((prev) => (prev ? prev.map((x) => (x.id === task.id ? { ...x, status: 'CANCELLED' } : x)) : prev));
-      void load().catch(() => {});
-      try {
-        const out = await refundEscrow(task.id);
-        if (!planB && out.refundedMinor > 0) flash(formatINR(out.refundedMinor) + ' is on its way back to you');
-      } catch {
-        flash('Closed. Your refund is being processed — it can take a few days.');
-      }
       // The task is closed whatever this read says; a failed refresh must not read as "could not close".
       await load().catch(() => {});
     } catch (e) {
@@ -449,7 +438,7 @@ function MyPosted() {
   ];
 
   // Phone: one summary card rather than four tiles: what is running, what is waiting on me, what is done.
-  // Spending lives in Wallet → Insights. What to review now sits in the Needs you now card under it.
+  // Spending is on its own page (Settings → Spending insights). What to review now sits in the Needs you now card under it.
   // Desktop: four tiles, the fourth the Needs providers switch.
   // B175: a guest has no tasks to count yet; the zeros read like a real empty account.
   const summary = guest ? null : desktop ? (

@@ -3888,6 +3888,7 @@ export type Database = {
       hunt_accept_find: { Args: { p_find: string }; Returns: Json }
       hunt_decline_find: { Args: { p_find: string; p_reason: string }; Returns: Json }
       hunt_ask_part: { Args: { p_find: string; p_part: string }; Returns: Json }
+      wallet_closed: { Args: never; Returns: undefined }
       worker_proof_photos: {
         Args: { p_worker: string }
         Returns: {

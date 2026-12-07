@@ -115,10 +115,10 @@ test('a NEVER_REUSE op is never answered from memory, nor is an op on no list', 
   assert.equal(rememberedCount(), 0);
 });
 
-test('the closed lists do not overlap, and the wallet is never reusable', () => {
+test('the closed lists do not overlap, and Money is never reusable', () => {
   for (const op of NEVER_REUSE) assert.equal(PER_PERSON_REUSE.has(op), false, op);
-  assert.ok(NEVER_REUSE.has('getWallet'));
-  assert.equal(screenMayReuse('wallet'), false);
+  assert.ok(NEVER_REUSE.has('getMoneyLedger'));
+  assert.equal(screenMayReuse('money'), false);
   assert.equal(screenMayReuse('home'), true);
   assert.equal(screenMayReuse(undefined), true);
 });

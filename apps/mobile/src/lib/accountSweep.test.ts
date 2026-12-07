@@ -53,7 +53,7 @@ test('money alerts without a task open the money page; a message push opens its 
   // The list and a tapped push share one routing (lib/openNotification.ts, poster sweep 2 Dec).
   const n = read('lib/openNotification.ts');
   for (const kind of ['payout_paid', 'payout_failed', 'wallet_refund']) assert.match(n, new RegExp(`'${kind}'`));
-  assert.ok(n.indexOf("if (opensMoneyPage(n)) return go('wallet');") < n.indexOf('if (!n.task_id || !userId) return;'));
+  assert.ok(n.indexOf("if (opensMoneyPage(n)) return go('money');") < n.indexOf('if (!n.task_id || !userId) return;'));
   assert.match(n, /if \(n\.kind === 'message'\) return go\('chat', \{ taskId: n\.task_id \}\);/);
   assert.match(read('screens/NotificationsScreen.tsx'), /openNotification\(/);
   const bridge = read('components/PushBridge.tsx');

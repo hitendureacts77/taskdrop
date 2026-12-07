@@ -23,7 +23,7 @@ export const HELP_TOPICS: { key: HelpTopic; label: string; category: TicketCateg
   { key: 'account', label: 'Account and sign-in', category: 'account' },
 ];
 
-export type HelpLink = { label: string; to: 'pricing' | 'wallet' | 'account' | 'copyright' | 'disputes' | 'terms' | 'privacy'; signedIn?: boolean };
+export type HelpLink = { label: string; to: 'pricing' | 'money' | 'account' | 'copyright' | 'disputes' | 'terms' | 'privacy'; signedIn?: boolean };
 
 export type HelpArticle = {
   id: string;
@@ -34,8 +34,6 @@ export type HelpArticle = {
   /** Extra words people search with that the text may not contain. */
   keywords?: string;
   link?: HelpLink;
-  /** What differs for someone the server still has on the old wallet (money_flow = 'wallet'). */
-  oldWallet?: { title?: string; body?: string[]; link?: HelpLink };
 };
 
 const REVIEW = TIMING.REVIEW_WINDOW_DAYS;
@@ -52,12 +50,6 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     keywords: 'escrow held safe razorpay release approve',
     link: { label: 'How fees work', to: 'pricing', signedIn: true },
-    oldWallet: {
-      body: [
-        'When you accept an offer, the price and the service fee are paid to TaskDrop, which holds the money until you approve the work.',
-        'If you do not approve or ask for changes within the review period shown on the task, the payment is released to the worker automatically.',
-      ],
-    },
   },
   {
     id: 'fees',
@@ -178,28 +170,21 @@ export const HELP_ARTICLES: HelpArticle[] = [
     topic: 'earning',
     title: 'When do I get paid?',
     body: [
-      `When the customer approves the work, or does not answer within ${REVIEW} days, your pay is released to your bank or UPI. Each task is paid for on its own, so there is no balance to top up or withdraw.`,
+      `When the customer approves the work, or does not answer within ${REVIEW} days, your pay is released to your bank or UPI. Each task is paid for on its own.`,
       'The worker is paid the price less the TaskDrop fee.',
     ],
     keywords: 'payout withdraw money bank upi release earnings',
-    link: { label: 'Open Wallet', to: 'wallet', signedIn: true },
-    oldWallet: {
-      title: 'How do I withdraw money?',
-      body: [
-        'Open your wallet and choose Withdraw. Save a UPI ID or bank account first. The first time, we also ask for your name as on your PAN card, and your PAN.',
-        'There is a minimum amount and no withdrawal fee. Earnings reach the wallet after the clearing period, and a withdrawal usually arrives within one working day.',
-      ],
-    },
+    link: { label: 'Open Money', to: 'money', signedIn: true },
   },
   {
     id: 'setup-get-paid',
     topic: 'earning',
     title: 'Setting up Get paid',
     body: [
-      'Set up Get paid once, from Wallet on the Earn side: your name as on your PAN card, your PAN, and a UPI ID or bank account.',
+      'Set up Get paid once, from Money on the Earn side: your name as on your PAN card, your PAN, and a UPI ID or bank account.',
     ],
     keywords: 'pan bank account upi details kyc payout setup',
-    link: { label: 'Open Wallet', to: 'wallet', signedIn: true },
+    link: { label: 'Open Money', to: 'money', signedIn: true },
   },
   {
     id: 'rate-worker',
@@ -315,12 +300,6 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ],
     keywords: 'remove close erase data',
     link: { label: 'Account & settings', to: 'account', signedIn: true },
-    oldWallet: {
-      body: [
-        'Go to Account & settings and choose Delete account. It works once nothing is in progress: no money in the wallet or on its way to you, and no task under way or in dispute. The app tells you what is in the way. If you are stuck, write to us.',
-        'What we keep afterwards is in the Privacy Policy.',
-      ],
-    },
   },
   {
     id: 'age',
@@ -338,11 +317,6 @@ export const articleById = (id: string): HelpArticle | null => HELP_ARTICLES.fin
 export const topicOf = (key: string) => HELP_TOPICS.find((t) => t.key === key) ?? null;
 export const articlesInTopic = (topic: HelpTopic): HelpArticle[] => HELP_ARTICLES.filter((a) => a.topic === topic);
 export const popularArticles = (): HelpArticle[] => POPULAR_IDS.map(articleById).filter((a): a is HelpArticle => a !== null);
-
-/** The article as this person should read it: the old-wallet wording when the server has them on the old wallet. */
-export function forMoneyFlow(a: HelpArticle, oldWallet: boolean): HelpArticle {
-  return oldWallet && a.oldWallet ? { ...a, ...a.oldWallet } : a;
-}
 
 const STOP = new Set(['a', 'an', 'the', 'i', 'my', 'me', 'to', 'of', 'is', 'it', 'in', 'on', 'for', 'and', 'or', 'do', 'does', 'how', 'can', 'what', 'when', 'why', 'not', 'am', 'are', 'was', 'with', 'this', 'that', 'have', 'has', 'get', 'got', 'did', 'be', 'we', 'you', 'your']);
 

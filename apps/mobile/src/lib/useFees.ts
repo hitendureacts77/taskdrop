@@ -11,7 +11,6 @@ import { platformFees, type Fees } from '../data/extras';
 const BUILT_IN: Fees = {
   commission: FEES.WORKER_COMMISSION_PCT,
   posterFee: FEES.POSTER_SERVICE_FEE_PCT,
-  clearingDays: 7,
   cancelFine: FEES.POST_START_CANCEL_PENALTY_PCT,
 };
 

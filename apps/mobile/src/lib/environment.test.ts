@@ -39,7 +39,7 @@ test('the tester card waits until sign-in and set-up screens are behind the pers
   for (const screen of ['splash', 'welcome', 'signup', 'setup', 'terms', 'privacy']) {
     assert.equal(shouldShowStagingCard({ ...base, screen }), false, screen);
   }
-  for (const screen of ['home', 'wallet', 'explore']) assert.equal(shouldShowStagingCard({ ...base, screen }), true, screen);
+  for (const screen of ['home', 'money', 'explore']) assert.equal(shouldShowStagingCard({ ...base, screen }), true, screen);
 });
 
 test('the card is not local-only', () => {
@@ -47,6 +47,6 @@ test('the card is not local-only', () => {
   assert.match(STAGING_CARD.intro, /Ask for anything\. Someone gets it done for you\./);
   assert.match(STAGING_CARD.intro, /in person nearby or online from anywhere/);
   assert.doesNotMatch(all, /local only|only local|nearby only|only nearby/i);
-  assert.deepEqual(STAGING_CARD.test, ['Post a task', 'Send an offer', 'Pay', 'Do the work', 'Approve', 'Review', 'Withdraw']);
+  assert.deepEqual(STAGING_CARD.test, ['Post a task', 'Send an offer', 'Pay', 'Do the work', 'Approve', 'Review', 'Get paid']);
   assert.equal(STAGING_REPORT_EMAIL, 'admin@taskdrop.in');
 });

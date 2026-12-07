@@ -633,9 +633,9 @@ declare
   v_support uuid := gen_random_uuid();
   v_sales uuid := gen_random_uuid();
   v_viewer uuid := gen_random_uuid();
-  v_pay_fin uuid;
-  v_pay_adm uuid;
-  v_pay_other uuid;
+  v_task_fin uuid;
+  v_task_adm uuid;
+  v_task_other uuid;
   v_err text;
   v_u uuid;
   v_label text;
@@ -659,12 +659,13 @@ begin
   on conflict (user_id) do update set staff_role = excluded.staff_role;
   update public.settings set value = 'true'::jsonb where key = 'admin_require_mfa';
 
-  insert into public.payouts (user_id, amount_minor, status, destination)
-  values (v_person, 10000, 'requested', 'roledoor1@upi') returning id into v_pay_fin;
-  insert into public.payouts (user_id, amount_minor, status, destination)
-  values (v_person, 10000, 'requested', 'roledoor2@upi') returning id into v_pay_adm;
-  insert into public.payouts (user_id, amount_minor, status, destination)
-  values (v_person, 10000, 'requested', 'roledoor3@upi') returning id into v_pay_other;
+  -- 339: the money action is cancelling a task with a refund (a money role, like the payout change it replaced).
+  insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes)
+  values (v_person, 'services', 'roledoor1', 10000, 240) returning id into v_task_fin;
+  insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes)
+  values (v_person, 'services', 'roledoor2', 10000, 240) returning id into v_task_adm;
+  insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes)
+  values (v_person, 'services', 'roledoor3', 10000, 240) returning id into v_task_other;
 
   -- ---- people area: admin, support and sales may; finance and viewer may not ----------------
   foreach v_u in array array[v_admin, v_support, v_sales] loop
@@ -682,36 +683,36 @@ begin
 
   -- ---- money area: admin and finance may; support, viewer and sales may not ----------------
   perform pg_temp.become(v_admin);
-  v_err := pg_temp.try(format('select public.admin_mark_payout(%L, ''processing'', null)', v_pay_adm));
+  v_err := pg_temp.try(format('select public.admin_cancel_task_with_refund(%L, ''role doors test'')', v_task_adm));
   perform pg_temp.as_owner();
-  if v_err is not null then raise exception 'FAIL: a full admin was refused a payout change: %', v_err; end if;
+  if v_err is not null then raise exception 'FAIL: a full admin was refused a refund cancel: %', v_err; end if;
   perform pg_temp.become(v_finance);
-  v_err := pg_temp.try(format('select public.admin_mark_payout(%L, ''processing'', null)', v_pay_fin));
+  v_err := pg_temp.try(format('select public.admin_cancel_task_with_refund(%L, ''role doors test'')', v_task_fin));
   perform pg_temp.as_owner();
-  if v_err is not null then raise exception 'FAIL: finance was refused a payout change: %', v_err; end if;
+  if v_err is not null then raise exception 'FAIL: finance was refused a refund cancel: %', v_err; end if;
   foreach v_u in array array[v_support, v_viewer, v_sales] loop
     perform pg_temp.become(v_u);
-    v_err := pg_temp.try(format('select public.admin_mark_payout(%L, ''processing'', null)', v_pay_other));
+    v_err := pg_temp.try(format('select public.admin_cancel_task_with_refund(%L, ''role doors test'')', v_task_other));
     perform pg_temp.as_owner();
-    if v_err is null then raise exception 'FAIL: support, a viewer or sales moved a payout'; end if;
+    if v_err is null then raise exception 'FAIL: support, a viewer or sales cancelled a task with a refund'; end if;
     perform pg_temp.become(v_u);
     v_err := pg_temp.try(format(
       'insert into public.wallet_adjustments (user_id, delta_minor, balance_before, clearing_before, reason) values (%L, 100, 0, 0, ''x'')', v_person));
     perform pg_temp.as_owner();
     if v_err is null then raise exception 'FAIL: support, a viewer or sales changed someone''s wallet'; end if;
   end loop;
-  if (select status::text from public.payouts where id = v_pay_other) <> 'requested' then
-    raise exception 'FAIL: a payout moved without a money role';
+  if (select status::text from public.tasks where id = v_task_other) <> 'OPEN' then
+    raise exception 'FAIL: a task was cancelled without a money role';
   end if;
 
   -- ---- admin area (settings, staff, admin access): full admin only -------------------------
   perform pg_temp.become(v_admin);
-  v_err := pg_temp.try('select public.admin_set_payout_method(''manual'')');
+  v_err := pg_temp.try('select public.admin_set_money_paused(true, ''role doors test'')');
   perform pg_temp.as_owner();
   if v_err is not null then raise exception 'FAIL: a full admin was refused a setting: %', v_err; end if;
   foreach v_u in array array[v_finance, v_support, v_sales, v_viewer, v_person] loop
     perform pg_temp.become(v_u);
-    v_err := pg_temp.try('select public.admin_set_payout_method(''manual'')');
+    v_err := pg_temp.try('select public.admin_set_money_paused(true, ''role doors test'')');
     if v_err is null then raise exception 'FAIL: a role below full admin (or a plain person) changed a setting'; end if;
     v_err := pg_temp.try('update public.settings set value = value where key = ''review_window_days''');
     perform pg_temp.as_owner();

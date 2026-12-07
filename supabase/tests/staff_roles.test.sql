@@ -60,7 +60,7 @@ declare
   v_support uuid := gen_random_uuid();
   v_viewer  uuid := gen_random_uuid();
   v_person  uuid := gen_random_uuid();
-  v_payout  uuid;
+  v_cancel  uuid;
   v_err     text;
   v_n       int;
 begin
@@ -130,19 +130,19 @@ begin
     raise exception 'FAIL: support changed someone''s wallet';
   end if;
 
-  -- ---- a payout, through the panel's own function: finance yes, support no --
+  -- ---- a refund cancel, through the panel's own function: finance yes, support no --
   perform pg_temp.as_owner();
-  insert into public.payouts (user_id, amount_minor, destination, status)
-  values (v_person, 10000, 'staff.test@upi', 'requested')
-  returning id into v_payout;
+  insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes)
+  values (v_person, 'services', 'staff roles refund cancel', 10000, 60)
+  returning id into v_cancel;
   perform pg_temp.become(v_support);
-  if not pg_temp.role_refused(format('select public.admin_mark_payout(%L, ''processing'', null)', v_payout)) then
-    raise exception 'FAIL: support moved a payout';
+  if not pg_temp.role_refused(format('select public.admin_cancel_task_with_refund(%L, ''staff test'')', v_cancel)) then
+    raise exception 'FAIL: support cancelled a task with a refund';
   end if;
   perform pg_temp.become(v_finance);
-  perform public.admin_mark_payout(v_payout, 'processing', null);
-  if (select status::text from public.payouts where id = v_payout) <> 'processing' then
-    raise exception 'FAIL: finance could not move a payout';
+  perform public.admin_cancel_task_with_refund(v_cancel, 'staff test');
+  if (select status::text from public.tasks where id = v_cancel) <> 'CANCELLED' then
+    raise exception 'FAIL: finance could not cancel a task with a refund';
   end if;
 
   -- ---- full admin: everything, including staff roles (with a code) ----------

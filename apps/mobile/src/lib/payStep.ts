@@ -77,12 +77,10 @@ export function openPaidTask(
 }
 
 /**
- * A6: the toast after choosing an offer. Under Plan B nobody is hired until the money is held,
+ * A6: the toast after choosing an offer. Nobody is hired until the money is held,
  * so the toast must not say "is hired" before the payment succeeds.
  */
-export function offerChosenToast(name: string, planB: boolean): string {
-  return planB ? 'Offer chosen. Pay to start the work.' : `${name} is hired · paid from your wallet`;
-}
+export const OFFER_CHOSEN_TOAST = 'Offer chosen. Pay to start the work.';
 
 export type PayOutcome = 'held' | 'ended' | 'refunding' | 'checking' | 'open';
 

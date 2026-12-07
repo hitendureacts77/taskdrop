@@ -47,7 +47,6 @@ export const NATIVE_HEADER_SCREENS: readonly ScreenName[] = [
   'swipe',
   'taskDetail',
   'taskManage',
-  'withdraw',
   'workerSetup',
 ];
 

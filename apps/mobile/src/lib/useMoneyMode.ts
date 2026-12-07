@@ -2,14 +2,12 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { getMoneyMode, type MoneyMode } from '../data/api';
 import { useAuth } from '../providers/AuthProvider';
 import { useFocusTick } from '../providers/NavProvider';
-import { setPlanB } from './moneyFlow';
 
 /**
- * Which money flow is on (migration 195, `my_money_mode`): `wallet` is today's wallet,
- * `plan_b` is pay per task with the payment company holding the money. Kept for the
- * session, shared by every screen, and asked again whenever a screen comes back into
- * view. A failed or signed-out read means `wallet`, so nothing changes by accident.
- * The server decides every money rule either way; this only picks what to draw.
+ * What the server says about this person's money (`my_money_mode`): the payment company that is on, whether
+ * payments are paused, and their bank or UPI set-up. Kept for the session, shared by every screen, and asked again
+ * whenever a screen comes back into view. Pay per task is the only flow: with no answer (`mode` null) screens still
+ * speak of pay per task, but nothing starts a payment and nobody's bank or UPI is called missing.
  */
 type State = { forUser: string | null; mode: MoneyMode | null; loaded: boolean };
 
@@ -19,7 +17,6 @@ let inflight: Promise<void> | null = null;
 
 function set(next: State) {
   state = next;
-  setPlanB(next.mode?.flow === 'plan_b');
   for (const l of listeners) l();
 }
 
@@ -30,7 +27,7 @@ async function load(userId: string): Promise<void> {
       const mode = await getMoneyMode();
       if (state.forUser === userId) set({ forUser: userId, mode, loaded: true });
     } catch {
-      // Keep what we had; the first failure settles on "wallet" so nothing waits forever.
+      // Keep what we had; the first failure counts as loaded with no answer, so nothing waits forever.
       if (state.forUser === userId && !state.loaded) set({ forUser: userId, mode: null, loaded: true });
     } finally {
       inflight = null;
@@ -43,7 +40,6 @@ export type MoneyModeView = {
   mode: MoneyMode | null;
   /** False until the first answer for this person. */
   loaded: boolean;
-  planB: boolean;
   refresh: () => Promise<void>;
 };
 
@@ -79,7 +75,6 @@ export function useMoneyMode(): MoneyModeView {
   return {
     mode,
     loaded: who === null ? true : mine && snap.loaded,
-    planB: mode?.flow === 'plan_b',
     refresh,
   };
 }

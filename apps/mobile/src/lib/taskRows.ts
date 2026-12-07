@@ -246,7 +246,7 @@ export function workerAssignmentRow(a: Assignment & { tasks: Task | null }, offe
   // "Another worker started first" was shown for a job the customer cancelled (sweep 2 Dec).
   if (task?.status === 'CANCELLED') {
     const forTime = settledMoney(task.money)?.workerMinor ?? 0;
-    const meta = !task.money ? 'This task was cancelled. Any pay for your time shows in Wallet.' : forTime > 0 ? `This task was cancelled. ${formatINR(forTime)} is yours for your time.` : 'This task was cancelled.';
+    const meta = !task.money ? 'This task was cancelled. Any pay for your time shows in Money.' : forTime > 0 ? `This task was cancelled. ${formatINR(forTime)} is yours for your time.` : 'This task was cancelled.';
     return { ...base, bucket: 3, state: 'CANCELLED', tone: 'neutral', meta, act: 'active' };
   }
   if (a.status === 'refunded') {

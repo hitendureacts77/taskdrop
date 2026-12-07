@@ -120,22 +120,26 @@ begin
     assert pg_temp.codes(v_worker) = '{}', format('worker, %s: %s', v_status, pg_temp.codes(v_worker));
   end loop;
 
-  -- Plan B words for an old wallet balance; nothing says withdraw or "your wallet".
+  -- 339: money left from before pay per task. Staff settle it; nothing says wallet or withdraw.
   update public.wallets set balance_minor = 25000 where user_id = v_worker;
   assert pg_temp.codes(v_worker) = array['BALANCE'], format('worker, old balance: %s', pg_temp.codes(v_worker));
   v_msg := pg_temp.message(v_worker, 'BALANCE');
-  assert v_msg like '%old TaskDrop wallet%' and v_msg not ilike '%withdraw%', format('Plan B balance words: %s', v_msg);
+  assert v_msg like 'TaskDrop still has ₹250.00 of yours from before.%Help & support%', format('Plan B balance words: %s', v_msg);
   select string_agg(b ->> 'message', ' | ') into v_msg
     from jsonb_array_elements(private.account_deletion_blockers(v_worker)) b;
-  assert v_msg not ilike '%withdraw%' and v_msg not ilike '%in your wallet%', format('Plan B words: %s', v_msg);
+  assert v_msg not ilike '%withdraw%' and v_msg not ilike '%wallet%', format('Plan B words: %s', v_msg);
 
-  -- Wallet flow: the old words are kept.
-  update public.settings set value = to_jsonb('wallet'::text) where key = 'money_flow';
-  update public.wallets set balance_minor = 2500000 where user_id = v_worker;
-  assert pg_temp.message(v_worker, 'BALANCE') = 'You have ₹25000.00 in your wallet. Withdraw it first.',
-    format('wallet-flow words changed: %s', pg_temp.message(v_worker, 'BALANCE'));
-  update public.wallets set balance_minor = 0 where user_id = v_worker;
-  update public.settings set value = to_jsonb('plan_b'::text) where key = 'money_flow';
+  -- a balance below zero, and older earnings still clearing
+  update public.wallets set balance_minor = -4000 where user_id = v_worker;
+  v_msg := pg_temp.message(v_worker, 'BALANCE');
+  assert v_msg like 'An older payment leaves your account ₹40.00 short.%', format('negative balance words: %s', v_msg);
+  update public.wallets set balance_minor = 0, clearing_minor = 7000 where user_id = v_worker;
+  assert pg_temp.codes(v_worker) = array['CLEARING'], format('worker, old earnings: %s', pg_temp.codes(v_worker));
+  assert pg_temp.message(v_worker, 'CLEARING') like '₹70.00 of your older earnings is still with TaskDrop.%', pg_temp.message(v_worker, 'CLEARING');
+  select string_agg(b ->> 'message', ' | ') into v_msg
+    from jsonb_array_elements(private.account_deletion_blockers(v_worker)) b;
+  assert v_msg not ilike '%withdraw%' and v_msg not ilike '%wallet%', format('Plan B words: %s', v_msg);
+  update public.wallets set clearing_minor = 0 where user_id = v_worker;
 
   -- Settled and empty: the helper's account can now be deleted.
   perform private.delete_account(v_worker);

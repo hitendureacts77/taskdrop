@@ -22,7 +22,7 @@
  *            run the small "freshen" block at the end of the SQL again to wake them).
  *
  * Every write runs with triggers off (session_replication_role = replica): no sign-up alerts,
- * no pushes, no Inngest events. So the file itself creates the profile, wallet, roles and age
+ * no pushes, no Inngest events. So the file itself creates the profile, an empty wallet row, roles and age
  * check the sign-up trigger normally would, and stores public locations rounded to 2 decimals
  * with the exact spot in *_private, like migration 074 does.
  */
@@ -339,7 +339,7 @@ const sharers = shuffle(people.filter((p) => p.region !== "abroad")).slice(0, 52
 // (the 120 people, their ids, phones and the 10 Nov tasks) comes out exactly as before.
 s = 20261125;
 const TY = { MSG: 1, REV: 2, NOTIF: 3, DISPUTE: 5, PROMO: 6, PROMOPAY: 7, QUESTION: 8, FIND: 9, DEST: 10, PAYOUT: 11, FB: 12, FBC: 13, CANCEL: 14 };
-const disputes = [], promos = [], questions = [], finds = [], saved = [], dests = [], payouts = [], notifs = [];
+const disputes = [], promos = [], questions = [], finds = [], saved = [], notifs = [];
 const fbPosts = [], fbComments = [], fbVotes = [], referrals = [], cancels = [];
 const rupees = (minor) => `₹${Math.round(minor / 100).toLocaleString("en-IN")}`;
 const first = (p) => p.name.split(" ")[0];
@@ -449,24 +449,8 @@ for (const t of tasks.filter((x) => x.worker && !FINISHED.includes(x.status))) {
   notify(t.worker, "funded", `${first(t.poster)} has paid. You can start`, `"${t.title}": your payment is held safely until the work is approved.`, t, t.createdMin - 11, chance(0.6));
 }
 for (const r of reviews) notify(r.subject, "review", `${first(r.author)} rated you ${r.rating} stars`, `For "${r.task.title}".`, r.task, Math.max(1, r.min - 1), chance(0.7));
-// Payout accounts, withdrawals and wallet balances for workers who have earned.
+// What a released task pays the worker (no stored balance, no payout accounts: pay per task, 339).
 const share = (t) => Math.round(t.price * 0.9);
-for (const w of workers) {
-  const mine = assignments.filter((a) => a.worker.id === w.id && a.status === "released");
-  if (!mine.length) continue;
-  let cleared = mine.filter((a) => a.task.doneMin > 60 * 24 * 7).reduce((n, a) => n + share(a.task), 0);
-  w.clearing = mine.filter((a) => a.task.doneMin <= 60 * 24 * 7).reduce((n, a) => n + share(a.task), 0);
-  const d = { id: nid(TY.DEST), user: w, upi: `${w.username.replace(/_/g, ".")}@${pick(["okaxis", "oksbi", "ybl", "okhdfcbank", "paytm"])}` };
-  dests.push(d);
-  for (let i = int(0, 2); i > 0; i--) {
-    const amount = Math.round((cleared * (0.3 + rnd() * 0.4)) / 10000) * 10000;
-    if (amount < 10000) break;
-    const status = pick(["paid", "paid", "paid", "processing", "requested", "failed"]);
-    payouts.push({ id: nid(TY.PAYOUT), user: w, dest: d, amount, status, min: int(60, 60 * 24 * 40) });
-    if (status !== "failed") cleared -= amount;
-  }
-  w.balance = cleared;
-}
 // The public Ideas board, and who invited whom.
 for (const [category, title, body, status] of IDEAS) {
   const author = pick(people.filter((p) => p.region !== "abroad"));
@@ -591,7 +575,7 @@ for (const [i, [cat, title, price, doneMin]] of jobsDone.entries()) {
   if (i === 6) t.live = true;
   reviews.push({ id: nid(TY.REV), task: t, author: poster, subject: OWNER, role: "worker", rating: [5, 5, 4, 5, 5, 5, 4][i], comment: REVIEW_WORKER[i % REVIEW_WORKER.length], min: doneMin - 30 });
   if (i % 2 === 0) reviews.push({ id: nid(TY.REV), task: t, author: OWNER, subject: poster, role: "poster", rating: 5, comment: pick(REVIEW_POSTER), min: doneMin - 60 });
-  if (i >= 4) notify(OWNER, "released", "Payment released", `${first(poster)} approved "${title}". ${rupees(share(t))} is on its way to your wallet.`, t, doneMin - 5, i !== 6);
+  if (i >= 4) notify(OWNER, "released", "Payment released", `${first(poster)} approved "${title}". ${rupees(share(t))} is on its way to your bank or UPI.`, t, doneMin - 5, i !== 6);
 }
 for (const t of closest(OWNER, tasks.filter((x) => isOpenReq(x) && x.poster.id !== OWNER.id && x.lat !== null)).slice(4, 8)) saved.push({ user: OWNER, task: t });
 // The account's bell: offers, questions, finds, progress and money.
@@ -607,10 +591,6 @@ for (const t of ownerTasks.filter((x) => x.worker && !FINISHED.includes(x.status
 notify(OWNER, "dispute", "A problem was reported", `On "${disputedOwn.title}". Our team is looking into it and will update you here.`, disputedOwn, 115, false);
 for (const r of reviews.filter((x) => x.subject === OWNER)) notify(OWNER, "review", `${first(r.author)} rated you ${r.rating} stars`, `For "${r.task.title}".`, r.task, Math.max(1, r.min - 1), r.min > 60 * 24);
 notify(OWNER, "announcement", "New: City Hunts", "Post a find-it task and people nearby send photos, places and prices.", null, 60 * 24 * 4, true);
-// Withdrawals to the account's own saved payout method (looked up when the SQL runs; left empty if there is none).
-payouts.push({ id: nid(TY.PAYOUT), user: OWNER, ownDest: true, amount: 150000, status: "paid", min: 60 * 24 * 8 },
-  { id: nid(TY.PAYOUT), user: OWNER, ownDest: true, amount: 80000, status: "processing", min: 50 });
-notify(OWNER, "payout_paid", `${rupees(150000)} sent to your account`, "Your withdrawal is done. It can take a few hours to show in your bank app.", null, 60 * 24 * 8 - 30, true);
 // The Ideas board: one idea of its own, votes on others.
 {
   const post = { id: nid(TY.FB), author: OWNER, category: "feature", title: "Show my earnings by week", body: "A small chart of what I earned each week would help me plan.", status: "under_review", min: 60 * 24 * 3, votes: 0 };
@@ -729,7 +709,7 @@ insert into public.profile_private (user_id, loc_lat, loc_lng) values
 ${values(people.map((p) => `(${q(p.id)}, ${p.lat}, ${p.lng})`))};
 
 insert into public.wallets (user_id, balance_minor, clearing_minor, credits_minor)
-select id, case when intent = 'earn' then 0 else 200000 end, 0, 0 from public.profiles where id::text like 'fa4e0001-%';
+select id, 0, 0, 0 from public.profiles where id::text like 'fa4e0001-%';
 insert into public.user_roles (user_id, role)
 select id, r::public.app_role from public.profiles, unnest(array['poster','worker']) r where id::text like 'fa4e0001-%' on conflict do nothing;
 insert into public.age_checks (user_id, birth_date, passed, min_age)
@@ -820,21 +800,6 @@ insert into public.saved_tasks (user_id, task_id, created_at) values
 ${values(saved.map((x) => `(${q(x.user.id)}, ${q(x.task.id)}, now() - interval '${int(1, 72)} hours')`))}
 on conflict do nothing;
 
-insert into public.payout_destinations (id, user_id, kind, label, upi_id, is_default, created_at) values
-${values(dests.map((d) => `(${q(d.id)}, ${q(d.user.id)}, 'upi', 'My UPI', ${q(d.upi)}, true, ${ago(d.user.createdMin - 60)})`))};
-
-insert into public.payouts (id, user_id, amount_minor, status, destination, destination_id, via, failure_note, created_at, updated_at, sent_at) values
-${values(payouts.map((p) => {
-  const dest = p.ownDest ? `(select id from public.payout_destinations where user_id = ${q(OWNER.id)} order by is_default desc, created_at limit 1)` : q(p.dest.id);
-  const label = p.ownDest ? "'UPI · saved account'" : q(`UPI · ${p.dest.upi}`);
-  return `(${q(p.id)}, ${q(p.user.id)}, ${p.amount}, '${p.status}', ${label}, ${dest}, 'manual', ${p.status === "failed" ? "'The bank did not accept this UPI id.'" : "null"}, ${ago(p.min)}, ${ago(Math.max(1, p.min - 30))}, ${p.status === "paid" ? ago(Math.max(1, p.min - 60)) : "null"})`;
-}))};
-
-update public.wallets w set balance_minor = v.bal, clearing_minor = v.clr, updated_at = now()
-from (values
-${values(workers.filter((x) => x.balance !== undefined).map((x) => `(${q(x.id)}::uuid, ${x.balance}, ${x.clearing})`))}
-) as v(id, bal, clr) where w.user_id = v.id;
-
 insert into public.notifications (id, user_id, kind, title, body, task_id, read_at, created_at) values
 ${values(notifs.map((n) => `(${q(n.id)}, ${q(n.user.id)}, ${q(n.kind)}, ${q(n.title)}, ${q(n.body)}, ${n.task ? q(n.task.id) : "null"}, ${at(n.readMin)}, ${ago(n.min)})`))};
 
@@ -888,7 +853,7 @@ console.log(`people ${people.length} (workers ${workers.length}, posters ${poste
   `services ${by((t) => t.kind === "service")}, in progress ${by((t) => t.worker && !["COMPLETED", "AUTO_COMPLETED"].includes(t.status))}, finished ${by((t) => ["COMPLETED", "AUTO_COMPLETED"].includes(t.status))}; ` +
   `quotes ${bids.length}; reviews ${reviews.length}; map sharers ${sharers.length}; chats ${messages.length}; notifications ${notifs.length}; ` +
   `disputes ${disputes.length}; promotions ${promos.length}; questions ${questions.length}; hunt finds ${finds.length}; saved ${saved.length}; ` +
-  `payouts ${payouts.length}; ideas ${fbPosts.length} (${fbVotes.length} votes, ${fbComments.length} comments); referrals ${referrals.length}`);
+  `ideas ${fbPosts.length} (${fbVotes.length} votes, ${fbComments.length} comments); referrals ${referrals.length}`);
 const mine = (f) => tasks.filter((t) => f(t)).length;
 console.log(`8074413313: posted ${mine((t) => t.poster.id === OWNER.id)}, works on ${mine((t) => t.worker?.id === OWNER.id)}, offers sent ${bids.filter((b) => b.worker.id === OWNER.id && !b.locked).length}, ` +
   `offers received ${bids.filter((b) => b.task.poster.id === OWNER.id && !b.locked).length}, chats ${messages.filter((m) => m.task.poster.id === OWNER.id || m.task.worker?.id === OWNER.id).length}, ` +

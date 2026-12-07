@@ -84,7 +84,7 @@ export async function signInWithPhone(page: Page, phone: string): Promise<void> 
     await page.getByText("Text me a code").click();
     // A refusal (the one-a-minute cooldown) shows no code box; the wait below then ends and it tries again.
     await typeTestCode(page, 10_000).catch(() => null);
-    const signedIn = page.getByText("Wallet").first();
+    const signedIn = page.getByText("Money").first();
     await Promise.race([signedIn.waitFor({ timeout: 30_000 }).catch(() => null), page.waitForTimeout(30_000)]);
     page.off("response", watch);
     if (await signedIn.isVisible().catch(() => false)) {
@@ -212,7 +212,7 @@ export async function openFeedTab(page: Page): Promise<void> {
 }
 
 export async function expectSignedIn(page: Page) {
-  await expect(page.getByText("Wallet").first()).toBeVisible();
+  await expect(page.getByText("Money").first()).toBeVisible();
   await closeStagingCard(page);
 }
 
@@ -252,4 +252,21 @@ export async function continueAsGuest(page: Page): Promise<void> {
   await page.getByRole("button", { name: /^(Look around first|Continue as guest)$/ }).first().click();
   // A browser that already played the demo (e2e/freshBrowser.ts) goes straight to the guest's Home: the sign-in page is gone.
   await expect(page.getByPlaceholder("98765 43210")).toHaveCount(0);
+}
+
+/** The `money` Edge Function (checkout, sync, settle), as a signed-in person. */
+export async function moneyCall(request: APIRequestContext, token: string, body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const res = await request.post(`${SUPABASE_URL}/functions/v1/money`, {
+    headers: { Authorization: `Bearer ${token}`, apikey: ANON_KEY, "x-taskdrop-platform": "web", "x-taskdrop-app-version": "1.0.0" },
+    data: body,
+  });
+  return (await res.json().catch(() => ({}))) as Record<string, unknown>;
+}
+
+/** Pay the hold on a locked task with the simulated test payment (the way planB.spec.ts does): pay per task is the only money flow. */
+export async function payTaskHold(request: APIRequestContext, posterToken: string, taskId: string): Promise<void> {
+  const out = await moneyCall(request, posterToken, { action: "checkout", taskId, returnUrl: `${SUPABASE_URL}/` });
+  expect(out.error, `checkout: ${String(out.error)}`).toBeUndefined();
+  const synced = await moneyCall(request, posterToken, { action: "sync", taskId, simulate: true });
+  expect(synced.status, `sync: ${JSON.stringify(synced)}`).toBe("held");
 }

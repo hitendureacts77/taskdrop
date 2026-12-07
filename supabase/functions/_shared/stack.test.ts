@@ -8,17 +8,17 @@ import { parseStack } from "./stack.ts";
 
 const stack = [
   "Error: boom",
-  "    at recordPayout (file:///src/_shared/razorpayx.ts:164:10)",
-  "    at async sendPayout (file:///src/_shared/razorpayx.ts:328:22)",
-  "    at file:///src/razorpayx-payouts/index.ts:91:20",
+  "    at recordHold (file:///src/_shared/money/index.ts:164:10)",
+  "    at async sendHold (file:///src/_shared/money/index.ts:328:22)",
+  "    at file:///src/razorpay/index.ts:91:20",
   "    at ext:deno_http/00_serve.ts:393:20",
 ].join("\n");
 
 test("frames come oldest call first, with function, file and position", () => {
   const frames = parseStack(stack);
   assert.equal(frames.length, 4);
-  assert.deepEqual(frames[3], { function: "recordPayout", filename: "file:///src/_shared/razorpayx.ts", lineno: 164, colno: 10, in_app: true });
-  assert.equal(frames[2].function, "sendPayout");
+  assert.deepEqual(frames[3], { function: "recordHold", filename: "file:///src/_shared/money/index.ts", lineno: 164, colno: 10, in_app: true });
+  assert.equal(frames[2].function, "sendHold");
   assert.equal(frames[1].function, undefined);
 });
 

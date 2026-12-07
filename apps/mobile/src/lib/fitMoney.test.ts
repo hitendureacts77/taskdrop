@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PAIR_GAP, PAIR_MIN_SIZE, fitMoneyPair, fitMoneySize, moneyEm } from './fitMoney.ts';
 
-// The Hire wallet's card on a 390 px phone: the screen less the page's and the card's 20 px sides.
+// Money's card on a 390 px phone: the screen less the page's and the card's 20 px sides.
 const CARD = 390 - 80;
 const column = (CARD - PAIR_GAP) / 2;
 

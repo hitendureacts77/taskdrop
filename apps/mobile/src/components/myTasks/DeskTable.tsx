@@ -404,7 +404,7 @@ export function WorkerDeskRow({
   ) : pending ? (
     <RNText style={tx('400', 12.5, t.colors.muted)}>Waiting for the customer</RNText>
   ) : (
-    <RNText numberOfLines={2} style={tx('400', 12.5, t.colors.muted)}>{row.state === 'DONE · PAID' ? earnedLine(earn, task, now) : row.meta}</RNText>
+    <RNText numberOfLines={2} style={tx('400', 12.5, t.colors.muted)}>{row.state === 'DONE · PAID' ? earnedLine(earn) : row.meta}</RNText>
   );
 
   const price = (

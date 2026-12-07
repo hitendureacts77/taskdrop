@@ -31,7 +31,7 @@ test("D15: the worker takes over, keeps only the shell, and an offline page load
   for (const p of kept) expect(p).toMatch(/^\/(offline\.html|icon-192\.png|_expo\/static\/.+|assets\/.+\.[0-9a-f]{32}(@\d+(\.\d+)?x)?\.\w+)$/);
 
   await context.setOffline(true);
-  await page.goto("/wallet").catch(() => undefined);
+  await page.goto("/money").catch(() => undefined);
   await expect(page.getByRole("heading", { name: "You're offline" })).toBeVisible();
   await expect(page.getByText("Your draft task is saved on this device. We'll reconnect when you're back.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();

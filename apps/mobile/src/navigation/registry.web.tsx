@@ -32,9 +32,8 @@ const ActiveScreen = lazyScreen(() => import('../screens/ActiveScreen').then((m)
 const ChatScreen = lazyScreen(() => import('../screens/ChatScreen').then((m) => m.ChatScreen));
 const ReviewScreen = lazyScreen(() => import('../screens/ReviewScreen').then((m) => m.ReviewScreen));
 const ReviewSentScreen = lazyScreen(() => import('../screens/ReviewSentScreen').then((m) => m.ReviewSentScreen));
-const WalletScreen = lazyScreen(() => import('../screens/WalletScreen').then((m) => m.WalletScreen));
-const SpendingScreen = lazyScreen(() => import('../screens/WalletScreen').then((m) => m.SpendingScreen));
-const WithdrawScreen = lazyScreen(() => import('../screens/WithdrawScreen').then((m) => m.WithdrawScreen));
+const MoneyScreen = lazyScreen(() => import('../screens/MoneyScreen').then((m) => m.MoneyScreen));
+const SpendingScreen = lazyScreen(() => import('../screens/SpendingScreen').then((m) => m.SpendingScreen));
 const OrdersScreen = lazyScreen(() => import('../screens/OrdersScreen').then((m) => m.OrdersScreen));
 const AnalyticsScreen = lazyScreen(() => import('../screens/AnalyticsScreen').then((m) => m.AnalyticsScreen));
 const PromoteScreen = lazyScreen(() => import('../screens/PromoteScreen').then((m) => m.PromoteScreen));
@@ -92,8 +91,7 @@ export const REGISTRY: Partial<Record<ScreenName, ComponentType>> = {
   chat: ChatScreen,
   review: ReviewScreen,
   reviewSent: ReviewSentScreen,
-  wallet: WalletScreen,
-  withdraw: WithdrawScreen,
+  money: MoneyScreen,
   orders: OrdersScreen,
   profile: ProfileScreen,
   analytics: AnalyticsScreen,

@@ -11,5 +11,5 @@ test('B94: the sign-in headline does not say tasks are local only', () => {
 });
 
 test('B94: the referral share text does not say earn nearby', () => {
-  assert.ok(!read('../screens/WalletScreen.tsx').includes('and earn nearby'));
+  assert.ok(!read('../screens/ProfileScreen.tsx').includes('and earn nearby'));
 });

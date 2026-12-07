@@ -32,7 +32,7 @@ test('board fix: the main screens open from their own address', () => {
   assert.deepEqual(routeFromAddress('/find-work'), { screen: 'explore', params: {}, mode: 'worker' });
   assert.deepEqual(routeFromAddress('/explore'), { screen: 'explore', params: {} });
   const screens: Record<string, string> = {
-    '/map': 'nearMap', '/my-tasks': 'myTasks', '/my-work': 'orders', '/wallet': 'wallet', '/messages': 'inbox',
+    '/map': 'nearMap', '/my-tasks': 'myTasks', '/my-work': 'orders', '/money': 'money', '/wallet': 'money', '/messages': 'inbox',
     '/notifications': 'notifications', '/profile': 'profile', '/post': 'aiPost', '/terms': 'terms', '/privacy/': 'privacy',
   };
   for (const [path, screen] of Object.entries(screens)) assert.equal(routeFromAddress(path)?.screen, screen, path);
@@ -54,7 +54,7 @@ test('board fix: each main screen writes its address, ids only', () => {
   assert.equal(pathForEntry('explore', {}, 'worker'), '/find-work');
   assert.equal(pathForEntry('explore', {}, 'poster'), '/explore');
   assert.equal(pathForEntry('orders', {}), '/my-work');
-  assert.equal(pathForEntry('wallet', {}), '/wallet');
+  assert.equal(pathForEntry('money', {}), '/money');
   assert.equal(pathForEntry('privacy', {}), '/privacy');
   assert.equal(pathForEntry('compare', { task: { id: TASK } }), null);
   // Every address a screen writes opens that same screen again.
@@ -153,11 +153,11 @@ test('board fix: the in-app back button uses browser Back, so the two agree', as
   h.push(task);
   h.back(task.slice(0, -1));
   // A move asked for before the browser has gone Back waits for it, then lands on top.
-  const wallet = [...home, e('wallet')];
-  h.push(wallet);
+  const money = [...home, e('money')];
+  h.push(money);
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(results, ['ignore']);
-  assert.deepEqual(b.urls(), ['/', '/wallet']);
+  assert.deepEqual(b.urls(), ['/', '/money']);
   assert.equal(b.at(), 1);
   // Back when the entry behind is not the stack wanted (a deep link opened alone): the entry is replaced.
   h.replace([e('home'), e('inbox'), e('chat')]);
@@ -169,14 +169,14 @@ test('board fix: after sign-out nothing from before comes back through Back', ()
   const b = fakeBrowser();
   const h = new WebHistory<E>(b.host, (s) => pathForStack(s));
   h.start([e('home')]);
-  h.push([e('home'), e('wallet')]);
+  h.push([e('home'), e('money')]);
   h.replace([e('splash')]);
   h.forget();
   assert.equal(h.onPop(b.browserBack()), 'unknown');
 });
 
 test('B179: each main screen has its own tab title', () => {
-  assert.equal(titleForScreen('wallet'), 'Wallet · TaskDrop');
+  assert.equal(titleForScreen('money'), 'Money · TaskDrop');
   assert.equal(titleForScreen('explore', 'worker'), 'Find work · TaskDrop');
   assert.equal(titleForScreen('explore', 'poster'), 'Explore · TaskDrop');
   assert.equal(titleForScreen('privacy'), 'Privacy Policy · TaskDrop');
@@ -196,13 +196,13 @@ test('3.6 T13 #5: every registered screen has its own tab title, never bare "Tas
 });
 
 test('3.6 T13 #8: only the real addresses are known; anything else is "Page not found"', () => {
-  for (const p of ['/', '', '/index.html', '/get', '/get/', '/terms', '/privacy', '/support/', '/copyright', '/wallet', '/find-work', '/task/0b7c1f3e-2d4a-4c8b-9e6f-1a2b3c4d5e6f']) assert.equal(isKnownPath(p), true, p);
+  for (const p of ['/', '', '/index.html', '/get', '/get/', '/terms', '/privacy', '/support/', '/copyright', '/money', '/wallet', '/find-work', '/task/0b7c1f3e-2d4a-4c8b-9e6f-1a2b3c4d5e6f']) assert.equal(isKnownPath(p), true, p);
   for (const p of ['/Privacy', '/this-page-does-not-exist-xyz', '/Wallet', '/terms/x', '/sitemap.xml', '/screen/home', '/task/123', '/task/', '/profile/me']) assert.equal(isKnownPath(p), false, p);
   assert.equal(NOT_FOUND_TITLE, 'Page not found · TaskDrop');
 });
 
 test('the desktop page header names a screen plainly, and gives null for one with no name', () => {
-  assert.equal(nameForScreen('wallet'), 'Wallet');
+  assert.equal(nameForScreen('money'), 'Money');
   assert.equal(nameForScreen('myTasks', 'worker'), 'My work');
   assert.equal(nameForScreen('myTasks', 'poster'), 'My tasks');
   assert.equal(nameForScreen('explore', 'worker'), 'Find work');

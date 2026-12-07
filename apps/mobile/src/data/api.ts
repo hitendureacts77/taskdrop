@@ -10,7 +10,6 @@ import { messageFromPing } from '../lib/chatThread';
 import { count, log } from '../lib/monitoring';
 import { reviewsForRole } from '../lib/reviewsByRole';
 import { noteChange, reusePublic, reuseWhileFresh } from '../lib/freshness';
-import { isPlanB } from '../lib/moneyFlow';
 import { noteOfferSent } from '../lib/appPrompt';
 import type { AutoHire } from '../lib/offerWords';
 import { getAppConfig } from '../lib/appConfig';
@@ -34,17 +33,9 @@ export type Task = Tables<'tasks'> & { money?: TaskMoney | null };
 /** `once_hired`: this worker was hired on the task before, so the offer can no longer be declined or withdrawn. */
 export type Bid = Tables<'bids'> & { once_hired?: boolean };
 export type Assignment = Tables<'assignments'>;
-export type Wallet = Tables<'wallets'>;
 export type Profile = Tables<'profiles'>;
 
 const myId = currentUserId;
-
-/** The poster's wallet does not cover a job; `shortMinor` is exactly what is missing. */
-export class WalletShortError extends Error {
-  constructor(public shortMinor: number) {
-    super('Not enough money in your wallet');
-  }
-}
 
 /**
  * Signed out: a guest may make the public reads (lib/guest.ts). A write opens the
@@ -67,10 +58,6 @@ async function act<T>(op: string, args: Record<string, unknown> = {}): Promise<T
     if (e instanceof ApiError && e.code === 'NEEDS_ACCOUNT') {
       needAccount();
       throw new NeedsAccountError();
-    }
-    const short = e instanceof ApiError ? Number(e.details) : 0;
-    if (e instanceof ApiError && e.message === 'Not enough money in your wallet' && short > 0) {
-      throw new WalletShortError(short);
     }
     throw e;
   }
@@ -310,17 +297,15 @@ export type MyTaskPerson = {
 export const myTaskPeople = (taskIds: string[]) =>
   taskIds.length === 0 ? Promise.resolve([] as MyTaskPerson[]) : act<MyTaskPerson[]>('myTaskPeople', { taskIds: taskIds.slice(0, 100) });
 
-export const getWallet = () => ask<Wallet | null>('getWallet', {}, null);
-
 /** Escrow tied up in live jobs. With a side, only that side. */
 export const getEscrowHeld = (side?: 'poster' | 'worker') => ask<number>('getEscrowHeld', { side: side ?? null }, 0);
 
-// ----------------------------------------------------- Plan B money -----
+// ----------------------------------------------------- the money of a task -----
 // Pay per task, the payment company holds the money (docs/design/plan-b-money/DESIGN.md). Every figure is paise.
 
 export type PayeeStatus = 'pending' | 'active' | 'rejected' | 'suspended';
 export type MoneyMode = {
-  flow: 'wallet' | 'plan_b';
+  flow: 'plan_b';
   provider: 'razorpay_route' | 'simulated';
   paused: boolean;
   payee: { status: PayeeStatus; method: 'upi' | 'bank' | null; hint: string | null; note: string | null } | null;
@@ -356,7 +341,7 @@ export type MoneyLedger = {
   on_hold_for_me_minor: number;
   my_money_held_minor: number;
   rows: MoneyLedgerRow[];
-  // Migration 295 (the Wallet shows what is held now). Missing on a server without 295: see lib/walletNow.ts.
+  // Migration 295 (what is held now).
   /** Poster: holds Razorpay keeps now, and those tasks (newest paid first, at most 50). */
   held_count?: number;
   held_tasks?: MoneyHeldTask[];
@@ -369,7 +354,7 @@ export type MoneyLedger = {
 };
 export type MoneyHeldTask = { task_id: string; task_title: string | null; amount_minor: number; paid_at: string | null };
 
-/** Which money flow is on and the caller's payee state. Null when signed out. */
+/** The payment company that is on and the caller's bank or UPI set-up. Null when signed out. */
 export const getMoneyMode = () => ask<MoneyMode | null>('getMoneyMode', {}, null);
 /** The hold on one task, or null when it has none. */
 export const getTaskHold = (taskId: string) => ask<TaskHold | null>('getTaskHold', { taskId }, null);
@@ -440,18 +425,6 @@ export const listReviewsAbout = (userId: string, role: Enums<'app_role'>, limit 
 export type PosterStats = { profile: Profile | null; requestsPosted: number };
 
 export const getPosterStats = (posterId: string) => act<PosterStats>('getPosterStats', { posterId });
-
-export type WalletEvent = {
-  id: string;
-  kind: 'released' | 'escrow' | 'incoming' | 'clearing' | 'payout' | 'topup';
-  title: string;
-  meta: string;
-  amountMinor: number;
-  incoming: boolean;
-  at: string;
-};
-
-export const listWalletActivity = (_userId: string, limit = 12) => act<WalletEvent[]>('listWalletActivity', { limit });
 
 /** The tab bar's badge. Recounted on every screen change, so a count from moments ago with nothing changed since is reused (lib/freshness.ts). */
 export const countNeedsAttention = (_userId: string, mode: 'poster' | 'worker') =>
@@ -754,33 +727,18 @@ export const offerChangedMessage = (e: unknown) =>
   e instanceof ApiError && e.code === 'OFFER_DUE_CHANGED'
     ? 'The worker changed their finish time. Please look again.'
     : 'The offer changed. Please review the new price.';
-export const payTaskFromWallet = (taskId: string) => act<Task>('payTaskFromWallet', { taskId });
 export const startTask = (taskId: string) => act<Task>('startTask', { taskId });
 export const markWorkDone = (taskId: string) => act<Task>('markWorkDone', { taskId });
-/**
- * Under Plan B, run the task's waiting release or refund now. The flag is set by the first screen that asks
- * the server for the money flow; someone who came straight to the approve screen has not asked yet, so ask.
- */
-function settleIfPlanB(taskId: string): void {
-  if (isPlanB()) return moneySettle(taskId);
-  void getMoneyMode()
-    .then((m) => {
-      if (m?.flow === 'plan_b') moneySettle(taskId);
-    })
-    .catch(() => {
-      /* the server's own schedule picks it up */
-    });
-}
 export const confirmRelease = async (taskId: string) => {
   const task = await act<Task>('confirmRelease', { taskId });
-  settleIfPlanB(taskId); // release the worker's share at once (fire and forget)
+  moneySettle(taskId); // release the worker's share at once (fire and forget)
   return task;
 };
 export const requestRevision = (taskId: string, note?: string) =>
   act<Task>('requestRevision', { taskId, note: note?.trim() || null });
 export const cancelTask = async (taskId: string, reason?: string) => {
   const task = await act<Task>('cancelTask', { taskId, reason: reason?.trim() || null });
-  settleIfPlanB(taskId); // refund (or split) at once (fire and forget)
+  moneySettle(taskId); // refund (or split) at once (fire and forget)
   return task;
 };
 export const dropUnpaidHire = (taskId: string) => act<Task>('dropUnpaidHire', { taskId });
@@ -788,73 +746,6 @@ export const openDispute = (taskId: string, reason?: string) =>
   act<Task>('openDispute', { taskId, reason: reason?.trim() || null });
 export const submitReview = (taskId: string, rating: number, comment?: string) =>
   act<unknown>('submitReview', { taskId, rating, comment: comment?.trim() ? comment.trim() : null });
-
-/** Move cleared earnings into the spendable balance. Call before showing a balance; let it fail quietly. */
-export const settleClearedEarnings = async () => {
-  const settled = await act<number>('settleClearedEarnings');
-  // Only a sweep that moved money changes what the other screens show.
-  if (settled > 0) noteChange();
-  return settled;
-};
-
-/** Ask for a withdrawal; the server debits the wallet and hands it to the bank in one go. */
-export const requestWithdrawal = (amountMinor: number, destinationId: string | null, destinationLabel?: string) =>
-  act<{ id: string }>('requestWithdrawal', {
-    amountMinor,
-    destination: destinationLabel?.trim() ? destinationLabel.trim() : null,
-    destinationId,
-  });
-
-export type Payout = {
-  id: string;
-  amount_minor: number;
-  status: 'requested' | 'processing' | 'paid' | 'failed' | 'cancelled';
-  destination: string | null;
-  failure_note: string | null;
-  reference: string | null;
-  created_at: string;
-  updated_at: string;
-  /** When it left (RazorpayX); manual payouts leave it empty, so the paid day falls back to updated_at. */
-  sent_at?: string | null;
-};
-
-export const listPayouts = (limit = 20) => ask<Payout[]>('listPayouts', { limit }, []);
-
-export const cancelWithdrawal = (payoutId: string) => act<unknown>('cancelWithdrawal', { payoutId });
-
-export type PayoutDestination = {
-  id: string;
-  kind: 'upi' | 'bank';
-  label: string | null;
-  upi_id: string | null;
-  account_name: string | null;
-  account_number: string | null;
-  ifsc: string | null;
-  is_default: boolean;
-  created_at: string;
-};
-
-/** How a destination reads on screen, with the account number mostly hidden. */
-export function describeDestination(d: PayoutDestination): string {
-  if (d.kind === 'upi') return d.upi_id ?? 'UPI';
-  const tail = (d.account_number ?? '').slice(-4);
-  return `${d.account_name ?? 'Bank account'} ····${tail}`;
-}
-
-export const listPayoutDestinations = () => ask<PayoutDestination[]>('listPayoutDestinations', {}, []);
-
-export const addPayoutDestination = (
-  input:
-    | { kind: 'upi'; upiId: string; label?: string }
-    | { kind: 'bank'; accountName: string; accountNumber: string; ifsc: string; label?: string },
-) => act<PayoutDestination>('addPayoutDestination', { ...input });
-
-export async function removePayoutDestination(id: string): Promise<void> {
-  await act<void>('removePayoutDestination', { id });
-}
-
-export const setDefaultPayoutDestination = (id: string) =>
-  act<PayoutDestination>('setDefaultPayoutDestination', { destinationId: id });
 
 export type PromotableTask = {
   id: string;
@@ -930,9 +821,6 @@ export type PosterStatsMine = {
 export type WorkerStatsMine = {
   role: 'worker';
   earnedMinor: number;
-  clearingMinor: number;
-  availableMinor: number;
-  withdrawnMinor: number;
   quotesPlaced: number;
   quotesWon: number;
   jobsLive: number;
@@ -1108,11 +996,9 @@ async function functionError(error: unknown, fallback: string): Promise<Error> {
 }
 
 export async function createPaymentLink(input: {
-  purpose: 'escrow' | 'topup' | 'promotion';
-  amountMinor?: number;
-  taskId?: string | null;
-  /** For purpose 'promotion': the pending campaign from startPromotion. The server prices it. */
-  promotionId?: string;
+  purpose: 'promotion';
+  /** The pending campaign from startPromotion. The server prices it. */
+  promotionId: string;
   returnUrl?: string;
 }): Promise<PaymentLink> {
   const { data, error } = await supabase.functions.invoke('razorpay', {
@@ -1121,47 +1007,28 @@ export async function createPaymentLink(input: {
     body: { action: 'create-link', ...input },
   });
   if (error) {
-    log.error('payment link request failed', { purpose: input.purpose, taskId: input.taskId ?? null });
+    log.error('payment link request failed', { purpose: input.purpose });
     throw await functionError(error, 'Could not start the payment. Nothing was charged. Please try again in a few minutes.');
   }
   const out = data as { paymentId?: string; url?: string; amountMinor?: number; error?: string };
   if (out.error) {
-    log.error('payment link refused', { purpose: input.purpose, taskId: input.taskId ?? null });
+    log.error('payment link refused', { purpose: input.purpose });
     throw new Error(out.error);
   }
   if (!out.paymentId || !out.url) {
-    log.error('payment link reply had no link', { purpose: input.purpose, taskId: input.taskId ?? null });
+    log.error('payment link reply had no link', { purpose: input.purpose });
     throw new Error('Could not start the payment. Nothing was charged. Please try again in a few minutes.');
   }
-  log.info('payment link opened', { purpose: input.purpose, taskId: input.taskId ?? null, paymentId: out.paymentId });
+  log.info('payment link opened', { purpose: input.purpose, paymentId: out.paymentId });
   count('payment.link_opened', { purpose: input.purpose });
   return {
     paymentId: out.paymentId,
     url: out.url,
-    amountMinor: Number(out.amountMinor ?? input.amountMinor ?? 0),
+    amountMinor: Number(out.amountMinor ?? 0),
   };
 }
 
-export async function refundEscrow(taskId: string): Promise<{ refundedMinor: number; reason?: string }> {
-  const { data, error } = await supabase.functions.invoke('razorpay', {
-    region: FUNCTIONS_REGION,
-    body: { action: 'refund-escrow', taskId },
-  });
-  // Money may have moved: what other screens read before is out of date (lib/freshness.ts).
-  noteChange();
-  if (error) {
-    log.error('refund request failed', { taskId });
-    throw await functionError(error, 'Could not start the refund');
-  }
-  const out = data as { refundedMinor?: number; reason?: string; error?: string };
-  if (out.error) {
-    log.error('refund refused', { taskId });
-    throw new Error(out.error);
-  }
-  return { refundedMinor: Number(out.refundedMinor ?? 0), reason: out.reason };
-}
-
-/** One call to the `money` function (Plan B). Plain-words errors from the server are passed on as they are. */
+/** One call to the `money` function. Plain-words errors from the server are passed on as they are. */
 async function callMoney<T>(body: Record<string, unknown>, failed: string): Promise<T> {
   const { data, error } = await supabase.functions.invoke('money', {
     region: FUNCTIONS_REGION,
@@ -1246,7 +1113,7 @@ export async function syncPayment(paymentId: string): Promise<PaymentCheck> {
     region: FUNCTIONS_REGION,
     body: { action: 'sync', paymentId },
   });
-  // A payment found paid funds a task or a wallet: what other screens read before is out of date.
+  // A payment found paid funds a task or a promotion: what other screens read before is out of date.
   noteChange();
   if (error) {
     log.error('payment check failed', { paymentId });
@@ -1434,9 +1301,8 @@ export const huntSendFind = (input: {
   note: string | null;
 }) => act<Tables<'hunt_finds'>>('huntSendFind', input);
 /**
- * "This is it". Pay per task: the finder is hired and the status comes back LOCKED; the payment comes next and opens
- * the find (asked again after paying, it opens a find that did not open by itself). Wallet: the finder is paid at
- * once, and a short wallet throws WalletShortError with exactly what is missing.
+ * "This is it": the finder is hired and the status comes back LOCKED; the payment comes next and opens
+ * the find (asked again after paying, it opens a find that did not open by itself).
  */
 export const huntAcceptFind = (findId: string) =>
   act<{ taskId: string; findId: string; status: string; paidMinor: number | null }>('huntAcceptFind', { findId });

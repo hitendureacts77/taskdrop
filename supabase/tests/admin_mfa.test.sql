@@ -43,8 +43,6 @@ declare
   v_admin  uuid := gen_random_uuid();
   v_worker uuid := gen_random_uuid();
   v_other  uuid := gen_random_uuid();
-  v_payout public.payouts;
-  v_own    public.payouts;
   v_fee    jsonb;
 begin
   insert into auth.users (id, instance_id, aud, role, email, encrypted_password,
@@ -58,22 +56,17 @@ begin
   insert into public.wallets (user_id, balance_minor)
   values (v_admin, 500000), (v_worker, 500000), (v_other, 0)
   on conflict (user_id) do update set balance_minor = excluded.balance_minor;
-  insert into public.payout_destinations (user_id, kind, label, upi_id)
-  values (v_admin, 'upi', 'UPI', 'mfa.admin@okaxis'), (v_worker, 'upi', 'UPI', 'mfa.worker@okaxis');
 
   -- make sure the switch is on for this test
   update public.settings set value = 'true'::jsonb where key = 'admin_require_mfa';
 
-  -- an ordinary user's own withdrawal is untouched by any of this
-  perform pg_temp.become(v_worker);
-  v_payout := public.request_withdrawal(100000, 'worker@upi');
   perform pg_temp.as_owner();
   insert into public.user_roles (user_id, role) values (v_admin, 'admin') on conflict do nothing;
 
   -- ---- password/Google only (aal1): money actions refused -----------------
   perform pg_temp.become(v_admin, 'aal1');
-  if not pg_temp.mfa_refused(format('select public.admin_mark_payout(%L, ''processing'', null)', v_payout.id)) then
-    raise exception 'FAIL F-11: an admin without an authenticator code moved a payout';
+  if not pg_temp.mfa_refused('select public.admin_set_money_paused(true, ''mfa test'')') then
+    raise exception 'FAIL F-11: an admin without an authenticator code stopped the money';
   end if;
   if not pg_temp.mfa_refused('update public.settings set value = ''0.04''::jsonb where key = ''poster_service_fee_pct''') then
     raise exception 'FAIL F-11: an admin without an authenticator code changed a fee';
@@ -87,18 +80,13 @@ begin
   -- switching it ON never needs a code
   update public.settings set value = 'true'::jsonb where key = 'admin_require_mfa';
 
-  -- an admin is also a person: their own withdrawal, and cancelling it, are fine
-  v_own := public.request_withdrawal(50000, 'admin@upi');
-  v_own := public.cancel_withdrawal(v_own.id);
-  if v_own.status <> 'cancelled' then raise exception 'FAIL: an admin could not cancel their own withdrawal'; end if;
-
   -- ---- with a verified code (aal2): the same actions go through ------------
   perform pg_temp.become(v_admin, 'aal2');
-  perform public.admin_mark_payout(v_payout.id, 'processing', null);
+  perform public.admin_set_money_paused(true, 'mfa test');
   select value into v_fee from public.settings where key = 'poster_service_fee_pct';
   update public.settings set value = v_fee where key = 'poster_service_fee_pct';
-  if (select status from public.payouts where id = v_payout.id) <> 'processing' then
-    raise exception 'FAIL: a verified admin could not move a payout';
+  if (select value from public.settings where key = 'money_paused') is distinct from 'true'::jsonb then
+    raise exception 'FAIL: a verified admin could not stop the money';
   end if;
 
   -- ---- the service role (webhooks, RazorpayX) and the operator are not gated

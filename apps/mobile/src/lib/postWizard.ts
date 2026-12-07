@@ -14,8 +14,7 @@ import type { PriceUnit } from './priceUnit';
  * Pure and free of React Native so it can be unit tested (postWizard.test.ts).
  * lib/postWizardStore.ts keeps it on the device.
  *
- * Nothing about money is kept beyond what the poster typed: the wallet balance
- * and any top-up shortfall are asked again when posting.
+ * Nothing about money is kept beyond what the poster typed.
  */
 
 export const WIZARD_VERSION = 1;

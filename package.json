@@ -28,7 +28,6 @@
     "legal:export": "node scripts/export-legal.mjs",
     "check": "npm run typecheck && npm run lint && npm test",
     "check:payments": "node scripts/check-payments.mjs",
-    "payouts": "node scripts/payouts.mjs",
     "test:e2e": "playwright test",
     "e2e:clear-notifications": "node scripts/clear-e2e-notifications.mjs",
     "prepare": "node scripts/install-git-hooks.mjs",

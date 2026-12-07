@@ -290,8 +290,6 @@ export type DeleteTaskInput = {
   finePct: number;
   /** "₹47.50": how money is written on screen. */
   money: (minor: number) => string;
-  /** Where a refund lands: 'source' is the card or UPI paid with. */
-  refundTo: 'source' | 'wallet';
   /** A paid promotion is running on this post: closing stops it and its money is not refunded (owner, 3 Dec). */
   promotionRunning?: boolean;
   /** "Repeat when done" is on: the next one is posted only when this one is completed. */
@@ -300,7 +298,7 @@ export type DeleteTaskInput = {
 
 /** cancel_task by the poster, by state: open, hired and unpaid, paid, started (the fine), started and late (no fine). */
 export function deleteTaskWords(x: DeleteTaskInput): AlertWords {
-  const back = x.refundTo === 'source' ? 'goes back to the card or UPI you paid with' : 'comes back to you';
+  const back = 'goes back to the card or UPI you paid with';
   const started = STARTED.includes(x.status);
   const points: Point[] = [];
   if (!x.funded) {

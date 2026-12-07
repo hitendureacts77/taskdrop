@@ -8,7 +8,7 @@ import { Drop, Ripples } from './Ripples';
 /**
  * The hero surface from design system v2: a diagonal gradient on the brand
  * colour (jade on Hire, blue on Earn), a faint drop watermark and slow ripple
- * rings. Used for the composer, the level card, the wallet balance and the
+ * rings. Used for the composer, the level card, the money held and the
  * My Tasks summary -- the cards that carry white text.
  */
 let gradientSeq = 0;

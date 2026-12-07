@@ -7,7 +7,6 @@ import {
   platformRevenue,
   postStartCancelFine,
   planBSplit,
-  clearAt,
   autoCompleteAt,
   distanceKm,
   formatDistance,
@@ -57,11 +56,6 @@ test('rounding stays integer for odd amounts', () => {
   // ₹333.33 -> 33333 paise; 90% = 29999.7 -> 30000 (rounded)
   assert.equal(workerNetPayout(33_333), 30_000);
   assert.equal(Number.isInteger(workerNetPayout(33_333)), true);
-});
-
-test('clearAt adds exactly 7 days', () => {
-  const completed = new Date('2026-01-01T00:00:00.000Z');
-  assert.equal(clearAt(completed).toISOString(), '2026-01-08T00:00:00.000Z');
 });
 
 test('autoCompleteAt adds exactly 3 days', () => {

@@ -11,7 +11,7 @@ import { tx } from './primitives';
 /**
  * Small pieces of guest mode (design D15): someone looking around without an account
  * gets a "Sign in" pill where the bell, messages and avatar would be, and a one-line
- * note on the screens that are about them (My Tasks, Wallet, Profile).
+ * note on the screens that are about them (My Tasks, Money, Profile).
  */
 
 /** The one "Sign in" pill that replaces the bell, messages and avatar. */

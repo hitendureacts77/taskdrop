@@ -23,7 +23,6 @@ const DIR = import.meta.dirname;
  * Each is the row the caller has just written, under their own id; nothing here is a read of other people's rows.
  */
 const ALLOWED: Record<string, { count: number; why: string }> = {
-  "writes.ts:payout_destinations": { count: 2, why: "the destination the caller just added or removed (their own row)" },
   "writes.ts:crew_messages": { count: 1, why: "the crew message the caller just sent (their own row)" },
 };
 

@@ -4,7 +4,7 @@ import {
 } from "./core.ts";
 import { assertOwnImage, isMediaRef } from "./media.ts";
 import { assertChatOpen, insertChatMessage } from "./chat.ts";
-import { catalogArgs, catalogCall, catalogContactRefusal, catalogKind, catalogRefusal, planBOn, readFees } from "./reads.ts";
+import { catalogArgs, catalogCall, catalogContactRefusal, catalogKind, catalogRefusal } from "./reads.ts";
 import { roughPlace } from "../_shared/place.ts";
 import { MEDIA, OFFER_LIMITS, PRICE_LIMITS, PROFILE_LIMITS, PROOF_LIMITS, TOP_UP_PCTS, priceUnitProblem } from "../_shared/rules.ts";
 import { contactIssueMessage, findContactIssue, maskContacts, nameCarriesContact, profileIssueMessage } from "../_shared/contacts.ts";
@@ -59,8 +59,6 @@ function profileRefusal(err: DbError): OpError {
  * step by contacts.test.ts).
  */
 const CONTACT_CODE = "CONTACT_DETAILS";
-/** The same words request_withdrawal uses while money is paused (migration 256). */
-export const WITHDRAWALS_PAUSED = "Withdrawals are paused for a few minutes. Nothing was taken from your earnings. Please try again soon.";
 
 /** A post, a service or a bio: any contact detail or address is refused, with the reason. */
 function refuseContacts(text: unknown, wording: "post" | "profile" = "post"): void {
@@ -208,6 +206,9 @@ async function keepAddress(ctx: Ctx, taskId: unknown, address: string | null): P
 }
 
 const taskOnly = (a: Args) => ({ p_task_id: uuid(a, "taskId") });
+
+/** The old wallet's writes: the database says no in plain words, nothing is read or changed (339). */
+const walletClosed: Op = async ({ db }) => take(await db.rpc("wallet_closed"));
 
 /** 292: the offers a poster invites, each with the price they saw (B53). At most 10 here; the database caps it lower. */
 function invitePicks(a: Args): { p_bid_ids: string[]; p_prices: number[] } {
@@ -363,7 +364,6 @@ export const WRITE_OPS: Record<string, Op> = {
   // 328: the worker takes back their offer while nobody is hired from it; the customer declines one.
   withdrawOffer: rpcOp("withdraw_offer", taskOnly),
   declineOffer: rpcOp("decline_offer", (a) => ({ p_bid_id: uuid(a, "bidId") })),
-  payTaskFromWallet: rpcOp("pay_task_from_wallet", taskOnly),
   startTask: rpcOp("start_task", taskOnly),
   markWorkDone: rpcOp("mark_work_done", taskOnly),
   confirmRelease: rpcOp("confirm_release", taskOnly),
@@ -380,53 +380,16 @@ export const WRITE_OPS: Record<string, Op> = {
     return null;
   },
 
-  // ---- earnings and payouts ----
-  settleClearedEarnings: rpcOp("settle_my_cleared_earnings"),
-
-  /**
-   * The request and the debit happen in one locked SQL transaction; the bank
-   * transfer is then handed to RazorpayX straight away. If that hand-off fails
-   * the request simply waits for an admin -- it is never lost.
-   */
-  requestWithdrawal: async (ctx, a) => {
-    const args = {
-      p_amount_minor: int(a, "amountMinor", 1, MONEY_MAX),
-      p_destination: strOrNull(a, "destination", 200),
-      p_destination_id: uuidOrNull(a, "destinationId"),
-    };
-    // "Pause all money" (admin, migration 195) stops withdrawals too (B1, migration 256). The database refuses
-    // as well; this only gives the app a code it can act on.
-    const mode = await ctx.db.rpc("my_money_mode");
-    if (!mode.error && (mode.data as { paused?: unknown } | null)?.paused === true) {
-      throw new OpError(WITHDRAWALS_PAUSED, "MONEY_PAUSED");
-    }
-    const row = take<{ id: string }>(await ctx.db.rpc("request_withdrawal", args));
-    if (row?.id && ctx.callFunction) await ctx.callFunction("razorpayx-payouts", { action: "send", payoutId: row.id });
-    return row;
-  },
-  cancelWithdrawal: rpcOp("cancel_withdrawal", (a) => ({ p_payout_id: uuid(a, "payoutId") })),
-  setDefaultPayoutDestination: rpcOp("set_default_payout_destination", (a) => ({
-    p_destination_id: uuid(a, "destinationId"),
-  })),
-
-  addPayoutDestination: async ({ db, userId }, a) => {
-    const kind = oneOf(a, "kind", ["upi", "bank"]);
-    const row = {
-      user_id: userId,
-      kind,
-      label: strOrNull(a, "label", 60) ?? (kind === "upi" ? "UPI" : "Bank"),
-      upi_id: kind === "upi" ? str(a, "upiId", 100) : null,
-      account_name: kind === "bank" ? str(a, "accountName", 100) : null,
-      account_number: kind === "bank" ? str(a, "accountNumber", 40) : null,
-      // IFSC is always upper case; storing lower case breaks the format check for no reason.
-      ifsc: kind === "bank" ? str(a, "ifsc", 20).toUpperCase() : null,
-    };
-    return rows(await db.from("payout_destinations").insert(row).select())[0] ?? null;
-  },
-  removePayoutDestination: async ({ db, userId }, a) => {
-    take(await db.from("payout_destinations").delete().eq("id", uuid(a, "id")).eq("user_id", userId).select());
-    return null;
-  },
+  // ---- the old wallet ----
+  // There is no wallet (339). Older apps still ask these; the database refuses each one in plain words.
+  payTaskFromWallet: walletClosed,
+  requestWithdrawal: walletClosed,
+  cancelWithdrawal: walletClosed,
+  addPayoutDestination: walletClosed,
+  removePayoutDestination: walletClosed,
+  setDefaultPayoutDestination: walletClosed,
+  // Nothing clears any more. Not a refusal: older apps ask it quietly whenever they open Money.
+  settleClearedEarnings: async () => 0,
 
   // ---- promotions and ads ----
   startPromotion: rpcOp("start_promotion", (a) => ({
@@ -545,19 +508,6 @@ export const WRITE_OPS: Record<string, Op> = {
     const slots = crewId
       ? Array.from({ length: crewSize }, (_, i) => ({ ...row, benchmark_minor: each + (i === 0 ? extra : 0), crew_id: crewId, crew_size: crewSize, crew_slot: i + 1 }))
       : [row];
-    // Auto-hire accepts an offer the moment it arrives and pays for it from the
-    // poster's wallet, so a poster who cannot cover it cannot post one. Said in
-    // the same words lockBid uses, so the app offers the same "add money" step.
-    // Plan B: no wallet; each hire is paid at the payment company when it is made.
-    if (row.assignment_mode === "auto" && !(await planBOn(ctx))) {
-      const { posterFee } = await readFees(ctx);
-      const need = slots.reduce((sum, s) => sum + Math.round(s.benchmark_minor * (1 + posterFee)), 0);
-      const wallet = take<{ balance_minor?: number } | null>(
-        await db.from("wallets").select("balance_minor").eq("user_id", userId).maybeSingle(),
-      );
-      const short = need - Number(wallet?.balance_minor ?? 0);
-      if (short > 0) throw new OpError("Not enough money in your wallet", "WALLET_SHORT", String(short));
-    }
     const madeRows = rows(await db.from("tasks").insert(slots.length === 1 ? row : slots).select(TASK_PARTY_SELECT));
     if (place.address) {
       for (const m of madeRows) await keepAddress(ctx, (m as { id?: unknown }).id, place.address);
@@ -743,33 +693,12 @@ export const WRITE_OPS: Record<string, Op> = {
   },
   /**
    * "Top up" on an open post (D31, migration 194): raise the top-up to a bigger step. The database decides
-   * everything (own open request only, upward only, new price, crew slots, the ₹1,00,00,000 cap, migration 326). An auto-hire task
-   * pays from the wallet the moment an offer arrives, so, like createTask, the wallet must cover the new amount.
+   * everything (own open request only, upward only, new price, crew slots, the ₹1,00,00,000 cap, migration 326).
    */
   raiseTopUp: async (ctx, a) => {
     const taskId = uuid(a, "taskId");
     const pct = topUpPct(a);
     if (pct === 0) throw bad("topUpPct");
-    const task = take<{ assignment_mode?: string; crew_id?: string | null } | null>(
-      await ctx.db.from("tasks").select("assignment_mode,crew_id").eq("id", taskId).eq("poster_id", ctx.userId).maybeSingle(),
-    );
-    if (task?.assignment_mode === "auto" && !(await planBOn(ctx))) {
-      const slots = rows<{ benchmark_minor: number; topup_pct: number }>(
-        task.crew_id
-          ? await ctx.db.from("tasks").select("benchmark_minor,topup_pct").eq("crew_id", task.crew_id).eq("status", "OPEN")
-          : await ctx.db.from("tasks").select("benchmark_minor,topup_pct").eq("id", taskId),
-      );
-      const { posterFee } = await readFees(ctx);
-      const need = slots.reduce((sum, s) => {
-        const raised = Math.round((s.benchmark_minor / (1 + s.topup_pct / 100)) * (1 + pct / 100) / 100) * 100;
-        return sum + Math.round(Math.max(raised, s.benchmark_minor) * (1 + posterFee));
-      }, 0);
-      const wallet = take<{ balance_minor?: number } | null>(
-        await ctx.db.from("wallets").select("balance_minor").eq("user_id", ctx.userId).maybeSingle(),
-      );
-      const short = need - Number(wallet?.balance_minor ?? 0);
-      if (short > 0) throw new OpError("Not enough money in your wallet", "WALLET_SHORT", String(short));
-    }
     const out = rows<{ id: string; topup_pct: number; benchmark_minor: number }>(
       await ctx.db.rpc("raise_task_topup", { p_task_id: taskId, p_pct: pct }),
     );
@@ -797,9 +726,7 @@ export const WRITE_OPS: Record<string, Op> = {
     }));
   },
   /**
-   * "This is it": pays the finder through the normal job steps in one transaction (lock_bid, start_task,
-   * mark_work_done, confirm_release). A short wallet answers "Not enough money in your wallet" with the
-   * shortfall, like lockBid, so the app offers the same top-up.
+   * "This is it": hires the finder at the reward; the customer pays next, and the payment opens the find (337).
    */
   huntAcceptFind: rpcOp("hunt_accept_find", (a) => ({ p_find: uuid(a, "findId") })),
   huntDeclineFind: rpcOp("hunt_decline_find", (a) => ({

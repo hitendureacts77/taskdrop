@@ -2,15 +2,15 @@
 /**
  * Two-person test (docs/ULTIMATE_PLAN.md task 2.13 part G): person A must never reach person B's data.
  *
- * On STAGING (fake accounts) it signs in two seed people. B (Asha, who has tasks and a wallet) gets private
- * things with recognisable marks: a payout destination (a UPI id), a task whose exact address has a building
+ * On STAGING (fake accounts) it signs in two seed people. B (Asha, who has tasks) gets private
+ * things with recognisable marks: a task whose exact address has a building
  * name in it, and her own phone number and chat messages. Then A (Meera, a stranger to B) calls EVERY operation
  * of the api (the list is read from the source, so a new operation is probed automatically) with B's ids
  * in every place an id can go, and the test checks two things:
  *
- *   1. nothing A is told contains one of B's private marks (the exact address, the UPI id, B's phone number,
+ *   1. nothing A is told contains one of B's private marks (the exact address, B's phone number,
  *      B's chat messages), and
- *   2. B's own state (her tasks, her payout destinations, her wallet, her notice count) is exactly the same
+ *   2. B's own state (her tasks, her notice count) is exactly the same
  *      after A has tried everything.
  *
  * Positive controls prove the marks are findable: B's own reads must contain them, or the run fails (a test
@@ -60,7 +60,6 @@ const A = { phone: '9990000003', label: 'Meera (stranger)' };
 const B = { phone: '9990000001', label: 'Asha (poster)' };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const rand = Math.random().toString(36).slice(2, 8);
-const UPI = `twop${rand}@okaxis`;
 const BUILDING = `Twop${rand} Residency`;
 
 const findings = [];
@@ -160,24 +159,6 @@ async function cacheSection(a, b) {
     const r = await apiWithHeaders(b.token, op);
     if (!/no-store/i.test(r.cacheControl)) bad(`cache: ${op} answered without "Cache-Control: no-store" (${r.cacheControl || 'none'})`);
   }
-  const upi = `twopc${rand}@okaxis`;
-  const before = await api(b.token, 'listPayoutDestinations');
-  const added = await api(b.token, 'addPayoutDestination', { kind: 'upi', label: 'twopc', upiId: upi });
-  const addedId = data(added)?.id;
-  try {
-    if (!addedId) bad(`cache: could not add a payout destination to see a change (${added.status} ${added.text.slice(0, 100)})`);
-    else {
-      const after = await api(b.token, 'listPayoutDestinations');
-      if (leaked(before.text, [upi]).length) bad('cache: the payout list showed the destination before it was added');
-      if (!leaked(after.text, [upi]).length) bad('cache: the payout list asked a moment after a destination was added did not show it (an old answer was served)');
-    }
-  } finally {
-    if (addedId) await api(b.token, 'removePayoutDestination', { id: addedId }).catch(() => {});
-  }
-  if (addedId) {
-    const gone = await api(b.token, 'listPayoutDestinations');
-    if (leaked(gone.text, [upi]).length) bad('cache: the payout list still showed a destination a moment after it was removed (an old answer was served)');
-  }
 
   // ---- 3. account switch: what A was just told never reaches B
   for (const op of ['getWallet', 'listMyTasks', 'listNotifications']) {
@@ -197,14 +178,12 @@ async function main() {
   if (CACHE_ONLY) return;
 
   // ---- B's private things
-  const dest = await asB('addPayoutDestination', { kind: 'upi', label: 'twop', upiId: UPI });
   const task = await asB('createTask', {
     pillar: 'services', title: `[2p-test] ${rand}`, description: 'two-person test. Safe to ignore.', benchmarkMinor: 5_000, timeLimitMinutes: 60,
     locLabel: `Flat 402, ${BUILDING}, Madhapur, Hyderabad`,
   });
-  const destId = data(dest)?.id;
   const taskId = data(task)?.id;
-  if (!destId || !taskId) throw new Error(`could not set up B: destination ${dest.status} ${dest.text.slice(0, 120)}, task ${task.status} ${task.text.slice(0, 120)}`);
+  if (!taskId) throw new Error(`could not set up B: task ${task.status} ${task.text.slice(0, 120)}`);
 
   try {
     // ---- B's own reads: ids to aim at, chat text to protect, and the positive controls
@@ -213,7 +192,6 @@ async function main() {
       bids: await asB('listMyBids'),
       assignments: await asB('listMyAssignments'),
       payouts: await asB('listPayouts'),
-      destinations: await asB('listPayoutDestinations'),
       wallet: await asB('getWallet'),
       activity: await asB('listWalletActivity'),
       notifications: await asB('listNotifications'),
@@ -222,7 +200,6 @@ async function main() {
       disputes: await asB('listMyDisputes'),
     };
     const detail = await asB('getTaskDetail', { taskId });
-    if (!leaked(reads.destinations.text, [UPI]).length) bad('control: B\'s own payout destinations do not show the UPI mark, so the test could not see a leak of it');
     if (!leaked(detail.text + reads.tasks.text, [BUILDING]).length) bad('control: B\'s own view of her task does not show the exact address mark, so the test could not see a leak of it');
 
     const messages = [];
@@ -231,27 +208,27 @@ async function main() {
       const m = await asB('listMessages', { taskId: id });
       for (const s of strings(data(m))) if (s.length >= 14 && !/^[0-9a-f-]{36}$/i.test(s) && !/^\d{4}-\d{2}-\d{2}/.test(s)) messages.push(s);
     }
-    const markers = [UPI, BUILDING, phoneMarker(B.phone), ...new Set(messages)].slice(0, 40);
+    const markers = [BUILDING, phoneMarker(B.phone), ...new Set(messages)].slice(0, 40);
 
     // ---- the ids A will aim at
     const ids = (r, key) => [...(uuidsByKey(data(r))[key] ?? [])];
     const aim = {
-      taskId, userId: b.userId, destinationId: destId,
+      taskId, userId: b.userId,
       bidId: ids(reads.bids, 'id')[0], payoutId: ids(reads.payouts, 'id')[0], ticketId: ids(reads.tickets, 'id')[0],
       disputeId: ids(reads.disputes, 'id')[0], notificationId: ids(reads.notifications, 'id')[0],
       assignmentId: ids(reads.assignments, 'id')[0], workerId: b.userId, posterId: b.userId, otherUserId: b.userId,
     };
     for (const k of Object.keys(aim)) if (!aim[k]) delete aim[k];
-    const idVariants = [taskId, destId, aim.bidId, aim.payoutId, aim.ticketId, aim.notificationId].filter(Boolean);
+    const idVariants = [taskId, aim.bidId, aim.payoutId, aim.ticketId, aim.notificationId].filter(Boolean);
 
-    const before = stateOf({ tasks: data(reads.tasks), destinations: data(reads.destinations), wallet: data(reads.wallet), notifications: data(reads.notifications) });
+    const before = stateOf({ tasks: data(reads.tasks), wallet: data(reads.wallet), notifications: data(reads.notifications) });
 
     // ---- A tries everything
     const isRead = readOpNames();
     let calls = 0;
     for (const op of probedOps()) {
       const reading = isRead.has(op);
-      const variants = reading ? [aim, ...idVariants.map((id) => ({ ...aim, id }))] : [aim, { ...aim, id: destId }, { ...aim, id: taskId }];
+      const variants = reading ? [aim, ...idVariants.map((id) => ({ ...aim, id }))] : [aim, { ...aim, id: taskId }];
       for (const args of variants) {
         let r = await api(a.token, op, args);
         // A gateway blip (a function restarting during a deploy) is not a finding: ask once more before counting it.
@@ -273,7 +250,7 @@ async function main() {
 
     // ---- B's state is untouched
     const after = stateOf({
-      tasks: data(await asB('listMyTasks')), destinations: data(await asB('listPayoutDestinations')),
+      tasks: data(await asB('listMyTasks')),
       wallet: data(await asB('getWallet')), notifications: data(await asB('listNotifications')),
     });
     if (after !== before) {
@@ -286,7 +263,6 @@ async function main() {
     console.log(`A sent ${calls} calls over ${probedOps().length} operations; ${markers.length} private marks guarded.`);
   } finally {
     await asB('cancelTask', { taskId }).catch(() => {});
-    await asB('removePayoutDestination', { id: destId }).catch(() => {});
   }
 }
 

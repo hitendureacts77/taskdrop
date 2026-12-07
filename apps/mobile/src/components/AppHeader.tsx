@@ -7,8 +7,7 @@ import { useNav } from '../providers/NavProvider';
 import { useMode } from '../providers/ModeProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { useActions } from '../providers/AppStateProvider';
-import { useMoneyMode } from '../lib/useMoneyMode';
-import { getProfile, getWallet, type Profile } from '../data/api';
+import { getProfile, type Profile } from '../data/api';
 import {
   subscribeToPings,
   unreadSummaryFor,
@@ -18,8 +17,8 @@ import {
 import { imageSource, signedMediaUrl } from '../lib/media';
 import { Icon, type IconName } from './Icon';
 import { FeedbackSheet } from './FeedbackSheet';
-import { PayoutDestinationSheet } from './PayoutDestinationSheet';
-import { Badge, ConfirmDialog, IconButton, rupees } from './kit';
+import { PayeeSheet } from './PayeeSheet';
+import { Badge, ConfirmDialog, IconButton } from './kit';
 import { ModeSwitch } from './ModeSwitch';
 import { GuestSignInPill } from './GuestBits';
 import { tx } from './primitives';
@@ -96,7 +95,7 @@ export function HeaderTools({ tight = false }: { tight?: boolean }) {
   const modeRef = useRef(mode);
   modeRef.current = mode;
   const { userId, guest } = useAuth();
-  // Phones and tablets: the face opens the Profile tab (every account row is on Profile or Wallet). The desktop keeps the drawer.
+  // Phones and tablets: the face opens the Profile tab (every account row is on Profile or Money). The desktop keeps the drawer.
   const { desktop: onDesktop } = useLayout();
   const same = last.userId === userId;
   const [unread, setUnreadState] = useState(same ? last.unread : 0);
@@ -217,12 +216,9 @@ export function AccountDrawer({ visible, onClose }: { visible: boolean; onClose:
   const { mode } = useMode();
   const { userId, signOut } = useAuth();
   const { flash } = useActions();
-  // Plan B has no balance to show: the line just says "Money".
-  const { planB } = useMoneyMode();
   const [profile, setProfile] = useState<Profile | null>(null);
   // Jobs done (released work): what the public profile levels on, not the number of reviews.
   const [jobsDone, setJobsDone] = useState(0);
-  const [balance, setBalance] = useState<number | null>(null);
   const [feedback, setFeedback] = useState(false);
   const [accounts, setAccounts] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
@@ -248,12 +244,9 @@ export function AccountDrawer({ visible, onClose }: { visible: boolean; onClose:
         if (alive) setJobsDone(st?.jobsDone ?? 0);
       })
       .catch(() => {});
-    void Promise.all([getProfile(userId), getWallet()])
-      .then(([p, w]) => {
-        if (!alive) return;
-        setProfile(p);
-        // Credits plus earnings: everything this person can spend on a task.
-        setBalance((w?.balance_minor ?? 0) + (w?.credits_minor ?? 0));
+    void getProfile(userId)
+      .then((p) => {
+        if (alive) setProfile(p);
       })
       .catch(() => {});
     return () => {
@@ -363,14 +356,8 @@ export function AccountDrawer({ visible, onClose }: { visible: boolean; onClose:
               <View style={{ height: 1, backgroundColor: t.colors.line, marginVertical: 14 }} />
 
               {row('bookmark', 'Saved tasks', 'Tasks you saved for later', () => open(() => go('saved')), '/saved')}
-              {row(
-                'wallet',
-                planB ? 'Money' : 'Wallet',
-                planB ? 'What you paid, what is held, what was sent' : balance !== null ? `Balance ${rupees(balance / 100)}` : 'Balance and payments',
-                () => open(() => go('wallet')),
-                '/wallet',
-              )}
-              {row('card', 'Bank & UPI accounts', 'Where your earnings are sent', () => {
+              {row('wallet', 'Money', 'What you paid, what is held, what was sent', () => open(() => go('money')), '/money')}
+              {row('card', 'Bank or UPI', 'Where your earnings are sent', () => {
                 onClose();
                 setAccounts(true);
               })}
@@ -417,7 +404,7 @@ export function AccountDrawer({ visible, onClose }: { visible: boolean; onClose:
         </Animated.View>
       </Modal>
       <FeedbackSheet visible={feedback} onClose={() => setFeedback(false)} />
-      <PayoutDestinationSheet visible={accounts} onClose={() => setAccounts(false)} onChanged={() => {}} />
+      <PayeeSheet visible={accounts} onClose={() => setAccounts(false)} />
       <ConfirmDialog
         visible={confirmSignOut}
         danger

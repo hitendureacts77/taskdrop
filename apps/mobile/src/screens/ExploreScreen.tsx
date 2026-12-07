@@ -96,7 +96,7 @@ import { FindWorkFilters, FindWorkSearch, SortSelect, UnderTabs } from '../compo
 const LIST_INTENT = ['q', 'focusSearch', 'filter', 'category', 'lens'] as const;
 const hasListIntent = (p: NavParams) => LIST_INTENT.some((k) => p[k] !== undefined);
 /** The screens that show the tab bar: entering Explore from one of them is "coming in from another tab". */
-const TAB_SCREENS: ScreenName[] = ['home', 'explore', 'myTasks', 'wallet', 'profile', 'search', 'orders'];
+const TAB_SCREENS: ScreenName[] = ['home', 'explore', 'myTasks', 'money', 'profile', 'search', 'orders'];
 const defaultLayer = (mode: string): NearMapLayer => (mode === 'worker' ? 'jobs' : 'people');
 /** How long a view takes to fade in; shorter, and without the small rise, under reduced motion. */
 const VIEW_FADE_MS = 180;

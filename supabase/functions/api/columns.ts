@@ -108,13 +108,6 @@ export const TASKS_PUBLIC_EMBED = `tasks(${TASK_PUBLIC_SELECT})`;
 // it may be sent to that owner. Still fixed lists: a new column is not sent
 // until it is decided here. Nothing is dropped from what the app got before.
 
-export const WALLET_SELECT = "user_id, balance_minor, clearing_minor, currency, updated_at, credits_minor";
-export const PAYOUT_SELECT =
-  "id, user_id, amount_minor, status, destination, failure_note, created_at, updated_at, reference, destination_id, provider_payout_id, mode, sent_at, via, attempts, last_attempt_at, provider_status, provider_status_at, fee_minor, tax_minor, reversed_at";
-export const PAYMENT_SELECT =
-  "id, user_id, task_id, purpose, amount_minor, status, provider, provider_ref, link_url, paid_at, created_at, updated_at, provider_payment_id, refunded_minor, refund_ref, refunded_at, credited_at, refund_claimed_at";
-export const PAYOUT_DESTINATION_SELECT =
-  "id, user_id, kind, label, upi_id, account_name, account_number, ifsc, is_default, created_at, rzp_contact_id, rzp_fund_account_id";
 export const PROMOTION_SELECT =
   "id, task_id, user_id, amount_minor, days, status, payment_id, starts_at, ends_at, created_at, updated_at, audience, settled_at";
 export const NOTIFICATION_SELECT = "id, user_id, kind, title, body, task_id, ticket_id, read_at, created_at";

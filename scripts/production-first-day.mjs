@@ -6,7 +6,7 @@
  *   2. supabase/lockdown/gateway_only.sql  the direct database door closed ("built already switched over", H3)
  *   3. checks, read back from the database: every item above, the database defaults, the Vault, the money settings
  *   4. checks from the Management API (with PROD_SUPABASE_ACCESS_TOKEN): no test-shortcut secret names, and each
- *      function's login setting matches supabase/config.toml (incl. razorpayx-webhook, H73), the sign-in settings
+ *      function's login setting matches supabase/config.toml (incl. razorpay-webhook, H73), the sign-in settings
  *
  * Steps 1 and 2 run in ONE transaction: both or neither. A critical finding in 3 or 4 exits 1.
  *

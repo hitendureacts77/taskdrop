@@ -12,18 +12,17 @@ import { GetPaidSheet } from './GetPaidSheet';
 const ASKED = new Set(['release_asked', 'refund_asked', 'split_asked']);
 
 /**
- * Plan B: one line saying where this task's money is (waiting, held, sent, refunded). Draws nothing under
- * the wallet flow, when the task has no hold, or when the read fails.
+ * One line saying where this task's money is (waiting, held, sent, refunded). Draws nothing when the task has
+ * no hold, or when the read fails.
  */
 export function HoldLine({ taskId, onlyStuck = false }: { taskId: string; /** Only the 'taking longer' line: the page already says where the money is (a progress or report card). */ onlyStuck?: boolean }) {
   const t = useTheme();
-  const { planB, mode, refresh } = useMoneyMode();
+  const { mode, refresh } = useMoneyMode();
   const [getPaid, setGetPaid] = useState(false);
   const focusTick = useFocusTick();
   const [hold, setHold] = useState<TaskHold | null>(null);
 
   useEffect(() => {
-    if (!planB) return;
     let alive = true;
     void getTaskHold(taskId)
       .then((h) => {
@@ -37,9 +36,9 @@ export function HoldLine({ taskId, onlyStuck = false }: { taskId: string; /** On
     return () => {
       alive = false;
     };
-  }, [planB, taskId, focusTick]);
+  }, [taskId, focusTick]);
 
-  if (!planB || !hold) return null;
+  if (!hold) return null;
   const line = holdLine(hold.status, hold.stuck, hold.mine, { worker: formatINR(hold.release_minor), back: formatINR(hold.refund_minor) });
   if (!line) return null;
   // Hired before adding where to be paid (migration 281): the worker is asked to add it so the poster can pay.

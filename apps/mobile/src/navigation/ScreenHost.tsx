@@ -23,21 +23,21 @@ import { isFresh, screenMayReuse, stamp, type Stamp } from '../lib/freshness';
 import { hasPendingAccountAction } from '../lib/guest';
 // Screens that show the bottom tab bar (the main app tabs).
 // search and orders are no longer tabs, but they keep the bar when reached.
-export const TABBED: ScreenName[] = ['home', 'explore', 'myTasks', 'wallet', 'profile', 'search', 'orders'];
+export const TABBED: ScreenName[] = ['home', 'explore', 'myTasks', 'money', 'profile', 'search', 'orders'];
 
 // The bottom-bar tabs stay mounted once visited, hidden while another screen
 // is in front. Switching tabs or coming back from a task is then instant --
 // the list, its scroll position and its images are still there -- instead of
 // rebuilding the screen and fetching everything again behind a skeleton.
-export const KEEP_ALIVE: ScreenName[] = ['home', 'explore', 'myTasks', 'wallet', 'profile'];
+export const KEEP_ALIVE: ScreenName[] = ['home', 'explore', 'myTasks', 'money', 'profile'];
 
 // Desktop web: which screens get the signed-out frame is in ./frame.ts (PRE_AUTH, PUBLIC).
 // Desktop column classes (lib/layout.ts, docs/design/desktop-fit/PLAN.md Q1).
 // Feeds and lists: up to FEED_MAX. workerSetup is here for its FormPage panel + aside (320).
-const WIDE: ScreenName[] = ['home', 'explore', 'myTasks', 'orders', 'saved', 'wallet', 'spending', 'inbox', 'taskManage', 'help', 'notifications', 'workerSetup'];
+const WIDE: ScreenName[] = ['home', 'explore', 'myTasks', 'orders', 'saved', 'money', 'spending', 'inbox', 'taskManage', 'help', 'notifications', 'workerSetup'];
 // Forms on FormPage (a panel + aside 320, the form centred inside): the same column, so the page title lines up
 // with the panel. Every FormPage screen is listed.
-const WIDE_FORMS: ScreenName[] = ['listing', 'confirm', 'escrow', 'invites', 'aiPost', 'postDetails', 'create', 'profileEdit', 'review', 'withdraw', 'contact'];
+const WIDE_FORMS: ScreenName[] = ['listing', 'confirm', 'escrow', 'invites', 'aiPost', 'postDetails', 'create', 'profileEdit', 'review', 'contact'];
 // One list or one page of text: up to READ_MAX.
 const READ: ScreenName[] = ['search', 'chat', 'copyright', 'terms', 'privacy', 'support', 'ideas', 'ideaDetail', 'helpArticle'];
 // Screens that fill everything beside the menu: a full map has no reading column.
@@ -81,7 +81,7 @@ export function ScreenHost() {
   }
   if (KEEP_ALIVE.includes(screen)) {
     const cur = kept.current.get(screen);
-    // The wallet always counts (3.5b): money is never shown from what was read before.
+    // The Money tab always counts (3.5b): money is never shown from what was read before.
     const returning = prevScreen.current !== screen && cur !== undefined && (!screenMayReuse(screen) || !isFresh(cur.loaded));
     if (!cur || cur.params !== params || returning) {
       kept.current.set(screen, {

@@ -6,10 +6,9 @@ import { tx } from './primitives';
 import { useTheme } from '../providers/ThemeProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { useNav, type ScreenName } from '../providers/NavProvider';
-import { useMoneyMode } from '../lib/useMoneyMode';
 import { linkTo } from '../lib/webLink';
 import { pathForEntry } from '../navigation/webAddress';
-import { HELP_TOPICS, articlesInTopic, forMoneyFlow, popularArticles, searchArticles, type HelpArticle, type HelpTopic } from '../lib/helpArticles';
+import { HELP_TOPICS, articlesInTopic, popularArticles, searchArticles, type HelpArticle, type HelpTopic } from '../lib/helpArticles';
 
 /**
  * The help centre pieces (support top-notch, Piece A): a search box with topic
@@ -102,16 +101,14 @@ export function HelpCentre({
   renderOpen?: (a: HelpArticle) => React.ReactNode;
 }) {
   const t = useTheme();
-  const oldWallet = useMoneyMode().mode?.flow === 'wallet';
   const [query, setQuery] = useState('');
   const [topic, setTopic] = useState<HelpTopic | null>(null);
 
   const searching = query.trim().length > 0;
   const rows = useMemo(() => {
     const base = searching ? searchArticles(query, 12) : topic ? articlesInTopic(topic) : popularArticles();
-    const inTopic = searching && topic ? base.filter((a) => a.topic === topic) : base;
-    return inTopic.map((a) => forMoneyFlow(a, oldWallet));
-  }, [query, topic, searching, oldWallet]);
+    return searching && topic ? base.filter((a) => a.topic === topic) : base;
+  }, [query, topic, searching]);
 
   const heading = searching ? `Results (${rows.length})` : topic ? HELP_TOPICS.find((x) => x.key === topic)!.label : 'Popular articles';
 

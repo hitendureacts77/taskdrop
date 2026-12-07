@@ -23,7 +23,7 @@ const TOPICS = new Set<string>(TICKET_CATEGORIES.map((c) => c.key));
  * what is it about, is it about a task, what happened, photos. While they type,
  * up to three help articles that match show up. After sending, the new ticket opens.
  * Params: topic (a TicketCategory) and taskId / taskTitle, so a link from a task
- * or from the Wallet arrives with the choices already made.
+ * or from Money arrives with the choices already made.
  */
 export function ContactScreen() {
   const t = useTheme();

@@ -14,8 +14,8 @@ test('the money functions: plain words, a code word, and whether to simply try a
 });
 
 test('the api: the same result from its nested shape', () => {
-  assert.deepEqual(readRefusal({ ok: false, error: { message: 'Not enough money in your wallet', code: 'WALLET_SHORT', details: '2500' } }), {
-    message: 'Not enough money in your wallet', code: 'WALLET_SHORT', details: '2500', retryable: false,
+  assert.deepEqual(readRefusal({ ok: false, error: { message: 'The offer changed', code: 'OFFER_CHANGED', details: '2500' } }), {
+    message: 'The offer changed', code: 'OFFER_CHANGED', details: '2500', retryable: false,
   });
 });
 
@@ -28,10 +28,10 @@ test('a success, or something that is not ours, is not a refusal', () => {
 });
 
 test('as an error: an ApiError a screen can react to by code', () => {
-  const e = refusalError({ message: 'This task is paid from the wallet.', code: 'WALLET_FLOW', details: null, retryable: false });
+  const e = refusalError({ message: 'This task was just taken.', code: 'TAKEN', details: null, retryable: false });
   assert.ok(e instanceof ApiError);
-  assert.equal(e.message, 'This task is paid from the wallet.');
-  assert.equal(e.code, 'WALLET_FLOW');
+  assert.equal(e.message, 'This task was just taken.');
+  assert.equal(e.code, 'TAKEN');
   assert.equal(e.retryable, false);
   assert.equal(refusalError({ message: 'Slow', code: 'PROVIDER_SLOW', details: null, retryable: true }).retryable, true);
 });

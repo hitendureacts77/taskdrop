@@ -117,7 +117,6 @@ begin
   insert into public.settings (key, value) values ('new_account_days', '0'::jsonb), ('new_account_tasks', '0'::jsonb)
   on conflict (key) do update set value = excluded.value;
   update public.settings set value = 'false'::jsonb where key in ('task_alerts_on', 'money_paused');
-  update public.settings set value = to_jsonb('wallet'::text) where key = 'money_flow';
   update public.settings set value = to_jsonb('simulated'::text) where key = 'money_provider';
 
   v_poster := pg_temp.person('Logic Customer');
