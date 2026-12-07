@@ -154,7 +154,6 @@ export function ReportCard({
   report,
   otherName,
   heldText,
-  refundTo,
   proof,
   onAddInfo,
   onOpenProof,
@@ -168,8 +167,6 @@ export function ReportCard({
   otherName: string;
   /** "₹412": what is held for the task (shown while the report is open). */
   heldText: string | null;
-  /** Where the customer's money goes back to. */
-  refundTo: 'source' | 'wallet';
   /** The latest proof of work sent; null when none was sent; undefined when the page shows the proof itself. */
   proof?: { summary: string; files: number; at: string } | null;
   onAddInfo: () => void;
@@ -181,9 +178,8 @@ export function ReportCard({
   const open = outcome === 'open';
   const poster = role === 'poster';
   const who = report == null ? null : report.mine ? 'You' : otherName ? otherName.charAt(0).toUpperCase() + otherName.slice(1) : poster ? 'The worker' : 'The customer';
-  // Only a payment-company hold can be split (migration 255); the old wallet path cannot.
-  const split = refundTo === 'source' ? ', or it is split between you' : '';
-  const dest = refundTo === 'source' ? 'the card or UPI you paid with' : 'your wallet';
+  const split = ', or it is split between you';
+  const dest = 'the card or UPI you paid with';
   // Said once a screen (owner, 4 Dec 2026): the stepper says TaskDrop is reviewing or has decided and the Money row
   // says it is held, so this box only adds what can come of it. On the worker's page the banner above says how the
   // task ended ("Approved and paid"), so a decided report there adds only what the banner does not say.

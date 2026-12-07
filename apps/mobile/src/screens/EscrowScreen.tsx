@@ -13,13 +13,10 @@ import {
   getTaskDetail,
   getTaskHold,
   dropUnpaidHire,
-  getWallet,
   moneyCheckout,
   moneySync,
-  payTaskFromWallet,
-  WalletShortError,
 } from '../data/api';
-import { FEES, planBSplit, posterEscrowCharge } from '@taskdrop/rules';
+import { FEES, planBSplit } from '@taskdrop/rules';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { paymentReturnUrl } from '../lib/links';
 import { HuntPaySteps } from '../components/Hunt';
@@ -33,7 +30,6 @@ import { isWaitingForPayee, waitingOnWorkerPayee } from '../lib/moneyText';
 import { useFees } from '../lib/useFees';
 import { dropHireWords } from '../lib/consequences';
 import { Pressy, tx } from '../components/primitives';
-import { AddFundsSheet } from '../components/AddFundsSheet';
 import { KeyboardSafe } from '../components/KeyboardSafe';
 import { ActionBar, FormPage, FormSection } from '../components/FormPage';
 import { useLayout } from '../lib/layout';
@@ -65,11 +61,9 @@ function ShieldCheck({ color }: { color: string }) {
 }
 
 /**
- * Paying for a job that is locked but not yet paid for -- an auto-hire that
- * found the wallet short, or a job from before jobs were paid at the moment of
- * choosing. The money comes from the poster's TaskDrop wallet and is locked in
- * the job until it is done; a short wallet is topped up by exactly the
- * difference, and the job is paid as soon as that lands.
+ * Paying for a task whose worker is chosen: by UPI, card or netbanking, held until the work is approved.
+ * The server decides what is charged. No payment starts before the server has said which payment company is on
+ * and whether payments are open (`ready`); with no answer the button asks again instead.
  */
 export function EscrowScreen() {
   const t = useTheme();
@@ -78,11 +72,10 @@ export function EscrowScreen() {
   const focusTick = useFocusTick();
   const { celebrate, flash } = useApp();
   const [busy, setBusy] = useState(false);
-  const [balanceMinor, setBalanceMinor] = useState<number | null>(null);
   const liveFees = useFees();
   const cancelPct = liveFees.cancelFine ?? FEES.POST_START_CANCEL_PENALTY_PCT;
-  // Plan B (pay per task): the payment company holds the money; no wallet is involved.
-  const { planB, loaded: modeLoaded } = useMoneyMode();
+  const { mode: money, loaded: modeLoaded, refresh: askMode } = useMoneyMode();
+  const ready = modeLoaded && money !== null;
   const [checkout, setCheckout] = useState<{ url?: string; html?: string } | null>(null);
   const [payOpen, setPayOpen] = useState(false);
   const [testPay, setTestPay] = useState(false);
@@ -91,7 +84,6 @@ export function EscrowScreen() {
   const [stale, setStale] = useState(false);
   const winRef = useRef<Window | null>(null);
   const finished = useRef(false);
-  const [shortBy, setShortBy] = useState<number | null>(null);
   // Poster sweep: the hire ended, the money is going back, or staff are checking the amount. No Pay button then.
   const [ended, setEnded] = useState<Exclude<PayOutcome, 'open'> | null>(null);
 
@@ -110,8 +102,7 @@ export function EscrowScreen() {
   const [dueMinor, setDueMinor] = useState<number | null>(null);
   useEffect(() => {
     let alive = true;
-    if (!modeLoaded) return;
-    if (planB && taskId) {
+    if (taskId) {
       void getTaskHold(taskId)
         .then((h) => {
           if (!alive) return;
@@ -122,8 +113,6 @@ export function EscrowScreen() {
           if (h.charged_minor) setDueMinor(Number(h.charged_minor));
         })
         .catch((e) => reportError(e, 'money'));
-    }
-    if (taskId) {
       void getTaskDetail(taskId)
         .then((d) => {
           if (alive) setHuntTask(isHunt(d?.task));
@@ -134,24 +123,16 @@ export function EscrowScreen() {
           flash('Could not check the price for this task');
         });
     }
-    if (!planB) {
-      void getWallet()
-        .then((w) => alive && setBalanceMinor(w?.balance_minor ?? 0))
-        .catch((e) => {
-          reportError(e, 'money');
-          flash('Could not load your wallet balance');
-        });
-    }
     return () => {
       alive = false;
     };
-  }, [taskId, planB, modeLoaded]);
+  }, [taskId]);
 
   // Migration 281: the worker may be hired before they add a UPI or bank. Then only the poster's payment waits.
   const [payeeWait, setPayeeWait] = useState(false);
   const [unpaid, setUnpaid] = useState(false);
   useEffect(() => {
-    if (!modeLoaded || !planB || !taskId) return;
+    if (!taskId) return;
     let alive = true;
     void getTaskHold(taskId)
       .then((h) => {
@@ -166,7 +147,7 @@ export function EscrowScreen() {
     return () => {
       alive = false;
     };
-  }, [taskId, planB, modeLoaded, focusTick]);
+  }, [taskId, focusTick]);
 
   // Poster drops a hire that is not paid yet (332: any unpaid hire) and goes back to the offers.
   const [dropAsk, setDropAsk] = useState(false);
@@ -191,27 +172,8 @@ export function EscrowScreen() {
     }
   };
 
-  const totalMinor =
-    dueMinor ??
-    (lockedMinor === null ? 0 : planB ? planBSplit(lockedMinor, { feePct: liveFees.posterFee }).charged : posterEscrowCharge(lockedMinor));
+  const totalMinor = dueMinor ?? (lockedMinor === null ? 0 : planBSplit(lockedMinor, { feePct: liveFees.posterFee }).charged);
   const feeMinor = lockedMinor === null ? 0 : totalMinor - lockedMinor;
-  const enough = balanceMinor !== null && balanceMinor >= totalMinor;
-
-
-  const pay = async () => {
-    if (busy || !taskId) return;
-    setBusy(true);
-    try {
-      await payTaskFromWallet(taskId);
-      celebrate(`${formatINR(totalMinor)} paid from your wallet`);
-      openPaidTask({ reset, go }, taskId);
-    } catch (e) {
-      if (e instanceof WalletShortError) setShortBy(e.shortMinor);
-      else flash(e instanceof Error ? e.message : 'Could not pay for this task');
-    } finally {
-      setBusy(false);
-    }
-  };
 
   /** A paid Hunt opens on the page that shows the find and asks for the approval. */
   const openPaid = () => {
@@ -246,8 +208,8 @@ export function EscrowScreen() {
     setEnded(outcome);
   };
 
-  const payPlanB = async (handed?: Window | null) => {
-    if (busy || !taskId) return;
+  const pay = async (handed?: Window | null) => {
+    if (busy || !taskId || !ready) return;
     setBusy(true);
     setStale(false);
     // web: claimed inside the tap, filled below. Hire-and-pay hands over the tab its confirm tap claimed (A6).
@@ -295,7 +257,7 @@ export function EscrowScreen() {
 
   // Watch for the money (the webhook usually lands first): ask every few seconds, for about two minutes.
   useEffect(() => {
-    if (!planB || !waiting || !taskId) return;
+    if (!waiting || !taskId) return;
     let alive = true;
     const started = Date.now();
     const timer = setInterval(() => {
@@ -318,7 +280,7 @@ export function EscrowScreen() {
       clearInterval(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planB, waiting, taskId]);
+  }, [waiting, taskId]);
 
   // Hire-and-pay in one confirm (review A6): arriving from the "Pay" confirm, the payment opens at once,
   // and this screen is only seen if that first try is closed. Runs once per visit.
@@ -333,13 +295,13 @@ export function EscrowScreen() {
       dropCheckoutWindow(handed);
       return;
     }
-    if (!planB || lockedMinor === null || !taskId) {
+    if (!ready || lockedMinor === null || !taskId) {
       dropCheckoutWindow(handed);
       return;
     }
-    void payPlanB(handed);
+    void pay(handed);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoPay, modeLoaded, planB]);
+  }, [autoPay, modeLoaded, ready]);
 
   const mode = payButtonMode({ busy, waiting, stale });
   /** Stop waiting and look for the money again, for another two minutes. */
@@ -357,7 +319,7 @@ export function EscrowScreen() {
   const openAgain = () => {
     if (busy || !taskId) return;
     setWaiting(false);
-    void payPlanB();
+    void pay();
   };
 
   if (lockedMinor === null || !taskId) {
@@ -417,40 +379,13 @@ export function EscrowScreen() {
     </View>
   );
 
-  // Where the money comes from. Plan B: the payment company, not the wallet.
-  const walletBox = planB ? (
+  // Where the money comes from.
+  const payBox = (
     <View style={{ marginTop: 20, flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: t.colors.line, borderRadius: 14, padding: 15 }}>
       <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: t.colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name="lock" size={18} color={t.colors.accentDeep} />
       </View>
       <RNText style={tx('700', 14, t.colors.ink, { flex: 1 })}>Pay with UPI, card or netbanking</RNText>
-    </View>
-  ) : (
-    <View
-      style={{
-        marginTop: 20,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        borderWidth: 1,
-        borderColor: enough ? t.colors.line : t.colors.signal,
-        borderRadius: 14,
-        padding: 15,
-      }}
-    >
-      <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: t.colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name="wallet" size={18} color={t.colors.accentDeep} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <RNText style={tx('700', 14, t.colors.ink)}>Your TaskDrop wallet</RNText>
-        <RNText style={tx('400', 13, enough ? t.colors.muted : t.colors.signalDeep, { marginTop: 3 })}>
-          {balanceMinor === null
-            ? 'Checking your balance…'
-            : enough
-              ? `${formatINR(balanceMinor)} available`
-              : `${formatINR(balanceMinor)} available · ${formatINR(totalMinor - balanceMinor)} short`}
-        </RNText>
-      </View>
     </View>
   );
 
@@ -464,12 +399,11 @@ export function EscrowScreen() {
           How paying works
         </RNText>
       </View>
-      {hunt && planB ? (
+      {hunt ? (
         <HuntPaySteps />
       ) : (
         <MoneyFlowSteps
           name={firstName(who)}
-          planB={planB}
           fineNote={hireFineNote({ fineMinor: Math.round((lockedMinor ?? 0) * cancelPct), finePct: Math.round(cancelPct * 100), money: formatINR })}
         />
       )}
@@ -477,7 +411,7 @@ export function EscrowScreen() {
   );
 
   const pickOther = hunt ? 'Choose another find' : 'Pick someone else';
-  // Plan B, worker not payable yet: no Pay button, a waiting card instead (jade: protected money).
+  // The worker cannot be paid yet: no Pay button, a waiting card instead (jade: protected money).
   const waitCard = (
     <View
       accessibilityLiveRegion="polite"
@@ -499,7 +433,6 @@ export function EscrowScreen() {
       </Pressy>
     </View>
   );
-  const showWait = planB && payeeWait;
 
   // Poster sweep: the hire ended, it is already paid, the money is going back, or staff are checking the amount.
   const endedText: Record<Exclude<PayOutcome, 'open'>, { title: string; body: string; cta: string }> = {
@@ -545,21 +478,13 @@ export function EscrowScreen() {
     </View>
   ) : null;
 
-  const payButton = endedCard ?? (showWait ? waitCard : (
+  const payButton = endedCard ?? (payeeWait ? waitCard : (
     <Pressy
       onPress={() =>
-        planB
-          ? mode === 'stale'
-            ? checkAgain()
-            : canTapPay(mode)
-              ? void payPlanB()
-              : undefined
-          : enough || balanceMinor === null
-            ? void pay()
-            : setShortBy(totalMinor - (balanceMinor ?? 0))
+        mode === 'stale' ? checkAgain() : !modeLoaded ? undefined : !ready ? void askMode() : canTapPay(mode) ? void pay() : undefined
       }
       // A7: while the payment page is open, Pay is not tappable (one try at a time).
-      disabled={planB && (mode === 'starting' || mode === 'waiting')}
+      disabled={!modeLoaded || mode === 'starting' || mode === 'waiting'}
       scaleTo={0.96}
       style={{
         backgroundColor: t.colors.btn,
@@ -568,23 +493,21 @@ export function EscrowScreen() {
         // Desktop: the button is its natural width in the action bar, not full width.
         ...(desktop ? { paddingHorizontal: 28, minWidth: 160 } : null),
         alignItems: 'center',
-        opacity: busy || (planB && waiting) ? 0.7 : 1,
+        opacity: busy || waiting || !modeLoaded ? 0.7 : 1,
       }}
     >
       <RNText style={tx('700', 16, t.colors.onAccent)}>
-        {planB
-          ? mode === 'starting'
-            ? 'Starting…'
-            : mode === 'waiting'
-              ? 'Waiting for your payment…'
-              : mode === 'stale'
-                ? 'Check my payment again'
-                : `Pay ${formatINR(totalMinor)}`
-          : busy
-          ? 'Paying…'
-          : enough || balanceMinor === null
-            ? `Pay ${formatINR(totalMinor)} from wallet`
-            : `Add ${formatINR(totalMinor - balanceMinor)} and pay`}
+        {mode === 'starting'
+          ? 'Starting…'
+          : mode === 'waiting'
+            ? 'Waiting for your payment…'
+            : mode === 'stale'
+              ? 'Check my payment again'
+              : !modeLoaded
+                ? 'One moment…'
+                : ready
+                  ? `Pay ${formatINR(totalMinor)}`
+                  : 'Could not connect. Try again'}
       </RNText>
     </Pressy>
   ));
@@ -592,7 +515,7 @@ export function EscrowScreen() {
   // A7: while waiting, a way back into the same payment; after two minutes, say what is happening.
   const linkStyle = { paddingVertical: 8, paddingHorizontal: 6, alignItems: 'center' as const };
   const payStatus =
-    planB && !payeeWait && !ended && (mode === 'waiting' || mode === 'stale') ? (
+    !payeeWait && !ended && (mode === 'waiting' || mode === 'stale') ? (
       <View style={{ marginTop: 10 }}>
         {mode === 'stale' ? (
           <View
@@ -620,13 +543,13 @@ export function EscrowScreen() {
 
   // 332: a wrong or automatic pick can be changed before paying, without closing the post.
   const dropLink =
-    planB && !payeeWait && !ended && canDropHire({ unpaid, mode, sheetOpen: payOpen || testPay }) ? (
+    !payeeWait && !ended && canDropHire({ unpaid, mode, sheetOpen: payOpen || testPay }) ? (
       <Pressy onPress={() => setDropAsk(true)} disabled={dropping} style={[linkStyle, { marginTop: 10 }]}>
         <RNText style={tx('600', 13, t.colors.accentDeep)}>{pickOther}</RNText>
       </Pressy>
     ) : null;
 
-  const addFunds = planB ? (
+  const sheets = (
     <>
       <PaymentSheet
         url={checkout?.url ?? null}
@@ -677,27 +600,10 @@ export function EscrowScreen() {
         onConfirm={() => void dropHire()}
       />
     </>
-  ) : (
-    <AddFundsSheet
-      visible={shortBy !== null}
-      initialMinor={shortBy ?? undefined}
-      reason={
-        shortBy !== null
-          ? `Your wallet is ${formatINR(shortBy)} short for this task. Add at least that much, and the task is paid as soon as the money arrives.`
-          : undefined
-      }
-      onClose={() => setShortBy(null)}
-      flash={flash}
-      onFunded={(added) => {
-        setShortBy(null);
-        setBalanceMinor((b) => (b ?? 0) + added);
-        void pay();
-      }}
-    />
   );
 
   if (desktop) {
-    // Desktop: the amount, the rows and the wallet on the card; the lock note in the side column; the pay button in the action bar.
+    // Desktop: the amount, the rows and how to pay on the card; the lock note in the side column; the pay button in the action bar.
     return (
       <Screen padded={false}>
         <FormPage
@@ -710,12 +616,12 @@ export function EscrowScreen() {
           </FormSection>
           <FormSection>
             {rowsView}
-            {walletBox}
+            {payBox}
             {payStatus}
             {dropLink}
           </FormSection>
         </FormPage>
-        {addFunds}
+        {sheets}
       </Screen>
     );
   }
@@ -730,7 +636,7 @@ export function EscrowScreen() {
         {backRow}
         {amountBlock}
         {rowsView}
-        {walletBox}
+        {payBox}
         {lockNote}
       </ScrollView>
 
@@ -741,7 +647,7 @@ export function EscrowScreen() {
         {dropLink}
       </KeyboardSafe>
 
-      {addFunds}
+      {sheets}
     </Screen>
   );
 }

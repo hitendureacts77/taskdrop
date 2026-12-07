@@ -50,12 +50,12 @@ export const STAGING_CARD = {
   intro:
     'You are using a test copy of TaskDrop. Ask for anything. Someone gets it done for you. A task can be done in person nearby or online from anywhere.',
   points: [
-    'The money is fake. Nothing you pay or withdraw reaches a real bank, card or UPI account.',
+    'The money is fake. Nothing you pay or earn reaches a real bank, card or UPI account.',
     'The data is fake too, and it can be erased at any time.',
     'Never type a real address, ID number or bank detail. Make them up.',
   ],
   testHeading: 'Please try the whole journey',
-  test: ['Post a task', 'Send an offer', 'Pay', 'Do the work', 'Approve', 'Review', 'Withdraw'],
+  test: ['Post a task', 'Send an offer', 'Pay', 'Do the work', 'Approve', 'Review', 'Get paid'],
   reportHeading: 'Found a problem?',
   // The address sits between the two halves and is a link in the card.
   reportBefore: 'Email ',

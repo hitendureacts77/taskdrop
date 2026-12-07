@@ -23,7 +23,7 @@ const ICONS = {
   person: 'M12 5.9a2.1 2.1 0 1 1 0 4.2 2.1 2.1 0 0 1 0-4.2m0 9c2.970 0 6.100 1.460 6.100 2.100v1.100H5.900V17c0-.640 3.130-2.100 6.100-2.100M12 4C9.790 4 8 5.790 8 8s1.790 4 4 4 4-1.790 4-4-1.790-4-4-4zm0 9c-2.670 0-8 1.340-8 4v3h16v-3c0-2.660-5.330-4-8-4z',
 } as const;
 
-/** 5-tab bar: Home · Explore · My Tasks (My Work) · Wallet · Profile. Web phones; it mirrors the app's native bar. */
+/** 5-tab bar: Home · Explore · My Tasks (My Work) · Money · Profile. Web phones; it mirrors the app's native bar. */
 export function BottomTabBar() {
   const t = useTheme();
   const { screen, go } = useNav();
@@ -55,7 +55,7 @@ export function BottomTabBar() {
     // Earn calls this tab Find work, as the phone's native tabs already do.
     { key: 'explore', icon: 'map', label: mode === 'worker' ? 'Find work' : 'Explore' },
     { key: 'myTasks', icon: 'assignment', label: mode === 'worker' ? 'My Work' : 'My Tasks' },
-    { key: 'wallet', icon: 'wallet', label: 'Wallet' },
+    { key: 'money', icon: 'wallet', label: 'Money' },
     { key: 'profile', icon: 'person', label: 'Profile' },
   ];
 

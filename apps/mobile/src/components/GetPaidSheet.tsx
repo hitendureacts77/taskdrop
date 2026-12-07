@@ -15,7 +15,7 @@ import { moneyPayoutSetup, type PayeeStatus } from '../data/api';
 import { useKeyboardClearance } from '../lib/useKeyboardClearance';
 
 /**
- * "Get paid" (Plan B): a worker adds the name on their PAN, the PAN, and a UPI id or bank account once.
+ * "Get paid": a worker adds the name on their PAN, the PAN, and a UPI id or bank account once.
  * Everything goes straight to Razorpay; the server keeps only whether it is set up. Nothing typed here is
  * kept: the fields live in this sheet's own state, are cleared the moment they are sent, and are never
  * logged or put in a store. The format lines are hints only; the server decides what is accepted.

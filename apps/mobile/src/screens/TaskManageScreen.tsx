@@ -52,8 +52,6 @@ import {
   inviteHelpers,
   type TaskInvites,
   myTaskPeople,
-  refundEscrow,
-  WalletShortError,
   type Bid,
   type Profile,
   setTaskDue,
@@ -71,7 +69,7 @@ import { openDatePassed, ratedLabel } from '../lib/myTasksBoard';
 import { liveRound, settledMoney } from '../lib/taskMoney';
 import { useFees } from '../lib/useFees';
 import { claimCheckoutWindow, dropCheckoutWindow, handOffCheckoutWindow, newAutoPayToken } from '../lib/checkoutWindow';
-import { offerChosenToast } from '../lib/payStep';
+import { OFFER_CHOSEN_TOAST } from '../lib/payStep';
 import { saveTemplate } from '../lib/postTemplatesStore';
 import { reportError } from '../lib/errors';
 import { countOf } from '../lib/plural';
@@ -80,8 +78,6 @@ import { cancelFineNow, closeTaskText, hireFineNote } from '../lib/closeTaskText
 import { useRunningPromotions } from '../lib/useRunningPromotions';
 import { KeepTaskSheet } from '../components/KeepTaskSheet';
 import { TopUpSheet } from '../components/TopUpSheet';
-import { AddFundsSheet } from '../components/AddFundsSheet';
-import { useMoneyMode } from '../lib/useMoneyMode';
 import { hireRefusal } from '../lib/moneyText';
 import { TaskOptionsPanel } from '../components/TaskOptionsPanel';
 import { PromoteMyTaskCard } from '../components/PromoteMyTaskCard';
@@ -120,7 +116,6 @@ const REPORT_STATUSES = ['DISPUTED', 'COMPLETED', 'AUTO_COMPLETED', 'CANCELLED']
  */
 export function TaskManageScreen() {
   const fees = useFees();
-  const { planB } = useMoneyMode();
   const t = useTheme();
   const { twoPane, desktop } = useLayout();
   const { params, back, go } = useNav();
@@ -213,7 +208,7 @@ export function TaskManageScreen() {
   const [inviting, setInviting] = useState(false);
   const [invites, setInvites] = useState<TaskInvites | null>(null);
   useEffect(() => {
-    if (!taskId || !planB) return setInvites(null);
+    if (!taskId) return setInvites(null);
     let live = true;
     void getTaskInvites(taskId)
       .then((r) => live && setInvites(r))
@@ -221,9 +216,7 @@ export function TaskManageScreen() {
     return () => {
       live = false;
     };
-  }, [taskId, planB, focusTick]);
-  // Set when the wallet cannot cover the chosen offer: exactly what is missing.
-  const [shortBy, setShortBy] = useState<{ minor: number; pick: { bidId: string; name: string; priceMinor: number; dueAt?: string | null } } | null>(null);
+  }, [taskId, focusTick]);
 
   const load = useCallback(async () => {
     if (!taskId) return setDetail(null);
@@ -408,7 +401,6 @@ export function TaskManageScreen() {
     fineMinor: cancelFineNow(task, cancelPct),
     finePct: Math.round(cancelPct * 100),
     money: formatINR,
-    refundTo: planB || (task.funded_via ?? 'wallet') !== 'wallet' ? 'source' : 'wallet',
     promotionRunning: promoted.has(task.id),
     repeats: Boolean(task.repeat_every),
   });
@@ -440,36 +432,24 @@ export function TaskManageScreen() {
                 }
               : null;
 
-  // Choosing an offer pays for it from the wallet in the same step. A wallet
-  // that is short opens a top-up for exactly the difference, and the offer is
-  // chosen by itself once that money lands.
+  // Choosing an offer opens its payment in the same step.
   const lockPick = async (pick: { bidId: string; name: string; priceMinor: number; dueAt?: string | null }) => {
     if (locking) return;
     setLocking(true);
-    // Plan B, one confirm (review A6): web claims the payment tab inside this tap, before any wait.
-    const win = planB ? claimCheckoutWindow() : null;
+    // One confirm (review A6): web claims the payment tab inside this tap, before any wait.
+    const win = claimCheckoutWindow();
     try {
       // The price and finish date shown are the ones hired on: a changed offer is refused (B53, 227).
       await lockBid(pick.bidId, 'one_time', pick.priceMinor, pick.dueAt);
       setSelecting(null);
-      if (planB) {
-        // Pay per task: the offer is chosen, and the payment opens straight away. Nobody is hired until it is held.
-        handOffCheckoutWindow(win);
-        celebrate(offerChosenToast(pick.name, true));
-        go('escrow', { taskId: task.id, title: task.title, who: pick.name, priceMinor: pick.priceMinor, autoPay: newAutoPayToken() });
-        return;
-      }
-      celebrate(offerChosenToast(pick.name, false));
-      // The hire went through; if the screen cannot refresh now, the next pull-down will.
-      await load().catch((e) => reportError(e, 'task-manage'));
+      // The offer is chosen, and the payment opens straight away. Nobody is hired until it is held.
+      handOffCheckoutWindow(win);
+      celebrate(OFFER_CHOSEN_TOAST);
+      go('escrow', { taskId: task.id, title: task.title, who: pick.name, priceMinor: pick.priceMinor, autoPay: newAutoPayToken() });
     } catch (e) {
       dropCheckoutWindow(win);
-      if (e instanceof WalletShortError && !planB) {
+      if (isOfferChanged(e)) {
         setSelecting(null);
-        setShortBy({ minor: e.shortMinor, pick });
-      } else if (isOfferChanged(e)) {
-        setSelecting(null);
-        setShortBy(null);
         flash(offerChangedMessage(e));
         await load().catch((err) => reportError(err, 'task-manage'));
       } else {
@@ -520,16 +500,9 @@ export function TaskManageScreen() {
     try {
       await cancelTask(task.id);
       setConfirmClose(false);
-      flash(planB && task.funded_at ? 'Your refund has started. It goes back to the card or UPI you paid with.' : 'Task closed');
-      // Show it closed now: the refund below can take several seconds (round 7, P1-19).
+      flash(task.funded_at ? 'Your refund has started. It goes back to the card or UPI you paid with.' : 'Task closed');
+      // Show it closed now; cancel_task itself starts the refund at the payment company.
       setDetail((d) => (d ? { ...d, task: { ...d.task, status: 'CANCELLED' } } : d));
-      void load().catch((e) => reportError(e, 'task-manage'));
-      try {
-        const out = await refundEscrow(task.id);
-        if (!planB && out.refundedMinor > 0) flash(formatINR(out.refundedMinor) + ' is on its way back to you');
-      } catch {
-        flash('Closed. Your refund is being processed — it can take a few days.');
-      }
       // The task is closed; if the screen cannot refresh now, the next pull-down will.
       await load().catch((e) => reportError(e, 'task-manage'));
     } catch (e) {
@@ -626,7 +599,6 @@ export function TaskManageScreen() {
         report={report}
         otherName={worker?.display_name?.trim() || 'the worker'}
         heldText={task.funded_at ? formatINR(task.funded_minor ?? escrow) : null}
-        refundTo={planB || (task.funded_via ?? 'wallet') !== 'wallet' ? 'source' : 'wallet'}
         proof={lastProof ? { summary: lastProof.summary, files: Array.isArray(lastProof.files) ? lastProof.files.length : 0, at: lastProof.created_at } : null}
         onAddInfo={() => go('contact', { taskId: task.id, taskTitle: task.title, topic: 'task' })}
         style={{ marginTop: 12 }}
@@ -802,7 +774,7 @@ export function TaskManageScreen() {
         ) : (
           <>
             {invitesCard}
-            {planB && bids.length >= 2 && !roundLive ? (
+            {bids.length >= 2 && !roundLive ? (
               <View style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <Pressable
                   onPress={() => {
@@ -1261,7 +1233,6 @@ export function TaskManageScreen() {
         name={selecting?.name ?? ''}
         priceMinor={selecting?.priceMinor ?? 0}
         feeRate={fees.posterFee}
-        planB={planB}
         fineNote={hireFineNote({ fineMinor: fineOf(selecting?.priceMinor ?? 0), finePct: Math.round(cancelPct * 100), money: formatINR })}
         newDate={selecting?.newDate}
         busy={locking}
@@ -1287,22 +1258,6 @@ export function TaskManageScreen() {
         targetId={reportingOffer?.workerId ?? null}
         personId={reportingOffer?.workerId ?? null}
         personName={reportingOffer?.name}
-      />
-      <AddFundsSheet
-        visible={shortBy !== null}
-        initialMinor={shortBy?.minor}
-        reason={
-          shortBy
-            ? `Your wallet is ${formatINR(shortBy.minor)} short for ${shortBy.pick.name}’s offer. Add at least that much, and the offer is chosen as soon as the money arrives.`
-            : undefined
-        }
-        onClose={() => setShortBy(null)}
-        flash={flash}
-        onFunded={() => {
-          const pick = shortBy?.pick;
-          setShortBy(null);
-          if (pick) void lockPick(pick);
-        }}
       />
     </Screen>
   );

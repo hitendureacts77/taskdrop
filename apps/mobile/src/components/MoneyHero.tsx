@@ -9,12 +9,12 @@ import { LOOP_NATIVE, useReducedMotion } from '../lib/motion';
 let shineSeq = 0;
 
 /**
- * The Wallet's big coloured card with its own motion (owner video notes, 1 Dec, row J), the same on Hire (jade) and
+ * Money's big coloured card with its own motion (owner video notes, 1 Dec, row J), the same on Hire (jade) and
  * Earn (blue): it rises in with a soft spring, the drop watermark floats and tilts slowly, a faint shine crosses the
  * card now and then, and a press sinks it a little. All transform and opacity on the native driver (loops on the web
  * use the JS driver, which is the only one that loops there). Reduce Motion: a plain fade in, nothing loops.
  */
-export function WalletHero({
+export function MoneyHero({
   children,
   onPress,
   label,
@@ -38,7 +38,7 @@ export function WalletHero({
   const shine = useRef(new Animated.Value(0)).current;
   const press = useRef(new Animated.Value(0)).current;
   const [size, setSize] = useState({ w: 0, h: 0 });
-  const [gradId] = useState(() => `walletShine${++shineSeq}`);
+  const [gradId] = useState(() => `moneyShine${++shineSeq}`);
 
   useEffect(() => {
     const a = reduced

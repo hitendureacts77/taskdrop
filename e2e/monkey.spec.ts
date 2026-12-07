@@ -15,7 +15,7 @@ const WHO = (process.env.MONKEY_WHO || "meera").toLowerCase();
 const account = WHO === "ravi" ? RAVI : WHO === "asha" ? ASHA : MEERA;
 
 /** Words on buttons the monkey must not press: they end an account, or move money out for real. */
-const AVOID = /delete|sign out|log ?out|remove account|withdraw now|confirm withdrawal|razorpay|pay now|pay ₹|release|dispute|ban|erase|deactivate/i;
+const AVOID = /delete|sign out|log ?out|remove account|razorpay|pay now|pay ₹|release|dispute|ban|erase|deactivate/i;
 
 function rng(seed: number) {
   let s = seed >>> 0;

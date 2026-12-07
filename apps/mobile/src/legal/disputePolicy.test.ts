@@ -22,11 +22,12 @@ const all = [
   REPORT_SUBTITLE,
 ].join('\n');
 
-test('the policy says the payment stays held and the outcome is one side or the other', () => {
+test('the policy says the payment stays held and the outcome is one side, the other, or a split', () => {
   assert.match(all, /payment stays held/);
-  assert.match(all, /The money is not split/);
+  assert.match(all, /the money is split between them/);
   assert.match(all, /the worker is paid/);
   assert.match(all, /poster gets back everything/);
+  assert.doesNotMatch(all, /wallet/i);
 });
 
 test('the time limits are the owner’s defaults and appear in the text', () => {

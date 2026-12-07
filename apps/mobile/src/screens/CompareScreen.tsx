@@ -12,10 +12,8 @@ import { Screen, formatINR } from '../components/ui';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav, useFocusTick } from '../providers/NavProvider';
 import { useActions } from '../providers/AppStateProvider';
-import { listBidsForTask, lockBid, getTaskDetail, isOfferChanged, offerChangedMessage, WalletShortError, type Task } from '../data/api';
-import { AddFundsSheet } from '../components/AddFundsSheet';
+import { listBidsForTask, lockBid, getTaskDetail, isOfferChanged, offerChangedMessage, type Task } from '../data/api';
 import { reportError } from '../lib/errors';
-import { useMoneyMode } from '../lib/useMoneyMode';
 import { hireRefusal } from '../lib/moneyText';
 import { formatDeadline } from '../components/DateTimeSheet';
 import { FEES } from '@taskdrop/rules';
@@ -31,7 +29,7 @@ import { KeyboardSafe } from '../components/KeyboardSafe';
 import { hoursLabel } from '../lib/hoursLabel';
 import { offerKey, pickOffer } from '../lib/pickOffer';
 import { claimCheckoutWindow, dropCheckoutWindow, handOffCheckoutWindow, newAutoPayToken } from '../lib/checkoutWindow';
-import { listView, offerChosenToast } from '../lib/payStep';
+import { listView, OFFER_CHOSEN_TOAST } from '../lib/payStep';
 import { liveRound } from '../lib/taskMoney';
 
 type Quote = {
@@ -91,8 +89,6 @@ export function CompareScreen() {
   // The offer list failed to load: say so with Retry, never "No offers yet" (review A8).
   const [rowsFailed, setRowsFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  // What the wallet is short by when an offer cannot be paid for yet.
-  const [shortBy, setShortBy] = useState<number | null>(null);
   const [task, setTask] = useState<Task | null>(null);
   // Set the moment an offer is chosen here, so Back from the task screen never
   // shows this one as still open while the fresh copy is on its way.
@@ -188,7 +184,6 @@ export function CompareScreen() {
   // Same as the task page: no target date, no date (W2-6).
   const completeBy = due ? formatDeadline(due) : 'Any time';
 
-  const { planB } = useMoneyMode();
   // The same hire question as the task page: what is paid, when it is released, what cancelling costs (plan 1.40 A).
   const [hireAsk, setHireAsk] = useState(false);
   const fees = useFees();
@@ -201,26 +196,22 @@ export function CompareScreen() {
     // Real quote -> lock it server-side (creates the assignment + escrow).
     if (pickRow.bidId) {
       setBusy(true);
-      // Plan B, one confirm (review A6): web claims the payment tab inside this tap, before any wait.
-      const win = planB && taskId ? claimCheckoutWindow() : null;
+      // One confirm (review A6): web claims the payment tab inside this tap, before any wait.
+      const win = taskId ? claimCheckoutWindow() : null;
       try {
         // The price and finish date shown are the ones hired on: a changed offer is refused (B53, 227).
         await lockBid(pickRow.bidId, 'one_time', pickRow.priceMinor, pickRow.canFinishBy ?? null);
         setLockedBidId(pickRow.bidId);
         setTask((prev) => (prev ? { ...prev, status: 'LOCKED' } : prev));
-        if (planB && taskId) {
-          // Pay per task: the offer is chosen, and the payment opens straight away. Nobody is hired until it is held.
+        if (taskId) {
+          // The offer is chosen, and the payment opens straight away. Nobody is hired until it is held.
           handOffCheckoutWindow(win);
-          celebrate(offerChosenToast(pickRow.who, true));
+          celebrate(OFFER_CHOSEN_TOAST);
           go('escrow', { taskId, title, who: pickRow.who, priceMinor: pickRow.priceMinor, autoPay: newAutoPayToken() });
-          return;
         }
-        celebrate(offerChosenToast(pickRow.who, false));
-        if (taskId) go('taskManage', { taskId });
       } catch (e) {
         dropCheckoutWindow(win);
-        if (e instanceof WalletShortError && !planB) setShortBy(e.shortMinor);
-        else if (isOfferChanged(e)) {
+        if (isOfferChanged(e)) {
           flash(offerChangedMessage(e));
           setReloadTick((n) => n + 1);
         } else flash(e instanceof Error ? hireRefusal(e.message) : 'Could not choose that offer');
@@ -526,7 +517,6 @@ export function CompareScreen() {
         name={pickRow?.who ?? ''}
         priceMinor={pickRow?.priceMinor ?? 0}
         feeRate={fees.posterFee}
-        planB={planB}
         fineNote={hireFineNote({ fineMinor: Math.round((pickRow?.priceMinor ?? 0) * cancelPct), finePct: Math.round(cancelPct * 100), money: formatINR })}
         newDate={pickTiming?.kind === 'more' ? pickTiming.text.replace('Asks for more time: ', '') : undefined}
         busy={busy}
@@ -538,21 +528,6 @@ export function CompareScreen() {
         onHelp={() => {
           setHireAsk(false);
           go('contact', { topic: 'task', taskId, taskTitle: title });
-        }}
-      />
-      <AddFundsSheet
-        visible={shortBy !== null}
-        initialMinor={shortBy ?? undefined}
-        reason={
-          shortBy !== null && pickRow
-            ? `Your wallet is ${formatINR(shortBy)} short for ${pickRow.who}’s offer. Add at least that much, and the offer is chosen as soon as the money arrives.`
-            : undefined
-        }
-        onClose={() => setShortBy(null)}
-        flash={flash}
-        onFunded={() => {
-          setShortBy(null);
-          void handleLock();
         }}
       />
     </Screen>

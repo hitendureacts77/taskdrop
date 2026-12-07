@@ -4,8 +4,7 @@ import { ANON_KEY, ASHA, RAVI, SUPABASE_URL, accessToken, apiAs, closeStagingCar
 
 /**
  * Plan B money (pay per task: the payment company holds the money until the poster approves), end to end on
- * the staging project with the SIMULATED provider (no real money). Skips itself unless the server says
- * money_flow = plan_b, so the normal wallet suite (money.spec.ts) is not affected.
+ * the staging project with the SIMULATED provider (no real money). Pay per task is the only money flow.
  *
  * Driven through the screens: the worker's "Get paid" set-up, hiring, the test payment, the hold line, the
  * poster's approval, and the Money screen. Set-up steps (post, offer, start, proof) use the api; cancels and the
@@ -18,7 +17,7 @@ import { ANON_KEY, ASHA, RAVI, SUPABASE_URL, accessToken, apiAs, closeStagingCar
  */
 
 type Call = ReturnType<typeof apiAs>;
-type Mode = { flow: "wallet" | "plan_b"; provider: string; paused: boolean; payee: { status: string } | null };
+type Mode = { flow: "plan_b"; provider: string; paused: boolean; payee: { status: string } | null };
 type Hold = {
   status: string;
   stuck: boolean;
@@ -40,7 +39,6 @@ let posterToken = "";
 let workerToken = "";
 let posterAccount = ASHA;
 let workerAccount = RAVI;
-let planB = false;
 const contexts: BrowserContext[] = [];
 let browserRef: Browser;
 
@@ -50,7 +48,7 @@ async function open(who: typeof ASHA, mode: "poster" | "worker"): Promise<Page> 
   const page = await context.newPage();
   await page.addInitScript((m) => localStorage.setItem("taskdrop.mode", m), mode);
   await page.goto("/");
-  await expect(page.getByText("Wallet").first()).toBeVisible();
+  await expect(page.getByText("Money").first()).toBeVisible();
   await closeStagingCard(page);
   return page;
 }
@@ -165,8 +163,7 @@ test.beforeAll(async ({ browser, playwright }) => {
   const asha = apiAs(request, await token(ASHA));
   const ravi = apiAs(request, await token(RAVI));
   const mode = must(await asha<Mode>("getMoneyMode"), "getMoneyMode");
-  planB = mode.flow === "plan_b";
-  if (!planB) return;
+  expect(mode.flow).toBe("plan_b");
   // A young account may post only a few jobs a day; this file posts 4. The one that posted less today is the poster.
   const today = async (who: Call) => {
     const mine = await who<{ created_at: string }[]>("listMyTasks");
@@ -194,10 +191,6 @@ test.afterEach(async () => {
   await Promise.all(contexts.splice(0).map((c) => c.close().catch(() => undefined)));
 });
 
-test.beforeEach(() => {
-  test.skip(!planB, "The server is on the wallet flow (money_flow != plan_b): the Plan B walk-through does not apply.");
-});
-
 test.afterAll(async () => {
   if (poster) await tidyE2eTasks(poster).catch(() => 0);
   if (worker) await tidyE2eTasks(worker).catch(() => 0);
@@ -206,7 +199,7 @@ test.afterAll(async () => {
 
 test("a. the worker adds Get paid details on the Money screen", async () => {
   const page = await open(workerAccount, "worker");
-  await page.getByText("Wallet", { exact: true }).first().click();
+  await page.getByText("Money", { exact: true }).first().click();
   await expect(page.getByText("Each task is paid for on its own")).toBeVisible();
   const status = must(await worker<Mode>("getMoneyMode"), "getMoneyMode").payee?.status;
   if (status !== "active") {
@@ -219,7 +212,7 @@ test("a. the worker adds Get paid details on the Money screen", async () => {
     await page.getByRole("button", { name: "Done" }).click();
   }
   // On a computer the line is said once, in the "Where your money goes" card.
-  await expect(page.locator("#walletCards").getByText(/Get paid is set up/)).toBeVisible();
+  await expect(page.locator("#moneyCards").getByText(/Get paid is set up/)).toBeVisible();
   await expect(page.getByText(/Get paid is set up/).filter({ visible: true })).toHaveCount(1);
   expect(must(await worker<Mode>("getMoneyMode"), "getMoneyMode").payee?.status).toBe("active");
 });
@@ -294,7 +287,7 @@ test("b+c. hire, pay on the Plan B sheet, held, start, proof, done, approve, rel
 
   // The worker's Money screen shows the release.
   const wpage = await open(workerAccount, "worker");
-  await wpage.getByText("Wallet", { exact: true }).first().click();
+  await wpage.getByText("Money", { exact: true }).first().click();
   await expect(wpage.getByText("Sent to your bank or UPI").first()).toBeVisible({ timeout: 30_000 });
 });
 
@@ -316,8 +309,8 @@ test("d. paid through the Razorpay webhook, cancel before the work starts: full 
   expect(notes.some((n) => n.kind === "money_refunded" && n.task_id === job.taskId)).toBe(true);
 
   const page = await open(posterAccount, "poster");
-  await page.getByText("Wallet", { exact: true }).first().click();
-  // The money itself is checked above (refund_minor = charged_minor). PR 724 (rows H-J, 1 Dec): the Hire wallet shows
+  await page.getByText("Money", { exact: true }).first().click();
+  // The money itself is checked above (refund_minor = charged_minor). PR 724 (rows H-J, 1 Dec): the Hire Money tab shows
   // what is held now, and past payments and refunds are folded under one link.
   await page.getByRole("button", { name: "Past payments" }).first().click();
   await expect(page.getByText("Refunded to your card or UPI").first()).toBeVisible({ timeout: 30_000 });
@@ -333,7 +326,7 @@ test("e. cancel after the work started: 5% goes to the worker", async () => {
   expect((await hold(worker, job.taskId))?.release_minor).toBe(Math.round(PRICE * FINE_PCT));
 
   const page = await open(workerAccount, "worker");
-  await page.getByText("Wallet", { exact: true }).first().click();
+  await page.getByText("Money", { exact: true }).first().click();
   await expect(page.getByText("For your time (cancelled after start)").first()).toBeVisible({ timeout: 30_000 });
   void workerToken;
 });

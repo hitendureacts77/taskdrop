@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated 4 December 2026._
+_Last updated 7 December 2026._
 
 [LEGAL ENTITY NAME] runs TaskDrop, an app where people post jobs they need done and others offer to do them, in person nearby or online from anywhere. This policy explains what we collect, why, who it goes to, and the choices you have. It covers the TaskDrop apps and the TaskDrop website.
 
@@ -11,8 +11,8 @@ _Last updated 4 December 2026._
 - Your profile: display name, username, photo, bio, skills, languages, and whether you came to hire, earn or both.
 - Location, only if you allow it and only while the app is open (TaskDrop never asks for background location). Your exact position is kept private. Other people see an area rounded to about 1 km. The exact place of a job is shared only with the worker hired for it. Place searches you make, and the spot you drag a map pin to, are sent to the place-search services listed below.
 - What you post and send: job posts, the photos, videos and files you attach, offers, chat messages and chat photos, proof of finished work, reviews, disputes, reports, help requests and feedback. The camera, microphone and photo library are used only when you choose to attach something.
-- Payments: Razorpay processes card, UPI and net-banking payments on its own page; we never see or store your card number. We keep the amounts, dates, status and Razorpay reference of payments and refunds, and your TaskDrop wallet balance and history.
-- Withdrawals: the UPI ID, or bank account number, IFSC and account holder name, you choose to be paid to. Before your first withdrawal we also ask for your full name as on your PAN card and your PAN. The app shows you only the last four characters of it afterwards.
+- Payments: Razorpay processes card, UPI and net-banking payments on its own page; we never see or store your card number. We keep the amounts, dates, status and Razorpay reference of payments, refunds and payouts.
+- Getting paid: to earn, you give your full name as on your PAN card, your PAN, and the UPI ID, or bank account number and IFSC, you choose to be paid to. They are sent to Razorpay, which checks them. We keep only whether you are set up and a masked form of the UPI ID or account number.
 - Activity: when you were last active (shown to others as “Active now” or “Away”), tasks you saved, views and taps on promoted posts, who referred you, and people you blocked or reported.
 - Device and connection: the kind of device (web, Android or iPhone), the app version, the operating system version, and a random install ID that tells one installation of the app from another. A push-notification token if you allow notifications. Your IP address, when you ask for a sign-in code or try a password, so we can stop abuse. Like any online service, the companies that host TaskDrop see your IP address when your phone or browser connects.
 - Crash reports: if crash reporting is on, a report holds the error, the part of the app it happened in, your platform and the app version, and nothing about your account. On phones it can also record how you move through the app, with all text, pictures and icons hidden, so a name, address, amount or message is never in it.
@@ -37,7 +37,7 @@ Companies that run parts of TaskDrop for us, each receiving only what its job ne
 - Supabase: our database, sign-in and storage of videos and documents, kept in Mumbai, India.
 - ImageKit: stores your photos and delivers them to the people allowed to see them, through short-lived private links. It processes and keeps them in India (Mumbai).
 - Vercel: hosts the TaskDrop website and the screens our team uses. The website is served from servers near you; any server code runs in Mumbai, India.
-- Razorpay and RazorpayX: payments, refunds and payouts. They also collect what they need to verify payments and payouts, under their own privacy policies. Kept in India.
+- Razorpay: payments, refunds and payouts. It also collects what it needs to verify payments and payouts, under its own privacy policy. Kept in India.
 - MSG91: sends your sign-in codes by text. Kept in India.
 - Google: Google sign-in, if you use it; place search through Google Places, which your device contacts directly with the words you type; the map on Android; and voice typing on the web, which uses your browser’s speech service (Google’s, in Chrome). Google also checks that requests come from the real TaskDrop app and website (Firebase App Check). Kept on Google’s servers, which may be outside India.
 - Apple: Sign in with Apple, if you use it, and the map on iPhone.
@@ -60,9 +60,9 @@ Some records are short-lived: sign-in codes expire after 10 minutes and expired 
 
 When you delete your account (Account & settings → Delete account), we immediately remove your name, username, photo, bio, skills, location, date of birth, saved payout details, saved tasks, notifications, device records, referrals, blocks and every way of signing in, and sign you out on every device. Every chat message you sent is deleted. Requests nobody had paid for are emptied and taken down along with their chats, and quotes that never became a job are removed. Your photos and files are deleted too, except those a kept record still needs.
 
-What stays, because other people or the law depend on it: paid tasks, with their proof of work and reviews, shown under “Deleted user”; payments, refunds, payouts and wallet history; your PAN and legal name if we ever sent you a payout; disputes, help conversations and reports; and private notes our team wrote. Your phone number and Google or Apple account are released, so signing in with them again starts a new, empty account.
+What stays, because other people or the law depend on it: paid tasks, with their proof of work and reviews, shown under “Deleted user”; payments, refunds and payouts; disputes, help conversations and reports; and private notes our team wrote. Your phone number and Google or Apple account are released, so signing in with them again starts a new, empty account.
 
-You can delete your account once nothing is still in progress: no money in the wallet or on its way to you, and no task under way or in dispute. The app tells you what is in the way.
+You can delete your account once nothing is still in progress: no money on its way to you, and no task under way or in dispute. The app tells you what is in the way.
 
 ## 5. Your rights
 

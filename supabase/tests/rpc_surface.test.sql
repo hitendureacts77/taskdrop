@@ -97,24 +97,28 @@ begin
 end;
 $$;
 
--- ---- 3. the wallet functions are gone (migration 339) -----------------------
+-- ---- 3. the wallet functions can move nothing (migration 339) ---------------
 do $$
 declare
   fn text;
 begin
+  -- No wallet function runs with the owner's rights any more: each one only refuses or answers nothing.
   foreach fn in array array[
     'cancel_withdrawal', 'pay_task_from_wallet',
     'settle_cleared_earnings', 'settle_my_cleared_earnings', 'set_default_payout_destination',
     'my_payout_profile', 'save_payout_profile', 'settle_payout',
-    'admin_mark_payout', 'admin_set_payout_method'
+    'admin_mark_payout', 'admin_set_payout_method', 'fund_task_from_wallet', 'move_card_payment_to_wallet'
   ] loop
-    if exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = fn) then
-      raise exception 'FAIL: public.%() is back', fn;
+    if exists (select 1 from pg_proc p
+                where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
+                  and p.proname = fn and p.prosecdef) then
+      raise exception 'FAIL: %() is SECURITY DEFINER again', fn;
     end if;
   end loop;
-  foreach fn in array array['fund_task_from_wallet', 'move_card_payment_to_wallet'] loop
-    if exists (select 1 from pg_proc p where p.pronamespace = 'private'::regnamespace and p.proname = fn) then
-      raise exception 'FAIL: private.%() is back', fn;
+  foreach fn in array array['public.settle_cleared_earnings()', 'public.settle_payout(uuid, text, text, text)',
+    'public.admin_mark_payout(uuid, text, text)', 'public.admin_set_payout_method(text)'] loop
+    if has_function_privilege('authenticated', fn, 'execute') or has_function_privilege('service_role', fn, 'execute') then
+      raise exception 'FAIL: % can be called again', fn;
     end if;
   end loop;
   raise notice 'rpc_surface: all assertions passed';

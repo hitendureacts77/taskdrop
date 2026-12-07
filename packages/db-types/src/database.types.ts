@@ -2841,6 +2841,38 @@ export type Database = {
         Args: { p_action: string; p_detail?: string; p_target?: string }
         Returns: undefined
       }
+      admin_mark_payout: {
+        Args: { p_note?: string; p_payout_id: string; p_status: string }
+        Returns: {
+          amount_minor: number
+          attempts: number
+          created_at: string
+          destination: string | null
+          destination_id: string | null
+          failure_note: string | null
+          fee_minor: number | null
+          id: string
+          last_attempt_at: string | null
+          mode: string | null
+          provider_payout_id: string | null
+          provider_status: string | null
+          provider_status_at: string | null
+          reference: string | null
+          reversed_at: string | null
+          sent_at: string | null
+          status: Database["public"]["Enums"]["payout_status"]
+          tax_minor: number | null
+          updated_at: string
+          user_id: string
+          via: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "payouts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       admin_marketplace_numbers: {
         Args: { p_from: string; p_to: string }
         Returns: {
@@ -3066,6 +3098,7 @@ export type Database = {
         Args: { p_changes: Json; p_platform: string; p_reason?: string }
         Returns: Json
       }
+      admin_set_payout_method: { Args: { p_method: string }; Returns: string }
       admin_set_staff: {
         Args: { p_notify?: boolean; p_role: string; p_user_id: string }
         Returns: string
@@ -3180,6 +3213,38 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "tasks"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      cancel_withdrawal: {
+        Args: { p_payout_id: string }
+        Returns: {
+          amount_minor: number
+          attempts: number
+          created_at: string
+          destination: string | null
+          destination_id: string | null
+          failure_note: string | null
+          fee_minor: number | null
+          id: string
+          last_attempt_at: string | null
+          mode: string | null
+          provider_payout_id: string | null
+          provider_status: string | null
+          provider_status_at: string | null
+          reference: string | null
+          reversed_at: string | null
+          sent_at: string | null
+          status: Database["public"]["Enums"]["payout_status"]
+          tax_minor: number | null
+          updated_at: string
+          user_id: string
+          via: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "payouts"
           isOneToOne: true
           isSetofReturn: false
         }
@@ -3743,6 +3808,14 @@ export type Database = {
           title: string
         }[]
       }
+      my_payout_profile: {
+        Args: never
+        Returns: {
+          legal_name: string
+          pan_last4: string
+          updated_at: string
+        }[]
+      }
       my_stats: { Args: { p_role?: string }; Returns: Json }
       my_streaks: { Args: never; Returns: Json }
       crew_overview: {
@@ -3909,6 +3982,56 @@ export type Database = {
       password_sign_in_gate: {
         Args: { p_ip: string; p_username: string }
         Returns: number
+      }
+      pay_task_from_wallet: {
+        Args: { p_task_id: string }
+        Returns: {
+          assignment_mode: string
+          auto_complete_at: string | null
+          benchmark_minor: number
+          category: string | null
+          clear_at: string | null
+          cleared_at: string | null
+          completed_at: string | null
+          created_at: string
+          description: string
+          difficulty: string | null
+          due_at: string | null
+          flag: Database["public"]["Enums"]["task_flag"]
+          funded_at: string | null
+          funded_credits_minor: number
+          funded_minor: number | null
+          funded_via: string | null
+          funding_payment_id: string | null
+          id: string
+          kind: string
+          loc_label: string | null
+          loc_lat: number | null
+          loc_lng: number | null
+          locked_bid_id: string | null
+          locked_minor: number | null
+          media_kind: string | null
+          media_path: string | null
+          media_seconds: number | null
+          milestones: Json
+          payout_mode: Database["public"]["Enums"]["payout_mode"] | null
+          pillar: Database["public"]["Enums"]["pillar"]
+          poster_id: string
+          skills: string[]
+          started_at: string | null
+          status: Database["public"]["Enums"]["task_status"]
+          time_limit_minutes: number
+          title: string
+          updated_at: string
+          wallet_refunded_at: string | null
+          work_done_at: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "tasks"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       phone_account_is_admin: { Args: { p_email: string }; Returns: boolean }
       platform_earnings: {
@@ -4182,11 +4305,89 @@ export type Database = {
         }
         Returns: undefined
       }
+      save_payout_profile: {
+        Args: { p_legal_name: string; p_pan: string }
+        Returns: {
+          created_at: string
+          legal_name: string
+          pan: string
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "payout_profiles"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       set_app_secret: {
         Args: { p_name: string; p_value: string }
         Returns: string
       }
+      set_default_payout_destination: {
+        Args: { p_destination_id: string }
+        Returns: {
+          account_name: string | null
+          account_number: string | null
+          created_at: string
+          id: string
+          ifsc: string | null
+          is_default: boolean
+          kind: string
+          label: string | null
+          rzp_contact_id: string | null
+          rzp_fund_account_id: string | null
+          upi_id: string | null
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "payout_destinations"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      settle_cleared_earnings: { Args: never; Returns: number }
       settle_finished_campaigns: { Args: never; Returns: number }
+      settle_my_cleared_earnings: { Args: never; Returns: number }
+      settle_payout: {
+        Args: {
+          p_note?: string
+          p_outcome: string
+          p_payout_id: string
+          p_reference?: string
+        }
+        Returns: {
+          amount_minor: number
+          attempts: number
+          created_at: string
+          destination: string | null
+          destination_id: string | null
+          failure_note: string | null
+          fee_minor: number | null
+          id: string
+          last_attempt_at: string | null
+          mode: string | null
+          provider_payout_id: string | null
+          provider_status: string | null
+          provider_status_at: string | null
+          reference: string | null
+          reversed_at: string | null
+          sent_at: string | null
+          status: Database["public"]["Enums"]["payout_status"]
+          tax_minor: number | null
+          updated_at: string
+          user_id: string
+          via: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "payouts"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       start_promotion: {
         Args: { p_amount_minor: number; p_days: number; p_task_id: string }
         Returns: {

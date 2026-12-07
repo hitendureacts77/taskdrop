@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HELP_ARTICLES, HELP_TOPICS, POPULAR_IDS, articleById, forMoneyFlow, popularArticles, scoreArticle, searchArticles, suggestArticles } from './helpArticles.ts';
+import { HELP_ARTICLES, HELP_TOPICS, POPULAR_IDS, articleById, popularArticles, scoreArticle, searchArticles, suggestArticles } from './helpArticles.ts';
 
 test('about 25 articles, every topic used, ids unique, popular ids exist', () => {
   assert.ok(HELP_ARTICLES.length >= 24 && HELP_ARTICLES.length <= 30);
@@ -32,10 +32,6 @@ test('suggestions need a real match and give at most 3', () => {
   assert.equal(s[0]?.id, 'no-code');
 });
 
-test('old wallet wording only for those on the old wallet', () => {
-  const a = articleById('get-paid')!;
-  assert.equal(forMoneyFlow(a, false).title, a.title);
-  assert.equal(forMoneyFlow(a, true).title, 'How do I withdraw money?');
-  const b = articleById('fees')!;
-  assert.equal(forMoneyFlow(b, true), b);
+test('no article speaks of a wallet', () => {
+  for (const a of HELP_ARTICLES) assert.doesNotMatch(`${a.title} ${a.body.join(' ')} ${a.link?.label ?? ''}`, /wallet/i, a.id);
 });

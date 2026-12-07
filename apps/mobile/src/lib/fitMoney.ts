@@ -1,6 +1,6 @@
 /**
- * Type sizes for the wallet's big money figures, so one is never broken in the middle or cut off: on a 390 px phone
- * the Hire wallet's two side by side figures split large amounts over two lines (1 Dec 2026). react-native-web cannot
+ * Type sizes for Money's big figures, so one is never broken in the middle or cut off: on a 390 px phone
+ * the two side by side figures split large amounts over two lines (1 Dec 2026). react-native-web cannot
  * shrink text to fit, so the size is worked out from the text. Pure, tested in Node (fitMoney.test.ts).
  */
 

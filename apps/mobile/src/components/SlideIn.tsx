@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated } from 'react-native';
 
-/** Staggered row entrance, ~ the markup's tdIn keyframe with animation-delay. Shared by both Wallet bodies. */
+/** Staggered row entrance, ~ the markup's tdIn keyframe with animation-delay. */
 export function SlideIn({ delay, children }: { delay: number; children: React.ReactNode }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {

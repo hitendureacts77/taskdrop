@@ -23,7 +23,7 @@ test('an ended session is signed_out', () => {
 });
 
 test('a refusal written on purpose, a duplicate and a permission error are refused', () => {
-  assert.equal(apiFailureKind({ message: 'Not enough money in your wallet', code: 'P0001' }), 'refused');
+  assert.equal(apiFailureKind({ message: 'That task no longer exists', code: 'P0001' }), 'refused');
   assert.equal(apiFailureKind({ message: 'duplicate key value', code: '23505' }), 'refused');
   assert.equal(apiFailureKind({ message: 'permission denied for table x', code: '42501' }), 'refused');
 });

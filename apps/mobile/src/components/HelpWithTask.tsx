@@ -38,7 +38,7 @@ export function HelpWithTask({
   );
 }
 
-/** "Problem with a payment?" on the Wallet and Money screens: Contact support with the topic Payment picked. */
+/** "Problem with a payment?" on the Money screen: Contact support with the topic Payment picked. */
 export function PaymentProblemLink() {
   const t = useTheme();
   const { go } = useNav();

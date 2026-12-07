@@ -72,8 +72,8 @@ function Tabs() {
         <NativeTabs.Trigger.Icon sf={{ default: 'list.bullet.clipboard', selected: 'list.bullet.clipboard.fill' }} md="assignment" />
         {waiting > 0 ? <NativeTabs.Trigger.Badge>{waitingLabel}</NativeTabs.Trigger.Badge> : null}
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name={TAB_ROUTE.wallet.name} contentStyle={page} disableAutomaticContentInsets>
-        <NativeTabs.Trigger.Label>Wallet</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger name={TAB_ROUTE.money.name} contentStyle={page} disableAutomaticContentInsets>
+        <NativeTabs.Trigger.Label>Money</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'creditcard', selected: 'creditcard.fill' }} md="account_balance_wallet" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name={TAB_ROUTE.profile.name} contentStyle={page} disableAutomaticContentInsets>

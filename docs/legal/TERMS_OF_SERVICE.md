@@ -1,6 +1,6 @@
 # Terms of Service
 
-_Last updated 4 December 2026._
+_Last updated 7 December 2026._
 
 These terms are an agreement between you and [LEGAL ENTITY NAME], which runs TaskDrop. By creating an account or using TaskDrop you agree to them, to the Privacy Policy, and to the copyright rules on the Copyright page.
 
@@ -46,14 +46,14 @@ You can report a person or a post from the app, and block a person. Our team rev
 ## 4. Paying and getting paid
 
 - Fees. What TaskDrop charges is on the How fees work page, which always shows the current figures: a Service fee added to the price when you hire, a TaskDrop fee taken from the price when you earn, and a fee on cancellations after work has started. Posting and making offers are free.
-- Payment is held. When a customer accepts an offer, they pay the price plus the Service fee, through Razorpay or from their TaskDrop wallet. TaskDrop holds the money until the job is approved.
+- Payment is held. When a customer accepts an offer, they pay the price plus the Service fee, through Razorpay. Each job is paid for on its own. TaskDrop holds the money until the job is approved.
 - Approval. When the worker marks the job done, the customer approves it or asks for changes within the review period shown on the job. If they do neither, the payment is released to the worker automatically.
-- Earnings. Released earnings, less the TaskDrop fee, become available after the clearing period shown on How fees work.
-- Your wallet. Money you add, money you earn and refunds all sit in one balance. You can spend it on jobs or withdraw it to a UPI ID or bank account you have saved, above the minimum shown in the app, with no withdrawal fee. Before your first withdrawal we ask for your full name as on your PAN card, and your PAN. Withdrawals are sent through RazorpayX. We may hold, delay or refuse a withdrawal that looks like fraud or that the law requires us to stop, and adding money and withdrawing can be paused for a while.
+- Earnings. When a job is approved, the price less the TaskDrop fee is sent to the worker’s UPI ID or bank account through Razorpay.
+- Getting paid. TaskDrop keeps no balance for you. To be paid for a job you must first give your full name as on your PAN card, your PAN, and a UPI ID or bank account, which Razorpay checks. We may hold, delay or refuse a payout that looks like fraud or that the law requires us to stop, and payments and payouts can be paused for a while.
 - Cancelling. If a job is cancelled before work starts, the customer gets their money back the way the app shows when cancelling. If the customer cancels after the worker has started, the worker is paid the cancellation fee for the time they put in, and the rest is refunded.
 - Chat. The chat for a job opens once the job is locked with a helper and closes 2 days after the job is finished. Its messages and photos are then deleted, unless a dispute or a report is still open, in which case they are kept until it is decided.
-- Disputes. Either side can report a problem on a job, and the held money stays held until TaskDrop decides. TaskDrop looks at the job, its chat and the proof of work, and decides who receives the held money: either the worker is paid, or the customer is refunded what they paid for the job. The money is not split. We aim to acknowledge a report within 24 hours and decide within 3 working days. That decides the held money on TaskDrop; it does not take away any other legal right you have. Reporting a job without a real reason, again and again, may lead us to limit your account.
-- Promoting a post. A promotion is paid once, up front, and does not renew. You pay only for the reach that is delivered: what is not delivered, including if you stop early, comes back to your TaskDrop wallet when the promotion ends. Reach figures are estimates.
+- Disputes. Either side can report a problem on a job, and the held money stays held until TaskDrop decides. TaskDrop looks at the job, its chat and the proof of work, and decides who receives the held money: either the worker is paid, or the customer is refunded what they paid for the job, or the money is split between them. We aim to acknowledge a report within 24 hours and decide within 3 working days. That decides the held money on TaskDrop; it does not take away any other legal right you have. Reporting a job without a real reason, again and again, may lead us to limit your account.
+- Promoting a post. A promotion is paid once, up front, and does not renew. Once it starts it runs to the end, and the money is not refunded, even if you close the post. If our team stops it, the unused part is refunded. Reach figures are estimates.
 - Taxes. You are responsible for any tax on what you earn through TaskDrop.
 
 ## 5. Your content
@@ -64,7 +64,7 @@ We may remove anything that breaks these terms or the law. We respond to copyrig
 
 ## 6. Other companies’ services
 
-TaskDrop works with other companies, and their own terms apply when you use them through TaskDrop: Razorpay and RazorpayX for payments and payouts, MSG91 for sign-in texts, Google and Apple if you sign in with them, and map and place-search services. We are not responsible for their services. The Privacy Policy lists what each receives.
+TaskDrop works with other companies, and their own terms apply when you use them through TaskDrop: Razorpay for payments and payouts, MSG91 for sign-in texts, Google and Apple if you sign in with them, and map and place-search services. We are not responsible for their services. The Privacy Policy lists what each receives.
 
 ## 7. Changes and availability
 
@@ -72,9 +72,9 @@ We may change, pause or stop parts of TaskDrop, for example for maintenance, or 
 
 ## 8. Suspending and closing accounts
 
-You can stop using TaskDrop at any time and delete your account in the app, under Account & settings. An account can be deleted once nothing is still in progress: no money in the wallet or on its way to you, and no task under way or in dispute. What we keep after deletion is in the Privacy Policy.
+You can stop using TaskDrop at any time and delete your account in the app, under Account & settings. An account can be deleted once nothing is still in progress: no money on its way to you, and no task under way or in dispute. What we keep after deletion is in the Privacy Policy.
 
-We may suspend or close an account that breaks these terms, belongs to someone under 18, or repeatedly infringes copyright. A suspended account cannot sign in or withdraw money, and its jobs and money stay where they are until we have looked at them. Money owed to you is still paid out, unless it is part of a dispute, fraud we are investigating, or something the law requires us to hold.
+We may suspend or close an account that breaks these terms, belongs to someone under 18, or repeatedly infringes copyright. A suspended account cannot sign in or be paid, and its jobs and money stay where they are until we have looked at them. Money owed to you is still paid out, unless it is part of a dispute, fraud we are investigating, or something the law requires us to hold.
 
 ## 9. Our responsibility
 

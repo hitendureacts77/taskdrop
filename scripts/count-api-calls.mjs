@@ -188,9 +188,9 @@ const FLOWS = {
       await back(p);
       await visible(p.getByLabel(/^Notifications/)).click();
     }],
-    ["wallet", async (p) => {
+    ["money", async (p) => {
       await back(p);
-      await tap(p, "Wallet");
+      await tap(p, "Money");
     }],
     ["profile", (p) => tap(p, "Profile")],
     ["home", (p) => tap(p, "Home")],

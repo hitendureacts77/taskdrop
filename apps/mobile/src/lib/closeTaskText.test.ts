@@ -4,7 +4,7 @@ import { cancelFineNow, closeTaskText, hireFineNote, runningPromotionTaskIds } f
 
 const money = (m: number) => `₹${(m / 100).toFixed(m % 100 ? 2 : 0)}`;
 const said = (r: ReturnType<typeof closeTaskText>) => r.alert.points.map((x) => x.text).join(' ');
-const base = { title: 'GST invoice', funded: true, fineMinor: 4750, finePct: 5, money, refundTo: 'wallet' as const };
+const base = { title: 'GST invoice', funded: true, fineMinor: 4750, finePct: 5, money };
 
 test('W2-3: once work has started the dialog names the 5% fine', () => {
   for (const status of ['TASK_STARTED', 'OVERDUE']) {
@@ -55,11 +55,9 @@ test('W3-6: with no fine to name the note is only the free-cancel line', () => {
   assert.doesNotMatch(n, /fine/);
 });
 
-test('refund destination: source names the card or UPI, an old wallet payment names no place', () => {
+test('refund destination: the card or UPI paid with', () => {
   for (const status of ['TASK_STARTED', 'LOCKED']) {
-    const w = closeTaskText({ ...base, status });
-    assert.match(said(w), /comes back to you/);
-    const s = closeTaskText({ ...base, status, refundTo: 'source' });
+    const s = closeTaskText({ ...base, status });
     assert.match(said(s), /back to the card or UPI you paid with/);
     assert.doesNotMatch(said(s), /wallet/);
   }

@@ -521,15 +521,12 @@ export async function touchPresence(_userId: string): Promise<boolean> {
 export type Fees = {
   commission: number;
   posterFee: number;
-  clearingDays: number;
   /** Paid to the worker when the customer cancels after work started. Absent from older servers. */
   cancelFine?: number;
-  /** The money flow that is on. Absent from older servers and when the read failed. */
-  flow?: 'wallet' | 'plan_b';
 };
 
 export const platformFees = () =>
-  quietly<Fees>('platformFees', {}, { commission: 0.1, posterFee: 0.03, clearingDays: 7, cancelFine: 0.05 });
+  quietly<Fees>('platformFees', {}, { commission: 0.1, posterFee: 0.03, cancelFine: 0.05 });
 
 /** Platform fees this person actually paid since `since`. */
 export const feesSince = (since: Date | null, commission: number) =>

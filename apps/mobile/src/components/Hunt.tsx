@@ -13,10 +13,9 @@ import { BottomSheet, ConfirmDialog, PrimaryButton, rupees, timeAgo } from './ki
 import { FadeIn, Pressy, tx } from './primitives';
 import { cardSurface, formatINR } from './ui';
 import { TaskMediaThumb } from './TaskMediaThumb';
-import { AddFundsSheet } from './AddFundsSheet';
 import { ExplainerSheet } from './ExplainerSheet';
 import {
-  WalletShortError, huntAcceptFind, huntAskPart, huntCounts, huntDeclineFind, huntFinds, huntLook, huntSendFind,
+  huntAcceptFind, huntAskPart, huntCounts, huntDeclineFind, huntFinds, huntLook, huntSendFind,
   type HuntCounts, type HuntFind, type Task,
 } from '../data/api';
 import { subscribeToPings } from '../data/extras';
@@ -28,7 +27,6 @@ import { takePhoto } from '../lib/takePhoto';
 import { uploadMedia, type PickedMedia } from '../lib/media';
 import { resolveCurrentPlace } from '../lib/location';
 import { useFees } from '../lib/useFees';
-import { useMoneyMode } from '../lib/useMoneyMode';
 import { claimCheckoutWindow, dropCheckoutWindow, handOffCheckoutWindow, newAutoPayToken } from '../lib/checkoutWindow';
 import { isNeedsAccount, needAccount } from '../lib/guest';
 import { reportError } from '../lib/errors';
@@ -175,16 +173,14 @@ function Unlocked({ find }: { find: HuntFind }) {
 // ------------------------------------------------- the poster's task page --
 
 /**
- * C3: the Hunt's hero, the unlock note and the finds. Pay per task: accepting opens the normal
- * payment, and the payment opens the find. Wallet: accepting pays the finder at once (a short
- * wallet opens the same top-up as choosing an offer).
+ * C3: the Hunt's hero, the unlock note and the finds. Accepting opens the normal
+ * payment, and the payment opens the find.
  */
 export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged: () => void }) {
   const t = useTheme();
   const { userId } = useAuth();
   const fees = useFees();
-  const { planB } = useMoneyMode();
-  const { flash, celebrate } = useActions();
+  const { flash } = useActions();
   const { go } = useNav();
   const now = useMinute();
   const [counts, reloadCounts] = useHuntCounts(task.id, true);
@@ -193,7 +189,6 @@ export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged
   const [accepting, setAccepting] = useState<HuntFind | null>(null);
   const [declining, setDeclining] = useState<HuntFind | null>(null);
   const [help, setHelp] = useState(false);
-  const [shortBy, setShortBy] = useState<{ minor: number; find: HuntFind } | null>(null);
   const hireEnded = hireEndedAt(finds ?? []);
   const phase = huntPhase(task, now, hireEnded);
   const reward = rupees(task.benchmark_minor / 100);
@@ -217,8 +212,8 @@ export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged
   const accept = async (find: HuntFind) => {
     if (busy) return;
     setBusy(find.id);
-    // Pay per task: web claims the payment tab inside this tap, before any wait (as when an offer is chosen).
-    const win = planB ? claimCheckoutWindow() : null;
+    // Web claims the payment tab inside this tap, before any wait (as when an offer is chosen).
+    const win = claimCheckoutWindow();
     try {
       const out = await huntAcceptFind(find.id);
       setAccepting(null);
@@ -227,22 +222,17 @@ export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged
         go('escrow', { taskId: task.id, title: task.title, who: find.finder_name ?? undefined, priceMinor: task.benchmark_minor, hunt: true, autoPay: newAutoPayToken() });
         return;
       }
+      // Paid before, and the find had not opened by itself: this opened it (337).
       dropCheckoutWindow(win);
-      celebrate(`Found it · ${find.finder_name ?? 'the finder'} is paid`);
       await load();
       onChanged();
     } catch (e) {
       dropCheckoutWindow(win);
-      if (e instanceof WalletShortError && !planB) {
-        setAccepting(null);
-        setShortBy({ minor: e.shortMinor, find });
-      } else {
-        flash(e instanceof Error ? e.message : 'Could not accept that find');
-        // Accepted, ended or answered on another device meanwhile: show how it stands now.
-        setAccepting(null);
-        void load();
-        onChanged();
-      }
+      flash(e instanceof Error ? e.message : 'Could not accept that find');
+      // Accepted, ended or answered on another device meanwhile: show how it stands now.
+      setAccepting(null);
+      void load();
+      onChanged();
     } finally {
       setBusy(null);
     }
@@ -297,9 +287,7 @@ export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged
       >
         <Icon name="lock" size={16} color={t.colors.accentDeep} strokeWidth={2.2} />
         <RNText style={tx('600', 12.5, t.colors.accentDeep, { flex: 1, lineHeight: 18 })}>
-          {planB
-            ? 'The photo, the shop’s name and the pin open once you tap This is it and pay.'
-            : 'The photo, the shop’s name and the pin unlock when you tap This is it. That pays the finder.'}
+          The photo, the shop’s name and the pin open once you tap This is it and pay.
         </RNText>
       </View>
       <HuntHelpLink onPress={() => setHelp(true)} />
@@ -411,20 +399,15 @@ export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged
       ) : null}
 
       <RNText style={tx('400', 12, t.colors.muted, { marginTop: 16, lineHeight: 18, textAlign: 'center' })}>
-        {planB ? 'Nothing found, nothing paid.' : 'You pay only when you tap This is it. Nothing found, nothing paid.'}
+        Nothing found, nothing paid.
       </RNText>
 
       <ConfirmDialog
         visible={accepting !== null}
-        {...(planB ? acceptFindWords({ total, posterFee: fees.posterFee }) : null)}
+        {...acceptFindWords({ total, posterFee: fees.posterFee })}
         icon="check"
-        title={planB ? 'This is it?' : `This is it? Pay ${reward}`}
-        message={
-          planB
-            ? undefined
-            : `${total} (the reward plus the ${Math.round(fees.posterFee * 100)}% service fee) is taken from your wallet and the finder is paid. The photo, the place and the pin unlock for you. The other finds are closed.`
-        }
-        confirmLabel={planB ? 'Yes, go to payment' : 'Yes, pay from wallet'}
+        title="This is it?"
+        confirmLabel="Yes, go to payment"
         busy={busy !== null}
         onCancel={() => setAccepting(null)}
         onConfirm={() => accepting && void accept(accepting)}
@@ -450,18 +433,6 @@ export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged
           ))}
         </View>
       </BottomSheet>
-      <AddFundsSheet
-        visible={shortBy !== null}
-        initialMinor={shortBy?.minor}
-        reason={shortBy ? `Your wallet is ${formatINR(shortBy.minor)} short to pay this find. Add at least that much, and the find is accepted as soon as the money arrives.` : undefined}
-        onClose={() => setShortBy(null)}
-        flash={flash}
-        onFunded={() => {
-          const find = shortBy?.find;
-          setShortBy(null);
-          if (find) void accept(find);
-        }}
-      />
     </View>
   );
 }

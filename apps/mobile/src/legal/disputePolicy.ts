@@ -37,7 +37,7 @@ export const DISPUTE_POLICY: { heading: string; text: string }[] = [
   },
   {
     heading: 'What the decision means',
-    text: 'Either the worker is paid (the price, less the TaskDrop fee) or the poster gets back everything they paid for the job, including the Service fee, into their TaskDrop wallet. The money is not split. The decision is final on TaskDrop; it does not take away any other legal right you have.',
+    text: 'Either the worker is paid (the price, less the TaskDrop fee), or the poster gets back everything they paid for the job, including the Service fee, to the card or UPI they paid with, or the money is split between them. The decision is final on TaskDrop; it does not take away any other legal right you have.',
   },
   {
     heading: 'Please do not',

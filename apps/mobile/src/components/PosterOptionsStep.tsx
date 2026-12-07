@@ -8,7 +8,6 @@ import { CREW_MAX, crewShareMinor, crewSizeFrom, type OptionKey, type Suggestion
 import { HUNT_NEEDS, HUNT_WINDOWS, defaultNeeds, needsFor, type HuntNeed, type HuntWindow } from '../lib/hunt';
 import type { Regular } from '../data/api';
 import { HuntHelpLink } from './Hunt';
-import { useMoneyMode } from '../lib/useMoneyMode';
 
 /**
  * The Options step of posting (owner, 2026-11-01): the extras a poster can
@@ -132,7 +131,6 @@ export function PosterOptionsStep({
   onHuntHelp?: () => void;
 }) {
   const t = useTheme();
-  const { planB } = useMoneyMode();
   const suggested = suggestions.map((s) => s.key);
   // Kept for the whole visit, so switching "Also notify" off does not hide it.
   const [arrivedWithPick] = useState(value.preferWorker !== null);
@@ -281,9 +279,7 @@ export function PosterOptionsStep({
     if (key === 'flash') {
       return (
         <RNText style={tx('500', 12, t.colors.signalDeep, { marginTop: 10, lineHeight: 17 })}>
-          {planB
-            ? 'Uses Auto-hire: the first offer at or under your price is accepted. You then pay for the task, and TaskDrop holds the money until you approve the work.'
-            : 'Uses Auto-hire: the first offer at or under your price is accepted and paid from your wallet, held safely until you approve.'}
+          Uses Auto-hire: the first offer at or under your price is accepted. You then pay for the task, and TaskDrop holds the money until you approve the work.
         </RNText>
       );
     }

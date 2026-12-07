@@ -31,7 +31,7 @@ test('the website list (registry.web.tsx) has the same screens, and Home stays i
     assert.match(web, new RegExp(`^import \\{ ${s} \\} from`, 'm'), s);
   }
   // The heavy and rarely used ones are fetched on demand.
-  for (const s of ['NearMapScreen', 'AiPostScreen', 'WalletScreen', 'AnalyticsScreen', 'BigDayScreen', 'PromoteScreen', 'CrewScreen', 'StreaksScreen', 'TermsScreen', 'HelpScreen']) {
+  for (const s of ['NearMapScreen', 'AiPostScreen', 'MoneyScreen', 'AnalyticsScreen', 'BigDayScreen', 'PromoteScreen', 'CrewScreen', 'StreaksScreen', 'TermsScreen', 'HelpScreen']) {
     assert.match(web, new RegExp(`^const ${s} = lazyScreen\\(`, 'm'), s);
   }
 });

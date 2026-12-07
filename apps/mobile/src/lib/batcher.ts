@@ -23,7 +23,7 @@ export const BATCHABLE_OPS: ReadonlySet<string> = new Set([
   'getEscrowHeld', 'listWalletActivity', 'getMoneyMode', 'getTaskHold', 'getMoneyLedger', 'listPayouts', 'listPayoutDestinations', 'listPromotions',
   'adAuctionRanks', 'platformFees', 'myStats', 'countNeedsAttention', 'listThreads', 'listMessages',
   'listNotifications', 'countUnreadNotifications', 'countUnreadFor', 'countMyReferrals', 'signMedia',
-  // Reads that used to leave on their own beside a batch (poster Home's workers and trends, the wallet's fees).
+  // Reads that used to leave on their own beside a batch (poster Home's workers and trends, the fees).
   'listActiveWorkers', 'trendingCategories', 'platformHighlights', 'topEarners', 'feesSince', 'notificationSides',
   'getNotification', 'getProof', 'listProofs', 'listMyDisputes', 'listDisputeReasons', 'listBlockedUsers', 'usernameAvailable',
   'listTickets', 'getTicket', 'accountDeletionCheck', 'platformStats', 'huntFinds', 'huntCounts',

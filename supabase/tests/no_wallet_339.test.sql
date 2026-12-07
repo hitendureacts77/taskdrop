@@ -42,31 +42,33 @@ exception when others then
 end;
 $$;
 
--- ---- 1. the wallet functions are gone, the switch is fixed ---------------------------------
+-- ---- 1. the wallet functions are switched off, the switch is fixed ---------------------------------
 do $$
 declare
   v_fn  text;
   v_err text;
 begin
   foreach v_fn in array array[
-    'public.cancel_withdrawal(uuid)',
-    'public.pay_task_from_wallet(uuid)',
-    'public.settle_cleared_earnings()', 'public.settle_my_cleared_earnings()',
-    'public.set_default_payout_destination(uuid)', 'public.my_payout_profile()',
-    'public.save_payout_profile(text, text)',
-    'public.admin_mark_payout(uuid, text, text)', 'public.admin_set_payout_method(text)',
-    'private.fund_task_from_wallet(uuid)', 'private.move_card_payment_to_wallet(uuid)'
+    'public.pay_task_from_wallet(gen_random_uuid())', 'public.set_default_payout_destination(gen_random_uuid())',
+    'public.save_payout_profile(''x'', ''ABCDE1234F'')',
+    'private.fund_task_from_wallet(gen_random_uuid())', 'private.move_card_payment_to_wallet(gen_random_uuid())'
   ] loop
-    if to_regprocedure(v_fn) is not null then
-      raise exception 'FAIL: % should be gone (339)', v_fn;
+    if coalesce(pg_temp.try('select ' || v_fn), '') not like 'There is no wallet any more%' then
+      raise exception 'FAIL: % should refuse (339)', v_fn;
     end if;
   end loop;
+  if public.settle_my_cleared_earnings() <> 0 or public.settle_cleared_earnings() <> 0
+     or exists (select 1 from public.my_payout_profile()) then
+    raise exception 'FAIL: the old wallet reads should answer nothing (339)';
+  end if;
 
   -- Names the old app's server code still mentions: they refuse everyone, the owner too.
   foreach v_fn in array array[
     'public.request_withdrawal(10000, ''x@upi'')', 'public.claim_payout_for_sending(gen_random_uuid())',
     'public.record_payout_sent(gen_random_uuid(), ''x'', ''UPI'')',
     'public.record_payout_status(gen_random_uuid(), ''x'', ''processed'')',
+    'public.cancel_withdrawal(gen_random_uuid())', 'public.admin_mark_payout(gen_random_uuid(), ''paid'')',
+    'public.admin_set_payout_method(''manual'')', 'public.settle_payout(gen_random_uuid(), ''paid'')',
     'public.unclaim_payout(gen_random_uuid(), ''x'')', 'public.fail_unsent_payout(gen_random_uuid(), ''x'')',
     'public.save_payout_fund_account(gen_random_uuid(), ''x'', ''y'')'
   ] loop

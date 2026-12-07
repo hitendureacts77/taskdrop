@@ -10,7 +10,6 @@ import { roughPlace } from '../../lib/place';
 import { presenceOf } from '../../lib/presence';
 import type { ViewRow } from '../../lib/taskRows';
 import { workerEarnsMinor, type HeldRates } from '../../lib/heldWords';
-import { shortDate } from '../../lib/walletClearing';
 import {
   FINDER_STAGES,
   WORKER_STAGES,
@@ -64,10 +63,8 @@ export function earnOf(row: ViewRow, task: Task | null, rates: HeldRates): numbe
   return workerEarnsMinor(row.escrowMinor ?? 0, rates, task?.locked_minor ?? (row.escrowMinor ? null : row.priceMinor));
 }
 
-/** The money line under a closed DONE · PAID row: what was earned and when it can be withdrawn. */
-export function earnedLine(earnMinor: number, task: Task | null, now: number): string {
-  const clear = task?.clear_at ? new Date(task.clear_at) : null;
-  if (clear && clear.getTime() > now) return `${formatINR(earnMinor)} earned · clears ${shortDate(clear)}, then withdraw`;
+/** The money line under a closed DONE · PAID row: what was earned. */
+export function earnedLine(earnMinor: number): string {
   return `${formatINR(earnMinor)} earned`;
 }
 
@@ -151,15 +148,11 @@ export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, 
   const area = areaOf(task);
   const pill = workerPill(row.state, task?.status, row.wait);
 
-  // The money block already says what was earned, so the hint keeps only when it clears.
-  const clears = row.state === 'DONE · PAID' ? earnedLine(earn, task, now).split(' · ')[1] : undefined;
   // Work sent: the date line says when it completes by itself, or that it waits for the customer.
   const sent = row.state === 'WORK DONE · WAITING FOR CUSTOMER' && task?.status !== 'REVISION_REQUESTED';
 
   const hint: CardHint | null = pending
     ? { tone: 'mut', text: 'Waiting for the customer' }
-    : clears
-      ? { tone: 'mut', text: clears.charAt(0).toUpperCase() + clears.slice(1) }
       : next && !next.timer && !sent
         ? { tone: next.tone === 'accent' ? 'acc' : next.tone === 'signal' && row.state !== 'WAITING ON PAYMENT' ? 'coral' : 'mut', text: next.text }
         : null;

@@ -112,7 +112,7 @@ export function wonView(pending: readonly WonHire[]): WonView | null {
 /** Screens where the popup must wait: signing in and setting up, the walkthrough, and anything about paying. */
 const BLOCKED = new Set([
   'splash', 'intro', 'welcome', 'signup', 'setup', 'pickUsername', 'workerSetup',
-  'escrow', 'invites', 'swipe', 'wallet', 'withdraw', 'promote', 'confirm', 'compare',
+  'escrow', 'invites', 'swipe', 'money', 'promote', 'confirm', 'compare',
 ]);
 export const wonMayShowOn = (screen: string): boolean => !BLOCKED.has(screen);
 

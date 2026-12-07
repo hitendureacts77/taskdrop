@@ -15,7 +15,7 @@ test("the bell on an open page counts a new notification without a refresh (Phas
   try {
     const ashaPage = await ashaContext.newPage();
     await ashaPage.goto("/");
-    await expect(ashaPage.getByText("Wallet").first()).toBeVisible();
+    await expect(ashaPage.getByText("Money").first()).toBeVisible();
     // The bell counts one side at a time and a quote is for the poster, so be in Hire mode.
     await ashaPage.getByText("Hire", { exact: true }).first().click();
     const asha = apiAs(request, await accessToken(ashaPage));

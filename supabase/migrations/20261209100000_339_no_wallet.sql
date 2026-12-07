@@ -1,7 +1,7 @@
 -- 339: no wallet (owner, 7 Dec 2026, plan 1.40 C). Pay per task is the only money flow.
 --
 -- Stops for good: top-ups, paying from a balance, clearing days, withdrawals and RazorpayX payouts.
--- DELETES NO ROWS and drops no table: the old test data is cleared separately, after the owner's yes
+-- DELETES NO ROWS and drops no table and no function (AGENTS.md rule 2: migrations only add): the old test data is cleared separately, after the owner's yes
 -- (docs/design/no-wallet/clear-old-wallet-data.sql).
 --
 -- Kept on purpose:
@@ -331,23 +331,80 @@ begin
 end;
 $fn$;
 
--- ---------------------------------------------------------------- 4: the wallet-only functions go
+-- ---------------------------------------------------------------- 4: the wallet-only functions are switched off
+-- The names stay (an older app, the old admin or CI's old-app check still names them) and nothing is behind them:
+-- they refuse in plain words, or answer "nothing here" where an older app reads quietly. Who may call them is
+-- unchanged, except the staff and server ones of the first block, which nobody may call now.
 
-drop function if exists public.cancel_withdrawal(uuid);
-drop function if exists public.pay_task_from_wallet(uuid);
-drop function if exists public.settle_cleared_earnings();
-drop function if exists public.settle_my_cleared_earnings();
-drop function if exists public.set_default_payout_destination(uuid);
-drop function if exists public.my_payout_profile();
-drop function if exists public.save_payout_profile(text, text);
-drop function if exists public.settle_payout(uuid, text, text, text);
-drop function if exists public.admin_mark_payout(uuid, text, text);
-drop function if exists public.admin_set_payout_method(text);
-drop function if exists private.fund_task_from_wallet(uuid);
-drop function if exists private.move_card_payment_to_wallet(uuid);
+create or replace function public.cancel_withdrawal(p_payout_id uuid)
+returns public.payouts language plpgsql set search_path to '' as $$
+begin
+  raise exception 'Withdrawals have closed. Each task is paid straight to your UPI or bank.';
+end;
+$$;
+create or replace function public.pay_task_from_wallet(p_task_id uuid)
+returns public.tasks language plpgsql set search_path to '' as $$
+begin
+  raise exception 'There is no wallet any more. Each task is paid straight to the worker’s UPI or bank.';
+end;
+$$;
+create or replace function public.set_default_payout_destination(p_destination_id uuid)
+returns public.payout_destinations language plpgsql set search_path to '' as $$
+begin
+  raise exception 'There is no wallet any more. Each task is paid straight to the worker’s UPI or bank.';
+end;
+$$;
+create or replace function public.save_payout_profile(p_legal_name text, p_pan text)
+returns public.payout_profiles language plpgsql set search_path to '' as $$
+begin
+  raise exception 'There is no wallet any more. Each task is paid straight to the worker’s UPI or bank.';
+end;
+$$;
+create or replace function public.admin_mark_payout(p_payout_id uuid, p_status text, p_note text default null)
+returns public.payouts language plpgsql set search_path to '' as $$
+begin
+  raise exception 'Withdrawals have closed. Each task is paid straight to your UPI or bank.';
+end;
+$$;
+create or replace function public.admin_set_payout_method(p_method text)
+returns text language plpgsql set search_path to '' as $$
+begin
+  raise exception 'Withdrawals have closed. Each task is paid straight to your UPI or bank.';
+end;
+$$;
+create or replace function public.settle_payout(p_payout_id uuid, p_outcome text, p_reference text default null, p_note text default null)
+returns public.payouts language plpgsql set search_path to '' as $$
+begin
+  raise exception 'Withdrawals have closed. Each task is paid straight to your UPI or bank.';
+end;
+$$;
+create or replace function public.settle_my_cleared_earnings()
+returns integer language sql set search_path to '' as $$
+  select 0;
+$$;
+create or replace function public.settle_cleared_earnings()
+returns integer language sql set search_path to '' as $$
+  select 0;
+$$;
+create or replace function public.my_payout_profile()
+returns table (legal_name text, pan_last4 text, updated_at timestamptz) language sql stable set search_path to '' as $$
+  select null::text, null::text, null::timestamptz where false;
+$$;
+create or replace function private.fund_task_from_wallet(p_task_id uuid)
+returns public.tasks language plpgsql set search_path to '' as $$
+begin
+  raise exception 'There is no wallet any more. Each task is paid straight to the worker’s UPI or bank.';
+end;
+$$;
+create or replace function private.move_card_payment_to_wallet(p_task_id uuid)
+returns bigint language plpgsql set search_path to '' as $$
+begin
+  raise exception 'There is no wallet any more. Each task is paid straight to the worker’s UPI or bank.';
+end;
+$$;
+revoke all on function public.settle_payout(uuid, text, text, text), public.settle_cleared_earnings(),
+  public.admin_mark_payout(uuid, text, text), public.admin_set_payout_method(text) from public, anon, authenticated, service_role;
 
--- These eight are still named by the old app's server code, which CI checks (scripts/check-old-app-db.mjs), so the
--- names stay and nothing is behind them. Who may call them is unchanged.
 create or replace function public.request_withdrawal(p_amount_minor bigint, p_destination text default null, p_destination_id uuid default null)
 returns public.payouts language plpgsql set search_path to '' as $$
 begin

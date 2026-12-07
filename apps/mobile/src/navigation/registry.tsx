@@ -24,8 +24,8 @@ import { ChatScreen } from '../screens/ChatScreen';
 import { ReviewScreen } from '../screens/ReviewScreen';
 import { ReviewSentScreen } from '../screens/ReviewSentScreen';
 // Money & profile (Sonnet agent)
-import { SpendingScreen, WalletScreen } from '../screens/WalletScreen';
-import { WithdrawScreen } from '../screens/WithdrawScreen';
+import { SpendingScreen } from '../screens/SpendingScreen';
+import { MoneyScreen } from '../screens/MoneyScreen';
 import { OrdersScreen } from '../screens/OrdersScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { AnalyticsScreen } from '../screens/AnalyticsScreen';
@@ -91,8 +91,7 @@ export const REGISTRY: Partial<Record<ScreenName, ComponentType>> = {
   get chat() { return ChatScreen; },
   get review() { return ReviewScreen; },
   get reviewSent() { return ReviewSentScreen; },
-  get wallet() { return WalletScreen; },
-  get withdraw() { return WithdrawScreen; },
+  get money() { return MoneyScreen; },
   get orders() { return OrdersScreen; },
   get profile() { return ProfileScreen; },
   get analytics() { return AnalyticsScreen; },

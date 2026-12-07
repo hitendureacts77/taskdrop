@@ -90,7 +90,7 @@ const SCREENS: Screen[] = [
     phone: { earn: true },
     open: async () => {},
   },
-  { id: "wallet", hire: true, dark: ["poster"], phone: { hire: true }, open: ({ page }) => tab(page, "Wallet") },
+  { id: "money", hire: true, dark: ["poster"], phone: { hire: true }, open: ({ page }) => tab(page, "Money") },
   { id: "profile", hire: true, dark: ["poster"], phone: { hire: true }, open: ({ page }) => tab(page, "Profile") },
   {
     id: "account",
@@ -145,7 +145,7 @@ function plans(desktop: boolean): Plan[] {
 async function run(page: Page, p: Plan, wide: boolean) {
   await stabilise(page, p.theme, p.mode, p.screen.overrides, { liveTiles: wide });
   await page.goto("/");
-  // Signed in = the navigation is there (the tablet rail has no words, so not "Wallet" as in expectSignedIn).
+  // Signed in = the navigation is there (the tablet rail has no words, so not "Money" as in expectSignedIn).
   await page.getByRole("link", { name: "Home" }).or(page.getByRole("tab", { name: "Home" })).first().waitFor({ timeout: 30_000 });
   const staging = page.getByRole("button", { name: "Got it", exact: true });
   if (await staging.isVisible({ timeout: 3000 }).catch(() => false)) await staging.click();

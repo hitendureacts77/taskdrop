@@ -47,7 +47,7 @@ export function ScreenScope({
   params: NavParams;
   /** Ignored here; the route counts its own focus. */
   focus?: number;
-  /** Which screen this is: the wallet always asks again when shown (lib/freshness.ts). */
+  /** Which screen this is: the Money tab always asks again when shown (lib/freshness.ts). */
   name?: ScreenName;
   children: React.ReactNode;
 }) {
@@ -57,7 +57,7 @@ export function ScreenScope({
   const was = useRef(focused);
   // Coming back only counts when the screen is not fresh: loaded half a minute ago or more, or
   // something changed since (lib/freshness.ts). Back from a quick look at a task, nothing is re-asked.
-  // The wallet always counts (3.5b): money is never shown from what was read before.
+  // The Money tab always counts (3.5b): money is never shown from what was read before.
   const loaded = useRef<Stamp>(stamp());
   if (focused && !was.current && (!screenMayReuse(name) || !isFresh(loaded.current))) {
     count.current += 1;

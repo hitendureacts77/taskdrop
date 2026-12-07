@@ -12,7 +12,7 @@ import { noteChange } from '../lib/freshness';
  * changes. Every such change writes a notification for that person
  * (migration 076 closed the last gaps), and notifications are delivered live.
  * Each one nudges this counter, so a screen that already refetches when
- * useFocusTick() changes -- wallet, feed, my tasks, profile -- picks the change
+ * useFocusTick() changes -- money, feed, my tasks, profile -- picks the change
  * up without anyone pulling to refresh.
  *
  * It also goes up when the app returns to the foreground (on the web that is

@@ -18,7 +18,7 @@ import { finish, settle, stabilise, type Overrides } from "./desktopWebKit";
  *           content of at least 960 px, or an aside. Maps and other full-bleed screens are exempt (a full map has no
  *           page header on purpose, so it has no avatar menu either: 0 or 1 there, exactly 1 elsewhere).
  *   Self-check: the last test adds a phone-style title, a second avatar menu, a back arrow, a wide button and a
- *   narrow column to the Wallet in the page and fails if any rule does not notice, so a passing run means something.
+ *   narrow column to the Money tab in the page and fails if any rule does not notice, so a passing run means something.
  *   (rule 3, "content sits on cards", and rule 5, "under 1024 nothing changes", are not measurable this way:
  *    rule 5 is the pixel guard in desktopWeb.spec.ts.)
  *
@@ -91,7 +91,7 @@ const SCREENS: Screen[] = [
       await page.getByText("Start earning", { exact: true }).filter({ visible: true }).first().waitFor();
     },
   },
-  { id: "wallet-hire", mode: "poster", open: (p) => tab(p, "Wallet") },
+  { id: "money-hire", mode: "poster", open: (p) => tab(p, "Money") },
   { id: "profile-hire", mode: "poster", open: (p) => tab(p, "Profile") },
   { id: "account-hire", mode: "poster", open: (p) => tab(p, "Settings") },
   { id: "help-hire", mode: "poster", open: (p) => tab(p, "Help") },
@@ -187,8 +187,8 @@ function measureInPage(): Measured {
   const title = heading ? label(heading) : null;
 
   // Rule 1a. A title row is a heading-sized, heading-weight piece of text that says the page's own title, sits just
-  // under the header and is not inside a card (a card's own section heading may reuse the word: "Wallet" on the
-  // wallet card is not a phone header). Tolerant on purpose: only the first 220 px under the header are looked at.
+  // under the header and is not inside a card (a card's own section heading may reuse the word: "Money" on the
+  // money card is not a phone header). Tolerant on purpose: only the first 220 px under the header are looked at.
   const bordered = (el: Element) => {
     for (let a: Element | null = el; a && a !== document.body; a = a.parentElement) {
       const cs = getComputedStyle(a);
@@ -367,16 +367,16 @@ for (const screen of SCREENS) {
 }
 
 /**
- * The checks must be able to fail. On the real Wallet screen (which passes every rule above) this adds, in the page
+ * The checks must be able to fail. On the real Money screen (which passes every rule above) this adds, in the page
  * itself, one thing that breaks each rule: a phone-style title row, a second avatar menu, an icon-only back arrow, a
  * 700 px wide filled button, and a column narrowed to 700 px. Every rule must then report it. Nothing is saved or sent.
  */
 test("desktop rules 1440: the checks catch a phone-style page", async ({ page }, info) => {
   test.skip(info.project.name !== "web-desktop-1440", "measured by web-desktop-1440 only");
-  const screen = SCREENS.find((s) => s.id === "wallet-hire")!;
+  const screen = SCREENS.find((s) => s.id === "money-hire")!;
   await load(page, screen);
   const before = verdicts(screen, await page.evaluate(measureInPage), 1440);
-  for (const rule of RULES) expect(before[rule], `the untouched wallet breaks ${rule}`).toEqual([]);
+  for (const rule of RULES) expect(before[rule], `the untouched Money screen breaks ${rule}`).toEqual([]);
   await page.evaluate(() => {
     const menu = Array.from(document.querySelectorAll('[aria-label="Account menu"]')).find((e) => e.getBoundingClientRect().width > 0)!;
     let row: Element = menu;

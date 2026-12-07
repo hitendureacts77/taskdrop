@@ -157,8 +157,8 @@ export function wipeCount(): number {
   return wipes;
 }
 
-/** Screens that always ask again when shown, whatever the 30-second rule says: the wallet (3.5b). */
-const ALWAYS_ASK_SCREENS: ReadonlySet<string> = new Set(['wallet']);
+/** Screens that always ask again when shown, whatever the 30-second rule says: the Money tab (3.5b). */
+const ALWAYS_ASK_SCREENS: ReadonlySet<string> = new Set(['money']);
 
 /** Whether coming back to `screen` may skip asking again while it is fresh. */
 export function screenMayReuse(screen: string | null | undefined): boolean {

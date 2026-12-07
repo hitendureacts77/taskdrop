@@ -38,8 +38,6 @@ export type AppConfig = {
     signInWhatsApp: boolean;
     posting: boolean;
     bidding: boolean;
-    topups: boolean;
-    withdrawals: boolean;
     promotions: boolean;
     chatPhotos: boolean;
     /** Plan 3.5b layer A: may the app reuse the same-for-everyone lists for a short time? Off unless the server says true. */
@@ -66,8 +64,6 @@ export const OPEN_CONFIG: AppConfig = {
     signInWhatsApp: false,
     posting: true,
     bidding: true,
-    topups: true,
-    withdrawals: true,
     promotions: true,
     chatPhotos: true,
     publicCache: false,
@@ -104,8 +100,6 @@ export function normaliseConfig(raw: unknown): AppConfig {
       signInWhatsApp: f.signInWhatsApp === true,
       posting: feature('posting'),
       bidding: feature('bidding'),
-      topups: feature('topups'),
-      withdrawals: feature('withdrawals'),
       promotions: feature('promotions'),
       chatPhotos: feature('chatPhotos'),
       // Unlike the others, missing or odd means OFF: reusing answers is the thing that must be opted into.

@@ -36,7 +36,7 @@ export const ACCOUNT_CLOSED = 'This account is closed. Contact support.';
 export class ApiError extends Error {
   readonly code: string | null;
   readonly raw: string;
-  /** A detail a SQL function wrote on purpose (the wallet shortfall); null otherwise. */
+  /** A detail a SQL function wrote on purpose; null otherwise. */
   readonly details: string | null;
   /** The server said the same request may simply be sent again (a slow payment company; nothing was charged). */
   readonly retryable: boolean;

@@ -18,7 +18,7 @@ import { ReviewsCard } from '../components/ReviewsCard';
 import { ConfirmDialog } from '../components/kit';
 import { AppHeader } from '../components/AppHeader';
 import { TabTitle } from '../components/TabTitle';
-import { PayoutDestinationSheet } from '../components/PayoutDestinationSheet';
+import { PayeeSheet } from '../components/PayeeSheet';
 import { HeroBackground } from '../components/Hero';
 import { Ripples } from '../components/Ripples';
 import { GuestNote } from '../components/GuestBits';
@@ -57,7 +57,7 @@ function SlideIn({ delay, children }: { delay: number; children: React.ReactNode
 }
 
 // The account pages both sides share, grouped as one card. Anything already a
-// tab (wallet, my tasks) or a header icon (messages, notifications) is not
+// tab (money, my tasks) or a header icon (messages, notifications) is not
 // repeated here. Terms, Privacy and Sign out sit in a line of links below.
 type MenuRow = { icon: IconName; label: string; go: ScreenName; params?: NavParams; act?: () => void };
 
@@ -155,9 +155,9 @@ export function ProfileScreen() {
   const memberRows: MenuRow[] = worker
     ? [{ icon: 'trending' as IconName, label: 'My earnings and tasks', go: 'analytics' as ScreenName }, ...WORKER_ROWS]
     : POSTER_ROWS.filter((r) => r.go !== 'regulars' || regulars.length === 0); // the faces row below opens the same page
-  // Rows the account drawer had that no other tab carries: the bank or UPI accounts and How TaskDrop works (decision 2, task 1.19).
+  // Rows the account drawer had that no other tab carries: the bank or UPI and How TaskDrop works (decision 2, task 1.19).
   const accountRows: MenuRow[] = [
-    { icon: 'card' as IconName, label: 'Bank & UPI accounts', go: 'profile', act: () => setAccounts(true) },
+    { icon: 'card' as IconName, label: 'Bank or UPI', go: 'profile', act: () => setAccounts(true) },
     { icon: 'sparkle' as IconName, label: WALK_COPY.menuLabel, go: 'intro', params: { replay: true } },
   ];
   // A guest keeps Help, the tour and feedback; the rest is about an account they do not have yet.
@@ -398,7 +398,7 @@ export function ProfileScreen() {
   );
   const modeBlock = desk ? <View style={deskCard}>{modeBlockInner}</View> : modeBlockInner;
 
-  // I7: invite a friend with my referral code (the Wallet card stays too).
+  // I7: invite a friend with my referral code .
   const inviteCard =
     userId && !guest && profile?.referral_code ? (
       <View style={{ ...cardSurface(t, 18), flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14, marginTop: desk ? 0 : 16 }}>
@@ -713,7 +713,7 @@ export function ProfileScreen() {
           </ScrollView>
         }
       />
-      <PayoutDestinationSheet visible={accounts} onClose={() => setAccounts(false)} onChanged={() => {}} />
+      <PayeeSheet visible={accounts} onClose={() => setAccounts(false)} />
       <ConfirmDialog
         visible={confirmSignOut}
         danger

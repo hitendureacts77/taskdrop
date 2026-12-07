@@ -33,9 +33,7 @@ export type TaskCtx = {
 };
 
 type AppState = {
-  balance: number; // paise
-  escrow: number;
-  clearing: number;
+  escrow: number; // paise
   doneMap: Record<string, number>; // title -> 0|1|2
   startMap: Record<string, boolean>;
   startedAt: Record<string, number>;
@@ -48,7 +46,7 @@ type AppState = {
 type AppStateCtx = AppState & {
   flash: (msg: string) => void;
   celebrate: (msg?: string) => void;
-  setMoney: (key: 'balance' | 'escrow' | 'clearing', target: number) => void;
+  setMoney: (key: 'escrow', target: number) => void;
   setOpenTask: (t: TaskCtx | null) => void;
   startTask: (title: string) => void;
   setDone: (title: string, level: number) => void;
@@ -66,12 +64,10 @@ const StateCtx = createContext<(AppState & Pick<AppStateCtx, 'doneOf'>) | null>(
 const FxCtx = createContext<{ toast: string | null; burst: boolean } | null>(null);
 
 const INITIAL: AppState = {
-  // Zero, not a showroom figure. These are what the UI shows before the real
-  // wallet has loaded, and a number invented here is indistinguishable on
+  // Zero, not a showroom figure. This is what the UI shows before the real
+  // figure has loaded, and a number invented here is indistinguishable on
   // screen from money the person actually has.
-  balance: 0,
   escrow: 0,
-  clearing: 0,
   doneMap: { 'Photograph a flat before I rent it': 1 },
   startMap: {},
   startedAt: {},
@@ -109,7 +105,7 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
 
   // One update, not an animation: counting up here redrew every screen that reads this state 24 times in half a
   // second, and no screen drew the in-between numbers (review C14).
-  const setMoney = useCallback((key: 'balance' | 'escrow' | 'clearing', target: number) => {
+  const setMoney = useCallback((key: 'escrow', target: number) => {
     setS((p) => (p[key] === target ? p : { ...p, [key]: target }));
   }, []);
 

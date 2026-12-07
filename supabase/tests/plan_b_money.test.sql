@@ -225,11 +225,6 @@ begin
   perform pg_temp.as_operator();
   perform public.plan_b_save_payee(v_worker, 'simulated', 'acc_test_worker', 'active', 'upi', 'UPI ••••@okhdfc');
 
-  -- ---- 339: top-ups and wallet payments are gone ------------------------------------------
-  assert not exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace
-                      and proname in ('pay_task_from_wallet', 'settle_cleared_earnings', 'cancel_withdrawal')),
-    'the wallet functions must be gone';
-
   -- ---- row 1-2: hire opens a hold; paying holds it ---------------------------------------
   v_task := pg_temp.hire(v_poster, v_worker, v_price, 'planb approve');
   v_hold := pg_temp.hold_of(v_task);
