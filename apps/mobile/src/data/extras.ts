@@ -114,7 +114,7 @@ export const countUnreadFor = (side: 'poster' | 'worker') =>
   reuseWhileFresh('countUnreadFor', side, () => ask<number>('countUnreadFor', { side }, 0)).catch(() => 0);
 
 /**
- * The bell's number and the Messages dot for one side, from the same newest UNREAD_WINDOW alerts the
+ * The bell's number (no chat messages) and the Messages dot for one side, from the same newest UNREAD_WINDOW alerts the
  * Notifications screen lists, with the same side rule (W3-12), so the badge always equals the list.
  * Reused for a few seconds like the old count (lib/freshness.ts).
  */
@@ -145,6 +145,17 @@ export async function markNotificationsRead(ids?: string[]): Promise<void> {
 export async function markChatRead(taskId: string): Promise<void> {
   const list = await listNotifications(UNREAD_WINDOW);
   const ids = list.filter((n) => n.kind === 'message' && n.task_id === taskId && !n.read_at).map((n) => n.id);
+  if (ids.length > 0) await markNotificationsRead(ids);
+}
+
+/**
+ * The bell no longer lists chat messages (1.38 E), so an alert for a chat the Inbox does not show could never be
+ * opened and its dot would stay for ever: those are marked read when the Inbox has loaded its list.
+ */
+export async function markStrayChatAlertsRead(shownTaskIds: readonly string[]): Promise<void> {
+  const shown = new Set(shownTaskIds);
+  const list = await listNotifications(UNREAD_WINDOW);
+  const ids = list.filter((n) => n.kind === 'message' && !n.read_at && !(n.task_id && shown.has(n.task_id))).map((n) => n.id);
   if (ids.length > 0) await markNotificationsRead(ids);
 }
 

@@ -5,6 +5,7 @@ import { useMode } from '../providers/ModeProvider';
 import { useApp } from '../providers/AppStateProvider';
 import { openNotification, opensMoneyPage } from '../lib/openNotification';
 import { markNotificationsRead, subscribeToNotifications } from '../data/extras';
+import { popsUp } from '../lib/notificationKinds';
 import { onNotificationTap, setupPush, showLocal } from '../lib/push';
 import { appPlatform, appVersion, installId, osVersion } from '../lib/appInfo';
 import { callApi } from '../lib/gateway';
@@ -34,7 +35,7 @@ export function PushBridge() {
     void setupPush();
     // A notification (a new offer, a task picked) may change what the home-screen widgets show (Android only).
     const off = subscribeToNotifications(userId, (n) => {
-      void showLocal(n);
+      if (popsUp(n)) void showLocal(n);
       void syncWidgets({ force: true });
     });
     return () => {

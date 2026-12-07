@@ -20,14 +20,17 @@ export function onSide(id: string, sides: ReadonlyMap<string, AlertSide>, side: 
   return s === 'both' || s === side;
 }
 
-/** Unread alerts on this side, and how many of them are messages (the Messages icon's dot). */
+/** Chat messages belong to the Messages icon, never to the bell (1.38 E). */
+export const inBell = (n: { kind: string }): boolean => n.kind !== 'message';
+
+/** Unread on this side: the bell's number, and apart from it the messages (the Messages icon's dot). */
 export function unreadSummary(rows: readonly Row[], sides: ReadonlyMap<string, AlertSide>, side: Side): { total: number; messages: number } {
   let total = 0;
   let messages = 0;
   for (const r of rows) {
     if (r.read_at || !onSide(r.id, sides, side)) continue;
-    total += 1;
-    if (r.kind === 'message') messages += 1;
+    if (inBell(r)) total += 1;
+    else messages += 1;
   }
   return { total, messages };
 }
