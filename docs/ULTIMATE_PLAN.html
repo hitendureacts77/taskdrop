@@ -3049,7 +3049,7 @@ Typical tickets are small, around ₹150 to ₹1,000 per task. All users are 18+
 </ul>
 </details>
 <details id="t1-37" data-short="Old opening screens back">
-<summary>[CLAUDE] <b>1.37</b> Your 6 Dec 10:58 PM recording: the old opening screens are back, and only the onboarding video is new <small>· added 6 Dec · Done 6 Dec 2026 · waiting for your look on the phone (needs the new app)</small></summary>
+<summary>[CLAUDE] <b>1.37</b> Your 6 Dec 10:58 PM recording: the old opening screens are back, and only the onboarding video is new <small>· added 6 Dec · Done 6 Dec 2026 · new app on your phone 7 Dec · waiting for your look on the phone</small></summary>
 <p><strong>What you said:</strong> "You have changed my old screen. I just asked you to change the onboarding video, that's it." After guest mode, show the onboarding; the "?" must show it too; and a new customer who signs in must get it.</p>
 <p><strong>Built:</strong></p>
 <ul>
@@ -7315,6 +7315,7 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
 <hr>
 <h2 id="changelog">Changelog</h2>
 <ul>
+<li><strong>2026-12-07 (New staging app on your phone · Done 7 Dec):</strong> [x] the 6 Dec 11:59 PM build (<code>taskdrop-staging-6dec-1-37.apk</code>, tasks 1.36 and 1.37) is installed over USB; it opens without a crash and shows "How TaskDrop works" with the Hire / Earn switch above the video. Waiting for your look on the phone.</li>
 <li><strong>2026-12-06 (Old opening screens back, task 1.37 · Done 6 Dec):</strong> [x] sign-in page first again; the demo video opens after guest mode, at each account's first sign-in and from every "?" (the "?" skipped the video on Android, fixed); two-step setup back. This replaces the 1.33 order (pick page and video before sign-in). Waiting for your look on the phone.</li>
 <li><strong>2026-12-06 (Browser tests match the new demo, tasks 1.33 and 1.36 · Done 7 Dec):</strong> [x] the full browser tests could not pass after the demo videos replaced the old walkthrough: the demo opened over the screens the tests use, and runs hit the 60-minute limit. The tests now start as a device that has already seen the demo, and the walkthrough tests check the demo itself. No app change. PR 926 is now tested: two-person test green (948 calls over 184 operations, nothing leaked), full browser run green on <code>0a776fb1</code> (158 passed, 1 passed on its second try: the wallet text on a phone). The new late-worker rule is checked by the database tests, not in the browser.</li>
 <li><strong>2026-12-06 (Every flow checked, drawn and fixed, task 1.36 · Done 6 Dec):</strong> [x] you asked for every flow to be checked like a person would. Task 1.36 has the flow drawings (the life of a task, stopping at each step and the money, special tasks, people), the logic bugs fixed (migrations 331 to 334, PR 923). You answered its 3 questions the same day ("Yes, all three"): no 5% for a late worker, City Hunt hidden until after launch, support can fix a wrong birth date (migration 335).</li>
