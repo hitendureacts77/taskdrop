@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ASHA, RAVI, accessToken, apiAs, must } from "./helpers";
+import { ASHA, RAVI, accessToken, apiAs, closeWonPopup, must } from "./helpers";
 
 /**
  * Phase 5: the website has no push, so the bell must update on its own (a realtime ping), without a
@@ -14,6 +14,7 @@ test("the bell on an open page counts a new notification without a refresh (Phas
   const raviContext = await browser.newContext({ storageState: RAVI.state });
   try {
     const ashaPage = await ashaContext.newPage();
+    await closeWonPopup(ashaPage);
     await ashaPage.goto("/");
     await expect(ashaPage.getByText("Money").first()).toBeVisible();
     // The bell counts one side at a time and a quote is for the poster, so be in Hire mode.
@@ -70,6 +71,7 @@ test("notification settings: kind chips, the gear, and a switch the server keeps
   const context = await browser.newContext({ storageState: ASHA.state });
   try {
     const page = await context.newPage();
+    await closeWonPopup(page);
     await page.goto("/notifications");
     // The first chip is "Any type" (plan 1.31 D, PR 894).
     for (const chip of ["Any type", "Offers", "Money", "Updates"]) {

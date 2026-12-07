@@ -87,6 +87,7 @@ test('the picture of a person\'s state changes when a task, a destination, the w
   assert.notEqual(stateOf({ ...base, tasks: [{ id: 't1', status: 'cancelled', title: 'x' }] }), same);
   assert.notEqual(stateOf({ ...base, destinations: [] }), same);
   assert.notEqual(stateOf({ ...base, wallet: { balance: 4 } }), same);
+  assert.equal(stateOf({ ...base, wallet: { ...base.wallet, updated_at: '2026-12-07T12:53:44Z' } }), same, 'the time of asking is not a change');
   assert.notEqual(stateOf({ ...base, notifications: [1] }), same);
 });
 

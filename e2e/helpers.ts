@@ -217,6 +217,15 @@ export async function expectSignedIn(page: Page) {
 }
 
 /**
+ * The seed accounts hire each other, so "You won the offer!" (plan 1.40 B) can open over any main page: close it, as a
+ * person would, whenever it is in the way. Call it once on a page before using it.
+ */
+export async function closeWonPopup(page: Page): Promise<void> {
+  const won = page.getByRole("dialog", { name: /^(You won the offer!|Your find was chosen!)$/ });
+  await page.addLocatorHandler(won, () => won.getByText("Later", { exact: true }).click());
+}
+
+/**
  * A fresh browser, once signed in, is shown "How staging works" (components/StagingWelcome.tsx), which covers the
  * screen until it is closed. It may open a moment after the page, so wait a little for it. Closing it is kept in
  * the browser's storage: a saved sign-in made after this never shows it again. After it, "How TaskDrop works"
@@ -224,10 +233,7 @@ export async function expectSignedIn(page: Page) {
  * already remembers an account's first time does not wait for it.
  */
 export async function closeStagingCard(page: Page): Promise<void> {
-  // The seed accounts hire each other, so "You won the offer!" (plan 1.40 B) can open over any main page: close it, as
-  // a person would, whenever it is in the way.
-  const won = page.getByRole("dialog", { name: /^(You won the offer!|Your find was chosen!)$/ });
-  await page.addLocatorHandler(won, () => won.getByText("Later", { exact: true }).click());
+  await closeWonPopup(page);
   const staging = page.getByRole("button", { name: "Got it", exact: true });
   await staging.waitFor({ timeout: 4_000 }).then(
     () => staging.click(),
