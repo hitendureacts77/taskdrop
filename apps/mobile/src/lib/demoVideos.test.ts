@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEMO_TINTS, DEMO_VIDEOS, SEEK_SETTLE_MS, STAGE, STAGE_SPOTS, chapterIndexAt, continueTarget, demoQueue, demoUrl, endGate, staleAfterSeek, stageRect, type DemoKey } from './demoVideos.ts';
+import { DEMO_QUEUE, DEMO_TINTS, DEMO_VIDEOS, SEEK_SETTLE_MS, STAGE, STAGE_SPOTS, chapterIndexAt, continueTarget, demoUrl, endGate, staleAfterSeek, stageRect, type DemoKey } from './demoVideos.ts';
 
 const KEYS: DemoKey[] = ['hire', 'earn', 'map'];
 
@@ -44,9 +44,8 @@ test('Continue jumps to the next part, and from the last part to what comes afte
   assert.equal(continueTarget('earn', 70), 'end');
 });
 
-test('all three videos play: your own side, the other side, then the map', () => {
-  assert.deepEqual(demoQueue('hire'), ['hire', 'earn', 'map']);
-  assert.deepEqual(demoQueue('earn'), ['earn', 'hire', 'map']);
+test('all three videos play, always Hire, then Earn, then the map', () => {
+  assert.deepEqual(DEMO_QUEUE, ['hire', 'earn', 'map']);
 });
 
 test('after Continue, the old time the player still reports is ignored until it has arrived', () => {

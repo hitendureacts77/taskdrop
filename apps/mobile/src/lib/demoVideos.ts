@@ -111,11 +111,9 @@ export function continueTarget(key: DemoKey, t: number): number | 'end' {
 
 /**
  * What "How TaskDrop works" plays, from the first open and from every "?" alike: all three videos, one bar each
- * (owner, 7 Dec 2026). The side the person is on comes first, then the other side, then the map.
+ * (owner, 7 Dec 2026). Always in this order, whichever side the person is on: Hire, Earn, Map (owner, same day).
  */
-export function demoQueue(side: DemoSide): DemoKey[] {
-  return [side, side === 'hire' ? 'earn' : 'hire', 'map'];
-}
+export const DEMO_QUEUE: readonly DemoKey[] = ['hire', 'earn', 'map'];
 
 /**
  * After Continue the player may still report the time it was at before the jump. Until it has arrived (or this many

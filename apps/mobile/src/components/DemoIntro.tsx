@@ -8,12 +8,12 @@ import { tx } from './primitives';
 import { TopInsetUsedCtx } from './topInsetUsed';
 import { useReducedMotion } from '../lib/motion';
 import {
+  DEMO_QUEUE,
   DEMO_TINTS,
   DEMO_VIDEOS,
   STAGE_SPOTS,
   chapterIndexAt,
   continueTarget,
-  demoQueue,
   demoUrl,
   endGate,
   staleAfterSeek,
@@ -36,7 +36,7 @@ const LOAD_TIMEOUT_MS = 8000;
 const FALLBACK_STEP_MS = 5000;
 
 export type DemoIntroProps = {
-  /** The side it opens on: that side's video plays first. */
+  /** The side the person is on: where the end leaves them, unless they pick the other bar. */
   side: DemoSide;
   /** Skip. */
   onSkip: () => void;
@@ -46,7 +46,7 @@ export type DemoIntroProps = {
 
 /**
  * "How TaskDrop works": the title, Skip, and the demo videos (plan task 1.33) one after another with a named bar each
- * (owner, 7 Dec 2026: "three different bars: hire, earn, map"): the person's own side, the other side, then the map.
+ * (owner, 7 Dec 2026: "three different bars: hire, earn, map"), always in that order.
  * A tap on a bar plays that video. It plays at once; the end and Skip both leave to where the person was.
  * Only the phone is shown out of each video; the bars, the text, Continue and the colours are drawn here. The videos
  * stream and are kept on the phone (expo-video caching); with no video the bundled poster and the lines play instead.
@@ -55,12 +55,10 @@ export function DemoIntro({ side: startSide, onSkip, onDone }: DemoIntroProps) {
   const safe = useSafeAreaInsets();
   // When a banner already fills the status-bar gap, the screen starts below it.
   const topUsed = useContext(TopInsetUsedCtx);
-  // The order is set when it opens, so the bars never swap places.
-  const [queue] = useState(() => demoQueue(startSide));
   const [side, setSide] = useState<DemoSide>(startSide);
   const [idx, setIdx] = useState(0);
   const [progress, setProgress] = useState(0);
-  const key = queue[idx];
+  const key = DEMO_QUEUE[idx];
   const tint = DEMO_TINTS[DEMO_VIDEOS[key].tint];
 
   const setup = useCallback((pl: VideoPlayer) => {
@@ -98,9 +96,9 @@ export function DemoIntro({ side: startSide, onSkip, onDone }: DemoIntroProps) {
     setIdx(i);
   };
   const pick = (i: number) => {
-    if (i === idx) return;
-    const k = queue[i];
+    const k = DEMO_QUEUE[i];
     if (k !== 'map') setSide(k);
+    if (i === idx) return;
     show(i);
   };
 
@@ -134,7 +132,7 @@ export function DemoIntro({ side: startSide, onSkip, onDone }: DemoIntroProps) {
           </Pressable>
         </View>
         <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 20 }}>
-          {queue.map((k, i) => {
+          {DEMO_QUEUE.map((k, i) => {
             const on = i === idx;
             const fill = on ? progress : i < idx ? 1 : 0;
             return (
@@ -160,10 +158,10 @@ export function DemoIntro({ side: startSide, onSkip, onDone }: DemoIntroProps) {
         demo={key}
         player={players[key]}
         load={load}
-        next={queue[idx + 1] ?? null}
+        next={DEMO_QUEUE[idx + 1] ?? null}
         onProgress={setProgress}
         onDone={() => {
-          if (idx + 1 < queue.length) show(idx + 1);
+          if (idx + 1 < DEMO_QUEUE.length) show(idx + 1);
           else {
             players[key].pause();
             onDone(side);
