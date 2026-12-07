@@ -4,12 +4,12 @@
 
 0. **The 3-day finish** (5 minutes, 27 November): the stack and cost verdict, the final staging and production design, and what you and Claude do on each of the three days. It is the newest page and wins where another differs.
 1. **The plan on one page** (5 minutes): the road to launch as one picture, the three things that decide launch day, and what to do now. Rewritten on 11 November.
-2. **Start here:** your progress, and the green **Next** button at the top, which always opens the next task. Click a task to open its steps. Claude ticks every task it finishes (rule 5); tick the ones only you can do.
-3. **Your app in one page** (2 minutes), if you want to see how TaskDrop works.
+2. **Understand your app** (10 minutes, new 7 December): the front door to your own app. The architecture in one drawing, every user flow, every data flow, the tech stack, the costs, the budget and the marketing, with links to the long versions.
+3. **Start here:** your progress, and the green **Next** button at the top, which always opens the next task. Click a task to open its steps. Claude ticks every task it finishes (rule 5); tick the ones only you can do.
 4. **The playbook,** whenever you wonder how something is done: coding, testing, debugging, security, Google Play, search, email, marketing.
 5. **Staging and production, step by step,** when you set up the two copies.
 
-Everything below those four is detail. You open it only when a task sends you there.
+Everything below those is detail. You open it only when a task sends you there.
 
 ---
 
@@ -395,6 +395,440 @@ Decision 38: these areas: ___
 
 ---
 
+## Understand your app {open}
+
+**The front door to your own app (task 1.40 part D, 7 Dec 2026).** You asked: "show me the different flows and everything: my system architecture, my data flows, the tech stack, the costing, the budget, the marketing, so that I can understand my application even better." This page is that. It is short on purpose. Each part ends with a link to the long version. Every technical fact here was read from the code (`supabase/functions`, `supabase/migrations`, `apps/mobile`, the config files) on 7 December 2026. Every price comes from this plan's own tables (read on the dates shown). Estimates are marked **(estimate)**.
+
+**Read it in this order:** a. TaskDrop in 5 lines, b. the architecture picture, c. the user flows, d. the data flows, e. the tech stack, f. the costs, g. the budget, h. the marketing, i. where to read more.
+
+### a. TaskDrop in 5 lines
+
+1. **TaskDrop: "Ask for anything. Someone gets it done for you."**
+2. A customer posts a task in one sentence, for a person nearby or for online work.
+3. Helpers send offers. The customer picks one and pays. **TaskDrop holds the money** (the payment company, Razorpay Route, holds it for us). It is not paid out yet.
+4. The helper does the work and sends proof. The customer approves, or 3 days pass. Then the money is released to the helper. Fee: **3%** on top for the customer, **10%** off for the helper.
+5. It is one Android app, one website and one admin site for you and your staff. Web and Android only (no iPhone). Staging is the test copy running today. Production is the real copy, built after the gates.
+
+### b. System architecture: the whole app in one drawing
+
+```html
+<div class="fig">
+<div class="fig-title">TaskDrop's parts, top to bottom <span class="pill mut">nothing here is guessed: it is the code</span></div>
+<div class="fig-sub">Read downward. People never touch the database directly: everything goes through the front door. Secrets live only on the server.</div>
+<div style="font-weight:800;margin:6px 0 4px">1. People</div>
+<div class="journey">
+<div class="jstep" style="border-top-color:var(--jade)"><b>Phone app (Android)</b><small>One Expo / React Native codebase, <code>apps/mobile</code>.</small></div>
+<div class="jstep" style="border-top-color:var(--jade)"><b>Website</b><small>The same codebase, exported as plain files. Today taskdrop.in.</small></div>
+<div class="jstep" style="border-top-color:var(--blue)"><b>Admin website</b><small>A separate Next.js app. Only you and your staff sign in.</small></div>
+</div>
+<div style="text-align:center;color:var(--muted);margin:6px 0">&darr; every request goes through the front door &darr;</div>
+<div style="font-weight:800;margin:6px 0 4px">2. The front door and the server functions (Supabase Edge Functions)</div>
+<div class="journey">
+<div class="jstep" style="border-top-color:var(--violet)"><b><code>api</code>: the front door</b><small>All reads and writes: posts, offers, chat, search, files. Checks who you are, App Check and limits.</small></div>
+<div class="jstep" style="border-top-color:var(--violet)"><b><code>money</code> + <code>money-webhook</code></b><small>Start a payment, receive Razorpay's signed "paid" message, release or refund.</small></div>
+<div class="jstep" style="border-top-color:var(--violet)"><b>Sign-in functions</b><small><code>phone-auth</code> + <code>whatsapp-webhook</code> (WhatsApp), <code>password-auth</code> (username).</small></div>
+<div class="jstep" style="border-top-color:var(--violet)"><b>Helper functions</b><small><code>ai-helper</code>, <code>places-search</code>, <code>app-config</code>, <code>app-media</code>, <code>app-download</code>.</small></div>
+</div>
+<div style="text-align:center;color:var(--muted);margin:6px 0">&darr; they read and write &darr;</div>
+<div style="font-weight:800;margin:6px 0 4px">3. The memory and the workers</div>
+<div class="journey">
+<div class="jstep" style="border-top-color:var(--gold)"><b>Database (Postgres, Mumbai)</b><small>All data and all money rules. Row rules decide who may see each row.</small></div>
+<div class="jstep" style="border-top-color:var(--gold)"><b>Inngest jobs</b><small>Slow work: push messages, retries, nightly money match, safety alarm, file clean-up.</small></div>
+</div>
+<div style="text-align:center;color:var(--muted);margin:6px 0">&darr; outside companies &darr;</div>
+<div style="font-weight:800;margin:6px 0 4px">4. Outside services</div>
+<div class="journey">
+<div class="jstep" style="border-top-color:var(--coral)"><b>Razorpay (Route)</b><small>Takes the payment and holds the money until approval.</small></div>
+<div class="jstep" style="border-top-color:var(--coral)"><b>WhatsApp (Meta)</b><small>Sign-in: the person sends us a message. No SMS.</small></div>
+<div class="jstep" style="border-top-color:var(--coral)"><b>Maps</b><small>Map pictures from OpenFreeMap. Place search from Google, through our server.</small></div>
+<div class="jstep" style="border-top-color:var(--coral)"><b>Media</b><small>Photos and videos: ImageKit. Private files: Supabase storage.</small></div>
+<div class="jstep" style="border-top-color:var(--coral)"><b>AI</b><small>One text helper that writes the post. Off by switch.</small></div>
+<div class="jstep" style="border-top-color:var(--coral)"><b>Push + Sentry</b><small>Expo's push service reaches the phone. Sentry catches crashes.</small></div>
+</div>
+</div>
+```
+
+**One line per box**
+
+| Box | What it does, in one line |
+|---|---|
+| Phone app and website | The screens. They hold no secrets and no rules; anyone can read app code. |
+| Admin website | Users, tasks, money, disputes, reports, app switches and staff roles. |
+| `api` | The one front door: login, App Check and limits are checked here for every read and write. |
+| `money`, `money-webhook` | Create the payment, take Razorpay's signed message (the signature is checked first), release or refund the held money. |
+| Sign-in functions | WhatsApp sign-in, username and password. Google sign-in is handled by Supabase itself. |
+| Helper functions | Write a post with AI, search places, tell the app which features are on, serve the intro videos, send the phone to the newest Android build. |
+| Database | The single source of truth. Money rules live here, in one place. |
+| Inngest jobs | Everything slow or outside: push messages (with a log of every run), the outbox sweep every 15 minutes, the nightly money match at 2:30 am India time, an hourly safety alarm, file clean-ups. |
+| Razorpay | The only place real money sits. TaskDrop never holds a balance. |
+| WhatsApp | Proves a phone number: the person sends a message from their own WhatsApp. |
+| Maps | MapLibre draws the map with free OpenFreeMap tiles. Google Places is used only through our server so no Google key is in the app. |
+| Media | The server decides where every file goes. Uploads are signed by the server. |
+| AI | Writes the title and description only when the person taps "Enhance". If it fails, the app writes the post with its own rules. |
+| Push + Sentry | Push reaches the phone through Expo's push service. Sentry shows errors from the app, the server and the admin. |
+
+Two copies exist of every box: **staging** (the test copy, fake money) and **production** (the real copy). Code moves from staging to production; data and keys never do. The full list of accounts and logins is in [Your accounts map](#your-accounts-map-staging-and-production-side-by-side). More drawings drawn from the code are in [Architecture and system design](#architecture-and-system-design).
+
+### c. User flows
+
+**The customer (poster), start to finish**
+
+```html
+<div class="fig">
+<div class="fig-title">The customer's road <span class="pill mut">Hire side, jade green</span></div>
+<div class="journey">
+<div class="jstep"><b>1. Post</b><small>One sentence. The app turns it into a title, a price, a date and a place, or "online".</small></div>
+<div class="jstep"><b>2. Offers</b><small>Helpers send offers. Chat and compare.</small></div>
+<div class="jstep"><b>3. Pick and pay</b><small>Pick one offer. You have 24 hours to pay. TaskDrop holds the money.</small></div>
+<div class="jstep"><b>4. Work</b><small>The helper starts. Address and contacts open now.</small></div>
+<div class="jstep"><b>5. Approve</b><small>Check the proof. Approve, ask for changes or report a problem. 3 days with no answer counts as approved.</small></div>
+<div class="jstep"><b>6. Review</b><small>Each side can review the other once.</small></div>
+</div>
+</div>
+```
+
+**The worker (helper), start to finish**
+
+```html
+<div class="fig">
+<div class="fig-title">The worker's road <span class="pill mut">Earn side, royal blue</span></div>
+<div class="journey">
+<div class="jstep" style="border-top-color:var(--blue)"><b>1. Set up</b><small>Skills, and a UPI or bank account checked by the payment company.</small></div>
+<div class="jstep" style="border-top-color:var(--blue)"><b>2. Find work</b><small>The list or the map, with filters.</small></div>
+<div class="jstep" style="border-top-color:var(--blue)"><b>3. Offer</b><small>Send your own price (and date).</small></div>
+<div class="jstep" style="border-top-color:var(--blue)"><b>4. Hired</b><small>The customer pays. The money is held for you. Start the work.</small></div>
+<div class="jstep" style="border-top-color:var(--blue)"><b>5. Proof</b><small>Say what you did and add photos. This is required.</small></div>
+<div class="jstep" style="border-top-color:var(--blue)"><b>6. Paid</b><small>When approved, or after 3 days. Your share is the offer minus 10%.</small></div>
+</div>
+</div>
+```
+
+**The life of a task, when all goes well** (moved here from task 1.36, drawing 1)
+
+```mermaid
+flowchart TD
+  Open["OPEN<br/>workers send offers"] -->|"customer picks, or auto-hire"| Unpaid["HIRED, NOT PAID<br/>24 hours to pay"]
+  Open -->|"customer pays and invites workers"| Invite["INVITED<br/>first to accept gets it"]
+  Unpaid -->|"customer pays"| Paid["HIRED AND PAID<br/>money held"]
+  Invite -->|"a worker accepts"| Paid
+  Paid -->|"worker starts"| Started["WORKING<br/>address and contacts open"]
+  Started -->|"worker sends proof"| Review["WORK SENT<br/>3 days to check it"]
+  Review -->|"changes asked"| Changes["CHANGES ASKED"]
+  Changes -->|"sent again"| Review
+  Review -->|"approved, or 3 days with no answer"| Done(["COMPLETED<br/>worker is paid"])
+  Changes -->|"approve as it is"| Done
+```
+
+**Each kind of post, step by step.** Every kind ends the same way: work, proof, approve (or 3 days), money released.
+
+**1. Normal post**
+
+```html
+<div class="fig"><div class="journey">
+<div class="jstep"><b>Post</b><small>Price, date, place or online.</small></div>
+<div class="jstep"><b>Offers come in</b><small>Workers nearby see it on the list and the map.</small></div>
+<div class="jstep"><b>You pick one</b><small>The task is locked to that worker.</small></div>
+<div class="jstep"><b>You pay in 24 hours</b><small>If you do not, the task opens again.</small></div>
+<div class="jstep"><b>Work, proof, approve</b><small>Then the money is released.</small></div>
+</div></div>
+```
+
+**2. Auto-hire** (switch it on while posting)
+
+```html
+<div class="fig"><div class="journey">
+<div class="jstep"><b>Post with Auto-hire</b><small>You set the price you accept.</small></div>
+<div class="jstep"><b>First good offer wins</b><small>At or under your price, for your date, from a worker who can be paid.</small></div>
+<div class="jstep"><b>Hired at once</b><small>You do not choose. You are told.</small></div>
+<div class="jstep"><b>You pay in 24 hours</b><small>Same as a normal hire.</small></div>
+<div class="jstep"><b>Work, proof, approve</b><small>Same as normal.</small></div>
+</div></div>
+```
+
+**3. Invite several workers (first to accept gets it)**
+
+```html
+<div class="fig"><div class="journey">
+<div class="jstep"><b>Pick up to 5 offers</b><small>From the offers list.</small></div>
+<div class="jstep"><b>Pay once</b><small>You pay for the dearest invited offer. Razorpay only blocks the money; it is not collected yet.</small></div>
+<div class="jstep"><b>First to tap Accept is hired</b><small>The money is taken now, held for that worker. A cheaper worker gets you the difference back.</small></div>
+<div class="jstep"><b>The others are told</b><small>"Someone else took it."</small></div>
+<div class="jstep"><b>Work, proof, approve</b><small>Same as normal.</small></div>
+</div></div>
+```
+
+Sending a task to one worker you like ("Send a task" from their profile) makes a normal post that goes to that worker first, then follows the normal flow.
+
+**4. The Hunt ("Find it for me")**
+
+```html
+<div class="fig"><div class="journey">
+<div class="jstep"><b>Post a Hunt</b><small>The price is the reward. You pay nothing now. Choose how long: 2 hours, today or 3 days, and what a find must show (photo, place, pin, price).</small></div>
+<div class="jstep"><b>People look and send finds</b><small>Finds are hidden details until you accept one.</small></div>
+<div class="jstep"><b>You accept a find</b><small>The finder is hired at the reward. You pay now.</small></div>
+<div class="jstep"><b>The find opens</b><small>It becomes the proof of work, and the other finds close.</small></div>
+<div class="jstep"><b>Approve, report, or 3 days</b><small>Nothing found means nothing paid.</small></div>
+</div></div>
+```
+
+**5. Emergency** (the red button)
+
+```html
+<div class="fig"><div class="journey">
+<div class="jstep" style="border-top-color:var(--coral)"><b>Post with Emergency</b><small>The red mark shows on the post.</small></div>
+<div class="jstep" style="border-top-color:var(--coral)"><b>Workers nearby are alerted at once</b><small>At night, only those who are using the app.</small></div>
+<div class="jstep" style="border-top-color:var(--coral)"><b>Offers, pick, pay</b><small>The normal road.</small></div>
+<div class="jstep" style="border-top-color:var(--coral)"><b>If time passes</b><small>The red mark goes. The post stays open.</small></div>
+</div></div>
+```
+
+**6. A Big Day (TaskDrop Together)**
+
+```html
+<div class="fig"><div class="journey">
+<div class="jstep" style="border-top-color:var(--violet)"><b>Pick the event and the date</b><small>Moving, birthday, baby, wedding, festival, parents, exam or shop.</small></div>
+<div class="jstep" style="border-top-color:var(--violet)"><b>A ready list appears</b><small>Each task is placed before or after the day. You set every price yourself.</small></div>
+<div class="jstep" style="border-top-color:var(--violet)"><b>You post the ones you want</b><small>Each one is a normal task.</small></div>
+<div class="jstep" style="border-top-color:var(--violet)"><b>Different helpers, one board</b><small>Each task has its own offers, payment and approval.</small></div>
+</div></div>
+```
+
+Other kinds that follow the normal road: **Repeat** (the next one posts by itself after a completed one; it stops after a cancel or a reported problem), **Crew** (one place per worker; other offers move to the next open place), **Service** (you send a task to a worker who offers that service).
+
+**What happens when someone stops** (moved here from task 1.36, drawing 2)
+
+| The task is at | Customer stops it | Worker stops it | Nobody does anything |
+|---|---|---|---|
+| Open, offers coming in | Closed. Nothing was paid | Takes the offer back | Stays open; the "urgent" mark goes when its time passes |
+| Workers invited, customer paid | Closed, money back in full | Declines; the others can still accept | After 24 hours the invites end and the money goes back |
+| Hired, not paid | "Pick someone else" opens the task again, or cancel closes it. Nothing was paid | Task opens again, other offers count again | After 24 hours the task opens again |
+| Hired and paid, not started | Cancelled, full refund | Full refund, task opens again | Both are reminded once; either can stop it |
+| Working | Cancelled. 5% goes to the worker, the rest comes back | Full refund, task opens again | Becomes late when the finish time passes. With no finish time, the customer can report after 3 silent days |
+| Late | Give more time, report a problem, or cancel with a full refund (the worker gets nothing) | Full refund, task opens again | Stays late; the customer is told what they can do |
+| Work sent | Cannot cancel: approve, ask for changes or report | Cannot leave; can report | After 3 days it is approved and the worker is paid |
+| Changes asked | Approve or report | Send again or report | Waits for either person |
+| Reported | Staff decide: pay, refund or split | Same | Staff queue |
+
+The other stop drawings (a hire that falls through, the customer cancels, late work and problems, account and chat rules) are in [task 1.36](#t1-36).
+
+### d. Data flows: who sends what to where, and where it is stored
+
+Each picture reads left to right. "Stored" says where the data ends up.
+
+**1. Sign in**
+
+```html
+<div class="fig"><div class="flowline">
+<span class="fb">Phone app asks for a sign-in</span><span class="fa">&rarr;</span>
+<span class="fb"><code>phone-auth</code> makes a one-time code</span><span class="fa">&rarr;</span>
+<span class="fb">Person sends that code from their own WhatsApp</span><span class="fa">&rarr;</span>
+<span class="fb">Meta tells <code>whatsapp-webhook</code> which number sent it (signature checked)</span><span class="fa">&rarr;</span>
+<span class="fb">Database marks the sign-in confirmed</span><span class="fa">&rarr;</span>
+<span class="fb">App gets a Supabase session</span>
+</div>
+<div class="fig-sub" style="margin-top:8px"><b>Stored:</b> the account in Supabase sign-in, the waiting codes in <code>whatsapp_signins</code>. Google sign-in goes from the app to Google to Supabase. Username and password go through <code>password-auth</code>. Everyone must be 18 or older (the birth date is asked once).</div></div>
+```
+
+**2. Post a task**
+
+```html
+<div class="fig"><div class="flowline">
+<span class="fb">App sends the post (and photos to ImageKit, with a signed upload)</span><span class="fa">&rarr;</span>
+<span class="fb"><code>api</code> checks login, limits and contact details in the text</span><span class="fa">&rarr;</span>
+<span class="fb">Database saves the task</span><span class="fa">&rarr;</span>
+<span class="fb">An event goes to the outbox</span><span class="fa">&rarr;</span>
+<span class="fb">Inngest alerts workers nearby</span>
+</div>
+<div class="fig-sub" style="margin-top:8px"><b>Stored:</b> the task in the database (with its place as numbers on a map), photos in ImageKit. Only if the person taps "Enhance", the text (phone numbers, emails and links removed) goes to the AI helper; no name or location goes.</div></div>
+```
+
+**3. An offer, and hiring**
+
+```html
+<div class="fig"><div class="flowline">
+<span class="fb">Worker sends an offer</span><span class="fa">&rarr;</span>
+<span class="fb"><code>api</code> &rarr; database</span><span class="fa">&rarr;</span>
+<span class="fb">Customer is told (bell and push)</span><span class="fa">&rarr;</span>
+<span class="fb">Customer picks: the task locks to that worker</span><span class="fa">&rarr;</span>
+<span class="fb">A payment hold opens, 24 hours to pay</span>
+</div>
+<div class="fig-sub" style="margin-top:8px"><b>Stored:</b> the offer and the hire in the database; the hold in <code>task_holds</code>. Chat opens when someone is hired.</div></div>
+```
+
+**4. Pay, hold, release, refund** (the money flow: pay per task only; there is no wallet, no top-up and no withdraw)
+
+```html
+<div class="fig"><div class="flowline">
+<span class="fb">Customer taps Pay</span><span class="fa">&rarr;</span>
+<span class="fb"><code>money</code> asks Razorpay for an order that holds the helper's share</span><span class="fa">&rarr;</span>
+<span class="fb">Customer pays on Razorpay's screen (UPI or card)</span><span class="fa">&rarr;</span>
+<span class="fb">Razorpay sends a signed "paid" to <code>money-webhook</code></span><span class="fa">&rarr;</span>
+<span class="fb">Database records the hold (once, even if the message comes twice)</span>
+</div>
+<div class="flowline" style="margin-top:8px">
+<span class="fb">Customer approves, or 3 days pass</span><span class="fa">&rarr;</span>
+<span class="fb">An Inngest money job tells Razorpay to <b>release</b> the transfer to the helper</span><span class="fa">&rarr;</span>
+<span class="fb">Or on cancel or a staff decision: <b>refund</b> (all, or split)</span><span class="fa">&rarr;</span>
+<span class="fb">Every night the database and Razorpay are compared</span>
+</div>
+<div class="fig-sub" style="margin-top:8px"><b>Stored:</b> <code>task_holds</code>, <code>money_ledger</code>, <code>money_webhook_events</code>, <code>payout_accounts</code> in the database. <b>The money itself</b> sits with Razorpay, never with TaskDrop. The app never decides an amount and never sees a secret key.</div></div>
+```
+
+How the money splits for a ₹150 task is in [What it costs](#what-it-costs).
+
+**5. Chat**
+
+```html
+<div class="fig"><div class="flowline">
+<span class="fb">Person sends a message</span><span class="fa">&rarr;</span>
+<span class="fb"><code>api</code> chat check looks for phone numbers and payment outside TaskDrop (staff are told, the app warns)</span><span class="fa">&rarr;</span>
+<span class="fb">Database saves it</span><span class="fa">&rarr;</span>
+<span class="fb">A live "ping" with the message goes to the other person's private channel</span><span class="fa">&rarr;</span>
+<span class="fb">Their app draws it; if they are away, a push is sent</span>
+</div>
+<div class="fig-sub" style="margin-top:8px"><b>Stored:</b> messages in the database. Chat stays open 48 hours after a task completes or is cancelled, then it is deleted. Only the signed-in person can join their own channel.</div></div>
+```
+
+**6. Notifications**
+
+```html
+<div class="fig"><div class="flowline">
+<span class="fb">Something happens (offer, hire, paid, problem)</span><span class="fa">&rarr;</span>
+<span class="fb">Database writes a notification and an outbox event</span><span class="fa">&rarr;</span>
+<span class="fb">Inngest <code>push-send</code></span><span class="fa">&rarr;</span>
+<span class="fb">Expo's push service &rarr; the phone</span><span class="fa">&rarr;</span>
+<span class="fb">Receipts checked every hour</span>
+</div>
+<div class="fig-sub" style="margin-top:8px"><b>Stored:</b> the notification in the database. Only task progress, offers, money, problems and support reach the bell and the phone. Chat stays under Messages. The outbox is swept every 15 minutes so a missed event is never lost.</div></div>
+```
+
+**7. Location and the map**
+
+```html
+<div class="fig"><div class="flowline">
+<span class="fb">Person allows location, or types a place</span><span class="fa">&rarr;</span>
+<span class="fb">Place search runs on our server (<code>places-search</code>), so no Google key is in the app</span><span class="fa">&rarr;</span>
+<span class="fb">Database stores the place of a task or helper as latitude and longitude</span><span class="fa">&rarr;</span>
+<span class="fb"><code>api</code> sends tasks and helpers near an area, one page at a time</span><span class="fa">&rarr;</span>
+<span class="fb">The app draws them on a map whose pictures come from OpenFreeMap</span>
+</div>
+<div class="fig-sub" style="margin-top:8px"><b>Stored:</b> task and helper places in the database. The exact address and contacts open only after a hire. Map tiles are not stored by us.</div></div>
+```
+
+More sequence drawings from the real code (task status, outbox, admin) are in [Architecture and system design](#architecture-and-system-design).
+
+### e. The tech stack
+
+| Tool | What it does for TaskDrop | Why this one | Learn first? |
+|---|---|---|---|
+| **Expo + React Native** (Expo 58, React Native 0.88) | One codebase: the Android app and the website | One person can build both; free to start | 2: how the screens are made |
+| **Supabase** (database, sign-in, files, server functions, Mumbai) | The memory, the front door and the rules | Everything in one place, money rules inside the database | **1: learn this first** |
+| **Razorpay** (Route) | Takes the payment and holds the money until approval | India's payment company; the money never sits with TaskDrop | **1: money is the risk** |
+| **Inngest** (and `pg_cron` inside the database) | Slow and outside work: push, retries, nightly checks | Every run is logged; failures are reported | 3 |
+| **Cloudflare Workers** | Hosts the websites (staging and production user web today; the admin joins on money day) | Free for the user website; allowed for business use | 3 |
+| **GitHub + GitHub Actions** | Keeps the code; deploys staging on every merge; one "Release to production" button | The checks run for free while the code is public | 3 |
+| **WhatsApp (Meta)** | Sign-in | No SMS cost, no SMS fraud | 4 |
+| **MapLibre + OpenFreeMap** | The map | Free for business use, no limit | 4 |
+| **Google Places** (server only) | Place search | Best data; capped by a daily limit | 5 |
+| **ImageKit** | Photos and videos | Fast delivery; uploads signed by the server | 5 |
+| **Sentry** | Shows crashes and errors | Free plan is enough to start | 4 |
+| **PostHog** | Where people drop off (production only) | Free for 1 million events | 5 |
+| **Expo EAS + Expo push** | Builds the Android app, sends updates and push | Free builds on this PC first | 4 |
+| **Next.js** | The admin website | Its own app; staff sign in with limits and role gates | 5 |
+
+**Learn in this order:** 1) what Supabase holds (the tables and the rules), 2) how a payment moves (Razorpay Route), 3) how a change reaches users (GitHub, then staging, then production), 4) how you know something broke (Sentry, then the logs), 5) the rest when a task sends you there. The deeper pages are [The playbook](#the-playbook-how-every-kind-of-work-is-done) and [Tools to study](#tools-to-study).
+
+### f. Costs: now, at launch, at 1,000 and at 10,000 users a month
+
+**Prices read from each company's own page on 27 November 2026 (the 3-day finish), except the scaling ladder, read on 11 November. Check again when you pay.** The amounts are for the tools only, without the payment fee. Sizes of 1,000 and 10,000 users a month are **estimates** made by matching them to the scaling ladder's steps: no real user numbers exist yet.
+
+```html
+<div class="fig">
+<div class="fig-title">What the tools cost each month <span class="pill mut">estimates beyond launch</span></div>
+<div class="layers">
+<div class="layer"><span class="ln">Now</span><span class="lt"><b>Staging: you and the testers</b><small>Everything on free plans.</small></span><span class="st ok">$0</span></div>
+<div class="layer"><span class="ln">Launch</span><span class="lt"><b>2 or 3 areas, from the day real money starts</b><small>Supabase Pro $25, Cloudflare Workers Paid $5 (for the admin), GitHub Pro about $4. Everything else free.</small></span><span class="st ok">about $34</span></div>
+<div class="layer"><span class="ln">1,000</span><span class="lt"><b>About 1,000 users a month (estimate)</b><small>Same as launch. The first limits that may warn: Expo's 1,000 app-update users ($19), then Sentry's 5,000 errors ($26).</small></span><span class="st part">$34 to about $53</span></div>
+<div class="layer"><span class="ln">10,000</span><span class="lt"><b>About 10,000 users a month (estimate)</b><small>The next database size (Small, +$15), plus the plans that warned: Expo $19, Sentry $26, ImageKit $9. This is the ladder's step 2.</small></span><span class="st part">about $60 to $130</span></div>
+</div>
+</div>
+```
+
+| Tool | Now (staging) | At launch | 1,000 users (estimate) | 10,000 users (estimate) |
+|---|---|---|---|---|
+| Supabase | Free | **Pro $25** (bought on the day real money starts) | $25 | $25, plus Small size $15 |
+| Cloudflare | Free | **$5** (admin, from money day) | $5 | $5 |
+| GitHub | Free | About $4 (Pro, when the code goes private) | About $4 | About $4 |
+| Expo (app updates) | Free | Free | Free, or $19 if 1,000 update users warn | $19 |
+| Sentry | Free | Free | Free | $26 when its 5,000 errors warn |
+| ImageKit | Free | Free | Free | $9 when 20 GB warns |
+| Inngest, PostHog, maps tiles | Free | Free | Free | Free. Inngest's next plan is $99: not expected, move a job to `pg_cron` first |
+| Google place search | Free monthly allowance | Capped at 2,000 a day, ₹1,000 budget alert | Same | Same |
+| AI helper | Free tier | About $1.30 per 10,000 short calls on a cheap paid model | About the same | About the same |
+| **Total a month** | **$0** | **about $34 (about ₹3,000)** | **$34 to about $53** | **about $60 to $130** |
+
+**Every payment also has a fee:** Razorpay about 2% + GST, and Route 0.25% on each transfer (27 Nov). On a ₹150 task TaskDrop keeps about ₹12.90 after fees and GST. The tools pay for themselves at about **230 finished tasks a month, about 8 a day** (27 Nov). The full working is in [What it costs](#what-it-costs).
+
+### g. Budget: month by month, to launch and the first 3 months
+
+**Assumptions (estimates, because the CA is not booked and launch day is not fixed):** launch comes after two more months of preparation. Real money, and so Supabase Pro, Cloudflare and GitHub Pro, start in the launch month. One dollar is about ₹88 (the plan's own rate: about ₹3,000 for $34). Marketing ads are ₹0 until most tasks get an offer within 30 minutes for 4 weeks in a row.
+
+| Month | What you pay | About (USD) |
+|---|---|---|
+| **2 months before launch** (now) | Tools $0. Google Play account $25 (needed for the 14-day tester run). Trademark for the word "taskdrop", class 35, ₹4,500 (about $51) | **$76** |
+| **1 month before launch** | Tools $0 (production is built on free plans). DMCA agent $6 (once, for 3 years) | **$6** |
+| **Launch month** | Supabase Pro $25 + Cloudflare $5 + GitHub Pro about $4 | **$34** |
+| **Launch + 1** | Same tools | **$34** |
+| **Launch + 2** | Same tools | **$34** |
+| **Launch + 3** | Same tools | **$34** |
+| **Total, 6 months** | | **about $218 (about ₹19,200)** |
+
+**Not in that total:** the CA's fee and the lawyer's fee (each is a fixed quote you ask for first: S.2 and S.3, no number yet), the payment fee on each task (paid from the fees you collect), printed QR posters for the launch areas (small, no quote yet), the domain renewal (about $6 a year), and, only if Expo's free Android builds run out, one month of Expo Starter at $19. **Not bought on purpose:** paid ads, a business email, a second domain, Vercel Pro, Supabase point-in-time recovery. The marketing plan has three optional budgets (₹0, about $500, about $2,000), waiting for your decision.
+
+### h. Marketing on one page
+
+**The goal:** $50,000 USD a month (about ₹43 lakh). The marketing plan's own honest guess is $3,000 to $8,000 a month by day 30 of selling and $50,000 by month 6 to 9 **(the plan's estimate, not a promise; nothing can be earned before launch)**. The long plan is [docs/marketing/MARKETING_50K_USD_PLAN.md](marketing/MARKETING_50K_USD_PLAN.md).
+
+**Who first.** Helpers first, then customers, in **2 or 3 neighbourhoods of one city** (you name them in decision 38). A marketplace wins by being full in one place. Online tasks can be offered across India from day one. The first 50 tasks are watched by you: if a task has no offer after 15 minutes, you call a helper yourself.
+
+**Which channels** (ranked)
+
+| # | Channel | What to do |
+|---|---|---|
+| 1 | Local groups: WhatsApp and Telegram, resident associations, colleges, coworking spaces | Founder posts, a QR poster, student ambassadors who bring in helpers |
+| 2 | Reddit city groups | Help first (9 helpful replies for 1 mention); read each group's rules |
+| 3 | Google Business Profile and Google reviews | A verified profile; honest reviews from finished tasks |
+| 4 | Helpful public pages | Price guides with real data |
+| 5 | Short videos (Reels and Shorts) | One hook video and one "TaskDrop in 60 seconds" explainer a week |
+| 6 | LinkedIn | One founder post a week |
+
+**The weekly rhythm** (about 30 minutes a day, task 7.3): every day, answer 2 or 3 real "need help" posts and reply to every comment. Monday: the weekly numbers. Tuesday or Thursday: one short video. Wednesday: one LinkedIn post. Friday: one explainer. After each finished task: ask for an honest Google review.
+
+**Numbers to watch every Monday** (task 7.1)
+
+| Number | The line to reach |
+|---|---|
+| Tasks that get an offer within 30 minutes | 6 of 10, for 4 weeks in a row, before opening the next area |
+| Customers who post again within 30 days | 3 of 10 |
+| Helpers in a launch area | 20 or more before you tell customers |
+| Finished tasks a month | About 230 to pay for the tools |
+| Sign-ups by channel | See which channel to do more of |
+
+### i. Where to read more
+
+| You want | Go to |
+|---|---|
+| The newest verdict on the stack, hosting and cost | [The 3-day finish](#the-3-day-finish-ceo-pass-27-november-2026) |
+| Every account and login, staging and production | [Your accounts map](#your-accounts-map-staging-and-production-side-by-side) |
+| More drawings from the real code, the scaling ladder | [Architecture and system design](#architecture-and-system-design) |
+| Every flow checked and the fixes | [Task 1.36](#t1-36) |
+| The money rules and the ₹150 example | [What it costs](#what-it-costs) |
+| The full marketing plan and channels | [Marketing playbook](#marketing-playbook-how-taskdrop-gets-its-first-users) |
+| How every kind of work is done | [The playbook](#the-playbook-how-every-kind-of-work-is-done) |
+| Words you do not know | [Words you will see](#words-you-will-see) |
+
+---
+
 ## Start here {open}
 
 <div id="dash"></div>
@@ -497,7 +931,7 @@ Inside a task, every line is one of three kinds: **CLICK** (you do it), **SAY** 
 | 1 | **Freeze the features now.** **Decided 9 Nov.** Finish the map work in progress (1.12 and the D20 map tab), then build nothing new before launch. New ideas go to Future scope | Every new feature must be tested, secured and explained again. No customer has asked for one yet, because there are no customers yet | Gate 1, decision 37 |
 | 2 | **Do the paperwork this week.** S.2 first (a sole proprietorship with GST and Udyam, and a current account), then one fixed-fee lawyer (S.3) and the trademark (S.5) | S.2 has not started, and S.6, S.8 and decisions 10 and 17 all wait for it. Paperwork, not code, now decides launch day | Start now |
 | 3 | **Settle the money flow before production.** **Decided 9 Nov: Plan B** (pay per task; the payment company holds the money until approval). **Decision 3 is decided (19 Nov): Razorpay Route.** **Locked 18 Nov (owner): Plan A wallet retired; top-ups, pay-from-wallet and withdraw-anytime go; the wallet becomes a record of each task's money.** The design is written and the build is under way on staging; real money waits for Razorpay's and the lawyer's written yes | The wallet (Plan A) needs an RBI PPI licence, which needs about ₹5 crore net worth. Building production, KYC and security tests on the wallet and then switching means doing all of it twice | Decision 29 |
-| 4 | **Give production the real name.** At launch, `taskdrop.in` moves to production and staging moves to `staging.taskdrop.in` (free, same domain) | The payment company, the SMS registration, Google sign-in and Google Play each want a real website. The pages Google can read (4.3) and the Business Profile (4.4) only help if they sit on the address customers use. No second domain to buy | Decision 28 |
+| 4 | **Give production the real name.** At launch, `taskdrop.in` moves to production and staging moves to `staging.taskdrop.in` (free, same domain) | The payment company, the WhatsApp sign-in number, Google sign-in and Google Play each want a real website. The pages Google can read (4.3) and the Business Profile (4.4) only help if they sit on the address customers use. No second domain to buy | Decision 28 |
 | 5 | **Keep the monthly bill near $34.** Only Supabase Pro ($25), Cloudflare Workers Paid ($5, from money day) and GitHub Pro (about $4) are paid, and Supabase Pro only from the day real money starts (27 Nov, decisions 56 to 60). Inngest, Sentry, PostHog, ImageKit, Loops and Expo start on free plans in their own production accounts, and one is upgraded only when its limit warns (7.5) | Task 5.4 asked for Inngest's paid plan; its free plan already gives production its own 50,000 runs a month, and 3.5c moves the database-only jobs to pg_cron, so far fewer runs are used | 5.4, What it costs |
 | 6 | **Test security once, on the final code.** The automatic guards keep running on every change. The AI attacker (2.16) and any paid tester (decision 30) run after the money flow is built | Testing money code that is about to be rewritten is wasted money | 2.16, decision 30 |
 | 7 | **Launch in 2 or 3 neighbourhoods, not all of Hyderabad.** Workers first, then posters, in the same few square kilometres | A task needs an offer within 30 minutes, and that only happens where workers are close together. A whole city is too big to fill at once | 4.1, 4.6, decision 38 |
@@ -506,56 +940,6 @@ Inside a task, every line is one of three kinds: **CLICK** (you do it), **SAY** 
 
 **New in S.2: a tax that can eat the margin.** For house-keeping tasks such as cleaning, plumbing and carpentry done by a worker who is not GST-registered, GST law (section 9(5)) makes the platform pay the GST, reportedly 5% of the task price with no credit back. On a ₹150 cleaning task that is about ₹7.50, more than half of what TaskDrop keeps. The CA must answer this before the fees are final. The sums are in **What it costs**.
 
-
----
-
-## Your app in one page {open}
-
-**TaskDrop: "Ask for anything. Someone gets it done for you."** A person posts a task (in person nearby, or remote), helpers send offers, the poster picks one, and TaskDrop holds the money until the work is approved.
-
-```html
-<div class="fig">
-<div class="fig-title">How one task works</div>
-<div class="journey">
-<div class="jstep"><b>1. Post</b><small>Write one sentence ("What's on your mind?"). AI turns it into a task with a budget, a time and a place, or "remote".</small></div>
-<div class="jstep"><b>2. Offers</b><small>Helpers nearby see it on the list and the map and send offers. The poster can chat and compare.</small></div>
-<div class="jstep"><b>3. Accept</b><small>The poster accepts one offer. The money is held (escrow), not paid yet: by TaskDrop's wallet in staging today, by the payment company under Plan B.</small></div>
-<div class="jstep"><b>4. Done</b><small>The helper finishes. The poster has 3 days to approve or report a problem.</small></div>
-<div class="jstep"><b>5. Paid</b><small>The helper is paid to a bank. Today earnings clear after 7 days and are withdrawn; Plan B pays out per task.</small></div>
-</div>
-</div>
-```
-
-**The people**
-
-| Who | What they do |
-|---|---|
-| **Poster** | Asks for help, pays from the wallet, approves the work, leaves a review |
-| **Helper (worker)** | Finds tasks on the list or the map, sends offers, does the work, withdraws earnings |
-| **Guest** | Looks around without an account; signs up to post or offer |
-| **You and your staff** | Run the admin website: users, tasks, money, disputes, reports, app settings, staff roles |
-
-**What is in the app today:** AI-assisted posting, Explore, Find Work, the nearby map of tasks and helpers, offers and chat, wallet top-up and withdrawal, promotions, streaks and reviews, push notifications, the app tour, guest mode, TaskDrop Together (City Hunt, Big Days), the Ideas and feedback board, account deletion and the 18+ age check.
-
-**The money rules today** (the wallet flow built in staging; Plan B, decision 29, may change how money is held and paid out, and the fees are set after the CA answers in S.2): poster's service fee **3%**, helper's commission **10%**, a **5%** fine for cancelling after work starts, **3** days to approve, **7** days before earnings can be withdrawn.
-
-**The parts and the tool behind each**
-
-| Part | Tool | Job |
-|---|---|---|
-| Android app and website | One React Native (Expo) codebase | The same screens on the phone and in the browser |
-| Admin website | Next.js, its own repository | Only you and your staff sign in |
-| Server, database, sign-in | Supabase | `api` is the one front door: login, App Check and limits are checked there |
-| Background jobs | Inngest | Push messages, alerts, clean-ups, from database events |
-| Photos and videos | ImageKit | Uploads are signed by the server |
-| Payments and payouts | Razorpay and RazorpayX today; Plan B uses Razorpay Route (decision 3, decided 19 Nov) | Test mode in staging; live mode in production once the money flow is built |
-| Phone sign-in | WhatsApp (Meta), no SMS | Production gets its own Meta app and number; staging uses Meta's free test number |
-| Push, maps, App Check, Google sign-in | Firebase and Google Cloud | Each key limited to its own app |
-| Errors and funnels | Sentry, PostHog | Where problems and drop-offs show up |
-| Hosting and phone builds | Vercel, Expo (EAS) | Vercel serves the websites; Expo builds and updates the Android app |
-| Code | GitHub | `redesigned-2.0` feeds staging; `main` feeds production |
-
-**There are two copies of everything.** **Staging** (`taskdrop.in`, fake money, testers) and **production** (real money, the public, built in Step 5). Code moves from staging to production; data and keys never do. Every tool and ID is in **Your accounts map**; the deeper drawings are in **Architecture and system design**.
 
 ---
 
@@ -695,7 +1079,7 @@ I do not know. Pitch me three options and say which is best.
 5.0c | Install the staging Android app, TaskDrop Staging | Register com.taskdrop.app.staging in Firebase, allow it on the maps key, one build, install from the link, move testers to it.
 5.0e | Learn the release routine | Every merge into redesigned-2.0 reaches taskdrop.in and the staging app by itself. Production only gets code that ran a quiet day on staging.
 # B · Before production | Production costs money, so it waits for the gates and the paperwork.
-- | Pass Gate 4 and finish the slow track | Company and bank (S.2), lawyer (S.3), SMS registration (S.6) and payment approval (S.8). See [Start now](#start-now-the-slow-track-start-in-week-1-runs-beside-steps-1-to-4) and [Gate 4](#gate-4).
+- | Pass Gate 4 and finish the slow track | Company and bank (S.2), lawyer (S.3), the WhatsApp sign-in number (S.6) and payment approval (S.8). See [Start now](#start-now-the-slow-track-start-in-week-1-runs-beside-steps-1-to-4) and [Gate 4](#gate-4).
 - | Decision 29: how money moves | Decided 9 Nov: Plan B, pay per task with the payment company holding the money. Locked 18 Nov: design written, build under way. Production is built once, on the final money flow. See [Decisions](#decisions-only-you-can-make-these).
 - | Decision 28: production gets the real web name | Decided 11 Nov: `taskdrop.in` moves to production at launch (task 5.10) and staging moves to `staging.taskdrop.in`. Google's sign-in screen, the payment company and the SMS registration all want a real website. See [Decisions](#decisions-only-you-can-make-these).
 5.1 | Say "I want to launch" | Claude checks every gate and paper. From here, the production accounts start to cost money.
@@ -716,9 +1100,9 @@ I do not know. Pitch me three options and say which is best.
 5.12 | Move web hosting from Vercel to Cloudflare (restarted 27 Nov, three days) | Free business-use hosting for the user web, $0 for the admin until money day (it stays on Vercel Hobby), then $5 a month, instead of Vercel Pro ($20 a month). Day by day in "The 3-day finish".
 - | Pass Gate 5 | Every line must be true before real money. See [Gate 5](#gate-5).
 # D · Switch on real money (Step 6) | One part at a time, with a ₹10 test first.
-6.1 | Put the live keys into production yourself | Razorpay and RazorpayX keys into the Supabase Vault; MSG91, Inngest, ImageKit and Google keys into Vercel. Never in the chat.
-6.2 | Claude switches on real money, one part at a time | Live payments, then RazorpayX payouts, then the money jobs, each tested before the next.
-6.3 | The ₹10 real-money test | Post a ₹10 job, do it from a second account, approve it and withdraw: the money must reach your bank.
+6.1 | Put the live keys into production yourself | The Razorpay keys into the Supabase Vault; the WhatsApp, Inngest, ImageKit and Google keys where each tool keeps its secrets. Never in the chat.
+6.2 | Claude switches on real money, one part at a time | Live Razorpay payments with held money (Route), then the money jobs, each tested before the next.
+6.3 | The ₹10 real-money test | Post a ₹10 job, do it from a second account, approve it: the held money must be released and reach the helper.
 6.4 | Google Search Console, Bing and your Business Profile | So people can find the production address.
 6.5 | Final launch check: your go or no-go | One restore practice, then Claude checks Gate 6 and you say GO.
 6.6 | Release on Google Play | Only after Gate 6: the production store file, then Google's review.
@@ -2814,21 +3198,7 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 
 **How to read the drawings:** they show how the app works after the fixes below. Round boxes are where a task ends.
 
-**Drawing 1. The life of a task, when all goes well**
-
-```mermaid
-flowchart TD
-  Open["OPEN<br/>workers send offers"] -->|"customer picks, or auto-hire"| Unpaid["HIRED, NOT PAID<br/>24 hours to pay"]
-  Open -->|"customer pays and invites workers"| Invite["INVITED<br/>first to accept gets it"]
-  Unpaid -->|"customer pays"| Paid["HIRED AND PAID<br/>money held"]
-  Invite -->|"a worker accepts"| Paid
-  Paid -->|"worker starts"| Started["WORKING<br/>address and contacts open"]
-  Started -->|"worker sends proof"| Review["WORK SENT<br/>3 days to check it"]
-  Review -->|"changes asked"| Changes["CHANGES ASKED"]
-  Changes -->|"sent again"| Review
-  Review -->|"approved, or 3 days with no answer"| Done(["COMPLETED<br/>worker is paid"])
-  Changes -->|"approve as it is"| Done
-```
+**Drawings 1 to 4 moved (7 Dec, task 1.40 D)** to [Understand your app](#understand-your-app), part c: the life of a task, the table "what happens when someone stops", and the step drawings of each kind of post. The money drawing is part d, "Pay, hold, release, refund". One copy only, so they cannot disagree. The rest of the drawings stay here.
 
 **Drawing 1b. A hire that falls through: the task opens again**
 
@@ -2865,47 +3235,6 @@ flowchart LR
   X["Worker suspended while working"] --> R
   R -->|"pay the worker, or split"| D(["COMPLETED"])
   R -->|"refund the customer"| C(["CANCELLED"])
-```
-
-**Drawing 2. Stopping at each step, and where the money goes**
-
-| The task is at | Customer stops it | Worker stops it | Nobody does anything |
-|---|---|---|---|
-| Open, offers coming in | Closed. Nothing was paid | Takes the offer back | Stays open; the "urgent" mark goes when its time passes |
-| Workers invited, customer paid | Closed, money back in full | Declines; the others can still accept | After 24 hours the invites end and the money goes back |
-| Hired, not paid | "Pick someone else" opens the task again, or cancel closes it. Nothing was paid | Task opens again, other offers count again | After 24 hours the task opens again |
-| Hired and paid, not started | Cancelled, full refund | Full refund, task opens again | Both are reminded once; either can stop it |
-| Working | Cancelled. 5% goes to the worker, the rest comes back | Full refund, task opens again | Becomes late when the finish time passes. With no finish time, the customer can report after 3 silent days |
-| Late | Give more time, report a problem, or cancel with a full refund (the worker gets nothing) | Full refund, task opens again | Stays late; the customer is told what they can do |
-| Work sent | Cannot cancel: approve, ask for changes or report | Cannot leave; can report | After 3 days it is approved and the worker is paid |
-| Changes asked | Approve or report | Send again or report | Waits for either person |
-| Reported | Staff decide: pay, refund or split | Same | Staff queue |
-
-**Drawing 3. The money**
-
-```mermaid
-flowchart TD
-  Pay["Customer pays offer + 3%"] --> Held["Held by the payment company"]
-  Held -->|"approved"| W(["Worker gets the offer minus 10%"])
-  Held -->|"stopped before the start, or the worker leaves"| C(["Customer gets everything back"])
-  Held -->|"customer cancels while the worker is late"| C
-  Held -->|"customer cancels after the start, worker on time"| F(["5% to the worker, rest to the customer"])
-  Held -->|"report"| S["Staff decide"]
-  S --> W
-  S --> C
-  S --> Split(["Shared: each sees their own true amount"])
-```
-
-**Drawing 4. The special kinds of task**
-
-```mermaid
-flowchart LR
-  A["AUTO-HIRE"] --> A1["First offer within budget, for your date,<br/>from a worker who can be paid"] --> A2["Hired, 24 hours to pay"]
-  B["REPEAT"] -->|"completed"| B1["Next one is posted by itself"]
-  B -->|"cancelled, or a problem was reported"| B2(["Repeating ends"])
-  C["CREW"] --> C1["One place per worker"] -->|"a place is filled"| C2["Other offers move to the next open place"]
-  D["EMERGENCY"] --> D1["Workers nearby alerted at once<br/>(at night: only those using the app)"] -->|"time passes"| D2["Red mark goes, post stays open"]
-  E["SERVICE"] --> E1["Customer sends that worker a task"] --> E2["Normal task with offers"]
 ```
 
 **Drawing 5. People: account, chat, reviews**
@@ -3010,6 +3339,21 @@ flowchart LR
 
 **On your phone:** your phone was not on USB on 7 Dec, so the update went out over the air to the TaskDrop Staging app (close it, open it, wait a few seconds, close it, open it again). Staging website and database are up to date (migrations 336 and 337). Seen on taskdrop.in as a guest at 360 px: the Hunt icon, no banner, the three bars. That look also found the Hunt page saying "0.03% service fee"; it now says 3%. **Not tested yet:** a real test payment on a Hunt, and the onboarding on a real Android phone.
 
+</details>
+<details id="t1-40" data-short="Alerts, Offer results, wallet out, the front door">
+<summary>[CLAUDE] <b>1.40</b> Your 7 Dec ask: alerts with consequences on every flow, the Offer results tab and "You won" popup, the old wallet removed, and one page that explains your whole app <small>· added 7 Dec · part D built, A, B, C and E not done yet</small></summary>
+
+**What you said (7 Dec):** "Show me the different flows and everything in the ultimate plan: all my system architecture, all my data flows, the tech stack, the costing, the budget, the marketing, so that I can see my plan and understand my application even better." The money flow is pay per task only: no wallet, no top-up and no withdraw.
+
+| Row | What | Status |
+|---|---|---|
+| A | Alerts with consequences on every flow: each warning says what happens next | [ ] Not done yet |
+| B | An Offer results tab, and a "You won" popup when your offer is chosen | [ ] Not done yet |
+| C | The old wallet removed: the app, the server and the admin | [ ] Not done yet |
+| D | The front door: the new section [Understand your app](#understand-your-app) (architecture, flows, data flows, stack, costs, budget, marketing). Drawings moved from 1.36, "Your app in one page" folded in, stale money, SMS and wallet lines fixed | [x] Built 7 Dec 2026 (docs only; read from the code) |
+| E | Old wallet test data cleared on staging | [ ] Waiting for your yes |
+
+**Done when:** all five rows are ticked. Row E changes data on staging, so it waits for your yes.
 </details>
 
 
@@ -6564,7 +6908,7 @@ Do not pay for bigger servers in advance. Claude watches these signals in **prod
 
 - **The promise:** "Ask for anything. Someone gets it done for you."
 - **For posters:** describe the job in plain words, get offers from people nearby or online, and your money is held until you approve the work.
-- **For workers:** set your own price, get paid for finished work, withdraw to UPI or your bank.
+- **For workers:** set your own price, get paid for finished work, straight to your UPI or bank account when the customer approves.
 - **The proof:** money held until approval; real local people with reviews; one account to hire and earn.
 
 **The 90-day timeline**
@@ -7005,7 +7349,7 @@ These six pages are drawn from the actual code, not from memory. Every box lists
 |---|---|
 | [System architecture](architecture/taskdrop-architecture.html) | The parts (app, server functions, database, Inngest, outside services) and how they connect |
 | [Task status lifecycle](architecture/taskdrop-task-lifecycle.html) | Every status a task can be in, and what moves it to the next |
-| [Money path, offer to withdrawal](architecture/taskdrop-money-sequence.html) | The order of calls between the app, the api function, the database and RazorpayX |
+| [Money path, offer to withdrawal](architecture/taskdrop-money-sequence.html) | **Old wallet design, to be redrawn.** The money flow today is pay per task: see "Understand your app", part d, flow 4 |
 | [Database tables](architecture/taskdrop-database-erd.html) | The core tables, their key columns and how they link |
 | [Outbox to Inngest](architecture/taskdrop-outbox-dataflow.html) | How a database change becomes a push, a team alert or a file clean-up, and what keeps it from being lost |
 | [Admin panel architecture](architecture/taskdrop-admin-architecture.html) | The separate admin app: sign-in, session limits, role and authenticator gates, and what it shares with the app |
@@ -7027,13 +7371,13 @@ flowchart LR
   end
   subgraph SERVER["3. Supabase: your server"]
     API["api: the front door<br/>login, App Check, limits"]
-    FN["Server functions<br/>payments, SMS, places, jobs"]
+    FN["Server functions<br/>money, WhatsApp sign-in, places, AI"]
     DB[("Database<br/>row rules, money rules")]
     VAULT[("Vault<br/>secret keys")]
   end
   subgraph OUT["4. Outside services"]
-    RZP["Razorpay, RazorpayX"]
-    SMS["MSG91 SMS"]
+    RZP["Razorpay Route<br/>holds each task's money"]
+    SMS["WhatsApp (Meta)<br/>sign-in, no SMS"]
     GOO["Google Places, Maps"]
     IK["ImageKit photos"]
     INN["Inngest jobs"]
@@ -7053,7 +7397,7 @@ flowchart LR
   INN --> PUSH
 ```
 
-Not drawn, to keep the picture readable: sign-in (phone code, Google, username) and private file storage are part of Supabase, Razorpay sends signed "payment done" messages back to a server function (see the next diagram), and every part sends its errors to Sentry.
+Not drawn, to keep the picture readable: sign-in (WhatsApp, Google, username) and private file storage are part of Supabase, Razorpay sends signed "payment done" messages back to a server function (see the next diagram), and every part sends its errors to Sentry.
 
 **One payment, step by step**
 
@@ -7091,8 +7435,8 @@ The app never decides the amount and never sees the secret key. If the payment m
 | **pg_cron** | Scheduled jobs that run inside the database (13 jobs since 23 Nov: tidy-ups, reminders, the daily digest) | Slow calls to outside services (those stay on Inngest) |
 | **Inngest** | Outside calls: pushes, retries and money sweeps, with a log of every run | Holding data (the database is the source of truth) |
 | **ImageKit** | Stores photos, resizes them, serves them fast | Videos and documents (kept in Supabase files) |
-| **Razorpay / RazorpayX** | Takes payments; pays workers | Deciding amounts (the server does) |
-| **MSG91** | Sends sign-in codes | Deciding who gets a code |
+| **Razorpay (Route)** | Takes the payment and holds each task's money until approval | Deciding amounts (the server does) |
+| **WhatsApp (Meta)** | Proves a phone number: the person sends a message from their own WhatsApp (no SMS since 3 Dec) | Deciding who gets in |
 | **Google Places and Maps** | Address search (only through the server) and maps | Being called from the app with a secret key |
 | **Firebase** (in Google Cloud) | Delivers push messages to Android phones (through Expo push), and App Check, which proves a request comes from the real app | Deciding what to send, or who may do what |
 | **Sentry** | Errors, crashes and slow requests, with alerts | Analytics |
@@ -7106,14 +7450,14 @@ The app never decides the amount and never sees the secret key. If the payment m
 | Website | Floods of requests, bad bots, scrapers | Vercel firewall rules, bot protection and Attack Challenge Mode (5.8b) | At production (Pro) |
 | `api` | Abuse, guessing, scraping, oversized requests | Login token required, limits per user and per network address, a 256 KB size cap, App Check. Vercel's firewall never sees this traffic (it goes to Supabase), so these limits must be in the server | Partly on |
 | Database, directly | Calls with the public key that skip `api` | Row rules now; the switch-over (3.9) closes this door | Biggest open door until 3.9 |
-| Sign-in | SMS pumping, guessing codes, filling Supabase's shared sign-in limit | 60-second wait and 5 tries per code; 2.8 limits per number, address and install, and a daily SMS cap (built); 2.8b sets Supabase's own limits and counts each person separately | Partly on |
+| Sign-in | Guessing sign-in codes, fake WhatsApp messages, filling Supabase's shared sign-in limit | 60-second wait and 5 tries per code; 2.8 limits per number, address and install; 2.8b sets Supabase's own limits and counts each person separately | Partly on |
 | Payments | Fake payment messages, card testing | Signature checks, record-once rule, limits on new orders | Mostly on |
 | Photos and files | Huge uploads, stealing links | Private storage, 50 MB limit, allowed types only, expiring links | On |
 | Admin | A stolen staff login | Staff roles, sign-out when idle, extra sign-in check at production | Partly on |
 | Your own accounts | A stolen Google, GitHub, Razorpay or Vercel login | Recovery codes in the secrets file, with device encryption and an encrypted backup (2.1). 2-step sign-in on every important account is deferred to future scope (2.1b), so this row is only partly covered | Task 2.1; 2.1b deferred |
 | Money, used dishonestly | A new account paying big amounts with a stolen card; one person on both sides of a task | New-account limits, the self-dealing flag, the money mismatch alarm (2.11) | Task 2.11 |
 | Your data | A deleted table, a bad change, a broken provider | Supabase daily backups, a nightly copy outside Supabase, a practised restore (5.9, 6.5) | At production |
-| Your bills | Someone runs up your SMS, map or photo costs | Daily limits and budget alerts (2.2, 5.3) | Being set up |
+| Your bills | Someone runs up your map, AI or photo costs | Daily limits and budget alerts (2.2, 5.3) | Being set up |
 | Marketplace | Fake accounts, fake reviews, paying outside the app | Phone check, one review per finished task, report and block, moderation | On |
 
 **The design rules TaskDrop follows** (the good system-design habits from the backend-concepts list you saved)
@@ -7686,8 +8030,7 @@ Claude runs this before a feature is called done, and writes what it saw in the 
 | CA | their fee | Ask for one fixed fee: the registration and the S.2 questions |
 | Lawyer | a fixed fee | One written answer: money flow, Terms, Privacy, dispute policy (S.3) |
 | Trademark: the word "taskdrop", class 35 only | ₹4,500 | As an individual or Udyam MSME (₹9,000 for a company or LLP). Classes 9 and 42 and the logo later (S.5) |
-| DLT registration (SMS) | about ₹5,000 | Check the current fee with the operator (S.6) |
-| First 5,000 SMS (MSG91) | ₹1,250 + 18% GST | Google sign-in shown first keeps this low |
+| SMS registration (DLT) and SMS | not needed | WhatsApp sign-in replaced SMS (you, 3 Dec). The sign-in costs ₹0 |
 | DMCA agent | $6 per 3 years | S.7 |
 
 **Every month, from production (Step 5)**
@@ -7722,9 +8065,9 @@ Claude runs this before a feature is called done, and writes what it saw in the 
 | **TaskDrop keeps** | **about ₹12.90** |
 | Only for a house-keeping task by an unregistered worker, if section 9(5) applies (5% of ₹150) | − ₹7.50, leaving **about ₹5.40** |
 
-**When TaskDrop pays for its own tools:** about ₹3,000 a month ÷ about ₹12.90 a task ≈ **230 finished tasks a month, about 8 a day** (27 Nov; it was 310 at $45). If most tasks are house-keeping under section 9(5), it is about 740 a month, which is why the fee is set only after the CA answers. The payout fee per withdrawal is not counted yet: the S.4 quotes give it.
+**When TaskDrop pays for its own tools:** about ₹3,000 a month ÷ about ₹12.90 a task ≈ **230 finished tasks a month, about 8 a day** (27 Nov; it was 310 at $45). If most tasks are house-keeping under section 9(5), it is about 740 a month, which is why the fee is set only after the CA answers. Route's 0.25% fee on each transfer is not counted in this example yet; the S.4 answer gives the exact fees.
 
-**What it costs as you grow:** the scaling ladder (Architecture, "How it grows") gives the monthly cost at each size: about $34 at launch, about $60 to $130 when the first limit warns, about $160 to $230 at 100 paid tasks a day, and about $350 to $500 for one busy city. No step is bought before its number fires.
+**What it costs as you grow:** the table for now, launch, 1,000 and 10,000 users a month is in [Understand your app](#understand-your-app) part f, and the budget month by month is part g. The scaling ladder (Architecture, "How it grows") gives the monthly cost at each size: about $34 at launch, about $60 to $130 when the first limit warns, about $160 to $230 at 100 paid tasks a day, and about $350 to $500 for one busy city. No step is bought before its number fires.
 
 **If Expo's free Android builds run out before the store file is built (3.2):** first a free build on this PC; if that fails, one month of Expo's Starter plan (listed at $19 on 11 Nov; check the price). It is the one place where paying early is right, because Google's 14-day test cannot start without a store file.
 
@@ -7741,7 +8084,7 @@ Prices were checked between 26 October and 15 November 2026. Check again when yo
 | Launch keeps slipping because new features keep arriving | The feature freeze (Gate 1, decision 37). New ideas go to Future scope |
 | Posted tasks get no offers | One city, workers first (4.6), smart alerts (4.5), helping the first 20 users yourself |
 | A security hole moves money or leaks data | Tests 2.7 and 2.9; the switch-over (3.9) closes direct database access; the daily money match and the emergency stop for money (2.21) |
-| Bots run up bills (SMS, maps, photos) | Limits and alerts (2.2), SMS safety (2.8) |
+| Bots run up bills (maps, AI, photos) | Limits and alerts (2.2) |
 | Growth tricks backfire | Real people only. No fake reviews, no AI "customers", no copy-paste spam |
 | Someone steals one of your logins | Recovery codes in the secrets file, with device encryption and an encrypted backup (2.1). 2-step sign-in on every important account is deferred to future scope (2.1b) |
 | Data is lost or broken | Daily backups, a nightly copy outside Supabase, and a practised restore (5.9, 6.5) |
@@ -7830,6 +8173,7 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 
 ## Changelog
 
+- **2026-12-07 (Understand your app, task 1.40 part D):** [x] you asked to see the flows, the architecture, the data flows, the tech stack, the costing, the budget and the marketing in one place. New section **Understand your app** right after "The plan on one page": TaskDrop in 5 lines, one architecture drawing, the customer and worker roads, a step drawing for each kind of post (normal, auto-hire, invite several, Hunt, Emergency, Big Day), what happens when someone stops, seven data flows, the tech stack, costs now, at launch, at 1,000 and at 10,000 users a month (estimates), a 6-month budget (about $218), and marketing on one page. "Your app in one page" was folded into it; drawings 1 to 4 of task 1.36 moved there. Stale lines fixed: pay per task only (no wallet, top-up or withdraw), WhatsApp sign-in and no SMS, no RazorpayX. Facts read from the code on 7 Dec. Task line 1.40 added with five rows; only D is built.
 - **2026-12-07 (Your six recordings, task 1.38 · Done 7 Dec, PRs 933-936, migrations 336 and 337):** [x] onboarding Continue fixed and three videos with a bar each; the Hunt is back and can be paid; only important notifications; "held by TaskDrop"; staging banner gone; Busy on TaskDrop first. Sent to the phone over the air; the Hunt page's "0.03% service fee" fixed to 3%. Waiting for your look on the phone.
 - **2026-12-07 (Task 1.38 checked on your phone over USB, waiting for your look):** [x] the over-the-air update loads (about a minute, then close and open the app). Onboarding: Continue goes Earn, Hire, Map to the end, never back. Wallet, live list, notifications and the Hunt icon are right on your 360-wide screen. A full Hunt with staging's simulated payment: posted, found, push received, ₹103 paid, find opened, approved, ₹90 to the worker. Fixed on the way: the Hire and Earn demo videos still said Razorpay holds the money (new files demo-hire-v3.mp4 and demo-earn-v3.mp4, uploaded to staging; copy them to production at the release); an open Hunt page now shows a new find by itself and on pull-down; the pay button on a find is readable; Hunt pages say reward and find, not offer. [x] Posting a Hunt now asks only "Find it within": 2 hours, Today or 3 days (you said yes, 7 Dec), and its text asks for finds, not offers · Done 7 Dec.
 - **2026-12-07 (New staging app on your phone · Done 7 Dec):** [x] the 6 Dec 11:59 PM build (`taskdrop-staging-6dec-1-37.apk`, tasks 1.36 and 1.37) is installed over USB; it opens without a crash and shows "How TaskDrop works" with the Hire / Earn switch above the video. Waiting for your look on the phone.
