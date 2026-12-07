@@ -29,7 +29,7 @@ const STARTED = ['TASK_STARTED', 'OVERDUE'];
 
 /**
  * A hired worker leaves (cancel_task by the worker: LOCKED, TASK_STARTED, OVERDUE). No fine and no review: the cost is
- * the pay. Their old offer (or find) stays, so only the customer can put them back.
+ * the pay and, once started, the count on their profile (migration 340). Their old offer (or find) stays, so only the customer can put them back.
  */
 export function leaveJobWords(x: { paid: boolean; started?: boolean; late?: boolean; hunt?: boolean }): AlertWords {
   const points: Point[] = [
@@ -45,7 +45,12 @@ export function leaveJobWords(x: { paid: boolean; started?: boolean; late?: bool
         ? 'The customer is told and can accept another find. Your find stays in their list.'
         : 'The customer is told and the task opens again for other workers. Only they can pick you again.',
     },
-    { icon: 'star', text: 'There is no fine, and your rating does not change.' },
+    {
+      icon: 'star',
+      text: x.started
+        ? 'There is no fine, and your rating does not change. Your profile will show that you left a task after starting.'
+        : 'There is no fine, and your rating does not change.',
+    },
   ];
   if (x.late) points.push({ icon: 'clock', text: 'Just need longer? Message the customer. They can give you more time.' });
   return { title: 'Leave this task?', points, confirmLabel: 'Yes, leave it', cancelLabel: 'Keep the task', icon: 'close', danger: true };

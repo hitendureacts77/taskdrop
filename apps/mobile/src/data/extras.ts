@@ -406,7 +406,14 @@ export type Earner = {
 export const topEarners = (kind: EarnerKind, limit = 10) => actPublic<Earner[]>('topEarners', { kind, limit });
 
 /** `verified`: an active payout account, so the payment company checked their bank or UPI (migration 296). */
-export type PublicStats = { jobsDone: number; tasksPosted: number; tasksCompletedAsPoster: number; verified?: boolean };
+export type PublicStats = {
+  jobsDone: number;
+  tasksPosted: number;
+  tasksCompletedAsPoster: number;
+  verified?: boolean;
+  /** Times they left a task after starting it (migration 340). */
+  leftAfterStart?: number;
+};
 export const publicProfileStats = (userId: string) => act<PublicStats>('publicProfileStats', { userId });
 
 /** A worker's area for the Earn Home lists: in-person tasks only within `radiusKm` of it, remote ones from anywhere (B156). */

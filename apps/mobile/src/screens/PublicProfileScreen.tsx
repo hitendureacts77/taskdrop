@@ -14,6 +14,7 @@ import { useAuth } from '../providers/AuthProvider';
 import { ReviewsCard } from '../components/ReviewsCard';
 import { getProfile, listReviewsAbout, type Profile, type Review } from '../data/api';
 import { publicProfileStats, type PublicStats } from '../data/extras';
+import { leftTasksLine } from '../lib/leftTasks';
 import { imageSource, signedMediaUrl } from '../lib/media';
 import { levelFor } from '../lib/levels';
 import { presenceOf } from '../lib/presence';
@@ -150,6 +151,7 @@ function PublicProfileBody() {
   }
 
   const level = levelFor(stats?.jobsDone ?? 0, Number(p.worker_rating_avg ?? 0));
+  const leftLine = asWorker ? leftTasksLine(stats?.leftAfterStart) : null;
   const joined = new Date(p.created_at).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
   const presence = presenceOf(p.last_seen_at);
   const bioText = asWorker ? p.worker_bio : p.bio;
@@ -290,7 +292,8 @@ function PublicProfileBody() {
           </View>
         </View>
 
-        <View style={{ flexDirection: 'row', marginHorizontal: mx, marginTop: 12, ...cardSurface(t, 18), paddingVertical: 14 }}>
+        <View style={{ marginHorizontal: mx, marginTop: 12, ...cardSurface(t, 18), paddingVertical: 14 }}>
+          <View style={{ flexDirection: 'row' }}>
           {(asWorker
             ? [
                 ['Tasks done', String(stats?.jobsDone ?? '–')],
@@ -308,6 +311,10 @@ function PublicProfileBody() {
               <RNText style={tx('500', 11, t.colors.muted, { marginTop: 3 })}>{k}</RNText>
             </View>
           ))}
+          </View>
+          {leftLine ? (
+            <RNText style={tx('500', 12, t.colors.muted, { marginTop: 10, paddingHorizontal: 14, textAlign: 'center' })}>{leftLine}</RNText>
+          ) : null}
         </View>
       </>
         }

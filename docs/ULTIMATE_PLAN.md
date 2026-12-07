@@ -3354,12 +3354,13 @@ flowchart LR
 | C | The old wallet removed: the app, the server and the admin (PR 943, admin PR 117, migration 339). No balance, no add money, no withdraw, no RazorpayX. `/wallet` opens Money. Terms, Privacy and the Dispute policy say the same; your lawyer should read the changed parts. Checked 7 Dec: production has no withdrawal, balance, paid task or payment link from the old flow; it still runs the old wallet setting until the next release brings migration 339 | [x] Built 7 Dec 2026, waiting for your look |
 | D | The front door: the new section [Understand your app](#understand-your-app) (architecture, flows, data flows, stack, costs, budget, marketing). Drawings moved from 1.36, "Your app in one page" folded in, stale money, SMS and wallet lines fixed | [x] Built 7 Dec 2026 (docs only; read from the code) |
 | E | Old wallet data cleared, your yes on 7 Dec. **Staging:** 138 withdrawals, 71 saved bank and UPI details, 14 top-ups, 7 staff wallet changes and 53 old notices deleted, 329 test balances set to zero; every task kept. The admin audit log can't be changed, so its old withdrawal lines stay. **Production:** looked on 7 Dec, nothing to clear (3 accounts, no tasks, no balance, no withdrawal, no payment) | [x] Done 7 Dec 2026 |
+| F | Left after starting count on the worker's profile (your answer, 7 Dec): "Left 1 task after starting". Customers see it on the profile and on the offer they select in Compare offers; the worker sees it on their own profile. Nothing shows at zero. Only the worker's own choice to leave a started task counts, past ones too (migration 340). The Privacy Policy's list of what others see says it | [x] Done 7 Dec 2026, PR 945, migration 340 (staging; production gets it with the next release) |
 
 **Every alert (row A).** The words live in `apps/mobile/src/lib/consequences.ts`; change them there when a rule changes.
 
 | Action | Who | What the alert says |
 |---|---|---|
-| Leave a task | Worker | Not paid, even for work already done; the customer gets everything back; only they can pick you again; no fine, rating unchanged |
+| Leave a task | Worker | Not paid, even for work already done; the customer gets everything back; only they can pick you again; no fine, rating unchanged. After starting: your profile will show that you left a task |
 | Start work | Worker | Phone numbers shared; the timer can't be paused; customer cancels while you are on time: you get 5%; leave: not paid |
 | Mark work done | Worker | 3 days to check, then paid automatically; they can ask for changes or report; you can't leave |
 | Send an offer | Worker | What you get after the 10% fee; you can be hired without being asked again (auto-hire: at once) |
@@ -3378,7 +3379,7 @@ flowchart LR
 | "This is it" or "Not it" (Hunt) | Customer | What you pay, what opens, other finds close / can't be changed later |
 | Report a problem, block | Both | TaskDrop can pay, refund or split, and it can't be taken back / offers between you are removed |
 
-**Open question for you:** should a worker who leaves after starting face a penalty? Today they only lose their pay; a customer who cancels at that point pays 5%.
+**Decided (you, 7 Dec):** a worker who leaves after starting pays no fine. Their profile shows how many times they did it, so customers can see it (row F).
 
 **Done when:** all rows are ticked.
 </details>
@@ -8200,6 +8201,8 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 
 ## Changelog
 
+- **2026-12-07 (Phone app after the merges, waiting for your phone on USB):** [x] pull requests 941, 945 and 946 merged into the working branch; the new TaskDrop Staging APK is built (`apk/taskdrop-staging-7dec-merged.apk`). [ ] install it when the phone is plugged in.
+- **2026-12-07 (Left after starting, task 1.40 part F · Done 7 Dec 2026):** [x] your answer on leaving after starting: no fine, just a count customers can see. The worker's profile and the selected offer in Compare offers say "Left 1 task after starting"; the leave alert says so first (migration 340).
 - **2026-12-07 (Razorpay website pages, S.8 · Done 7 Dec, waiting for your Razorpay submit):** [x] you asked to fill Razorpay's website check and have its required pages. Added /refunds (cancellation and refunds), /shipping and /contact-us, linked from sign-in, Support and Help. The "Staging" and "Draft" boxes are gone from the policy pages (your OK); the lawyer review stays open. Still yours: which web address Razorpay should review (taskdrop.in is the test copy), the test account password in the form, and the SMS code Razorpay sends you.
 - **2026-12-07 (Task 1.40 sent to your phone, waiting for your look):** [x] over-the-air update `f95dd6da` for the TaskDrop Staging app: the alerts, Offer results and no wallet. Open the app for about a minute, then close and open it. Expo serves it; not yet seen on the phone, it was unplugged.
 - **2026-12-07 (Two-person test, task 2.13 G · Done 7 Dec 2026):** [x] the test was red after the wallet left: the old wallet read now answers a fixed zero with the time of asking, and the test took the new time for a change. It now compares the amounts, not the time. No one could reach another person's data. Some browser tests were red for a test reason too, and are fixed: after Wallet became Money they matched the word money anywhere, also on the sign-in page, so they went on before sign-in had finished and the "How staging works" card stayed open over later pages.

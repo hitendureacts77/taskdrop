@@ -62,6 +62,8 @@ test('leaving: the words follow the money and the work', () => {
   assert.match(late, /They can give you more time/);
   assert.match(hunt, /Your find stays/);
   for (const s of [unpaid, paid, started, late, hunt]) assert.match(s, /no fine, and your rating does not change/);
+  for (const s of [started, late]) assert.match(s, /Your profile will show that you left a task after starting/);
+  for (const s of [unpaid, paid, hunt]) assert.doesNotMatch(s, /profile/);
 });
 
 test('deleting: free, the fine, and a late worker', () => {

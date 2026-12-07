@@ -558,6 +558,7 @@ export type Database = {
           cancelled_by: Database["public"]["Enums"]["cancelled_by"]
           created_at: string
           id: string
+          left_by: string | null
           locked_minor: number | null
           penalty_or_refund_minor: number | null
           phase: string
@@ -568,6 +569,7 @@ export type Database = {
           cancelled_by: Database["public"]["Enums"]["cancelled_by"]
           created_at?: string
           id?: string
+          left_by?: string | null
           locked_minor?: number | null
           penalty_or_refund_minor?: number | null
           phase: string
@@ -578,6 +580,7 @@ export type Database = {
           cancelled_by?: Database["public"]["Enums"]["cancelled_by"]
           created_at?: string
           id?: string
+          left_by?: string | null
           locked_minor?: number | null
           penalty_or_refund_minor?: number | null
           phase?: string

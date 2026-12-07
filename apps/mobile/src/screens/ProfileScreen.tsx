@@ -10,7 +10,8 @@ import { useSwitchMode } from '../lib/useSwitchMode';
 import { useAuth } from '../providers/AuthProvider';
 import { visibleForRole, type RoleList } from '../lib/reviewsByRole';
 import { getProfile, listReviewsAbout, myRegulars, type Profile, type Regular, type Review } from '../data/api';
-import { verificationState } from '../data/extras';
+import { publicProfileStats, verificationState } from '../data/extras';
+import { leftTasksLine } from '../lib/leftTasks';
 import { imageSource, signedMediaUrl } from '../lib/media';
 import { HitArea, tx } from '../components/primitives';
 import { Icon, type IconName } from '../components/Icon';
@@ -147,6 +148,8 @@ export function ProfileScreen() {
   const [notify, setNotify] = useState<NotifyHelper | null>(null);
   const { flash: flashMsg } = useActions();
   const share = useShare(flashMsg);
+  // Times you left a task after starting it, as customers see it (migration 340).
+  const [leftCount, setLeftCount] = useState<number | null>(null);
   const [verified, setVerified] = useState<{ phone: boolean; email: boolean } | null>(null);
 
   // A worker sees their earnings here. A customer's spending is deliberately
@@ -216,6 +219,19 @@ export function ProfileScreen() {
       alive = false;
     };
   }, [userId, guest, focusTick]);
+
+  useEffect(() => setLeftCount(null), [userId]);
+  useEffect(() => {
+    if (!userId || guest || !worker) return;
+    let alive = true;
+    void publicProfileStats(userId)
+      .then((s) => alive && setLeftCount(s?.leftAfterStart ?? null))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [userId, guest, worker, focusTick]);
+  const leftLine = worker && !guest ? leftTasksLine(leftCount) : null;
 
   const displayName = guest ? 'Guest' : (profile?.display_name ?? 'Your profile');
   const ratingAvg = worker ? profile?.worker_rating_avg : profile?.poster_rating_avg;
@@ -301,6 +317,8 @@ export function ProfileScreen() {
               {guest ? null : <RNText style={tx('600', 12, onHero.online, { marginTop: 4 })}>● Active now</RNText>}
             </View>
           </View>
+          {/* Under the row, not in it: the presence dot is placed against the row's height. */}
+          {leftLine ? <RNText style={tx('500', 12, onHero.textSoft, { marginTop: 12 })}>{leftLine}</RNText> : null}
           {chips.length > 0 ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
               {chips.map((c) => (
