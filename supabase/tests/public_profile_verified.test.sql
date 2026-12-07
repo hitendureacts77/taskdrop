@@ -4,7 +4,7 @@
 --   1. An active payout account makes `verified` true.
 --   2. Pending, rejected, suspended or no payout account: false.
 --   3. A deleted account is never verified.
---   4. The read exposes exactly four keys; nothing about the payout account leaks.
+--   4. The read exposes exactly five keys; nothing about the payout account leaks.
 --   5. anon still cannot call it.
 --
 -- Everything runs inside one transaction that is rolled back.
@@ -49,7 +49,7 @@ begin
   perform set_config('role', 'postgres', true);
   assert (v_out ->> 'verified')::boolean = false, format('no account must not be verified: %s', v_out);
   assert (select array_agg(k order by k) from jsonb_object_keys(v_out) k)
-       = array['jobsDone', 'tasksCompletedAsPoster', 'tasksPosted', 'verified'],
+       = array['jobsDone', 'leftAfterStart', 'tasksCompletedAsPoster', 'tasksPosted', 'verified'],
     format('public_profile_stats must expose exactly four keys: %s', v_out);
 
   insert into public.payout_accounts (user_id, provider, provider_account_id, status, method, method_hint, status_note)

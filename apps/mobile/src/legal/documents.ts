@@ -78,7 +78,7 @@ export const PRIVACY: LegalDoc = {
     {
       heading: 'Who sees it',
       body: [
-        'Other people on TaskDrop see your public profile: name, username, photo, bio, skills, languages, rough area, ratings and reviews, how many jobs you have done, and your open posts. Your reviews are public. When you send an offer on an open job, other signed-in workers can see your name, rating, price, when you sent it and the time you need; your message goes only to the customer. Once work on a job starts, the customer and the hired worker can see each other’s phone number and the job’s exact address.',
+        'Other people on TaskDrop see your public profile: name, username, photo, bio, skills, languages, rough area, ratings and reviews, how many jobs you have done, how many you left after starting, and your open posts. Your reviews are public. When you send an offer on an open job, other signed-in workers can see your name, rating, price, when you sent it and the time you need; your message goes only to the customer. Once work on a job starts, the customer and the hired worker can see each other’s phone number and the job’s exact address.',
         'Companies that run parts of TaskDrop for us, each receiving only what its job needs. Some of them may process data outside India. Indian law allows this; where a company is outside India it is bound by contract to protect your data.',
         {
           list: [

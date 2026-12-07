@@ -3352,12 +3352,13 @@ flowchart LR
 | C | The old wallet removed: the app, the server and the admin (PR 943, admin PR 117, migration 339). No balance, no add money, no withdraw, no RazorpayX. `/wallet` opens Money. Terms, Privacy and the Dispute policy say the same; your lawyer should read the changed parts. Checked 7 Dec: production has no withdrawal, balance, paid task or payment link from the old flow; it still runs the old wallet setting until the next release brings migration 339 | [x] Built 7 Dec 2026, waiting for your look |
 | D | The front door: the new section [Understand your app](#understand-your-app) (architecture, flows, data flows, stack, costs, budget, marketing). Drawings moved from 1.36, "Your app in one page" folded in, stale money, SMS and wallet lines fixed | [x] Built 7 Dec 2026 (docs only; read from the code) |
 | E | Old wallet data cleared, your yes on 7 Dec. **Staging:** 138 withdrawals, 71 saved bank and UPI details, 14 top-ups, 7 staff wallet changes and 53 old notices deleted, 329 test balances set to zero; every task kept. The admin audit log can't be changed, so its old withdrawal lines stay. **Production:** looked on 7 Dec, nothing to clear (3 accounts, no tasks, no balance, no withdrawal, no payment) | [x] Done 7 Dec 2026 |
+| F | Left after starting count on the worker's profile (your answer, 7 Dec): "Left 1 task after starting". Customers see it on the profile and on the offer they select in Compare offers; the worker sees it on their own profile. Nothing shows at zero. Only the worker's own choice to leave a started task counts, past ones too (migration 340). The Privacy Policy's list of what others see says it | [x] Built 7 Dec 2026, not merged yet: it waits for the production release to finish |
 
 **Every alert (row A).** The words live in `apps/mobile/src/lib/consequences.ts`; change them there when a rule changes.
 
 | Action | Who | What the alert says |
 |---|---|---|
-| Leave a task | Worker | Not paid, even for work already done; the customer gets everything back; only they can pick you again; no fine, rating unchanged |
+| Leave a task | Worker | Not paid, even for work already done; the customer gets everything back; only they can pick you again; no fine, rating unchanged. After starting: your profile will show that you left a task |
 | Start work | Worker | Phone numbers shared; the timer can't be paused; customer cancels while you are on time: you get 5%; leave: not paid |
 | Mark work done | Worker | 3 days to check, then paid automatically; they can ask for changes or report; you can't leave |
 | Send an offer | Worker | What you get after the 10% fee; you can be hired without being asked again (auto-hire: at once) |
@@ -3376,7 +3377,7 @@ flowchart LR
 | "This is it" or "Not it" (Hunt) | Customer | What you pay, what opens, other finds close / can't be changed later |
 | Report a problem, block | Both | TaskDrop can pay, refund or split, and it can't be taken back / offers between you are removed |
 
-**Open question for you:** should a worker who leaves after starting face a penalty? Today they only lose their pay; a customer who cancels at that point pays 5%.
+**Decided (you, 7 Dec):** a worker who leaves after starting pays no fine. Their profile shows how many times they did it, so customers can see it (row F).
 
 **Done when:** all rows are ticked.
 </details>
@@ -8198,6 +8199,7 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 
 ## Changelog
 
+- **2026-12-07 (Left after starting, task 1.40 part F · Built 7 Dec, not merged yet):** [x] your answer on leaving after starting: no fine, just a count customers can see. The worker's profile and the selected offer in Compare offers say "Left 1 task after starting"; the leave alert says so first (migration 340).
 - **2026-12-07 (No wallet, task 1.40 part C · Built 7 Dec, waiting for your look):** [x] the old wallet and withdrawals are out of the app, the server and the admin (migration 339); pay per task is the only money flow. Decisions 12 (daily withdrawal limit) and 17 (PAN before a withdrawal) no longer have a withdrawal to apply to. The old data is cleared (row E, your yes on 7 Dec).
 - **2026-12-07 (Alerts and worker offers, task 1.40 parts A and B · Built 7 Dec, waiting for your look):** [x] about 30 actions say what they cost before they happen; new "Offer results" tab, "My offers" card and "You won the offer!" popup (migration 338).
 - **2026-12-07 (Understand your app, task 1.40 part D):** [x] you asked to see the flows, the architecture, the data flows, the tech stack, the costing, the budget and the marketing in one place. New section **Understand your app** right after "The plan on one page": TaskDrop in 5 lines, one architecture drawing, the customer and worker roads, a step drawing for each kind of post (normal, auto-hire, invite several, Hunt, Emergency, Big Day), what happens when someone stops, seven data flows, the tech stack, costs now, at launch, at 1,000 and at 10,000 users a month (estimates), a 6-month budget (about $218), and marketing on one page. "Your app in one page" was folded into it; drawings 1 to 4 of task 1.36 moved there. Stale lines fixed: pay per task only (no wallet, top-up or withdraw), WhatsApp sign-in and no SMS, no RazorpayX. Facts read from the code on 7 Dec. Task line 1.40 added with five rows; only D is built.

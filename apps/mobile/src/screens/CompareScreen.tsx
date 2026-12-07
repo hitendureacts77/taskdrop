@@ -13,6 +13,8 @@ import { useTheme } from '../providers/ThemeProvider';
 import { useNav, useFocusTick } from '../providers/NavProvider';
 import { useActions } from '../providers/AppStateProvider';
 import { listBidsForTask, lockBid, getTaskDetail, isOfferChanged, offerChangedMessage, type Task } from '../data/api';
+import { publicProfileStats } from '../data/extras';
+import { leftTasksLine } from '../lib/leftTasks';
 import { reportError } from '../lib/errors';
 import { hireRefusal } from '../lib/moneyText';
 import { formatDeadline } from '../components/DateTimeSheet';
@@ -34,6 +36,7 @@ import { liveRound } from '../lib/taskMoney';
 
 type Quote = {
   bidId?: string;
+  workerId?: string;
   who: string;
   rating: number;
   pro: boolean;
@@ -135,6 +138,7 @@ export function CompareScreen() {
         setRows(
           bids.map((b) => ({
             bidId: b.id,
+            workerId: b.worker_id,
             who: b.profiles?.display_name ?? 'Worker',
             rating: Number(b.profiles?.worker_rating_avg ?? 0) || 0,
             pro: false,
@@ -175,6 +179,21 @@ export function CompareScreen() {
   const decided = lockedBidId !== null || (task != null && task.status !== 'OPEN');
   const chosenRow = sorted.find((r) => r.chosen || (lockedBidId !== null && r.bidId === lockedBidId));
   const pickRow = decided ? chosenRow : pickOffer(sorted, picked);
+
+  // Only for the selected offer: one small read, and the other rows stay short (plan 1.40 F).
+  const pickWorker = pickRow?.workerId ?? null;
+  const [left, setLeft] = useState<{ workerId: string; count: number } | null>(null);
+  useEffect(() => {
+    if (!pickWorker) return;
+    let alive = true;
+    void publicProfileStats(pickWorker)
+      .then((s) => alive && setLeft({ workerId: pickWorker, count: s?.leftAfterStart ?? 0 }))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [pickWorker]);
+  const leftLine = left && left.workerId === pickWorker ? leftTasksLine(left.count) : null;
 
   const quoteCount = rows?.length ?? sorted.length;
   const headerLine = task
@@ -386,6 +405,9 @@ export function CompareScreen() {
                     <RNText style={tx('700', 11, t.colors.accentDeep, { letterSpacing: 1.54 })}>
                       {isChosen ? 'CHOSEN' : 'SELECTED'}
                     </RNText>
+                    {leftLine ? (
+                      <RNText style={tx('500', 12, t.colors.muted, { flex: 1, textAlign: 'right' })}>{leftLine}</RNText>
+                    ) : null}
                   </View>
                 )}
               </Pressy>
