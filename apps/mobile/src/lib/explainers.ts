@@ -180,7 +180,7 @@ export const EXPLAINERS: Record<ExplainerKey, Explainer> = {
 export const HUNT_LINK = 'How a Hunt works';
 export const BIG_DAY_LINK = 'How Plan a big day works';
 
-/** Puts the live customer service fee (a percentage number) where a line says {fee}. */
-export function fillFee(text: string, feePct: number): string {
-  return text.split('{fee}').join(String(feePct));
+/** Puts the live customer service fee where a line says {fee}. The rate is a fraction, as the app keeps it: 0.03 shows as 3. */
+export function fillFee(text: string, feeRate: number): string {
+  return text.split('{fee}').join(String(Number((feeRate * 100).toFixed(2))));
 }

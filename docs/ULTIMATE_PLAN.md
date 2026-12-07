@@ -3008,6 +3008,8 @@ flowchart LR
 | E | Too many notifications, for customers and workers | [x] Only task progress, offers, money, problems and support reach the bell and the phone. One live notice per task: a newer one marks the older ones read. Chat stays under the Messages icon (PR 934, migration 336) |
 | F | Onboarding: Continue goes back to the start; show three videos with their own bars; contrast | [x] Continue fixed (the map video restarted each time its colour changed). Three named bars: Hire, Earn, Map (your own side first); tap one to play it. A colour each, white text at 7:1 (PR 935) |
 
+**On your phone:** your phone was not on USB on 7 Dec, so the update went out over the air to the TaskDrop Staging app (close it, open it, wait a few seconds, close it, open it again). Staging website and database are up to date (migrations 336 and 337). Seen on taskdrop.in as a guest at 360 px: the Hunt icon, no banner, the three bars. That look also found the Hunt page saying "0.03% service fee"; it now says 3%. **Not tested yet:** a real test payment on a Hunt, and the onboarding on a real Android phone.
+
 </details>
 
 
@@ -7828,7 +7830,7 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 
 ## Changelog
 
-- **2026-12-07 (Your six recordings, task 1.38 · Done 7 Dec, PRs 933-936, migrations 336 and 337):** [x] onboarding Continue fixed and three videos with a bar each; the Hunt is back and can be paid; only important notifications; "held by TaskDrop"; staging banner gone; Busy on TaskDrop first. Waiting for your look on the phone.
+- **2026-12-07 (Your six recordings, task 1.38 · Done 7 Dec, PRs 933-936, migrations 336 and 337):** [x] onboarding Continue fixed and three videos with a bar each; the Hunt is back and can be paid; only important notifications; "held by TaskDrop"; staging banner gone; Busy on TaskDrop first. Sent to the phone over the air; the Hunt page's "0.03% service fee" fixed to 3%. Waiting for your look on the phone.
 - **2026-12-07 (New staging app on your phone · Done 7 Dec):** [x] the 6 Dec 11:59 PM build (`taskdrop-staging-6dec-1-37.apk`, tasks 1.36 and 1.37) is installed over USB; it opens without a crash and shows "How TaskDrop works" with the Hire / Earn switch above the video. Waiting for your look on the phone.
 - **2026-12-06 (Old opening screens back, task 1.37 · Done 6 Dec):** [x] sign-in page first again; the demo video opens after guest mode, at each account's first sign-in and from every "?" (the "?" skipped the video on Android, fixed); two-step setup back. This replaces the 1.33 order (pick page and video before sign-in). Waiting for your look on the phone.
 - **2026-12-06 (Browser tests match the new demo, tasks 1.33 and 1.36 · Done 7 Dec):** [x] the full browser tests could not pass after the demo videos replaced the old walkthrough: the demo opened over the screens the tests use, and runs hit the 60-minute limit. The tests now start as a device that has already seen the demo, and the walkthrough tests check the demo itself. No app change. PR 926 is now tested: two-person test green (948 calls over 184 operations, nothing leaked), full browser run green on `0a776fb1` (158 passed, 1 passed on its second try: the wallet text on a phone). The new late-worker rule is checked by the database tests, not in the browser.
