@@ -173,7 +173,7 @@ begin
      and v_seen ->> 'lat' is null and v_seen ->> 'price_note' is null, format('1: the find is still hidden, got %s', v_seen);
   assert pg_temp.seen(v_cust, v_task, v_b) ->> 'status' = 'pending', '1: the other find stays pending';
   assert not exists (select 1 from public.task_proofs where task_id = v_task), '1: no proof before the payment';
-  assert pg_temp.note(v_f1, v_task, 'hunt_accepted') like 'Your find was accepted / %', '1: the finder is told once';
+  assert pg_temp.note(v_f1, v_task, 'hunt_accepted') like 'Your find was chosen! / % chose your find for % at %. Waiting for the customer to pay.', '1: the finder is told once, in the win words (338)';
   assert pg_temp.note(v_f1, v_task, 'picked') is null and pg_temp.note(v_cust, v_task, 'quote') is null,
     '1: no offer or hire notices on a Hunt';
 
@@ -229,7 +229,7 @@ begin
   v_b := pg_temp.find(v_f2, v_task, 'MedPlus');
   v_err := pg_temp.err_as(v_cust, pg_temp.accept_sql(v_a));
   assert v_err is null, format('5: a finder with no UPI can be accepted, got %s', v_err);
-  assert pg_temp.note(v_noupi, v_task, 'payee_needed') like 'Your find was accepted: add your UPI%'
+  assert pg_temp.note(v_noupi, v_task, 'payee_needed') like 'Your find was chosen! / % chose your find for % at %. Add your UPI or bank so they can pay you.'
      and pg_temp.note(v_noupi, v_task, 'hunt_accepted') is null, '5: one notice, about the UPI';
   select * into v_hold from public.task_holds where task_id = v_task;
   perform public.plan_b_set_order(v_hold.id, 'order_' || v_hold.id, 'https://checkout.test/late');

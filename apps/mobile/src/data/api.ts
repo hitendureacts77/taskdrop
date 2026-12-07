@@ -122,7 +122,8 @@ export const listMyTasks = (_userId: string, kind: TaskKind = 'request', page?: 
   act<Task[]>('listMyTasks', { kind, ...page });
 
 /** `hired`: on a page of history, a hire of mine covers this offer. */
-export type MyBid = Bid & { tasks: Task | null; hired?: boolean };
+/** `invited`: a customer invited me on this offer and waits for my answer (invite_minor: the price they saw). */
+export type MyBid = Bid & { tasks: Task | null; hired?: boolean; invited?: boolean; invite_minor?: number | null; invite_expires_at?: string | null };
 export const listMyBids = (_userId: string, page?: ListPart) => act<MyBid[]>('listMyBids', { ...page });
 
 /** `bids`: with a page asked for, my own offer's price. */

@@ -3,6 +3,7 @@ import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { NowBadge } from '../components/NowParts';
 import { isNowTask } from '../lib/nowTask';
 import { unitLine } from '../lib/priceUnit';
+import { workTabParams } from '../lib/workTabs';
 import { Badge, BackButton, ConfirmDialog, EmptyState, IconButton, LoadFailed, SwipeTabs, TopBar, UnderlineTabs, systemHeader, timeAgo, timeLeft } from '../components/kit';
 import { ReportSheet } from '../components/ReportSheet';
 import { TaskQuestions } from '../components/TaskQuestions';
@@ -1326,7 +1327,7 @@ function TaskDetailBody() {
         onClose={() => setSentOffer(null)}
         onSeeIt={() => {
           setSentOffer(null);
-          go('myTasks', { workTab: 1 });
+          go('myTasks', workTabParams('sent'));
         }}
       />
       <DateTimeSheet
