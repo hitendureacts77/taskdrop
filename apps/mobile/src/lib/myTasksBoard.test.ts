@@ -337,3 +337,20 @@ test('a completed task the customer moved to Closed sits under Closed, its statu
   assert.equal(closeMoveOf(task('CANCELLED')), null);
   assert.equal(closeMoveOf(task('WORK_DONE')), null);
 });
+
+test('a Hunt speaks of finds, never of offers, dates to move or starting work (337)', () => {
+  const now = Date.parse('2026-12-08T10:00:00Z');
+  const past = '2026-12-08T09:00:00Z';
+  const hunt = (status: string, funded_at: string | null = null) => ({ id: 'h', title: 'Find it', status, funded_at, due_at: past, hunt_until: past });
+  const acts = (t: ReturnType<typeof hunt>) => posterActions(t, { offers: 0, now, canNotify: false, canNewDate: true, canTopUp: true }).map((a) => a.label);
+  const needs = (t: ReturnType<typeof hunt>) => posterNeeds([t], { offersOf: () => 0, nameOf: () => 'Ravi K', payText: () => '₹515', now }).map((n) => n.lead);
+
+  assert.equal(posterPill(hunt('OPEN'), 0, now).label, 'Hunt has ended');
+  assert.deepEqual(acts(hunt('OPEN')), ['See the finds']);
+  assert.deepEqual(needs(hunt('OPEN')), []);
+  assert.deepEqual(acts(hunt('LOCKED')), ['Pay to open the find']);
+  assert.deepEqual(needs(hunt('LOCKED')), ['Pay ₹515 to open the find']);
+  assert.deepEqual(acts(hunt('LOCKED', past)), ['Open the find']);
+  assert.deepEqual(acts(hunt('WORK_DONE', past)), ['See the find']);
+  assert.doesNotMatch(posterNextStep(hunt('WORK_DONE', past), { name: 'Ravi K', payText: '', now })!.text, /changes/);
+});

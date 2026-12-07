@@ -2134,6 +2134,7 @@ export type Database = {
           decided_at: string | null
           decline_reason: string | null
           finder_id: string
+          hold_id: string | null
           id: string
           lat: number | null
           lng: number | null
@@ -2151,6 +2152,7 @@ export type Database = {
           decided_at?: string | null
           decline_reason?: string | null
           finder_id: string
+          hold_id?: string | null
           id?: string
           lat?: number | null
           lng?: number | null
@@ -2168,6 +2170,7 @@ export type Database = {
           decided_at?: string | null
           decline_reason?: string | null
           finder_id?: string
+          hold_id?: string | null
           id?: string
           lat?: number | null
           lng?: number | null

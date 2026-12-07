@@ -779,9 +779,7 @@ export const READ_OPS: Record<string, Op> = {
       rows<{ task_id: string }>(await ctx.db.from("bids").select("task_id").in("task_id", items.map((r) => r.id))),
       (b) => b.task_id,
     );
-    // A Hunt cannot be promoted while Hunts are paused (333); the flow is read only when the page has one.
-    const huntsPaused = items.some((r) => r.hunt_until) && await planBOn(ctx);
-    return { items: items.filter((r) => isPromotable(r, filled, huntsPaused)).map((r) => toPromotable(r, counts, filled)), hasMore };
+    return { items: items.filter((r) => isPromotable(r, filled, Date.now())).map((r) => toPromotable(r, counts, filled)), hasMore };
   },
 
   /**
@@ -1465,7 +1463,7 @@ export const READ_OPS: Record<string, Op> = {
       // Only the three states that can count (./needs.ts), each with at most one offer in the same read: whether
       // there is one is all that matters.
       const mine = rows<NeedTask & { bids?: unknown[] | null }>(
-        await ctx.db.from("tasks").select("id,status,funded_at,due_at,due_lapsed_at, bids(id)").eq("poster_id", ctx.userId)
+        await ctx.db.from("tasks").select("id,status,funded_at,due_at,due_lapsed_at,hunt_until, bids(id)").eq("poster_id", ctx.userId)
           .in("status", ["OPEN", "LOCKED", "WORK_DONE"]).limit(1, { referencedTable: "bids" }).limit(MY_LIST_MAX),
       );
       const quoted = new Set(mine.filter((t) => t.bids?.length).map((t) => t.id));

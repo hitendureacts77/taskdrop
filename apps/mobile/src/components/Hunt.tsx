@@ -4,6 +4,8 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useTheme } from '../providers/ThemeProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { useActions } from '../providers/AppStateProvider';
+import { useNav } from '../providers/NavProvider';
+import { TIMING } from '@taskdrop/rules';
 import { HeroCard } from './Hero';
 import { useMinute } from './HuntTag';
 import { Icon } from './Icon';
@@ -18,7 +20,7 @@ import {
   type HuntCounts, type HuntFind, type Task,
 } from '../data/api';
 import {
-  HUNT_DECLINE_REASONS, HUNT_NEEDS, MAX_FINDS_PER_HUNT, findAction, findDistanceText, huntPhase, huntTimeLeft,
+  HUNT_DECLINE_REASONS, HUNT_NEEDS, MAX_FINDS_PER_HUNT, findAction, findDistanceText, finderFindTitle, hireEndedAt, huntPaySteps, huntPhase, huntTimeLeft,
   pinLink, proofChecks, visibleFind, type HuntDeclineReason, type HuntNeed,
 } from '../lib/hunt';
 import { takePhoto } from '../lib/takePhoto';
@@ -26,7 +28,7 @@ import { uploadMedia, type PickedMedia } from '../lib/media';
 import { resolveCurrentPlace } from '../lib/location';
 import { useFees } from '../lib/useFees';
 import { useMoneyMode } from '../lib/useMoneyMode';
-import { useHuntsOn } from '../lib/useHuntsOn';
+import { claimCheckoutWindow, dropCheckoutWindow, handOffCheckoutWindow, newAutoPayToken } from '../lib/checkoutWindow';
 import { isNeedsAccount, needAccount } from '../lib/guest';
 import { reportError } from '../lib/errors';
 import { HUNT_LINK } from '../lib/explainers';
@@ -73,8 +75,8 @@ export function HuntHelpLink({ onPress, marginTop = 10 }: { onPress: () => void;
 
 // --------------------------------------------------------------- the hero --
 
-function HuntHero({ task, counts, now }: { task: HuntTask; counts: HuntCounts | null; now: number }) {
-  const phase = huntPhase(task, now);
+function HuntHero({ task, counts, now, hireEnded = null }: { task: HuntTask; counts: HuntCounts | null; now: number; hireEnded?: string | null }) {
+  const phase = huntPhase(task, now, hireEnded);
   const left = phase === 'live' ? huntTimeLeft(task.hunt_until, now) : phase === 'reviewing' ? 'Stopped taking finds' : 'Ended';
   return (
     <HeroCard tone="hunt" radius={22} padding={18} watermark={false} ringSize={180}>
@@ -166,14 +168,16 @@ function Unlocked({ find }: { find: HuntFind }) {
 // ------------------------------------------------- the poster's task page --
 
 /**
- * C3: the Hunt's hero, the unlock note and the finds. Accepting pays the finder
- * from the wallet (a short wallet opens the same top-up as choosing an offer).
+ * C3: the Hunt's hero, the unlock note and the finds. Pay per task: accepting opens the normal
+ * payment, and the payment opens the find. Wallet: accepting pays the finder at once (a short
+ * wallet opens the same top-up as choosing an offer).
  */
 export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged: () => void }) {
   const t = useTheme();
   const fees = useFees();
   const { planB } = useMoneyMode();
   const { flash, celebrate } = useActions();
+  const { go } = useNav();
   const now = useMinute();
   const [counts, reloadCounts] = useHuntCounts(task.id, true);
   const [finds, setFinds] = useState<HuntFind[] | null>(null);
@@ -182,8 +186,10 @@ export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged
   const [declining, setDeclining] = useState<HuntFind | null>(null);
   const [help, setHelp] = useState(false);
   const [shortBy, setShortBy] = useState<{ minor: number; find: HuntFind } | null>(null);
-  const phase = huntPhase(task, now);
+  const hireEnded = hireEndedAt(finds ?? []);
+  const phase = huntPhase(task, now, hireEnded);
   const reward = rupees(task.benchmark_minor / 100);
+  const total = formatINR(Math.round(task.benchmark_minor * (1 + fees.posterFee)));
 
   const load = useCallback(async () => {
     try {
@@ -201,18 +207,31 @@ export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged
   const accept = async (find: HuntFind) => {
     if (busy) return;
     setBusy(find.id);
+    // Pay per task: web claims the payment tab inside this tap, before any wait (as when an offer is chosen).
+    const win = planB ? claimCheckoutWindow() : null;
     try {
-      await huntAcceptFind(find.id);
+      const out = await huntAcceptFind(find.id);
       setAccepting(null);
+      if (out.status === 'LOCKED') {
+        handOffCheckoutWindow(win);
+        go('escrow', { taskId: task.id, title: task.title, who: find.finder_name ?? undefined, priceMinor: task.benchmark_minor, hunt: true, autoPay: newAutoPayToken() });
+        return;
+      }
+      dropCheckoutWindow(win);
       celebrate(`Found it · ${find.finder_name ?? 'the finder'} is paid`);
       await load();
       onChanged();
     } catch (e) {
+      dropCheckoutWindow(win);
       if (e instanceof WalletShortError && !planB) {
         setAccepting(null);
         setShortBy({ minor: e.shortMinor, find });
       } else {
         flash(e instanceof Error ? e.message : 'Could not accept that find');
+        // Accepted, ended or answered on another device meanwhile: show how it stands now.
+        setAccepting(null);
+        void load();
+        onChanged();
       }
     } finally {
       setBusy(null);
@@ -248,13 +267,12 @@ export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged
 
   const shown = (finds ?? []).filter((f) => f.status !== 'declined');
   const declined = (finds ?? []).length - shown.length;
-  // Under pay per task a find cannot be accepted yet (the server refuses it), so there is nothing to answer.
-  const canAnswer = !planB && (phase === 'live' || phase === 'reviewing');
+  const canAnswer = phase === 'live' || phase === 'reviewing';
   const card = { ...cardSurface(t, 18), padding: 12, marginTop: 10 } as const;
 
   return (
     <View>
-      <HuntHero task={task} counts={counts} now={now} />
+      <HuntHero task={task} counts={counts} now={now} hireEnded={hireEnded} />
 
       <View
         style={{
@@ -269,22 +287,22 @@ export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged
       >
         <Icon name="lock" size={16} color={t.colors.accentDeep} strokeWidth={2.2} />
         <RNText style={tx('600', 12.5, t.colors.accentDeep, { flex: 1, lineHeight: 18 })}>
-          {planB && task.status === 'OPEN'
-            ? 'Hunts are paused for now: this one takes no finds, and nobody can be paid for one. Cancel it and post a normal task if you still need it.'
+          {planB
+            ? 'The photo, the shop’s name and the pin open once you tap This is it and pay.'
             : 'The photo, the shop’s name and the pin unlock when you tap This is it. That pays the finder.'}
         </RNText>
       </View>
       <HuntHelpLink onPress={() => setHelp(true)} />
       <ExplainerSheet which="hunt" visible={help} onClose={() => setHelp(false)} />
 
-      {phase === 'reviewing' && !planB ? (
+      {phase === 'reviewing' ? (
         <RNText style={tx('500', 12.5, t.colors.muted, { marginTop: 10, lineHeight: 18 })}>
-          This Hunt stopped taking finds. You can still accept one for a day.
+          You can still accept a find for a day.
         </RNText>
       ) : null}
       {phase === 'ended' && task.status === 'OPEN' ? (
         <RNText style={tx('500', 12.5, t.colors.muted, { marginTop: 10, lineHeight: 18 })}>
-          This Hunt has ended. Nothing was found, so nothing was paid.
+          This Hunt has ended, so nothing was paid.
         </RNText>
       ) : null}
 
@@ -323,6 +341,8 @@ export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged
                       <RNText style={tx('800', 12, t.colors.accentDeep, { marginTop: 8 })}>THIS IS IT · PAID</RNText>
                       <Unlocked find={f} />
                     </>
+                  ) : f.status === 'waiting' ? (
+                    <RNText style={tx('600', 12, t.colors.accentDeep, { marginTop: 8 })}>You accepted this one. Pay to open it.</RNText>
                   ) : f.status === 'closed' ? (
                     <RNText style={tx('600', 12, t.colors.muted, { marginTop: 8 })}>Closed: another find was the one</RNText>
                   ) : canAnswer ? (
@@ -381,20 +401,19 @@ export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged
       ) : null}
 
       <RNText style={tx('400', 12, t.colors.muted, { marginTop: 16, lineHeight: 18, textAlign: 'center' })}>
-        You pay only when you tap This is it. Nothing found, nothing paid.
+        {planB ? 'Nothing found, nothing paid.' : 'You pay only when you tap This is it. Nothing found, nothing paid.'}
       </RNText>
 
       <ConfirmDialog
         visible={accepting !== null}
         icon="check"
-        title={`This is it? Pay ${reward}`}
+        title={planB ? 'This is it?' : `This is it? Pay ${reward}`}
         message={
           planB
-            ? // The server refuses a Hunt accept under pay per task for now (migration 227); say so before the tap.
-              'City Hunt finds cannot be accepted while payments move to pay-per-task, so nothing is charged yet. Try again soon.'
-            : `${formatINR(Math.round(task.benchmark_minor * (1 + fees.posterFee)))} (the reward plus the ${Math.round(fees.posterFee * 100)}% service fee) is taken from your wallet and the finder is paid. The photo, the place and the pin unlock for you. The other finds are closed.`
+            ? `You pay ${total} (the reward plus the ${Math.round(fees.posterFee * 100)}% service fee). The photo, the place and the pin open as soon as it is paid. TaskDrop holds the money until you approve the find.`
+            : `${total} (the reward plus the ${Math.round(fees.posterFee * 100)}% service fee) is taken from your wallet and the finder is paid. The photo, the place and the pin unlock for you. The other finds are closed.`
         }
-        confirmLabel={planB ? 'Yes, this is it' : 'Yes, pay from wallet'}
+        confirmLabel={planB ? 'Yes, go to payment' : 'Yes, pay from wallet'}
         busy={busy !== null}
         onCancel={() => setAccepting(null)}
         onConfirm={() => accepting && void accept(accepting)}
@@ -436,6 +455,26 @@ export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged
   );
 }
 
+/** "How paying works" on the pay page of a Hunt: its own steps, since the work is done before the payment. */
+export function HuntPaySteps() {
+  const t = useTheme();
+  return (
+    <View accessibilityRole="list" accessibilityLabel="How paying works" style={{ gap: 12 }}>
+      {huntPaySteps(TIMING.REVIEW_WINDOW_DAYS).map((s, i) => (
+        <View key={s.title} accessible accessibilityLabel={`Step ${i + 1}. ${s.title}. ${s.body}`} style={{ flexDirection: 'row', gap: 12 }}>
+          <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.accentSoft }}>
+            <RNText style={tx('800', 12.5, t.colors.accentDeep)}>{i + 1}</RNText>
+          </View>
+          <View style={{ flex: 1 }}>
+            <RNText style={tx('700', 14, t.colors.ink)}>{s.title}</RNText>
+            <RNText style={tx('400', 13, t.colors.muted, { marginTop: 2, lineHeight: 19 })}>{s.body}</RNText>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 // ------------------------------------------------------ the finder's side --
 
 /**
@@ -454,8 +493,7 @@ export function HuntFinderPanel({ task }: { task: HuntTask }) {
   const [looking, setLooking] = useState(false);
   const [help, setHelp] = useState(false);
   const phase = huntPhase(task, now);
-  const { paused } = useHuntsOn();
-  const live = phase === 'live' && !paused;
+  const live = phase === 'live';
 
   const load = useCallback(async () => {
     if (!userId) return;
@@ -498,9 +536,7 @@ export function HuntFinderPanel({ task }: { task: HuntTask }) {
       <RNText style={tx('500', 12.5, t.colors.muted, { marginTop: 12, lineHeight: 18 })}>
         {live
           ? `Find it, take a photo there and send it. If yours is the one the customer accepts, you get ${rupees(task.benchmark_minor / 100)}. Only the find that is accepted is paid.`
-          : paused && phase === 'live'
-            ? 'Hunts are paused for now, so this one is not taking finds.'
-            : 'This Hunt is not taking finds any more.'}
+          : 'This Hunt is not taking finds any more.'}
       </RNText>
       <HuntHelpLink onPress={() => setHelp(true)} marginTop={6} />
       <ExplainerSheet which="huntFinder" visible={help} onClose={() => setHelp(false)} />
@@ -545,16 +581,10 @@ export function HuntFinderPanel({ task }: { task: HuntTask }) {
               {f.photo_path ? <TaskMediaThumb path={f.photo_path} kind="image" size={60} radius={12} /> : <LockedTile size={60} />}
               <View style={{ flex: 1, minWidth: 0 }}>
                 <RNText style={tx('700', 13.5, t.colors.ink)}>
-                  {f.status === 'accepted'
-                    ? 'Accepted · you are paid'
-                    : f.status === 'declined'
-                      ? `Not picked · ${HUNT_DECLINE_REASONS.find((r) => r.key === f.decline_reason)?.label ?? 'not the one'}`
-                      : f.status === 'closed'
-                        ? 'It was found. Thanks for looking.'
-                        : 'Sent · waiting for the customer'}
+                  {finderFindTitle(f, task, now)}
                 </RNText>
                 <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })}>Sent {timeAgo(f.created_at)}</RNText>
-                {f.asked_part && f.status === 'pending' ? (
+                {f.asked_part && f.status === 'pending' && live ? (
                   <RNText style={tx('600', 12, t.colors.goldInk, { marginTop: 4 })}>
                     The customer asked for the {HUNT_NEEDS.find((n) => n.key === f.asked_part)?.missing ?? 'detail'}. Send a new find with it.
                   </RNText>

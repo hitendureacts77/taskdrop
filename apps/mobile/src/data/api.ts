@@ -1432,7 +1432,11 @@ export const huntSendFind = (input: {
   priceNote: string | null;
   note: string | null;
 }) => act<Tables<'hunt_finds'>>('huntSendFind', input);
-/** "This is it": pays the finder. A short wallet throws WalletShortError with exactly what is missing. */
+/**
+ * "This is it". Pay per task: the finder is hired and the status comes back LOCKED; the payment comes next and opens
+ * the find (asked again after paying, it opens a find that did not open by itself). Wallet: the finder is paid at
+ * once, and a short wallet throws WalletShortError with exactly what is missing.
+ */
 export const huntAcceptFind = (findId: string) =>
   act<{ taskId: string; findId: string; status: string; paidMinor: number | null }>('huntAcceptFind', { findId });
 export const huntDeclineFind = (findId: string, reason: 'not_it' | 'gone' | 'too_far' | 'other') =>

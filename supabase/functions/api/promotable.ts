@@ -44,10 +44,10 @@ export function crewFilled(crewRows: { crew_id: string | null; status: string }[
 
 /**
  * Open, and the workers wanted are not all found yet. A post nobody has accepted is 0 of 1, so it always passes.
- * A City Hunt does not while Hunts are paused (pay per task, migration 333): it takes no finds.
+ * A City Hunt only while it runs: once ended it takes no finds (start_promotion, migration 337, refuses it too).
  */
-export function isPromotable(row: PromotableRow, filled: Record<string, number>, huntsPaused = false): boolean {
-  if (row.status !== "OPEN" || (huntsPaused && row.hunt_until)) return false;
+export function isPromotable(row: PromotableRow, filled: Record<string, number>, now: number): boolean {
+  if (row.status !== "OPEN" || (row.hunt_until && Date.parse(row.hunt_until) <= now)) return false;
   const wanted = row.crew_size ?? 1;
   const have = row.crew_id ? (filled[row.crew_id] ?? 0) : 0;
   return have < wanted;

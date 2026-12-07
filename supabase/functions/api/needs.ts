@@ -6,14 +6,14 @@
  * badge, and a worker's unpaid job showed in the badge but not the list. Pure, so it is tested without a database.
  */
 
-export type NeedTask = { id: string; status: string; funded_at: string | null; due_at: string | null; due_lapsed_at: string | null };
+export type NeedTask = { id: string; status: string; funded_at: string | null; due_at: string | null; due_lapsed_at: string | null; hunt_until?: string | null };
 
 /** What my_task_money (migration 334) says about a hire that is not paid yet. */
 type UnpaidMoney = { payee?: string | null; by_invite?: boolean | null } | undefined;
 
 /**
  * Poster: work to review, pay so the hired worker can start, offers to choose from, a date passed with no offers.
- * An unpaid hire is not theirs to act on while the worker's UPI is missing or an accepted invite is being collected.
+ * A Hunt's end is not a date to move. An unpaid hire is not theirs to act on while the worker's UPI is missing or an accepted invite is being collected.
  */
 export function posterNeedCount(tasks: NeedTask[], hasOffers: (taskId: string) => boolean, now: number, money: Record<string, UnpaidMoney> = {}): number {
   let count = 0;
@@ -25,6 +25,7 @@ export function posterNeedCount(tasks: NeedTask[], hasOffers: (taskId: string) =
     }
     else if (t.status === "OPEN") {
       if (hasOffers(t.id)) count += 1;
+      else if (t.hunt_until) continue;
       else if (t.due_at ? Date.parse(t.due_at) < now : Boolean(t.due_lapsed_at)) count += 1;
     }
   }

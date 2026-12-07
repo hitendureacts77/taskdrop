@@ -3,33 +3,34 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { crewFilled, isPromotable, pageOf, toPromotable, type PromotableRow } from "./promotable.ts";
 
+const NOW = Date.parse("2026-12-07T10:00:00Z");
+
 const row = (o: Partial<PromotableRow> = {}): PromotableRow => ({
   id: "t1", title: "Fix tap", category: "plumbing", kind: "request", benchmark_minor: 50000, status: "OPEN",
   crew_id: null, crew_size: null, crew_slot: null, ...o,
 });
 
 test("an open post nobody accepted can be promoted", () => {
-  assert.equal(isPromotable(row(), {}), true);
+  assert.equal(isPromotable(row(), {}, NOW), true);
 });
 
 test("a post past OPEN cannot", () => {
   for (const status of ["LOCKED", "TASK_STARTED", "COMPLETED", "CANCELLED", "WORK_DONE"]) {
-    assert.equal(isPromotable(row({ status }), {}), false, status);
+    assert.equal(isPromotable(row({ status }), {}, NOW), false, status);
   }
 });
 
-test("a Hunt cannot while Hunts are paused, and can otherwise", () => {
+test("a Hunt can while it runs, and not once it has ended", () => {
   const hunt = row({ hunt_until: "2026-12-08T00:00:00Z" });
-  assert.equal(isPromotable(hunt, {}, true), false);
-  assert.equal(isPromotable(hunt, {}, false), true);
-  assert.equal(isPromotable(row(), {}, true), true);
+  assert.equal(isPromotable(hunt, {}, NOW), true);
+  assert.equal(isPromotable(hunt, {}, Date.parse("2026-12-08T00:00:00Z")), false);
 });
 
 test("a crew job can while it has fewer workers than wanted", () => {
   const crew = row({ crew_id: "c1", crew_size: 5, crew_slot: 3 });
-  assert.equal(isPromotable(crew, { c1: 1 }), true);
-  assert.equal(isPromotable(crew, { c1: 4 }), true);
-  assert.equal(isPromotable(crew, { c1: 5 }), false);
+  assert.equal(isPromotable(crew, { c1: 1 }, NOW), true);
+  assert.equal(isPromotable(crew, { c1: 4 }, NOW), true);
+  assert.equal(isPromotable(crew, { c1: 5 }, NOW), false);
 });
 
 test("crewFilled counts taken slots only, not open or cancelled ones", () => {

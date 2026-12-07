@@ -7,7 +7,6 @@ import { useAuth } from '../providers/AuthProvider';
 import { huntLook, listMyAssignments, listMyBids, type Task, type TaskWithPoster } from '../data/api';
 import { workerRows, openRow, type ViewRow } from '../lib/taskRows';
 import { huntPhase, isHunt } from '../lib/hunt';
-import { huntsPausedNow } from '../lib/useHuntsOn';
 import { roughPlace } from '../lib/place';
 import { FEED_MAX, useLayout } from '../lib/layout';
 import { desktopUi } from '../theme';
@@ -696,7 +695,7 @@ export function JobRow({
   const t = useTheme();
   // City Hunt: the same buttons as its card (WorkCard): I'm looking while it is live, otherwise open it.
   const hunt = isHunt(task);
-  const huntOpen = hunt && huntPhase(task) === 'live' && !huntsPausedNow();
+  const huntOpen = hunt && huntPhase(task) === 'live';
   const [looking, setLooking] = useState(false);
   const lookThenOpen = async () => {
     if (looking) return;

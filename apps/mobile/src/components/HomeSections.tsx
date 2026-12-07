@@ -34,7 +34,6 @@ import {
 } from '../data/extras';
 import { listGuestSaves, setGuestSaved } from '../lib/guestSaves';
 import { TEMPLATES } from '../lib/taskBrief';
-import { useHuntsOn } from '../lib/useHuntsOn';
 import { levelFor } from '../lib/levels';
 import { taskToFeedRow } from '../lib/openTask';
 import { useMyOffers } from '../lib/useMyOffers';
@@ -1686,8 +1685,6 @@ function OnlyOnTaskDrop({
 }) {
   const t = useTheme();
   const { desktop } = useLayout();
-  // "Find it for me" posts a City Hunt, which is paused under pay per task.
-  const { on: hunts } = useHuntsOn();
   // Desktop cards need ~170 px each; when five do not fit in one row (beside the right rail at laptop widths), use the
   // phone's icon-over-title tiles instead, which always fit five across, so the row never wraps 4+1 (task 1.19 S).
   const [rowW, setRowW] = useState(0);
@@ -1695,9 +1692,7 @@ function OnlyOnTaskDrop({
   const opinions = TEMPLATES.find((x) => x.key === 'ask-people');
   const prices = TEMPLATES.find((x) => x.key === 'find-quotes');
   const items: { icon: IconName; title: string; bg: string; ink: string; isNew?: boolean; onPress: () => void }[] = [
-    ...(hunts
-      ? [{ icon: 'search' as const, title: 'Find it\nfor me', bg: t.colors.accentSoft, ink: t.colors.accentDeep, isNew: true, onPress: onHunt }]
-      : []),
+    { icon: 'search', title: 'Find it\nfor me', bg: t.colors.accentSoft, ink: t.colors.accentDeep, isNew: true, onPress: onHunt },
     { icon: 'calendarCheck', title: 'Plan a\nbig day', bg: t.colors.btn, ink: t.colors.onBtn, onPress: onBigDay },
     { icon: 'users', title: 'Many\nhands', bg: t.colors.hero, ink: onHero.text, onPress: () => onPrompt('I need a few people together to ', 'many_hands') },
     { icon: 'chat', title: 'Get\nopinions', bg: t.colors.signalFill, ink: onHero.text, onPress: () => onPrompt(opinions?.prompt ?? 'Ask people which they prefer: ', 'opinions') },
@@ -1751,12 +1746,10 @@ function OnlyOnTaskDrop({
             </Pressable>
           ))}
         </View>
-        {hunts ? (
-          <RNText style={tx('500', desktopUi.type.body.fontSize, t.colors.muted, { lineHeight: 21 })}>
-            <RNText style={tx('700', desktopUi.type.body.fontSize, t.colors.accentDeep)}>Find it for me: </RNText>
-            many people look at once, you pay only the one who finds it.
-          </RNText>
-        ) : null}
+        <RNText style={tx('500', desktopUi.type.body.fontSize, t.colors.muted, { lineHeight: 21 })}>
+          <RNText style={tx('700', desktopUi.type.body.fontSize, t.colors.accentDeep)}>Find it for me: </RNText>
+          many people look at once, you pay only the one who finds it.
+        </RNText>
       </View>
     );
   }
@@ -1819,14 +1812,12 @@ function OnlyOnTaskDrop({
           </Pressy>
         ))}
       </View>
-      {hunts ? (
-        <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: t.colors.line }}>
-          <RNText style={tx('500', 12, t.colors.muted, { lineHeight: 17 })}>
-            <RNText style={tx('700', 12, t.colors.accentDeep)}>Find it for me: </RNText>
-            many people look at once, you pay only the one who finds it.
-          </RNText>
-        </View>
-      ) : null}
+      <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: t.colors.line }}>
+        <RNText style={tx('500', 12, t.colors.muted, { lineHeight: 17 })}>
+          <RNText style={tx('700', 12, t.colors.accentDeep)}>Find it for me: </RNText>
+          many people look at once, you pay only the one who finds it.
+        </RNText>
+      </View>
     </View>
   );
 }
