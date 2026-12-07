@@ -51,7 +51,7 @@ export function PricingScreen() {
           title: 'Safe payment on every task',
           body: oldWallet
             ? 'The customer’s money is held safely until they approve the work, then released to the worker.'
-            : 'Razorpay holds the customer’s money until they approve the work, then the worker’s share is released.',
+            : 'TaskDrop holds the customer’s money until they approve the work, then the worker’s share is released.',
         },
         oldWallet
           ? {

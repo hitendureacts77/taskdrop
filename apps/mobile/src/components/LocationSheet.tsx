@@ -406,11 +406,11 @@ export function LocationSheet({
     }).start();
   }, [visible, rise]);
 
-  // AppGate zeroes insets.top once the staging ribbon or a banner has used the status-bar gap, but this Modal is its own
+  // AppGate zeroes insets.top once a banner has used the status-bar gap, but this Modal is its own
   // full-screen window that covers them, so it needs the real status-bar height or the search bar sits under the clock.
-  // On the web there is no status bar, so with the staging ribbon up it starts below the ribbon strip instead.
-  const ribbonUp = useContext(TopInsetUsedCtx);
-  const topInset = Math.max(insets.top, initialWindowMetrics?.insets.top ?? 0, Platform.OS === 'web' && ribbonUp ? 36 : 12);
+  // On the web there is no status bar, so with a banner up it starts below the banner strip instead.
+  const bannerUp = useContext(TopInsetUsedCtx);
+  const topInset = Math.max(insets.top, initialWindowMetrics?.insets.top ?? 0, Platform.OS === 'web' && bannerUp ? 36 : 12);
   const bottomInset = Math.max(insets.bottom, 12);
 
   const tagOf = (place: PickedPlace) => addressTagLabel(place.details);

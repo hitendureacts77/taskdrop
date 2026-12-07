@@ -3,9 +3,7 @@ import { Linking, Platform, Pressable, Text as RNText, View } from 'react-native
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getAppConfig, refreshAppConfig, startAppConfig, subscribeAppConfig, type AppConfig } from '../lib/appConfig';
 import { useTheme } from '../providers/ThemeProvider';
-import { showStagingUi } from '../lib/environment';
 import { PrimaryButton } from './kit';
-import { StagingRibbon } from './StagingRibbon';
 import { AppBanner } from './AppBanner';
 import { GetApp } from './GetApp';
 import { isGetPath } from '../lib/appDownload';
@@ -47,17 +45,14 @@ export function AppGate({ children }: { children: ReactNode }) {
   ) : null;
   const banner =
     !page && cfg.banner && !(dismissed === cfg.banner.text && cfg.banner.level !== 'critical') ? cfg.banner : null;
-  // The staging ribbon sits above everything, the maintenance and update pages included.
-  const ribbon = showStagingUi(cfg.environment);
-  // Whatever is on top has used the status-bar gap; the rows below must not leave it again.
-  const topUsed = ribbon || Boolean(banner);
+  // Whatever is on top (an announcement) has used the status-bar gap; the rows below must not leave it again.
+  const topUsed = Boolean(banner);
   return (
     // column-reverse: the Android bar is last in page order (so "Skip to main content" is the first Tab stop)
     // but still drawn on top.
     <View style={{ flex: 1, flexDirection: 'column-reverse' }}>
      <View style={{ flex: 1 }}>
-      {ribbon ? <StagingRibbon topInset={insets.top} /> : null}
-      {banner ? <Banner banner={banner} onDismiss={() => setDismissed(banner.text)} topInset={ribbon ? 0 : insets.top} /> : null}
+      {banner ? <Banner banner={banner} onDismiss={() => setDismissed(banner.text)} topInset={insets.top} /> : null}
       <SafeAreaInsetsContext.Consumer>
         {(i) => (
           <SafeAreaInsetsContext.Provider value={topUsed && i ? { ...i, top: 0 } : i}>
@@ -145,7 +140,7 @@ function Banner({
 }: {
   banner: NonNullable<AppConfig['banner']>;
   onDismiss: () => void;
-  /** The status-bar gap, or 0 when the staging ribbon above has already used it. */
+  /** The status-bar gap, the screen's top inset. */
   topInset: number;
 }) {
   const t = useTheme();

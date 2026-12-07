@@ -10,7 +10,6 @@ import {
   showStagingUi,
   STAGING_CARD,
   STAGING_REPORT_EMAIL,
-  STAGING_RIBBON,
 } from './environment.ts';
 
 test('only "production" is production: a missing, odd or old value stays staging', () => {
@@ -20,7 +19,7 @@ test('only "production" is production: a missing, odd or old value stays staging
   }
 });
 
-test('the ribbon and the staging screens show in staging and when the field is missing, never in production', () => {
+test('the staging screens show in staging and when the field is missing, never in production', () => {
   assert.equal(showStagingUi(parseEnvironment('staging')), true);
   assert.equal(showStagingUi(parseEnvironment(undefined)), true);
   assert.equal(showStagingUi(parseEnvironment('production')), false);
@@ -43,8 +42,7 @@ test('the tester card waits until sign-in and set-up screens are behind the pers
   for (const screen of ['home', 'wallet', 'explore']) assert.equal(shouldShowStagingCard({ ...base, screen }), true, screen);
 });
 
-test('the ribbon says what the plan says, and the card is not local-only', () => {
-  assert.equal(STAGING_RIBBON, 'Staging: fake money and fake data');
+test('the card is not local-only', () => {
   const all = [STAGING_CARD.intro, ...STAGING_CARD.points, STAGING_CARD.reportBefore, STAGING_CARD.reportAfter].join(' ');
   assert.match(STAGING_CARD.intro, /Ask for anything\. Someone gets it done for you\./);
   assert.match(STAGING_CARD.intro, /in person nearby or online from anywhere/);

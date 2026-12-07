@@ -8,7 +8,7 @@ import { tx } from '../components/primitives';
 import { dark } from '../theme';
 import { useReducedMotion } from '../lib/motion';
 
-/** Every edge but the top, for when the staging ribbon or a banner has already used the status-bar gap. */
+/** Every edge but the top, for when a banner has already used the status-bar gap. */
 const SIDES_AND_BOTTOM: Edge[] = ['right', 'bottom', 'left'];
 
 /** The four rings the drop sends out, from the design's splash (ST01). */

@@ -54,7 +54,7 @@ export type DemoIntroProps = {
  */
 export function DemoIntro({ side: startSide, onSkip, onDone }: DemoIntroProps) {
   const safe = useSafeAreaInsets();
-  // When the staging ribbon (or a banner) already fills the status-bar gap, the screen starts below it.
+  // When a banner already fills the status-bar gap, the screen starts below it.
   const topUsed = useContext(TopInsetUsedCtx);
   const [side, setSide] = useState<DemoSide>(startSide);
   const [idx, setIdx] = useState(0);

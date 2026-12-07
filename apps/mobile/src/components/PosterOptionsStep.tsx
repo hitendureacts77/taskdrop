@@ -286,7 +286,7 @@ export function PosterOptionsStep({
       return (
         <RNText style={tx('500', 12, t.colors.signalDeep, { marginTop: 10, lineHeight: 17 })}>
           {planB
-            ? 'Uses Auto-hire: the first offer at or under your price is accepted. You then pay for the task, and Razorpay holds the money until you approve the work.'
+            ? 'Uses Auto-hire: the first offer at or under your price is accepted. You then pay for the task, and TaskDrop holds the money until you approve the work.'
             : 'Uses Auto-hire: the first offer at or under your price is accepted and paid from your wallet, held safely until you approve.'}
         </RNText>
       );

@@ -295,7 +295,7 @@ export function ActiveScreen() {
   const cancelled = status === 'CANCELLED';
   const disputed = status === 'DISPUTED';
   // Paid: the task says so, or its Plan B hold does (the hold knows first). One answer for every line on the page,
-  // so it never says "not paid yet" beside "Paid and held by Razorpay" (V09).
+  // so it never says "not paid yet" beside "Paid and held by TaskDrop" (V09).
   const funded = jobPaid(Boolean(task.funded_at), hold);
   // Hired here now, not a hire that ended: only then is the job theirs to start or to leave.
   const onJob = worker && Boolean(userId) && detail.assignment?.worker_id === userId && ['assigned', 'started'].includes(detail.assignment?.status ?? '');
