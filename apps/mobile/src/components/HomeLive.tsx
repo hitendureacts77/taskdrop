@@ -223,8 +223,8 @@ function SheetHead({ title, sub }: { title: string; sub?: string }) {
 }
 
 /**
- * The live sheet behind the pill (Hire Home): the two live numbers, every task just posted (tap one to post one
- * like it) and what is busy on TaskDrop (tap a category to post in it). Busy now is also on Explore's list.
+ * The live sheet behind the pill (Hire Home): the two live numbers, what is busy on TaskDrop (tap a category to post in it)
+ * and every task just posted (tap one to post one like it). Busy now is also on Explore's list.
  */
 export function LiveSheet({
   visible,
@@ -282,6 +282,34 @@ export function LiveSheet({
           </View>
         ) : null}
 
+        {trending.length > 0 ? (
+          <>
+            <SheetHead title="Busy on TaskDrop" />
+            {trending.map((c, i) =>
+              row(
+                c.category,
+                i === 0,
+                () => {
+                  onClose();
+                  onBusy(c);
+                },
+                `${c.category}. ${c.open_count} open, about ${rupees(c.avg_budget_minor / 100)} a task`,
+                <View style={{ flex: 1 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                    <RNText style={tx('700', 14, t.colors.ink, { flexShrink: 1 })} numberOfLines={1}>
+                      {c.category}
+                    </RNText>
+                    <RNText style={tx('500', 12, t.colors.muted, { fontVariant: ['tabular-nums'] })}>
+                      {c.open_count} open · ~{rupees(c.avg_budget_minor / 100)}
+                    </RNText>
+                  </View>
+                  <Bar pct={Math.max(8, Math.round((c.open_count / busiest) * 100))} delay={i * 90} />
+                </View>,
+              ),
+            )}
+          </>
+        ) : null}
+
         {rows.length > 0 ? (
           <>
             <SheetHead title="Just posted" sub="Tap one to post one like it" />
@@ -314,34 +342,6 @@ export function LiveSheet({
                 </>,
               );
             })}
-          </>
-        ) : null}
-
-        {trending.length > 0 ? (
-          <>
-            <SheetHead title="Busy on TaskDrop" />
-            {trending.map((c, i) =>
-              row(
-                c.category,
-                i === 0,
-                () => {
-                  onClose();
-                  onBusy(c);
-                },
-                `${c.category}. ${c.open_count} open, about ${rupees(c.avg_budget_minor / 100)} a task`,
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                    <RNText style={tx('700', 14, t.colors.ink, { flexShrink: 1 })} numberOfLines={1}>
-                      {c.category}
-                    </RNText>
-                    <RNText style={tx('500', 12, t.colors.muted, { fontVariant: ['tabular-nums'] })}>
-                      {c.open_count} open · ~{rupees(c.avg_budget_minor / 100)}
-                    </RNText>
-                  </View>
-                  <Bar pct={Math.max(8, Math.round((c.open_count / busiest) * 100))} delay={i * 90} />
-                </View>,
-              ),
-            )}
           </>
         ) : null}
 

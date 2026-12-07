@@ -5,7 +5,7 @@
  *     "You earn ₹X". The TaskDrop fee line comes back once it is completed: the fee is in
  *     the terms, and the worker saw "You get ₹X after the N% fee" before sending the offer.
  *   * Where the money is has ONE answer. The card said "The customer has not paid yet" and, under it, "Paid and
- *     held by Razorpay" at once: the first read tasks.funded_at, the second the Plan B hold, which knows the
+ *     held by TaskDrop" at once: the first read tasks.funded_at, the second the Plan B hold, which knows the
  *     payment first. A paid hold counts as paid.
  *
  * No React Native imports, so it is tested from Node.

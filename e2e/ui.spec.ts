@@ -44,9 +44,9 @@ test.describe("signed out", { tag: "@smoke" }, () => {
     await expect(page.getByText("Enter the code we just texted")).toHaveCount(0);
   });
 
-  test("the staging ribbon shows on the front door, and the staging site asks search engines to stay out", async ({ page, request }) => {
+  test("there is no staging ribbon on the front door, and the staging site asks search engines to stay out", async ({ page, request }) => {
     await page.goto("/");
-    await expect(page.getByText("Staging: fake money and fake data")).toBeVisible();
+    await expect(page.getByText("Staging: fake money and fake data")).toHaveCount(0);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     const robots = await request.get("/robots.txt");
     expect(await robots.text()).toMatch(/User-agent: \*\s+Disallow: \//);
@@ -85,14 +85,14 @@ test.describe("signed in as the seed poster", () => {
     await expectSignedIn(page);
     await page.getByText("Wallet", { exact: true }).first().click();
     await expect(page.locator("body")).toContainText("₹", { timeout: 20_000 });
-    // Plan B money flow (task 2.21): each task is paid for on its own and held by Razorpay; there is no balance to
+    // Plan B money flow (task 2.21): each task is paid for on its own and held by TaskDrop; there is no balance to
     // withdraw any more. The old Wallet look (28 Nov 2026, screens/MoneyScreen.tsx): what is held, then Transactions.
     // The computer says it under the page title; the phone says it under the two buttons.
     const phone = page.viewportSize()!.width < 600;
-    const heldLine = phone ? /held by Razorpay until you approve/ : /held by Razorpay until the work is approved/;
+    const heldLine = phone ? /held by TaskDrop until you approve/ : /held by TaskDrop until the work is approved/;
     await expect(page.getByText(heldLine).first()).toBeVisible();
-    // PR 761 (2 Dec): the poster's card leads with "Held safely by Razorpay", never a spend total.
-    await expect(page.getByText("Held safely by Razorpay", { exact: true }).first()).toBeVisible();
+    // PR 761 (2 Dec): the poster's card leads with "Held safely by TaskDrop", never a spend total.
+    await expect(page.getByText("Held safely by TaskDrop", { exact: true }).first()).toBeVisible();
     // PR 724 (rows H-J, 1 Dec): on the Hire side the transactions are folded under "Past payments".
     await page.getByRole("button", { name: "Past payments" }).first().click();
     await expect(page.getByText("Transactions", { exact: true }).first()).toBeVisible();

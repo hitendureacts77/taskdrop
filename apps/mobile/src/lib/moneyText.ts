@@ -91,7 +91,7 @@ export function holdLine(status: TaskHoldStatus, stuck: boolean, mine: 'poster' 
     case 'awaiting_payment':
       return 'Waiting for payment';
     case 'held':
-      return 'Paid and held by Razorpay';
+      return 'Paid and held by TaskDrop';
     case 'release_asked':
       return mine === 'worker' ? 'Being sent to your bank or UPI' : 'Releasing to the worker';
     case 'released':

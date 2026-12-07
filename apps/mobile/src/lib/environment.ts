@@ -19,7 +19,7 @@ export function parseEnvironment(raw: unknown): AppEnvironment {
   return raw === 'production' ? 'production' : 'staging';
 }
 
-/** The ribbon, the tester card and the legal notice show in staging and nowhere else. */
+/** The tester card and the legal notice show in staging and nowhere else. */
 export function showStagingUi(environment: AppEnvironment): boolean {
   return environment !== 'production';
 }
@@ -43,9 +43,6 @@ export function shouldShowStagingCard(a: {
 
 /** Where testers send problems: the public TaskDrop address, never a personal inbox (owner, 17 Nov 2026). */
 export const STAGING_REPORT_EMAIL = 'admin@taskdrop.in';
-
-/** The ribbon, on every screen. */
-export const STAGING_RIBBON = 'Staging: fake money and fake data';
 
 /** "How staging works": shown once after sign-in, on each device. */
 export const STAGING_CARD = {

@@ -2,7 +2,7 @@ import type { MoneyHeldTask, MoneyLedger } from '../data/api';
 
 /**
  * What the Wallet card shows now (owner video notes, 1 Dec, rows H and I), from `my_money_ledger`.
- * Hire: only what Razorpay holds for the poster now, and for how many tasks. Earn: what Razorpay holds for the
+ * Hire: only what TaskDrop holds for the poster now, and for how many tasks. Earn: what TaskDrop holds for the
  * worker, and what is on its way to their bank (approved and asked of Razorpay, or released by it in the last
  * few days). Lifetime totals stay in the record, not on the card. Pure, tested in Node (walletNow.test.ts).
  *
@@ -10,13 +10,13 @@ import type { MoneyHeldTask, MoneyLedger } from '../data/api';
  * back to the old one (which also counts approved money still being sent), and `fresh` is false.
  */
 export type WalletNow = {
-  /** Poster: what Razorpay holds for their tasks now. */
+  /** Poster: what TaskDrop holds for their tasks now. */
   posterHeld: number;
   /** Poster: how many tasks that is (null when the server cannot say). */
   posterHeldCount: number | null;
   /** Poster: the held tasks (null when the server cannot list them). */
   heldTasks: MoneyHeldTask[] | null;
-  /** Worker: what Razorpay holds for them in ongoing tasks. */
+  /** Worker: what TaskDrop holds for them in ongoing tasks. */
   workerHeld: number;
   workerHeldCount: number | null;
   /** Worker: on its way to their bank (0 when the server cannot say). */
@@ -50,7 +50,7 @@ export const taskCount = (n: number) => `${n} task${n === 1 ? '' : 's'}`;
 export function posterHeldLine(w: Pick<WalletNow, 'posterHeld' | 'posterHeldCount'>): string {
   if (w.posterHeld <= 0) return 'Nothing held right now. Money is held only while a task is under way.';
   if (w.posterHeldCount === null || w.posterHeldCount <= 0) return 'Released only when you approve the work';
-  return `For ${taskCount(w.posterHeldCount)} · released when you approve`;
+  return `For ${taskCount(w.posterHeldCount)} · will be released after you approve`;
 }
 
 /** The small line under the worker's held figure. */

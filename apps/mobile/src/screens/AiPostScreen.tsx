@@ -1879,7 +1879,7 @@ export function AiPostScreen() {
             <RNText style={tx('700', 13, t.colors.accentDeep)}>{planB ? 'Pay when it is accepted' : 'Keep enough in your wallet'}</RNText>
             {planB ? (
               <RNText style={tx('400', 12, t.colors.accentDeep, { marginTop: 4, lineHeight: 18 })}>
-                The first offer at or under your budget is accepted straight away. You then pay for the task, and Razorpay
+                The first offer at or under your budget is accepted straight away. You then pay for the task, and TaskDrop
                 holds the money until you approve the work.
               </RNText>
             ) : null}
