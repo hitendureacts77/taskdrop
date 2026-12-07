@@ -40,9 +40,8 @@ async function enterAsGuest(page: Page) {
 
 test("a new phone: sign-in first, then as a guest the demo opens once, Skip is back on Home, and the ? plays it again", async ({ page }) => {
   await enterAsGuest(page);
-  // It opens on the side the app is on (a new device starts on Earn).
-  await expectPlaying(page, /demo-earn-v\d+\.mp4/);
-  await page.getByRole("tab", { name: "Hire side" }).click();
+  // Always Hire first, even though a new device starts on Earn.
+  await expect(page.getByRole("tab", { name: /^(Hire side|Earn side|Map)$/ })).toHaveText(["Hire", "Earn", "Map"]);
   await expectPlaying(page, /demo-hire-v\d+\.mp4/);
   await btn(page, "Continue").click();
   await expect.poll(async () => (await videoState(page))?.t ?? 0, { timeout: 15_000 }).toBeGreaterThanOrEqual(5.6);
@@ -90,8 +89,8 @@ test("with the videos blocked, the app draws the captions itself; Continue runs 
   await expect(page.getByText("Ask for anything", { exact: true })).toBeVisible({ timeout: 20_000 });
   await btn(page, "Continue").click();
   await expect(page.getByText("A few quick taps", { exact: true })).toBeVisible({ timeout: 10_000 });
-  // 8 more parts of Hire, then 5 of the map; the parts also step on by themselves, so stop when it is done.
-  for (let i = 0; i < 16 && (await title(page).count()) > 0; i++) await btn(page, "Continue").click({ timeout: 3000 }).catch(() => undefined);
+  // 8 more parts of Hire, then 6 of Earn and 5 of the map; the parts also step on by themselves, so stop when it is done.
+  for (let i = 0; i < 24 &&(await title(page).count()) > 0; i++) await btn(page, "Continue").click({ timeout: 3000 }).catch(() => undefined);
   await expect(title(page)).toHaveCount(0, { timeout: 20_000 });
   await expect(page.getByText("What do you need done?").first()).toBeVisible();
 });
