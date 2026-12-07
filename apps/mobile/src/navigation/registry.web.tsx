@@ -60,6 +60,9 @@ const ListingEditScreen = lazyScreen(() => import('../screens/ListingEditScreen'
 const CopyrightScreen = lazyScreen(() => import('../screens/CopyrightScreen').then((m) => m.CopyrightScreen));
 const TermsScreen = lazyScreen(() => import('../screens/LegalScreens').then((m) => m.TermsScreen));
 const PrivacyScreen = lazyScreen(() => import('../screens/LegalScreens').then((m) => m.PrivacyScreen));
+const RefundsScreen = lazyScreen(() => import('../screens/LegalScreens').then((m) => m.RefundsScreen));
+const ShippingScreen = lazyScreen(() => import('../screens/LegalScreens').then((m) => m.ShippingScreen));
+const ContactUsScreen = lazyScreen(() => import('../screens/LegalScreens').then((m) => m.ContactUsScreen));
 const SupportScreen = lazyScreen(() => import('../screens/SupportScreen').then((m) => m.SupportScreen));
 const CrewScreen = lazyScreen(() => import('../screens/CrewScreen').then((m) => m.CrewScreen));
 const RegularsScreen = lazyScreen(() => import('../screens/RegularsScreen').then((m) => m.RegularsScreen));
@@ -127,6 +130,9 @@ export const REGISTRY: Partial<Record<ScreenName, ComponentType>> = {
   bigDay: BigDayScreen,
   copyright: CopyrightScreen,
   terms: TermsScreen,
+  refunds: RefundsScreen,
+  shipping: ShippingScreen,
+  'contact-us': ContactUsScreen,
   privacy: PrivacyScreen,
   support: SupportScreen,
 };

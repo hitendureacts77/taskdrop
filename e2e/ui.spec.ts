@@ -52,15 +52,16 @@ test.describe("signed out", { tag: "@smoke" }, () => {
     expect(await robots.text()).toMatch(/User-agent: \*\s+Disallow: \//);
   });
 
-  test("Terms and Privacy carry the staging notice", async ({ page }) => {
+  test("the policy pages carry no staging box", async ({ page }) => {
     for (const name of ["terms", "privacy"]) {
       await page.goto(`/?page=${name}`);
-      await expect(page.getByText("staging copy of TaskDrop")).toBeVisible();
+      await expect(page.locator("body")).not.toContainText("Text me a code");
+      await expect(page.getByText("staging copy of TaskDrop")).toHaveCount(0);
     }
   });
 
   test("the legal pages are public", async ({ page }) => {
-    for (const name of ["terms", "privacy", "support"]) {
+    for (const name of ["terms", "privacy", "support", "refunds", "shipping", "contact-us"]) {
       await page.goto(`/?page=${name}`);
       await expect(page.locator("body")).not.toContainText("Text me a code");
     }

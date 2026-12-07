@@ -39,6 +39,9 @@ export const GATE_FREE_SCREENS: readonly string[] = [
   'privacy',
   'support',
   'copyright',
+  'refunds',
+  'shipping',
+  'contact-us',
 ];
 
 /**

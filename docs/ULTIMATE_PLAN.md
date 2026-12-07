@@ -1827,6 +1827,8 @@ DMCA agent registered: name ___, email ___, address ___, phone ___. Grievance of
 
 **Why:** live payment keys exist only after the payment company has checked your business. Do this after S.2, and best after the lawyer (S.3) and your gateway choice (S.4).
 
+**Website pages built 7 Dec (step 1 below is done):** `/terms`, `/privacy`, `/refunds`, `/shipping`, `/contact-us`.
+
 1. SAY the text below first. Payment companies check your website for these pages.
 
 ```say
@@ -8198,6 +8200,7 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 
 ## Changelog
 
+- **2026-12-07 (Razorpay website pages, S.8 · Done 7 Dec, waiting for your Razorpay submit):** [x] you asked to fill Razorpay's website check and have its required pages. Added /refunds (cancellation and refunds), /shipping and /contact-us, linked from sign-in, Support and Help. The "Staging" and "Draft" boxes are gone from the policy pages (your OK); the lawyer review stays open. Still yours: which web address Razorpay should review (taskdrop.in is the test copy), the test account password in the form, and the SMS code Razorpay sends you.
 - **2026-12-07 (Task 1.40 sent to your phone, waiting for your look):** [x] over-the-air update `f95dd6da` for the TaskDrop Staging app: the alerts, Offer results and no wallet. Open the app for about a minute, then close and open it. Expo serves it; not yet seen on the phone, it was unplugged.
 - **2026-12-07 (Two-person test, task 2.13 G · Done 7 Dec 2026):** [x] the test was red after the wallet left: the old wallet read now answers a fixed zero with the time of asking, and the test took the new time for a change. It now compares the amounts, not the time. No one could reach another person's data. Some browser tests were red for a test reason too, and are fixed: after Wallet became Money they matched the word money anywhere, also on the sign-in page, so they went on before sign-in had finished and the "How staging works" card stayed open over later pages.
 - **2026-12-07 (No wallet, task 1.40 part C · Built 7 Dec, waiting for your look):** [x] the old wallet and withdrawals are out of the app, the server and the admin (migration 339); pay per task is the only money flow. Decisions 12 (daily withdrawal limit) and 17 (PAN before a withdrawal) no longer have a withdrawal to apply to. The old data is cleared (row E, your yes on 7 Dec).

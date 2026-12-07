@@ -54,7 +54,7 @@ import { SavedScreen } from '../screens/SavedScreen';
 import { WorkerSetupScreen } from '../screens/WorkerSetupScreen';
 import { ListingEditScreen } from '../screens/ListingEditScreen';
 import { CopyrightScreen } from '../screens/CopyrightScreen';
-import { PrivacyScreen, TermsScreen } from '../screens/LegalScreens';
+import { ContactUsScreen, PrivacyScreen, RefundsScreen, ShippingScreen, TermsScreen } from '../screens/LegalScreens';
 import { SupportScreen } from '../screens/SupportScreen';
 import { CrewScreen } from '../screens/CrewScreen';
 import { RegularsScreen } from '../screens/RegularsScreen';
@@ -128,5 +128,8 @@ export const REGISTRY: Partial<Record<ScreenName, ComponentType>> = {
   get copyright() { return CopyrightScreen; },
   get terms() { return TermsScreen; },
   get privacy() { return PrivacyScreen; },
+  get refunds() { return RefundsScreen; },
+  get shipping() { return ShippingScreen; },
+  get 'contact-us'() { return ContactUsScreen; },
   get support() { return SupportScreen; },
 };

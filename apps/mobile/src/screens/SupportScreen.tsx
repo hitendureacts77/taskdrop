@@ -115,6 +115,9 @@ export function SupportScreen() {
             [
               ['terms', 'Terms of Service', 'shield'],
               ['privacy', 'Privacy Policy', 'lock'],
+              ['refunds', 'Cancellation and Refunds', 'card'],
+              ['shipping', 'Shipping and Delivery', 'send'],
+              ['contact-us', 'Contact Us', 'help'],
               ['copyright', 'Copyright', 'flag'],
             ] as [ScreenName, string, IconName][]
           ).map(([page, label, icon]) => (
