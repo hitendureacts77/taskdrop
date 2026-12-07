@@ -208,7 +208,8 @@ export function stateOf({ tasks, destinations, wallet, notifications }) {
   return JSON.stringify({
     tasks: rows(tasks).map((t) => [t.id, t.status, t.title]).sort(),
     destinations: rows(destinations).map((d) => [d.id, d.upi_id ?? d.upiId ?? null, d.is_default ?? d.isDefault ?? null]).sort(),
-    wallet: wallet ?? null,
+    // Not updated_at: since 339 getWallet is a fixed zero answer stamped with the time it was asked.
+    wallet: wallet ? { ...wallet, updated_at: undefined } : null,
     notifications: rows(notifications).length,
   });
 }
