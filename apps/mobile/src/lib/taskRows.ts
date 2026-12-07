@@ -42,6 +42,10 @@ export type ViewRow = {
   changes?: boolean;
   /** An accepted find waiting for its payment: there is no work to start. */
   hunt?: boolean;
+  /** The worker's offer did not become the job (someone else was picked, or the task closed): "Not accepted". */
+  lost?: boolean;
+  /** A customer's invite waiting for the worker's answer (lib/offerResults). */
+  invited?: boolean;
 };
 
 export function toneDot(tone: Tone, colors: Theme['colors']): string {
@@ -151,7 +155,7 @@ export function posterRow(task: Task, quoteCount = 0): ViewRow {
 }
 
 /** A quote this worker sent that hasn't been locked yet. */
-export function workerBidRow(bid: Bid & { tasks: Task | null }): ViewRow {
+export function workerBidRow(bid: Bid & { tasks: Task | null; invited?: boolean; invite_minor?: number | null }): ViewRow {
   // Once the poster has locked a worker -- this one or another -- the offer can
   // no longer be changed, so it leaves the Offers tab instead of inviting an edit.
   if (bid.is_locked || (bid.tasks && bid.tasks.status !== 'OPEN')) {
@@ -165,12 +169,29 @@ export function workerBidRow(bid: Bid & { tasks: Task | null }): ViewRow {
       title: bid.tasks?.title ?? 'Task',
       priceLabel: formatINR(bid.price_minor),
       priceMinor: bid.price_minor,
+      ...(bid.is_locked ? {} : { lost: true }),
       meta: bid.is_locked
         ? 'The customer accepted this offer'
         : cancelled
           ? 'The customer closed this task'
           : 'The customer chose another worker',
       act: 'view',
+    };
+  }
+  // A customer paid once and invited several offers: the first invited worker to accept gets the task. Waiting for me.
+  if (bid.invited) {
+    const price = bid.invite_minor ?? bid.price_minor;
+    return {
+      taskId: bid.task_id,
+      bucket: 2,
+      state: 'INVITED',
+      tone: 'accent',
+      title: bid.tasks?.title ?? 'Task',
+      priceLabel: formatINR(price),
+      priceMinor: price,
+      meta: 'The customer invited you. The first to accept gets the task.',
+      act: 'view',
+      invited: true,
     };
   }
   return {
@@ -193,7 +214,7 @@ export function workerBidRow(bid: Bid & { tasks: Task | null }): ViewRow {
  */
 export function workerRows(
   assignments: (Assignment & { tasks: Task | null; bids?: { price_minor: number } | null })[],
-  bids: (Bid & { tasks: Task | null; hired?: boolean })[],
+  bids: (Bid & { tasks: Task | null; hired?: boolean; invited?: boolean; invite_minor?: number | null })[],
 ): ViewRow[] {
   // A hire that ended while the task went back to offers: an offer still in is live again and shows instead.
   const live = new Set(bids.filter((b) => !b.is_locked && b.tasks?.status === 'OPEN').map((b) => b.task_id));
@@ -232,7 +253,7 @@ export function workerAssignmentRow(a: Assignment & { tasks: Task | null }, offe
     // Taken off a job that went back to offers (the worker stepped back, or the customer dropped an unpaid hire).
     if (task?.status === 'OPEN')
       return { ...base, bucket: 3, state: 'NO LONGER HIRED', tone: 'neutral', meta: task.hunt_until ? 'The customer is choosing again' : 'This task went back to offers', act: 'view' };
-    return { ...base, bucket: 3, state: 'NOT SELECTED', tone: 'neutral', meta: 'Another worker started first', act: 'view' };
+    return { ...base, bucket: 3, state: 'NOT SELECTED', tone: 'neutral', meta: 'Another worker started first', act: 'view', lost: true };
   }
   if (a.status === 'released' || task?.status === 'COMPLETED' || task?.status === 'AUTO_COMPLETED')
     return { ...base, bucket: 3, state: 'DONE · PAID', tone: 'accent', meta: 'Earnings on the way', act: 'active' };

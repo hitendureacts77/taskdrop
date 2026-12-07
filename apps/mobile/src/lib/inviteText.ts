@@ -71,7 +71,7 @@ export function roundHeadline(status: InviteRoundStatus, winner?: string | null)
 export function roundNote(status: InviteRoundStatus): string {
   switch (status) {
     case 'awaiting_payment':
-      return 'The money is only held, not taken, until someone accepts. If a cheaper worker accepts, you get the difference back.';
+      return 'The first to accept is hired at once, without asking you again. They have 24 hours. Until then the money is only held, not taken. If a cheaper worker accepts, you get the difference back.';
     case 'authorized':
       return 'Your money is only held. It is taken when someone accepts, and released back if nobody does.';
     case 'capture_asked':

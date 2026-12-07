@@ -181,11 +181,22 @@ export function subscribeToChatPings(onPing: () => void): () => void {
  * New notifications for this user, live. Returns an unsubscribe function. On
  * each ping the row is fetched from the server.
  */
+// One ping, one read: every listener (the phone push, the win pop-up) shares the same getNotification.
+const reading = new Map<string, Promise<Notification | null>>();
+function readNotification(id: string): Promise<Notification | null> {
+  let p = reading.get(id);
+  if (!p) {
+    p = ask<Notification | null>('getNotification', { id }, null).finally(() => reading.delete(id));
+    reading.set(id, p);
+  }
+  return p;
+}
+
 export function subscribeToNotifications(_userId: string, onInsert: (n: Notification) => void, onMissed?: () => void): () => void {
   return subscribeLive((ping) => {
     if (ping.kind === 'resync' && ping.again) return onMissed?.();
     if (ping.kind !== 'notification' || !ping.id) return;
-    void ask<Notification | null>('getNotification', { id: ping.id }, null)
+    void readNotification(ping.id)
       .then((n) => {
         if (n) onInsert(n);
       })

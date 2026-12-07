@@ -28,7 +28,7 @@ import { TaskDescription } from '../components/TaskDescription';
 import { roughPlace } from '../lib/place';
 import { whenFromText } from '../lib/whenFromText';
 import { MAX_PRICE_INR, MIN_PRICE_INR, maxPriceNote, priceState } from '../lib/limits';
-import { TOP_UP_PCTS, indianDigits, posterEscrowCharge, posterServiceFee } from '@taskdrop/rules';
+import { FEES, TOP_UP_PCTS, indianDigits, posterEscrowCharge, posterServiceFee } from '@taskdrop/rules';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { useActions } from '../providers/AppStateProvider';
@@ -50,6 +50,7 @@ import { useVoiceInput } from '../lib/speech';
 import { contactIssueMessage, findContactIssue } from '../lib/mask';
 import { aiWritePost, withAllDetails } from '../lib/aiHelper';
 import { useFees } from '../lib/useFees';
+import { postPoints } from '../lib/consequences';
 import { useLayout } from '../lib/layout';
 import { linkTo } from '../lib/webLink';
 import { ActionBar, FormPage } from '../components/FormPage';
@@ -2038,11 +2039,14 @@ export function AiPostScreen() {
             icon="lock"
             text={
               remote
-                ? 'Your phone number stays hidden until you pick someone.'
+                ? 'Your phone number stays hidden until the work starts.'
                 : 'Your number and exact address stay hidden. Workers see only the area until you pick one.'
             }
           />
           <Pledge icon="shield" text="Nothing is paid now. When you pick someone, TaskDrop holds the money until you approve the work." />
+          {postPoints({ auto: mode === 'auto', hunt: Boolean(hunt), repeats: Boolean(opts.repeat), cancelRate: fees.cancelFine ?? FEES.POST_START_CANCEL_PENALTY_PCT }).map((p) => (
+            <Pledge key={p.text} icon={p.icon} text={p.text} />
+          ))}
         </View>
         <Pressable {...linkTo('/help', () => go('help'))} accessibilityRole="link" accessibilityLabel={`${NOT_ALLOWED_LINE} See all`} hitSlop={8} style={{ marginTop: 12 }}>
           <RNText style={tx('400', 12, t.colors.muted, { lineHeight: 17 })}>

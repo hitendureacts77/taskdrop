@@ -5,6 +5,9 @@
  * Pure, tested in Node (closeTaskText.test.ts).
  */
 
+// @ts-expect-error TS5097: the unit tests run this file in plain Node, which needs the .ts extension
+import { deleteTaskWords, type AlertWords, type DeleteTaskInput } from './consequences.ts';
+
 const STARTED = ['TASK_STARTED', 'OVERDUE'];
 
 /**
@@ -26,24 +29,8 @@ export function cancelFineNow(
   return Math.round((task.locked_minor ?? 0) * pct);
 }
 
-export type CloseTaskInput = {
-  title: string;
-  status: string;
-  funded: boolean;
-  /** What cancelling costs now, in paise (cancelFineNow); used only once work has started. */
-  fineMinor: number;
-  /** The fine as a whole percent, for the words ("5%"). */
-  finePct: number;
-  /** "₹47.50": how money is written on screen. */
-  money: (minor: number) => string;
-  /** Where a refund lands: the card or UPI paid with (Plan B, or a task paid that way) or the wallet. */
-  refundTo: 'source' | 'wallet';
-  /** A paid promotion is running on this post: closing stops it and its money is not refunded (owner, 3 Dec). */
-  promotionRunning?: boolean;
-};
-
-/** The words added to the close dialog when a paid promotion is running on the post. */
-export const PROMOTION_STOPS = 'Your promotion stops and its money isn’t refunded.';
+/** What the close row and the delete question need; the words of the question are lib/consequences deleteTaskWords. */
+export type CloseTaskInput = DeleteTaskInput;
 
 /** The posts with a paid promotion running now (status 'active' means it was paid and switched on). */
 export function runningPromotionTaskIds(rows: ReadonlyArray<{ task_id: string; status: string }>): Set<string> {
@@ -60,34 +47,13 @@ export function hireFineNote(x: { fineMinor: number; finePct: number; money: (mi
   return `If the task is cancelled before the worker starts, all of it comes back. Once they have started, cancelling costs a ${x.finePct}% fine (${x.money(x.fineMinor)} on this offer) that goes to the worker; the rest still comes back. If they are late, all of it comes back.`;
 }
 
-export function closeTaskText(x: CloseTaskInput): { sub: string; message: string } {
-  const words = closeWords(x);
-  if (!x.promotionRunning) return words;
-  // Before "This can’t be undone." so the dialog still ends on it.
-  const end = ' This can’t be undone.';
-  const message = words.message.endsWith(end)
-    ? `${words.message.slice(0, -end.length)} ${PROMOTION_STOPS}${end}`
-    : `${words.message} ${PROMOTION_STOPS}`;
-  return { sub: words.sub, message };
+/** `sub`: the line under "Delete task" in a menu. `alert`: the question asked before it happens. */
+export function closeTaskText(x: CloseTaskInput): { sub: string; alert: AlertWords } {
+  return { sub: closeSub(x), alert: deleteTaskWords(x) };
 }
 
-function closeWords(x: CloseTaskInput): { sub: string; message: string } {
-  const dest = x.refundTo === 'source' ? 'the card or UPI you paid with' : 'your wallet';
-  if (!x.funded) {
-    return {
-      sub: 'Take it down; no more offers',
-      message: `“${x.title}” will be taken down and workers can no longer send offers for it. This can’t be undone.`,
-    };
-  }
-  if (STARTED.includes(x.status) && x.fineMinor > 0) {
-    const fine = x.money(x.fineMinor);
-    return {
-      sub: `The worker has started: a ${x.finePct}% fine (${fine}) goes to them`,
-      message: `“${x.title}” will be cancelled and the worker taken off it. The worker has already started, so ${fine} (${x.finePct}% of the price) goes to them as a cancellation fine; the rest of what you paid, service fee included, goes back to ${dest}. This can’t be undone.`,
-    };
-  }
-  return {
-    sub: x.promotionRunning ? 'Everything you paid for the task comes back, fee included' : 'Everything you paid comes back, fee included',
-    message: `“${x.title}” will be cancelled and the worker taken off it. Everything you paid, service fee included, goes back to ${dest}. This can’t be undone.`,
-  };
+function closeSub(x: CloseTaskInput): string {
+  if (!x.funded) return 'Take it down; no more offers';
+  if (STARTED.includes(x.status) && x.fineMinor > 0) return `The worker has started: a ${x.finePct}% fine (${x.money(x.fineMinor)}) goes to them`;
+  return x.promotionRunning ? 'Everything you paid for the task comes back, fee included' : 'Everything you paid comes back, fee included';
 }

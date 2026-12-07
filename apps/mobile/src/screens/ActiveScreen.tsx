@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { HoldLine } from '../components/HoldLine';
 import { View, Text as RNText, Pressable, Linking, ActivityIndicator } from 'react-native';
 import { Image } from 'expo-image';
-import { TIMING } from '@taskdrop/rules';
+import { FEES, TIMING } from '@taskdrop/rules';
 import { Screen, formatINR, cardSurface } from '../components/ui';
 import { FeeBreakdown } from '../components/FeeBreakdown';
 import { Icon } from '../components/Icon';
@@ -13,7 +13,7 @@ import { DateTimeSheet, formatDeadline } from '../components/DateTimeSheet';
 import { canGiveMoreTime, canReportTask, moreTimeStart } from '../lib/taskRights';
 import { payWait, settledMoney } from '../lib/taskMoney';
 import { posterHint, statusBadge } from '../lib/myTasksBoard';
-import { LEAVE_LABEL, LeaveJobDialog } from '../components/LeaveJobDialog';
+import { LEAVE_LABEL, LeaveJobDialog, leavingJob } from '../components/LeaveJobDialog';
 import { HelpWithTask } from '../components/HelpWithTask';
 import { AvatarPresence, PresenceLabel } from '../components/PresenceDot';
 import { TwoPane } from '../components/TwoPane';
@@ -61,8 +61,9 @@ import {
 import { isHunt, pinInProof, pinLink } from '../lib/hunt';
 import { maskContacts } from '../lib/mask';
 import { Pressy, tx } from '../components/primitives';
-import { agreedMinor, pctWords, releaseMessage, workerEarnsMinor } from '../lib/heldWords';
+import { agreedMinor, pctWords, workerEarnsMinor } from '../lib/heldWords';
 import { useFees } from '../lib/useFees';
+import { askChangesWords, moreTimeNote, releaseWords, sendWorkWords } from '../lib/consequences';
 import { useLayout } from '../lib/layout';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { afterWorkNote, earningsNote, jobOnWallet } from '../lib/moneyText';
@@ -140,6 +141,8 @@ export function ActiveScreen() {
   const [leaving, setLeaving] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [moreTime, setMoreTime] = useState(false);
+  // What the tap means is said first (plan 1.40 A): sending the work, and sending it back.
+  const [asking, setAsking] = useState<'send' | 'changes' | null>(null);
   // Ask for changes: the poster says what to fix; it reaches the worker in the chat.
   const [changing, setChanging] = useState(false);
   const [changeNote, setChangeNote] = useState('');
@@ -742,7 +745,7 @@ export function ActiveScreen() {
             maxLength={2000}
             placeholder="E.g. the left corner still has paint on it"
           />
-          <PrimaryAction label="Send back for changes" busy={busy} onPress={() => void askChanges()} />
+          <PrimaryAction label="Send back for changes" busy={busy} onPress={() => setAsking('changes')} />
           <Pressable onPress={() => setChanging(false)} disabled={busy} accessibilityRole="button" style={{ alignSelf: 'center', padding: 4 }}>
             <RNText style={tx('700', 13, t.colors.muted)}>Not now</RNText>
           </Pressable>
@@ -874,7 +877,7 @@ export function ActiveScreen() {
           </View>
           <RNText style={tx('400', 11, t.colors.muted, { marginTop: 8 })}>PDF, Word, Excel, PowerPoint or text · up to 50 MB each</RNText>
         </View>
-        <PrimaryAction label="Mark work done" busy={busy} disabled={Boolean(stillNeeded)} onPress={() => void finishWork()} />
+        <PrimaryAction label="Mark work done" busy={busy} disabled={Boolean(stillNeeded)} onPress={() => setAsking('send')} />
         {stillNeeded ? (
           <RNText style={tx('600', 12, t.colors.muted, { marginTop: 8, textAlign: 'center', lineHeight: 18 })} accessibilityLiveRegion="polite">
             {stillNeeded}
@@ -1008,7 +1011,8 @@ export function ActiveScreen() {
   // What happens after the worker sends the work, in the live rule numbers.
   const whatNext =
     // Not once the work is sent: the banner then says when it is released automatically.
-    worker && !hunt && !finished && !cancelled && !disputed && status !== 'WORK_DONE' ? (
+    // Nor before it is paid: the banner then says what it waits for.
+    worker && funded && !hunt && !finished && !cancelled && !disputed && status !== 'WORK_DONE' ? (
       <SectionCard caption="What happens next">
         <RNText style={tx('400', 13, t.colors.text, { marginTop: 6, lineHeight: 20 })}>
           {afterWorkNote(onWallet, TIMING.REVIEW_WINDOW_DAYS, fees.clearingDays)}
@@ -1030,11 +1034,7 @@ export function ActiveScreen() {
     <>
       <ConfirmDialog
         visible={confirmingRelease}
-        icon="shield"
-        title="Release the payment?"
-        message={releaseMessage(formatINR(escrowMinor), hunt)}
-        confirmLabel="Yes, release payment"
-        cancelLabel="Not yet"
+        {...releaseWords({ held: formatINR(escrowMinor), hunt, canAskChanges: !hunt && status === 'WORK_DONE', repeats: Boolean(task.repeat_every) })}
         busy={busy}
         onCancel={() => setConfirmingRelease(false)}
         onConfirm={() => {
@@ -1042,16 +1042,26 @@ export function ActiveScreen() {
           void approve();
         }}
       />
+      <ConfirmDialog
+        visible={asking !== null}
+        {...(asking === 'changes' ? askChangesWords() : sendWorkWords({ pastDue: Boolean(task.due_at) && Date.parse(task.due_at!) < now }))}
+        onCancel={() => setAsking(null)}
+        onConfirm={() => {
+          const what = asking;
+          setAsking(null);
+          void (what === 'changes' ? askChanges() : finishWork());
+        }}
+      />
       <DateTimeSheet
         visible={moreTime}
         title="Give more time until"
-        subtitle="The worker is told the new date."
+        subtitle={moreTimeNote(task.status, fees.cancelFine ?? FEES.POST_START_CANCEL_PENALTY_PCT)}
         confirmLabel="Give more time"
         initial={moreTimeStart(task, now)}
         onCancel={() => setMoreTime(false)}
         onConfirm={(d) => void giveMoreTime(d)}
       />
-      <LeaveJobDialog job={leaving ? { taskId: task.id, paid: funded } : null} onClose={() => setLeaving(false)} onLeft={() => go('myTasks')} />
+      <LeaveJobDialog job={leaving ? { ...leavingJob(task.id, task), paid: funded, late } : null} onClose={() => setLeaving(false)} onLeft={() => go('myTasks')} />
       <ReportProblemSheet taskId={task.id} visible={reporting} onClose={() => setReporting(false)} onReported={() => void load()} />
     </>
   );

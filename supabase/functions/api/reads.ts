@@ -450,6 +450,21 @@ async function searchRows(ctx: Ctx, a: Args, onRanked?: (ids: string[]) => void)
   }).slice(0, n);
 }
 
+/** My live invites by task: { invited, invite_minor, invite_expires_at }. Never throws: an older database has no function. */
+async function liveInvites(ctx: Ctx): Promise<Map<string, Row> | null> {
+  try {
+    const res = await ctx.db.rpc("my_live_invites");
+    if (res.error || !Array.isArray(res.data)) return null;
+    const out = new Map<string, Row>();
+    for (const r of res.data as Row[]) {
+      if (typeof r?.task_id === "string") out.set(r.task_id, { invited: true, invite_minor: r.offer_minor ?? null, invite_expires_at: r.expires_at ?? null });
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
+
 export const READ_OPS: Record<string, Op> = {
   // ------------------------------------------------------------- tasks ----
   listOpenTasks: async (ctx, a) =>
@@ -488,9 +503,13 @@ export const READ_OPS: Record<string, Op> = {
         await ctx.db.from("assignments").select("task_id").eq("worker_id", ctx.userId).in("task_id", list.map((b) => b.task_id)),
       ).map((r) => r.task_id))
       : null;
+    // Offers a customer has invited me on (they paid once; the first invited worker to accept gets the task): the server
+    // says which, for me only (my_live_invites reads auth.uid()). Without the function, or if it fails, no row is marked.
+    const invites = part === "active" && list.length ? await liveInvites(ctx) : null;
     // Only an accepted offer makes the bidder a party to the task; for the rest the money fields are dropped.
     return list.map((b) => ({
       ...b,
+      ...(invites?.get(b.task_id) ?? {}),
       ...(hired ? { hired: hired.has(b.task_id) } : {}),
       tasks: b.tasks && b.tasks.poster_id !== ctx.userId && b.tasks.locked_bid_id !== b.id ? redactTask(b.tasks) : b.tasks,
     }));

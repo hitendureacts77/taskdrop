@@ -124,8 +124,10 @@ begin
   perform pg_temp.become(v_cust);
   perform public.lock_bid(v_bid);
   perform pg_temp.back_to_admin();
-  perform pg_temp.expect('picked', pg_temp.said(v_worker, 'picked', v_task),
-    'Asha picked you | For "Fix a leaking kitchen tap". You can start once they have paid.');
+  -- 338: the win is one clear line, with the price and the real next step.
+  if pg_temp.said(v_worker, 'picked', v_task) not like E'\U0001F389 You won the offer! | Asha picked you for "Fix a leaking kitchen tap" at ₹1,500. %' then
+    raise exception 'FAIL: picked, got %', pg_temp.said(v_worker, 'picked', v_task);
+  end if;
   perform pg_temp.expect('paid', pg_temp.said(v_worker, 'funded', v_task),
     'Asha has paid. You can start | "Fix a leaking kitchen tap": the payment is held safely until the work is approved.');
 

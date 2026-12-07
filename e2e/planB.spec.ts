@@ -235,6 +235,8 @@ test("b+c. hire, pay on the Plan B sheet, held, start, proof, done, approve, rel
   await page.getByText(/^Choose this offer ·/).filter({ visible: true }).first().click();
   await expect(page.getByText("How paying works").first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Your money is held safely by TaskDrop.").first()).toBeVisible();
+  // The hire question (plan 1.40 A): what is paid and what cancelling costs, then one Pay button.
+  await page.getByText(/^Pay ₹[\d,.]+ to start$/).filter({ visible: true }).first().click();
   // Hire-and-pay is one confirm (review A6): the payment opens by itself; tap Pay only if it did not.
   const sheet = page.getByText("Test payment (staging)");
   if (!(await sheet.isVisible().catch(() => false))) {

@@ -15,6 +15,7 @@ import { reportError } from '../lib/errors';
 import { paymentReturnUrl } from '../lib/links';
 import { claimCheckoutWindow, dropCheckoutWindow, fillCheckoutWindow } from '../lib/checkoutWindow';
 import { payButtonMode, payWaitExpired } from '../lib/payStep';
+import { cancelInviteWords } from '../lib/consequences';
 import { canCancelInvite, closesInText, inviteStatusLabel, roundHeadline, roundIsOpen, roundNote } from '../lib/inviteText';
 
 type Poster = Extract<TaskInvites, { mine: 'poster' }>;
@@ -44,6 +45,7 @@ export function InvitesScreen() {
   const [waiting, setWaiting] = useState(false);
   const [stale, setStale] = useState(false);
   const [cancelAll, setCancelAll] = useState(false);
+  const [cancelAsk, setCancelAsk] = useState<{ workerId: string; name: string } | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);
   const winRef = useRef<Window | null>(null);
   const finished = useRef(false);
@@ -288,7 +290,7 @@ export function InvitesScreen() {
           <RNText style={tx('800', 15, t.colors.ink, { fontVariant: ['tabular-nums'] })}>{formatINR(i.offer_minor)}</RNText>
           {open && canCancelInvite(i.status) ? (
             <Pressy
-              onPress={() => void cancelOne(i.worker_id, i.name)}
+              onPress={() => setCancelAsk({ workerId: i.worker_id, name: i.name })}
               disabled={cancelling !== null}
               label={`Cancel the invite to ${i.name}`}
               style={{ paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: t.colors.line, opacity: cancelling === i.worker_id ? 0.5 : 1 }}
@@ -414,14 +416,24 @@ export function InvitesScreen() {
       </Modal>
       <ConfirmDialog
         visible={cancelAll}
-        icon="close"
-        title="Cancel all invites?"
-        message="Nothing is taken. Your money is released back automatically."
-        confirmLabel="Cancel all invites"
-        cancelLabel="Keep them"
+        {...cancelInviteWords({ last: true, paid: round?.status === 'authorized' })}
         busy={cancelling === 'all'}
         onCancel={() => setCancelAll(false)}
         onConfirm={() => void doCancelAll()}
+      />
+      <ConfirmDialog
+        visible={cancelAsk !== null}
+        {...cancelInviteWords({
+          name: cancelAsk?.name ?? 'this worker',
+          last: (round?.invites.filter((i) => canCancelInvite(i.status)).length ?? 0) <= 1,
+          paid: round?.status === 'authorized',
+        })}
+        onCancel={() => setCancelAsk(null)}
+        onConfirm={() => {
+          const c = cancelAsk;
+          setCancelAsk(null);
+          if (c) void cancelOne(c.workerId, c.name);
+        }}
       />
     </Screen>
   );

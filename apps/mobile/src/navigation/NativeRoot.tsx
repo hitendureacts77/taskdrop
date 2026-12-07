@@ -14,6 +14,7 @@ import { AccountPrompt } from '../components/AccountPrompt';
 import { PayoutNudge } from '../components/PayoutNudge';
 import { StagingWelcome } from '../components/StagingWelcome';
 import { WalkthroughHost } from '../components/WalkthroughHost';
+import { OfferWonLazy } from '../components/OfferWonLazy';
 import { PermissionsSheet } from '../components/PermissionsSheet';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { ScreenBoundary } from '../AppProviders';
@@ -91,6 +92,7 @@ export function NativeRoot() {
           <ErrorBoundary silent>
             <PermissionsSheet />
                 <WalkthroughHost />
+                <OfferWonLazy />
           </ErrorBoundary>
         </AgeGate>
       </ScreenBoundary>

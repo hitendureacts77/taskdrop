@@ -3,6 +3,7 @@ import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { NowBadge } from '../components/NowParts';
 import { isNowTask } from '../lib/nowTask';
 import { unitLine } from '../lib/priceUnit';
+import { workTabParams } from '../lib/workTabs';
 import { Badge, BackButton, ConfirmDialog, EmptyState, IconButton, LoadFailed, SwipeTabs, TopBar, UnderlineTabs, systemHeader, timeAgo, timeLeft } from '../components/kit';
 import { ReportSheet } from '../components/ReportSheet';
 import { TaskQuestions } from '../components/TaskQuestions';
@@ -49,6 +50,8 @@ import { BidSheet } from '../components/BidSheet';
 import { OfferSentSheet, type OfferSent } from '../components/OfferSentSheet';
 import { DateTimeSheet } from '../components/DateTimeSheet';
 import { OfferTimingPicker } from '../components/OfferTimingPicker';
+import { sendOfferWords, withdrawOfferWords } from '../lib/consequences';
+import { useFees } from '../lib/useFees';
 import { WorkerInviteCard } from '../components/WorkerInviteCard';
 import { initialTiming, timingFields, type OfferTiming } from '../lib/offerTiming';
 import { roughPlace } from '../lib/place';
@@ -543,8 +546,9 @@ function TaskDetailBody() {
   };
 
 
-  // A counteroffer asks first, as the task cards do (useQuickOffer); a plain accept at the budget sends in one tap.
-  const [counterConfirm, setCounterConfirm] = useState(false);
+  // Every offer asks first, as the task cards do (useQuickOffer): the customer can hire on it without asking again (1.40 A).
+  const [offerAsk, setOfferAsk] = useState(false);
+  const { commission } = useFees();
   const onSendPress = () => void sendQuote(false);
   const sendQuote = async (confirmed = true) => {
     if (busy) return;
@@ -559,8 +563,8 @@ function TaskDetailBody() {
       const pick = timing && (noDate ? timing.mode === 'date' || timing.mode === 'hours' : timing.mode === 'keep' || timing.mode === 'more') ? timing : initialTiming(noDate);
       const timed = timingFields(pick, noDate ? null : (live?.dueAt ?? null), Date.now());
       if ('error' in timed) return flash(timed.error);
-      if (countering && !confirmed) {
-        setCounterConfirm(true);
+      if (!confirmed) {
+        setOfferAsk(true);
         return;
       }
       const lines = [...(withProposal ? [maskContacts(proposal.trim()).text] : []), ...timed.lines];
@@ -1028,13 +1032,8 @@ function TaskDetailBody() {
                 />
                 <ConfirmDialog
                   visible={withdrawAsk}
-                  icon="close"
-                  danger
+                  {...withdrawOfferWords(displayName)}
                   busy={withdrawing}
-                  title="Withdraw your offer?"
-                  message={`${displayName} will not see it any more. You can send a new one while the task is open.`}
-                  confirmLabel="Withdraw"
-                  cancelLabel="Keep it"
                   onConfirm={() => void doWithdraw()}
                   onCancel={() => setWithdrawAsk(false)}
                 />
@@ -1294,21 +1293,25 @@ function TaskDetailBody() {
   const sheets = (
       <>
       <ConfirmDialog
-        visible={counterConfirm}
-        icon="send"
-        title="Send this counteroffer?"
-        message={`${formatINR(quote)} to ${displayName} (their budget is ${formatINR(detail.amountMinor)}). You can edit your offer until they pick someone.`}
-        confirmLabel={`Send ${formatINR(quote)}`}
-        cancelLabel="Not yet"
+        visible={offerAsk}
+        {...sendOfferWords({
+          counter: countering,
+          message: countering ? `${formatINR(quote)} to ${displayName} (their budget is ${formatINR(detail.amountMinor)}).` : `${formatINR(quote)} to ${displayName}.`,
+          net: formatINR(Math.round(quote * (1 - commission))),
+          commission,
+          auto: Boolean(live?.auto) && quote <= detail.amountMinor,
+          sendLabel: `Send ${formatINR(quote)}`,
+        })}
         onConfirm={() => {
-          setCounterConfirm(false);
+          setOfferAsk(false);
           void sendQuote(true);
         }}
-        onCancel={() => setCounterConfirm(false)}
+        onCancel={() => setOfferAsk(false)}
       />
       <BidSheet
         task={bidTask}
         visible={bidTask !== null}
+        inviteLive={inviteLive}
         onClose={() => setBidTask(null)}
         quietSent
         onPlaced={(info) => {
@@ -1324,7 +1327,7 @@ function TaskDetailBody() {
         onClose={() => setSentOffer(null)}
         onSeeIt={() => {
           setSentOffer(null);
-          go('myTasks', { workTab: 1 });
+          go('myTasks', workTabParams('sent'));
         }}
       />
       <DateTimeSheet
