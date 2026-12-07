@@ -84,7 +84,8 @@ export async function signInWithPhone(page: Page, phone: string): Promise<void> 
     await page.getByText("Text me a code").click();
     // A refusal (the one-a-minute cooldown) shows no code box; the wait below then ends and it tries again.
     await typeTestCode(page, 10_000).catch(() => null);
-    const signedIn = page.getByText("Money").first();
+    // The menu item, exactly: the sign-in page itself says "money held until you approve".
+    const signedIn = page.getByText("Money", { exact: true }).first();
     await Promise.race([signedIn.waitFor({ timeout: 30_000 }).catch(() => null), page.waitForTimeout(30_000)]);
     page.off("response", watch);
     if (await signedIn.isVisible().catch(() => false)) {
@@ -212,7 +213,7 @@ export async function openFeedTab(page: Page): Promise<void> {
 }
 
 export async function expectSignedIn(page: Page) {
-  await expect(page.getByText("Money").first()).toBeVisible();
+  await expect(page.getByText("Money", { exact: true }).first()).toBeVisible();
   await closeStagingCard(page);
 }
 

@@ -20,7 +20,7 @@ const videoState = (page: Page) =>
 
 async function home(page: Page) {
   await page.goto("/");
-  await expect(page.getByText("Money").first()).toBeVisible();
+  await expect(page.getByText("Money", { exact: true }).first()).toBeVisible();
   await closeStagingCard(page);
   await page.getByText("Hire", { exact: true }).first().click();
 }
@@ -58,7 +58,7 @@ async function skipToApp(page: Page) {
   await btn(page, "Skip").click();
   await expect(title(page)).toHaveCount(0);
   await expect(btn(page, "Post your first task")).toHaveCount(0);
-  await expect(page.getByText("Money").first()).toBeVisible();
+  await expect(page.getByText("Money", { exact: true }).first()).toBeVisible();
 }
 
 test.use({ storageState: ASHA.state });
@@ -130,7 +130,7 @@ test("an account's first time on a device: the demo opens once by itself on Home
   await expect(title(page)).toBeVisible({ timeout: 15_000 });
   await skipToApp(page);
   await page.reload();
-  await expect(page.getByText("Money").first()).toBeVisible();
+  await expect(page.getByText("Money", { exact: true }).first()).toBeVisible();
   await page.waitForTimeout(3000);
   await expect(title(page)).toHaveCount(0);
 });
