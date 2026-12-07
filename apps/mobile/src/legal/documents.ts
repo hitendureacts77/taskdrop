@@ -1,8 +1,6 @@
 import { company, contactLine } from './company';
 import { DISPUTE_ACK_HOURS, DISPUTE_DECIDE_WORKING_DAYS, NOT_ALLOWED, NOT_ALLOWED_ACTION } from './disputePolicy';
 
-export { STAGING_NOTICE } from './stagingNotice';
-
 /**
  * The Terms of Service and Privacy Policy, as data for LegalPage.
  *
