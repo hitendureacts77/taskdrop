@@ -14,6 +14,8 @@ test('the next step follows the real state', () => {
   assert.equal(wonStepOf(vr('WAITING ON PAYMENT')), 'pay');
   assert.equal(wonStepOf(vr('WAITING ON PAYMENT', { wait: 'upi' })), 'upi');
   assert.equal(wonStepOf(vr('WAITING ON PAYMENT', { wait: 'checking' })), 'checking');
+  assert.equal(wonStepOf(vr('WAITING ON PAYMENT', { wait: 'confirming' })), 'confirming');
+  assert.equal(wonView([{ taskId: 'x', hiredAt: new Date(NOW).toISOString(), customer: 'Asha', title: 't', priceMinor: 1, step: 'confirming', hunt: false }])!.step, 'Payment is being confirmed. You can start right after.');
   assert.equal(wonStepOf(vr('ACTIVE · TIMER RUNNING')), null);
   assert.equal(wonStepOf(vr('DONE · PAID', { bucket: 3 })), null);
 });

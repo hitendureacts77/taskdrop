@@ -27,6 +27,7 @@ declare
   v_price  bigint;
   v_cust   text;
   v_step   text;
+  v_fund   boolean;
 begin
   select * into v_task from public.tasks where id = new.task_id;
   if not found or new.user_id = v_task.poster_id then return new; end if;
@@ -39,10 +40,14 @@ begin
 
   select coalesce(v_task.locked_minor, b.price_minor) into v_price
     from (select 1) x left join public.bids b on b.id = v_task.locked_bid_id;
+  -- An accepted invite: the customer paid when they invited (the fund is 'authorized'; it turns 'capture_asked' later in
+  -- plan_b_accept_invite), but the task is not funded until the capture lands. Not "waiting for the customer".
+  select exists (select 1 from public.task_funds f where f.task_id = v_task.id and f.status in ('authorized', 'capture_asked')) into v_fund;
   v_cust := private.who(v_task.poster_id, 'The customer');
   v_step := case
     -- 'payee_needed' is only written when the worker has nowhere to be paid yet (282, 292).
     when new.kind = 'payee_needed' then 'Add your UPI or bank so they can pay you.'
+    when v_task.funded_at is null and v_fund then 'Payment is being confirmed. You can start right after.'
     when v_task.funded_at is null then 'Waiting for the customer to pay.'
     else 'Paid. You can start now.'
   end;
@@ -65,3 +70,27 @@ create trigger notifications_offer_won_words
   for each row
   when (new.task_id is not null and new.kind in ('picked', 'payee_needed', 'auto_locked', 'hunt_accepted'))
   execute function private.offer_won_words();
+
+-- ----------------------------------------------------------------- my live invites --
+
+-- The invites a customer has sent ME that are still waiting for my answer: the customer paid once (fund 'authorized'),
+-- the first invited worker to accept gets the task. Only the caller's own rows: there is no way to name another worker.
+-- Read by the api's listMyBids (part 'active') to mark those offers; My work and the Profile card show them.
+create or replace function public.my_live_invites()
+returns table (task_id uuid, offer_minor bigint, expires_at timestamptz)
+language sql
+stable
+security definer
+set search_path to 'public', 'pg_temp'
+as $fn$
+  select i.task_id, i.offer_minor, f.expires_at
+    from public.task_invites i
+    join public.task_funds f on f.id = i.fund_id
+   where i.worker_id = auth.uid()
+     and i.status = 'invited'
+     and f.status = 'authorized'
+     and f.expires_at > now()
+   order by f.expires_at;
+$fn$;
+revoke all on function public.my_live_invites() from public, anon;
+grant execute on function public.my_live_invites() to authenticated;

@@ -11,7 +11,7 @@ export const WON_MAX_AGE_MS = 3 * 24 * 3600 * 1000;
 export const WON_REMEMBER = 60;
 
 /** The one next step, from the real state of the hire. */
-export type WonStep = 'upi' | 'checking' | 'pay' | 'start';
+export type WonStep = 'upi' | 'checking' | 'confirming' | 'pay' | 'start';
 
 export type WonHire = {
   taskId: string;
@@ -33,12 +33,15 @@ export function wonStepOf(row: ViewRow): WonStep | null {
   if (row.state !== 'WAITING ON PAYMENT') return null;
   if (row.wait === 'upi') return 'upi';
   if (row.wait === 'checking') return 'checking';
+  // The customer already paid (an accepted invite, or a payment on its way): not waiting for them.
+  if (row.wait === 'confirming') return 'confirming';
   return 'pay';
 }
 
 export const WON_STEP_WORDS: Record<WonStep, string> = {
   upi: 'Add your UPI or bank so they can pay you.',
   checking: 'Your UPI or bank is being checked.',
+  confirming: 'Payment is being confirmed. You can start right after.',
   pay: 'Waiting for the customer to pay.',
   start: 'Paid. You can start now.',
 };
@@ -46,6 +49,7 @@ export const WON_STEP_WORDS: Record<WonStep, string> = {
 export const WON_STEP_BUTTON: Record<WonStep, string> = {
   upi: 'Add your UPI',
   checking: 'Open task',
+  confirming: 'Open task',
   pay: 'Open task',
   start: 'Open task',
 };

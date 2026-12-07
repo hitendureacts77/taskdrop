@@ -1249,7 +1249,7 @@ function MyWork() {
               : tab === TAB.results
                 ? received
                   ? 'No offers received'
-                  : 'Nothing not accepted'
+                  : 'No turned-down offers'
                 : 'Nothing closed yet'
         }
         body={
@@ -1258,7 +1258,7 @@ function MyWork() {
             : tab === TAB.results
               ? received
                 ? 'When a customer picks your offer or invites you, it shows up here.'
-                : 'Offers a customer picked someone else for, declined, or closed the task on show up here, with the reason.'
+                : 'If a customer picks someone else, declines, or closes the task, you see it here with the reason.'
               : undefined
         }
         actionLabel={tab === TAB.results && !received ? undefined : 'Browse tasks'}

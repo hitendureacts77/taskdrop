@@ -3204,6 +3204,38 @@ await t("listMyBids keeps a task's money fields only where the caller's own offe
   assert.deepEqual(SECRET_TASK.filter((k) => k in lost.tasks), []);
 });
 
+await t("1.40 B: my live invites come from the server, for me only, and only onto my own active offers", async () => {
+  const bidRows = [{ id: BID, task_id: TASK, worker_id: UID, tasks: null }, { id: "b2", task_id: TASK2, worker_id: UID, tasks: null }];
+  const answer = (c: Call) =>
+    c.rpc === "my_live_invites"
+      ? { data: [{ task_id: TASK, offer_minor: 90000, expires_at: "2026-12-09T00:00:00Z" }, { task_id: "not-my-offer", offer_minor: 1, expires_at: "x" }], error: null }
+      : { data: bidRows, error: null };
+  const f = fake(answer);
+  const r = await runOp("listMyBids", { part: "active" }, ctx(f));
+  assert.ok(r.ok);
+  const [first, second] = r.data as Record<string, unknown>[];
+  assert.equal(first.invited, true);
+  assert.equal(first.invite_minor, 90000);
+  assert.equal(first.invite_expires_at, "2026-12-09T00:00:00Z");
+  assert.equal("invited" in second, false, "an offer with no invite is not marked");
+  assert.equal(r.data.length, 2, "another worker's invite never adds a row");
+  const call = f.calls.find((c) => c.rpc === "my_live_invites")!;
+  assert.equal(call.args, undefined, "the database knows the caller; the app cannot name another worker");
+  // Past or whole lists do not ask; an empty list does not ask; a failing function is answered without.
+  for (const part of ["past", undefined]) {
+    const g = fake(answer);
+    await runOp("listMyBids", part ? { part, limit: 30 } : {}, ctx(g));
+    assert.equal(g.calls.some((c) => c.rpc === "my_live_invites"), false, String(part));
+  }
+  const empty = fake(() => ({ data: [], error: null }));
+  await runOp("listMyBids", { part: "active" }, ctx(empty));
+  assert.equal(empty.calls.some((c) => c.rpc === "my_live_invites"), false);
+  const broken = fake((c) => (c.rpc === "my_live_invites" ? { data: null, error: { message: "function does not exist" } } : { data: bidRows, error: null }));
+  const b = await runOp("listMyBids", { part: "active" }, ctx(broken));
+  assert.ok(b.ok);
+  assert.equal("invited" in (b.data as Record<string, unknown>[])[0], false);
+});
+
 await t("migration 321: Unique is a kind, not a flag: idea passes through for a request, 'unique' becomes 'none'", async () => {
   const task = { pillar: "x", title: "Which of these two sofas?", benchmarkMinor: 25000, timeLimitMinutes: 120 };
   const f = fake(() => ({ data: [{ id: "t1" }], error: null }));

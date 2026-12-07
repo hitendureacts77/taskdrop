@@ -155,7 +155,7 @@ export function posterRow(task: Task, quoteCount = 0): ViewRow {
 }
 
 /** A quote this worker sent that hasn't been locked yet. */
-export function workerBidRow(bid: Bid & { tasks: Task | null }): ViewRow {
+export function workerBidRow(bid: Bid & { tasks: Task | null; invited?: boolean; invite_minor?: number | null }): ViewRow {
   // Once the poster has locked a worker -- this one or another -- the offer can
   // no longer be changed, so it leaves the Offers tab instead of inviting an edit.
   if (bid.is_locked || (bid.tasks && bid.tasks.status !== 'OPEN')) {
@@ -178,6 +178,22 @@ export function workerBidRow(bid: Bid & { tasks: Task | null }): ViewRow {
       act: 'view',
     };
   }
+  // A customer paid once and invited several offers: the first invited worker to accept gets the task. Waiting for me.
+  if (bid.invited) {
+    const price = bid.invite_minor ?? bid.price_minor;
+    return {
+      taskId: bid.task_id,
+      bucket: 2,
+      state: 'INVITED',
+      tone: 'accent',
+      title: bid.tasks?.title ?? 'Task',
+      priceLabel: formatINR(price),
+      priceMinor: price,
+      meta: 'The customer invited you. The first to accept gets the task.',
+      act: 'view',
+      invited: true,
+    };
+  }
   return {
     taskId: bid.task_id,
     bucket: 2,
@@ -198,7 +214,7 @@ export function workerBidRow(bid: Bid & { tasks: Task | null }): ViewRow {
  */
 export function workerRows(
   assignments: (Assignment & { tasks: Task | null; bids?: { price_minor: number } | null })[],
-  bids: (Bid & { tasks: Task | null; hired?: boolean })[],
+  bids: (Bid & { tasks: Task | null; hired?: boolean; invited?: boolean; invite_minor?: number | null })[],
 ): ViewRow[] {
   // A hire that ended while the task went back to offers: an offer still in is live again and shows instead.
   const live = new Set(bids.filter((b) => !b.is_locked && b.tasks?.status === 'OPEN').map((b) => b.task_id));

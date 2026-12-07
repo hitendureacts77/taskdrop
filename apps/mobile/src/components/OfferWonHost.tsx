@@ -12,6 +12,7 @@ import { useActions } from '../providers/AppStateProvider';
 import { PersonTheme, useTheme } from '../providers/ThemeProvider';
 import { attachPosters, listMyAssignments } from '../data/api';
 import { subscribeToNotifications } from '../data/extras';
+import { afterDraw } from '../lib/afterDraw';
 import { useReducedMotion } from '../lib/motion';
 import { firstName } from '../lib/myTasksBoard';
 import { openRow, workerAssignmentRow, type ViewRow } from '../lib/taskRows';
@@ -21,11 +22,14 @@ import { WIN_KINDS, parseSeen, serializeSeen, wonKey, wonMayShowOn, wonPending, 
 /**
  * "You won the offer!" (plan 1.40 B): a full-screen moment when a customer and the worker agree. Shown once per hire
  * on this device (remembered per account), only for hires from the last 3 days, when the notice arrives live and,
- * if it was missed, the next time the app opens or comes back to the front. Renders nothing otherwise.
+ * if it was missed, once after sign-in or app start, and when the app returns to the front after 10 minutes or more.
+ * It reads the hires only then: never on a screen change (the owner watches API calls). Renders nothing otherwise.
  *
  * Like WalkthroughHost it sits inside AgeGate. It waits (and does not cover anything) while signing in, setting up,
  * watching the walkthrough or paying; the confetti is the app's own `celebrate`.
  */
+const RESUME_READ_MS = 10 * 60 * 1000;
+
 export function OfferWonHost() {
   const { userId, guest } = useAuth();
   const { screen, go } = useNav();
@@ -39,10 +43,8 @@ export function OfferWonHost() {
   const shownKey = useRef<string | null>(null);
 
   const check = useCallback(
-    async (force = false) => {
+    async () => {
       if (!userId || guest) return setPending([]);
-      // A screen change is not a reason to read again within half a minute; a live notice or the app waking is.
-      if (!force && Date.now() - lastRead.current < 30000) return;
       lastRead.current = Date.now();
       try {
         const [stored, hires] = await Promise.all([AsyncStorage.getItem(wonStoreKey(userId)), listMyAssignments(userId, { part: 'active' })]);
@@ -78,16 +80,12 @@ export function OfferWonHost() {
     [userId, guest],
   );
 
-  // On sign-in, when the app comes back to the front, and when a screen changes (rate-limited above).
-  useEffect(() => {
-    void check(true);
-  }, [check]);
-  useEffect(() => {
-    void check();
-  }, [screen, check]);
+  // Once after sign-in / app start, when the first screen is drawn (not beside the reads that draw it).
+  useEffect(() => afterDraw(() => void check()), [check]);
+  // Back to the front: only when the last read is old (the live notice covers what happened meanwhile).
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') void check(true);
+      if (s === 'active' && Date.now() - lastRead.current >= RESUME_READ_MS) void check();
     });
     return () => sub.remove();
   }, [check]);
@@ -100,9 +98,9 @@ export function OfferWonHost() {
       (n) => {
         if (!n.kind || !WIN_KINDS.has(n.kind)) return;
         if (t) clearTimeout(t);
-        t = setTimeout(() => void check(true), 800);
+        t = setTimeout(() => void check(), 800);
       },
-      () => void check(true),
+      () => void check(),
     );
     return () => {
       off();

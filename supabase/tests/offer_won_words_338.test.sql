@@ -34,6 +34,10 @@ declare
   v_bid    uuid;
   v_hunt   uuid;
   v_got    text;
+  v_inv    uuid;
+  v_fund   uuid;
+  v_other  uuid := pg_temp.person('Meena Iyer');
+  v_n      integer;
 begin
   insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes)
   values (v_cust, 'services', 'Won338 fix a tap', 200000, 60) returning id into v_task;
@@ -60,6 +64,38 @@ begin
   perform private.notify(v_worker, 'picked', 'old words', 'old words', v_task);
   v_got := pg_temp.said(v_worker, 'picked', v_task);
   assert v_got like '% Paid. You can start now.', 'FAIL 3: paid, got ' || coalesce(v_got, 'nothing');
+
+  -- Accepted invite: the customer already paid (fund authorized), the capture has not landed yet.
+  insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes)
+  values (v_cust, 'services', 'Won338 invited', 200000, 60) returning id into v_inv;
+  insert into public.bids (task_id, worker_id, price_minor, time_limit_minutes)
+  values (v_inv, v_worker, 90000, 60) returning id into v_bid;
+  insert into public.task_funds (task_id, poster_id, provider, status, amount_minor, expires_at)
+  values (v_inv, v_cust, 'simulated', 'authorized', 95000, now() + interval '1 day') returning id into v_fund;
+  insert into public.task_invites (fund_id, task_id, bid_id, worker_id, offer_minor, charged_minor, status)
+  values (v_fund, v_inv, v_bid, v_worker, 90000, 95000, 'invited');
+  -- my_live_invites: mine only, and only while the round is paid and open
+  perform set_config('request.jwt.claims', json_build_object('sub', v_worker)::text, true);
+  perform set_config('role', 'authenticated', true);
+  select count(*) into v_n from public.my_live_invites() where task_id = v_inv and offer_minor = 90000;
+  assert v_n = 1, 'FAIL 7: my live invite is listed, got ' || v_n;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_other)::text, true);
+  select count(*) into v_n from public.my_live_invites();
+  assert v_n = 0, 'FAIL 8: another worker sees no invite of mine, got ' || v_n;
+  perform set_config('role', 'postgres', true);
+  perform set_config('request.jwt.claims', '', true);
+  update public.tasks set status = 'LOCKED', locked_bid_id = v_bid, locked_minor = 90000 where id = v_inv;
+  delete from public.notifications where user_id in (v_cust, v_worker) and task_id = v_inv;
+  perform private.notify(v_worker, 'picked', 'old words', 'old words', v_inv);
+  v_got := pg_temp.said(v_worker, 'picked', v_inv);
+  assert v_got like '% at ₹900. Payment is being confirmed. You can start right after.', 'FAIL 9: accepted invite, got ' || coalesce(v_got, 'nothing');
+  update public.task_invites set status = 'accepted' where fund_id = v_fund;
+  perform set_config('request.jwt.claims', json_build_object('sub', v_worker)::text, true);
+  perform set_config('role', 'authenticated', true);
+  select count(*) into v_n from public.my_live_invites();
+  assert v_n = 0, 'FAIL 10: an accepted invite is not live, got ' || v_n;
+  perform set_config('role', 'postgres', true);
+  perform set_config('request.jwt.claims', '', true);
 
   -- 3. the customer's own notice is not rewritten
   perform private.notify(v_cust, 'auto_locked', 'Offer accepted automatically', 'kept', v_task);
