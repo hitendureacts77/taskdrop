@@ -50,7 +50,7 @@ begin
   assert (v_out ->> 'verified')::boolean = false, format('no account must not be verified: %s', v_out);
   assert (select array_agg(k order by k) from jsonb_object_keys(v_out) k)
        = array['jobsDone', 'leftAfterStart', 'tasksCompletedAsPoster', 'tasksPosted', 'verified'],
-    format('public_profile_stats must expose exactly four keys: %s', v_out);
+    format('public_profile_stats must expose exactly five keys: %s', v_out);
 
   insert into public.payout_accounts (user_id, provider, provider_account_id, status, method, method_hint, status_note)
   values (v_helper, 'simulated', 'acc_test_296', 'pending', 'upi', 'ab***@ok', 'kyc pending');

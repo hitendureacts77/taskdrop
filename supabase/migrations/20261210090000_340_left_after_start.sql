@@ -8,7 +8,7 @@
 --
 -- Past leaves are filled in where the records name the worker for certain:
 --   1. the assignment, or the payment hold, that was closed in the same transaction (same timestamp);
---   2. else the only worker the task ever had.
+--   2. else the only worker the task ever had, if hired before that leave (before 161 a leaver could delete their own row).
 -- A past leave that fits neither stays without a name and is not counted.
 --
 -- public_profile_stats (latest 296) gains one number, `leftAfterStart`: no task, customer or date.
@@ -29,7 +29,7 @@ update public.cancellations_log l
          (select h.worker_id from public.task_holds h
            where h.task_id = l.task_id and h.asked_at = l.created_at limit 1),
          (select min(a.worker_id::text)::uuid from public.assignments a
-           where a.task_id = l.task_id having count(*) = 1))
+           where a.task_id = l.task_id having count(*) = 1 and min(a.created_at) <= l.created_at))
  where l.left_by is null and l.cancelled_by = 'worker' and l.phase in ('TASK_STARTED', 'OVERDUE');
 
 create or replace function public.cancel_task(p_task_id uuid, p_reason text default null)
