@@ -16,10 +16,10 @@ import {
   demoQueue,
   demoUrl,
   endGate,
+  staleAfterSeek,
   stageRect,
   type DemoKey,
   type DemoSide,
-  type DemoTint,
 } from '../lib/demoVideos';
 import { WALK_COPY } from '../lib/walkthrough';
 
@@ -36,31 +36,32 @@ const LOAD_TIMEOUT_MS = 8000;
 const FALLBACK_STEP_MS = 5000;
 
 export type DemoIntroProps = {
-  /** The side it opens on; the Hire / Earn switch at the top changes it. */
+  /** The side it opens on: that side's video plays first. */
   side: DemoSide;
   /** Skip. */
   onSkip: () => void;
-  /** Watched (or continued) to the end, on this side. */
+  /** Watched (or continued) to the end. The side it opened on, or the one picked on the bars. */
   onDone: (side: DemoSide) => void;
 };
 
 /**
- * "How TaskDrop works": the old walkthrough's title and Hire / Earn switch, with the demo videos (plan task 1.33) where
- * its pictures were (owner, 6 Dec 2026: only the onboarding video was to change, no new pages around it). It plays at
- * once: that side's video, then the map; the end and Skip both leave to where the person was.
- * Each video is a recording laid out on a 360x800 stage with its own label, headline, line, Continue and Skip drawn in;
- * this screen puts real buttons over Continue and Skip. The videos stream and are kept on the phone (expo-video
- * caching); with no video the bundled poster and the lines play instead.
+ * "How TaskDrop works": the title, Skip, and the demo videos (plan task 1.33) one after another with a named bar each
+ * (owner, 7 Dec 2026: "three different bars: hire, earn, map"): the person's own side, the other side, then the map.
+ * A tap on a bar plays that video. It plays at once; the end and Skip both leave to where the person was.
+ * Only the phone is shown out of each video; the bars, the text, Continue and the colours are drawn here. The videos
+ * stream and are kept on the phone (expo-video caching); with no video the bundled poster and the lines play instead.
  */
 export function DemoIntro({ side: startSide, onSkip, onDone }: DemoIntroProps) {
   const safe = useSafeAreaInsets();
-  // When the staging ribbon (or a banner) already fills the status-bar gap, the screen starts below it.
+  // When a banner already fills the status-bar gap, the screen starts below it.
   const topUsed = useContext(TopInsetUsedCtx);
+  // The order is set when it opens, so the bars never swap places.
+  const [queue] = useState(() => demoQueue(startSide));
   const [side, setSide] = useState<DemoSide>(startSide);
   const [idx, setIdx] = useState(0);
-  const queue = demoQueue(side);
+  const [progress, setProgress] = useState(0);
   const key = queue[idx];
-  const [tint, setTint] = useState<DemoTint>(startSide === 'hire' ? 'h' : 'e');
+  const tint = DEMO_TINTS[DEMO_VIDEOS[key].tint];
 
   const setup = useCallback((pl: VideoPlayer) => {
     pl.muted = true;
@@ -91,83 +92,110 @@ export function DemoIntro({ side: startSide, onSkip, onDone }: DemoIntroProps) {
     [],
   );
 
-  const pick = (s: DemoSide) => {
-    if (s === side && idx === 0) return;
+  const show = (i: number) => {
     players[key].pause();
-    setSide(s);
-    setIdx(0);
+    setProgress(0);
+    setIdx(i);
+  };
+  const pick = (i: number) => {
+    if (i === idx) return;
+    const k = queue[i];
+    if (k !== 'map') setSide(k);
+    show(i);
   };
 
-  const top = DEMO_TINTS[tint].edge[0][1];
   return (
-    <View style={{ flex: 1, backgroundColor: top, paddingTop: topUsed ? 0 : safe.top }}>
+    <View style={{ flex: 1, backgroundColor: tint.edge[tint.edge.length - 1][1] }}>
       <StatusBar style="light" />
-      <View style={{ height: 56, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <RNText accessibilityRole="header" numberOfLines={1} style={[tx('800', 16, '#FFFFFF'), { flexShrink: 1 }]}>{WALK_COPY.header}</RNText>
-        <View style={{ flexDirection: 'row', padding: 3, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.22)' }}>
-          {(['hire', 'earn'] as const).map((s) => {
-            const on = s === side;
+      {/* One colour run behind everything, the top row included. */}
+      <Svg width="100%" height="100%" style={{ position: 'absolute', left: 0, top: 0 }}>
+        <Defs>
+          <LinearGradient id={`demoBack-${key}`} x1="0" y1="0" x2="0" y2="1">
+            {tint.edge.map(([at, colour]) => (
+              <Stop key={at} offset={at} stopColor={colour} />
+            ))}
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill={`url(#demoBack-${key})`} />
+      </Svg>
+      <View style={{ paddingTop: topUsed ? 0 : safe.top }}>
+        <View style={{ height: 48, paddingLeft: 20, paddingRight: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <RNText accessibilityRole="header" numberOfLines={1} style={[tx('800', 16, '#FFFFFF'), { flexShrink: 1 }]}>{WALK_COPY.header}</RNText>
+          <Pressable
+            onPress={() => {
+              players[key].pause();
+              onSkip();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Skip"
+            style={({ pressed }) => ({ minHeight: 44, minWidth: 56, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}
+          >
+            <RNText style={tx('700', 15, '#FFFFFF')}>Skip</RNText>
+          </Pressable>
+        </View>
+        <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 20 }}>
+          {queue.map((k, i) => {
+            const on = i === idx;
+            const fill = on ? progress : i < idx ? 1 : 0;
             return (
               <Pressable
-                key={s}
-                onPress={() => pick(s)}
+                key={k}
+                onPress={() => pick(i)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: on }}
-                accessibilityLabel={s === 'hire' ? 'Hire side' : 'Earn side'}
-                hitSlop={{ top: 6, bottom: 6 }}
-                style={{ minHeight: 34, paddingHorizontal: 18, borderRadius: 999, justifyContent: 'center', backgroundColor: on ? '#FFFFFF' : 'transparent' }}
+                accessibilityLabel={k === 'hire' ? 'Hire side' : k === 'earn' ? 'Earn side' : 'Map'}
+                style={{ flex: 1, minHeight: 44, justifyContent: 'center', gap: 6 }}
               >
-                <RNText style={tx('800', 13.5, on ? DEMO_TINTS[s === 'hire' ? 'h' : 'e'].button : '#FFFFFF')}>{s === 'hire' ? 'Hire' : 'Earn'}</RNText>
+                <RNText numberOfLines={1} style={tx(on ? '800' : '600', 14, '#FFFFFF', { textAlign: 'center' })}>{DEMO_VIDEOS[k].name}</RNText>
+                <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.34)', overflow: 'hidden' }}>
+                  <View style={{ width: `${Math.max(0, Math.min(1, fill)) * 100}%`, height: '100%', borderRadius: 3, backgroundColor: '#FFFFFF' }} />
+                </View>
               </Pressable>
             );
           })}
         </View>
       </View>
       <DemoStage
-        key={`${side}-${key}`}
+        key={key}
         demo={key}
         player={players[key]}
         load={load}
         next={queue[idx + 1] ?? null}
-        onTint={setTint}
+        onProgress={setProgress}
         onDone={() => {
-          players[key].pause();
-          if (idx + 1 < queue.length) setIdx(idx + 1);
-          else onDone(side);
-        }}
-        onSkip={() => {
-          players[key].pause();
-          onSkip();
+          if (idx + 1 < queue.length) show(idx + 1);
+          else {
+            players[key].pause();
+            onDone(side);
+          }
         }}
       />
     </View>
   );
 }
 
-/** One video, fitted under the top row with bands in its own colours, and real buttons over Continue and Skip. */
+/** One video: the phone cut out of it, with the label, the lines and Continue around it. */
 function DemoStage({
   demo,
   player,
   load,
   next,
-  onTint,
+  onProgress,
   onDone,
-  onSkip,
 }: {
   demo: DemoKey;
   player: VideoPlayer;
   load: (k: DemoKey) => void;
   next: DemoKey | null;
-  /** The colour of the part on screen, for the top row. */
-  onTint: (t: DemoTint) => void;
+  /** How much of this video has played, 0 to 1, for its bar. */
+  onProgress: (p: number) => void;
   onDone: () => void;
-  onSkip: () => void;
 }) {
   const { bottom } = useSafeAreaInsets();
   const win = useWindowDimensions();
   const reduced = useReducedMotion();
   const v = DEMO_VIDEOS[demo];
-  // The real size of this screen (a staging ribbon or a banner above it takes some height), less the bottom system bar.
+  // The real size left under the bars, less the bottom system bar.
   const [size, setSize] = useState({ w: win.width, h: win.height });
   const onLayout = (e: LayoutChangeEvent) => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height });
   const box = { w: size.w, h: Math.max(1, size.h - bottom) };
@@ -177,11 +205,18 @@ function DemoStage({
   const [failed, setFailed] = useState(false);
   const fade = useRef(new Animated.Value(0)).current;
   const done = useRef(false);
+  // Kept in a ref: `onDone` is new on every render of the screen above, and the start effect below must run once per
+  // video. It used to run again then and sent the map video back to 0 (owner's 7 Dec recording: Continue looped).
+  const onDoneRef = useRef(onDone);
+  useEffect(() => {
+    onDoneRef.current = onDone;
+  }, [onDone]);
   const finish = useCallback(() => {
     if (done.current) return;
     done.current = true;
-    onDone();
-  }, [onDone]);
+    onDoneRef.current();
+  }, []);
+  const seek = useRef<{ to: number; at: number } | null>(null);
 
   // Start this video from the top; the next one starts loading once this one plays.
   useEffect(() => {
@@ -195,6 +230,8 @@ function DemoStage({
     }
     const subs = [
       player.addListener('timeUpdate', ({ currentTime }) => {
+        if (staleAfterSeek(seek.current, currentTime, Date.now())) return;
+        seek.current = null;
         setT(currentTime);
         if (gate.time(currentTime)) finish();
       }),
@@ -265,97 +302,72 @@ function DemoStage({
     const to = continueTarget(demo, t);
     if (to === 'end') finish();
     else {
+      seek.current = { to, at: Date.now() };
+      setT(to);
       player.currentTime = to;
       player.play();
     }
   };
 
-  const ci = failed || !shown ? fi : chapterIndexAt(demo, t);
-  const tintKey = v.chapters[ci].tint;
-  const tint = DEMO_TINTS[tintKey];
-  useEffect(() => onTint(tintKey), [onTint, tintKey]);
-  const at = (q: { x: number; y: number; w: number; h: number }) => ({
-    position: 'absolute' as const,
-    left: r.x + q.x * r.s,
-    top: r.y + q.y * r.s,
-    width: q.w * r.s,
-    height: q.h * r.s,
-  });
+  const lines = failed || !shown;
+  const ci = lines ? fi : chapterIndexAt(demo, t);
+  const progress = lines ? (failed ? (fi + 1) / v.chapters.length : 0) : t / v.end;
+  useEffect(() => onProgress(progress), [onProgress, progress]);
 
-  return (
-    <View style={{ flex: 1, backgroundColor: tint.edge[tint.edge.length - 1][1] }} onLayout={onLayout}>
-      {/* The bands beside the video (and behind the poster) run through the same colours as the video's own edge. */}
-      <Svg width="100%" height={box.h} style={{ position: 'absolute', left: 0, top: 0 }}>
-        <Defs>
-          <LinearGradient id={`demoBand-${tintKey}`} x1="0" y1="0" x2="0" y2="1">
-            {tint.edge.map(([at, colour]) => (
-              <Stop key={at} offset={at} stopColor={colour} />
-            ))}
-          </LinearGradient>
-        </Defs>
-        <Rect width="100%" height="100%" fill={`url(#demoBand-${tintKey})`} />
-      </Svg>
-      <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: box.h }}>
-        {/* Under the video, and in its place with no internet: the poster and the lines, laid out like the video. */}
-        <PosterStage demo={demo} ci={ci} r={r} tint={tint} progress={failed || !shown ? (fi + 1) / v.chapters.length : t / v.end} />
-        {/* Kept while the lines play, so a late video can still arrive. */}
-        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h, opacity: fade }}>
-          <VideoView player={player} nativeControls={false} contentFit="contain" style={{ width: '100%', height: '100%' }} onFirstFrameRender={onFirstFrame} />
-        </Animated.View>
-        <Pressable onPress={onSkip} accessibilityRole="button" accessibilityLabel="Skip" style={at(STAGE_SPOTS.skip)} />
-        <Pressable onPress={onContinue} accessibilityRole="button" accessibilityLabel="Continue" style={[at(STAGE_SPOTS.cont), { borderRadius: 999 }]} />
-      </View>
-    </View>
-  );
-}
+  // Each part's label and lines fade in.
+  const words = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (reduced) return;
+    words.setValue(0);
+    const a = Animated.timing(words, { toValue: 1, duration: 240, easing: Easing.out(Easing.quad), useNativeDriver: true });
+    a.start();
+    return () => {
+      a.stop();
+      words.setValue(1);
+    };
+  }, [ci, reduced, words]);
 
-/** The video's layout drawn by the app: shown while a video loads, and instead of it with no internet. */
-function PosterStage({
-  demo,
-  ci,
-  r,
-  tint,
-  progress,
-}: {
-  demo: DemoKey;
-  ci: number;
-  r: { x: number; y: number; w: number; h: number; s: number };
-  tint: { button: string };
-  progress: number;
-}) {
   const s = r.s;
-  const c = DEMO_VIDEOS[demo].chapters[ci];
+  const c = v.chapters[ci];
   const d = STAGE_SPOTS.device;
-  const tr = STAGE_SPOTS.track;
   const k = STAGE_SPOTS.cont;
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h, overflow: 'hidden' }}>
-      <View style={{ position: 'absolute', left: tr.x * s, top: tr.y * s, width: tr.w * s, height: tr.h * s, borderRadius: 2 * s, backgroundColor: 'rgba(255,255,255,0.26)', overflow: 'hidden' }}>
-        <View style={{ width: `${Math.max(0, Math.min(1, progress)) * 100}%`, height: '100%', backgroundColor: '#FFFFFF' }} />
-      </View>
-      <RNText style={[tx('700', 15 * s, '#FFFFFF'), { position: 'absolute', top: 12 * s, right: 22 * s, lineHeight: 24 * s }]}>Skip</RNText>
-      <RNText style={[tx('800', 14 * s, '#FFFFFF'), { position: 'absolute', top: STAGE_SPOTS.lab.y * s, left: STAGE_SPOTS.lab.x * s }]}>{c.lab}</RNText>
-      <View style={{ position: 'absolute', left: d.x * s, top: d.y * s, width: d.w * s, height: d.h * s, borderRadius: d.r * s, overflow: 'hidden', backgroundColor: '#0B0D0F' }}>
-        <Image source={POSTERS[demo]} resizeMode="cover" style={{ width: '100%', height: '100%' }} accessibilityIgnoresInvertColors />
-      </View>
-      <View style={{ position: 'absolute', left: 24 * s, right: 24 * s, bottom: STAGE_SPOTS.capBottom * s }}>
-        <RNText style={tx('800', 25 * s, '#FFFFFF', { lineHeight: 28 * s, letterSpacing: -0.4 * s })}>{c.head}</RNText>
-        <RNText style={tx('500', 14.5 * s, 'rgba(255,255,255,0.9)', { marginTop: 6 * s, lineHeight: 20.6 * s })}>{c.sub}</RNText>
-      </View>
-      <View
-        style={{
-          position: 'absolute',
-          left: k.x * s,
-          top: k.y * s,
-          width: k.w * s,
-          height: k.h * s,
-          borderRadius: 999,
-          backgroundColor: '#FFFFFF',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <RNText style={tx('800', 17 * s, tint.button)}>Continue ›</RNText>
+    <View style={{ flex: 1 }} onLayout={onLayout}>
+      <View style={{ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h }} pointerEvents="box-none">
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', top: STAGE_SPOTS.lab.y * s, left: STAGE_SPOTS.lab.x * s, right: STAGE_SPOTS.lab.x * s, opacity: words }}>
+          <RNText maxFontSizeMultiplier={1} style={tx('800', 14 * s, '#FFFFFF')}>{c.lab}</RNText>
+        </Animated.View>
+        {/* The poster picture is under the video, and in its place with no internet. The video is kept while the lines
+            play, so a late one can still arrive. A texture view, so Android cuts the round corners and fades it. */}
+        <View pointerEvents="none" style={{ position: 'absolute', left: d.x * s, top: d.y * s, width: d.w * s, height: d.h * s, borderRadius: d.r * s, overflow: 'hidden', backgroundColor: '#0B0D0F' }}>
+          <Image source={POSTERS[demo]} resizeMode="cover" style={{ width: '100%', height: '100%' }} accessibilityIgnoresInvertColors />
+          <Animated.View style={{ position: 'absolute', left: -d.x * s, top: -d.y * s, width: r.w, height: r.h, opacity: fade }}>
+            <VideoView player={player} nativeControls={false} contentFit="contain" surfaceType="textureView" style={{ width: '100%', height: '100%' }} onFirstFrameRender={onFirstFrame} />
+          </Animated.View>
+        </View>
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 24 * s, right: 24 * s, bottom: STAGE_SPOTS.capBottom * s, opacity: words }}>
+          <RNText maxFontSizeMultiplier={1} style={tx('800', 25 * s, '#FFFFFF', { lineHeight: 28 * s, letterSpacing: -0.4 * s })}>{c.head}</RNText>
+          <RNText maxFontSizeMultiplier={1} style={tx('500', 14.5 * s, '#FFFFFF', { marginTop: 6 * s, lineHeight: 20.6 * s })}>{c.sub}</RNText>
+        </Animated.View>
+        <Pressable
+          onPress={onContinue}
+          accessibilityRole="button"
+          accessibilityLabel="Continue"
+          style={({ pressed }) => ({
+            position: 'absolute',
+            left: k.x * s,
+            top: k.y * s,
+            width: k.w * s,
+            height: k.h * s,
+            borderRadius: 999,
+            backgroundColor: '#FFFFFF',
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: pressed ? 0.85 : 1,
+          })}
+        >
+          <RNText maxFontSizeMultiplier={1} style={tx('800', 17 * s, DEMO_TINTS[v.tint].button)}>Continue ›</RNText>
+        </Pressable>
       </View>
     </View>
   );

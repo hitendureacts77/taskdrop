@@ -1,26 +1,25 @@
 /**
  * The Notifications screen's kind chips and the folding of alike alerts (review fix B12).
  *
- * The chips only sort the bell list; what reaches the phone is the Notification settings screen, decided on
- * the server (migration 322, private.notification_push_group). A kind not listed here shows under Updates.
+ * The chips only sort the bell list. Which kinds are in it at all is decided on the server (migration 336,
+ * private.notification_important), and so is what reaches the phone (private.push_allowed). A kind not listed
+ * here shows under Updates, as do questions and support replies.
  */
 
-export type KindChip = 'all' | 'offers' | 'messages' | 'money' | 'updates';
+export type KindChip = 'all' | 'offers' | 'money' | 'updates';
 
 export const KIND_CHIPS: { key: KindChip; label: string }[] = [
   { key: 'all', label: 'Any type' },
   { key: 'offers', label: 'Offers' },
-  { key: 'messages', label: 'Messages' },
   { key: 'money', label: 'Money' },
   { key: 'updates', label: 'Updates' },
 ];
 
 const OFFERS = new Set([
-  'quote', 'picked', 'offered_first', 'task_invite', 'task_alert', 'flash_drop', 'promoted_task',
-  'invite_accepted', 'invite_declined', 'invite_ended', 'invites_ended', 'invites_expired', 'invite_lost',
-  'offer_declined', 'offer_not_picked', 'offer_open_again', 'hunt_find', 'hunt_ask', 'hunt_accepted', 'hunt_declined', 'hunt_closed',
+  'quote', 'picked', 'task_invite', 'task_alert', 'flash_drop', 'promoted_task',
+  'task_shared', 'invite_accepted', 'invites_ended', 'invites_expired',
+  'offer_declined', 'offer_not_picked', 'offer_open_again', 'hunt_find', 'hunt_ask', 'hunt_accepted',
 ]);
-const MESSAGES = new Set(['message', 'question', 'support']);
 const MONEY = new Set([
   'funded', 'task_funded', 'payment_held', 'released', 'money_released', 'money_refunded', 'refund_sent', 'wallet',
   'wallet_refund', 'cancel_fine', 'payout_paid', 'payout_failed', 'payee_needed', 'payee_ready', 'payee_status', 'payee_waiting', 'auto_locked',
@@ -30,10 +29,15 @@ const MONEY = new Set([
 /** Which chip a notification kind sits under. */
 export function chipOf(kind: string): Exclude<KindChip, 'all'> {
   if (OFFERS.has(kind)) return 'offers';
-  if (MESSAGES.has(kind)) return 'messages';
   if (MONEY.has(kind)) return 'money';
   return 'updates';
 }
+
+/** In the bell, never popped up: the server does not push these either (migration 336, push group 'bell'). */
+const BELL_ONLY = new Set(['offer_declined', 'offer_not_picked', 'offer_open_again', 'money_released']);
+
+/** Whether an alert that just arrived may pop up on this device. Already read: a receipt, or old news. */
+export const popsUp = (n: { kind: string; read_at: string | null }): boolean => !n.read_at && !BELL_ONLY.has(n.kind);
 
 /** The fields folding needs; the screen's Notification rows have them all. */
 export type Foldable = { id: string; kind: string; title: string; body: string | null; created_at: string; read_at: string | null };
@@ -70,7 +74,6 @@ export function foldAlerts<T extends Foldable>(list: readonly T[]): AlertRow<T>[
 const PLURAL: Record<string, string> = {
   cancelled: 'tasks cancelled',
   quote: 'new offers',
-  message: 'new messages',
   question: 'new questions',
   task_alert: 'new tasks for you',
   started: 'tasks started',

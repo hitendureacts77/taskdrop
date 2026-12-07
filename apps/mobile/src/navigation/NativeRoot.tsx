@@ -35,7 +35,7 @@ export function NativeRoot() {
   const { session, guest } = useAuth();
   const c = t.colors;
 
-  // While the staging ribbon or a banner sits above the app it has already used the status-bar gap. The system
+  // While a banner sits above the app it has already used the status-bar gap. The system
   // header adds that gap again unless told an ancestor applied it (the native SafeAreaView in `Screen` is handled
   // by TopInsetUsedCtx; the headers are not).
   const topUsed = useContext(TopInsetUsedCtx);

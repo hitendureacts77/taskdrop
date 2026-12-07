@@ -2,7 +2,7 @@
 --
 --   1. a repeat keeps its price unit and kind, and never follows a reported problem or a suspended customer;
 --   2. an emergency alert goes out at night to people who are awake, and never after its time;
---   3. no new Hunt, find or Hunt promotion under pay per task;   4. a hire does not end a paid promotion;
+--   3. (the Hunt pause, ended by 337);   4. a hire does not end a paid promotion;
 --   5. a payee change is told once;   7. the worker of a cancelled task still reads the chat;
 --   8. a split counts what the worker really got;   9. who a new task may name;   10. Flash Drop skips blocked people.
 --
@@ -106,7 +106,6 @@ declare
   v_other  uuid;
   v_admin  uuid;
   v_task   uuid;
-  v_hunt   uuid;
   v_hold   uuid;
   v_next   public.tasks;
   v_promo  public.task_promotions;
@@ -152,22 +151,8 @@ begin
   assert not exists (select 1 from public.tasks where repeated_from = v_task), '1: no repeat for a suspended customer';
   update auth.users set banned_until = null where id = v_poster;
 
-  -- ---- 3. Hunts under pay per task ---------------------------------------------------------------------------------
-  insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes, hunt_window, hunt_needs)
-  values (v_poster, 'local_intel', 'logic333 old hunt', 50000, 120, '2h', array['price']) returning id into v_hunt;
+  -- ---- 3. Hunts under pay per task: 337 ended the pause (hunt_pay_per_task_337.test.sql) -----------------------------
   update public.settings set value = to_jsonb('plan_b'::text) where key = 'money_flow';
-  v_err := pg_temp.err_as(v_poster, format(
-    'insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes, hunt_window, hunt_needs)
-     values (%L, ''local_intel'', ''logic333 new hunt'', 50000, 120, ''2h'', array[''price''])', v_poster));
-  assert v_err like 'Hunts are paused for now. Post it as a normal task%', format('3: a new Hunt is refused, got %s', v_err);
-  v_err := pg_temp.err_as(v_other, format('select public.hunt_send_find(%L, null, null, null, null, ''100'', null)', v_hunt));
-  assert v_err = 'Hunts are paused for now, so this one is not taking finds.', format('3: a find is refused, got %s', v_err);
-  v_err := pg_temp.err_as(v_poster, format('select public.start_promotion(%L, 3, 24000)', v_hunt));
-  assert v_err = 'Hunts are paused for now, so this one cannot be promoted', format('3: promoting a Hunt is refused, got %s', v_err);
-  perform pg_temp.become(v_poster);
-  select count(*) into v_seen from public.tasks where id = v_hunt;
-  perform pg_temp.as_operator();
-  assert v_seen = 1, '3: an old Hunt can still be read';
 
   -- ---- 5. the worker's UPI or bank changed status -------------------------------------------------------------------
   perform public.plan_b_save_payee(v_worker, 'simulated', 'acc_' || v_worker, 'pending', 'upi', 'UPI ••••@okaxis');

@@ -4,7 +4,7 @@ import { answerConsent } from "./helpers";
 
 /**
  * Owner, 6 Dec 2026 (recording): a brand-new phone opens on the sign-in page, as it always did. "Look around first"
- * goes to Home and "How TaskDrop works" (the demo videos, with the Hire / Earn switch) opens there by itself, once;
+ * goes to Home and "How TaskDrop works" (the three demo videos, one named bar each: Hire, Earn, Map) opens there by itself, once;
  * the "?" opens the same thing. No "I want to hire / I want to earn" page before it and no start card after it.
  * The videos stream from the staging storage, so these tests need internet; the offline test blocks them on purpose.
  */
@@ -67,7 +67,23 @@ test("a new phone: sign-in first, then as a guest the demo opens once, Skip is b
   await expect(title(page)).toHaveCount(0);
 });
 
-test("with the videos blocked, the app draws the captions itself; Continue runs through both videos to Home on that side", async ({ page }) => {
+test("the map video: Continue goes part by part to the end and never back to the start (owner, 7 Dec 2026)", async ({ page }) => {
+  await enterAsGuest(page);
+  for (const name of ["Hire side", "Earn side", "Map"]) await expect(page.getByRole("tab", { name, exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Map", exact: true }).click();
+  await expectPlaying(page, /demo-map-v\d+\.mp4/);
+  for (const [head, start] of [["Find your way", 11.6], ["Open any pin", 24.52], ["Only what you want", 43.64], ["Hiring? See workers", 61.76]] as const) {
+    await btn(page, "Continue").click();
+    await expect(page.getByText(head, { exact: true })).toBeVisible();
+    await expect.poll(async () => (await videoState(page))?.t ?? 0, { timeout: 15_000 }).toBeGreaterThan(start + 0.3);
+    await page.waitForTimeout(700);
+    expect((await videoState(page))!.t).toBeGreaterThan(start);
+  }
+  await btn(page, "Continue").click();
+  await expect(title(page)).toHaveCount(0);
+});
+
+test("with the videos blocked, the app draws the captions itself; Continue runs through to Home on the side picked", async ({ page }) => {
   await page.route("**/app-media/**", (r) => r.abort());
   await enterAsGuest(page);
   await page.getByRole("tab", { name: "Hire side" }).click();
@@ -75,7 +91,7 @@ test("with the videos blocked, the app draws the captions itself; Continue runs 
   await btn(page, "Continue").click();
   await expect(page.getByText("A few quick taps", { exact: true })).toBeVisible({ timeout: 10_000 });
   // 8 more parts of Hire, then 5 of the map; the parts also step on by themselves, so stop when it is done.
-  for (let i = 0; i < 14 && (await title(page).count()) > 0; i++) await btn(page, "Continue").click({ timeout: 3000 }).catch(() => undefined);
+  for (let i = 0; i < 16 && (await title(page).count()) > 0; i++) await btn(page, "Continue").click({ timeout: 3000 }).catch(() => undefined);
   await expect(title(page)).toHaveCount(0, { timeout: 20_000 });
   await expect(page.getByText("What do you need done?").first()).toBeVisible();
 });

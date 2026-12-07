@@ -47,7 +47,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     topic: 'payments',
     title: 'How is my money protected?',
     body: [
-      'When you accept an offer, you pay the price and the service fee for that one task by UPI or card. Razorpay holds the money until you approve the work.',
+      'When you accept an offer, you pay the price and the service fee for that one task by UPI or card. TaskDrop holds the money until you approve the work.',
       'If you do not approve or ask for changes within the review period shown on the task, the payment is released to the worker automatically.',
     ],
     keywords: 'escrow held safe razorpay release approve',

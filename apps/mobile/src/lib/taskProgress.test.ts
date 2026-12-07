@@ -113,3 +113,11 @@ test('V07: the report card reads the decision from the status', () => {
   assert.deepEqual(reportSteps('open').map((s) => s.state), ['done', 'now', 'next']);
   assert.deepEqual(reportSteps('worker').map((s) => s.state), ['done', 'done', 'done']);
 });
+
+test('a Hunt is tracked as a find: accepted, paid, opened, approved (337)', () => {
+  const task = { status: 'LOCKED', hunt_until: '2026-12-08T09:00:00Z', due_at: '2026-12-08T09:00:00Z' };
+  assert.deepEqual(workTrackSteps(task, null).map((s) => s.label), ['Find accepted', 'Paid and held', 'Find opened', 'Approved and paid']);
+  assert.equal(workNowLine(task, 'Ravi', { autoDays: 3 }), 'The find opens once you pay.');
+  assert.doesNotMatch(workNowLine({ ...task, status: 'WORK_DONE' }, 'Ravi', { autoDays: 3 }), /changes/);
+  assert.equal(workDeadline(task, Date.parse('2026-12-08T10:00:00Z')), null);
+});

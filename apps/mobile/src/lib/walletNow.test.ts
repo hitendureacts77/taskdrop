@@ -54,8 +54,8 @@ test('the held count comes from the list when the server sent only the list', ()
 
 test('lines under the figures', () => {
   assert.match(posterHeldLine({ posterHeld: 0, posterHeldCount: 0 }), /Nothing held/);
-  assert.equal(posterHeldLine({ posterHeld: 100, posterHeldCount: 1 }), 'For 1 task · released when you approve');
-  assert.equal(posterHeldLine({ posterHeld: 100, posterHeldCount: 3 }), 'For 3 tasks · released when you approve');
+  assert.equal(posterHeldLine({ posterHeld: 100, posterHeldCount: 1 }), 'For 1 task · will be released after you approve');
+  assert.equal(posterHeldLine({ posterHeld: 100, posterHeldCount: 3 }), 'For 3 tasks · will be released after you approve');
   assert.equal(posterHeldLine({ posterHeld: 100, posterHeldCount: null }), 'Released only when you approve the work');
   assert.equal(workerHeldLine({ workerHeld: 100, workerHeldCount: 2 }), 'In 2 tasks you are doing');
   assert.equal(workerHeldLine({ workerHeld: 0, workerHeldCount: 0 }), 'Nothing held for you right now');

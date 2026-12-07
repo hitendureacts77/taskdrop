@@ -4,10 +4,8 @@ import { CREW_MAX, MAX_SUGGESTIONS, canSwitchRepeat, crewShareMinor, crewSizeFro
 
 const base = { text: '', whenNow: false, remote: false };
 
-test('Hunts paused (pay per task): a find task gets no Hunt suggestion', () => {
-  const text = 'Find Lantus pens in stock near Kondapur';
-  assert.deepEqual(suggestOptions({ ...base, text }).map((x) => x.key), ['hunt']);
-  assert.deepEqual(suggestOptions({ ...base, text, hunts: false }).map((x) => x.key), []);
+test('a find task gets the Hunt suggestion', () => {
+  assert.deepEqual(suggestOptions({ ...base, text: 'Find Lantus pens in stock near Kondapur' }).map((x) => x.key), ['hunt']);
 });
 
 test('the Repeat switch shows only while it can still change something', () => {

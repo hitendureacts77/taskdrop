@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ACCEPT_GRACE_MS, defaultNeeds, findAction, findDistanceText, huntCountsText, huntPhase, huntTimeLeft,
-  missingParts, needsFor, pinLink, proofChecks, visibleFind,
+  ACCEPT_GRACE_MS, defaultNeeds, findAction, findDistanceText, finderFindTitle, hireEndedAt, huntCountsText, huntPhase, huntTimeLeft,
+  missingParts, needsFor, pinInProof, pinLink, proofChecks, visibleFind,
 } from './hunt.ts';
 import { findWords, suggestOptions } from './posterOptions.ts';
 
@@ -35,6 +35,36 @@ test('a Hunt takes finds, then waits a day for the poster, then ends', () => {
   assert.equal(huntPhase({ hunt_until: at(-60_000), status: 'OPEN' }, NOW), 'reviewing');
   assert.equal(huntPhase({ hunt_until: at(-ACCEPT_GRACE_MS - 1), status: 'OPEN' }, NOW), 'ended');
   assert.equal(huntPhase({ hunt_until: at(60_000), status: 'COMPLETED' }, NOW), 'ended');
+});
+
+test('a hire that ended unpaid gives a new day to accept, up to a week after the Hunt', () => {
+  const day = 86_400_000;
+  const task = { hunt_until: at(-2 * day), status: 'OPEN' };
+  assert.equal(huntPhase(task, NOW), 'ended');
+  assert.equal(huntPhase(task, NOW, at(-3600_000)), 'reviewing');
+  assert.equal(huntPhase(task, NOW, at(-day - 1)), 'ended');
+  assert.equal(huntPhase({ ...task, hunt_until: at(-8 * day) }, NOW, at(-3600_000)), 'ended');
+  assert.equal(hireEndedAt([{ status: 'declined', decided_at: 'x' }, { status: 'pending', decided_at: 'y' }]), 'y');
+  assert.equal(hireEndedAt([{ status: 'declined', decided_at: 'x' }, { status: 'pending', decided_at: null }]), null);
+});
+
+test('the finder reads where their find stands', () => {
+  const f = (status: string, decline_reason: string | null = null) => ({ status, decline_reason, decided_at: null });
+  const on = (status: string, ms = 60_000) => ({ hunt_until: at(ms), status });
+  assert.equal(finderFindTitle(f('pending'), on('OPEN'), NOW), 'Sent · waiting for the customer');
+  assert.equal(finderFindTitle(f('waiting'), on('LOCKED'), NOW), 'Accepted · waiting for the payment');
+  assert.equal(finderFindTitle(f('pending'), on('LOCKED'), NOW), 'Sent · the customer is choosing');
+  assert.equal(finderFindTitle(f('accepted'), on('WORK_DONE'), NOW), 'Paid for · waiting for approval');
+  assert.equal(finderFindTitle(f('accepted'), on('COMPLETED'), NOW), 'Accepted · you are paid');
+  assert.equal(finderFindTitle(f('accepted'), on('DISPUTED'), NOW), 'Accepted · a problem was reported');
+  assert.equal(finderFindTitle(f('declined', 'too_far'), on('OPEN'), NOW), 'Not picked · Too far');
+  assert.equal(finderFindTitle(f('pending'), on('CANCELLED'), NOW), 'Not picked · the Hunt is over');
+  assert.equal(finderFindTitle(f('pending'), on('OPEN', -2 * 86_400_000), NOW), 'Not picked · the Hunt is over');
+});
+
+test('the pin is read out of the proof text', () => {
+  assert.deepEqual(pinInProof('Hunt find: Apollo · Price: ₹120 · Pin: 17.44831, 78.39154 · near the gate'), { lat: 17.44831, lng: 78.39154 });
+  assert.equal(pinInProof('Hunt find: see the photo'), null);
 });
 
 test('counts read as one sentence', () => {

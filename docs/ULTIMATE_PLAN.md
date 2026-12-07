@@ -2972,7 +2972,7 @@ flowchart LR
 
 **Your answers (6 Dec: "Yes, all three"):**
 1. [x] You cancel a task when the worker is already late: the worker gets nothing and you get everything back. (If you paid late, or moved the date after their offer, the worker gets that time back first, so nobody can make an on-time worker "late".)
-2. [x] City Hunt stays hidden until after launch.
+2. [x] City Hunt stays hidden until after launch. **Changed by you 7 Dec: it is back and works with pay per task (1.38 C).**
 3. [x] Support can fix a wrong birth date: the button "Fix a wrong birth date" in the admin, on the People page and on a locked person's page. A locked phone gets "Support fixed my birth date".
 
 **For later (small, not blocking launch):**
@@ -2983,7 +2983,7 @@ flowchart LR
 - The Terms still describe the old rules in a few places (promotion money, splitting a report, the wallet). For the lawyer pass (S.3).
 </details>
 <details id="t1-37" data-short="Old opening screens back">
-<summary>[CLAUDE] <b>1.37</b> Your 6 Dec 10:58 PM recording: the old opening screens are back, and only the onboarding video is new <small>· added 6 Dec · Done 6 Dec 2026 · waiting for your look on the phone (needs the new app)</small></summary>
+<summary>[CLAUDE] <b>1.37</b> Your 6 Dec 10:58 PM recording: the old opening screens are back, and only the onboarding video is new <small>· added 6 Dec · Done 6 Dec 2026 · new app on your phone 7 Dec · waiting for your look on the phone</small></summary>
 
 **What you said:** "You have changed my old screen. I just asked you to change the onboarding video, that's it." After guest mode, show the onboarding; the "?" must show it too; and a new customer who signs in must get it.
 
@@ -2995,6 +2995,19 @@ flowchart LR
 - [x] On weak mobile data the video used to stay on still pictures for good if it took more than 8 seconds to come. Now a late video takes over from the part being shown.
 - [x] Setup has its two steps back (About you, then "What brings you to TaskDrop?" with skills), because the page that had replaced the question is gone.
 - [x] The website follows the same flow. Browser tests rewritten for it (they include the test fixes of PR 928).
+</details>
+<details id="t1-38" data-short="Your 7 Dec recordings">
+<summary>[CLAUDE] <b>1.38</b> Your six 7 Dec recordings: onboarding Continue, three videos, Hunt back, fewer notifications, "held by TaskDrop" <small>· added 7 Dec · Done 7 Dec 2026 · waiting for your look on the phone</small></summary>
+
+| Row | What you said | Built |
+|---|---|---|
+| A | "Held safely by TaskDrop, not by Razorpay"; "it will get released after you approve" | [x] Every screen that said Razorpay holds the money now says TaskDrop. Wallet: "will be released after you approve". Razorpay's name stays only where it takes the payment or checks bank details, and in the legal pages (PR 933) |
+| B | Remove the staging banner | [x] Gone from the app and the website. The one-time "How staging works" card stays (PR 933) |
+| C | The Hunt icon is missing, include the Hunt feature | [x] "Find it for me" is back on Home. It was hidden because pay per task could not pay a find. Now: accept a find, pay, the find opens, then you approve (or report a problem, or 3 days). Not paid in a day: the Hunt opens again (PR 936, migration 337). Replaces your 6 Dec answer to hide it until after launch |
+| D | "Busy on TaskDrop" first, then all the posts | [x] Live sheet order changed (PR 933) |
+| E | Too many notifications, for customers and workers | [x] Only task progress, offers, money, problems and support reach the bell and the phone. One live notice per task: a newer one marks the older ones read. Chat stays under the Messages icon (PR 934, migration 336) |
+| F | Onboarding: Continue goes back to the start; show three videos with their own bars; contrast | [x] Continue fixed (the map video restarted each time its colour changed). Three named bars: Hire, Earn, Map (your own side first); tap one to play it. A colour each, white text at 7:1 (PR 935) |
+
 </details>
 
 
@@ -6245,7 +6258,7 @@ Prove that staging and production are separate.
 7. [opus] Allow-lists for the new addresses: Supabase sign-in Site URL and redirect URLs on the staging and production projects. [owner, or Claude in Chrome] Google OAuth origins, Firebase App Check reCAPTCHA domains, Sentry allowed domains.
 8. [sonnet] Test on the new `*.workers.dev` addresses: e2e suite, phone sign-in, Google sign-in, post a task, Razorpay ₹1 test payment, map tiles; admin sign-in, authenticator, one export. Everything green before step 9.
 9. [owner, 20 min, with Claude] DNS: add taskdrop.in to Cloudflare (free plan). Claude checks the records Cloudflare copied against Spaceship's: both efwd MX records, SPF, DMARC, CAA and any DKIM or verification TXT. CAA must also allow Cloudflare's certificate issuers (letsencrypt.org, pki.goog, ssl.com). DNSSEC is on at Spaceship. At least 24 hours before the nameserver change, you turn DNSSEC off at Spaceship (remove the DS record), or the domain stops resolving after the move. After the move, turn DNSSEC on in Cloudflare and add Cloudflare's DS record at Spaceship. Then you change the nameservers at Spaceship. While the change spreads, Vercel and Cloudflare serve the same build, so there is no downtime. Then attach taskdrop.in and www to taskdrop-staging and send a test email to an @taskdrop.in address.
-10. [sonnet] Watch for 7 days (Sentry, CSP reports, e2e). To roll back, set the nameservers back to Spaceship's (Vercel is still attached). After 7 days: disconnect Vercel from git, remove `vercel.json` and `scripts/vercel-build.mjs`, downgrade or delete the Vercel projects, update `docs/DEPLOY.md` and this plan. TELL Claude: "done 5.12".
+10. [ ] **5.12 step 10 waiting (6 Dec): taskdrop.in and www still answer from Vercel (Server: Vercel), not Cloudflare, and e2e.yml was red on every recent run (24 failures since 29 Nov, last 3 failed; deploy-staging had 2 failures, last 3 green). Vercel stays connected until taskdrop.in is attached to Cloudflare and the checks are green.** [sonnet] Watch for 7 days (Sentry, CSP reports, e2e). To roll back, set the nameservers back to Spaceship's (Vercel is still attached). After 7 days: disconnect Vercel from git, remove `vercel.json` and `scripts/vercel-build.mjs`, downgrade or delete the Vercel projects, update `docs/DEPLOY.md` and this plan. TELL Claude: "done 5.12".
 
 **Timing:** day 1 steps 1-5, day 2 steps 6-8, day 2 turn DNSSEC off, day 3 step 9, day 10 step 10.
 
@@ -7815,9 +7828,12 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 
 ## Changelog
 
+- **2026-12-07 (Your six recordings, task 1.38 · Done 7 Dec, PRs 933-936, migrations 336 and 337):** [x] onboarding Continue fixed and three videos with a bar each; the Hunt is back and can be paid; only important notifications; "held by TaskDrop"; staging banner gone; Busy on TaskDrop first. Waiting for your look on the phone.
+- **2026-12-07 (New staging app on your phone · Done 7 Dec):** [x] the 6 Dec 11:59 PM build (`taskdrop-staging-6dec-1-37.apk`, tasks 1.36 and 1.37) is installed over USB; it opens without a crash and shows "How TaskDrop works" with the Hire / Earn switch above the video. Waiting for your look on the phone.
 - **2026-12-06 (Old opening screens back, task 1.37 · Done 6 Dec):** [x] sign-in page first again; the demo video opens after guest mode, at each account's first sign-in and from every "?" (the "?" skipped the video on Android, fixed); two-step setup back. This replaces the 1.33 order (pick page and video before sign-in). Waiting for your look on the phone.
 - **2026-12-06 (Browser tests match the new demo, tasks 1.33 and 1.36 · Done 7 Dec):** [x] the full browser tests could not pass after the demo videos replaced the old walkthrough: the demo opened over the screens the tests use, and runs hit the 60-minute limit. The tests now start as a device that has already seen the demo, and the walkthrough tests check the demo itself. No app change. PR 926 is now tested: two-person test green (948 calls over 184 operations, nothing leaked), full browser run green on `0a776fb1` (158 passed, 1 passed on its second try: the wallet text on a phone). The new late-worker rule is checked by the database tests, not in the browser.
 - **2026-12-06 (Every flow checked, drawn and fixed, task 1.36 · Done 6 Dec):** [x] you asked for every flow to be checked like a person would. Task 1.36 has the flow drawings (the life of a task, stopping at each step and the money, special tasks, people), the logic bugs fixed (migrations 331 to 334, PR 923). You answered its 3 questions the same day ("Yes, all three"): no 5% for a late worker, City Hunt hidden until after launch, support can fix a wrong birth date (migration 335).
+- **2026-12-06 (5.12 step 10 quiet check, waiting · Checked 6 Dec):** [ ] scheduled run. Both workers.dev addresses, taskdrop.in and www answered 200, but taskdrop.in and www are served by Vercel (header Server: Vercel), so the move to Cloudflare is not finished. e2e.yml failed on its latest runs and 24 times since 29 Nov; deploy-staging.yml 31 green, 2 failed, last 3 green; web-deploy.yml does not exist. Sentry not checked (not signed in here). Nothing changed: no Vercel git disconnect, vercel.json and scripts/vercel-build.mjs kept.
 - **2026-12-05 (Every open pull request merged or closed · Done 5 Dec):** [x] you asked for no open pull requests. Merged: app 858, 862 (no phone code), 863 (Find work box), 865, 873, 785 (playbook), 817 (GitHub Actions versions); admin 103 and 104 (package updates). Closed unmerged: 839, 805 and 819 (out-of-date plan notes; the Google sign-in state is rewritten under 2.22 (e)), 818 (package update that broke the type check), admin 76 (Cloudflare draft that waits for money day; branch kept). Then the staging app with all of it was installed on your phone at 13:08; staging server and website deploy run passed.
 - **2026-12-05 (No phone code on screen; Enhance with AI for guests · Done 5 Dec):** [x] the guest "Post my task" sheet and the sign-in page no longer show the number box or texted code: WhatsApp and Google only (you, 5 Dec: "We are not using any OTP features"). The admin switch stays on for staging because automated tests sign in with the on-screen code; only test browsers (or a staging link with `?phone-door=1`) see it. "Enhance my post with AI" was already live on taskdrop.in but hidden from guests; guests now see it, sign in with WhatsApp or Google on tap, and the rewrite runs by itself. Production: switch `signin_phone` off there with the S.6 release.
 - **2026-12-05 (1 Dec video rows L and M · Done 5 Dec):** [x] busy walkthrough maps retaken with today's words; Profile reviews per role (PR 722) recorded under task 1.23.

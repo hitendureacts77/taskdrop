@@ -24,7 +24,7 @@ import { openNotification } from '../lib/openNotification';
 import { useApp } from '../providers/AppStateProvider';
 import { GuestScreen } from '../components/GuestBits';
 import { mergeById } from '../lib/mergeById';
-import { UNREAD_WINDOW, onSide } from '../lib/unread';
+import { UNREAD_WINDOW, inBell, onSide } from '../lib/unread';
 import { Chip } from '../components/ui';
 import { KIND_CHIPS, chipOf, foldAlerts, foldBody, foldTitle, foldWhen, type AlertRow, type KindChip } from '../lib/notificationKinds';
 
@@ -48,20 +48,17 @@ const ICON: Record<string, IconName> = {
   cancelled: 'close',
   dispute: 'gavel',
   reopened: 'refresh',
-  message: 'chat',
   support: 'help',
-  feedback: 'trending',
   question: 'help',
-  referral: 'gift',
+  task_shared: 'briefcase',
   auto_locked: 'bolt',
 };
 
 
 /**
- * Everything that has happened that needs this person. Rows are written by
- * database triggers (migration 048) when a quote arrives, a task changes
- * state, a message comes in or support replies -- so nothing here is made up
- * on the client.
+ * What changed on this person's tasks, and what needs them. Rows are written by
+ * database triggers (migration 048); the server keeps the small stuff out and
+ * one live notice per task (migration 336). Chat messages are under Messages.
  *
  * Each side sees its own alerts: in Earn, what happened on work you quoted on
  * or are doing; in Post, what happened on your requests. Tapping one opens
@@ -126,6 +123,8 @@ export function NotificationsScreen() {
       (n) => {
         void notificationSides([n]).then((m) => setSides((cur) => new Map([...cur, ...m])));
         setAll((cur) => mergeById(cur ?? [], [n], (x) => x.created_at, 'newestFirst'));
+        // A newer notice marks the older ones of its task read on the server: show that too.
+        void load().catch(() => {});
       },
       // The connection came back after a drop: read the list again (what is on screen stays if that fails).
       () => void load().catch(() => {}),
@@ -133,7 +132,7 @@ export function NotificationsScreen() {
   }, [userId, load]);
 
   // Only this side's alerts (and the ones that belong to both).
-  const rows = all === null ? null : all.filter((n) => onSide(n.id, sides, mode));
+  const rows = all === null ? null : all.filter((n) => inBell(n) && onSide(n.id, sides, mode));
   const setRows = setAll;
 
   const refresh = async () => {
@@ -172,7 +171,7 @@ export function NotificationsScreen() {
       setRows((cur) => (cur ?? []).map((r) => (r.id === n.id ? { ...r, read_at: new Date().toISOString() } : r)));
     }
     // Quick routes need no spinner; the rest read the task first.
-    const quick = n.ticket_id || n.kind === 'referral' || n.kind === 'feedback' || n.kind === 'message';
+    const quick = !!n.ticket_id;
     if (!quick) setOpening(n.id);
     try {
       await openNotification(n, { userId, go, flash, setMode, setOpenTask });
@@ -257,12 +256,12 @@ export function NotificationsScreen() {
     ) : shown.length === 0 && failed ? (
       <LoadFailed onRetry={() => void loadOrFail()} />
     ) : shown.length === 0 && chip !== 'all' && byTab.length > 0 ? (
-      <EmptyState icon="bell" title="None of this kind" body="Pick All to see every alert." />
+      <EmptyState icon="bell" title="None of this kind" body="Pick Any type to see the rest." />
     ) : shown.length === 0 ? (
       <EmptyState
         icon="bell"
         title={tab === 0 ? 'No unread notifications' : 'No notifications yet'}
-        body={tab === 0 ? 'You’re all caught up. New ones will appear here.' : 'Offers, payments and messages show up here.'}
+        body={tab === 0 ? 'You’re all caught up. New ones will appear here.' : 'Offers, task changes and payments show up here.'}
       />
     ) : null;
 

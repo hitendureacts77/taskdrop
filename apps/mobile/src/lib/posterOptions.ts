@@ -22,8 +22,6 @@ export type SuggestInput = {
   /** "Now" on the When step. */
   whenNow: boolean;
   remote: boolean;
-  /** Hunts can be posted now (they are paused under pay per task). Yes when not said. */
-  hunts?: boolean;
 };
 
 /**
@@ -80,7 +78,7 @@ export function suggestOptions(i: SuggestInput): Suggestion[] {
   // A question that needs someone at the place right now (queue, open or closed, in stock).
   if (!i.remote && !find && looksLikePlaceQuestion(i.text)) out.push({ key: 'liveAnswer', reason: 'Looks like a question about a place right now' });
   // Finding a THING (lost item, a product, a rare part): many people can look at once.
-  if (find && i.hunts !== false) out.push({ key: 'hunt', reason: 'Looks like finding a thing' });
+  if (find) out.push({ key: 'hunt', reason: 'Looks like finding a thing' });
   // A flat size ("2BHK") is not a number of helpers; a headcount of 2 or more ("3 people") is.
   const crew = i.remote ? null : (i.text.match(CREW) ?? severalPeople(i.text));
   if (crew) out.push({ key: 'crew', reason: 'Looks like a task for several people' });

@@ -19,13 +19,12 @@ import {
 import { messageOf } from '../lib/errors';
 import { useLayout } from '../lib/layout';
 
-type PushKey = 'offers' | 'messages' | 'updates' | 'tips';
+type PushKey = 'offers' | 'messages' | 'updates';
 
 const PUSH_ROWS: { key: PushKey; title: string; note?: string }[] = [
   { key: 'offers', title: 'Offers on your tasks' },
-  { key: 'messages', title: 'Messages', note: 'At most one per task every 10 min' },
-  { key: 'updates', title: 'Task updates', note: 'Started, proof sent, finished' },
-  { key: 'tips', title: 'Tips and ideas' },
+  { key: 'messages', title: 'Messages and questions', note: 'At most one per task every 10 min' },
+  { key: 'updates', title: 'Task updates', note: 'Started, work sent, late, cancelled' },
 ];
 
 const PER_DAY = [1, 3, 5] as const;
@@ -40,8 +39,9 @@ function untilText(iso: string): string {
 
 /**
  * What reaches the phone (review fix B12) and the worker's task alerts (I13). The server decides: every push
- * checks these switches (migration 322); the bell list always keeps every alert. Money and safety cannot be
- * switched off.
+ * checks these switches (migration 322) and only the important kinds are sent at all (336). The bell list does not
+ * follow the switches. Money and safety cannot be switched off. The old "Tips and ideas" switch is gone from here
+ * because nothing follows it now; the server still takes the field from installed apps.
  */
 export function NotificationSettingsScreen() {
   const t = useTheme();

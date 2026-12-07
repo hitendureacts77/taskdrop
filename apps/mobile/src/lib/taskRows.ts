@@ -40,6 +40,8 @@ export type ViewRow = {
   wait?: Exclude<PayWait, 'pay'>;
   /** The customer asked for changes: the worker's move. */
   changes?: boolean;
+  /** An accepted find waiting for its payment: there is no work to start. */
+  hunt?: boolean;
 };
 
 export function toneDot(tone: Tone, colors: Theme['colors']): string {
@@ -105,6 +107,8 @@ export function posterRow(task: Task, quoteCount = 0): ViewRow {
   };
   switch (task.status) {
     case 'OPEN':
+      // A Hunt takes finds, not offers: they are on its own page.
+      if (task.hunt_until) return { ...base, bucket: 0, state: 'OPEN', tone: 'blue', meta: 'Tap to see the finds', act: 'manage' };
       return {
         ...base,
         bucket: 0,
@@ -122,6 +126,10 @@ export function posterRow(task: Task, quoteCount = 0): ViewRow {
         return { ...base, bucket: 0, state: 'PAYMENT BEING CONFIRMED', tone: 'gold', meta: 'Nothing more to pay', act: 'manage' };
       if (payWait(task) === 'upi' || payWait(task) === 'checking')
         return { ...base, bucket: 0, state: 'WAITING FOR THEIR UPI', tone: 'gold', meta: 'You can pay once the worker’s UPI or bank is ready', act: 'manage' };
+      if (task.hunt_until)
+        return task.funded_at
+          ? { ...base, bucket: 0, state: 'PAID · OPEN THE FIND', tone: 'accent', meta: 'Tap to open the find', act: 'active' }
+          : { ...base, bucket: 0, state: 'WAITING FOR YOUR PAYMENT', tone: 'signal', meta: 'Pay to open the find', act: 'pay' };
       return task.funded_at
         ? { ...base, bucket: 0, state: 'PAID · WORKER STARTS NEXT', tone: 'accent', meta: 'Paid · worker starts next', act: 'manage' }
         : { ...base, bucket: 0, state: 'WAITING FOR YOUR PAYMENT', tone: 'signal', meta: 'Pay so the worker can start', act: 'pay' };
@@ -223,7 +231,7 @@ export function workerAssignmentRow(a: Assignment & { tasks: Task | null }, offe
   if (a.status === 'refunded') {
     // Taken off a job that went back to offers (the worker stepped back, or the customer dropped an unpaid hire).
     if (task?.status === 'OPEN')
-      return { ...base, bucket: 3, state: 'NO LONGER HIRED', tone: 'neutral', meta: 'This task went back to offers', act: 'view' };
+      return { ...base, bucket: 3, state: 'NO LONGER HIRED', tone: 'neutral', meta: task.hunt_until ? 'The customer is choosing again' : 'This task went back to offers', act: 'view' };
     return { ...base, bucket: 3, state: 'NOT SELECTED', tone: 'neutral', meta: 'Another worker started first', act: 'view' };
   }
   if (a.status === 'released' || task?.status === 'COMPLETED' || task?.status === 'AUTO_COMPLETED')
@@ -242,8 +250,10 @@ export function workerAssignmentRow(a: Assignment & { tasks: Task | null }, offe
   if (!task?.funded_at) {
     const wait = payWait(task);
     const meta = { pay: 'The customer has not paid yet', upi: 'The customer can pay once you add your UPI or bank', checking: 'Your UPI or bank is being checked', confirming: 'The payment is being confirmed' }[wait ?? 'pay'];
-    return { ...base, bucket: 1, state: 'WAITING ON PAYMENT', tone: 'gold', meta, act: 'active', ...(wait && wait !== 'pay' ? { wait } : {}) };
+    return { ...base, bucket: 1, state: 'WAITING ON PAYMENT', tone: 'gold', meta, act: 'active', ...(wait && wait !== 'pay' ? { wait } : {}), ...(task?.hunt_until ? { hunt: true } : {}) };
   }
+  // The payment opens the find by itself: the finder has nothing to start.
+  if (task.hunt_until) return { ...base, bucket: 1, state: 'WORK DONE · WAITING FOR CUSTOMER', tone: 'gold', meta: 'Paid · the customer opens your find next', act: 'active' };
   return { ...base, bucket: 1, state: 'ACCEPTED · SWIPE TO START', tone: 'accent', meta: 'Paid · you can start now', act: 'start' };
 }
 

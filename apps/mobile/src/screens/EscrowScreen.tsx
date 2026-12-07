@@ -22,6 +22,8 @@ import {
 import { FEES, planBSplit, posterEscrowCharge } from '@taskdrop/rules';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { paymentReturnUrl } from '../lib/links';
+import { HuntPaySteps } from '../components/Hunt';
+import { isHunt } from '../lib/hunt';
 import { claimCheckoutWindow, dropCheckoutWindow, fillCheckoutWindow, spendAutoPayToken, takeHandedCheckoutWindow } from '../lib/checkoutWindow';
 import { canDropHire, canTapPay, openPaidTask, payButtonMode, payOutcome, payWaitExpired, type PayOutcome } from '../lib/payStep';
 import { PaymentSheet } from '../components/PaymentSheet';
@@ -98,6 +100,9 @@ export function EscrowScreen() {
   const by = typeof params.by === 'string' ? params.by : null;
   // No fallback price: arriving without a chosen offer means there is nothing to pay.
   const lockedMinor = typeof params.priceMinor === 'number' ? params.priceMinor : null;
+  // A Hunt (337): the payment opens the find, so this page speaks of the find, not of starting work.
+  const [huntTask, setHuntTask] = useState(false);
+  const hunt = params.hunt === true || huntTask;
 
   // What the database says this costs -- the only figure that can pay for the
   // job. The local calculation is a first paint while this loads.
@@ -120,6 +125,7 @@ export function EscrowScreen() {
     if (taskId) {
       void getTaskDetail(taskId)
         .then((d) => {
+          if (alive) setHuntTask(isHunt(d?.task));
           if (alive && d?.assignment?.escrow_minor) setDueMinor(Number(d.assignment.escrow_minor));
         })
         .catch((e) => {
@@ -170,7 +176,7 @@ export function EscrowScreen() {
     try {
       await dropUnpaidHire(taskId);
       setDropAsk(false);
-      flash('Hire dropped. Pick another offer.');
+      flash(hunt ? 'Done. You can accept another find.' : 'Hire dropped. Pick another offer.');
       go('taskManage', { taskId });
     } catch (e) {
       setDropAsk(false);
@@ -206,6 +212,14 @@ export function EscrowScreen() {
     }
   };
 
+  /** A paid Hunt opens on the page that shows the find and asks for the approval. */
+  const openPaid = () => {
+    if (!taskId) return;
+    if (!hunt) return openPaidTask({ reset, go }, taskId);
+    reset('myTasks');
+    go('active', { taskId, title: title ?? undefined });
+  };
+
   /** Paid and held: the worker can start. */
   const paidAndHeld = () => {
     if (finished.current || !taskId) return;
@@ -214,8 +228,8 @@ export function EscrowScreen() {
     setPayOpen(false);
     setTestPay(false);
     dropCheckoutWindow(winRef.current);
-    celebrate(`Paid and held. ${who ?? 'The worker'} can start.`);
-    openPaidTask({ reset, go }, taskId);
+    celebrate(hunt ? 'Paid. Your find is open.' : `Paid and held. ${who ?? 'The worker'} can start.`);
+    openPaid();
   };
 
   /** What a payment check said: paid, still open, or one of the end states (stop waiting, show why). */
@@ -448,23 +462,30 @@ export function EscrowScreen() {
           How paying works
         </RNText>
       </View>
-      <MoneyFlowSteps
-        name={firstName(who)}
-        planB={planB}
-        fineNote={hireFineNote({ fineMinor: Math.round((lockedMinor ?? 0) * cancelPct), finePct: Math.round(cancelPct * 100), money: formatINR })}
-      />
+      {hunt && planB ? (
+        <HuntPaySteps />
+      ) : (
+        <MoneyFlowSteps
+          name={firstName(who)}
+          planB={planB}
+          fineNote={hireFineNote({ fineMinor: Math.round((lockedMinor ?? 0) * cancelPct), finePct: Math.round(cancelPct * 100), money: formatINR })}
+        />
+      )}
     </View>
   );
 
+  const pickOther = hunt ? 'Choose another find' : 'Pick someone else';
   // Plan B, worker not payable yet: no Pay button, a waiting card instead (jade: protected money).
   const waitCard = (
     <View
       accessibilityLiveRegion="polite"
       style={{ backgroundColor: t.colors.accentSoft, borderWidth: 1, borderColor: t.colors.accentBorder, borderRadius: 14, padding: 16 }}
     >
-      <RNText style={tx('700', 15, t.colors.accentDeep)}>Waiting for {who ?? 'the worker'} to add their UPI</RNText>
+      <RNText style={tx('700', 15, t.colors.accentDeep)}>Waiting for {who ?? (hunt ? 'the finder' : 'the worker')} to add their UPI</RNText>
       <RNText style={tx('400', 13, t.colors.accentDeep, { marginTop: 6, lineHeight: 19.5 })}>
-        We've told them. You'll get a notice the moment you can pay. Nothing is charged until then. If they don't add it within 24 hours, the hire ends and your task takes offers again. Or pick someone else now.
+        {hunt
+          ? "We've told them. You'll get a notice the moment you can pay. Nothing is charged until then. If they don't add it within 24 hours, you can accept another find."
+          : "We've told them. You'll get a notice the moment you can pay. Nothing is charged until then. If they don't add it within 24 hours, the hire ends and your task takes offers again. Or pick someone else now."}
       </RNText>
       <Pressy
         onPress={() => setDropAsk(true)}
@@ -472,7 +493,7 @@ export function EscrowScreen() {
         scaleTo={0.97}
         style={{ marginTop: 12, borderRadius: 999, borderWidth: 1, borderColor: t.colors.accentBorder, paddingVertical: 12, alignItems: 'center', opacity: dropping ? 0.6 : 1 }}
       >
-        <RNText style={tx('700', 14, t.colors.accentDeep)}>Pick someone else</RNText>
+        <RNText style={tx('700', 14, t.colors.accentDeep)}>{pickOther}</RNText>
       </Pressy>
     </View>
   );
@@ -480,12 +501,16 @@ export function EscrowScreen() {
 
   // Poster sweep: the hire ended, it is already paid, the money is going back, or staff are checking the amount.
   const endedText: Record<Exclude<PayOutcome, 'open'>, { title: string; body: string; cta: string }> = {
-    held: { title: 'This task is paid', body: 'The money is held until you approve the work.', cta: 'Open the task' },
-    ended: {
-      title: 'This hire has ended',
-      body: 'It was not paid in time, or it was dropped. Nothing was charged. Your task is taking offers again.',
-      cta: 'See the offers',
-    },
+    held: hunt
+      ? { title: 'This find is paid', body: 'TaskDrop holds the money until you approve the find.', cta: 'See the find' }
+      : { title: 'This task is paid', body: 'The money is held until you approve the work.', cta: 'Open the task' },
+    ended: hunt
+      ? { title: 'This find was not paid', body: 'It was not paid in time, or you chose again. Nothing was charged.', cta: 'See the finds' }
+      : {
+          title: 'This hire has ended',
+          body: 'It was not paid in time, or it was dropped. Nothing was charged. Your task is taking offers again.',
+          cta: 'See the offers',
+        },
     refunding: {
       title: 'Your money is coming back',
       body: 'This hire ended before your payment went through, so it is going back to the card or UPI you paid with.',
@@ -507,7 +532,7 @@ export function EscrowScreen() {
       <Pressy
         onPress={() => {
           if (!taskId) return;
-          if (ended === 'held') openPaidTask({ reset, go }, taskId);
+          if (ended === 'held') openPaid();
           else go('taskManage', { taskId });
         }}
         scaleTo={0.97}
@@ -595,7 +620,7 @@ export function EscrowScreen() {
   const dropLink =
     planB && !payeeWait && !ended && canDropHire({ unpaid, mode, sheetOpen: payOpen || testPay }) ? (
       <Pressy onPress={() => setDropAsk(true)} disabled={dropping} style={[linkStyle, { marginTop: 10 }]}>
-        <RNText style={tx('600', 13, t.colors.accentDeep)}>Pick someone else</RNText>
+        <RNText style={tx('600', 13, t.colors.accentDeep)}>{pickOther}</RNText>
       </Pressy>
     ) : null;
 
@@ -640,9 +665,13 @@ export function EscrowScreen() {
       <ConfirmDialog
         visible={dropAsk}
         icon="close"
-        title="Pick someone else?"
-        message={`${who ?? 'The worker'} will be told you are choosing again. Your task goes back to taking offers, and their offer stays in the list. Nothing is charged.`}
-        confirmLabel="Pick someone else"
+        title={`${pickOther}?`}
+        message={
+          hunt
+            ? `${who ?? 'The finder'} will be told you are choosing again. Their find stays in the list. Nothing is charged.`
+            : `${who ?? 'The worker'} will be told you are choosing again. Your task goes back to taking offers, and their offer stays in the list. Nothing is charged.`
+        }
+        confirmLabel={pickOther}
         cancelLabel={payeeWait ? 'Keep waiting' : `Keep ${firstName(who)}`}
         busy={dropping}
         onCancel={() => setDropAsk(false)}

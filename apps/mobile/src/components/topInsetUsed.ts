@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 
 /**
- * True while something above the app (the staging ribbon or an announcement
+ * True while something above the app (an announcement
  * banner, see AppGate) has already used the status-bar gap. The native
  * `SafeAreaView` measures that gap itself and ignores the JS insets context
  * AppGate overrides, so screens that pad the top edge ask this instead.

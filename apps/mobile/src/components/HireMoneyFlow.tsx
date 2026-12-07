@@ -10,7 +10,7 @@ import { FeeBreakdown } from './FeeBreakdown';
 /**
  * How the money works, for a layman (owner video notes, 4 Dec 2026, V05): four numbered steps that show
  * TaskDrop as the middleman. Every sentence is what the server does today:
- * - the customer pays when hiring and the money is held (Plan B: Razorpay holds it; wallet: locked in the task);
+ * - the customer pays when hiring and the money is held (Plan B: TaskDrop holds it; wallet: locked in the task);
  * - the worker is paid only on approval, or automatically when the review window (3 days, TIMING) runs out;
  * - cancelling before the worker starts gives everything back; after the start the fine applies (hireFineNote,
  *   cancel_task in migration 195);
@@ -32,7 +32,7 @@ const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 export type MoneyFlowProps = {
   /** The worker's first name, or "the worker". */
   name: string;
-  /** Plan B: paid by UPI or card and held by Razorpay. Wallet: taken from the TaskDrop wallet. */
+  /** Plan B: paid by UPI or card and held by TaskDrop. Wallet: taken from the TaskDrop wallet. */
   planB: boolean;
   /** hireFineNote(...) for this offer: what cancelling costs before and after the start. */
   fineNote: string;
@@ -48,7 +48,7 @@ export function MoneyFlowSteps({ name, planB, fineNote }: MoneyFlowProps) {
     {
       title: `You pay TaskDrop, not ${who}`,
       body: planB
-        ? 'Your money is held safely by Razorpay, our payment partner.'
+        ? 'Your money is held safely by TaskDrop.'
         : 'It is taken from your wallet and held for this task.',
     },
     { title: `${Who} does the work`, body: 'Phone numbers are shared once the work starts.' },

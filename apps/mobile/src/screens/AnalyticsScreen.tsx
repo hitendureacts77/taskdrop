@@ -248,7 +248,7 @@ export function AnalyticsScreen() {
               <RNText style={tx('400', 12, t.colors.accentDeep, { marginTop: 4, lineHeight: 18 })}>
                 {mine.role === 'worker'
                   ? earningsStatusLine(oldWallet, mine.availableMinor, mine.clearingMinor, formatINR)
-                  : 'Razorpay holds it until you approve the work.'}
+                  : 'TaskDrop holds it until you approve the work.'}
               </RNText>
             </View>
 

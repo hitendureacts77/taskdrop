@@ -7,6 +7,7 @@ import { categoryLabel } from '../WorkCard';
 import { FadeIn, Pressy, tx } from '../primitives';
 import { presenceOf } from '../../lib/presence';
 import {
+  HUNT_STAGES,
   POSTER_STAGES,
   closedWho,
   hiredPersonLine,
@@ -187,7 +188,7 @@ export function PosterCard(p: PosterCardProps) {
           {task.title}
         </RNText>
         {person}
-        {closed ? null : <ThinTrack stages={POSTER_STAGES} stage={stage} />}
+        {closed ? null : <ThinTrack stages={task.hunt_until ? HUNT_STAGES : POSTER_STAGES} stage={stage} />}
         <WhenLine bits={posterDateBits(task, now, timeAgo(task.created_at))} />
         {hint ? <HintLine hint={hint} /> : null}
         <CardAct>{act}</CardAct>

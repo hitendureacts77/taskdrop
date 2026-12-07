@@ -24,6 +24,11 @@ test("poster: an open post with offers and a passed date counts once", () => {
   assert.equal(posterNeedCount([task({ id: "d", due_at: "2026-12-01T00:00:00Z" })], () => true, NOW), 1);
 });
 
+test("poster: an ended Hunt is not a date to move", () => {
+  const ended = "2026-12-01T00:00:00Z";
+  assert.equal(posterNeedCount([task({ due_at: ended, hunt_until: ended })], () => false, NOW), 0);
+});
+
 test("worker: an unpaid job is not counted, a paid one and one under way are", () => {
   const jobs = [
     { task_id: "a", status: "assigned", tasks: { status: "LOCKED", funded_at: null } }, // waiting on payment: not theirs

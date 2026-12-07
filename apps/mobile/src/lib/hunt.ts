@@ -3,7 +3,7 @@
  *
  * A Hunt is a normal request with Hunt switched on: many people look, each sends
  * a find, and the poster pays only the find they accept. Every rule is decided
- * on the server (migration 158); these helpers only word and show what it says.
+ * on the server (migrations 158 and 337); these helpers only word and show what it says.
  *
  * No React Native imports on purpose.
  */
@@ -36,6 +36,8 @@ export const HUNT_DECLINE_REASONS: { key: HuntDeclineReason; label: string }[] =
 export const MAX_FINDS_PER_HUNT = 3;
 /** How long after a Hunt stops taking finds the poster can still accept one. */
 export const ACCEPT_GRACE_MS = 24 * 3600_000;
+/** A hire that ended unpaid gives a new day to accept, but never later than this after the Hunt (the server's rule). */
+export const ACCEPT_LAST_MS = 7 * 24 * 3600_000;
 
 /** The Hunt choice the writer starts with: photo, name and pin at a place; photo and name online. */
 export function defaultNeeds(remote: boolean): HuntNeed[] {
@@ -54,14 +56,65 @@ export type HuntPhase = 'live' | 'reviewing' | 'ended';
 export function huntPhase(
   task: { hunt_until: string | null | undefined; status: string },
   now: number = Date.now(),
+  /** When the last hire on it ended without a payment (hireEndedAt). */
+  hireEnded: string | null = null,
 ): HuntPhase | null {
   if (!task.hunt_until) return null;
   if (task.status !== 'OPEN') return 'ended';
   const until = new Date(task.hunt_until).getTime();
   if (!Number.isFinite(until)) return 'ended';
   if (now < until) return 'live';
-  if (now < until + ACCEPT_GRACE_MS) return 'reviewing';
+  const again = hireEnded ? Math.min(new Date(hireEnded).getTime() + ACCEPT_GRACE_MS, until + ACCEPT_LAST_MS) : 0;
+  if (now < Math.max(until + ACCEPT_GRACE_MS, again)) return 'reviewing';
   return 'ended';
+}
+
+/** On a pending find the server's decided_at says when the last unpaid hire on the Hunt ended (337). */
+export function hireEndedAt(finds: readonly { status: string; decided_at: string | null }[]): string | null {
+  return finds.find((f) => f.status === 'pending' && f.decided_at)?.decided_at ?? null;
+}
+
+/** What the finder reads on their own find. 'waiting' is a find the customer accepted and has not paid for yet. */
+export function finderFindTitle(
+  find: { status: string; decline_reason: string | null; decided_at: string | null },
+  task: { hunt_until: string | null; status: string },
+  now: number = Date.now(),
+): string {
+  switch (find.status) {
+    case 'waiting':
+      return 'Accepted · waiting for the payment';
+    case 'accepted':
+      if (task.status === 'COMPLETED' || task.status === 'AUTO_COMPLETED') return 'Accepted · you are paid';
+      if (task.status === 'DISPUTED') return 'Accepted · a problem was reported';
+      if (task.status === 'CANCELLED') return 'Accepted · the task was cancelled';
+      return 'Paid for · waiting for approval';
+    case 'declined':
+      return `Not picked · ${HUNT_DECLINE_REASONS.find((r) => r.key === find.decline_reason)?.label ?? 'not the one'}`;
+    case 'closed':
+      return 'It was found. Thanks for looking.';
+    default:
+      if (task.status === 'LOCKED') return 'Sent · the customer is choosing';
+      return huntPhase(task, now, find.decided_at) === 'ended' ? 'Not picked · the Hunt is over' : 'Sent · waiting for the customer';
+  }
+}
+
+/** "How paying works" on the pay page of a Hunt. */
+export function huntPaySteps(days: number): { title: string; body: string }[] {
+  return [
+    { title: 'You pay TaskDrop, not the finder', body: 'TaskDrop holds your money.' },
+    { title: 'The find opens', body: 'You see the photo, the place and the pin as soon as it is paid.' },
+    {
+      title: 'You check and approve',
+      body: `Only then is the finder paid. If you neither approve nor report a problem within ${days} days, it is approved automatically.`,
+    },
+    { title: 'Not right?', body: 'Report a problem: the money stays held until TaskDrop decides.' },
+  ];
+}
+
+/** The pin a find carries in its proof text ("Pin: 17.44831, 78.39154"). */
+export function pinInProof(summary: string): { lat: number; lng: number } | null {
+  const m = / Pin: (-?[0-9]+[.][0-9]+), (-?[0-9]+[.][0-9]+)/.exec(summary);
+  return m ? { lat: Number(m[1]), lng: Number(m[2]) } : null;
 }
 
 export const isHunt = (task: { hunt_until?: string | null } | null | undefined): boolean => Boolean(task?.hunt_until);

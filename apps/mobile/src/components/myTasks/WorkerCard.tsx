@@ -12,6 +12,7 @@ import type { ViewRow } from '../../lib/taskRows';
 import { workerEarnsMinor, type HeldRates } from '../../lib/heldWords';
 import { shortDate } from '../../lib/walletClearing';
 import {
+  FINDER_STAGES,
   WORKER_STAGES,
   customerShown,
   dayDate,
@@ -102,7 +103,7 @@ export type WorkerCardProps = {
 
 /** The date bits under a worker's card. */
 export function workerDateBits(row: ViewRow, task: Task | null, now: number, sentAt?: string): Bit[] {
-  const due: Bit[] = task?.due_at ? [{ t: ' · due ' }, { t: dayDate(task.due_at), b: true }] : [];
+  const due: Bit[] = task?.due_at && !task.hunt_until ? [{ t: ' · due ' }, { t: dayDate(task.due_at), b: true }] : [];
   switch (row.state) {
     case 'PENDING':
       return [{ t: 'Sent ' }, { t: sentAt ? timeAgo(sentAt) : 'just now', b: true }, ...due];
@@ -200,7 +201,7 @@ export function WorkerCard({ row, task, customer, sentAt, rates, index, onOpen, 
           {row.title}
         </RNText>
         {person}
-        {stage > 0 ? <ThinTrack stages={WORKER_STAGES} stage={stage} /> : null}
+        {stage > 0 ? <ThinTrack stages={task?.hunt_until ? FINDER_STAGES : WORKER_STAGES} stage={stage} /> : null}
         {/* A closed row with no customer is named by what happened; the date line would say it again. */}
         <WhenLine bits={closed && !customerName && row.state !== 'DONE · PAID' ? [] : workerDateBits(row, task, now, sentAt)} />
         {hint ? <HintLine hint={hint} /> : null}

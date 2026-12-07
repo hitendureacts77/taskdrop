@@ -779,9 +779,7 @@ export const READ_OPS: Record<string, Op> = {
       rows<{ task_id: string }>(await ctx.db.from("bids").select("task_id").in("task_id", items.map((r) => r.id))),
       (b) => b.task_id,
     );
-    // A Hunt cannot be promoted while Hunts are paused (333); the flow is read only when the page has one.
-    const huntsPaused = items.some((r) => r.hunt_until) && await planBOn(ctx);
-    return { items: items.filter((r) => isPromotable(r, filled, huntsPaused)).map((r) => toPromotable(r, counts, filled)), hasMore };
+    return { items: items.filter((r) => isPromotable(r, filled, Date.now())).map((r) => toPromotable(r, counts, filled)), hasMore };
   },
 
   /**
@@ -1465,7 +1463,7 @@ export const READ_OPS: Record<string, Op> = {
       // Only the three states that can count (./needs.ts), each with at most one offer in the same read: whether
       // there is one is all that matters.
       const mine = rows<NeedTask & { bids?: unknown[] | null }>(
-        await ctx.db.from("tasks").select("id,status,funded_at,due_at,due_lapsed_at, bids(id)").eq("poster_id", ctx.userId)
+        await ctx.db.from("tasks").select("id,status,funded_at,due_at,due_lapsed_at,hunt_until, bids(id)").eq("poster_id", ctx.userId)
           .in("status", ["OPEN", "LOCKED", "WORK_DONE"]).limit(1, { referencedTable: "bids" }).limit(MY_LIST_MAX),
       );
       const quoted = new Set(mine.filter((t) => t.bids?.length).map((t) => t.id));
@@ -1559,14 +1557,18 @@ export const READ_OPS: Record<string, Op> = {
   },
 
   // ------------------------------------------------------- notifications ----
+  // Only the important kinds: the table's own row rule hides the rest (migration 336). Chat message rows are in
+  // the list because the app counts its Messages dot from them.
   listNotifications: async (ctx, a) =>
     rows(await ctx.db.from("notifications").select(NOTIFICATION_SELECT).eq("user_id", ctx.userId).order("created_at", { ascending: false }).limit(limit(a, "limit", 50))),
 
   getNotification: async (ctx, a) =>
     take(await ctx.db.from("notifications").select(NOTIFICATION_SELECT).eq("id", uuid(a, "id")).eq("user_id", ctx.userId).maybeSingle()),
 
+  // The bell's counts leave chat messages out: the Messages icon counts those (1.38 E).
   countUnreadNotifications: async (ctx) => {
-    const res = await ctx.db.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", ctx.userId).is("read_at", null);
+    const res = await ctx.db.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", ctx.userId)
+      .is("read_at", null).neq("kind", "message");
     return res.error ? 0 : (res.count ?? 0);
   },
 
@@ -1589,7 +1591,7 @@ export const READ_OPS: Record<string, Op> = {
     const side = oneOf(a, "side", ["poster", "worker"]);
     // Each notification comes with its task's poster, so no second read is needed (F7).
     const res = await ctx.db.from("notifications").select("id,task_id, tasks(poster_id)").eq("user_id", ctx.userId)
-      .is("read_at", null).limit(2000);
+      .is("read_at", null).neq("kind", "message").limit(2000);
     if (res.error || !res.data) return 0;
     const items = res.data as { id: string; task_id: string | null; tasks?: { poster_id?: string } | null }[];
     // The same sides as sidesFor: no task is "both"; a task the caller posted is the poster's, any other the worker's.

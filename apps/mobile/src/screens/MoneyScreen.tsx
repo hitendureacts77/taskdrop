@@ -35,7 +35,7 @@ const LEDGER_LIMIT = 100;
 /** How many withdrawals the Wallet reads (old wallet payouts, newest first). */
 const PAYOUT_LIMIT = 20;
 
-const WALLET_LINE = 'Each task is paid for on its own and held by Razorpay until the work is approved.';
+const WALLET_LINE = 'Each task is paid for on its own and held by TaskDrop until the work is approved.';
 
 /** The transaction tabs, as the old Wallet had them; Plan B has no withdrawals, so the last one is refunds. */
 const TX_TABS = ['All', 'Earnings', 'Spending', 'Refunds'];
@@ -56,7 +56,7 @@ function inTab(tab: number, kind: MoneyLedgerRow['kind'], side: 'poster' | 'work
  * The Wallet tab under Plan B (pay per task), drawn in the old Wallet's design (owner, 28 Nov): the big
  * coloured card with the money that matters to this side, two buttons under it, the transactions with
  * their tabs, the fees card and the invite card; on a computer, three cards across and a table.
- * There is no balance, no top-up and no withdraw: each task is paid for on its own and Razorpay holds
+ * There is no balance, no top-up and no withdraw: each task is paid for on its own and TaskDrop holds
  * it, so the card shows what was paid, held, sent and refunded (`my_money_ledger`), and the buttons
  * lead to the things that move money now (post a task, find work, bank or UPI). Palette follows the
  * mode: jade on Hire, royal blue on Earn (the theme swaps the accent and the card's gradient).
@@ -143,7 +143,7 @@ export function MoneyScreen() {
         : 'Add your bank or UPI to be hired';
   // The worker's payee line is said once: on a computer the "Where your money goes" card says it, and while setup
   // is unfinished the "Get paid" card does. Only then is it left out from under the buttons.
-  const underButtons = !worker ? 'Paid per task · held by Razorpay until you approve' : desktop || card ? null : payeeLine;
+  const underButtons = !worker ? 'Paid per task · held by TaskDrop until you approve' : desktop || card ? null : payeeLine;
   const canEditPayee = !payee || payee.status === 'rejected' || payee.status === 'active';
   // Details that work already: say what a change means before the form.
   const editPayee = () => (payee?.status === 'active' ? setChangePayee(true) : setGetPaid(true));
@@ -254,7 +254,7 @@ export function MoneyScreen() {
             {/* Side by side while both fit at a readable size; large amounts get a row each. */}
             <View style={{ flexDirection: pair.stacked ? 'column' : 'row', gap: pair.stacked ? 12 : 16 }}>
               <View style={pair.stacked ? null : { flex: 1, minWidth: 0 }}>
-                <RNText style={[heroLabel, pair.stacked ? null : { minHeight: 34 }]}>Held for you by Razorpay</RNText>
+                <RNText style={[heroLabel, pair.stacked ? null : { minHeight: 34 }]}>Held for you by TaskDrop</RNText>
                 {heroNum(heldForMe, pair.size)}
                 <RNText style={heroNote}>{workerHeldLine(now)}</RNText>
               </View>
@@ -271,7 +271,7 @@ export function MoneyScreen() {
           </>
         ) : (
           <>
-            <RNText style={heroLabel}>Held safely by Razorpay</RNText>
+            <RNText style={heroLabel}>Held safely by TaskDrop</RNText>
             {heroNum(myHeld, heldSize)}
             <RNText style={heroNote}>{loaded ? posterHeldLine(now) : ' '}</RNText>
           </>
@@ -318,7 +318,7 @@ export function MoneyScreen() {
       <View style={{ ...boxCard, flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
         <Icon name="shield" size={16} color={t.colors.accentDeep} />
         <RNText style={tx('400', 12, t.colors.muted, { flex: 1, lineHeight: 17 })}>
-          Razorpay holds what you paid until you approve the work. If the task is cancelled, it comes back to you. If
+          TaskDrop holds what you paid until you approve the work. If the task is cancelled, it comes back to you. If
           something goes wrong, report a problem: the money stays held until it is sorted.
         </RNText>
       </View>
@@ -424,7 +424,7 @@ export function MoneyScreen() {
   const heldEmpty =
     loaded && heldTasks.length === 0 && myHeld <= 0 ? (
       <RNText style={tx('400', 13, t.colors.muted, { marginTop: 10, lineHeight: 20 })}>
-        Nothing is held right now. When you hire someone and pay, Razorpay keeps the money until you approve the work.
+        Nothing is held right now. When you hire someone and pay, TaskDrop keeps the money until you approve the work.
       </RNText>
     ) : null;
   const heldMoreLine =
@@ -433,7 +433,7 @@ export function MoneyScreen() {
     ) : null;
   const heldIntro = (
     <RNText style={tx('400', 12, t.colors.muted, { marginTop: 4, lineHeight: 17 })}>
-      Razorpay keeps this money for your tasks until you approve the work.
+      TaskDrop keeps this money for your tasks until you approve the work.
     </RNText>
   );
   const phoneHeld =
@@ -634,7 +634,7 @@ export function MoneyScreen() {
         <>
           <WalletHero radius={18} padding={20} style={{ flex: 1, minWidth: 0 }} onPress={cardTap.onPress} label={cardTap.label}>
             <View onLayout={(e) => setHeroW(e.nativeEvent.layout.width)}>
-              <RNText style={heroLabel}>Held for you by Razorpay</RNText>
+              <RNText style={heroLabel}>Held for you by TaskDrop</RNText>
               {heroNum(heldForMe, deskSize(heldForMe, 40))}
               <RNText style={heroNote}>{workerHeldLine(now)}</RNText>
               {monthEarned > 0 ? (
@@ -665,7 +665,7 @@ export function MoneyScreen() {
         <>
           <WalletHero radius={18} padding={20} style={{ flex: 2, minWidth: 0 }} onPress={cardTap.onPress} label={cardTap.label}>
             <View onLayout={(e) => setHeroW(e.nativeEvent.layout.width)}>
-              <RNText style={heroLabel}>Held safely by Razorpay</RNText>
+              <RNText style={heroLabel}>Held safely by TaskDrop</RNText>
               {heroNum(myHeld, deskSize(myHeld, 40))}
               <RNText style={heroNote}>{loaded ? posterHeldLine(now) : ' '}</RNText>
             </View>
@@ -676,7 +676,7 @@ export function MoneyScreen() {
               <RNText style={dLabel}>How it is kept safe</RNText>
             </View>
             <RNText style={tx('400', 13, t.colors.ink, { marginTop: 8, lineHeight: 19 })}>
-              Razorpay keeps what you pay for each task until you approve the work. If the task is cancelled, it comes back
+              TaskDrop keeps what you pay for each task until you approve the work. If the task is cancelled, it comes back
               to you.
             </RNText>
           </View>
