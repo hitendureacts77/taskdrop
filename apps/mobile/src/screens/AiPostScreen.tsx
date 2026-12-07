@@ -2039,7 +2039,7 @@ export function AiPostScreen() {
             icon="lock"
             text={
               remote
-                ? 'Your phone number stays hidden until you pick someone.'
+                ? 'Your phone number stays hidden until the work starts.'
                 : 'Your number and exact address stay hidden. Workers see only the area until you pick one.'
             }
           />
