@@ -8,6 +8,7 @@ import {
   PanResponder,
   type GestureResponderEvent,
   type PanResponderGestureState,
+  ScrollView,
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Screen, formatINR } from '../components/ui';
@@ -174,7 +175,8 @@ export function SwipeScreen() {
             <BackButton onBack={back} />
           </View>
 
-          <View style={{ flex: 1, justifyContent: 'center' }}>
+          {/* Scrolls on a short phone, so the last line never hides under the slider. */}
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingVertical: 12 }} showsVerticalScrollIndicator={false}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <View style={{ width: 6, height: 6, borderRadius: 999, backgroundColor: t.colors.accent }} />
               <RNText style={tx('700', 10, t.colors.accentDeep, { letterSpacing: 1.6 })}>
@@ -220,7 +222,7 @@ export function SwipeScreen() {
                 <PointList points={startPoints(cancelPct)} color={t.colors.accentDeep} />
               </View>
             </View>
-          </View>
+          </ScrollView>
 
           <View>
             <View

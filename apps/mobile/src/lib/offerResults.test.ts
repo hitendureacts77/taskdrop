@@ -44,7 +44,7 @@ test('every row lands in the right list, and Not accepted never sits in Closed',
   assert.deepEqual(ids(l.sent), ['sent']);
   assert.deepEqual(ids(l.received), ['inv', 'wait', 'start']); // invites first
   assert.equal(l.received[0]!.invited, true);
-  assert.deepEqual(ids(l.notAccepted), ['other', 'shut', 'gone']);
+  assert.deepEqual(ids(l.notAccepted), ['gone', 'other', 'shut']);
   assert.deepEqual(ids(l.closed), ['done', 'won']);
   const inBoth = ids(l.notAccepted).filter((id) => ids(l.closed).includes(id));
   assert.deepEqual(inBoth, []);

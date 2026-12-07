@@ -125,7 +125,7 @@ begin
   perform public.lock_bid(v_bid);
   perform pg_temp.back_to_admin();
   -- 338: the win is one clear line, with the price and the real next step.
-  if pg_temp.said(v_worker, 'picked', v_task) not like E'U0001F389 You won the offer! | Asha picked you for "Fix a leaking kitchen tap" at ₹1,500. %' then
+  if pg_temp.said(v_worker, 'picked', v_task) not like E'\U0001F389 You won the offer! | Asha picked you for "Fix a leaking kitchen tap" at ₹1,500. %' then
     raise exception 'FAIL: picked, got %', pg_temp.said(v_worker, 'picked', v_task);
   end if;
   perform pg_temp.expect('paid', pg_temp.said(v_worker, 'funded', v_task),

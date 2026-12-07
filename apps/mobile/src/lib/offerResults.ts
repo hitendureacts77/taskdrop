@@ -76,6 +76,7 @@ export function workerLists(rows: readonly ViewRow[], notices: readonly NoticeLi
     else lists.closed.push(row);
   }
   lists.received = [...invited, ...lists.received];
-  lists.notAccepted.push(...declinedRows(notices, new Set(rows.map((r) => r.taskId).filter((x): x is string => !!x))));
+  // First: they come from the latest notices, so they are the newest, and the other rows are paged.
+  lists.notAccepted.unshift(...declinedRows(notices, new Set(rows.map((r) => r.taskId).filter((x): x is string => !!x))));
   return lists;
 }

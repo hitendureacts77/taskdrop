@@ -1011,7 +1011,8 @@ export function ActiveScreen() {
   // What happens after the worker sends the work, in the live rule numbers.
   const whatNext =
     // Not once the work is sent: the banner then says when it is released automatically.
-    worker && !hunt && !finished && !cancelled && !disputed && status !== 'WORK_DONE' ? (
+    // Nor before it is paid: the banner then says what it waits for.
+    worker && funded && !hunt && !finished && !cancelled && !disputed && status !== 'WORK_DONE' ? (
       <SectionCard caption="What happens next">
         <RNText style={tx('400', 13, t.colors.text, { marginTop: 6, lineHeight: 20 })}>
           {afterWorkNote(onWallet, TIMING.REVIEW_WINDOW_DAYS, fees.clearingDays)}

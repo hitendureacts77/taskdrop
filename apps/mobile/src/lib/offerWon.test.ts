@@ -57,6 +57,12 @@ test('what is remembered survives a round trip and a bad value', () => {
 });
 
 test('it waits on sign-in, onboarding and payment screens', () => {
-  for (const s of ['welcome', 'setup', 'intro', 'escrow', 'wallet']) assert.equal(wonMayShowOn(s), false, s);
-  for (const s of ['home', 'myTasks', 'profile', 'explore']) assert.equal(wonMayShowOn(s), true, s);
+  for (const s of ['welcome', 'setup', 'intro', 'escrow', 'wallet']) assert.equal(wonMayShowOn(s, true), false, s);
+  for (const s of ['home', 'myTasks', 'profile', 'explore']) {
+    assert.equal(wonMayShowOn(s, true), true, s);
+    assert.equal(wonMayShowOn(s, false), true, s);
+  }
+  // A missed win waits for a main screen; a live one may show over a task page.
+  assert.equal(wonMayShowOn('taskDetail', false), false);
+  assert.equal(wonMayShowOn('taskDetail', true), true);
 });
