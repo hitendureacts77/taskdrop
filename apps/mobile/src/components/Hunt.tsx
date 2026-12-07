@@ -33,6 +33,7 @@ import { claimCheckoutWindow, dropCheckoutWindow, handOffCheckoutWindow, newAuto
 import { isNeedsAccount, needAccount } from '../lib/guest';
 import { reportError } from '../lib/errors';
 import { HUNT_LINK } from '../lib/explainers';
+import { acceptFindWords, DECLINE_FIND_NOTE, sendFindNote } from '../lib/consequences';
 
 /**
  * City Hunt (design D19): the Hunt's pieces. The gold tag on Earn cards, the
@@ -415,11 +416,12 @@ export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged
 
       <ConfirmDialog
         visible={accepting !== null}
+        {...(planB ? acceptFindWords({ total, posterFee: fees.posterFee }) : null)}
         icon="check"
         title={planB ? 'This is it?' : `This is it? Pay ${reward}`}
         message={
           planB
-            ? `You pay ${total} (the reward plus the ${Math.round(fees.posterFee * 100)}% service fee). The photo, the place and the pin open as soon as it is paid. TaskDrop holds the money until you approve the find.`
+            ? undefined
             : `${total} (the reward plus the ${Math.round(fees.posterFee * 100)}% service fee) is taken from your wallet and the finder is paid. The photo, the place and the pin unlock for you. The other finds are closed.`
         }
         confirmLabel={planB ? 'Yes, go to payment' : 'Yes, pay from wallet'}
@@ -427,7 +429,7 @@ export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged
         onCancel={() => setAccepting(null)}
         onConfirm={() => accepting && void accept(accepting)}
       />
-      <BottomSheet visible={declining !== null} onClose={() => setDeclining(null)} title="Not it" subtitle="Tell the finder why. Their find stays hidden.">
+      <BottomSheet visible={declining !== null} onClose={() => setDeclining(null)} title="Not it" subtitle={DECLINE_FIND_NOTE}>
         <View style={{ gap: 8 }}>
           {HUNT_DECLINE_REASONS.map((r) => (
             <Pressable
@@ -496,6 +498,8 @@ export function HuntFinderPanel({ task }: { task: HuntTask }) {
   const { userId, guest } = useAuth();
   const { flash } = useActions();
   const now = useMinute();
+  // What the finder is paid: the reward less the TaskDrop fee, not the reward itself (plan 1.40 A).
+  const payMinor = Math.round(task.benchmark_minor * (1 - useFees().commission));
   const [counts, reloadCounts] = useHuntCounts(task.id, Boolean(userId));
   const [mine, setMine] = useState<HuntFind[]>([]);
   const [sheet, setSheet] = useState(false);
@@ -545,7 +549,7 @@ export function HuntFinderPanel({ task }: { task: HuntTask }) {
       <HuntHero task={task} counts={counts} now={now} />
       <RNText style={tx('500', 12.5, t.colors.muted, { marginTop: 12, lineHeight: 18 })}>
         {live
-          ? `Find it, take a photo there and send it. If yours is the one the customer accepts, you get ${rupees(task.benchmark_minor / 100)}. Only the find that is accepted is paid.`
+          ? `Find it, take a photo there and send it. If yours is the one the customer accepts, you get ${formatINR(payMinor)}. Only the find that is accepted is paid.`
           : 'This Hunt is not taking finds any more.'}
       </RNText>
       <HuntHelpLink onPress={() => setHelp(true)} marginTop={6} />
@@ -635,6 +639,8 @@ export function HuntFindSheet({
 }) {
   const t = useTheme();
   const { flash, celebrate } = useActions();
+  const { commission } = useFees();
+  const payMinor = Math.round(task.benchmark_minor * (1 - commission));
   const needs = (task.hunt_needs ?? []) as HuntNeed[];
   const atPlace = task.loc_lat !== null;
   const [photo, setPhoto] = useState<PickedMedia | null>(null);
@@ -823,7 +829,7 @@ export function HuntFindSheet({
         style={{ marginTop: 14 }}
       />
       <RNText style={tx('400', 12, t.colors.muted, { marginTop: 10, lineHeight: 17, textAlign: 'center' })}>
-        The customer sees it locked until they accept. If yours is the one, you get {rupees(task.benchmark_minor / 100)}.
+        {sendFindNote(formatINR(payMinor), commission)}
       </RNText>
     </BottomSheet>
   );

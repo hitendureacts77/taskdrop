@@ -31,6 +31,7 @@ import { hireFineNote } from '../lib/closeTaskText';
 import { MoneyFlowSteps, firstName } from '../components/HireMoneyFlow';
 import { isWaitingForPayee, waitingOnWorkerPayee } from '../lib/moneyText';
 import { useFees } from '../lib/useFees';
+import { dropHireWords } from '../lib/consequences';
 import { Pressy, tx } from '../components/primitives';
 import { AddFundsSheet } from '../components/AddFundsSheet';
 import { KeyboardSafe } from '../components/KeyboardSafe';
@@ -665,15 +666,12 @@ export function EscrowScreen() {
       </Modal>
       <ConfirmDialog
         visible={dropAsk}
-        icon="close"
-        title={`${pickOther}?`}
-        message={
-          hunt
-            ? `${who ?? 'The finder'} will be told you are choosing again. Their find stays in the list. Nothing is charged.`
-            : `${who ?? 'The worker'} will be told you are choosing again. Your task goes back to taking offers, and their offer stays in the list. Nothing is charged.`
-        }
-        confirmLabel={pickOther}
-        cancelLabel={payeeWait ? 'Keep waiting' : `Keep ${firstName(who)}`}
+        {...dropHireWords({
+          name: who ?? (hunt ? 'The finder' : 'The worker'),
+          hunt,
+          label: pickOther,
+          keepLabel: payeeWait ? 'Keep waiting' : `Keep ${firstName(who)}`,
+        })}
         busy={dropping}
         onCancel={() => setDropAsk(false)}
         onConfirm={() => void dropHire()}

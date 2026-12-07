@@ -3,10 +3,12 @@ import { View, Text as RNText, type StyleProp, type ViewStyle } from 'react-nati
 import { Pressy, tx } from './primitives';
 import { formatINR, cardSurface } from './ui';
 import { GetPaidSheet } from './GetPaidSheet';
+import { ConfirmDialog } from './kit';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav, useFocusTick } from '../providers/NavProvider';
 import { useApp } from '../providers/AppStateProvider';
 import { acceptInvite, declineInvite, getTaskInvites, type TaskInvites } from '../data/api';
+import { acceptInviteWords, declineInviteWords } from '../lib/consequences';
 import { closesInText, inviteIsLive, workerInviteState } from '../lib/inviteText';
 
 type Worker = Extract<TaskInvites, { mine: 'worker' }>;
@@ -35,6 +37,7 @@ export function WorkerInviteCard({
   const [invite, setInvite] = useState<Worker | null>(null);
   const [busy, setBusy] = useState(false);
   const [getPaid, setGetPaid] = useState(false);
+  const [asking, setAsking] = useState<'accept' | 'decline' | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -85,7 +88,6 @@ export function WorkerInviteCard({
   const left = closesInText(invite.expires_at);
   const accept = async () => {
     if (busy) return;
-    if (!invite.payee_ready) return setGetPaid(true);
     setBusy(true);
     try {
       await acceptInvite(taskId);
@@ -123,15 +125,25 @@ export function WorkerInviteCard({
         {left ? <RNText style={tx('600', 12.5, t.colors.purpleDeep)}>{left}</RNText> : null}
       </View>
       <Pressy
-        onPress={() => void accept()}
+        onPress={() => (invite.payee_ready ? setAsking('accept') : setGetPaid(true))}
         disabled={busy}
         style={{ marginTop: 14, backgroundColor: t.colors.purpleFill, borderRadius: 999, paddingVertical: 14, alignItems: 'center', opacity: busy ? 0.7 : 1 }}
       >
         <RNText style={tx('700', 15, t.colors.onAccent)}>{invite.payee_ready ? 'Accept' : 'Add UPI to accept'}</RNText>
       </Pressy>
-      <Pressy onPress={() => void decline()} disabled={busy} style={{ marginTop: 4, paddingVertical: 12, alignItems: 'center' }}>
+      <Pressy onPress={() => setAsking('decline')} disabled={busy} style={{ marginTop: 4, paddingVertical: 12, alignItems: 'center' }}>
         <RNText style={tx('600', 14, t.colors.purpleDeep)}>No thanks</RNText>
       </Pressy>
+      <ConfirmDialog
+        visible={asking !== null}
+        {...(asking === 'decline' ? declineInviteWords() : acceptInviteWords(formatINR(invite.worker_share_minor)))}
+        onCancel={() => setAsking(null)}
+        onConfirm={() => {
+          const what = asking;
+          setAsking(null);
+          void (what === 'decline' ? decline() : accept());
+        }}
+      />
       <GetPaidSheet visible={getPaid} onClose={() => setGetPaid(false)} onDone={() => void load()} />
     </View>
   );

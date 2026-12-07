@@ -6,6 +6,8 @@ import { Icon } from './Icon';
 import { tx } from './primitives';
 import { formatINR } from './ui';
 import { FeeBreakdown } from './FeeBreakdown';
+import { PointList } from './kit';
+import { UNPAID_HIRE_LINE } from '../lib/consequences';
 
 /**
  * How the money works, for a layman (owner video notes, 4 Dec 2026, V05): four numbered steps that show
@@ -184,6 +186,8 @@ export function HireConfirm({
 
             <RNText style={tx('800', 14, t.colors.ink, { marginTop: 20, marginBottom: 12 })}>How paying works</RNText>
             <MoneyFlowSteps name={first} planB={planB} fineNote={fineNote} />
+
+            {planB ? <PointList points={[{ icon: 'clock', text: UNPAID_HIRE_LINE }]} style={{ marginTop: 14 }} /> : null}
 
             {newDate ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, backgroundColor: t.colors.goldSoft, borderRadius: 12, padding: 11 }}>

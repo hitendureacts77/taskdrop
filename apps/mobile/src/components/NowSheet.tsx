@@ -23,6 +23,9 @@ import {
   stepNowPrice,
 } from '../lib/nowTask';
 import { BottomSheet, rupees } from './kit';
+import { FEES } from '@taskdrop/rules';
+import { cancelCostLine } from '../lib/consequences';
+import { useFees } from '../lib/useFees';
 import { Icon } from './Icon';
 import { LocationSheet, type PickedPlace } from './LocationSheet';
 import { SafetyCardSheet } from './SafetyCardSheet';
@@ -41,6 +44,7 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
   const { go, reset } = useNav();
   const { flash, celebrate } = useActions();
   const { userId, guest } = useAuth();
+  const cancelPct = useFees().cancelFine ?? FEES.POST_START_CANCEL_PENALTY_PCT;
   const [choice, setChoice] = useState<string | null>(initialChoice);
   const [line, setLine] = useState('');
   const [price, setPrice] = useState(NOW_PRICE_DEFAULT);
@@ -200,7 +204,7 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
             >
               <RNText style={tx('800', 17, t.colors.onNow)}>{busy ? 'Posting…' : 'Post emergency'}</RNText>
             </Pressy>
-            <RNText style={tx('400', 12, t.colors.muted, { textAlign: 'center' })}>Your task shows in red on the map and in the list.</RNText>
+            <RNText style={tx('400', 12, t.colors.muted, { textAlign: 'center' })}>Your task shows in red on the map and in the list. {cancelCostLine(cancelPct)}</RNText>
           </View>
         }
       >

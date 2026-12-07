@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useActions } from '../providers/AppStateProvider';
 import { openDispute } from '../data/api';
 import { REPORT_SUBTITLE } from '../legal/disputePolicy';
-import { BottomSheet, Field, PrimaryButton } from './kit';
+import { BottomSheet, Field, PointList, PrimaryButton } from './kit';
+import { REPORT_POINTS } from '../lib/consequences';
 import { lengthHint } from '../lib/fieldHint';
 
 /**
@@ -66,6 +67,7 @@ export function ReportProblemSheet({
         placeholder="E.g. the work isn’t what we agreed, or the other person stopped replying"
         hint={lengthHint(reason, 10, 'what went wrong') ?? 'TaskDrop reads this before deciding who gets the money.'}
       />
+      <PointList points={REPORT_POINTS} style={{ marginTop: 16 }} />
     </BottomSheet>
   );
 }
