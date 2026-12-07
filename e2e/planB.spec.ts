@@ -48,7 +48,7 @@ async function open(who: typeof ASHA, mode: "poster" | "worker"): Promise<Page> 
   const page = await context.newPage();
   await page.addInitScript((m) => localStorage.setItem("taskdrop.mode", m), mode);
   await page.goto("/");
-  await expect(page.getByText("Money").first()).toBeVisible();
+  await expect(page.getByText("Money", { exact: true }).first()).toBeVisible();
   await closeStagingCard(page);
   return page;
 }
