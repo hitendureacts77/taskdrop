@@ -18,6 +18,10 @@ import { reportError } from '../lib/errors';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { hireRefusal } from '../lib/moneyText';
 import { formatDeadline } from '../components/DateTimeSheet';
+import { FEES } from '@taskdrop/rules';
+import { HireConfirm } from '../components/HireMoneyFlow';
+import { hireFineNote } from '../lib/closeTaskText';
+import { useFees } from '../lib/useFees';
 import { offerTimingLine } from '../lib/offerTiming';
 import { FadeIn, Pressy, tx } from '../components/primitives';
 import { TaskDescription } from '../components/TaskDescription';
@@ -185,6 +189,12 @@ export function CompareScreen() {
   const completeBy = due ? formatDeadline(due) : 'Any time';
 
   const { planB } = useMoneyMode();
+  // The same hire question as the task page: what is paid, when it is released, what cancelling costs (plan 1.40 A).
+  const [hireAsk, setHireAsk] = useState(false);
+  const fees = useFees();
+  const cancelPct = fees.cancelFine ?? FEES.POST_START_CANCEL_PENALTY_PCT;
+  const askedDue = task?.due_at && Date.parse(task.due_at) > Date.now() ? task.due_at : null;
+  const pickTiming = pickRow ? offerTimingLine({ proposed_due_at: pickRow.canFinishBy, message: pickRow.message }, askedDue, (d) => formatDeadline(d)) : null;
 
   const handleLock = async () => {
     if (!pickRow || busy || decided) return;
@@ -489,7 +499,7 @@ export function CompareScreen() {
         ) : (
         <>
         <Pressy
-          onPress={handleLock}
+          onPress={() => (pickRow.bidId && !busy ? setHireAsk(true) : undefined)}
           scaleTo={0.96}
           style={{
             backgroundColor: t.colors.btn,
@@ -511,6 +521,25 @@ export function CompareScreen() {
         </>
         )}
       </KeyboardSafe>
+      <HireConfirm
+        visible={hireAsk && !!pickRow && !decided}
+        name={pickRow?.who ?? ''}
+        priceMinor={pickRow?.priceMinor ?? 0}
+        feeRate={fees.posterFee}
+        planB={planB}
+        fineNote={hireFineNote({ fineMinor: Math.round((pickRow?.priceMinor ?? 0) * cancelPct), finePct: Math.round(cancelPct * 100), money: formatINR })}
+        newDate={pickTiming?.kind === 'more' ? pickTiming.text.replace('Asks for more time: ', '') : undefined}
+        busy={busy}
+        onCancel={() => setHireAsk(false)}
+        onConfirm={() => {
+          setHireAsk(false);
+          void handleLock();
+        }}
+        onHelp={() => {
+          setHireAsk(false);
+          go('contact', { topic: 'task', taskId, taskTitle: title });
+        }}
+      />
       <AddFundsSheet
         visible={shortBy !== null}
         initialMinor={shortBy ?? undefined}

@@ -10,7 +10,10 @@ import { MAX_PRICE_INR, MIN_PRICE_INR, maxPriceNote } from '../lib/limits';
 import { maskContacts } from '../lib/mask';
 import { reportError } from '../lib/errors';
 import { DateTimeSheet } from './DateTimeSheet';
-import { BottomSheet, Field, PrimaryButton, rupees } from './kit';
+import { BottomSheet, Field, PointList, PrimaryButton, rupees } from './kit';
+import { formatINR } from './ui';
+import { EDIT_ENDS_INVITE, offerPoints } from '../lib/consequences';
+import { useFees } from '../lib/useFees';
 import { offerSentWords, type AutoHire } from '../lib/offerWords';
 import { Icon } from './Icon';
 import { SafetyCardSheet } from './SafetyCardSheet';
@@ -55,6 +58,7 @@ export function BidSheet({
   onClose,
   onPlaced,
   quietSent = false,
+  inviteLive = false,
 }: {
   task: Task | null;
   visible: boolean;
@@ -63,8 +67,11 @@ export function BidSheet({
   onPlaced?: (info?: { created: boolean; priceMinor: number; counter: boolean; autoHire?: AutoHire }) => void;
   /** The caller shows its own "Offer sent" sheet, so no toast for a new offer. */
   quietSent?: boolean;
+  /** This worker has a live invite for the task: changing the price or the date ends it. */
+  inviteLive?: boolean;
 }) {
   const t = useTheme();
+  const { commission } = useFees();
   const { flash, celebrate } = useActions();
   const { userId, guest } = useAuth();
   // A guest's half-written offer survives the sign-up: the effect below must not wipe it when the account appears.
@@ -375,13 +382,16 @@ export function BidSheet({
               ) : null}
             </View>
 
-            {auto ? (
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 14, backgroundColor: t.colors.accentSoft, borderRadius: 10, padding: 12 }}>
-                <Icon name="bolt" size={16} color={t.colors.accentDeep} />
-                <RNText style={tx('500', 12, t.colors.accentDeep, { flex: 1, lineHeight: 17 })}>
-                  This task is auto-hire: a price at or under {rupees(budget)} can get you the task straight away.
-                </RNText>
-              </View>
+            {/* The sheet is the confirm step, so what sending means is said here (plan 1.40 A). */}
+            {!blocked && asked > 0 ? (
+              <PointList
+                points={[
+                  ...offerPoints({ net: formatINR(Math.round(asked * 100 * (1 - commission))), commission, auto }),
+                  ...(existing && inviteLive ? [EDIT_ENDS_INVITE] : []),
+                ]}
+                color={t.colors.accentDeep}
+                style={{ marginTop: 14, backgroundColor: t.colors.accentSoft, borderRadius: 10, padding: 12 }}
+              />
             ) : null}
           </>
         )}

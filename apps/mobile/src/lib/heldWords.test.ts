@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agreedMinor, pctWords, releaseMessage, workerEarnsMinor } from './heldWords.ts';
+import { agreedMinor, pctWords, workerEarnsMinor } from './heldWords.ts';
+import { releaseWords } from './consequences.ts';
 
 const rates = { commission: 0.1, posterFee: 0.03 };
 
@@ -21,7 +22,7 @@ test('rates read as whole or tenths of a percent', () => {
 });
 
 test('W3-1: the release question does not say the whole held amount goes to the worker', () => {
-  const m = releaseMessage('Rs 103');
+  const m = releaseWords({ held: 'Rs 103', hunt: false, canAskChanges: true }).points.map((p) => p.text).join(' ');
   assert.match(m, /Rs 103 is held/);
   assert.doesNotMatch(m, /goes to the worker/);
   assert.match(m, /less the TaskDrop fee/);

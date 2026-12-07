@@ -47,7 +47,7 @@ export function TopUpSheet({
       {task ? (
         <>
           <RNText style={tx('500', 13, t.colors.muted, { lineHeight: 19, marginBottom: 6 })}>
-            {`Now ${formatINR(task.benchmark_minor)}${task.topup_pct ? ` with a ${task.topup_pct}% top-up` : ''}. A top-up raises what workers see; you pay only when you accept an offer.`}
+            {`Now ${formatINR(task.benchmark_minor)}${task.topup_pct ? ` with a ${task.topup_pct}% top-up` : ''}. A top-up raises what workers see; you pay only when you accept an offer. You can raise it again, but not lower it.`}
           </RNText>
           {nextTopUpSteps(task.topup_pct).map((pct) => {
             // 1.31 E: a step that would go above the top limit says so and is not sent.

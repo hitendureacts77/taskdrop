@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { View, Text as RNText, Pressable, ActivityIndicator } from 'react-native';
 import { Screen } from '../components/ui';
 import { Icon } from '../components/Icon';
-import { Field, Pill, PrimaryButton, TopBar } from '../components/kit';
+import { ConfirmDialog, Field, Pill, PrimaryButton, TopBar } from '../components/kit';
+import { takeDownServiceWords } from '../lib/consequences';
 import { ListingCard } from '../components/ListingCard';
 import { tx } from '../components/primitives';
 import { useTheme } from '../providers/ThemeProvider';
@@ -53,6 +54,7 @@ export function ListingEditScreen() {
   const [area, setArea] = useState<{ label: string; lat: number; lng: number } | null>(null);
   const [pickArea, setPickArea] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [removeAsk, setRemoveAsk] = useState(false);
 
   useEffect(() => {
     if (!taskId) return;
@@ -190,10 +192,21 @@ export function ListingEditScreen() {
       </Pressable>
     ) : null;
   const takeDown = loaded ? (
-    <Pressable onPress={() => void remove()} accessibilityRole="button" style={linkStyle}>
-      <Icon name="close" size={14} color={t.colors.signal} />
-      <RNText style={tx('700', 13, t.colors.signalDeep)}>Take this service down</RNText>
-    </Pressable>
+    <>
+      <Pressable onPress={() => setRemoveAsk(true)} disabled={busy} accessibilityRole="button" style={linkStyle}>
+        <Icon name="close" size={14} color={t.colors.signal} />
+        <RNText style={tx('700', 13, t.colors.signalDeep)}>Take this service down</RNText>
+      </Pressable>
+      <ConfirmDialog
+        visible={removeAsk}
+        {...takeDownServiceWords()}
+        onCancel={() => setRemoveAsk(false)}
+        onConfirm={() => {
+          setRemoveAsk(false);
+          void remove();
+        }}
+      />
+    </>
   ) : null;
 
   return (
