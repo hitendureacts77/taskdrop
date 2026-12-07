@@ -89,7 +89,7 @@ test('the production address is built from the password with the ref fixed in co
 
 // ------------------------------------------------------- database checks --
 
-const settings = { dev_otp_for_all: false, admin_require_mfa: true, payout_method: 'manual', ...EXPECTED_SETTINGS };
+const settings = { dev_otp_for_all: false, admin_require_mfa: true, ...EXPECTED_SETTINGS };
 const cleanDb = {
   settings,
   environment: 'production',
@@ -123,7 +123,6 @@ test('each bad database state is caught as critical', () => {
   assert.deepEqual(codesDb({ realtime_public_tables: 1 }), ['LIVE_TABLE_BROADCASTS']);
   assert.deepEqual(codesDb({ vault_forbidden: ['ALLOW_ANY_OTP', 'TEST_PHONES'] }), ['ALLOW_ANY_OTP_SET', 'TEST_PHONES_SET']);
   assert.deepEqual(codesDb({ razorpay_prefixes: { RAZORPAY_KEY_ID: 'rzp_test_' } }), ['RAZORPAY_KEY_ID_IS_TEST_KEY']);
-  assert.deepEqual(codesDb({ razorpay_prefixes: { RAZORPAYX_KEY_ID: 'rzp_test_' } }), ['RAZORPAYX_KEY_ID_IS_TEST_KEY']);
   assert.deepEqual(codesDb({ gateway_secret: false }), ['GATEWAY_SECRET_MISSING']);
 });
 
@@ -135,7 +134,7 @@ test('an unreadable or empty state never reads as safe', () => {
 });
 
 test('a changed money setting is a warning, not an alarm', () => {
-  const f = judgeDatabase({ ...cleanDb, settings: { ...settings, worker_commission_pct: 0.12, promotion_durations_days: [1, 3], payout_method: 'razorpayx' } });
+  const f = judgeDatabase({ ...cleanDb, settings: { ...settings, worker_commission_pct: 0.12, promotion_durations_days: [1, 3] } });
   assert.deepEqual(criticalOf(f), []);
   assert.deepEqual(f.map((x) => x.code).sort(), ['SETTING_PROMOTION_DURATIONS_DAYS', 'SETTING_WORKER_COMMISSION_PCT']);
   assert.ok(judgeDatabase({ ...cleanDb, settings: { ...settings, worker_commission_pct: '0.10' } }).length === 0); // jsonb number as text
@@ -149,22 +148,22 @@ verify_jwt = false
 [functions.api]
 verify_jwt = true
 # [functions.fake] verify_jwt = false
-[functions.razorpayx-webhook]
-verify_jwt = false  # RazorpayX signs its calls
+[functions.razorpay-webhook]
+verify_jwt = false  # Razorpay signs its calls
 [auth]
 verify_jwt = false
 `;
 
 test('the expected login check comes from config.toml, default on', () => {
-  assert.deepEqual(expectedVerifyJwt(config, ['api', 'phone-auth', 'razorpayx-webhook', 'places-search']), {
-    api: true, 'phone-auth': false, 'razorpayx-webhook': false, 'places-search': true,
+  assert.deepEqual(expectedVerifyJwt(config, ['api', 'phone-auth', 'razorpay-webhook', 'places-search']), {
+    api: true, 'phone-auth': false, 'razorpay-webhook': false, 'places-search': true,
   });
 });
 
-const expected = { api: true, 'phone-auth': false, 'razorpayx-webhook': false };
+const expected = { api: true, 'phone-auth': false, 'razorpay-webhook': false };
 const cleanPlatform = {
   secretNames: ['SENTRY_DSN', 'INNGEST_SIGNING_KEY'],
-  functions: [{ slug: 'api', verify_jwt: true }, { slug: 'phone-auth', verify_jwt: false }, { slug: 'razorpayx-webhook', verify_jwt: false }],
+  functions: [{ slug: 'api', verify_jwt: true }, { slug: 'phone-auth', verify_jwt: false }, { slug: 'razorpay-webhook', verify_jwt: false }],
   auth: {
     hook_before_user_created_enabled: true,
     hook_before_user_created_uri: 'pg-functions://postgres/public/hook_before_user_created',
@@ -182,7 +181,7 @@ test('each bad platform state is caught as critical', () => {
   assert.deepEqual(codesP({ secretNames: ['ALLOW_ANY_OTP'] }), ['ALLOW_ANY_OTP_SET']);
   assert.deepEqual(codesP({ secretNames: ['TEST_PHONES'] }), ['TEST_PHONES_SET']);
   assert.deepEqual(codesP({ secretNames: ['APP_CHECK_DEBUG_TOKEN', 'EXPO_PUBLIC_APP_CHECK_DEBUG_TOKEN'] }), ['APP_CHECK_DEBUG_TOKEN_SET', 'EXPO_PUBLIC_APP_CHECK_DEBUG_TOKEN_SET']);
-  assert.deepEqual(codesP({ functions: cleanPlatform.functions.map((f) => (f.slug === 'razorpayx-webhook' ? { ...f, verify_jwt: true } : f)) }), ['VERIFY_JWT_razorpayx-webhook']);
+  assert.deepEqual(codesP({ functions: cleanPlatform.functions.map((f) => (f.slug === 'razorpay-webhook' ? { ...f, verify_jwt: true } : f)) }), ['VERIFY_JWT_razorpay-webhook']);
   assert.deepEqual(codesP({ functions: cleanPlatform.functions.filter((f) => f.slug !== 'api') }), ['FUNCTION_MISSING_api']);
   assert.deepEqual(codesP({ auth: { ...cleanPlatform.auth, hook_before_user_created_enabled: false } }), ['SIGNUP_GUARD_HOOK_OFF']);
   assert.deepEqual(codesP({ auth: { ...cleanPlatform.auth, hook_before_user_created_uri: 'pg-functions://postgres/public/other' } }), ['SIGNUP_GUARD_HOOK_OFF']);

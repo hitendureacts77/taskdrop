@@ -398,34 +398,6 @@ async function handle(req: Request, requestId: string): Promise<Response> {
     if (refused) return refused;
   }
 
-  /**
-   * Another of our functions, as the caller. Best-effort: a failure here never fails the request.
-   * It runs after the answer is sent, so the person is not kept waiting for a second function (a withdrawal
-   * request took 0.8 to 1.6 s with the hand-off to RazorpayX in front of the answer; the Phase 5 target is
-   * under 1 s). The request itself is already saved, and the hand-off can be repeated by an admin or the sweep.
-   */
-  const callFunction = (name: string, payload: unknown): Promise<void> => {
-    background(handOff(name, payload));
-    return Promise.resolve();
-  };
-  const handOff = async (name: string, payload: unknown) => {
-    try {
-      // Pinned next to the database, like every call the app makes.
-      await fetch(`${url}/functions/v1/${name}?forceFunctionRegion=ap-south-1`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${jwt}`,
-          apikey: anonKey,
-          "Content-Type": "application/json",
-          "x-region": "ap-south-1",
-        },
-        body: JSON.stringify(payload),
-      });
-    } catch (e) {
-      background(log("error", "function hand-off failed", { target: name, error: e instanceof Error ? e.message : String(e) }));
-    }
-  };
-
   /** The caller's own folder only, with the service role. Best-effort, like removeMedia. */
   const ownFolder = `${userId}/`;
   const removeOwnFiles = async (paths: string[]) => {
@@ -491,7 +463,7 @@ async function handle(req: Request, requestId: string): Promise<Response> {
         (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil?.(job);
       }
     : undefined;
-  const ctx = { db: db as unknown as Db, userId, callFunction, removeOwnFiles, catalogEmbeddings, catalogRpc, client, controls, phoneVerified, usernameSet, imagekit, memo: publicMemo, searchFill: admin ? searchFiller(admin) : undefined, chatGuard };
+  const ctx = { db: db as unknown as Db, userId, removeOwnFiles, catalogEmbeddings, catalogRpc, client, controls, phoneVerified, usernameSet, imagekit, memo: publicMemo, searchFill: admin ? searchFiller(admin) : undefined, chatGuard };
   const onUnexpected = (e: unknown) => {
     // Both finish in the background after the response is sent.
     background(log("error", "op failed", { op: String(body.op), user_id: userId, error: e instanceof Error ? e.message : String(e) }));

@@ -237,7 +237,12 @@ begin
        v_worker)) then
     raise exception 'FAIL F-05: a user can set payout_destinations.rzp_fund_account_id';
   end if;
-  insert into public.payout_destinations (user_id, kind, label, upi_id) values (v_worker, 'upi', 'x', 'workertest@okaxis');
+  -- 339: nobody saves a UPI or bank for withdrawals any more, so no plain insert works either
+  if not pg_temp.refused(format(
+       'insert into public.payout_destinations (user_id, kind, label, upi_id) values (%L, ''upi'', ''x'', ''workertest@okaxis'')',
+       v_worker)) then
+    raise exception 'FAIL 339: a user can write payout_destinations';
+  end if;
 
   if not pg_temp.refused(format('update public.profiles set worker_rating_avg = 5, payout_upi = ''a@b'' where id = %L', v_worker)) then
     raise exception 'FAIL F-05: a user can write ratings or payout_upi on their profile';

@@ -2,8 +2,8 @@
 --
 -- Fills @helooo (phone 9000000000) with a worker's history -- finished jobs
 -- (cleared and still clearing), one in progress, one waiting to start, one
--- awaiting approval, open quotes, saved jobs, a service listing, a
--- withdrawal and reviews -- and a poster's side: an open request with three
+-- awaiting approval, open quotes, saved jobs, a service listing
+-- and reviews -- and a poster's side: an open request with three
 -- quotes, one in progress, one finished and reviewed, and an urgent one.
 -- The other party on each job is one of the project's existing test accounts.
 --
@@ -200,12 +200,6 @@ begin
     50000, 1440, 'Remote', now() - interval '6 days', 'Writing & Content', '{Content writing}', 'easy', 'service');
   insert into private.demo_seed (tbl, row_id) values ('tasks', t);
 
-  -- A withdrawal to UPI.
-  insert into payouts (user_id, amount_minor, status, destination, reference, created_at, updated_at)
-  values (h, 100000, 'paid', 'helooo@upi', 'DEMO-UPI-0001', now() - interval '4 days', now() - interval '4 days')
-  returning id into r;
-  insert into private.demo_seed (tbl, row_id) values ('payouts', r);
-
   ------------------------------------------------------------------ poster --
 
   -- P1: open request with three quotes to compare.
@@ -272,12 +266,7 @@ begin
     'Errands & Delivery', '{Errands}', 'easy', now() + interval '5 hours');
   insert into private.demo_seed (tbl, row_id) values ('tasks', t);
 
-  ------------------------------------------------------- wallet and profile --
-
-  -- Earned after 20% commission: W1 960 + W3 1,200 cleared, W2 640 clearing;
-  -- 1,000 withdrawn.
-  insert into wallets (user_id, balance_minor, clearing_minor) values (h, 116000, 64000)
-  on conflict (user_id) do update set balance_minor = 116000, clearing_minor = 64000;
+  ------------------------------------------------------- profile --
 
   update profiles set
     worker_rating_avg = 4.67, worker_rating_count = 3,

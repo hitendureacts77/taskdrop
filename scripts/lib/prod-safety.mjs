@@ -24,7 +24,7 @@ export const FORBIDDEN_SECRET_NAMES = [
 ];
 
 /** Razorpay key ids whose kind is checked (only the 9-character prefix is ever read). */
-export const RAZORPAY_KEY_NAMES = ["RAZORPAY_KEY_ID", "RAZORPAYX_KEY_ID"];
+export const RAZORPAY_KEY_NAMES = ["RAZORPAY_KEY_ID"];
 
 /**
  * "The settings production starts with" (docs/ULTIMATE_PLAN.md, task 5.9). Every value below is what the migrations
@@ -36,23 +36,15 @@ export const EXPECTED_SETTINGS = {
   worker_commission_pct: 0.1,
   post_start_cancel_penalty_pct: 0.05,
   review_window_days: 3,
-  clearing_period_days: 7,
-  min_topup_minor: 5000,
-  min_withdraw_minor: 10000,
-  max_withdraw_minor: 10000000,
   max_video_seconds: 60,
   promotion_daily_budgets_minor: [5000, 8000, 15000, 30000],
   promotion_durations_days: [1, 3, 7],
   new_account_max_task_minor: 500000,
-  new_account_max_withdraw_day_minor: 500000,
   new_account_days: 30,
   new_account_tasks: 3,
 };
-/** payout_method starts as "manual" (task 6.2 switches it to "razorpayx"); either is fine. */
-export const PAYOUT_METHODS = ["manual", "razorpayx"];
-
 /** Every settings key the state query reads. */
-export const SETTINGS_KEYS = ["dev_otp_for_all", "admin_require_mfa", "payout_method", ...Object.keys(EXPECTED_SETTINGS)];
+export const SETTINGS_KEYS = ["dev_otp_for_all", "admin_require_mfa", ...Object.keys(EXPECTED_SETTINGS)];
 
 /** The gateway lockdown (supabase/lockdown/gateway_only.sql) as it shows in pg_roles.rolconfig for `authenticator`. */
 export const GATEWAY_CONFIG = ["pgrst.db_pre_request=private.require_gateway", "pgrst.openapi_mode=disabled"];
@@ -144,7 +136,6 @@ export function judgeDatabase(db) {
   for (const [key, expected] of Object.entries(EXPECTED_SETTINGS)) {
     if (!sameValue(s[key], expected)) warn(`SETTING_${key.toUpperCase()}`, `${key} differs from the production starting value in task 5.9 (fine if the admin changed it on purpose).`);
   }
-  if (!PAYOUT_METHODS.includes(s.payout_method)) warn("SETTING_PAYOUT_METHOD", "payout_method is neither manual nor razorpayx.");
   return out;
 }
 

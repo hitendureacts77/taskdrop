@@ -107,7 +107,7 @@ console.log('\nRazorpay API keys');
   const r = ANON
     ? await post(
         'razorpay',
-        { action: 'create-link', purpose: 'topup', amountMinor: 100 },
+        { action: 'create-link', purpose: 'promotion', amountMinor: 100 },
         { Authorization: `Bearer ${ANON}`, apikey: ANON },
       )
     : null;

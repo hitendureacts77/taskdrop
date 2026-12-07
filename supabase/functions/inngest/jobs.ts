@@ -67,18 +67,6 @@ export function alertFor(eventName: string, d: Record<string, unknown>, who?: st
         title: d.reopened === true ? "Help request reopened" : "New help request",
         body: `${text(who ?? d.from)} · ${text(d.category, "other")}. Open Help requests to read it.`,
       };
-    case "withdrawal.requested":
-      return {
-        kind: "withdrawal",
-        title: `Withdrawal requested: ${rupees(d.amount_rupees)}`,
-        body: `${text(who ?? d.name)} via ${text(d.via, "UPI or bank")}`,
-      };
-    case "payout.failed":
-      return {
-        kind: "payout_failed",
-        title: `Payout failed: ${rupees(d.amount_rupees)}`,
-        body: `${text(who ?? d.name)}. Open Payouts to see why.`,
-      };
     case "dispute.opened":
       return {
         kind: "dispute",
@@ -113,8 +101,6 @@ export function personIdFor(eventName: string, d: Record<string, unknown>): stri
 /** The events that produce an alert, so the function's triggers cannot drift from alertFor. */
 export const ALERT_EVENTS = [
   "taskdrop/support.opened",
-  "taskdrop/withdrawal.requested",
-  "taskdrop/payout.failed",
   "taskdrop/dispute.opened",
   "taskdrop/money.mismatch",
   "taskdrop/money.move_failed",
@@ -191,10 +177,10 @@ export const PLAIN_PUSH: Readonly<Record<string, { title: string; body: string }
   // Payouts: amounts and the bank's failure reason.
   payout_paid: { title: "Your payout update is ready", body: "Open taskdrop to see it." },
   payout_failed: { title: "Your payout update is ready", body: "Open taskdrop to see it." },
-  // Wallet: amounts, names and task titles.
-  wallet: { title: "Your wallet has an update", body: "Open taskdrop to see it." },
-  wallet_refund: { title: "Your wallet has an update", body: "Open taskdrop to see it." },
-  cancel_fine: { title: "Your wallet has an update", body: "Open taskdrop to see it." },
+  // Money: amounts, names and task titles.
+  wallet: { title: "Your money has an update", body: "Open taskdrop to see it." },
+  wallet_refund: { title: "Your money has an update", body: "Open taskdrop to see it." },
+  cancel_fine: { title: "Your money has an update", body: "Open taskdrop to see it." },
   // Plan B money notices: names, amounts and task titles stay off the lock screen (owner decision H42).
   money_refunded: { title: "Your payment has an update", body: "Open taskdrop to see it." },
   money_released: { title: "Your payment has an update", body: "Open taskdrop to see it." },

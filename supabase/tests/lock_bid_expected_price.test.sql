@@ -30,7 +30,7 @@ declare
   v_bid    uuid;
   v_bid2   uuid;
   v_row    public.tasks;
-  v_bal    bigint;
+  v_hold   public.task_holds;
   v_msg    text;
   v_n      int;
 begin
@@ -43,7 +43,6 @@ begin
   values (v_poster, 'Price Poster'), (v_worker, 'Price Worker')
   on conflict (id) do nothing;
   insert into public.wallets (user_id) values (v_poster), (v_worker) on conflict (user_id) do nothing;
-  update public.wallets set balance_minor = 1000000 where user_id = v_poster;
 
   -- Both overloads exist and a one- or two-argument call is not ambiguous.
   select count(*) into v_n from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -78,8 +77,7 @@ begin
     format('a changed offer must be refused, got %s', coalesce(v_msg, 'it was accepted'));
 
   perform pg_temp.as_operator();
-  select balance_minor into v_bal from public.wallets where user_id = v_poster;
-  assert v_bal = 1000000, format('nothing may be charged for a refused hire, balance %s', v_bal);
+  assert not exists (select 1 from public.task_holds where task_id = v_task), 'a refused hire opens no hold';
   assert (select status from public.tasks where id = v_task) = 'OPEN', 'the task stays open';
 
   -- With the new price seen, the hire goes through at that price.
@@ -87,9 +85,11 @@ begin
   v_row := public.lock_bid(v_bid, 'one_time', 150000);
   assert v_row.status = 'LOCKED' and v_row.locked_minor = 150000, 'the hire is at the price seen';
   perform pg_temp.as_operator();
-  select balance_minor into v_bal from public.wallets where user_id = v_poster;
-  assert v_bal = 1000000 - round(150000 * (1 + private.setting_num('poster_service_fee_pct', 0.03))),
-    format('charged the seen price plus the fee, balance %s', v_bal);
+  select * into v_hold from public.task_holds where task_id = v_task;
+  assert v_hold.status = 'awaiting_payment' and v_hold.offer_minor = 150000
+     and v_hold.charged_minor = round(150000 * (1 + private.setting_num('poster_service_fee_pct', 0.03))),
+    format('the hold is for the seen price plus the fee, got %s / %s / %s', v_hold.status, v_hold.offer_minor, v_hold.charged_minor);
+  assert (select balance_minor from public.wallets where user_id = v_poster) = 0, 'hiring never touches the wallet';
 
   -- An old app build sends no price: the one-argument call still works.
   perform pg_temp.become(v_poster);

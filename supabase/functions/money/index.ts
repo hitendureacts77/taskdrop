@@ -110,7 +110,7 @@ Deno.serve(guarded("money", async (req: Request) => {
   const userId = user.id;
   if (!body) return json(refuse("Expected a JSON body", "BAD_JSON"), 400);
   if (cfgRead.error) return json(refuse("Payments are not available right now.", "UNAVAILABLE", { retryable: true }), 503);
-  const cfg = cfgRead.data as { flow: string; provider: string; paused: boolean };
+  const cfg = cfgRead.data as { provider: string; paused: boolean };
 
   // ---- Get paid ----------------------------------------------------------------------------
   if (body.action === "payout-setup") {
@@ -190,7 +190,6 @@ Deno.serve(guarded("money", async (req: Request) => {
 
   // ---- checkout ----------------------------------------------------------------------------
   if (body.action === "checkout") {
-    if (cfg.flow !== "plan_b") return json(refuse("This task is paid from the wallet.", "WALLET_FLOW"), 409);
     const { data: terms, error: termsErr } = await admin.rpc("plan_b_checkout_terms", { p_task_id: taskId, p_user: userId });
     if (termsErr) return json(refuseDb(termsErr), 409);
     const t = terms as Record<string, unknown>;
@@ -241,7 +240,6 @@ Deno.serve(guarded("money", async (req: Request) => {
 
   // ---- invite rounds (292) ------------------------------------------------------------------
   if (body.action === "fund-checkout") {
-    if (cfg.flow !== "plan_b") return json(refuse("This task is paid from the wallet.", "WALLET_FLOW"), 409);
     const { data: terms, error: termsErr } = await admin.rpc("plan_b_fund_terms", { p_task_id: taskId, p_user: userId });
     if (termsErr) return json(refuseDb(termsErr), 409);
     const t = terms as Record<string, unknown>;

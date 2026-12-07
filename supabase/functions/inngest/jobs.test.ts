@@ -37,15 +37,6 @@ test("every alerting event has an alert, and nothing else does", () => {
 });
 
 test("alert wording carries the facts and survives missing fields", () => {
-  const w = alertFor("taskdrop/withdrawal.requested", { amount_rupees: 12500, name: "Asha", via: "UPI" });
-  assert.equal(w?.title, "Withdrawal requested: ₹12,500");
-  assert.equal(w?.body, "Asha via UPI");
-
-  const f = alertFor("taskdrop/payout.failed", { amount_rupees: 499.5, name: "Ravi" });
-  assert.equal(f?.kind, "payout_failed");
-  assert.equal(f?.title, "Payout failed: ₹499.5");
-  assert.equal(f?.body, "Ravi. Open Payouts to see why.");
-
   const d = alertFor("taskdrop/dispute.opened", {});
   assert.equal(d?.title, "Dispute opened");
   assert.equal(d?.body, "Poster: someone. Open Disputes to decide.");
@@ -60,14 +51,11 @@ test("alert wording carries the facts and survives missing fields", () => {
 });
 
 test("alerts name people from a database lookup; events carry ids only", () => {
-  const w = alertFor("taskdrop/withdrawal.requested", { amount_rupees: 100, user_id: "u1", via: "UPI" }, "Asha");
-  assert.equal(w?.body, "Asha via UPI");
-  assert.equal(alertFor("taskdrop/payout.failed", { user_id: "u1" })?.body, "someone. Open Payouts to see why.");
   assert.equal(alertFor("taskdrop/dispute.opened", { poster_id: "p1" }, "Ravi")?.body, "Poster: Ravi. Open Disputes to decide.");
   assert.equal(alertFor("taskdrop/support.opened", { user_id: "u1", category: "payment" }, "Meera")?.body, "Meera · payment. Open Help requests to read it.");
   assert.equal(personIdFor("taskdrop/dispute.opened", { poster_id: "p1", user_id: "x" }), "p1");
   assert.equal(personIdFor("taskdrop/support.opened", { user_id: "u1" }), "u1");
-  assert.equal(personIdFor("taskdrop/payout.failed", {}), null);
+  assert.equal(personIdFor("taskdrop/something.else", {}), null);
 });
 
 test("text a person typed never reaches an alert or its stored data, even from an old queued event", () => {
@@ -82,7 +70,7 @@ test("text a person typed never reaches an alert or its stored data, even from a
     amount_rupees: 100,
     ticket_id: "t1",
   };
-  for (const name of ["support.opened", "payout.failed", "dispute.opened"]) {
+  for (const name of ["support.opened", "dispute.opened"]) {
     const a = alertFor("taskdrop/" + name, old);
     assert.ok(a, name);
     assert.doesNotMatch(`${a?.title} ${a?.body}`, /9876543210|asha@okbank|Cross Road|Call me|not found/, name);

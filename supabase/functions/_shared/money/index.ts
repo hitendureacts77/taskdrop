@@ -224,14 +224,6 @@ export function fundSyncStatus(res: unknown, after: AfterRead): string {
   return after.status;
 }
 
-/**
- * Plan B has no wallet (DESIGN.md section 1): a top-up paid now is collected by Razorpay and never credited
- * (credit_topup does nothing under plan_b), so no top-up link may be opened. `flow` is the `money_flow`
- * setting's value. Returns the refusal to show, or null when top-ups are still the wallet flow's.
- */
-export function topupRefusal(flow: unknown): string | null {
-  return flow === "plan_b" ? "Top-ups are closed. Pay for each task when you hire. Nothing was charged." : null;
-}
 
 // ------------------------------------------------------------------------------- Get paid --
 

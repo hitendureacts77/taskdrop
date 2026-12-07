@@ -20,12 +20,12 @@ test('a function that is on no list fails', () => {
 
 test('a login function needs the caller check and the limit', () => {
   const both = 'await admin.auth.getUser(jwt); import { withinRate } from "../_shared/rateLimit.ts";';
-  assert.deepEqual(problemsFor('razorpayx-payouts', both, config), []);
-  assert.equal(problemsFor('razorpayx-payouts', 'await admin.auth.getUser(jwt);', config).length, 1);
-  assert.equal(problemsFor('razorpayx-payouts', 'import { withinRate } from "../_shared/rateLimit.ts";', config).length, 1);
-  assert.equal(problemsFor('razorpayx-payouts', '', config).length, 2);
+  assert.deepEqual(problemsFor('razorpay', both, config), []);
+  assert.equal(problemsFor('razorpay', 'await admin.auth.getUser(jwt);', config).length, 1);
+  assert.equal(problemsFor('razorpay', 'import { withinRate } from "../_shared/rateLimit.ts";', config).length, 1);
+  assert.equal(problemsFor('razorpay', '', config).length, 2);
   // _shared/caller.ts asks the auth service and counts the per-person limit in one call (full app review F3).
-  assert.deepEqual(problemsFor('razorpayx-payouts', 'const caller = await checkCaller(admin, req, "payouts", { bucket: "payouts", perMinute: 10 });', config), []);
+  assert.deepEqual(problemsFor('razorpay', 'const caller = await checkCaller(admin, req, "razorpay", { bucket: "razorpay", perMinute: 10 });', config), []);
 });
 
 test('the places search keeps counting its quota', () => {
@@ -34,9 +34,9 @@ test('the places search keeps counting its quota', () => {
 
 test('a door whose callers hold no login must say so in the config', () => {
   const signed = 'x-razorpay-signature';
-  const open = '[functions.razorpayx-webhook]\nverify_jwt = false\n';
-  assert.deepEqual(problemsFor('razorpayx-webhook', signed, open), []);
-  const p = problemsFor('razorpayx-webhook', signed, config);
+  const open = '[functions.razorpay-webhook]\nverify_jwt = false\n';
+  assert.deepEqual(problemsFor('razorpay-webhook', signed, open), []);
+  const p = problemsFor('razorpay-webhook', signed, config);
   assert.equal(p.length, 1);
   assert.match(p[0], /verify_jwt = false/);
 });

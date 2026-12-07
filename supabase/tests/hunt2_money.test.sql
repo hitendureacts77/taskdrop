@@ -1,8 +1,8 @@
 -- Money and job-flow guards from security hunt 2.14, rounds D and E (migration 148).
 --
 -- H51 a quote at or below zero is refused by the database, and lock_bid refuses one too.
--- H53 a card-paid job a helper backed out of cannot hire a dearer quote on the old
---     money; a wallet-paid job is charged the difference; payouts never pass what was paid in.
+-- H53 a card-paid job a helper backed out of cannot start a dearer hire on the old money (the hire opens a
+--     hold for the new price; 339: no wallet difference any more); payouts never pass what was paid in.
 -- H54 a helper who backed out cannot start the job the poster gave to someone else.
 -- B20 a poster cannot report a problem before the work is sent.
 --
@@ -26,6 +26,18 @@ language plpgsql as $$
 begin
   perform set_config('request.jwt.claims', '', true);
   perform set_config('role', 'postgres', true);
+end;
+$$;
+
+create or replace function pg_temp.hold_of(p_task uuid) returns public.task_holds
+language plpgsql as $$
+declare
+  v_hold public.task_holds;
+begin
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('role', 'postgres', true);
+  select * into v_hold from public.task_holds where task_id = p_task order by created_at desc limit 1;
+  return v_hold;
 end;
 $$;
 
@@ -79,6 +91,7 @@ declare
   v_before bigint;
   v_after  bigint;
   v_paid   bigint;
+  v_hold   public.task_holds;
 begin
   -- The seed people exist in the seeded test database; make sure of it either way.
   insert into auth.users (id, instance_id, aud, role, email, encrypted_password,
@@ -94,6 +107,10 @@ begin
   insert into public.wallets (user_id) values (v_asha), (v_ravi), (v_meera)
   on conflict (user_id) do nothing;
   update public.wallets set balance_minor = 1000000 where user_id = v_asha;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform public.plan_b_save_payee(v_meera, 'simulated', 'acc_hunt2_meera', 'active', 'upi', 'UPI ••••@okaxis');
+  perform public.plan_b_save_payee(v_ravi, 'simulated', 'acc_hunt2_ravi', 'active', 'upi', 'UPI ••••@okaxis');
+  perform set_config('request.jwt.claims', '', true);
   -- A block between the three (left by another test run) would stop the offers below.
   delete from public.blocks
    where blocker_id in (v_asha, v_ravi, v_meera) and blocked_id in (v_asha, v_ravi, v_meera);
@@ -133,12 +150,12 @@ begin
   insert into public.bids (task_id, worker_id, price_minor, time_limit_minutes)
   values (v_task, v_ravi, -100000, 60) returning id into v_bid;
   perform pg_temp.become(v_asha);
-  v_before := (select balance_minor from public.wallets where user_id = v_asha);
   v_err := pg_temp.try(format('select public.lock_bid(%L)', v_bid));
   if v_err is null then raise exception 'FAIL H51: lock_bid accepted a quote of minus Rs 1,000'; end if;
-  if (select balance_minor from public.wallets where user_id = v_asha) <> v_before then
-    raise exception 'FAIL H51: the wallet changed when a negative quote was refused';
+  if (pg_temp.hold_of(v_task)).id is not null then
+    raise exception 'FAIL H51: a hold was opened when a negative quote was refused';
   end if;
+  perform pg_temp.become(v_asha);
   perform pg_temp.as_owner();
   delete from public.bids where id = v_bid;
   alter table public.bids add constraint bids_price_minor_range
@@ -157,28 +174,32 @@ begin
   insert into public.bids (task_id, worker_id, price_minor, time_limit_minutes)
   values (v_task, v_meera, 400000, 240) returning id into v_bid;
 
-  perform pg_temp.become(v_asha);
-  v_before := (select balance_minor from public.wallets where user_id = v_asha);
-  v_err := pg_temp.try(format('select public.lock_bid(%L)', v_bid));
-  if v_err is null then
-    raise exception 'FAIL H53: a quote four times what was paid by card was accepted with no new payment';
-  end if;
-  if v_err not like '%higher than what you paid%' then
-    raise exception 'FAIL H53: refused for the wrong reason: %', v_err;
-  end if;
-  if (select balance_minor from public.wallets where user_id = v_asha) <> v_before
-     or (select status::text from public.tasks where id = v_task) <> 'OPEN' then
-    raise exception 'FAIL H53: a refused quote still changed the wallet or the task';
-  end if;
-
-  -- A quote within what was paid still works, with no new charge (the old behaviour).
-  perform pg_temp.become(v_meera);
-  update public.bids set price_minor = 90000 where id = v_bid;
+  -- 339: a dearer hire opens a hold for the new price; the old card money does not cover it, so the work cannot start.
   perform pg_temp.become(v_asha);
   perform public.lock_bid(v_bid);
-  if (select status::text from public.tasks where id = v_task) <> 'LOCKED'
-     or (select balance_minor from public.wallets where user_id = v_asha) <> v_before then
-    raise exception 'FAIL H53: a cheaper quote on a card-paid job did not lock for free';
+  v_hold := pg_temp.hold_of(v_task);
+  if v_hold.status <> 'awaiting_payment' or v_hold.offer_minor <> 400000
+     or v_hold.charged_minor <> round(400000 * (1 + v_fee))::bigint then
+    raise exception 'FAIL H53: a dearer hire should open a hold for the new price, got % %', v_hold.status, v_hold.charged_minor;
+  end if;
+  perform pg_temp.become(v_meera);
+  v_err := pg_temp.try(format('select public.start_task(%L)', v_task));
+  if v_err is null or v_err not like '%not been fully paid%' then
+    raise exception 'FAIL H53: a quote four times what was paid by card started on the old money: %', v_err;
+  end if;
+
+  -- A quote within what was paid still starts on the old money (an in-flight card job), on a fresh job.
+  perform pg_temp.as_owner();
+  v_task := pg_temp.card_job(v_ravi, 100000, round(100000 * (1 + v_fee))::bigint, 'LOCKED', 'assigned');
+  perform pg_temp.become(v_ravi);
+  perform public.cancel_task(v_task, 'hunt2');
+  perform pg_temp.become(v_meera);
+  insert into public.bids (task_id, worker_id, price_minor, time_limit_minutes)
+  values (v_task, v_meera, 90000, 240) returning id into v_bid;
+  perform pg_temp.become(v_asha);
+  perform public.lock_bid(v_bid);
+  if (select status::text from public.tasks where id = v_task) <> 'LOCKED' then
+    raise exception 'FAIL H53: a cheaper quote on a card-paid job did not lock';
   end if;
 
   -- ---- H54: the helper who backed out cannot take the job back ---------------------------------
@@ -246,12 +267,16 @@ begin
   v_before := (select balance_minor from public.wallets where user_id = v_asha);
   perform public.lock_bid(v_bid);
   v_after := (select balance_minor from public.wallets where user_id = v_asha);
-  if v_before - v_after <> round(200000 * (1 + v_fee))::bigint - round(100000 * (1 + v_fee))::bigint then
-    raise exception 'FAIL H53: the wallet was charged %, not the difference', v_before - v_after;
+  if v_before <> v_after then
+    raise exception 'FAIL H53: hiring changed the wallet by %', v_before - v_after;
   end if;
-  if (select funded_minor from public.tasks where id = v_task) <> round(200000 * (1 + v_fee))::bigint then
-    raise exception 'FAIL H53: the job does not record the full amount paid';
+  v_hold := pg_temp.hold_of(v_task);
+  if v_hold.status <> 'awaiting_payment' or v_hold.charged_minor <> round(200000 * (1 + v_fee))::bigint then
+    raise exception 'FAIL H53: a dearer hire on a wallet-paid job should ask for the full new price, got % %', v_hold.status, v_hold.charged_minor;
   end if;
+  perform pg_temp.become(v_meera);
+  v_err := pg_temp.try(format('select public.start_task(%L)', v_task));
+  if v_err is null then raise exception 'FAIL H53: a dearer hire started on the old money'; end if;
 
   -- ---- H53: payouts never pass what was paid in (a job left short by the old code) -------------
   perform pg_temp.as_owner();

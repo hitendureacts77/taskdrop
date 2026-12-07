@@ -239,13 +239,6 @@ export function planBSplit(
   return { charged, fee: charged - offerMinor, commission, workerShare, fine, taskdropKeeps: charged - workerShare };
 }
 
-/** When cleared funds become withdrawable, given a completion timestamp. */
-export function clearAt(completedAt: Date): Date {
-  const d = new Date(completedAt);
-  d.setUTCDate(d.getUTCDate() + TIMING.CLEARING_PERIOD_DAYS);
-  return d;
-}
-
 /** When an unreviewed Work Done auto-completes, given the delivery timestamp. */
 export function autoCompleteAt(workDoneAt: Date): Date {
   const d = new Date(workDoneAt);

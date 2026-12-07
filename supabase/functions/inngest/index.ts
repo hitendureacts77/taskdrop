@@ -165,7 +165,7 @@ const jobFailureReport = inngest.createFunction(
 
 // -------------------------------------------------------------- team alerts --
 
-/** A help request, a withdrawal, a failed payout or a dispute becomes a message for the team. */
+/** A help request, a failed money move or a dispute becomes a message for the team. */
 const teamAlert = inngest.createFunction(
   { id: "team-alert", triggers: ALERT_EVENTS.map((event) => ({ event })), onFailure: reportFailure("team-alert") },
   async ({ event }) => {
@@ -441,7 +441,7 @@ const safetyAlarm = inngest.createFunction(
       environment: controls?.environment,
       devOtpForAll: otp?.value,
       env: Object.fromEntries(FORBIDDEN_IN_PRODUCTION.map((name) => [name, Deno.env.get(name)])),
-      razorpayKeyIds: { RAZORPAY_KEY_ID: await secret("RAZORPAY_KEY_ID"), RAZORPAYX_KEY_ID: await secret("RAZORPAYX_KEY_ID") },
+      razorpayKeyIds: { RAZORPAY_KEY_ID: await secret("RAZORPAY_KEY_ID") },
     });
     if (findings.length === 0) return { checked: true, allClear: true };
     const message = alarmMessage(findings);

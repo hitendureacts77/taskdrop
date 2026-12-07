@@ -3,9 +3,8 @@
 --   * a Hunt is posted with the database's own end time, and refuses the options it cannot go with;
 --   * normal offers on a Hunt are refused; finds after the end are refused; at most 3 finds each;
 --   * the poster cannot see the photo, the place, the pin or the note before accepting; a third person sees nothing;
---   * a short wallet refuses the accept and changes nothing; accepting pays the finder exactly as
---     confirm_release would (commission, clearing), charges the poster the reward plus the service fee,
---     closes the other finds and tells their finders;
+--   * accepting hires the finder and opens an unpaid hold; the payment (pay per task) holds the reward plus the
+--     service fee, opens the find, closes the other finds and tells their finders;
 --   * declining keeps the reason and keeps the find locked; asking for a part tells the finder.
 --
 -- Uses the seed people Asha (poster), Ravi and Meera (finders) and one made-up stranger.
@@ -13,9 +12,6 @@
 -- Run with:  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/city_hunt.test.sql
 
 begin;
-
--- Hunts run on the wallet flow only (migration 333); around_task_logic_333.test.sql checks the pay per task side.
-update public.settings set value = to_jsonb('wallet'::text) where key = 'money_flow';
 
 -- psql runs as postgres, which private.is_admin() treats as staff (migration 040); use the rule app callers get.
 create or replace function private.is_admin() returns boolean
@@ -36,6 +32,21 @@ language plpgsql as $$
 begin
   perform set_config('request.jwt.claims', '', true);
   perform set_config('role', 'postgres', true);
+end;
+$$;
+
+-- The payment company reports the money for the task's unpaid hold (the finder has a payee account to be paid).
+create or replace function pg_temp.pay(p_task uuid) returns text
+language plpgsql as $$
+declare
+  v_hold public.task_holds;
+begin
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform set_config('role', 'postgres', true);
+  select * into v_hold from public.task_holds where task_id = p_task and status = 'awaiting_payment';
+  perform public.plan_b_save_payee(v_hold.worker_id, 'simulated', 'acc_' || v_hold.worker_id, 'active', 'upi', 'UPI ••••@okaxis');
+  perform public.plan_b_set_order(v_hold.id, 'order_' || v_hold.id, 'https://checkout.test/' || v_hold.id);
+  return public.plan_b_mark_paid('order_' || v_hold.id, 'pay_' || v_hold.id, 'tr_' || v_hold.id, v_hold.charged_minor);
 end;
 $$;
 
@@ -91,11 +102,9 @@ declare
   v_find2  uuid;
   v_find3  uuid;
   v_err    text;
-  v_detail text;
   v_row    record;
   v_n      integer;
-  v_bal    bigint;
-  v_clear  bigint;
+  v_hold   public.task_holds;
   v_photo  text;
 begin
   -- ---- people ---------------------------------------------------------------------------------
@@ -115,7 +124,6 @@ begin
   insert into public.wallets (user_id) values (v_asha), (v_ravi), (v_meera), (v_kiran) on conflict (user_id) do nothing;
   delete from public.blocks
    where blocker_id in (v_asha, v_ravi, v_meera, v_kiran) and blocked_id in (v_asha, v_ravi, v_meera, v_kiran);
-  update public.wallets set balance_minor = 100 where user_id = v_asha;
 
   -- ---- posting ---------------------------------------------------------------------------------
   v_task := pg_temp.post_hunt(v_asha, 'Find Lantus insulin pens in stock near Kondapur', v_price, array['photo', 'place', 'pin']);
@@ -126,7 +134,7 @@ begin
   if v_row.due_at is distinct from v_row.hunt_until then
     raise exception 'FAIL: the Hunt''s deadline must be its end, so the lists drop it then';
   end if;
-  if v_row.funded_at is not null or (select balance_minor from public.wallets where user_id = v_asha) <> 100 then
+  if v_row.funded_at is not null or exists (select 1 from public.task_holds where task_id = v_task) then
     raise exception 'FAIL: nothing may be taken when a Hunt is posted';
   end if;
 
@@ -242,67 +250,47 @@ begin
     raise exception 'FAIL: asking for the place name was not kept or the finder was not told';
   end if;
 
-  -- ---- a short wallet changes nothing ---------------------------------------------------------------
-  perform pg_temp.become(v_asha);
-  begin
-    perform public.hunt_accept_find(v_find1);
-    raise exception 'FAIL: a find was accepted with Rs 1 in the wallet';
-  exception when others then
-    get stacked diagnostics v_err = message_text, v_detail = pg_exception_detail;
-    if v_err like 'FAIL:%' then raise; end if;
-    if v_err <> 'Not enough money in your wallet' then raise exception 'FAIL: short wallet refused for the wrong reason: %', v_err; end if;
-    if v_detail::bigint <> round(v_price * (1 + v_fee))::bigint - 100 then
-      raise exception 'FAIL: the shortfall in DETAIL should be %, got %', round(v_price * (1 + v_fee))::bigint - 100, v_detail;
-    end if;
-  end;
-  perform pg_temp.as_owner();
-  if (select balance_minor from public.wallets where user_id = v_asha) <> 100
-     or (select status::text from public.tasks where id = v_task) <> 'OPEN'
-     or (select status from public.hunt_finds where id = v_find1) <> 'pending'
-     or exists (select 1 from public.bids where task_id = v_task)
-     or exists (select 1 from public.assignments where task_id = v_task) then
-    raise exception 'FAIL: a refused accept still changed the wallet, the task, the find, the bids or the assignments';
-  end if;
-
-  -- ---- accepting pays the finder like any job -------------------------------------------------------
-  update public.wallets set balance_minor = 1000000 where user_id = v_asha;
-  v_bal := 1000000;
-  v_clear := coalesce((select clearing_minor from public.wallets where user_id = v_ravi), 0);
+  -- ---- accepting hires the finder; the payment opens the find (pay per task, migration 337) ------------
   delete from public.notifications where task_id = v_task;
 
   perform pg_temp.become(v_asha);
   perform public.hunt_accept_find(v_find1);
   perform pg_temp.as_owner();
 
-  if (select status::text from public.tasks where id = v_task) <> 'COMPLETED' then
-    raise exception 'FAIL: an accepted find should complete the job, got %', (select status from public.tasks where id = v_task);
+  select * into v_hold from public.task_holds where task_id = v_task;
+  if (select status::text from public.tasks where id = v_task) <> 'LOCKED' or v_hold.status <> 'awaiting_payment'
+     or v_hold.worker_id <> v_ravi or v_hold.offer_minor <> v_price
+     or (select status from public.hunt_finds where id = v_find1) <> 'pending'
+     or exists (select 1 from public.task_proofs where task_id = v_task) then
+    raise exception 'FAIL: accepting should hire the finder and wait for the payment, nothing opened: %', row_to_json(v_hold);
   end if;
-  if (select balance_minor from public.wallets where user_id = v_asha) <> v_bal - round(v_price * (1 + v_fee))::bigint then
-    raise exception 'FAIL: the poster should pay the reward plus the service fee';
-  end if;
-  if (select clearing_minor from public.wallets where user_id = v_ravi) <> v_clear + round(v_price * (1 - v_cut))::bigint then
-    raise exception 'FAIL: the finder should be credited exactly as confirm_release would: % expected, got %',
-      v_clear + round(v_price * (1 - v_cut))::bigint, (select clearing_minor from public.wallets where user_id = v_ravi);
+  if pg_temp.pay(v_task) <> 'held' then raise exception 'FAIL: the payment for the accepted find was not held'; end if;
+  perform pg_temp.as_owner();
+
+  select * into v_hold from public.task_holds where task_id = v_task;
+  if (select status::text from public.tasks where id = v_task) <> 'WORK_DONE' or v_hold.status <> 'held'
+     or v_hold.charged_minor <> round(v_price * (1 + v_fee))::bigint
+     or v_hold.worker_share_minor <> v_price - round(v_price * v_cut)::bigint then
+    raise exception 'FAIL: a paid find should wait for approval, holding the reward plus the service fee: %', row_to_json(v_hold);
   end if;
   select * into v_row from public.tasks where id = v_task;
-  if v_row.funded_via is distinct from 'wallet' or v_row.locked_minor <> v_price or v_row.clear_at is null
+  if v_row.funded_via is distinct from 'payment' or v_row.locked_minor <> v_price
      or v_row.started_at is null or v_row.work_done_at is null then
     raise exception 'FAIL: the job did not go through the normal steps: %', row_to_json(v_row);
   end if;
-  if (select status::text from public.assignments where task_id = v_task and worker_id = v_ravi) <> 'released'
-     or (select count(*) from public.bids where task_id = v_task) <> 1
+  if (select count(*) from public.bids where task_id = v_task) <> 1
      or not exists (select 1 from public.task_proofs where task_id = v_task and worker_id = v_ravi) then
-    raise exception 'FAIL: the accepted find should leave one bid, a released assignment and a proof of work';
+    raise exception 'FAIL: the accepted find should leave one bid and a proof of work';
   end if;
   if (select status from public.hunt_finds where id = v_find1) <> 'accepted'
      or exists (select 1 from public.hunt_finds where task_id = v_task and status = 'pending') then
     raise exception 'FAIL: the accepted find is not marked, or other finds are still pending';
   end if;
   if not exists (select 1 from public.notifications where user_id = v_meera and task_id = v_task and kind = 'hunt_closed')
-     or not exists (select 1 from public.notifications where user_id = v_ravi and task_id = v_task and kind = 'hunt_accepted') then
+     or not exists (select 1 from public.notifications where user_id = v_ravi and task_id = v_task and kind = 'funded') then
     raise exception 'FAIL: the finders were not told';
   end if;
-  if exists (select 1 from public.notifications where task_id = v_task and kind in ('quote', 'picked', 'funded', 'started', 'submitted', 'released')) then
+  if exists (select 1 from public.notifications where task_id = v_task and kind in ('quote', 'picked', 'started', 'submitted', 'released')) then
     raise exception 'FAIL: the accept sent the normal job notifications as well';
   end if;
   if exists (select 1 from public.notifications where user_id = v_ravi and task_id = v_task and kind = 'hunt_closed') then
@@ -363,7 +351,8 @@ begin
   perform pg_temp.become(v_asha);
   perform public.hunt_accept_find(v_find3);
   perform pg_temp.as_owner();
-  if (select status::text from public.tasks where id = v_task3) <> 'COMPLETED' then
+  if (select status::text from public.tasks where id = v_task3) <> 'LOCKED'
+     or not exists (select 1 from public.task_holds where task_id = v_task3 and status = 'awaiting_payment') then
     raise exception 'FAIL: the poster should still be able to accept a find for a day after the end';
   end if;
   update public.tasks set hunt_until = now() - interval '25 hours' where id = v_task2;

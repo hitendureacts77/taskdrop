@@ -70,7 +70,7 @@ export function refusalMessage(err: DbRefusal): string {
   }
 }
 
-/** The body of a refusal from the money functions (money, razorpay, razorpayx-payouts). */
+/** The body of a refusal from the money functions (money, razorpay). */
 export type RefusalBody = { ok: false; error: string; code: string; retryable?: true } & Record<string, unknown>;
 
 /**

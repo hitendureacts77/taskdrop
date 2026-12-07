@@ -26,6 +26,31 @@ begin
 end;
 $$;
 
+-- The payment company takes the money for a task's unpaid hold.
+create or replace function pg_temp.pay(p_task uuid) returns void
+language plpgsql as $$
+declare
+  v_hold public.task_holds;
+begin
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform set_config('role', 'postgres', true);
+  select * into v_hold from public.task_holds where task_id = p_task and status = 'awaiting_payment';
+  perform public.plan_b_set_order(v_hold.id, 'order_' || v_hold.id, 'https://checkout.test/' || v_hold.id);
+  perform public.plan_b_mark_paid('order_' || v_hold.id, 'pay_' || v_hold.id, 'tr_' || v_hold.id, v_hold.charged_minor);
+end;
+$$;
+
+create or replace function pg_temp.hold_of(p_task uuid) returns public.task_holds
+language plpgsql as $$
+declare
+  v_hold public.task_holds;
+begin
+  perform set_config('role', 'postgres', true);
+  select * into v_hold from public.task_holds where task_id = p_task;
+  return v_hold;
+end;
+$$;
+
 do $$
 declare
   v_poster   uuid := gen_random_uuid();
@@ -36,8 +61,7 @@ declare
   v_bid      uuid;
   v_bid2     uuid;
   v_locked   bigint := 110000;   -- ₹1,100
-  v_clearing bigint;
-  v_balance  bigint;
+  v_hold     public.task_holds;
   v_status   text;
   v_failed   boolean;
 begin
@@ -56,11 +80,10 @@ begin
   insert into public.wallets (user_id) values (v_poster), (v_worker), (v_worker2), (v_stranger)
   on conflict (user_id) do nothing;
 
-  -- lock_bid funds the task from the poster's wallet (migration 063), and a
-  -- withdrawal needs a saved destination (migration 026).
-  update public.wallets set balance_minor = 1000000 where user_id = v_poster;
-  insert into public.payout_destinations (user_id, kind, label, upi_id)
-  values (v_worker, 'upi', 'UPI', 'worker.test@okaxis');
+  -- Pay per task: the worker needs a payee account (UPI or bank) before the customer can pay.
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform public.plan_b_save_payee(v_worker, 'simulated', 'acc_rules_worker', 'active', 'upi', 'UPI ••••@okaxis');
+  perform set_config('request.jwt.claims', '', true);
 
   insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes)
   values (v_poster, 'services', 'Rules test task', 100000, 240)
@@ -85,6 +108,11 @@ begin
   -- ---- poster locks ------------------------------------------------------
   perform pg_temp.become(v_poster);
   perform public.lock_bid(v_bid);
+  v_hold := pg_temp.hold_of(v_task);
+  perform pg_temp.become(v_poster);
+  if v_hold.status <> 'awaiting_payment' or v_hold.worker_id <> v_worker or v_hold.offer_minor <> v_locked then
+    raise exception 'FAIL: locking should open an unpaid hold for the chosen worker at the offer';
+  end if;
 
   -- ---- the task closes on the first lock --------------------------------
   v_failed := false;
@@ -112,6 +140,18 @@ begin
     raise exception 'FAIL: an unassigned worker started the task';
   end if;
 
+  -- ---- the worker cannot start before the money is held --------------
+  perform pg_temp.become(v_worker);
+  v_failed := false;
+  begin
+    perform public.start_task(v_task);
+  exception when others then v_failed := true;
+  end;
+  if not v_failed then
+    raise exception 'FAIL: the task started before it was paid';
+  end if;
+
+  perform pg_temp.pay(v_task);
   perform pg_temp.become(v_worker);
   perform public.start_task(v_task);
 
@@ -157,11 +197,12 @@ begin
   perform public.confirm_release(v_task);
 
   -- ---- the commission split is exact ------------------------------------
-  select clearing_minor into v_clearing from public.wallets where user_id = v_worker;
+  v_hold := pg_temp.hold_of(v_task);
   -- The commission is a live setting (worker_commission_pct), not a constant.
-  if v_clearing <> round(v_locked * (1 - private.setting_num('worker_commission_pct', 0.20)))::bigint then
-    raise exception 'FAIL: worker cleared %, expected the locked amount % less the worker commission',
-      v_clearing, v_locked;
+  if v_hold.status <> 'release_asked'
+     or v_hold.release_minor <> v_locked - round(v_locked * private.setting_num('worker_commission_pct', 0.20))::bigint then
+    raise exception 'FAIL: worker is released % (%), expected the locked amount % less the worker commission',
+      v_hold.release_minor, v_hold.status, v_locked;
   end if;
 
   -- ---- a stranger cannot review -----------------------------------------
@@ -180,28 +221,6 @@ begin
   perform public.submit_review(v_task, 4::smallint, 'good work');
   if (select worker_rating_avg from public.profiles where id = v_worker) <> 4.00 then
     raise exception 'FAIL: worker rating average was not recomputed';
-  end if;
-
-  -- ---- withdrawals cannot overdraw --------------------------------------
-  -- RLS (correctly) refuses a cross-user wallet write, so the fixture top-up
-  -- has to drop back to the owning role first.
-  perform pg_temp.as_admin();
-  update public.wallets set balance_minor = 50000 where user_id = v_worker;
-  perform pg_temp.become(v_worker);
-
-  v_failed := false;
-  begin
-    perform public.request_withdrawal(50001::bigint, 'test@upi');
-  exception when others then v_failed := true;
-  end;
-  if not v_failed then
-    raise exception 'FAIL: a withdrawal was allowed to overdraw the wallet';
-  end if;
-
-  perform public.request_withdrawal(20000::bigint, 'test@upi');
-  select balance_minor into v_balance from public.wallets where user_id = v_worker;
-  if v_balance <> 30000 then
-    raise exception 'FAIL: balance after withdrawal is %, expected 30000', v_balance;
   end if;
 
   raise notice 'ALL MONEY RULE TESTS PASSED';

@@ -4,7 +4,7 @@
  *   POST /functions/v1/api/<group>/<op>   { "args": { ... } }
  *   e.g. POST /functions/v1/api/tasks/listOpenTasks
  *        POST /functions/v1/api/bids/placeBid
- *        POST /functions/v1/api/wallet/requestWithdrawal
+ *        POST /functions/v1/api/wallet/getMoneyLedger
  *   POST /functions/v1/api/batch           { "args": { "calls": [{ "op", "args" }, ...] } }   reads only
  *   POST /functions/v1/api/health          uptime check, no sign-in
  *

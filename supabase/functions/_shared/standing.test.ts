@@ -60,14 +60,12 @@ test("the inngest function refuses to start in dev mode outside staging", () => 
   assert.ok(src.indexOf("devModeAllowed(") < src.indexOf("new Inngest("), "the refusal comes before the client is built");
 });
 
-test("razorpay, razorpayx-payouts and places-search refuse suspended or deleted people", () => {
-  // razorpay and razorpayx-payouts ask through the shared caller check (F3), which asks for the standing.
+test("razorpay and places-search refuse suspended or deleted people", () => {
+  // razorpay asks through the shared caller check (F3), which asks for the standing.
   const caller = read("_shared/caller.ts");
   assert.ok(caller.includes("standingOf(admin, early)"), "the caller check asks for the standing");
   assert.ok(caller.includes("mustRefuse(standing)"), "the caller check refuses on it");
-  for (const f of ["razorpay", "razorpayx-payouts"]) {
-    assert.ok(read(`${f}/index.ts`).includes("checkCaller(admin, req,"), `${f} runs the caller check`);
-  }
+  assert.ok(read("razorpay/index.ts").includes("checkCaller(admin, req,"), "razorpay runs the caller check");
   const places = read("places-search/index.ts");
   assert.ok(places.includes("standingOf(admin,"), "places-search asks for the standing");
   assert.ok(places.includes("mustRefuse(standing)"), "places-search refuses on it");
@@ -80,9 +78,6 @@ test("staff money actions ask the database, as the caller, for money staff with 
   assert.ok(rzp.includes("taskRow!.poster_id !== userId"), "a poster refunding their own task is not asked");
   assert.ok(rzp.includes('p_action: "escrow_refund"'), "a staff refund is audited");
 
-  const x = read("razorpayx-payouts/index.ts");
-  assert.equal((x.match(/await moneyStaffRefusal\(\)/g) ?? []).length, 4, "send for someone else, check-all, give-back, balance");
-  assert.ok(x.includes('p_action: "payout_give_back"'), "a give-back is audited");
 });
 
 test("a paid payment whose task is not funded is funded again, by sync and by the webhook", () => {

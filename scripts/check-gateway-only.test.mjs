@@ -15,7 +15,7 @@ test('the app today goes through the gateway only', () => {
 test('a direct table read, database function or Storage call is a bypass', () => {
   assert.equal(whys('data/x.ts', "await supabase.from('settings').select('*')").length, 1);
   assert.equal(whys('data/x.ts', "await supabase\n  .from('tasks')\n  .select('id')").length, 1);
-  assert.ok(whys('data/x.ts', "await supabase.rpc('get_wallet')").length >= 1);
+  assert.ok(whys('data/x.ts', "await supabase.rpc('get_my_tasks')").length >= 1);
   assert.equal(whys('data/x.ts', "await supabase.storage.from('task-media').upload(p, f)").length, 1);
   assert.equal(bypassesIn('data/x.ts', "const a = 1;\nawait supabase.from('t')")[0].line, 2);
 });
@@ -29,7 +29,7 @@ test('raw service addresses and table-change feeds are bypasses', () => {
 test('only the listed server functions may be called', () => {
   assert.deepEqual(whys('lib/x.ts', "supabase.functions.invoke('api', { body })"), []);
   assert.deepEqual(whys('lib/x.ts', 'fetch(`${base}/functions/v1/app-config?${q}`)'), []);
-  assert.equal(whys('lib/x.ts', "supabase.functions.invoke('razorpayx-payouts', { body })").length, 1);
+  assert.equal(whys('lib/x.ts', "supabase.functions.invoke('some-other-function', { body })").length, 1);
   assert.equal(whys('lib/x.ts', 'fetch(`${base}/functions/v1/inngest`)').length, 1);
 });
 

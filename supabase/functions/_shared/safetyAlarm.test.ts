@@ -15,7 +15,7 @@ const clean: SafetyInputs = {
   environment: "production",
   devOtpForAll: false,
   env: {},
-  razorpayKeyIds: { RAZORPAY_KEY_ID: "rzp_live_THROWAWAYKEY01", RAZORPAYX_KEY_ID: undefined },
+  razorpayKeyIds: { RAZORPAY_KEY_ID: "rzp_live_THROWAWAYKEY01" },
 };
 const codes = (i: SafetyInputs) => safetyFindings(i).map((f) => f.code);
 
@@ -57,7 +57,7 @@ test("each forbidden function secret fires when set, and a blank one does not", 
 });
 
 test("a Razorpay test key fires; a live key or no key does not", () => {
-  assert.deepEqual(codes({ ...clean, razorpayKeyIds: { RAZORPAYX_KEY_ID: "rzp_test_THROWAWAYKEY01" } }), ["RAZORPAYX_KEY_ID_IS_TEST_KEY"]);
+  assert.deepEqual(codes({ ...clean, razorpayKeyIds: { RAZORPAY_KEY_ID: "rzp_test_THROWAWAYKEY01" } }), ["RAZORPAY_KEY_ID_IS_TEST_KEY"]);
   assert.deepEqual(codes({ ...clean, razorpayKeyIds: { RAZORPAY_KEY_ID: null } }), []);
 });
 

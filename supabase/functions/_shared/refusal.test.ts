@@ -8,7 +8,7 @@ test("refusalCode: a stable word, never the SQLSTATE", () => {
   assert.equal(refusalCode({ code: "P0001", message: "Quote not found" }), "REFUSED");
   assert.equal(refusalCode({ code: "P0001", message: "x", details: "NEW_PROOF_NEEDED" }), "NEW_PROOF_NEEDED", "a word in DETAIL names it");
   assert.equal(refusalCode({ code: "P0001", message: "x", details: "2500" }), "REFUSED", "a number in DETAIL is not a word");
-  assert.equal(refusalCode({ code: "P0001", message: "x", hint: "WALLET_SHORT" }), "WALLET_SHORT", "a word in HINT wins");
+  assert.equal(refusalCode({ code: "P0001", message: "x", hint: "PAY_FIRST" }), "PAY_FIRST", "a word in HINT wins");
   assert.equal(refusalCode({ code: "42501", message: "permission denied for table x" }), "FORBIDDEN");
   assert.equal(refusalCode({ code: "23505", message: "duplicate key value" }), "DUPLICATE");
   assert.equal(refusalCode({ code: "23503", message: "fk" }), "GONE");
@@ -26,7 +26,7 @@ test("refusalMessage: a purposeful refusal as written, anything else in fixed pl
 });
 
 test("refuse: one shape for the money functions, extras never override it", () => {
-  assert.deepEqual(refuse("Nope", "WALLET_FLOW"), { ok: false, error: "Nope", code: "WALLET_FLOW" });
+  assert.deepEqual(refuse("Nope", "PLAN_B"), { ok: false, error: "Nope", code: "PLAN_B" });
   assert.deepEqual(refuse("Slow", "PROVIDER_SLOW", { retryable: true, extra: { configured: false, ok: true, code: "X" } }),
     { configured: false, ok: false, error: "Slow", code: "PROVIDER_SLOW", retryable: true });
   assert.deepEqual(refuseDb({ code: "P0001", message: "Hire first" }), { ok: false, error: "Hire first", code: "REFUSED" });

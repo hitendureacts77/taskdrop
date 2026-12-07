@@ -3,12 +3,11 @@
 -- The rule this asserts is the one every marketplace holding money works to,
 -- Fiverr included: no work begins until the buyer's money is actually in.
 --
--- Since migration 063 the money comes out of the poster's wallet at the moment
--- they lock a quote (lock_bid -> private.fund_task_from_wallet), so an unpaid
--- quote cannot be locked at all. The older Razorpay-link path (fund_task_from_payment,
--- service role, with a settled payment) still exists for tasks that reach LOCKED
--- unfunded, and its checks are asserted too; the app-callable fund_task is closed
--- (migration 169). Rolls back; leaves nothing.
+-- Pay per task (339): locking a quote opens a hold, and only the payment company's exact
+-- payment funds the task. The older Razorpay-link path (fund_task_from_payment, service
+-- role, with a settled payment) still exists for tasks that reach LOCKED unfunded (an old
+-- Payment Link has no expiry), and its checks are asserted too; the app-callable fund_task
+-- is closed (migration 169). Rolls back; leaves nothing.
 --
 -- Run with:  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/funding_rules.test.sql
 
@@ -43,8 +42,7 @@ declare
   v_short  uuid;
   v_row    public.tasks;
   v_escrow bigint;
-  v_before bigint;
-  v_after  bigint;
+  v_hold   public.task_holds;
   v_failed boolean;
 begin
   insert into auth.users (id, instance_id, aud, role, email, encrypted_password,
@@ -71,52 +69,51 @@ begin
   values (v_task, v_worker, 100000, 240)
   returning id into v_bid;
 
-  -- ---- an unpaid quote cannot be locked ---------------------------------
-  -- Locking a quote is paying for it. The wallet is empty, so this must fail
-  -- and must leave the task open.
+  -- ---- hiring opens a hold; nothing is funded and the work cannot start ----
+  -- Pay per task (339): locking a quote does not take money, it opens a hold the poster pays at checkout.
+  perform pg_temp.as_operator();
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform public.plan_b_save_payee(v_worker, 'simulated', 'acc_funding_worker', 'active', 'upi', 'UPI ••••@okaxis');
   perform pg_temp.become(v_poster);
+  perform public.lock_bid(v_bid, 'one_time');
+  select * into v_row from public.tasks where id = v_task;
+  assert v_row.status = 'LOCKED' and v_row.funded_at is null, 'a hire is locked but not funded until paid';
+  perform pg_temp.as_operator();
+  select * into v_hold from public.task_holds where task_id = v_task;
+  assert v_hold.status = 'awaiting_payment' and v_hold.charged_minor = 103000,
+    format('hiring should open an unpaid hold for the quote plus the 3%% fee, was %s %s', v_hold.status, v_hold.charged_minor);
+  assert (select balance_minor from public.wallets where user_id = v_poster) = 0, 'hiring must not touch the wallet';
+
+  perform pg_temp.become(v_worker);
   v_failed := false;
   begin
-    perform public.lock_bid(v_bid, 'one_time');
+    perform public.start_task(v_task);
   exception when others then
     v_failed := true;
   end;
-  assert v_failed, 'a quote must not lock when the poster cannot pay for it';
-  assert (select status from public.tasks where id = v_task) = 'OPEN',
-    'a failed lock must leave the task open';
-  assert (select funded_at from public.tasks where id = v_task) is null,
-    'a failed lock must not mark the task funded';
+  assert v_failed, 'a worker must not be able to start before the payment is held';
 
-  -- ---- a funded wallet locks it, and takes exactly the escrow ------------
+  -- ---- only the exact amount funds it, once ------------------------------
   perform pg_temp.as_operator();
-  update public.wallets set balance_minor = 500000 where user_id = v_poster;
-  v_before := 500000;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform public.plan_b_set_order(v_hold.id, 'order_' || v_hold.id, 'https://checkout.test/' || v_hold.id);
+  assert public.plan_b_mark_paid('order_' || v_hold.id, 'pay_short_' || v_hold.id, null, v_hold.charged_minor - 1) = 'amount_mismatch',
+    'a short payment must be kept for staff, not funded';
+  assert (select funded_at from public.tasks where id = v_task) is null, 'a short payment must not mark the task funded';
 
-  perform pg_temp.become(v_poster);
-  perform public.lock_bid(v_bid, 'one_time');
-
+  assert public.plan_b_mark_paid('order_' || v_hold.id, 'pay_' || v_hold.id, 'tr_' || v_hold.id, v_hold.charged_minor) = 'held',
+    'the exact payment should hold the money';
   select escrow_minor into v_escrow from public.assignments where task_id = v_task;
   assert v_escrow = 103000,
     format('escrow should be the quote plus the 3%% fee, was %s', v_escrow);
-
-  select balance_minor into v_after from public.wallets where user_id = v_poster;
-  assert v_before - v_after = v_escrow,
-    format('the wallet should drop by exactly the escrow (%s), dropped %s', v_escrow, v_before - v_after);
-
   select * into v_row from public.tasks where id = v_task;
-  assert v_row.funded_at is not null and v_row.funded_via = 'wallet' and v_row.funded_minor = v_escrow,
-    'a wallet-funded task should record how and how much it was funded';
+  assert v_row.funded_at is not null and v_row.funded_via = 'payment' and v_row.funded_minor = v_escrow,
+    'a paid task should record how and how much it was funded';
 
-  -- ---- locking again must not take the money twice -----------------------
-  select balance_minor into v_before from public.wallets where user_id = v_poster;
-  v_failed := false;
-  begin
-    perform public.lock_bid(v_bid, 'one_time');
-  exception when others then
-    v_failed := true;
-  end;
-  select balance_minor into v_after from public.wallets where user_id = v_poster;
-  assert v_after = v_before, 'a repeated lock must not debit the wallet again';
+  -- ---- paying again must not take the money twice ------------------------
+  assert public.plan_b_mark_paid('order_' || v_hold.id, 'pay_' || v_hold.id, 'tr_' || v_hold.id, v_hold.charged_minor) = 'already',
+    'a repeated payment message must change nothing';
+  assert (select count(*) from public.money_ledger where hold_id = v_hold.id and kind = 'paid') = 1, 'the payment is booked once';
 
   -- ---- only now can the work begin ---------------------------------------
   perform pg_temp.become(v_worker);

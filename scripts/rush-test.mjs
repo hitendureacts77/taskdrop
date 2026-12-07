@@ -37,7 +37,7 @@ async function fn(name, token, body) {
 
 // ------------------------------------------------------------------------------------------ the rush
 const SCREENS = [
-  ['listOpenTasks', { limit: 20 }], ['getWallet', {}], ['listMyTasks', {}], ['listNotifications', {}], ['countUnreadNotifications', {}],
+  ['listOpenTasks', { limit: 20 }], ['listMyTasks', {}], ['listNotifications', {}], ['countUnreadNotifications', {}],
   ['platformHighlights', {}], ['trendingCategories', {}], ['listThreads', {}], ['remoteTasks', {}], ['listMyBids', {}],
 ];
 
@@ -105,7 +105,7 @@ async function spam(spammer, bystander) {
   let stop = false, bystanderCalls = 0, bystanderFailed = 0;
   const watcher = (async () => {
     while (!stop) {
-      const r = await api(bystander.token, 'getWallet');
+      const r = await api(bystander.token, 'listNotifications');
       bystanderCalls++;
       if (r.status !== 200) bystanderFailed++;
       await wait(1000);
@@ -118,13 +118,11 @@ async function spam(spammer, bystander) {
     if (!ok) bad(`spam: ${name} did not start refusing near its limit of ${limit} a minute (${JSON.stringify(got)})`);
   };
 
-  check('api reads (getWallet)', await hammer(340, () => api(spammer.token, 'getWallet'), 8), 300);
+  check('api reads (listNotifications)', await hammer(340, () => api(spammer.token, 'listNotifications'), 8), 300);
   await wait(61_000);
   check('api writes (touchPresence)', await hammer(80, () => api(spammer.token, 'touchPresence', {}), 4), 60);
   await wait(61_000);
   check('api uploads (createUpload)', await hammer(30, () => api(spammer.token, 'createUpload', {}), 3), 20);
-  await wait(61_000);
-  check('withdrawals (razorpayx-payouts)', await hammer(26, () => fn('razorpayx-payouts', spammer.token, { action: 'bogus' }), 3), 20);
   await wait(61_000);
   check('payments (razorpay)', await hammer(36, () => fn('razorpay', spammer.token, { action: 'bogus' }), 3), 30);
 

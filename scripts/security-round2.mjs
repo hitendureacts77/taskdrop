@@ -185,8 +185,8 @@ async function signinTricks() {
 
   // The public key alone, and tokens that are not real.
   for (const [label, token] of [['no token', ''], ['garbage token', 'not.a.jwt'], ['the public key as a token', process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY]]) {
-    const r = await api(token, 'getWallet');
-    if (r.json?.ok === true) bad('T6', `${label} read a wallet`, 'ok');
+    const r = await api(token, 'listMyTasks');
+    if (r.json?.ok === true) bad('T6', `${label} read someone's tasks`, 'ok');
     else ok(label);
   }
 }

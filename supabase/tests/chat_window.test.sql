@@ -69,7 +69,6 @@ begin
   insert into public.profiles (id, display_name) values (v_poster, 'Window Poster'), (v_worker, 'Window Worker')
   on conflict (id) do nothing;
   insert into public.wallets (user_id) values (v_poster), (v_worker) on conflict (user_id) do nothing;
-  update public.wallets set balance_minor = 1000000 where user_id = v_poster;
 
   insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes)
   values (v_poster, 'services', 'Chat window test', 100000, 240) returning id into v_task;
@@ -107,6 +106,11 @@ begin
   -- reading still works until deletion
   assert (select count(*) from public.messages where task_id = v_task) >= 3, '4: the poster can no longer read the thread';
   perform pg_temp.as_operator();
+
+  assert private.task_chat_purge_before(v_task) is null, '7: money still on hold must pause deletion';
+  -- pay per task: the money of this finished task was paid out long ago (an unsettled hold pauses deletion)
+  update public.task_holds set status = 'released', paid_at = now() - interval '3 days', settled_at = now() - interval '49 hours'
+   where task_id = v_task;
 
   -- ---- 7. an open report pauses deletion ------------------------------------------------------
   insert into public.reports (reporter_id, target_type, target_id, reason)

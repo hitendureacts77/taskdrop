@@ -17,8 +17,8 @@ import { LIST_CAP, LIVE_HIRE, PAST_HIRE, PAST_TASK, myPastCounts, pageRange, par
 import { posterNeedCount, workerNeedCount, type NeedBid, type NeedJob, type NeedTask } from "./needs.ts";
 import {
   ASSIGNMENT_SELECT, BID_SELECT, CREW_MESSAGE_SELECT, MESSAGE_SELECT, PROFILE_OWNER_SELECT, PROFILE_PUBLIC_SELECT, PROOF_SELECT,
-  NOTIFICATION_SELECT, PAYMENT_SELECT, PAYOUT_DESTINATION_SELECT, PAYOUT_SELECT, PROMOTION_SELECT, REVIEW_SELECT,
-  SUPPORT_MESSAGE_SELECT, SUPPORT_TICKET_SELECT, SUPPORT_TICKET_TASK_EMBED, WALLET_SELECT, TASKS_PARTY_EMBED, TASKS_PUBLIC_EMBED, TASK_PARTY_SELECT, TASK_PUBLIC_SELECT, redactTask,
+  NOTIFICATION_SELECT, PROMOTION_SELECT, REVIEW_SELECT,
+  SUPPORT_MESSAGE_SELECT, SUPPORT_TICKET_SELECT, SUPPORT_TICKET_TASK_EMBED, TASKS_PARTY_EMBED, TASKS_PUBLIC_EMBED, TASK_PARTY_SELECT, TASK_PUBLIC_SELECT, redactTask,
 } from "./columns.ts";
 
 /**
@@ -253,26 +253,15 @@ export const soonestDue = (x: { due_at?: unknown }, y: { due_at?: unknown }) => 
 /** A task still holding money: chosen and paid for, but not yet finished. */
 const IN_PROGRESS = new Set(["LOCKED", "TASK_STARTED", "OVERDUE", "WORK_DONE", "REVISION_REQUESTED", "DISPUTED"]);
 
-type LiveFees = { commission: number; posterFee: number; clearingDays: number; cancelFine: number; flow?: "wallet" | "plan_b" };
+type LiveFees = { commission: number; posterFee: number; clearingDays: number; cancelFine: number; flow: "plan_b" };
 
 /**
  * The fee settings as they are now (the admin can change them), with the
  * built-in rules as the fallback when a key is missing or unreadable.
  */
-/**
- * Plan B (migration 195): true when pay-per-task is on. There is no wallet then, so the wallet checks for
- * auto-hire are skipped: the poster pays each hire at the payment company. An unreadable answer counts as the
- * wallet flow (the older, stricter check).
- */
-export async function planBOn(ctx: Ctx): Promise<boolean> {
-  const res = await ctx.db.rpc("my_money_mode");
-  const flow = (res.data as { flow?: unknown } | null)?.flow;
-  return !res.error && flow === "plan_b";
-}
-
 export async function readFees(ctx: Ctx): Promise<LiveFees> {
   const res = await ctx.db.from("settings").select("key,value")
-    .in("key", ["worker_commission_pct", "poster_service_fee_pct", "clearing_period_days", "post_start_cancel_penalty_pct", "money_flow"]);
+    .in("key", ["worker_commission_pct", "poster_service_fee_pct", "clearing_period_days", "post_start_cancel_penalty_pct"]);
   const list = (res.data ?? []) as { key: string; value: unknown }[];
   // A missing, empty or out-of-range value is "unreadable": the built-in rule is used, not 0%.
   const get = (k: string, d: number, max = 1) => {
@@ -287,17 +276,11 @@ export async function readFees(ctx: Ctx): Promise<LiveFees> {
     clearingDays: get("clearing_period_days", TIMING.CLEARING_PERIOD_DAYS, 366),
     // The Terms point at How fees work for this one too.
     cancelFine: get("post_start_cancel_penalty_pct", FEES.POST_START_CANCEL_PENALTY_PCT),
-    // Which money flow is on, for a guest too (City Hunt is hidden under pay per task). Left out when unread.
-    ...(res.error ? {} : { flow: list.find((r) => r.key === "money_flow")?.value === "plan_b" ? "plan_b" as const : "wallet" as const }),
+    // Pay per task is the only money flow (339). Older apps still read it here.
+    flow: "plan_b",
   };
 }
 
-/** Paise as plain rupees for a wallet line: 2500 -> "25", 2550 -> "25.50". */
-const rupeesText = (minor: number) => (minor % 100 === 0 ? String(minor / 100) : (minor / 100).toFixed(2));
-
-/** What reaches a worker from an escrow: the price (escrow less the poster's fee), less commission. */
-const workerShareOfEscrow = (escrowMinor: number, fees: LiveFees) =>
-  Math.round(Math.round(escrowMinor / (1 + fees.posterFee)) * (1 - fees.commission));
 
 /** `drop`: the chip ids the searcher took off (smart search). */
 const dropArg = (a: Args): string[] =>
@@ -1190,8 +1173,12 @@ export const READ_OPS: Record<string, Op> = {
   },
 
   // -------------------------------------------------------------- money ----
+  // There is no wallet (339). Older apps still ask these four; they get "nothing here".
   getWallet: async (ctx) =>
-    take(await ctx.db.from("wallets").select(WALLET_SELECT).eq("user_id", ctx.userId).maybeSingle()),
+    ({ user_id: ctx.userId, balance_minor: 0, clearing_minor: 0, credits_minor: 0, currency: "INR", updated_at: nowIso(ctx) }),
+  listWalletActivity: async () => [],
+  listPayouts: async () => [],
+  listPayoutDestinations: async () => [],
 
   /** Escrow tied up in live, paid-for jobs. With a side, only that side's. */
   getEscrowHeld: async (ctx, a) => {
@@ -1217,118 +1204,6 @@ export const READ_OPS: Record<string, Op> = {
       .reduce((sum, r) => sum + (r.escrow_minor ?? 0), 0);
   },
 
-  /** What actually happened to the caller's money, newest first. */
-  listWalletActivity: async (ctx, a) => {
-    const uid = ctx.userId;
-    const fees = await readFees(ctx);
-    const [asWorker, asPoster, payouts, payments, finesRes] = await Promise.all([
-      ctx.db.from("assignments").select(`${ASSIGNMENT_SELECT}, tasks(title)`).eq("worker_id", uid).limit(MY_LIST_MAX),
-      ctx.db.from("tasks")
-        .select("id,title,status,locked_minor,updated_at,funded_at,funded_minor,wallet_refunded_at,assignments(escrow_minor)")
-        .eq("poster_id", uid).limit(MY_LIST_MAX),
-      ctx.db.from("payouts").select(PAYOUT_SELECT).eq("user_id", uid).limit(MY_LIST_MAX),
-      ctx.db.from("payments").select(PAYMENT_SELECT).eq("user_id", uid).eq("status", "paid").limit(MY_LIST_MAX),
-      // Fines from a cancel after the work started (migration 170). Unreadable means "none known".
-      ctx.db.rpc("my_cancel_fines"),
-    ]);
-    type Ev = { id: string; kind: string; title: string; meta: string; amountMinor: number; incoming: boolean; at: string };
-    const events: Ev[] = [];
-    type Fine = { task_id: string; fine_minor: number | string; side: string; at: string };
-    const fines = finesRes.error ? [] : ((finesRes.data ?? []) as Fine[]);
-    const posterFine = new Map<string, number>();
-    for (const f of fines) if (f.side === "poster") posterFine.set(f.task_id, Number(f.fine_minor) || 0);
-
-    for (const x of rows<Row & { id: string; status: string; escrow_minor: number; updated_at: string; tasks: { title?: string } | null }>(asWorker)) {
-      const title = x.tasks?.title ?? "Task";
-      if (x.status === "released") {
-        events.push({
-          id: "w-" + x.id, kind: "clearing", title: "Earned", meta: title + " · added to your wallet",
-          amountMinor: workerShareOfEscrow(x.escrow_minor, fees), incoming: true, at: x.updated_at,
-        });
-      } else if (x.status === "started" || x.status === "assigned") {
-        events.push({
-          id: "w-" + x.id, kind: "incoming", title: "Coming to you",
-          meta: title + (x.status === "started" ? " · in progress" : " · not started yet"),
-          amountMinor: workerShareOfEscrow(x.escrow_minor, fees), incoming: false, at: x.updated_at,
-        });
-      }
-    }
-
-    for (const t of rows<{
-      id: string; title: string; status: string; locked_minor: number | null; updated_at: string;
-      funded_at: string | null; funded_minor: number | null; wallet_refunded_at: string | null;
-      assignments: { escrow_minor: number }[] | null;
-    }>(asPoster)) {
-      // Only money actually paid in counts: a job locked but unpaid took nothing.
-      if (!t.funded_at && !t.wallet_refunded_at) continue;
-      // What the poster paid in: the price plus the service fee, as held on the assignment.
-      const escrows = t.assignments ?? [];
-      const paid = t.funded_minor ?? (escrows.length ? Math.max(...escrows.map((e) => e.escrow_minor)) : (t.locked_minor ?? 0));
-      if (t.status === "COMPLETED" || t.status === "AUTO_COMPLETED") {
-        events.push({ id: "p-" + t.id, kind: "released", title: "Paid to worker", meta: t.title + " · completed", amountMinor: paid, incoming: false, at: t.updated_at });
-      } else if (IN_PROGRESS.has(t.status)) {
-        events.push({ id: "p-" + t.id, kind: "escrow", title: "Locked in a task", meta: t.title + " · can’t be withdrawn until it’s done", amountMinor: paid, incoming: false, at: t.updated_at });
-      } else if (t.status === "CANCELLED" && t.wallet_refunded_at) {
-        // A cancel after the work started paid the worker a fine out of this money; the rest came back.
-        const fine = Math.min(posterFine.get(t.id) ?? 0, paid);
-        events.push(fine > 0
-          ? { id: "r-" + t.id, kind: "topup", title: "Returned to your wallet", meta: t.title + " · cancelled after work started, ₹" + rupeesText(fine) + " fine kept for the worker", amountMinor: paid - fine, incoming: true, at: t.wallet_refunded_at }
-          : { id: "r-" + t.id, kind: "topup", title: "Returned to your wallet", meta: t.title + " · not completed, full refund", amountMinor: paid, incoming: true, at: t.wallet_refunded_at });
-      }
-    }
-
-    // The worker's side of the same fine: paid for the time already spent.
-    const workerTitles = new Map<string, string>();
-    for (const x of rows<{ task_id: string; tasks: { title?: string } | null }>(asWorker)) workerTitles.set(x.task_id, x.tasks?.title ?? "Task");
-    for (const f of fines) {
-      const amount = Number(f.fine_minor) || 0;
-      if (f.side !== "worker" || amount <= 0) continue;
-      events.push({
-        id: "f-" + f.task_id, kind: "clearing", title: "Paid for your time",
-        meta: (workerTitles.get(f.task_id) ?? "Task") + " · cancelled after you started",
-        amountMinor: amount, incoming: true, at: f.at,
-      });
-    }
-
-    for (const o of rows<{ id: string; status: string; destination: string | null; amount_minor: number; created_at: string }>(payouts)) {
-      const title =
-        o.status === "paid" ? "Sent to your bank"
-        : o.status === "failed" ? "Transfer failed"
-        : o.status === "cancelled" ? "Withdrawal cancelled"
-        : o.status === "processing" ? "Transfer on its way"
-        : (o.destination ?? "").includes("@") ? "Withdrawal request via UPI"
-        : "Withdrawal requested";
-      events.push({
-        id: "o-" + o.id, kind: "payout", title, meta: o.destination ?? "To your account", amountMinor: o.amount_minor,
-        // Cancelled and failed both put the money back in the wallet.
-        incoming: o.status === "cancelled" || o.status === "failed", at: o.created_at,
-      });
-    }
-
-    const posterTitles = new Map<string, string>();
-    for (const t of rows<{ id: string; title: string }>(asPoster)) posterTitles.set(t.id, t.title);
-    for (const p of rows<{
-      id: string; purpose: string; amount_minor: number; paid_at: string | null; created_at: string;
-      task_id: string | null; refunded_minor: number | null; refunded_at: string | null;
-    }>(payments)) {
-      // A Razorpay refund (staff or the poster's own button, or a stopped promotion's unused part, migration
-      // 257) goes back to the card or UPI it came from, not to the wallet; listed so it is not invisible (B10).
-      const refunded = Number(p.refunded_minor ?? 0);
-      if (refunded > 0 && (p.purpose === "escrow" || p.purpose === "promotion")) {
-        const what = p.purpose === "promotion" ? "Promotion, unused part" : (p.task_id && posterTitles.get(p.task_id)) || "Task";
-        events.push({
-          id: "rf-" + p.id, kind: "topup", title: "Refunded", meta: what + " · back to the account you paid from",
-          amountMinor: refunded, incoming: true, at: p.refunded_at ?? p.paid_at ?? p.created_at,
-        });
-      }
-      // An escrow payment is already listed as its task's event; only top-ups stand alone.
-      if (p.purpose !== "topup") continue;
-      events.push({ id: "c-" + p.id, kind: "topup", title: "Deposit via Razorpay", meta: "Added to your wallet", amountMinor: p.amount_minor, incoming: true, at: p.paid_at ?? p.created_at });
-    }
-
-    events.sort((x, y) => new Date(y.at).getTime() - new Date(x.at).getTime());
-    return events.slice(0, limit(a, "limit", 12, 500));
-  },
 
   /** Plan B (migration 195): which money flow is on, and the caller's payee state. */
   getMoneyMode: rpcOp("my_money_mode"),
@@ -1339,15 +1214,6 @@ export const READ_OPS: Record<string, Op> = {
 
   /** Plan B: the caller's own money record and totals. */
   getMoneyLedger: rpcOp("my_money_ledger", (a) => ({ p_limit: limit(a, "limit", 100, 500) })),
-
-  listPayouts: async (ctx, a) =>
-    rows(await ctx.db.from("payouts").select(PAYOUT_SELECT).eq("user_id", ctx.userId).order("created_at", { ascending: false }).limit(limit(a, "limit", 20))),
-
-  listPayoutDestinations: async (ctx) =>
-    rows(
-      await ctx.db.from("payout_destinations").select(PAYOUT_DESTINATION_SELECT).eq("user_id", ctx.userId)
-        .order("is_default", { ascending: false }).order("created_at", { ascending: false }),
-    ),
 
   listPromotions: async (ctx) =>
     rows(await ctx.db.from("task_promotions").select(`${PROMOTION_SELECT}, day_budget_minor, spent_minor, alerted_count, task:tasks(title, kind, status)`).eq("user_id", ctx.userId).order("created_at", { ascending: false }).limit(20)),

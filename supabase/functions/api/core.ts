@@ -31,8 +31,6 @@ export type Ctx = {
   /** Runs as the signed-in caller, so row level security applies to every query. */
   db: Db;
   userId: string;
-  /** Ask another of our Edge Functions something, as the caller. Best-effort by design. */
-  callFunction?: (name: string, body: unknown) => Promise<void>;
   /**
    * Remove files from the caller's own storage folder with the service role.
    * Paths outside `<userId>/` are ignored. Best-effort: a file left behind is
@@ -104,8 +102,7 @@ export const GENERIC = GENERIC_REFUSAL;
  */
 export const USERNAME_OPS: ReadonlySet<string> = new Set([
   "createTask", "placeBid", "updateBid", "sendMessage", "sendCrewMessage", "askTaskQuestion", "answerTaskQuestion",
-  "huntSendFind", "lockBid", "payTaskFromWallet", "raiseTopUp", "startPromotion", "requestWithdrawal",
-  "addPayoutDestination",
+  "huntSendFind", "lockBid", "raiseTopUp", "startPromotion",
 ]);
 export const USERNAME_REQUIRED_MESSAGE = "Pick a username first.";
 
@@ -119,8 +116,8 @@ export function safeMessage(err: DbError): string {
  * F15): REFUSED, FORBIDDEN, DUPLICATE, GONE, INVALID, DB_ERROR, or the word a SQL function put in HINT or DETAIL.
  */
 export function toOpError(err: DbError): OpError {
-  // DETAIL is only passed on when a SQL function wrote it on purpose (the wallet
-  // shortfall is the one use); anywhere else it can name a constraint or a key.
+  // DETAIL is only passed on when a SQL function wrote it on purpose ;
+  // anywhere else it can name a constraint or a key.
   return new OpError(safeMessage(err), refusalCode(err), err.code === "P0001" ? (err.details ?? null) : null);
 }
 
@@ -328,7 +325,7 @@ export function countBy<T>(list: T[], key: (x: T) => string): Record<string, num
 
 // ---------------------------------------------------------- account standing --
 
-// The check itself lives in ../_shared/standing.ts so razorpay, razorpayx-payouts and places-search use the very
+// The check itself lives in ../_shared/standing.ts so razorpay and places-search use the very
 // same one (task 2.14, H46); it is re-exported here so the api's imports and tests are unchanged.
 export { standingOf, type Standing, type StandingReader } from "../_shared/standing.ts";
 

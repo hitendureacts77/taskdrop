@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  captureFrom, fundSyncStatus, holdSyncStatus, makeProvider, moveFrom, payeeChangeRefusal, readPayee, runCapture, runMove, runMoves, type Rpc, topupRefusal,
+  captureFrom, fundSyncStatus, holdSyncStatus, makeProvider, moveFrom, payeeChangeRefusal, readPayee, runCapture, runMove, runMoves, type Rpc,
   AmountTooBig, AMOUNT_TOO_BIG_MESSAGE, isAmountTooBigAnswer, UnknownOutcome,
 } from "./index.ts";
 import { razorpayRouteProvider } from "./razorpayRoute.ts";
@@ -380,13 +380,6 @@ test("fundSyncStatus: a round with a wrong-amount payment is not 'invites sent'"
   assert.equal(fundSyncStatus("already", { status: "cancelled", note: "paid after the round ended" }), "cancelled");
   assert.equal(fundSyncStatus("already", { status: "lapsed" }), "lapsed");
   assert.equal(fundSyncStatus("already", undefined), "awaiting_payment");
-});
-
-test("topupRefusal: no top-up link under Plan B, where it would never be credited", () => {
-  assert.match(topupRefusal("plan_b") ?? "", /Top-ups are closed/);
-  assert.equal(topupRefusal("wallet"), null);
-  assert.equal(topupRefusal(null), null, "no setting = the wallet flow (private.plan_b_on reads it the same way)");
-  assert.equal(topupRefusal(undefined), null);
 });
 
 test("razorpay payee setup: the idempotency key follows the details, not just the person", async () => {

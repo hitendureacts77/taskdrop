@@ -25,7 +25,7 @@ export type SafetyInputs = {
   devOtpForAll: unknown;
   /** The function secrets that must never be set in production, by name. Only "is it set" is used. */
   env: Record<string, string | undefined>;
-  /** Razorpay key ids the money functions would use (RAZORPAY_KEY_ID, RAZORPAYX_KEY_ID), by name. */
+  /** Razorpay key ids the money functions would use (RAZORPAY_KEY_ID), by name. */
   razorpayKeyIds: Record<string, string | null | undefined>;
 };
 

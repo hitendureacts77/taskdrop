@@ -5,10 +5,8 @@
 --      (the amount held); an amount at the limit is fine.
 --   2. The limit rises with finished jobs that earned 4+ stars, and goes away once the account is both
 --      old enough and has enough finished jobs.
---   3. A new account's withdrawals add up per day; the one that would cross the limit is refused.
---   4. The server (a session that is not the app's own roles) is not limited.
---   5. The admin's settings are what the limits follow.
---   6. A poster and a worker who share a UPI id or a device leave one alert; strangers leave none; the
+--   3. The server (a session that is not the app's own roles) is not limited.
+--   4. A poster and a worker who share a UPI id or a device leave one alert; strangers leave none; the
 --      job is never blocked.
 --
 -- Everything runs inside one transaction that is rolled back.
@@ -116,7 +114,7 @@ begin
 end;
 $$;
 
--- ---- 4. the server is not limited --------------------------------------------------------------
+-- ---- 3. the server is not limited --------------------------------------------------------------
 do $$
 declare
   v_new uuid := pg_temp.make_user('Server-posted');
@@ -161,44 +159,7 @@ begin
 end;
 $$;
 
--- ---- 3. withdrawals per day, and 5. the settings -----------------------------------------------
-do $$
-declare
-  v_new uuid := pg_temp.make_user('New earner');
-  v_old uuid := pg_temp.make_user('Established earner');
-  v_job uuid;
-  v_peer uuid := pg_temp.make_user('Peer');
-begin
-  perform pg_temp.as_operator();
-  insert into public.payout_destinations (user_id, kind, label, upi_id) values (v_new, 'upi', 'UPI', 'newearner@okaxis');
-  insert into public.payout_destinations (user_id, kind, label, upi_id) values (v_old, 'upi', 'UPI', 'oldearner@okaxis');
-
-  perform pg_temp.become(v_new);
-  perform public.request_withdrawal(300000, 'x');
-  assert pg_temp.refused('select public.request_withdrawal(300000, ''x'')'),
-    'a second withdrawal that takes the day past Rs 5,000 is refused';
-  perform public.request_withdrawal(200000, 'x'); -- exactly reaches the limit
-
-  assert pg_temp.refused('select public.request_withdrawal(100000, ''x'')'), 'the day is full';
-
-  -- The admin raises the limit: it follows the setting.
-  perform pg_temp.as_operator();
-  update public.settings set value = '800000'::jsonb where key = 'new_account_max_withdraw_day_minor';
-  perform pg_temp.become(v_new);
-  perform public.request_withdrawal(300000, 'x');
-
-  -- An established account is not limited.
-  perform pg_temp.as_operator();
-  update public.profiles set created_at = now() - interval '40 days' where id = v_old;
-  perform pg_temp.finished_job(v_old, v_peer, 5::smallint);
-  perform pg_temp.finished_job(v_old, v_peer, 5::smallint);
-  perform pg_temp.finished_job(v_old, v_peer, 5::smallint);
-  perform pg_temp.become(v_old);
-  perform public.request_withdrawal(4000000, 'x');
-end;
-$$;
-
--- ---- 6. self-dealing flag ----------------------------------------------------------------------
+-- ---- 4. self-dealing flag ----------------------------------------------------------------------
 do $$
 declare
   v_poster uuid := pg_temp.make_user('Dealing poster');

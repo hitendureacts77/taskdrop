@@ -10,16 +10,15 @@ import { inRefusalShape, refuseDb } from "../_shared/refusal.ts";
 import { isDuplicateReference, linkReference } from "../_shared/linkReference.ts";
 import { guarded, captureSecurityEvent, captureServerError, logServer } from "../_shared/monitoring.ts";
 import { paidAmountMatches } from "../_shared/paymentAmount.ts";
-import { AMOUNT_TOO_BIG_CODE, AMOUNT_TOO_BIG_MESSAGE, isAmountTooBigAnswer, topupRefusal } from "../_shared/money/index.ts";
-import { PLATFORM_HEADER, VERSION_HEADER, parseControls, readClient, featureOffMessage } from "../_shared/controls.ts";
+import { AMOUNT_TOO_BIG_CODE, AMOUNT_TOO_BIG_MESSAGE, isAmountTooBigAnswer } from "../_shared/money/index.ts";
+import { PLATFORM_HEADER, VERSION_HEADER } from "../_shared/controls.ts";
 
 /**
  * Razorpay money-in for TaskDrop.
  *
- *   create-link -> opens a Razorpay Payment Link for either funding a task's
- *                  escrow or topping the wallet up, and records it in payments.
- *   sync        -> re-reads the link from Razorpay and settles our side:
- *                  a paid top-up becomes task credits (never withdrawable).
+ *   create-link -> opens a Razorpay Payment Link for a promotion and records it in
+ *                  payments. Tasks are paid at checkout (the money function).
+ *   sync        -> re-reads the link from Razorpay and settles our side.
  *   refund-escrow -> sends a cancelled task's escrow back to the poster.
  *                  How much is owed is decided in Postgres, never by the
  *                  caller, and the refund is written down only after Razorpay
@@ -70,13 +69,13 @@ async function fundTask(admin: ReturnType<typeof createClient>, paymentId: strin
   }
 }
 
-/** Credit a paid top-up. credit_topup is idempotent per payment (it checks credited_at under a row lock). */
-async function creditTopup(admin: ReturnType<typeof createClient>, paymentId: string, step: string): Promise<void> {
-  const { error } = await admin.rpc("credit_topup", { p_payment_id: paymentId });
-  if (error) {
-    await logServer("error", "razorpay", "paid but could not credit top-up", { payment_id: paymentId, error: error.message });
-    await captureServerError(error, { fn: "razorpay", step });
-  }
+/**
+ * Top-ups are closed (339), but a top-up link made before then has no expiry. If one is paid, nothing is credited:
+ * staff are told so they send the money back.
+ */
+async function reportLateTopup(paymentId: string): Promise<void> {
+  await logServer("error", "razorpay", "a top-up was paid after top-ups closed: refund it", { payment_id: paymentId });
+  await captureServerError(new Error("a top-up was paid after top-ups closed: refund it"), { fn: "razorpay", step: "late_topup" });
 }
 
 /** Switch on the campaign a paid promotion payment was for (migration 177). Idempotent in the database. */
@@ -151,144 +150,47 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
 
   // ---- create-link --------------------------------------------------------
   if (body.action === "create-link") {
-    const purpose = body.purpose === "topup" ? "topup" : body.purpose === "promotion" ? "promotion" : "escrow";
-    // Which task the payment row is tied to. A promotion takes it from the campaign, not from the caller.
-    let paymentTaskId: string | null = body.taskId ?? null;
-    // The campaign a promotion link is for, kept on the payment so the webhook can switch it on (migration 177).
-    let paymentPromotionId: string | null = null;
+    // Only promotions are paid by link. A task is paid at checkout, with the worker's share held for them, and
+    // there is no balance to top up (339). Older apps can still ask: nothing is opened, nothing is charged.
+    if (body.purpose === "topup") {
+      return json({ error: "Top-ups are closed. Pay for each task when you hire. Nothing was charged.", code: "PLAN_B" }, 409);
+    }
+    if (body.purpose !== "promotion") return json({ error: "Pay for this task at checkout.", code: "PLAN_B" }, 409);
+    const purpose = "promotion" as const;
 
-    // "Pause all money" (admin, migration 195) stops new payments here too (B1, migration 256): no new link
-    // for a top-up, a promotion or a task. A payment already made is still booked by the webhook.
+    // "Pause all money" (admin, migration 195) stops new payments here too (B1, migration 256): no new link.
+    // A payment already made is still booked by the webhook.
     const { data: pausedRow } = await admin.from("settings").select("value").eq("key", "money_paused").maybeSingle();
     if (pausedRow?.value === true) {
       return json({ error: "Payments are paused for a few minutes. Nothing was charged. Please try again soon.", code: "MONEY_PAUSED" }, 409);
     }
 
-    // The admin panel's "top-ups" switch (migration 092), decided here: the
-    // money comes in through this function, not the api one. If the switches
-    // cannot be read the top-up goes ahead.
-    if (purpose === "topup") {
-      // Plan B has no wallet: credit_topup does nothing under plan_b, so a top-up paid now would be collected
-      // and never credited. The app hides Add money under Plan B, but an old app, or a Wallet tab that could not
-      // read the money flow and fell back to the wallet look, can still ask. The server decides. If the flow
-      // cannot be read, no link is opened: nothing is charged.
-      const { data: flowRow, error: flowErr } = await admin.from("settings").select("value").eq("key", "money_flow").maybeSingle();
-      if (flowErr) return json({ error: "Payments are not available right now. Nothing was charged." }, 503);
-      const closed = topupRefusal(flowRow?.value);
-      if (closed) return json({ error: closed, code: "PLAN_B" }, 409);
-
-      const client = readClient(req.headers);
-      const { data: cfg } = await admin.rpc("get_app_controls", { p_platform: client.platform, p_version: client.appVersion });
-      const controls = parseControls(cfg);
-      if (controls && !controls.topups) return json({ error: featureOffMessage("topups"), code: "FEATURE_OFF" }, 403);
-    }
-
-    let amount = Math.round(Number(body.amountMinor ?? 0));
-
-    // Escrow is priced here, from the assignment, and the number the client
-    // sent is discarded.
-    //
-    // It used to be trusted, and the client worked it out as
-    // Math.round(quote * 1.03) in float while lock_bid worked it out as
-    // round(quote * 1.03) in numeric. Those agree almost always -- and when
-    // they did not, the payment came in a paisa short, fund_task refused it,
-    // and the task stayed unfunded with the money collected. One number, one
-    // place, and that whole class of bug is gone.
-    if (purpose === "escrow") {
-      if (!body.taskId) return json({ error: "Which task is this for?" }, 400);
-
-      const { data: task, error: taskErr } = await admin
-        .from("tasks")
-        .select("id, poster_id, status, funded_at")
-        .eq("id", body.taskId)
-        .maybeSingle();
-      if (taskErr) return json(refuseDb(taskErr), 500);
-      if (!task) return json({ error: "That task no longer exists" }, 404);
-      if (task.poster_id !== userId) return json({ error: "Only the poster funds a task" }, 403);
-      if (task.funded_at) {
-        return json({ error: "This task is already funded", alreadyFunded: true }, 409);
-      }
-
-      // Plan B (migration 195): a hire made under pay-per-task is paid at Razorpay checkout through the
-      // money function, with the worker's share held for them. A Payment Link here would fund it outside
-      // that hold, so it is refused.
-      const { data: planBHold } = await admin
-        .from("task_holds")
-        .select("id")
-        .eq("task_id", task.id)
-        .in("status", ["awaiting_payment", "held"])
-        .limit(1)
-        .maybeSingle();
-      if (planBHold) {
-        return json({ error: "Pay for this task at checkout.", code: "PLAN_B" }, 409);
-      }
-
-      const { data: assignment } = await admin
-        .from("assignments")
-        .select("escrow_minor")
-        .eq("task_id", task.id)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (!assignment?.escrow_minor) {
-        return json({ error: "No quote has been locked on this task yet" }, 400);
-      }
-      amount = Number(assignment.escrow_minor);
-
-      // A double tap on a slow network used to open two links for one job, and paying both charged twice (task 2.14,
-      // B17). If this poster already has an unpaid link for this task and this amount, from the last day, hand that
-      // one back. (Razorpay links made here carry no expiry of their own, so the day is our own limit on reuse.)
-      const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-      const { data: open } = await admin
-        .from("payments")
-        .select("id, link_url, amount_minor")
-        .eq("user_id", userId)
-        .eq("task_id", task.id)
-        .eq("purpose", "escrow")
-        .eq("status", "created")
-        .eq("amount_minor", amount)
-        .not("link_url", "is", null)
-        .gte("created_at", since)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (open?.link_url) {
-        return json({ ok: true, paymentId: open.id, url: open.link_url, amountMinor: amount, reused: true });
-      }
-    }
-
-    // A promotion is priced from the campaign row start_promotion wrote, like
-    // escrow is priced from the assignment: the number the client sent is discarded.
-    if (purpose === "promotion") {
-      if (!body.promotionId) return json({ error: "Which campaign is this for?" }, 400);
-      const { data: promo, error: promoErr } = await admin
-        .from("task_promotions")
-        .select("id, user_id, task_id, status, amount_minor")
-        .eq("id", body.promotionId)
-        .maybeSingle();
-      if (promoErr) return json(refuseDb(promoErr), 500);
-      if (!promo) return json({ error: "That campaign no longer exists" }, 404);
-      if (promo.user_id !== userId) return json({ error: "That is not your campaign" }, 403);
-      if (promo.status !== "pending") return json({ error: "That campaign is no longer waiting for payment" }, 409);
-      amount = Number(promo.amount_minor);
-      paymentTaskId = promo.task_id;
-      paymentPromotionId = promo.id;
-    }
+    // A promotion is priced from the campaign row start_promotion wrote: the number the client sent is discarded.
+    if (!body.promotionId) return json({ error: "Which campaign is this for?" }, 400);
+    const { data: promo, error: promoErr } = await admin
+      .from("task_promotions")
+      .select("id, user_id, task_id, status, amount_minor")
+      .eq("id", body.promotionId)
+      .maybeSingle();
+    if (promoErr) return json(refuseDb(promoErr), 500);
+    if (!promo) return json({ error: "That campaign no longer exists" }, 404);
+    if (promo.user_id !== userId) return json({ error: "That is not your campaign" }, 403);
+    if (promo.status !== "pending") return json({ error: "That campaign is no longer waiting for payment" }, 409);
+    const amount = Number(promo.amount_minor);
+    const paymentTaskId: string | null = promo.task_id;
+    // Kept on the payment so the webhook can switch the campaign on (migration 177).
+    const paymentPromotionId: string = promo.id;
 
     if (!Number.isFinite(amount) || amount <= 0) return json({ error: "Invalid amount" }, 400);
 
-    const description =
-      purpose === "escrow" ? "TaskDrop escrow funding" : purpose === "promotion" ? "TaskDrop promotion" : "TaskDrop wallet top-up";
+    const description = "TaskDrop promotion";
 
-    // F11: a top-up or promotion link asked for again within a few minutes is handed back, as escrow's is above.
-    if (purpose !== "escrow") {
-      const since = new Date(Date.now() - 15 * 60 * 1000).toISOString();
-      let q = admin.from("payments").select("id, link_url").eq("user_id", userId).eq("purpose", purpose)
-        .eq("status", "created").eq("amount_minor", amount).not("link_url", "is", null).gte("created_at", since);
-      q = paymentPromotionId ? q.eq("promotion_id", paymentPromotionId) : q.is("task_id", null);
-      const { data: open } = await q.order("created_at", { ascending: false }).limit(1).maybeSingle();
-      if (open?.link_url) return json({ ok: true, paymentId: open.id, url: open.link_url, amountMinor: amount, reused: true });
-    }
+    // F11: a promotion link asked for again within a few minutes is handed back.
+    const since = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+    const { data: open } = await admin.from("payments").select("id, link_url").eq("user_id", userId).eq("purpose", purpose)
+      .eq("status", "created").eq("amount_minor", amount).not("link_url", "is", null).gte("created_at", since)
+      .eq("promotion_id", paymentPromotionId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (open?.link_url) return json({ ok: true, paymentId: open.id, url: open.link_url, amountMinor: amount, reused: true });
 
     // F11: the same request within the minute carries the same reference, so Razorpay makes one link however
     // often it is asked (a double tap, a retry after a slow answer). See _shared/linkReference.ts.
@@ -373,8 +275,7 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
         amount_minor: amount,
         provider_ref: link.id,
         link_url: link.short_url,
-        // Only promotion rows carry it, so escrow and top-up inserts never depend on the new column.
-        ...(paymentPromotionId ? { promotion_id: paymentPromotionId } : {}),
+        promotion_id: paymentPromotionId,
       })
       .select()
       .single();
@@ -416,9 +317,7 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
         await fundTask(admin, row.id, row.task_id);
         funded = await taskIsFunded(admin, row.task_id);
       }
-      // A top-up whose credit failed the first time (W5), and a paid promotion not yet running (W1):
-      // both database functions are safe to ask again.
-      if (row.purpose === "topup" && !row.credited_at) await creditTopup(admin, row.id, "credit_topup_retry");
+      // A paid promotion not yet running (W1): safe to ask again.
       if (row.purpose === "promotion") await activatePromotion(admin, row.id, "activate_promotion_retry");
       return json({ ok: true, status: "paid", alreadySettled: true, funded });
     }
@@ -459,11 +358,7 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
     // gets there first wins and the other is a no-op.
     if (paid && row.purpose === "escrow" && row.task_id) await fundTask(admin, row.id, row.task_id);
 
-    // A settled top-up becomes task credits: spendable on tasks, never
-    // withdrawable. credit_topup is idempotent per payment, so this and the
-    // webhook can both call it. Escrow holds are attached to the assignment
-    // when the quote is locked, so nothing to move here.
-    if (paid && row.purpose === "topup") await creditTopup(admin, row.id, "credit_topup");
+    if (paid && row.purpose === "topup") await reportLateTopup(row.id);
     // A settled promotion payment switches its campaign on here too (W1), so it does not depend on the
     // Promote screen still being open. The app's own activate call is then a harmless repeat.
     if (paid && row.purpose === "promotion") await activatePromotion(admin, row.id, "activate_promotion");

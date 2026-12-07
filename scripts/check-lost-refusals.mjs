@@ -65,6 +65,78 @@ export const ACCEPTED = new Map([
     'public.start_promotion: Hunts are paused for now, so this one cannot be promoted',
     '337: Hunts run again; only an ended Hunt cannot be promoted',
   ],
+  [
+    'public.request_withdrawal: Not signed in',
+    '339: there is no wallet; this wallet function now only answers wallet_closed',
+  ],
+  [
+    'public.request_withdrawal: Withdrawals are paused for a few minutes. Nothing was taken from your earnings. Please try again soon.',
+    '339: there is no wallet; this wallet function now only answers wallet_closed',
+  ],
+  [
+    'public.request_withdrawal: Your account is suspended. Contact support.',
+    '339: there is no wallet; this wallet function now only answers wallet_closed',
+  ],
+  [
+    'public.request_withdrawal: Enter an amount to withdraw',
+    '339: there is no wallet; this wallet function now only answers wallet_closed',
+  ],
+  [
+    'public.request_withdrawal: The minimum withdrawal is % rupees',
+    '339: there is no wallet; this wallet function now only answers wallet_closed',
+  ],
+  [
+    'public.request_withdrawal: The most you can withdraw at once is % rupees',
+    '339: there is no wallet; this wallet function now only answers wallet_closed',
+  ],
+  [
+    'public.request_withdrawal: Choose one of your saved bank accounts or UPI IDs',
+    '339: there is no wallet; this wallet function now only answers wallet_closed',
+  ],
+  [
+    'public.request_withdrawal: Add the account holder\'\'s name to this bank account first',
+    '339: there is no wallet; this wallet function now only answers wallet_closed',
+  ],
+  [
+    'public.request_withdrawal: Add a bank account or UPI ID before withdrawing',
+    '339: there is no wallet; this wallet function now only answers wallet_closed',
+  ],
+  [
+    'public.request_withdrawal: Choose the bank account or UPI ID to send the money to',
+    '339: there is no wallet; this wallet function now only answers wallet_closed',
+  ],
+  [
+    'public.request_withdrawal: No wallet found',
+    '339: there is no wallet; this wallet function now only answers wallet_closed',
+  ],
+  [
+    'public.request_withdrawal: That is more than your earnings available to withdraw',
+    '339: there is no wallet; this wallet function now only answers wallet_closed',
+  ],
+  [
+    'public.claim_payout_for_sending: Only the platform sends withdrawals',
+    '339: there is no wallet; this wallet function now only answers wallet_closed',
+  ],
+  [
+    'public.unclaim_payout: Only the platform sends withdrawals',
+    '339: there is no wallet; this wallet function now only answers wallet_closed',
+  ],
+  [
+    'public.record_payout_sent: Only the platform sends withdrawals',
+    '339: there is no wallet; this wallet function now only answers wallet_closed',
+  ],
+  [
+    'public.save_payout_fund_account: Only the platform links payout accounts',
+    '339: there is no wallet; this wallet function now only answers wallet_closed',
+  ],
+  [
+    'public.fail_unsent_payout: Only the platform settles withdrawals',
+    '339: there is no wallet; this wallet function now only answers wallet_closed',
+  ],
+  [
+    'public.record_payout_status: Only the platform settles withdrawals',
+    '339: there is no wallet; this wallet function now only answers wallet_closed',
+  ],
 ]);
 
 const HEAD = /create\s+or\s+replace\s+function\s+([a-z_]+\.)?([a-z0-9_]+)\s*\(/gi;

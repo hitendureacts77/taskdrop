@@ -5,9 +5,9 @@
 -- wallets, payments, reviews: every table cascades from auth.users), then rebuilds them.
 -- It never touches any other account, so testers' own data survives a reset.
 --
---   Asha  (poster)   phone 9990000001   Rs 5,000 available to spend
---   Ravi  (worker)   phone 9990000002   Rs 2,000 available, Rs 1,000 clearing, a withdrawal waiting
---   Meera (both)     phone 9990000003   Rs 500 available
+--   Asha  (poster)   phone 9990000001
+--   Ravi  (worker)   phone 9990000002
+--   Meera (both)     phone 9990000003
 --   Test Admin       no phone, no password: sign in with Google or set a password yourself
 --
 -- Sign-in: while public.settings 'dev_otp_for_all' is true (it is on the test project),
@@ -76,16 +76,6 @@ update public.profiles set
   loc_label = 'Madhapur, Hyderabad', loc_lat = 17.4486, loc_lng = 78.3908,
   onboarded_at = now(), worker_onboarded_at = now(), last_seen_at = now()
 where id::text like '5eed0000-0000-4000-8000-00000000000%';
-
-update public.wallets set
-  -- Since migration 066 there is one spendable pool, balance_minor; credits_minor stays 0.
-  credits_minor  = 0,
-  balance_minor  = case user_id when '5eed0000-0000-4000-8000-000000000001' then 500000
-                                when '5eed0000-0000-4000-8000-000000000002' then 200000
-                                when '5eed0000-0000-4000-8000-000000000003' then 50000 else 0 end,
-  clearing_minor = case user_id when '5eed0000-0000-4000-8000-000000000002' then 100000 else 0 end,
-  updated_at = now()
-where user_id::text like '5eed0000-0000-4000-8000-00000000000%';
 
 -- ------------------------------------------------------------------ tasks ----
 -- From here the table triggers are off, so nothing notifies, bills or fuzzes while we lay data down.
@@ -185,9 +175,7 @@ begin
     end if;
   end loop;
 
-  -- A withdrawal waiting for review, and a few notifications to look at.
-  insert into public.payouts (user_id, amount_minor, status, destination)
-  values (ravi, 60000, 'requested', 'seed.ravi@upi');
+  -- A few notifications to look at.
   insert into public.notifications (user_id, kind, title, body) values
     (asha,  'bid',    'New quote on your task', 'Ravi quoted on "Fix a leaking kitchen tap".'),
     (ravi,  'locked', 'You were chosen',        'Asha chose you for "Assemble an IKEA wardrobe".'),
