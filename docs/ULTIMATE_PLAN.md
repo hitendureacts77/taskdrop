@@ -3341,17 +3341,42 @@ flowchart LR
 
 </details>
 <details id="t1-40" data-short="Alerts, Offer results, wallet out, the front door">
-<summary>[CLAUDE] <b>1.40</b> Your 7 Dec ask: alerts with consequences on every flow, the Offer results tab and "You won" popup, the old wallet removed, and one page that explains your whole app <small>· added 7 Dec · part D built, A, B, C and E not done yet</small></summary>
+<summary>[CLAUDE] <b>1.40</b> Your 7 Dec ask: alerts with consequences on every flow, the Offer results tab and "You won" popup, the old wallet removed, and one page that explains your whole app <small>· added 7 Dec · parts A, B and D built 7 Dec 2026, C being built, E waiting for your yes</small></summary>
 
 **What you said (7 Dec):** "Show me the different flows and everything in the ultimate plan: all my system architecture, all my data flows, the tech stack, the costing, the budget, the marketing, so that I can see my plan and understand my application even better." The money flow is pay per task only: no wallet, no top-up and no withdraw.
 
 | Row | What | Status |
 |---|---|---|
-| A | Alerts with consequences on every flow: each warning says what happens next | [ ] Not done yet |
-| B | An Offer results tab, and a "You won" popup when your offer is chosen | [ ] Not done yet |
+| A | Alerts with consequences on every flow: each warning says what happens to the money, the other person and your record, and if it can be undone. The full list is below | [x] Built 7 Dec 2026, waiting for your look |
+| B | My work has the tab "Offer results" (Offers received, Not accepted with the reason), the worker's profile has a "My offers" card, and a hire shows "You won the offer!" with confetti and the next step; the notification says the same (migration 338) | [x] Built 7 Dec 2026, waiting for your look |
 | C | The old wallet removed: the app, the server and the admin | [ ] Not done yet |
 | D | The front door: the new section [Understand your app](#understand-your-app) (architecture, flows, data flows, stack, costs, budget, marketing). Drawings moved from 1.36, "Your app in one page" folded in, stale money, SMS and wallet lines fixed | [x] Built 7 Dec 2026 (docs only; read from the code) |
 | E | Old wallet test data cleared on staging | [ ] Waiting for your yes |
+
+**Every alert (row A).** The words live in `apps/mobile/src/lib/consequences.ts`; change them there when a rule changes.
+
+| Action | Who | What the alert says |
+|---|---|---|
+| Leave a task | Worker | Not paid, even for work already done; the customer gets everything back; only they can pick you again; no fine, rating unchanged |
+| Start work | Worker | Phone numbers shared; the timer can't be paused; customer cancels while you are on time: you get 5%; leave: not paid |
+| Mark work done | Worker | 3 days to check, then paid automatically; they can ask for changes or report; you can't leave |
+| Send an offer | Worker | What you get after the 10% fee; you can be hired without being asked again (auto-hire: at once) |
+| Withdraw an offer | Worker | The customer can't see it or hire you; you can send a new one |
+| Accept or decline an invite | Worker | Hired right away, payment held / can't accept later unless invited again |
+| Send a find (Hunt) | Finder | Your real pay; a find can't be changed or taken back |
+| Take a service down | Worker | No longer found; promotion money not refunded; can't be put back |
+| Post a task, Emergency, Hunt | Customer | What deleting costs later; auto-hire, repeat and Hunt rules |
+| Hire | Customer | Not paid in 24 hours: the hire ends |
+| Decline an offer | Customer | The worker is told and can never offer on this task again; 5 seconds to undo |
+| Pay for or cancel invites | Customer | First to accept is hired / the held money is released when the last invite goes |
+| Pick someone else (unpaid hire) | Customer | The worker is told, the offer stays, nothing charged |
+| Delete a task | Customer | By state: nothing charged, full refund, 5% to the worker, or the worker is late and gets nothing |
+| Approve and release | Customer | Final: no refund and no report after it |
+| Ask for changes, more time, repeat | Customer | Money stays held; the date only moves later; each repeat is hired and paid on its own |
+| "This is it" or "Not it" (Hunt) | Customer | What you pay, what opens, other finds close / can't be changed later |
+| Report a problem, block | Both | TaskDrop can pay, refund or split, and it can't be taken back / offers between you are removed |
+
+**Open question for you:** should a worker who leaves after starting face a penalty? Today they only lose their pay; a customer who cancels at that point pays 5%.
 
 **Done when:** all five rows are ticked. Row E changes data on staging, so it waits for your yes.
 </details>
@@ -8173,6 +8198,7 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 
 ## Changelog
 
+- **2026-12-07 (Alerts and worker offers, task 1.40 parts A and B · Built 7 Dec, waiting for your look):** [x] about 30 actions say what they cost before they happen; new "Offer results" tab, "My offers" card and "You won the offer!" popup (migration 338).
 - **2026-12-07 (Understand your app, task 1.40 part D):** [x] you asked to see the flows, the architecture, the data flows, the tech stack, the costing, the budget and the marketing in one place. New section **Understand your app** right after "The plan on one page": TaskDrop in 5 lines, one architecture drawing, the customer and worker roads, a step drawing for each kind of post (normal, auto-hire, invite several, Hunt, Emergency, Big Day), what happens when someone stops, seven data flows, the tech stack, costs now, at launch, at 1,000 and at 10,000 users a month (estimates), a 6-month budget (about $218), and marketing on one page. "Your app in one page" was folded into it; drawings 1 to 4 of task 1.36 moved there. Stale lines fixed: pay per task only (no wallet, top-up or withdraw), WhatsApp sign-in and no SMS, no RazorpayX. Facts read from the code on 7 Dec. Task line 1.40 added with five rows; only D is built.
 - **2026-12-07 (Your six recordings, task 1.38 · Done 7 Dec, PRs 933-936, migrations 336 and 337):** [x] onboarding Continue fixed and three videos with a bar each; the Hunt is back and can be paid; only important notifications; "held by TaskDrop"; staging banner gone; Busy on TaskDrop first. Sent to the phone over the air; the Hunt page's "0.03% service fee" fixed to 3%. Waiting for your look on the phone.
 - **2026-12-07 (Task 1.38 checked on your phone over USB, waiting for your look):** [x] the over-the-air update loads (about a minute, then close and open the app). Onboarding: Continue goes Earn, Hire, Map to the end, never back. Wallet, live list, notifications and the Hunt icon are right on your 360-wide screen. A full Hunt with staging's simulated payment: posted, found, push received, ₹103 paid, find opened, approved, ₹90 to the worker. Fixed on the way: the Hire and Earn demo videos still said Razorpay holds the money (new files demo-hire-v3.mp4 and demo-earn-v3.mp4, uploaded to staging; copy them to production at the release); an open Hunt page now shows a new find by itself and on pull-down; the pay button on a find is readable; Hunt pages say reward and find, not offer. [x] Posting a Hunt now asks only "Find it within": 2 hours, Today or 3 days (you said yes, 7 Dec), and its text asks for finds, not offers · Done 7 Dec.
