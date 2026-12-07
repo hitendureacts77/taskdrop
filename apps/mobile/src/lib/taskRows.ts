@@ -42,6 +42,10 @@ export type ViewRow = {
   changes?: boolean;
   /** An accepted find waiting for its payment: there is no work to start. */
   hunt?: boolean;
+  /** The worker's offer did not become the job (someone else was picked, or the task closed): "Not accepted". */
+  lost?: boolean;
+  /** A customer's invite waiting for the worker's answer (lib/offerResults). */
+  invited?: boolean;
 };
 
 export function toneDot(tone: Tone, colors: Theme['colors']): string {
@@ -165,6 +169,7 @@ export function workerBidRow(bid: Bid & { tasks: Task | null }): ViewRow {
       title: bid.tasks?.title ?? 'Task',
       priceLabel: formatINR(bid.price_minor),
       priceMinor: bid.price_minor,
+      ...(bid.is_locked ? {} : { lost: true }),
       meta: bid.is_locked
         ? 'The customer accepted this offer'
         : cancelled
@@ -232,7 +237,7 @@ export function workerAssignmentRow(a: Assignment & { tasks: Task | null }, offe
     // Taken off a job that went back to offers (the worker stepped back, or the customer dropped an unpaid hire).
     if (task?.status === 'OPEN')
       return { ...base, bucket: 3, state: 'NO LONGER HIRED', tone: 'neutral', meta: task.hunt_until ? 'The customer is choosing again' : 'This task went back to offers', act: 'view' };
-    return { ...base, bucket: 3, state: 'NOT SELECTED', tone: 'neutral', meta: 'Another worker started first', act: 'view' };
+    return { ...base, bucket: 3, state: 'NOT SELECTED', tone: 'neutral', meta: 'Another worker started first', act: 'view', lost: true };
   }
   if (a.status === 'released' || task?.status === 'COMPLETED' || task?.status === 'AUTO_COMPLETED')
     return { ...base, bucket: 3, state: 'DONE · PAID', tone: 'accent', meta: 'Earnings on the way', act: 'active' };

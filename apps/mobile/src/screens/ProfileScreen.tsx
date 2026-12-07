@@ -35,6 +35,7 @@ import { ShareSheet, useShare } from '../components/ShareSheet';
 import { appOrigin } from '../lib/links';
 import { NotifyHelperSheet, type NotifyHelper } from '../components/NotifyHelperSheet';
 import { LearnedSkills } from '../components/LearnedSkills';
+import { MyOffersCard } from '../components/MyOffersCard';
 
 function SlideIn({ delay, children }: { delay: number; children: React.ReactNode }) {
   const v = useRef(new Animated.Value(0)).current;
@@ -468,6 +469,9 @@ export function ProfileScreen() {
           ) : null;
 
   // Earn: the skills learned from finished jobs (row K); draws nothing until there is one.
+  // Earn, own profile: what came of the offers sent, in three counts (plan 1.40 B). Nowhere else on this screen.
+  const offersCard = worker && !guest && userId ? <MyOffersCard userId={userId} desk={desk} /> : null;
+
   const learnedBlock = worker && !guest ? <LearnedSkills desk={desk} refreshKey={focusTick} /> : null;
 
   const regularsBlock = !worker && !guest && regulars.length > 0 ? (
@@ -676,6 +680,7 @@ export function ProfileScreen() {
             <View style={{ paddingTop: desk ? 16 : 20, ...stack }}>
               {modeBlock}
               {progressCard}
+              {offersCard}
               {inviteCard}
               {learnedBlock}
               {regularsBlock}
@@ -698,6 +703,7 @@ export function ProfileScreen() {
             <View style={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 16, ...stack }}>
               {modeBlock}
               {progressCard}
+              {offersCard}
               {inviteCard}
               {learnedBlock}
               {regularsBlock}
