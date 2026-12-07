@@ -27,6 +27,7 @@ test('payment line says paid once finished (B155)', () => {
   assert.equal(paymentLine({ status: 'CANCELLED', funded_at: 'x' }, true, '₹950'), '₹950 refunded');
   assert.equal(paymentLine({ status: 'LOCKED', funded_at: null }, true, '₹950'), '₹950 due');
   assert.equal(paymentLine({ status: 'OPEN', funded_at: null }, false, '₹0'), 'Paid when you accept an offer');
+  assert.equal(paymentLine({ status: 'OPEN', funded_at: null, hunt_window: '2h' }, false, '₹0'), 'Paid when you accept a find');
 });
 
 test('assignment chip only while open (B158)', () => {

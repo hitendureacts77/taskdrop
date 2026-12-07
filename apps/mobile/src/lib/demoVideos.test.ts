@@ -7,7 +7,7 @@ const KEYS: DemoKey[] = ['hire', 'earn', 'map'];
 test('the videos stream through the app-media function of the project the app talks to', () => {
   assert.equal(
     demoUrl('hire', 'https://wjxvingpfbfvkfqhrguj.supabase.co/'),
-    'https://wjxvingpfbfvkfqhrguj.supabase.co/functions/v1/app-media/onboarding/demo-hire-v2.mp4',
+    'https://wjxvingpfbfvkfqhrguj.supabase.co/functions/v1/app-media/onboarding/demo-hire-v3.mp4',
   );
   assert.equal(demoUrl('map', ''), null);
   assert.equal(demoUrl('earn', undefined), null);

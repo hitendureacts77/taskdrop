@@ -34,7 +34,7 @@ export const DEMO_VIDEOS: Record<DemoKey, DemoVideo> = {
   hire: {
     name: 'Hire',
     tint: 'h',
-    path: 'onboarding/demo-hire-v2.mp4',
+    path: 'onboarding/demo-hire-v3.mp4',
     total: 92.22,
     end: 88.82,
     chapters: [
@@ -52,7 +52,7 @@ export const DEMO_VIDEOS: Record<DemoKey, DemoVideo> = {
   earn: {
     name: 'Earn',
     tint: 'e',
-    path: 'onboarding/demo-earn-v2.mp4',
+    path: 'onboarding/demo-earn-v3.mp4',
     total: 78.22,
     end: 74.82,
     chapters: [

@@ -21,7 +21,7 @@ export function countOrDash(n: number, loading: boolean): string {
 
 /** The "Your payment" line on the poster's task page. `amount` is already formatted; a refund or split is as recorded. */
 export function paymentLine(
-  task: { status: string; funded_at?: string | null; money?: TaskMoney | null },
+  task: { status: string; funded_at?: string | null; money?: TaskMoney | null; hunt_window?: string | null },
   hasAssignment: boolean,
   amount: string,
   /** The work tracker on the page already says "Paid and held": only the amount then. */
@@ -38,7 +38,7 @@ export function paymentLine(
   if (task.status === 'CANCELLED') return task.funded_at ? `${amount} refunded` : 'Nothing paid';
   if (task.funded_at) return heldSaid ? amount : `${amount} held`;
   // An open task has nobody to pay, even when someone was hired on it before.
-  return hasAssignment && task.status !== 'OPEN' ? `${amount} due` : 'Paid when you accept an offer';
+  return hasAssignment && task.status !== 'OPEN' ? `${amount} due` : task.hunt_window ? 'Paid when you accept a find' : 'Paid when you accept an offer';
 }
 
 /** The second header chip (how the helper is chosen) only matters while the task is still open. */
