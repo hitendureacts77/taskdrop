@@ -1630,7 +1630,7 @@ export function difficultyFromJobSize(answer: string | undefined): Brief['diffic
   return null;
 }
 
-function writePost(prompt: string, answers: Answer[], style: WritingStyle): Brief {
+function writePost(prompt: string, answers: Answer[], style: WritingStyle, hunt: boolean): Brief {
   // The questions came from the request alone, so the post uses the same topic.
   const topic = topicFor(prompt);
   const t = normalise(prompt);
@@ -1654,12 +1654,19 @@ function writePost(prompt: string, answers: Answer[], style: WritingStyle): Brie
 
   const facts = picked.map((a) => `${factLabel(a.question)}: ${a.answer}`);
   const context: string[] = [];
-  if (urgent) context.push('Needed urgently — please send an offer only if you can start soon');
-  if (regular) context.push('This is a regular task, not a one-off');
+  if (urgent) context.push(hunt ? 'Needed urgently, so send your find as soon as you have it' : 'Needed urgently — please send an offer only if you can start soon');
+  if (regular && !hunt) context.push('This is a regular task, not a one-off');
   const trust = careBullets(topic.care);
 
   let bullets: string[];
-  if (style === 'short') {
+  if (hunt) {
+    // A Hunt is looked for, not worked on: no offers, visits or proof of work in its text (owner, 7 Dec 2026).
+    const ask = 'Send a find only if it matches what I asked for';
+    bullets =
+      style === 'short'
+        ? [...facts, ...context, ask].slice(0, 3)
+        : [...facts, ...context, ask, ...(style === 'detailed' ? ['Add a short note with anything I should know about it'] : [])];
+  } else if (style === 'short') {
     bullets = [...facts, ...context].slice(0, 3);
     if (bullets.length < 3) bullets.push(...topic.bullets.slice(0, 3 - bullets.length));
   } else if (style === 'detailed') {
@@ -1669,8 +1676,11 @@ function writePost(prompt: string, answers: Answer[], style: WritingStyle): Brie
   }
 
   const ask = sentence(prompt);
-  const summary =
-    style === 'casual'
+  const summary = hunt
+    ? style === 'casual'
+      ? `Hey! ${ask}${urgent ? ' It’s a bit urgent!' : ''}`
+      : ask
+    : style === 'casual'
       ? `Hey! I’m looking for ${topic.noun}. ${ask}${urgent ? ' It’s a bit urgent!' : ''}`
       : style === 'short'
         ? ask
@@ -1759,9 +1769,9 @@ export function answersSayOnline(answers: Answer[]): boolean | null {
   return null;
 }
 
-/** The post: title, summary, checklist, category and a price range from the answers. */
-export function askBrief(prompt: string, answers: Answer[], style: WritingStyle): Brief {
-  return writePost(prompt, answers, style);
+/** The post: title, summary, checklist, category and a price range from the answers. A Hunt asks for finds, not offers. */
+export function askBrief(prompt: string, answers: Answer[], style: WritingStyle, hunt = false): Brief {
+  return writePost(prompt, answers, style, hunt);
 }
 
 // ------------------------------------------------------------ scheduling ----

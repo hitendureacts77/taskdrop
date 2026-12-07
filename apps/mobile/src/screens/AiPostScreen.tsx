@@ -36,7 +36,7 @@ import { useAuth } from '../providers/AuthProvider';
 import { useMode } from '../providers/ModeProvider';
 import { createTask, getProfile, getWallet, myRegulars, type Regular, type Task } from '../data/api';
 import { NO_OPTIONS, PosterOptionsStep, huntOn, optionsSummary, type PosterOptions } from '../components/PosterOptionsStep';
-import { needsFor } from '../lib/hunt';
+import { HUNT_WINDOWS, huntWithin, needsFor } from '../lib/hunt';
 import { crewShareMinor, looksLikePlaceQuestion, suggestOptions } from '../lib/posterOptions';
 import { AddFundsSheet } from '../components/AddFundsSheet';
 import { useMoneyMode } from '../lib/useMoneyMode';
@@ -659,7 +659,7 @@ export function AiPostScreen() {
     setAiBusy(false);
     setByAi(false);
     setBeforeAi(null);
-    const b = askBrief(prompt.trim(), with_, nextStyle);
+    const b = askBrief(prompt.trim(), with_, nextStyle, opts.hunt !== null);
     setBrief(b);
     setWrittenFrom(JSON.stringify([prompt.trim(), with_, nextStyle]));
     setTitle(b.title);
@@ -857,7 +857,15 @@ export function AiPostScreen() {
     if (modeBeforeFlash.current) setAssign(modeBeforeFlash.current);
     modeBeforeFlash.current = null;
   };
+  /** A Hunt switched on or off after the post was written: text the poster has not touched follows it. */
+  const huntText = (hunt: boolean) => {
+    if (!brief || hunt === (opts.hunt !== null) || description !== briefToDescription(brief)) return;
+    const b = askBrief(prompt.trim(), liveAnswers(), style, hunt);
+    setBrief({ ...brief, summary: b.summary, bullets: b.bullets });
+    setDescription(briefToDescription(b));
+  };
   const changeOptions = (next: PosterOptions) => {
+    huntText(next.hunt !== null);
     // A Hunt takes finds, not offers, so it never uses Auto-hire.
     if (next.hunt && !opts.hunt && mode === 'auto') {
       modeBeforeFlash.current = null;
@@ -879,6 +887,7 @@ export function AiPostScreen() {
       flash('Flash Drop is off: it needs Auto-hire');
     }
     if (next === 'auto' && opts.hunt) {
+      huntText(false);
       setOpts((o) => ({ ...o, hunt: null }));
       flash('Hunt is off: a Hunt takes finds, not offers');
     }
@@ -901,7 +910,7 @@ export function AiPostScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- undoFlashMode only reads a ref and a state setter
   }, [remote]);
 
-  const offerLiveAnswer = phase === 'what' && liveAnswerDismissed !== prompt.trim() && !opts.liveAnswer && looksLikePlaceQuestion(prompt);
+  const offerLiveAnswer = phase === 'what' && liveAnswerDismissed !== prompt.trim() && !opts.liveAnswer && !opts.hunt && looksLikePlaceQuestion(prompt);
   const useLiveAnswer = () => {
     setOpts((o) => ({ ...o, liveAnswer: true, crewSize: 0 }));
     setRemote(false);
@@ -959,8 +968,9 @@ export function AiPostScreen() {
         }
       }
       // The date as of this tap: "Right now" or "Today" counted from when it was picked could already be past.
-      const dueNow = postingDue(whenKey, customDue);
-      if (whenKey === 'custom' && pickedHasPassed(dueNow)) {
+      // A Hunt has its own time (the server sets it), so a date picked before it was switched on does not count.
+      const dueNow = opts.hunt ? null : postingDue(whenKey, customDue);
+      if (!opts.hunt && whenKey === 'custom' && pickedHasPassed(dueNow)) {
         flash('The date you picked has passed. Pick a new one.');
         return;
       }
@@ -977,7 +987,7 @@ export function AiPostScreen() {
         // Per hour, day or month: the total above is exactly the rate times the count (the server checks).
         ...(isCounted(priceUnit) && priceQty ? { priceUnit, priceQty, priceRateMinor: postedRate * 100 } : {}),
         timeLimitMinutes: minutes,
-        flag: whenKey === 'now' ? 'urgent' : 'none',
+        flag: whenKey === 'now' && !opts.hunt ? 'urgent' : 'none',
         media,
         locLabel: remote ? 'Remote' : (place?.label ?? null),
         locLat: remote ? null : (place?.lat ?? null),
@@ -1619,7 +1629,31 @@ export function AiPostScreen() {
     );
   }
 
-  if (phase === 'when') {
+  const hunt = opts.hunt;
+  if (phase === 'when' && hunt) {
+    body = (
+      <>
+        {heading('Find it within', 'People can send finds until then.')}
+        <View style={{ marginTop: 20, rowGap: 10 }}>
+          <View
+            pointerEvents="none"
+            style={{ position: 'absolute', left: 34, top: 34, bottom: 34, width: 3, borderRadius: 2, backgroundColor: t.colors.line }}
+          />
+          {HUNT_WINDOWS.map((w, i) =>
+            whenRow(
+              w.key,
+              i,
+              hunt.window === w.key,
+              () => changeOptions({ ...opts, hunt: { ...hunt, window: w.key } }),
+              w.key === '2h' ? 'bolt' : w.key === 'today' ? WHEN_ICONS.today : 'calendar',
+              w.label,
+              w.key === 'today' ? 'Until midnight tonight' : 'From when you post',
+            ),
+          )}
+        </View>
+      </>
+    );
+  } else if (phase === 'when') {
     body = (
       <>
         {heading('Close this task by', 'Workers see this date. The task stays open after it.')}
@@ -1971,7 +2005,9 @@ export function AiPostScreen() {
         </View>
 
         <View style={{ marginTop: 12, ...cardSurface(t, 20), paddingHorizontal: 16, paddingVertical: 4 }}>
-          {row('clock', 'Close this task by', openEnded ? 'No fixed date · open task' : `${whenKey === 'custom' ? 'A date you picked' : whenLabel} · ${formatDeadline(due)}`, 'when')}
+          {hunt
+            ? row('clock', 'Find it within', HUNT_WINDOWS.find((w) => w.key === hunt.window)?.label ?? '', 'when')
+            : row('clock', 'Close this task by', openEnded ? 'No fixed date · open task' : `${whenKey === 'custom' ? 'A date you picked' : whenLabel} · ${formatDeadline(due)}`, 'when')}
           {divider}
           {row('tag', 'Budget', `${priceWords}${topUpPct ? ` · incl. ${topUpPct}% top up` : ''}${split ? ` · in ${split} steps` : ''}`, 'budget')}
           {divider}
@@ -2215,7 +2251,7 @@ export function AiPostScreen() {
   // The top-up bar sits at the bottom, right above Continue, so the price it makes stays in view as it moves.
   const topUpBar =
     phase === 'budget' && budgetOk ? (
-      <TopUpBar stop={topUpStop} onChange={setTopUpStop} base={baseTotal} price={price} feeRate={fees.posterFee} />
+      <TopUpBar stop={topUpStop} onChange={setTopUpStop} base={baseTotal} price={price} feeRate={fees.posterFee} hunt={hunt !== null} />
     ) : null;
 
   // Desktop aside: the post as workers will see it, filled in as the steps are done. It only echoes this screen's state.
@@ -2227,7 +2263,7 @@ export function AiPostScreen() {
       description={description}
       price={budgetOk ? priceWords : null}
       facts={[
-        ...(reached >= at('when') ? [{ icon: 'clock' as const, text: openEnded ? 'No fixed date · open task' : `Closes by ${formatDeadline(due)}` }] : []),
+        ...(reached >= at('when') ? [{ icon: 'clock' as const, text: hunt ? huntWithin(hunt.window) : openEnded ? 'No fixed date · open task' : `Closes by ${formatDeadline(due)}` }] : []),
         ...(reached >= at('providers') ? [{ icon: remote ? ('compass' as const) : ('pin' as const), text: whereLabel }] : []),
       ]}
       tags={[...(reached >= at('brief') ? [category] : []), ...(media ? ['With attachment'] : [])]}
@@ -2497,12 +2533,14 @@ function TopUpBar({
   base,
   price,
   feeRate,
+  hunt,
 }: {
   stop: number;
   onChange: (stop: number) => void;
   base: number;
   price: number;
   feeRate: number;
+  hunt: boolean;
 }) {
   const t = useTheme();
   const pct = TOP_UP_STOPS[stop] ?? 0;
@@ -2561,7 +2599,7 @@ function TopUpBar({
         </RNText>
       ) : null}
       <View style={{ marginTop: 16, ...cardSurface(t, 20), paddingHorizontal: 16, paddingVertical: 14 }}>
-        <FeeBreakdown offerMinor={price * 100} feeRate={feeRate} heldMinor={heldMinor} />
+        <FeeBreakdown offerMinor={price * 100} feeRate={feeRate} heldMinor={heldMinor} offerLabel={hunt ? 'Reward' : undefined} />
       </View>
     </View>
   );

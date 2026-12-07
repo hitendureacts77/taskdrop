@@ -24,7 +24,7 @@ test('Post a request (form): the date picked goes out as the due date, and Promo
 
 test('AI post: the due date is worked out when Post is tapped, not when "when" was picked', () => {
   const src = read('../screens/AiPostScreen.tsx');
-  assert.match(src, /const dueNow = postingDue\(whenKey, customDue\);/);
+  assert.match(src, /const dueNow = opts\.hunt \? null : postingDue\(whenKey, customDue\);/);
   assert.match(src, /dueAt: dueNow === null \? null : dueNow\.toISOString\(\)/);
 });
 
