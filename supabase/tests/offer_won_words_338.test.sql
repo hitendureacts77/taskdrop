@@ -102,8 +102,8 @@ begin
   assert pg_temp.said(v_cust, 'auto_locked', v_task) = 'Offer accepted automatically | kept', 'FAIL 4: the customer''s notice changed';
 
   -- 4. Hunt: chosen while unpaid is "chosen"; the same kind after payment keeps its own words
-  insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes, hunt_window)
-  values (v_cust, 'services', 'Won338 hunt', 50000, 60, '3d') returning id into v_hunt;
+  insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes, hunt_window, hunt_needs)
+  values (v_cust, 'services', 'Won338 hunt', 50000, 60, '3d', array['place']) returning id into v_hunt;
   update public.tasks set status = 'LOCKED', locked_minor = 50000 where id = v_hunt;
   delete from public.notifications where user_id in (v_cust, v_worker) and task_id = v_hunt;
   perform private.notify(v_worker, 'hunt_accepted', 'old words', 'old words', v_hunt);
