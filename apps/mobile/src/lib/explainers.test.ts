@@ -84,11 +84,12 @@ test('copy never suggests tasks are local only', () => {
 });
 
 test('fillFee puts the live fee in and leaves no placeholder', () => {
-  assert.equal(fillFee('{fee}%', 3), '3%');
-  assert.equal(fillFee('a {fee}% b {fee}%', 5), 'a 5% b 5%');
-  assert.equal(fillFee('no placeholder', 3), 'no placeholder');
+  assert.equal(fillFee('{fee}%', 0.03), '3%');
+  assert.equal(fillFee('a {fee}% b {fee}%', 0.07), 'a 7% b 7%');
+  assert.equal(fillFee('{fee}%', 0.025), '2.5%');
+  assert.equal(fillFee('no placeholder', 0.03), 'no placeholder');
   for (const key of KEYS) {
-    for (const s of visibleStrings(EXPLAINERS[key])) assert.ok(!fillFee(s, 3).includes('{fee}'), `${key}: ${s}`);
+    for (const s of visibleStrings(EXPLAINERS[key])) assert.ok(!fillFee(s, 0.03).includes('{fee}'), `${key}: ${s}`);
   }
 });
 
