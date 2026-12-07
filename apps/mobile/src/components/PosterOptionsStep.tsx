@@ -119,7 +119,6 @@ export function PosterOptionsStep({
   remote,
   priceMinor,
   onHuntHelp,
-  hunts,
 }: {
   value: PosterOptions;
   onChange: (next: PosterOptions) => void;
@@ -131,8 +130,6 @@ export function PosterOptionsStep({
   priceMinor: number;
   /** Opens the "How a Hunt works" sheet; the link shows inside the Hunt's settings. */
   onHuntHelp?: () => void;
-  /** Hunts can be posted now; when not, "Make it a Hunt" is not offered. */
-  hunts: boolean;
 }) {
   const t = useTheme();
   const { planB } = useMoneyMode();
@@ -142,8 +139,7 @@ export function PosterOptionsStep({
   // Who was chosen when this step opened ("Notify about a task", or a service listing's owner who is
   // not a regular), so "Also notify" can be switched back on for them after being switched off.
   const [firstPick] = useState(value.preferWorker);
-  const all = hunts || value.hunt ? ALL : ALL.filter((k) => k !== 'hunt');
-  const offered: OptionKey[] = arrivedWithPick ? ['regular', ...all] : regulars.length > 0 ? [...all, 'regular'] : all;
+  const offered: OptionKey[] = arrivedWithPick ? ['regular', ...ALL] : regulars.length > 0 ? [...ALL, 'regular'] : ALL;
   const rest = offered.filter((k) => !suggested.includes(k));
   // Owner, 1 Dec: show only what fits. The other add-ons stay folded, also when none fits; they open by themselves
   // only when one of them is already on (coming back to this step), so a choice is never hidden.

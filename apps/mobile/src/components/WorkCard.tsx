@@ -13,7 +13,6 @@ import { optionLabels } from './OptionBadges';
 import { HuntTag } from './HuntTag';
 import { huntLook } from '../data/api';
 import { huntPhase, isHunt } from '../lib/hunt';
-import { huntsPausedNow } from '../lib/useHuntsOn';
 import { PromotedPill, promotedBorder } from './PromotedPill';
 import { WhyLine } from './SmartSearch';
 import { NowBadge } from './NowParts';
@@ -113,9 +112,8 @@ export const WorkCard = memo(function WorkCard({
   const cText = now ? t.colors.onNow : t.colors.text;
   const cSub = now ? t.colors.onNowSoft : t.colors.muted;
   const cPrice = now ? t.colors.onNow : t.colors.accentDeep;
-  // An ended hunt (or one only reviewing finds) takes no new lookers: the button opens it instead (B151), and so does
-  // one that is paused under pay per task (333).
-  const huntOpen = hunt && huntPhase(task) === 'live' && !huntsPausedNow();
+  // An ended hunt (or one only reviewing finds) takes no new lookers: the button opens it instead (B151).
+  const huntOpen = hunt && huntPhase(task) === 'live';
   const [looking, setLooking] = useState(false);
   const lookThenOpen = async () => {
     if (looking) return;

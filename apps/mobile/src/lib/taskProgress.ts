@@ -50,6 +50,8 @@ export type TrackTask = {
   completed_at?: string | null;
   due_at?: string | null;
   auto_complete_at?: string | null;
+  /** Set on a Hunt: the find is the work, and the payment opens it. */
+  hunt_until?: string | null;
 };
 
 export type TrackStep = { key: string; label: string; at: string | null; state: 'done' | 'now' | 'next' };
@@ -72,6 +74,11 @@ export function workTrackSteps(task: TrackTask, hiredAt: string | null | undefin
     { key: 'sent', label: 'Work sent', at: task.work_done_at ?? null, done: Boolean(task.work_done_at) && task.status !== 'REVISION_REQUESTED' },
     { key: 'approved', label: 'Approved and paid', at: approved ? task.completed_at ?? null : null, done: approved },
   ];
+  if (task.hunt_until) {
+    raw[0]!.label = 'Find accepted';
+    raw[2]!.label = 'Find opened';
+    raw.splice(3, 1);
+  }
   // A later step can only be done if the earlier ones are (old rows may lack a date): fill forward from the last done.
   let last = -1;
   raw.forEach((s, i) => {
@@ -95,6 +102,8 @@ export function workTrackSteps(task: TrackTask, hiredAt: string | null | undefin
 export function workNowLine(task: TrackTask, name: string, x: { autoDays: number }): string {
   // "the worker" when the name is unknown: capitalised where it starts a sentence.
   const Name = name ? name.charAt(0).toUpperCase() + name.slice(1) : name;
+  if (task.hunt_until && task.status === 'LOCKED') return task.funded_at ? 'Your find is ready to open.' : 'The find opens once you pay.';
+  const or = task.hunt_until ? 'report a problem' : 'ask for changes';
   switch (task.status) {
     case 'LOCKED':
       return task.funded_at ? 'Phone numbers are shared once the work starts.' : 'Nobody starts until your money is held.';
@@ -104,8 +113,8 @@ export function workNowLine(task: TrackTask, name: string, x: { autoDays: number
       return `Message ${name} to check in. The task menu has Give more time and Report a problem.`;
     case 'WORK_DONE':
       return task.auto_complete_at
-        ? `If you do not approve or ask for changes by ${dayTime(new Date(task.auto_complete_at))}, it is approved automatically and ${name} is paid.`
-        : `If you do not approve or ask for changes within ${x.autoDays} days, it is approved automatically and ${name} is paid.`;
+        ? `If you do not approve or ${or} by ${dayTime(new Date(task.auto_complete_at))}, it is approved automatically and ${name} is paid.`
+        : `If you do not approve or ${or} within ${x.autoDays} days, it is approved automatically and ${name} is paid.`;
     case 'REVISION_REQUESTED':
       return `${Name} will send the work again.`;
     case 'AUTO_COMPLETED':
@@ -118,6 +127,7 @@ export function workNowLine(task: TrackTask, name: string, x: { autoDays: number
 /** The deadline line for work not sent yet: "Submit by …" with what is left, or how late it is. Null when none. */
 export function workDeadline(task: TrackTask, now: number): { text: string; late: boolean } | null {
   if (!['LOCKED', 'TASK_STARTED', 'OVERDUE', 'REVISION_REQUESTED'].includes(task.status)) return null;
+  if (task.hunt_until) return null;
   // The same deadline and words as the worker's My Work card and job page (lib/jobClock.ts, V10).
   const deadline = jobDeadline(task);
   if (deadline === null) return null;

@@ -87,7 +87,7 @@ import { TaskOptionsPanel } from '../components/TaskOptionsPanel';
 import { PromoteMyTaskCard } from '../components/PromoteMyTaskCard';
 import { TaskQuestions } from '../components/TaskQuestions';
 import { HuntPosterPanel } from '../components/Hunt';
-import { isHunt } from '../lib/hunt';
+import { huntPhase, isHunt } from '../lib/hunt';
 import { paymentLine, showAssignmentChip } from '../lib/taskStatusText';
 import { HireConfirm } from '../components/HireMoneyFlow';
 import { ReportCard, WorkTracker, type ReportInfo } from '../components/TaskProgressCards';
@@ -372,17 +372,17 @@ export function TaskManageScreen() {
   // this card is left out; the report card is the only place that says a problem was reported and what is held.
   const events: Event[] = orderTimeline<Event>([
     { at: task.created_at, title: 'Task created', icon: 'plus', stage: 'created' },
-    ...bids.map((b): Event => ({
+    ...(isHunt(task) ? [] : bids).map((b): Event => ({
       at: b.created_at,
       title: `Offer received · ${rupees(b.price_minor / 100)}`,
       body: b.profiles?.display_name ? `from ${b.profiles.display_name}` : undefined,
       icon: 'tag',
       stage: 'offer',
     })),
-    ...(assignment ? [{ at: assignment.created_at, title: 'Offer accepted', body: worker?.display_name ? `${worker.display_name} was picked` : undefined, icon: 'check', stage: 'accepted' } as Event] : []),
+    ...(assignment ? [{ at: assignment.created_at, title: isHunt(task) ? 'Find accepted' : 'Offer accepted', body: worker?.display_name ? `${worker.display_name} was picked` : undefined, icon: 'check', stage: 'accepted' } as Event] : []),
     ...(task.funded_at ? [{ at: task.funded_at, title: 'Payment held safely', body: reportShown ? undefined : formatINR(escrow), icon: 'lock', stage: 'paid' } as Event] : []),
-    ...(task.started_at ? [{ at: task.started_at, title: 'Work started', icon: 'play', stage: 'started' } as Event] : []),
-    ...(task.work_done_at ? [{ at: task.work_done_at, title: 'Work submitted', body: task.status === 'WORK_DONE' ? 'Review it and release the payment' : undefined, icon: 'flag', stage: 'submitted' } as Event] : []),
+    ...(task.started_at && !isHunt(task) ? [{ at: task.started_at, title: 'Work started', icon: 'play', stage: 'started' } as Event] : []),
+    ...(task.work_done_at ? [{ at: task.work_done_at, title: isHunt(task) ? 'Find opened' : 'Work submitted', body: task.status === 'WORK_DONE' && !isHunt(task) ? 'Review it and release the payment' : undefined, icon: 'flag', stage: 'submitted' } as Event] : []),
     // A closed task also carries completed_at; only an approved one paid anybody.
     ...(task.completed_at && (task.status === 'COMPLETED' || task.status === 'AUTO_COMPLETED') ? [{ at: task.completed_at, title: 'Completed', body: reportShown || settledMoney(task.money)?.backMinor ? undefined : 'Payment released to the worker', icon: 'trophy', stage: 'end' } as Event] : []),
     ...(task.status === 'CANCELLED' ? [{ at: task.updated_at, title: 'Task closed', icon: 'close', stage: 'end' } as Event] : []),
@@ -424,7 +424,7 @@ export function TaskManageScreen() {
           ? { label: 'Review the work and release', onPress: () => openRow(row, { go, flash, setOpenTask }) }
           : row.act === 'active'
             ? // The progress is on this page now (Work progress card); this opens the live work page with the proof.
-              { label: task.status === 'WORK_DONE' ? 'Review the work' : 'Open the work page', onPress: () => openRow(row, { go, flash, setOpenTask }) }
+              { label: isHunt(task) ? (task.status === 'LOCKED' ? 'Open the find' : 'See the find') : task.status === 'WORK_DONE' ? 'Review the work' : 'Open the work page', onPress: () => openRow(row, { go, flash, setOpenTask }) }
             : row.act === 'review'
               ? {
                   // Once rated, the button reads the review back (read-only); there is no second review.
@@ -728,7 +728,7 @@ export function TaskManageScreen() {
       </View>
       )}
 
-      {task.status === 'OPEN' && !(hunting && planB) ? <PromoteMyTaskCard ref={promoteRef} taskId={task.id} highlight={promoteFlash} /> : null}
+      {task.status === 'OPEN' && (!hunting || huntPhase(task) === 'live') ? <PromoteMyTaskCard ref={promoteRef} taskId={task.id} highlight={promoteFlash} /> : null}
     </>
   );
   // A small card linking to the invite round, when this task has one.

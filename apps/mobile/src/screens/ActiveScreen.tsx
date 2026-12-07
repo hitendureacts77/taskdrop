@@ -38,6 +38,8 @@ import {
   confirmRelease,
   getTaskDetail,
   getTaskHold,
+  huntAcceptFind,
+  huntFinds,
   listProofs,
   markWorkDone,
   requestRevision,
@@ -56,6 +58,7 @@ import {
   uploadProofFile,
   type ProofFile,
 } from '../lib/media';
+import { isHunt, pinInProof, pinLink } from '../lib/hunt';
 import { maskContacts } from '../lib/mask';
 import { Pressy, tx } from '../components/primitives';
 import { agreedMinor, pctWords, releaseMessage, workerEarnsMinor } from '../lib/heldWords';
@@ -309,11 +312,21 @@ export function ActiveScreen() {
   const dueText = clockDeadline === null ? 'No fixed date' : when(new Date(clockDeadline).toISOString());
   const clockAt = (at: number): JobClock => jobClock({ deadline: clockDeadline, startedAt, now: at, doneAt });
 
-  const steps = [
+  // A Hunt (337): the find is the work and the payment opens it, so nobody starts and nothing is sent back.
+  const hunt = isHunt(task);
+  const huntSteps = [
+    { label: 'Find accepted', at: detail?.assignment?.created_at ?? null, reached: Boolean(task.locked_bid_id) },
+    { label: 'Payment held by TaskDrop', at: task.funded_at, reached: Boolean(task.funded_at) },
+    { label: 'Find opened · contacts shared', at: task.work_done_at, reached: Boolean(task.work_done_at) },
+  ];
+  const workSteps = [
     { label: 'Offer accepted', at: detail?.assignment?.created_at ?? task.funded_at ?? null, reached: Boolean(task.locked_bid_id) },
     { label: 'Payment held safely', at: task.funded_at, reached: Boolean(task.funded_at) },
     { label: 'Work started · contacts shared', at: task.started_at, reached: Boolean(task.started_at) },
     { label: 'Work done · proof sent', at: task.work_done_at, reached: Boolean(task.work_done_at) },
+  ];
+  const steps = [
+    ...(hunt ? huntSteps : workSteps),
     {
       label: splitPaid ? 'Decided by TaskDrop' : status === 'AUTO_COMPLETED' ? 'Released automatically' : 'Approved',
       at: task.completed_at,
@@ -426,6 +439,19 @@ export function ActiveScreen() {
     }
   };
 
+  const openFind = async () => {
+    setBusy(true);
+    try {
+      const find = (await huntFinds(task.id)).find((f) => f.status === 'waiting');
+      if (find) await huntAcceptFind(find.id);
+      await load();
+    } catch (e) {
+      flash(e instanceof Error ? e.message : 'Could not open the find. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const giveMoreTime = async (at: Date) => {
     setMoreTime(false);
     setBusy(true);
@@ -518,6 +544,15 @@ export function ActiveScreen() {
             ? `If they don’t respond by ${when(task.auto_complete_at)}, the payment is released to you automatically.`
             : undefined,
         };
+      if (hunt)
+        return {
+          tone: 'gold',
+          icon: 'eye',
+          title: 'Your find is open',
+          body: task.auto_complete_at
+            ? `Approve it, or report a problem, by ${when(task.auto_complete_at)}. If you don’t respond, ${other?.display_name ?? 'the finder'} is paid automatically.`
+            : 'Approve it, or report a problem.',
+        };
       return {
         tone: 'gold',
         icon: 'eye',
@@ -562,8 +597,9 @@ export function ActiveScreen() {
         };
       // Not the customer's turn: the worker's UPI is missing, or an accepted invite is being collected.
       if (wait && wait !== 'pay') return { tone: 'gold', icon: 'clock', title: statusBadge(task).label, body: posterHint(task, { offers: 0, name: null, now })?.text };
-      return { tone: 'signal', icon: 'card', title: 'Waiting for your payment', body: 'Pay so the worker can start.' };
+      return { tone: 'signal', icon: 'card', title: 'Waiting for your payment', body: hunt ? 'Pay to open the find.' : 'Pay so the worker can start.' };
     }
+    if (hunt) return { tone: 'accent', icon: 'lock', title: worker ? 'Your find is paid for' : 'Your find is ready to open' };
     // Paid, not started. Not "Payment held safely" (the Progress step says it), not the due date (the Deadline card
     // has it) and not that the name shows when the task starts (the person card says it).
     return { tone: 'accent', icon: 'lock', title: worker ? 'Ready to start' : 'Waiting for the worker to start' };
@@ -634,7 +670,10 @@ export function ActiveScreen() {
     ) : null;
   // Paid and not started: the real swipe is on its own screen.
   const startButton =
-    onJob && status === 'LOCKED' && funded ? (
+    hunt ? (
+      // The payment opens the find by itself; this is for the rare time it did not.
+      !worker && status === 'LOCKED' && funded ? <PrimaryAction label="Open the find" busy={busy} onPress={() => void openFind()} /> : null
+    ) : onJob && status === 'LOCKED' && funded ? (
       <PrimaryAction label="Swipe to start" onPress={() => go('swipe', { taskId: task.id, title: task.title, priceMinor: offerMinor, escrowMinor })} />
     ) : null;
   // An open report: the report card replaces the banner, which said the same (reported, TaskDrop reviewing, on hold).
@@ -708,7 +747,7 @@ export function ActiveScreen() {
             <RNText style={tx('700', 13, t.colors.muted)}>Not now</RNText>
           </Pressable>
         </View>
-      ) : (
+      ) : hunt ? null : (
         <Pressable onPress={() => setChanging(true)} disabled={busy} accessibilityRole="button" style={{ alignSelf: 'center', marginTop: 12, padding: 4 }}>
           <RNText style={tx('700', 13, t.colors.accentDeep)}>Ask for changes</RNText>
         </Pressable>
@@ -725,11 +764,22 @@ export function ActiveScreen() {
 
   // Proof of work, once sent: both sides see it; the poster answers it right under the files.
   const proofShown = Boolean(proof && (doneAt || finished));
+  const findPin = hunt && proof ? pinInProof(proof.summary) : null;
   const proofCard =
     proof && proofShown ? (
       <View style={card}>
-        <Caption>Proof of work</Caption>
-        <RNText style={tx('400', 14, t.colors.ink, { marginTop: 8, lineHeight: 21 })}>{proof.summary}</RNText>
+        <Caption>{hunt ? 'The find' : 'Proof of work'}</Caption>
+        <RNText style={tx('400', 14, t.colors.ink, { marginTop: 8, lineHeight: 21 })}>{hunt ? proof.summary.replace('Hunt find: ', '') : proof.summary}</RNText>
+        {findPin ? (
+          <Pressable
+            onPress={() => void Linking.openURL(pinLink(findPin.lat, findPin.lng))}
+            accessibilityRole="link"
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, alignSelf: 'flex-start' }}
+          >
+            <Icon name="pin" size={14} color={t.colors.accentDeep} />
+            <RNText style={tx('700', 13, t.colors.accentDeep)}>Open the pin in maps</RNText>
+          </Pressable>
+        ) : null}
         {proof.files.length ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>{proof.files.map((f) => fileTile(f))}</View>
         ) : null}
@@ -851,7 +901,7 @@ export function ActiveScreen() {
       <View style={{ marginTop: feeShown ? 6 : 0 }}>
         {feeShown ? (
           <>
-            <MoneyRow label="Offer" value={formatINR(offerMinor)} />
+            <MoneyRow label={hunt ? 'Reward' : 'Offer'} value={formatINR(offerMinor)} />
             <MoneyRow label={`TaskDrop fee (${pctWords(fees.commission)})`} value={`−${formatINR(Math.max(0, offerMinor - earnsMinor))}`} />
             <View style={{ height: 1, backgroundColor: t.colors.line, marginVertical: 6 }} />
           </>
@@ -868,7 +918,7 @@ export function ActiveScreen() {
       <View style={{ marginTop: 6 }}>
         {/* Paid and held is the Progress step's: the last row is then just the total. */}
         <FeeBreakdown
-          offerLabel="Accepted offer"
+          offerLabel={hunt ? 'Reward' : 'Accepted offer'}
           totalLabel={funded && !finished && !cancelled ? 'Total' : undefined}
           offerMinor={offerMinor}
           feeRate={fees.posterFee}
@@ -947,7 +997,7 @@ export function ActiveScreen() {
       {detail.address ? (
         <RNText style={tx('400', 12, t.colors.muted, { lineHeight: 18, marginTop: 8 })}>The address is shared only with the person on this task.</RNText>
       ) : null}
-      {timeOnJob && (doneAt || !worker) ? (
+      {timeOnJob && !hunt && (doneAt || !worker) ? (
         <SectionCard caption="Time on task">
           <RNText style={tx('700', 14, t.colors.ink, { marginTop: 4 })}>{timeOnJob}</RNText>
         </SectionCard>
@@ -958,7 +1008,7 @@ export function ActiveScreen() {
   // What happens after the worker sends the work, in the live rule numbers.
   const whatNext =
     // Not once the work is sent: the banner then says when it is released automatically.
-    worker && !finished && !cancelled && !disputed && status !== 'WORK_DONE' ? (
+    worker && !hunt && !finished && !cancelled && !disputed && status !== 'WORK_DONE' ? (
       <SectionCard caption="What happens next">
         <RNText style={tx('400', 13, t.colors.text, { marginTop: 6, lineHeight: 20 })}>
           {afterWorkNote(onWallet, TIMING.REVIEW_WINDOW_DAYS, fees.clearingDays)}

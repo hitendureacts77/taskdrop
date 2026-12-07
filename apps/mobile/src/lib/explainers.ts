@@ -78,7 +78,7 @@ export const EXPLAINERS: Record<ExplainerKey, Explainer> = {
       {
         scene: 'done',
         title: 'Pay only the find you pick.',
-        body: 'Nothing is taken when you post. You pay the reward, plus the {fee}% service fee, only for the find you accept. Nothing found, nothing paid.',
+        body: 'Accept a find and pay the reward plus the {fee}% service fee: the photo, the place and the pin open. TaskDrop holds your money until you approve it, or 3 days pass. Nothing found, nothing paid.',
       },
     ],
     whoForTitle: 'WHO IT IS FOR',
@@ -109,7 +109,7 @@ export const EXPLAINERS: Record<ExplainerKey, Explainer> = {
       {
         scene: 'paid',
         title: 'Get the reward.',
-        body: 'If the customer picks your find, you are paid the reward like any task, after the usual TaskDrop fee. If not, nothing is lost.',
+        body: 'If the customer picks your find, they pay and TaskDrop holds the money. You get it, less the usual TaskDrop fee, when they approve or after 3 days.',
       },
     ],
     whoForTitle: 'WHO IT IS FOR',

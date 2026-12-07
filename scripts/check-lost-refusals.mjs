@@ -49,6 +49,22 @@ export const ACCEPTED = new Map([
     'public.plan_b_accept_invite: Your offer changed after the invite. Ask the poster to invite you again.',
     '332: same refusal (price, and now the finish date), reworded: customer, not poster',
   ],
+  [
+    'public.lock_bid: City Hunt finds cannot be accepted while payments move to pay-per-task. Try again soon.',
+    '337: Hunts work with pay per task (owner, 7 Dec 2026): accepting a find opens the normal payment, which opens the find; lock_bid now refuses the opposite, hiring on a Hunt without a find',
+  ],
+  [
+    'private.shape_hunt: Hunts are paused for now. Post it as a normal task and workers will send you offers.',
+    '337: Hunts work with pay per task (owner, 7 Dec 2026): accepting a find opens the normal payment, which opens the find',
+  ],
+  [
+    'public.hunt_send_find: Hunts are paused for now, so this one is not taking finds.',
+    '337: Hunts work with pay per task (owner, 7 Dec 2026): accepting a find opens the normal payment, which opens the find',
+  ],
+  [
+    'public.start_promotion: Hunts are paused for now, so this one cannot be promoted',
+    '337: Hunts run again; only an ended Hunt cannot be promoted',
+  ],
 ]);
 
 const HEAD = /create\s+or\s+replace\s+function\s+([a-z_]+\.)?([a-z0-9_]+)\s*\(/gi;
