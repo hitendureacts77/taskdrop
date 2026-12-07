@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chipOf, foldAlerts, foldBody, foldTitle, foldWhen, type Foldable } from './notificationKinds.ts';
+import { KIND_CHIPS, chipOf, foldAlerts, foldBody, foldTitle, foldWhen, popsUp, type Foldable } from './notificationKinds.ts';
 
 const NOW = Date.parse('2026-12-03T12:00:00Z');
 const ago = (min: number) => new Date(NOW - min * 60000).toISOString();
@@ -9,10 +9,18 @@ const n = (kind: string, min: number, body: string | null = null, read = true): 
   id: `n${++seq}`, kind, title: kind === 'cancelled' ? 'Task cancelled' : `A ${kind}`, body, created_at: ago(min), read_at: read ? ago(0) : null,
 });
 
-test('chips: offers, messages, money, and everything else under updates', () => {
+test('what pops up: not a read receipt, not a bell-only kind', () => {
+  assert.equal(popsUp({ kind: 'quote', read_at: null }), true);
+  assert.equal(popsUp({ kind: 'cancelled', read_at: '2026-12-07T10:00:00Z' }), false);
+  assert.equal(popsUp({ kind: 'offer_not_picked', read_at: null }), false);
+});
+
+test('chips: offers, money, and everything else under updates', () => {
   assert.equal(chipOf('quote'), 'offers');
   assert.equal(chipOf('task_alert'), 'offers');
-  assert.equal(chipOf('message'), 'messages');
+  assert.deepEqual(KIND_CHIPS.map((c) => c.key), ['all', 'offers', 'money', 'updates']);
+  assert.equal(chipOf('question'), 'updates');
+  assert.equal(chipOf('support'), 'updates');
   assert.equal(chipOf('released'), 'money');
   assert.equal(chipOf('payout_failed'), 'money');
   assert.equal(chipOf('cancelled'), 'updates');

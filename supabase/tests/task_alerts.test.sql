@@ -70,7 +70,7 @@ begin
     raise exception 'push: offers, messages and updates are on by default';
   end if;
   if private.push_allowed(v_me, 'feedback') then
-    raise exception 'push: tips are off by default';
+    raise exception 'push: an idea board notice is pushed';
   end if;
 
   perform pg_temp.become(v_me);
@@ -93,8 +93,8 @@ begin
   if private.push_allowed(v_me, 'quote') or private.push_allowed(v_me, 'message') or private.push_allowed(v_me, 'cancelled') then
     raise exception 'push: a switched-off kind is still pushed';
   end if;
-  if not private.push_allowed(v_me, 'feedback') then
-    raise exception 'push: tips switched on are not pushed';
+  if private.push_allowed(v_me, 'feedback') then
+    raise exception 'push: a kind that is not important is pushed because tips are on (336)';
   end if;
   -- Money and safety, and kinds not listed, are always pushed.
   if not private.push_allowed(v_me, 'released') or not private.push_allowed(v_me, 'payment_held')

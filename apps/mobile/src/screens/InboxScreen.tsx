@@ -9,7 +9,7 @@ import { useTheme, ring } from '../providers/ThemeProvider';
 import { ScreenScope, useFocusTick, useNav, useScreenActive, type NavParams } from '../providers/NavProvider';
 import { useLayout } from '../lib/layout';
 import { ChatPaneContext, ChatScreen } from './ChatScreen';
-import { listThreads, subscribeToChatPings, type Thread } from '../data/extras';
+import { listThreads, markStrayChatAlertsRead, subscribeToChatPings, type Thread } from '../data/extras';
 import { useAuth } from '../providers/AuthProvider';
 import { GuestScreen } from '../components/GuestBits';
 import { reportError } from '../lib/errors';
@@ -67,6 +67,7 @@ export function InboxScreen() {
   if (active) seenChat.current = chatPing;
   const chatTick = seenChat.current;
   const rowsShown = useRef(new Set<string>());
+  const straysCleared = useRef(false);
 
   useEffect(() => {
     if (guest) return;
@@ -76,6 +77,10 @@ export function InboxScreen() {
         if (!alive) return;
         setThreads(r);
         setFailed(false);
+        if (!straysCleared.current) {
+          straysCleared.current = true;
+          void markStrayChatAlertsRead(r.map((x) => x.taskId)).catch(() => {});
+        }
       })
       .catch((e) => {
         if (!alive) return;

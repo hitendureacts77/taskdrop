@@ -47,9 +47,9 @@ begin
   delete from public.notifications where task_id = v_open;
 
   update public.tasks set status = 'CANCELLED', completed_at = now() where id = v_open;
-  assert (select count(*) from public.notifications where task_id = v_open and user_id = v_worker and kind = 'cancelled') = 1,
+  assert (select count(*) from public.notifications where task_id = v_open and user_id = v_worker and kind = 'offer_declined') = 1,
     'FAIL: a worker with an offer out must be told the task closed';
-  assert (select count(*) from public.notifications where task_id = v_open and user_id = v_other and kind = 'cancelled') = 1,
+  assert (select count(*) from public.notifications where task_id = v_open and user_id = v_other and kind = 'offer_declined') = 1,
     'FAIL: every worker with an offer out must be told';
 
   -- ---- 3. a worker who walked off (offer unlocked again, hire 'refunded') is not told (W2) ----------------------
@@ -65,7 +65,7 @@ begin
   update public.tasks set status = 'CANCELLED', completed_at = now() where id = v_open;
   assert not exists (select 1 from public.notifications where task_id = v_open and user_id = v_worker),
     'FAIL: a worker who walked off this task must not be told (W2)';
-  assert (select count(*) from public.notifications where task_id = v_open and user_id = v_other and kind = 'cancelled') = 1,
+  assert (select count(*) from public.notifications where task_id = v_open and user_id = v_other and kind = 'offer_declined') = 1,
     'FAIL: the other worker waiting on an offer is still told';
 
   -- ---- 4. the other order: the hold already ended refunded, then the task is cancelled -------------------------

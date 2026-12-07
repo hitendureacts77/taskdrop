@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { onSide, unreadSummary, type AlertSide } from './unread.ts';
+import { inBell, onSide, unreadSummary, type AlertSide } from './unread.ts';
 
 const rows = [
   { id: 'a', kind: 'offer', read_at: null },
@@ -22,7 +22,8 @@ test('an alert with no known side shows on both sides', () => {
 });
 
 test('the bell counts what the list shows on this side (W3-12)', () => {
-  assert.deepEqual(unreadSummary(rows, sides, 'poster'), { total: 3, messages: 2 });
-  assert.deepEqual(unreadSummary(rows, sides, 'worker'), { total: 2, messages: 1 });
+  assert.deepEqual(unreadSummary(rows, sides, 'poster'), { total: 1, messages: 2 });
+  assert.deepEqual(unreadSummary(rows, sides, 'worker'), { total: 1, messages: 1 });
+  assert.deepEqual(rows.filter(inBell).map((r) => r.id), ['a', 'd']);
   assert.deepEqual(unreadSummary([], sides, 'worker'), { total: 0, messages: 0 });
 });

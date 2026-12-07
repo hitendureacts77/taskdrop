@@ -3583,6 +3583,12 @@ await t("S1-22/S1-23: unread counts pass 200 and threads come from one latest me
   const f = fake((c) => (c.table === "notifications" ? { data: items, error: null } : { data: [], error: null }));
   const r = await runOp("countUnreadFor", { side: "worker" }, ctx(f));
   assert.equal(r.ok && r.data, 450);
+  // 1.38 E: chat messages have their own count on the Messages icon.
+  for (const op of ["countUnreadFor", "countUnreadNotifications"]) {
+    const g = fake(() => ({ data: [], error: null }));
+    await runOp(op, { side: "worker" }, ctx(g));
+    assert.deepEqual(steps(g.calls.find((c) => c.table === "notifications")!, "neq")[0], ["kind", "message"]);
+  }
   const th = fake((c) =>
     c.rpc === "my_thread_latest"
       ? { data: [{ task_id: TASK, body: "old chat", created_at: "2026-01-01T00:00:00Z", sender_id: UID }], error: null }

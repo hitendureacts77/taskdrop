@@ -229,8 +229,8 @@ begin
   assert not exists (select 1 from public.notifications where task_id = v_task and user_id = v_worker
                       and kind = 'offer_not_picked'), 'FAIL: a worker who walked off is not told (W2)';
 
-  assert private.notification_push_group('offer_not_picked') = 'offers', 'FAIL: the notice follows the offers switch';
-  assert private.notification_push_group('offer_declined') = 'offers', 'FAIL: the decline follows the offers switch';
+  assert private.notification_push_group('offer_not_picked') = 'bell', 'FAIL: the notice is bell only (336)';
+  assert private.notification_push_group('offer_declined') = 'bell', 'FAIL: the decline is bell only (336)';
 end;
 $$;
 
