@@ -224,6 +224,10 @@ export async function expectSignedIn(page: Page) {
  * already remembers an account's first time does not wait for it.
  */
 export async function closeStagingCard(page: Page): Promise<void> {
+  // The seed accounts hire each other, so "You won the offer!" (plan 1.40 B) can open over any main page: close it, as
+  // a person would, whenever it is in the way.
+  const won = page.getByRole("dialog", { name: /^(You won the offer!|Your find was chosen!)$/ });
+  await page.addLocatorHandler(won, () => won.getByText("Later", { exact: true }).click());
   const staging = page.getByRole("button", { name: "Got it", exact: true });
   await staging.waitFor({ timeout: 4_000 }).then(
     () => staging.click(),
