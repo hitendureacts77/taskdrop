@@ -84,7 +84,8 @@ export async function signInWithPhone(page: Page, phone: string): Promise<void> 
     await page.getByText("Text me a code").click();
     // A refusal (the one-a-minute cooldown) shows no code box; the wait below then ends and it tries again.
     await typeTestCode(page, 10_000).catch(() => null);
-    const signedIn = page.getByText("Money").first();
+    // The menu item, exactly: the sign-in page itself says "money held until you approve".
+    const signedIn = page.getByText("Money", { exact: true }).first();
     await Promise.race([signedIn.waitFor({ timeout: 30_000 }).catch(() => null), page.waitForTimeout(30_000)]);
     page.off("response", watch);
     if (await signedIn.isVisible().catch(() => false)) {
@@ -212,8 +213,17 @@ export async function openFeedTab(page: Page): Promise<void> {
 }
 
 export async function expectSignedIn(page: Page) {
-  await expect(page.getByText("Money").first()).toBeVisible();
+  await expect(page.getByText("Money", { exact: true }).first()).toBeVisible();
   await closeStagingCard(page);
+}
+
+/**
+ * The seed accounts hire each other, so "You won the offer!" (plan 1.40 B) can open over any main page: close it, as a
+ * person would, whenever it is in the way. Call it once on a page before using it.
+ */
+export async function closeWonPopup(page: Page): Promise<void> {
+  const won = page.getByRole("dialog", { name: /^(You won the offer!|Your find was chosen!)$/ });
+  await page.addLocatorHandler(won, () => won.getByText("Later", { exact: true }).click());
 }
 
 /**
@@ -224,10 +234,7 @@ export async function expectSignedIn(page: Page) {
  * already remembers an account's first time does not wait for it.
  */
 export async function closeStagingCard(page: Page): Promise<void> {
-  // The seed accounts hire each other, so "You won the offer!" (plan 1.40 B) can open over any main page: close it, as
-  // a person would, whenever it is in the way.
-  const won = page.getByRole("dialog", { name: /^(You won the offer!|Your find was chosen!)$/ });
-  await page.addLocatorHandler(won, () => won.getByText("Later", { exact: true }).click());
+  await closeWonPopup(page);
   const staging = page.getByRole("button", { name: "Got it", exact: true });
   await staging.waitFor({ timeout: 4_000 }).then(
     () => staging.click(),

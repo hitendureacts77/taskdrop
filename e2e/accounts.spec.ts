@@ -118,7 +118,7 @@ test("a new phone number is asked its birth date, signs up, sets a username and 
   await page.getByPlaceholder("yourname").fill(username);
   await page.locator('input[type="password"]').fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).last().click(); // the dialog's button, not the words "Sign in" on the page
-  await expect(page.getByText("Money").first()).toBeVisible();
+  await expect(page.getByText("Money", { exact: true }).first()).toBeVisible();
 
   // "Sign out of all devices" still ends the other device's session too.
   await page.getByText("Settings", { exact: true }).first().click();
@@ -259,7 +259,8 @@ test("a number whose birth date makes the person 17 is turned away, with no code
   // The first option is the word "Year"; the next is the newest year offered.
   await expect(page.getByLabel("Birth year").locator("option").nth(1)).toHaveText(youngestYear);
   await fillBirthDate(page, "31", "12", youngestYear);
-  await expect(page.getByText("Money")).toHaveCount(0);
+  // The menu item only: the panel beside the desktop form also talks about money.
+  await expect(page.getByText("Money", { exact: true })).toHaveCount(0);
   // Since the under-18 lock (PR 5a47bcec, 3 Dec) the refusal is AgeLocked: "TaskDrop is for adults only." + the age line.
   await expect(page.getByText(/You need to be 18 or older/)).toBeVisible();
   await expect(page.getByText(/adults only/)).toBeVisible();
@@ -268,7 +269,7 @@ test("a number whose birth date makes the person 17 is turned away, with no code
 test("an existing account signs in with its phone and lands on its own Money tab (Phase 4)", async ({ page }) => {
   await askForCode(page, RAVI.phone);
   await typeTestCode(page);
-  await expect(page.getByText("Money").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Money", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
 });
 
 test("Supabase allows manual linking, so Account → Sign-in methods → Link Google can work (Phase 4, task 4.2)", async ({ browser, request }) => {
