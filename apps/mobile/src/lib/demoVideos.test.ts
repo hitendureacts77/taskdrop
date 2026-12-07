@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEMO_VIDEOS, STAGE, STAGE_SPOTS, chapterIndexAt, continueTarget, demoQueue, demoUrl, endGate, stageRect, type DemoKey } from './demoVideos.ts';
+import { DEMO_TINTS, DEMO_VIDEOS, SEEK_SETTLE_MS, STAGE, STAGE_SPOTS, chapterIndexAt, continueTarget, demoQueue, demoUrl, endGate, staleAfterSeek, stageRect, type DemoKey } from './demoVideos.ts';
 
 const KEYS: DemoKey[] = ['hire', 'earn', 'map'];
 
@@ -22,11 +22,18 @@ test('each video has its parts in order, starting at 0, and its start card after
   }
 });
 
-test('Hire is jade, Earn is royal blue, and the map ends on the Hire map in jade', () => {
-  assert.ok(DEMO_VIDEOS.hire.chapters.every((c) => c.tint === 'h'));
-  assert.ok(DEMO_VIDEOS.earn.chapters.every((c) => c.tint === 'e'));
-  const map = DEMO_VIDEOS.map.chapters;
-  assert.equal(map[map.length - 1].tint, 'h');
+test('each video has its own name and colour: Hire jade, Earn royal blue, the map ink', () => {
+  assert.deepEqual(KEYS.map((k) => [DEMO_VIDEOS[k].name, DEMO_VIDEOS[k].tint]), [['Hire', 'h'], ['Earn', 'e'], ['Map', 'm']]);
+});
+
+test('white text reads on every part of every background, and the button ink reads on white (7:1)', () => {
+  const lum = (hex: string) => {
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  for (const t of Object.values(DEMO_TINTS)) {
+    for (const hex of [...t.edge.map((e) => e[1]), t.button]) assert.ok(1.05 / (lum(hex) + 0.05) >= 7, hex);
+  }
 });
 
 test('Continue jumps to the next part, and from the last part to what comes after the video', () => {
@@ -37,9 +44,17 @@ test('Continue jumps to the next part, and from the last part to what comes afte
   assert.equal(continueTarget('earn', 70), 'end');
 });
 
-test('each side plays its own video, then the map', () => {
-  assert.deepEqual(demoQueue('hire'), ['hire', 'map']);
-  assert.deepEqual(demoQueue('earn'), ['earn', 'map']);
+test('all three videos play: your own side, the other side, then the map', () => {
+  assert.deepEqual(demoQueue('hire'), ['hire', 'earn', 'map']);
+  assert.deepEqual(demoQueue('earn'), ['earn', 'hire', 'map']);
+});
+
+test('after Continue, the old time the player still reports is ignored until it has arrived', () => {
+  const seek = { to: 24.52, at: 1000 };
+  assert.equal(staleAfterSeek(seek, 12, 1200), true);
+  assert.equal(staleAfterSeek(seek, 24.5, 1200), false);
+  assert.equal(staleAfterSeek(seek, 12, 1000 + SEEK_SETTLE_MS), false); // never stuck
+  assert.equal(staleAfterSeek(null, 12, 1200), false);
 });
 
 test('an empty player that says "played to end" does not end the demo', () => {
@@ -59,16 +74,12 @@ test('a video started again does not end on the old time it first reports', () =
   assert.equal(g.time(88.9), true);
 });
 
-test('the video fits inside the screen, centred, with the buttons over the drawn ones', () => {
-  // A 20:9 phone (360x800) is the stage itself.
-  assert.deepEqual(stageRect(360, 800), { x: 0, y: 0, w: 360, h: 800, s: 1 });
-  // A wider screen (16:9) gets bands at the sides; a taller one at the top and bottom.
-  const wide = stageRect(400, 711);
-  assert.ok(wide.x > 0 && wide.y === 0 && Math.abs(wide.h - 711) < 0.01);
-  const tall = stageRect(360, 900);
-  assert.ok(tall.y > 0 && tall.x === 0);
-  // The spots stay inside the stage.
-  for (const q of [STAGE_SPOTS.skip, STAGE_SPOTS.cont]) {
-    assert.ok(q.x >= 0 && q.y >= 0 && q.x + q.w <= STAGE.w && q.y + q.h <= STAGE.h);
+test('the phone, the text and Continue fit the space under the bars, centred', () => {
+  for (const [w, h] of [[360, 560], [360, 770], [411, 760], [400, 900]]) {
+    const r = stageRect(w, h);
+    assert.ok(r.x >= -0.01 && r.x + r.w <= w + 0.01, `${w}x${h} width`);
+    assert.ok(r.y + STAGE.top * r.s >= -0.01 && r.y + r.h <= h + 0.01, `${w}x${h} height`);
+    assert.ok(Math.abs(r.x - (w - r.w) / 2) < 0.01);
   }
+  assert.ok(STAGE_SPOTS.lab.y >= STAGE.top && STAGE_SPOTS.cont.y + STAGE_SPOTS.cont.h <= STAGE.h);
 });

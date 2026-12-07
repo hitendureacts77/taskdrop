@@ -3,7 +3,7 @@ import { ASHA, answerConsent, closeStagingCard } from "./helpers";
 import { NEW_DEVICE, WALK_SEEN_PREFIX } from "./freshBrowser";
 
 /**
- * "How TaskDrop works" is the demo videos (components/DemoIntro.tsx) with a Hire / Earn switch, on every screen width:
+ * "How TaskDrop works" is the demo videos (components/DemoIntro.tsx) with a bar each for Hire, Earn and Map, on every screen width:
  * a phone-shaped column of at most 460 px in the middle of a dark page on desktop. Asha (a seed account, fake data)
  * opens it from the account menu and from Profile; it opens by itself once for each person on Home, never on the
  * sign-in page. The videos stream from the staging storage, so these tests need internet.
@@ -48,11 +48,9 @@ async function expectColumn(page: Page) {
   expect(video.x).toBeGreaterThanOrEqual(0);
   expect(video.x + video.width).toBeLessThanOrEqual(vp.width);
   expect(Math.abs(video.x + video.width / 2 - vp.width / 2)).toBeLessThanOrEqual(2);
-  // The buttons sit over the video, so they are inside its column too.
-  for (const b of [skip, cont]) {
-    expect(b.x).toBeGreaterThanOrEqual(video.x - 1);
-    expect(b.x + b.width).toBeLessThanOrEqual(video.x + video.width + 1);
-  }
+  // Continue sits under the phone, inside the same column.
+  expect(cont.x).toBeGreaterThanOrEqual(video.x - 1);
+  expect(cont.x + cont.width).toBeLessThanOrEqual(video.x + video.width + 1);
 }
 
 /** Skip goes straight back to the app: no start card. */
