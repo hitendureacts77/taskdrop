@@ -112,7 +112,7 @@ admin can do the same through `reply_support_ticket`.)
 
 ## Design
 
-The design is the source of truth for every screen. `docs/design/TaskDrop App.dc.html` is the original;
+The design is the source of truth for every screen. `docs/design/TaskDrop final design.dc.html` is the final design;
 `docs/design/_design_markup.html` is its extracted visual markup and `docs/design/_design_source.jsx`
 its data/logic layer. Screens are ported to match this markup exactly.
 
