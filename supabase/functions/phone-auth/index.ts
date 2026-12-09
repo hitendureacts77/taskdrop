@@ -7,6 +7,7 @@ import { acceptsPhone } from "../_shared/indianMobile.ts";
 import { accountFromMode, phoneCounterKey, smsRefusal } from "../_shared/sendCaps.ts";
 import { FAILED_SEND_PAUSE_SEC, undoFailedSend } from "../_shared/smsUndo.ts";
 import { spentCodePatch } from "../_shared/spentCode.ts";
+import { clientAddress, signInAddressKey } from "../_shared/clientIp.ts";
 import {
   WA_FINISH_MIN,
   WA_TTL_MIN,
@@ -141,18 +142,13 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 /**
- * The caller's address, for the per-IP send budget. Cloudflare sets
- * cf-connecting-ip and refuses any request that tries to supply it, so it cannot
- * be forged; the platform also rewrites x-forwarded-for, whose first entry is the
- * fallback. Never read true-client-ip or forwarded: both pass straight through
- * from the caller (verified against this project, audit F-08).
+ * The key the per-address budgets store for the caller (`auth-send` for codes, `wa-start` for WhatsApp starts). The
+ * address is read by _shared/clientIp.ts (cf-connecting-ip, then x-forwarded-for; never a header the caller can set),
+ * counted by its /64 for IPv6, and stored only as a hash keyed with the server key (migration 373): the database never
+ * holds the address itself.
  */
-function clientIp(req: Request): string {
-  return (
-    (req.headers.get("cf-connecting-ip") ?? "").trim() ||
-    (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() ||
-    "unknown"
-  );
+function addressKey(req: Request, label: "auth-send" | "wa-start"): Promise<string> {
+  return signInAddressKey(label, clientAddress(req.headers), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 }
 
 /** Admin accounts sign in with Google or a username, never a text code (migration 078). */
@@ -297,8 +293,8 @@ async function whatsappAction(
     }
 
     // 10 starts per network address an hour, counted from the table (index on ip, created_at). A count that cannot be
-    // read refuses rather than lets everything by.
-    const ip = clientIp(req);
+    // read refuses rather than lets everything by. The ip column holds the keyed hash, never the address.
+    const ip = await addressKey(req, "wa-start");
     const { count, error: countErr } = await admin
       .from("whatsapp_signins")
       .select("id", { count: "exact", head: true })
@@ -513,7 +509,7 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
     // limiter that cannot be reached refuses rather than lets everything by.
     if (!skipSms) {
       const { data: allowed, error: budgetErr } = await admin.rpc("hit_auth_send_ip", {
-        p_ip: clientIp(req),
+        p_ip: await addressKey(req, "auth-send"),
         p_max: SENDS_PER_IP_PER_WINDOW,
         p_window_min: WINDOW_MIN,
       });

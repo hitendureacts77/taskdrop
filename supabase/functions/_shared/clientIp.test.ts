@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { addressScope, clientAddress, hashedKey, networkScope, signedInAddressKey } from './clientIp.ts';
+import { addressScope, clientAddress, exactAddressKey, hashedKey, networkScope, signInAddressKey, signedInAddressKey } from './clientIp.ts';
 import { IP_RATE_LIMITS, RATE_LIMITS, spendRateWithAddress } from '../api/ops.ts';
 import type { Db } from '../api/core.ts';
 
@@ -119,4 +119,30 @@ test('any other error is handed back (the api lets the call through and logs it,
   assert.equal(calls.length, 1);
   const odd = await spendRateWithAddress(fakeDb({ api_rate_spend_ip: { data: 42, error: null } }, []), 'u', 'k', 'read', 1);
   assert.equal(odd.verdict, null);
+});
+
+test('sign-in address keys: hashed, IPv6 by /64, labels kept apart, never the address (migration 373)', async () => {
+  const a = await signInAddressKey('auth-send', '2001:db8:1:2:aaaa::1', 's');
+  assert.match(a, UUID);
+  assert.ok(!a.includes('2001'));
+  // A phone line rotating inside its /64 keeps one budget.
+  assert.equal(await signInAddressKey('auth-send', '2001:db8:1:2:bbbb::9', 's'), a);
+  assert.notEqual(await signInAddressKey('auth-send', '2001:db8:1:3::1', 's'), a);
+  // Different labels and the api's own keys never meet.
+  assert.notEqual(await signInAddressKey('wa-start', '2001:db8:1:2:aaaa::1', 's'), a);
+  assert.notEqual(await signedInAddressKey('2001:db8:1:2:aaaa::1', 's'), a);
+  // Keyed: another secret gives another key.
+  assert.notEqual(await signInAddressKey('auth-send', '2001:db8:1:2:aaaa::1', 't'), a);
+  // No address: one shared budget, as before.
+  assert.equal(await signInAddressKey('auth-send', '', 's'), await hashedKey('auth-send|unknown', 's'));
+});
+
+test('password lockout key: the exact address, hashed; null without one', async () => {
+  const k = await exactAddressKey('pw-ip', ' 203.0.113.5 ', 's');
+  assert.match(k ?? '', UUID);
+  assert.equal(k, await exactAddressKey('pw-ip', '203.0.113.5', 's'));
+  // Exact address: two addresses in one /64 stay two lockout counters, as before.
+  assert.notEqual(await exactAddressKey('pw-ip', '2001:db8::1', 's'), await exactAddressKey('pw-ip', '2001:db8::2', 's'));
+  assert.equal(await exactAddressKey('pw-ip', null, 's'), null);
+  assert.equal(await exactAddressKey('pw-ip', '  ', 's'), null);
 });
