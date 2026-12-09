@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2.116.0";
-import { captureServerError, guarded, logServer } from "../_shared/monitoring.ts";
+import { background, captureServerError, guarded, logServer } from "../_shared/monitoring.ts";
+import { checkAiSpend } from "../_shared/aiSpend.ts";
 import { withinRate } from "../_shared/rateLimit.ts";
 import { secret } from "../_shared/secrets.ts";
 import { STANDING_REFUSAL, mustRefuse, standingOf } from "../_shared/standing.ts";
@@ -128,6 +129,9 @@ Deno.serve(guarded("ai-helper", async (req: Request) => {
   const refusal = refusalFor((take as { result?: unknown } | null)?.result);
   if (refusal) return no(refusal, leftOf(take));
   const left = leftOf(take) ?? 0;
+  // Sentry hears once a day when the shared AI total passes 70% (the admin Alerts page already shows 80% and 100%).
+  background(checkAiSpend((fn, args) => admin.rpc(fn, args), (message, used, cap) =>
+    captureServerError(new Error(message), { fn: "ai-helper", step: "ai_spend_70", used: String(used), cap: String(cap) })));
 
   // The provider failed, so the person gets their use back. The day's total keeps the call: it was sent.
   const giveBack = async () => {
@@ -181,7 +185,8 @@ Deno.serve(guarded("ai-helper", async (req: Request) => {
   // A reply that is not usable is not given back: someone feeding the model text that breaks its answer must not
   // get unlimited tries.
   if (ask.kind === "post") {
-    const post = parsePost(content);
+    // With the ask, so a rupee amount the person never wrote is refused (the AI may not set a price).
+    const post = parsePost(content, ask);
     if (!post) {
       await logServer("warn", "ai-helper", "AI reply not usable", { kind: "post" });
       return no("unsafe", left);

@@ -15,12 +15,16 @@ import { KIND_LABEL, findOffPlatform, moneyHint } from "../_shared/offPlatform.t
 import { askProvider, chatCheckMessages, chatCheckText, parseChatVerdict } from "../_shared/aiCheck.ts";
 import type { Provider } from "../_shared/aiHelper.ts";
 import { providerRefused } from "../_shared/aiHelper.ts";
+import { looksLikeInjection } from "../_shared/aiGuard.ts";
+import { checkAiSpend } from "../_shared/aiSpend.ts";
 
 export type GuardDeps = {
   rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
   provider: () => Promise<Provider | null>;
   log: (level: "info" | "warn" | "error", message: string, attrs?: Record<string, unknown>) => void;
   fetcher?: typeof fetch;
+  /** Tells Sentry when the shared AI day total reaches 70% (_shared/aiSpend.ts). Optional: without it, no check. */
+  spendAlert?: (message: string, used: number, cap: number) => unknown;
 };
 
 /** How long the AI may take. The person is not waiting (this runs after the answer), but the function instance is. */
@@ -49,6 +53,7 @@ export async function guardChatMessage(deps: GuardDeps, messageId: string, body:
       return outcome;
     }
     if ((take as { result?: unknown } | null)?.result !== "ok") return outcome;
+    if (deps.spendAlert) void checkAiSpend(deps.rpc, deps.spendAlert);
 
     const text = chatCheckText(body);
     if (!text) return outcome;
@@ -66,10 +71,15 @@ export async function guardChatMessage(deps: GuardDeps, messageId: string, body:
     const why = verdict.why ? `: ${verdict.why}` : "";
     if (hit) {
       // The AI's word goes on the rules' report, either way.
-      const note = verdict.outside ? `AI agrees (${verdict.confidence})${why}` : `AI doubts${why}`;
+      // It is only a note: the AI can add a flag, never clear, lower or close what the rules filed. A message that
+      // tries to give the checker orders does not get to plant a "doubts" note: staff see that it tried instead.
+      const injected = !verdict.outside && looksLikeInjection(body);
+      const note = verdict.outside
+        ? `AI agrees (${verdict.confidence})${why}`
+        : injected ? "AI ignored: the message tries to give the AI checker orders" : `AI doubts${why}`;
       const { error } = await deps.rpc("flag_chat_message", { p_message: messageId, p_source: "ai", p_reason: note });
       if (error) deps.log("error", "chat check: could not write the AI note", { error: error.message });
-      return verdict.outside ? "rules" : "ai_doubts";
+      return verdict.outside || injected ? "rules" : "ai_doubts";
     }
     if (verdict.outside && verdict.confidence !== "low") {
       const { error } = await deps.rpc("flag_chat_message", {
