@@ -1,6 +1,6 @@
--- Undo for 20261211100600_377_presence_geo_alert_queue.sql. Run by hand only (see README.md here).
--- Puts back the index on profiles.last_seen_at and the earlier function bodies, sends any queued
--- alerts, then removes the presence copy, the alert queue and its job.
+-- Undo for 20261211100600_377_presence_geo.sql. Run by hand only (see README.md here).
+-- Puts back the index on profiles.last_seen_at and the earlier function bodies, then removes
+-- the presence copy and the two map indexes.
 
 create index if not exists profiles_last_seen_at_live_idx
   on public.profiles (last_seen_at) where deleted_at is null;
@@ -297,87 +297,6 @@ as $fn$
             c.last_seen_at desc
    limit (select per_task from cfg);
 $fn$;
-
-create or replace function private.task_alerts_on_post()
-returns trigger
-language plpgsql
-security definer
-set search_path to 'public', 'private', 'pg_temp'
-as $fn$
-begin
-  if new.kind = 'request' and new.status::text = 'OPEN' then
-    begin
-      perform private.task_alerts_emit(private.task_alerts_run(new.id));
-    exception when others then
-      null;
-    end;
-  end if;
-  return new;
-end;
-$fn$;
-
-create or replace function private.cron_dispatch(p_job text)
-returns jsonb
-language plpgsql
-security definer
-set search_path to 'public', 'private', 'pg_temp'
-as $fn$
-begin
-  case p_job
-    when 'job-watchdog' then
-      return private.run_job_watchdog();
-    when 'housekeeping' then
-      return public.run_housekeeping();
-    when 'outbox-prune' then
-      return to_jsonb(public.outbox_prune());
-    when 'user-sync-repair' then
-      return public.user_sync_repair();
-    when 'crm-rules' then
-      return to_jsonb(public.run_crm_rules());
-    when 'overdue-tasks' then
-      return to_jsonb(public.run_overdue_tasks());
-    when 'task-reminders' then
-      return public.run_task_reminders();
-    when 'sms-pumping-watch' then
-      return public.run_sms_pumping_watch();
-    when 'daily-digest' then
-      return private.run_daily_digest();
-    when 'public-snapshots' then
-      return private.run_public_snapshots();
-    when 'outbox-watchdog' then
-      return public.run_outbox_watchdog();
-    -- money sweeps (migration 202)
-    when 'auto-complete-due' then
-      return jsonb_build_object('completed', private.auto_complete_due());
-    when 'settle-finished-campaigns' then
-      return jsonb_build_object('settled', public.settle_finished_campaigns());
-    -- chat window (migration 215)
-    when 'chat-purge' then
-      return private.purge_ended_chats(500);
-    -- task alerts posted in quiet hours (migration 322)
-    when 'task-alerts-morning' then
-      return private.run_task_alerts_morning();
-    when 'selftest-ok' then
-      return jsonb_build_object('ok', true);
-    when 'selftest-fail' then
-      raise exception 'self-test failure on purpose: %', repeat('x', 400) using errcode = 'P0001';
-    else
-      raise exception 'cron job % has no case in private.cron_dispatch', p_job using errcode = '22023';
-  end case;
-end;
-$fn$;
-
--- Send what is still queued with the restored functions, then stop the job.
-select private.task_alerts_emit(private.task_alerts_run(q.task_id)) from private.task_alert_queue q;
-do $$
-begin
-  if exists (select 1 from cron.job where jobname = 'task-alerts-queue') then
-    perform cron.unschedule('task-alerts-queue');
-  end if;
-end $$;
-delete from private.cron_jobs where job = 'task-alerts-queue';
-drop function if exists private.run_task_alert_queue();
-drop table if exists private.task_alert_queue;
 
 drop trigger if exists profiles_presence_ins on public.profiles;
 drop trigger if exists profiles_presence_upd on public.profiles;
