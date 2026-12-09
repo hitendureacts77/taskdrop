@@ -11,8 +11,8 @@
 --    cleared everyone's list). Now each staff member keeps their own: table admin_alert_reads + view
 --    admin_alerts_mine (read_at = MY read time). The team-wide update rule is dropped. admin_alerts.read_at stays for
 --    old rows and is no longer written by the panel. Old reads are carried over for everyone who was staff.
---    Sales could read no alert at all (Sales-blind rule on the whole table); now Sales reads the alerts that carry no
---    company money (same kinds the panel hides: digest, reconcile and the retired withdrawal kinds).
+--    Sales could read no alert at all (Sales-blind rule on the whole table); now Sales reads only an allow-list of kinds
+--    that carry no company money (help requests and system health). Any new kind stays hidden from Sales by default.
 -- 4. admin_payouts_waiting(): worker payouts due, being sent or failed, for Needs you and the badge: who, how much,
 --    since when. No bank or UPI details, no audit row per read (the Payouts page keeps its own audited queue). Every
 --    staff role that may see money (not Sales). The payouts work owns the payout functions; this only reads.
@@ -136,13 +136,14 @@ create policy admin_alert_reads_own_delete on public.admin_alert_reads
 drop policy if exists admin_alerts_mark_read on public.admin_alerts;
 revoke update on public.admin_alerts from authenticated;
 
--- Sales reads the alerts that carry no company money (was: none at all). Keep the list in step with
--- MONEY_ALERT_KINDS in the admin repo (src/lib/alerts-text.ts).
+-- Sales reads only kinds that carry no company money (was: none at all). An allow-list, so a new money kind
+-- (money_mismatch, money_move_failed, digest, reconcile, ...) stays hidden from Sales by default. Keep the list in step
+-- with SALES_ALERT_KINDS in the admin repo (src/lib/alerts-text.ts).
 drop policy if exists sales_blind_admin_alerts on public.admin_alerts;
 create policy sales_blind_admin_alerts on public.admin_alerts
   as restrictive for select to authenticated
   using (not (select private.is_money_blind())
-         or kind <> all (array['digest', 'reconcile', 'withdrawal', 'payout_failed']));
+         or kind = any (array['support', 'job_failed', 'outbox_stuck', 'ai_cap_reached', 'ai_provider_refused']));
 
 -- The alerts as one staff member sees them: read_at is that person's own read time (null = unread for them).
 -- security_invoker, so the row rules of admin_alerts (staff only, Sales without money kinds) still apply.

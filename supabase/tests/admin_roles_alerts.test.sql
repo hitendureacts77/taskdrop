@@ -42,6 +42,7 @@ declare
   v_staff   uuid[];
   v_help    uuid;
   v_digest  uuid;
+  v_match   uuid;
   v_n       int;
   v_ok      boolean;
   v_err     text;
@@ -62,6 +63,7 @@ begin
 
   insert into public.admin_alerts (kind, title, body) values ('support', 'Zzra help', 'x') returning id into v_help;
   insert into public.admin_alerts (kind, title, body) values ('digest', 'Zzra brief', 'x') returning id into v_digest;
+  insert into public.admin_alerts (kind, title, body) values ('money_mismatch', 'Zzra mismatch', 'Our record 1, Razorpay 2') returning id into v_match;
 
   -- ---- payouts waiting: Sales refused; Viewer and Finance read it; no bank details in the result -------------------
   select string_agg(a, ',') into v_cols
@@ -154,6 +156,7 @@ begin
   set local role authenticated;
   if not exists (select 1 from public.admin_alerts_mine where id = v_help) then raise exception 'FAIL: Sales cannot see a help alert'; end if;
   if exists (select 1 from public.admin_alerts_mine where id = v_digest) then raise exception 'FAIL: Sales sees the money brief'; end if;
+  if exists (select 1 from public.admin_alerts where id = v_match) then raise exception 'FAIL: Sales sees a money mismatch alert'; end if;
   reset role;
 
   -- ---- admin_log_event writes the caller, Viewer included -------------------------------------------------------
