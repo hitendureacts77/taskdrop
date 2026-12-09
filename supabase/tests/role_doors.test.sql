@@ -399,7 +399,7 @@ declare
     "push_tokens":         {"person": "none", "staff": "none", "sales": "none"},
     "platform_ledger":     {"person": "none", "staff": "some", "sales": "none"},
     "admin_audit_log":     {"person": "none", "staff": "some", "sales": "none"},
-    "admin_alerts":        {"person": "none", "staff": "some", "sales": "none"},
+    "admin_alerts":        {"person": "none", "staff": "some", "sales": "some"},
     "admin_live_events":   {"person": "none", "staff": "some", "sales": "some"}
   }'::jsonb;
 begin
