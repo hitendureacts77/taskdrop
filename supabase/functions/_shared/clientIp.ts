@@ -1,8 +1,8 @@
 /**
  * The caller's network address, and the keyed hash a limiter stores in place of it (security gap A, 9 Dec 2026).
  *
- * One rule for every function that limits by address (`api` for signed-in people and guests; phone-auth reads the
- * same two headers in the same order):
+ * One rule for every function that limits by address (`api` for signed-in people and guests, phone-auth and
+ * password-auth):
  *   * `cf-connecting-ip` first. Supabase's edge is behind Cloudflare, which sets it from the connection and refuses a
  *     request that tries to supply it, so a caller cannot choose it (checked against this project, audit F-08).
  *   * then the first entry of `x-forwarded-for`, which the platform rewrites, as a fallback only.
@@ -77,6 +77,26 @@ export async function hashedKey(text: string, secret?: string): Promise<string> 
 export async function signedInAddressKey(ip: string, secret: string): Promise<string | null> {
   const scope = addressScope(ip);
   return scope ? hashedKey(`user-ip|${scope}`, secret) : null;
+}
+
+/**
+ * The key a sign-in limiter stores for the caller's address (phone-auth: `auth-send` for the code budget, `wa-start`
+ * for WhatsApp starts; migration 373). IPv6 by /64, keyed with `secret`, so the table never holds the address. No
+ * address reported: one shared `unknown` budget, as phone-auth always had (sign-in has no per-person limit to fall
+ * back on before the person is known).
+ */
+export async function signInAddressKey(label: string, ip: string, secret: string): Promise<string> {
+  return hashedKey(`${label}|${addressScope(ip) || "unknown"}`, secret);
+}
+
+/**
+ * The key password-auth stores for the caller's address in password_attempts (migration 373): the exact address,
+ * keyed with `secret`, so the per-address lockout counts exactly as before. Null when there is no address, as before
+ * (the gate then counts by username only).
+ */
+export async function exactAddressKey(label: string, ip: string | null, secret: string): Promise<string | null> {
+  const s = (ip ?? "").trim();
+  return s ? hashedKey(`${label}|${s}`, secret) : null;
 }
 
 /** A plain IPv4 address, or one written the IPv6 way (::ffff:1.2.3.4), as the IPv4 address; null for anything else. */

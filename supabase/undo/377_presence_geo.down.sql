@@ -1,4 +1,4 @@
--- Undo for 20261211100600_377_presence_geo.sql. Run by hand only (see README.md here).
+-- Undo for 20261211110100_377_presence_geo.sql. Run by hand only (see README.md here).
 -- Puts back the index on profiles.last_seen_at and the earlier function bodies, then removes
 -- the presence copy and the two map indexes.
 

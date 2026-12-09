@@ -77,7 +77,7 @@ or function, and no query names an index, so the old app and admin are not affec
 - **PostGIS or a map index.** Open-task lists walk the newest open tasks first and stop at the page
   size. In one launch area nearly every task matches, so this is fast. See section 5, item 2.
 
-## 5. Part 2, done early: migration 377 (`20261211100600_377_presence_geo.sql`)
+## 5. Part 2, done early: migration 377 (`20261211110100_377_presence_geo.sql`)
 
 The owner asked on 9 Dec for the rest of this plan to be finished now, without waiting for the
 numbers. Items 1 and 2 are built. No screen, API answer or permission changes. Undo file:
