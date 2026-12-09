@@ -257,7 +257,9 @@ begin
   exception when others then v_err := sqlerrm;
   end;
   assert v_err like 'Type the bank reference%', format('a bad UTR must be refused, got %s', v_err);
+  perform pg_temp.as_operator();
   assert (select status from public.worker_payouts where id = v_po.id) = 'due', 'a refused mark leaves the payout due';
+  perform pg_temp.become(v_admin);
 
   v_po2 := public.admin_mark_payout_sent(v_po.id, 'UTR123456', 'sent by hand');
   assert v_po2.status = 'sent' and v_po2.utr = 'UTR123456' and v_po2.sent_by = v_admin and v_po2.sent_at is not null,
