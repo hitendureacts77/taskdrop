@@ -21,6 +21,8 @@ Razorpay also wants a short written note saying the helper deals directly with t
 
 **Your answer (9 Dec): not yet.** So the ₹5 lakh must be earned first. Income received by 31 Mar 2027 counts for this financial year (Razorpay to confirm in the email). Until then: the UPI One Time Mandate question, the fixed packages, and the direct-pay pilot as the fallback.
 
+**Second pass (9 Dec): the hold can start on launch day without Route.** If TaskDrop sells the task itself and pays the worker as its contractor after approval, the money waiting in TaskDrop's account is TaskDrop's own sale, not someone else's payment. This is **TaskDrop Guarantee** (section 2, "Going further"). It needs the CA's and the lawyer's yes first, and it makes TaskDrop answerable for the work. The ₹5 lakh from abroad stays the key that opens Route.
+
 ---
 
 ## 2. Plan A: hold the money until the work is done
@@ -85,6 +87,8 @@ TaskDrop (taskdrop.in) is a marketplace. A customer posts a task, a helper does 
 4. UPI One Time Mandate: can you enable it for us? What are the maximum days and amount, the fee, and the supported UPI apps?
 5. Can each helper have their own Razorpay account under us as a partner (individual, with PAN), so the mandate or payment goes straight to the helper after approval?
 6. Route: what is the longest time a transfer can stay on hold?
+7. UPI Reserve Pay: can TaskDrop join the early access, for task payments up to Rs 10,000 debited when the customer approves the work?
+8. If TaskDrop sells each task as its own service and pays its own contractors after the customer approves, is a standard Razorpay account right for that?
 
 Thank you.
 ```
@@ -101,6 +105,59 @@ Today's fees: the customer pays 3% and the helper 10%.
 | **Left** | **₹8.59** | **₹42.93** |
 
 Route's own fee, refunds, support and any GST on the task itself (section 9(5)) are not included. **A ₹100 task barely pays, so push ₹300 and above.**
+
+### Going further: a hold that works without Route (second pass, 9 Dec)
+
+**Short answer: TaskDrop can hold the money from launch day if TaskDrop sells the task itself, instead of standing in the middle.** I call it **TaskDrop Guarantee**.
+
+**Why every other road gets stuck.** Whenever the customer's money lands with TaskDrop and TaskDrop passes it on to a worker, RBI treats that as handling someone else's payment. That needs Route (₹40 lakh in India or ₹5 lakh from abroad) or a payment licence. There are only two ways out:
+1. The money goes straight to the worker (the worker's own Razorpay account; waiting on the email).
+2. The money is TaskDrop's own, because TaskDrop sold the work. Paying the worker is then a company paying its own contractor, like any business.
+
+**Every hold checked, side by side:**
+
+| Way | Where the money waits | Needs | Verdict |
+|---|---|---|---|
+| Route (already built) | At Razorpay | ₹40 lakh in India, or ₹5 lakh from abroad | **The end state.** Switch on when unlocked |
+| **TaskDrop Guarantee** (TaskDrop sells the task) | In TaskDrop's own current account, as its own sale | The normal Razorpay gateway, the CA's and the lawyer's yes, new terms | **Start here. Works now** |
+| UPI Reserve Pay (new, Razorpay early access since March 2026) | Blocked in the customer's own bank: up to ₹10,000, up to 90 days | Razorpay early access. NPCI opens it first to "low ticket, high frequency" merchants | **Later, on top of the Guarantee.** The customer can cancel the block at any time, and NPCI says a block is not a guarantee of payment. It protects the customer, not the worker, and the money still lands with TaskDrop |
+| UPI One Time Mandate | Blocked, one debit | Razorpay to open it | Same catch as Reserve Pay |
+| Worker's own Razorpay account, captured on approval | At the worker's account, 3 to 5 days | Razorpay's written yes | Waiting on your email. Fits only short tasks |
+| Bank escrow company (for example Castler) | At a bank | A quote | Ask for a price. Likely too costly for ₹150 to ₹1,000 tasks |
+| Collect into your bank and pay workers later, as a middleman | | | **No.** It looks like a payment company without a licence |
+
+**How TaskDrop Guarantee works:**
+1. The customer posts and workers make offers. No change.
+2. The customer picks an offer and pays TaskDrop the full price on the normal Razorpay checkout. The receipt reads "TaskDrop service: <task>".
+3. TaskDrop gives the job to that worker as its contractor. The worker sees: "₹500 is paid. TaskDrop keeps it until the customer approves."
+4. The customer approves, or 3 days pass with no report (today's rule): TaskDrop pays the worker by UPI the same day, minus the 10% commission.
+5. Cancelled or not done: TaskDrop refunds the customer through Razorpay. In a dispute, TaskDrop decides, as the seller.
+
+For the customer it looks exactly like Plan A: paid, held, released. The screens already built for Route (the hold card, the money ledger) can be reused.
+
+**What it costs you (the "any cost" part):**
+- **TaskDrop answers for every task it sells.** Start with a short list of safe task types (queues, pick-up and drop, checks with video, cleaning help, shopping help). Other task types keep "pay the worker directly" until Route is on.
+- **GST is on the full price, not only the fee, once TaskDrop is registered.** Services usually need no GST registration under ₹20 lakh a year (CA to confirm). Above that, 18% of a ₹500 task is ₹76, more than the ₹65 fee. So above ₹20 lakh either add GST to the price or move to Route.
+- **Trap: Razorpay proves the ₹40 lakh with GST returns.** Months spent unregistered under ₹20 lakh leave no returns to show. So the Guarantee is the hold for launch, and the ₹5 lakh from abroad (step 1) stays the key that opens Route. CA to confirm both.
+- **Keep the held money apart.** Open a second current account only for it, and never spend from it before release.
+- **Worker agreement.** A one-page contractor agreement accepted in the app: a contractor, not an employee.
+- **Payouts.** By hand at first: an admin list "Workers to pay today", each marked paid with the UPI reference. RazorpayX Payouts later, when volume needs it.
+- Google Play billing does not apply: the task is a real-world service.
+
+**What it earns:** the same 13% per task as Plan A, minus GST once registered.
+
+**Build plan (start only after the CA's and the lawyer's yes; about 3 to 4 days, because most of it exists):**
+
+| Step | Who | What |
+|---|---|---|
+| 1 | [opus] | A new money adapter `taskdrop_seller` beside `razorpay_route` and `simulated`: a normal Razorpay order to TaskDrop, the hold as a ledger row, the release as a payout row |
+| 2 | [opus] | Migration: allow `money_provider = 'taskdrop_seller'`, a list of allowed task types, a payout queue table |
+| 3 | [sonnet] | Admin page "Workers to pay today": mark paid with the UPI reference |
+| 4 | [sonnet] | Wording: checkout, the worker's card, receipts, the terms ("TaskDrop sells the service"), the refund page |
+| 5 | [sonnet] | End-to-end test: hire, pay, approve, payout row; cancel and refund; dispute |
+| 6 | [opus] | Final check of every money path before switching staging on |
+
+**Questions to add.** For the CA (S.2): (1) Can TaskDrop sell tasks as the seller and stay unregistered under ₹20 lakh? (2) Once registered, is there any relief from GST on the full price of errands? (3) Is TDS due on payouts to contractors? (4) Does turnover from its own sales count toward Route's ₹40 lakh? For the lawyer (S.3): (1) Is a customer paying TaskDrop in advance for TaskDrop's own service, then TaskDrop paying its contractor after approval, outside RBI's payment aggregator rules? (2) The terms and the contractor agreement. (3) A cap on TaskDrop's liability, and insurance. For Razorpay, questions 7 and 8 in the email below.
 
 ---
 
@@ -152,6 +209,7 @@ Plan A at 1,000 hires of ₹500 brings ₹65,000. **So Plan B can earn about the
 | Today | You already have ₹5 lakh from abroad | Apply for Route now |
 | 7 days after the email | Razorpay opens the UPI block with helpers' own accounts | Design and build that |
 | 7 days after the email | No answer, or no | Launch the first area with direct pay and no fee, and keep selling abroad |
+| When the CA and the lawyer say yes | TaskDrop Guarantee is allowed | Build it (3 to 4 days) and launch the first area with the money held |
 | On crossing ₹5 lakh, by 31 March 2027 | FIRC in hand | Apply for Route and switch on Plan A |
 
 ---
@@ -388,11 +446,13 @@ The Meta connector can also create ads. Choose the ad account yourself and set a
 4. Offer a small website or app to 20 foreign businesses.
 5. Film video 1 of "One day on TaskDrop".
 6. Run the Saakshi test in 5 groups.
+7. Add the TaskDrop Guarantee questions (section 2, "Going further") to the CA and lawyer meetings.
 
 ## Sources
 
 - [RBI payment aggregator rules, updated 11 Nov 2026](https://www.rbi.org.in/Scripts/BS_ViewMasDirections.aspx?id=12896) (paragraphs 4, 13 and 16, Table 1)
 - [Razorpay Route eligibility](https://razorpay.com/docs/payments/route) and [Route FAQ](https://razorpay.com/docs/payments/route/faqs)
+- [NPCI circular OC-228 on UPI Reserve Pay](https://www.npci.org.in/uploads/UPI_OC_No_228_FY_2025_26_Enhancement_in_UPI_Single_Block_Multiple_Debits_UPI_Reserve_Pay_a9095c181d.pdf) (₹10,000 and 90 days, block is not a guarantee) and [Razorpay's Reserve Pay launch](https://razorpay.com/blog/upi-reserve-pay/)
 - [Razorpay One Time Mandate FAQ](https://razorpay.com/docs/api/payments/recurring-payments/upi-otm/faqs) and [product page](https://razorpay.com/upi-autopay/)
 - [Ikigai Law on the RBI rules](https://www.ikigailaw.com/article/639/rbi-rewrites-the-payment-aggregator-rulebook)
 - [Export declaration from 1 Oct 2026](https://www.startupadvisory.in/blog-export-of-services-reporting-rbi-edf-fema-2026.htm) and [the small-seller view](https://casomu.com/learning/edf-export-declaration-form-services/)
