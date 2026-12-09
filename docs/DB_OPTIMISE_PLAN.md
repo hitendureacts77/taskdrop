@@ -1,7 +1,7 @@
 # Database speed plan (9 Dec 2026)
 
 Goal: a database that stays fast with real customers and live updates.
-Scope: staging (`wjxvingpfbfvkfqhrguj`) was measured and changed. The same migration file reaches
+Scope: staging (`wjxvingpfbfvkfqhrguj`) was measured and changed. The same migration files (365, 373) reach
 production with the next "Release to production" run.
 
 Short answer: the design was already sound. Nothing needed rebuilding. The measured cost sat in a few
@@ -77,15 +77,35 @@ or function, and no query names an index, so the old app and admin are not affec
 - **PostGIS or a map index.** Open-task lists walk the newest open tasks first and stop at the page
   size. In one launch area nearly every task matches, so this is fast. See section 5, item 2.
 
-## 5. Do when the numbers say so
+## 5. Part 2, done early: migration 373 (`20261211100030_373_presence_geo_alert_queue.sql`)
+
+The owner asked on 9 Dec for the rest of this plan to be finished now, without waiting for the
+numbers. Items 1 to 3 are built. No screen, API answer or permission changes. Undo file:
+`supabase/undo/373_presence_geo_alert_queue.down.sql`.
+
+| # | Change | Why (measured) | Checked |
+|---|---|---|---|
+| 1 | "Last seen" copied into a small table `private.user_presence`, kept in step by a trigger on `profiles`. The five "who is online" counts read it (`live_counts`, `nearby_pulse`, `guest_nearby_pulse`, `admin_live_counters`, `platform_highlights_live`). The index on `profiles.last_seen_at` is dropped | That index made every heartbeat write all 8 profile indexes (4,247 profile updates, only 224 stayed in-page). Now the profile row changes in-page and only the small table's 2 indexes are written | A test fails if the copy is ever out of step with `profiles.last_seen_at`, or if the old index comes back |
+| 2 | Map index on `profiles` (`profiles_geo_idx`) and on open tasks (`tasks_open_geo_idx`). `task_alerts_pick` finds people through the index for a task with a place | The pick read every profile for every posted task | On all 297 open staging tasks the new pick chose exactly the same people as the old one (0 differences) |
+| 3 | Task alerts leave the posting request. The post only adds the task to `private.task_alert_queue`; the new job `task-alerts-queue` runs every minute and sends them. An emergency task still alerts in the same moment | The pick took about 18 ms inside every post (up to 95 ms), and grows with users | `task_alerts.test.sql` checks the post queues, alerts nothing itself, and the job sends and empties the queue |
+
+Things to know:
+
+- `profiles.last_seen_at` is still there and still correct. Every screen and function that shows
+  "last seen" is unchanged; only the counts moved.
+- A normal task's alerts now arrive up to one minute after posting (before: in the same request).
+- The map indexes bring no speed today: staging is one city, so nearly everyone is inside the box.
+  They stop the cost growing when people and tasks spread over more places.
+- Two functions the first plan named for a map box were left alone after reading them:
+  `promo_candidates` starts from the few active promotions and `map_people_around` from the few
+  people sharing their place, so neither reads all tasks or all profiles.
+
+## 5b. Still open (cannot be done yet)
 
 | # | When | Do |
 |---|---|---|
-| 1 | About 2,000 people online at once, or `profiles` updates top the slow list | Move "last seen" into its own small table `user_presence (user_id, last_seen_at)`; the app and about 10 functions read it from there. Each heartbeat then writes 2 small indexes instead of 9 |
-| 2 | More than one city live, or over 50,000 open tasks | Add `tasks (loc_lat, loc_lng) where status = 'OPEN'`, and give the distance functions (`promo_candidates`, `map_people_around`, `task_alerts_pick`) a latitude/longitude box before the exact distance |
-| 3 | Posting a task feels slow (the post trigger picks nearby workers in the same request) | Move `task_alerts_run` out of the post trigger into the outbox, so the post returns first |
-| 4 | 30 days of production traffic | Re-run the advisor and drop indexes still at 0 reads |
-| 5 | `notifications` over about 5 million rows | Split it by month so old months are dropped, not deleted row by row |
+| 4 | 30 days of production traffic | Re-run the advisor and drop indexes still at 0 reads. Needs real traffic; staging only has test traffic |
+| 5 | `notifications` over about 5 million rows | Split it by month so old months are dropped, not deleted row by row. Not done on purpose: it has 13,669 rows, the hourly clean-up already keeps only 90 days, and splitting a small table makes every read slower, not faster. It also needs the table rebuilt, which AGENTS.md rule 2 forbids while the old app shares the database |
 
 ## 6. Needed for real customers (owner decisions, cost money)
 
