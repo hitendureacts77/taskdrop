@@ -51,7 +51,7 @@ Each line has a default. Change any of them; what is written here is my word for
 5. **Releases to production today:** `Yes, as many as needed`. Send me the Approve link each time; I click it.
 6. **App updates to my testers today (staging channel, over the air):** `Yes, without asking each time`. Anything on the production channel: ask first.
 7. **Spending today:** `$0`. Tell me before any click that costs money. Supabase Pro waits for the day real money starts.
-8. **My launch areas (decision 38):** `______`
+8. **My launch areas (decision 38):** `Hyderabad`. Start in 2 or 3 neighbouring areas inside it (picked in 4.1 from where the first workers live); set the production admin's launch areas to Hyderabad.
 9. **Open pull requests from the dependency robot (953 to 955 today):** `Merge only what is green and does not touch the Android native build; close the rest with a note to reopen after launch`.
 10. **Unmerged feature branches (ask box first, the tucking Post button, the guest sign-in sheet and the like):** `Parked until after launch`. The freeze holds today: fixes only.
 
