@@ -237,14 +237,23 @@ begin
 
   v_plan := '';
   for r in execute $q$
-    explain select count(*) from public.profiles p
-     where p.last_seen_at > now() - interval '3 minutes'
-       and p.deleted_at is null
+    -- 377: "who is online" is read from the small presence table, not from profiles.
+    explain select count(*) from private.user_presence up
+     where up.last_seen_at > now() - interval '3 minutes'
   $q$ loop
     v_plan := v_plan || r."QUERY PLAN" || E'\n';
   end loop;
-  if v_plan not like '%profiles_last_seen_at_live_idx%' then
-    raise exception 'FAIL: activeNow should use profiles_last_seen_at_live_idx, plan: %', v_plan;
+  if v_plan not like '%user_presence_last_seen_idx%' then
+    raise exception 'FAIL: activeNow should use user_presence_last_seen_idx, plan: %', v_plan;
+  end if;
+  if exists (select 1 from pg_indexes where schemaname = 'public' and indexname = 'profiles_last_seen_at_live_idx') then
+    raise exception 'FAIL: profiles.last_seen_at is indexed again, so every heartbeat rewrites all profile indexes';
+  end if;
+  if exists (select 1 from public.profiles p
+              where p.last_seen_at is not null
+                and not exists (select 1 from private.user_presence up
+                                 where up.user_id = p.id and up.last_seen_at = p.last_seen_at)) then
+    raise exception 'FAIL: private.user_presence is out of step with profiles.last_seen_at';
   end if;
 
   perform set_config('enable_seqscan', 'on', true);
