@@ -3,6 +3,7 @@ import { View, Text as RNText, Pressable, Animated, Easing, Platform } from 'rea
 import { useTheme } from '../providers/ThemeProvider';
 import { onHero, desktopUi } from '../theme';
 import { useFocusTick, useNav } from '../providers/NavProvider';
+import { useAppConfig } from './AppGate';
 import { openPostedTask } from '../lib/taskRows';
 import { groupPosts } from '../lib/crewCards';
 import { useMode } from '../providers/ModeProvider';
@@ -186,6 +187,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
   // D9: the hero is a 7/5 row (composer, art); the picture grows a little once the column is wide.
   const artSize = contentWidth('feed') >= 1100 ? 260 : 220;
   const { go } = useNav();
+  const { features } = useAppConfig();
   const { flash } = useActions();
   const { userId, guest } = useAuth();
   // Every live task (not finished): Needs you now reads all of them; the desktop table shows the first few.
@@ -398,6 +400,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
               <Icon name="chevronRight" size={15} color={t.colors.onBtn} strokeWidth={2.4} />
             </View>
           </Pressable>
+          {features.emergency ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 8 }}>
             {/* The Emergency control (docs/design/now-button): a small red pill, first in the row. Opens the Emergency sheet. */}
             <Pressable
@@ -423,6 +426,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
               <RNText style={tx('800', 12.5, t.colors.onNow)}>Emergency</RNText>
             </Pressable>
           </View>
+          ) : null}
           {/* Decision 3: "Why hiring here is safer" is one line; the same words open in a sheet. */}
           <View style={wideHero ? undefined : { marginTop: -4 }}><TrustLine worker={false} onPress={() => setSafeOpen(true)} /></View>
         </View>
@@ -559,6 +563,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
         <View style={{ flexDirection: 'row', gap: 12 }}>
           <DeskButton label="Post task" onPress={openComposer} icon="chevronRight" flex a11y="Post a task. Opens the new task screen" />
           {/* The Emergency control (docs/design/now-button): opens the Emergency sheet. */}
+          {features.emergency ? (
           <DeskButton
             label="Emergency"
             kind="emergency"
@@ -567,6 +572,7 @@ function PostTop({ footer }: { footer?: React.ReactNode }) {
             a11y="Emergency: need help right now"
             onPress={() => setNowSheet({ choice: null })}
           />
+          ) : null}
         </View>
         <View style={{ flex: 1 }} />
         <PanelTrust worker={false} onPress={() => setSafeOpen(true)} />
@@ -1685,19 +1691,21 @@ function OnlyOnTaskDrop({
 }) {
   const t = useTheme();
   const { desktop } = useLayout();
+  const { features } = useAppConfig();
   // Desktop cards need ~170 px each; when five do not fit in one row (beside the right rail at laptop widths), use the
   // phone's icon-over-title tiles instead, which always fit five across, so the row never wraps 4+1 (task 1.19 S).
   const [rowW, setRowW] = useState(0);
   const cards = desktop && rowW >= 5 * 170 + 4 * 10;
   const opinions = TEMPLATES.find((x) => x.key === 'ask-people');
   const prices = TEMPLATES.find((x) => x.key === 'find-quotes');
-  const items: { icon: IconName; title: string; bg: string; ink: string; isNew?: boolean; onPress: () => void }[] = [
-    { icon: 'search', title: 'Find it\nfor me', bg: t.colors.accentSoft, ink: t.colors.accentDeep, isNew: true, onPress: onHunt },
-    { icon: 'calendarCheck', title: 'Plan a\nbig day', bg: t.colors.btn, ink: t.colors.onBtn, onPress: onBigDay },
+  type OnlyItem = { icon: IconName; title: string; bg: string; ink: string; isNew?: boolean; hidden?: boolean; onPress: () => void };
+  const items = ([
+    { icon: 'search', title: 'Find it\nfor me', bg: t.colors.accentSoft, ink: t.colors.accentDeep, isNew: true, hidden: !features.hunt, onPress: onHunt },
+    { icon: 'calendarCheck', title: 'Plan a\nbig day', bg: t.colors.btn, ink: t.colors.onBtn, hidden: !features.bigDays, onPress: onBigDay },
     { icon: 'users', title: 'Many\nhands', bg: t.colors.hero, ink: onHero.text, onPress: () => onPrompt('I need a few people together to ', 'many_hands') },
     { icon: 'chat', title: 'Get\nopinions', bg: t.colors.signalFill, ink: onHero.text, onPress: () => onPrompt(opinions?.prompt ?? 'Ask people which they prefer: ', 'opinions') },
     { icon: 'tag', title: 'Price\ncheck', bg: t.colors.btn, ink: t.colors.onBtn, onPress: () => onPrompt(prices?.prompt ?? 'Find 3 shops near me that sell ', 'price_check') },
-  ];
+  ] as OnlyItem[]).filter((x) => !x.hidden);
   if (desktop) {
     // Task 1.27: a section on the page (no card round it), five equal tiles in one row, icon over the title.
     return (
@@ -1746,10 +1754,12 @@ function OnlyOnTaskDrop({
             </Pressable>
           ))}
         </View>
+        {features.hunt ? (
         <RNText style={tx('500', desktopUi.type.body.fontSize, t.colors.muted, { lineHeight: 21 })}>
           <RNText style={tx('700', desktopUi.type.body.fontSize, t.colors.accentDeep)}>Find it for me: </RNText>
           many people look at once, you pay only the one who finds it.
         </RNText>
+        ) : null}
       </View>
     );
   }
@@ -1812,12 +1822,14 @@ function OnlyOnTaskDrop({
           </Pressy>
         ))}
       </View>
+      {features.hunt ? (
       <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: t.colors.line }}>
         <RNText style={tx('500', 12, t.colors.muted, { lineHeight: 17 })}>
           <RNText style={tx('700', 12, t.colors.accentDeep)}>Find it for me: </RNText>
           many people look at once, you pay only the one who finds it.
         </RNText>
       </View>
+      ) : null}
     </View>
   );
 }

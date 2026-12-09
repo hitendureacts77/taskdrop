@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CREW_MAX, MAX_SUGGESTIONS, canSwitchRepeat, crewShareMinor, crewSizeFrom, looksLikePlaceQuestion, suggestOptions } from './posterOptions.ts';
+import { CREW_MAX, MAX_SUGGESTIONS, canSwitchRepeat, crewShareMinor, crewSizeFrom, looksLikePlaceQuestion, optionAllowed, suggestOptions, withoutSwitchedOff } from './posterOptions.ts';
 
 const base = { text: '', whenNow: false, remote: false };
 
@@ -104,4 +104,18 @@ test('Flash Drop only for help at a place picked as Now, not a question or a fin
   assert.deepEqual(keysFor('Fix a flat tyre on my bike', { whenNow: true }), ['flash']);
   assert.deepEqual(keysFor('Fix a flat tyre on my bike'), []);
   assert.deepEqual(keysFor('Find my lost wallet', { whenNow: true }), ['hunt']);
+});
+
+test('a switched-off feature is not offered and is dropped from a half-filled post', () => {
+  const on = { hunt: true, crew: true, repeatTasks: true };
+  const off = { hunt: false, crew: false, repeatTasks: false };
+  for (const k of ['hunt', 'crew', 'repeat'] as const) {
+    assert.equal(optionAllowed(k, on), true, k);
+    assert.equal(optionAllowed(k, off), false, k);
+  }
+  assert.equal(optionAllowed('flash', off), true);
+  const post = { flash: true, hunt: { window: '2h' }, crewSize: 3, repeat: 'week' };
+  assert.equal(withoutSwitchedOff(post, on), post);
+  assert.deepEqual(withoutSwitchedOff(post, off), { flash: true, hunt: null, crewSize: 0, repeat: null });
+  assert.deepEqual(withoutSwitchedOff(post, { ...on, crew: false }), { flash: true, hunt: { window: '2h' }, crewSize: 0, repeat: 'week' });
 });
