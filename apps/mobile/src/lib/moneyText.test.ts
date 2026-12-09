@@ -4,7 +4,7 @@ import { EARNED_LINE, afterWorkNote, holdLine, ledgerSide, hireRefusal, waitingO
 
 test('B1: pay per task never promises a wallet, a withdraw or clearing days', () => {
   for (const words of [EARNED_LINE, afterWorkNote(3)]) {
-    assert.match(words, /bank or UPI/);
+    assert.match(words, /UPI or bank/);
     assert.doesNotMatch(words, /wallet|withdraw|clear/i);
   }
 });
@@ -31,7 +31,7 @@ test('ledgerSide: the poster pays and is refunded; everything else is the worker
 
 test('plan 1.36: a split or refund is said from the reader’s side, with the recorded amounts', () => {
   const split = { worker: '₹40', back: '₹63' };
-  assert.equal(holdLine('split_asked', false, 'worker', split), '₹40 is being sent to your bank or UPI');
+  assert.equal(holdLine('split_asked', false, 'worker', split), '₹40 is being sent to your UPI or bank by TaskDrop');
   assert.equal(holdLine('split', false, 'poster', split), '₹63 refunded to you · ₹40 to the worker');
   assert.equal(holdLine('refunded', false, 'worker'), 'The customer was refunded');
   // A hire dropped or cancelled before paying is not "not paid in time".

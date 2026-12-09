@@ -16,8 +16,8 @@ import { useKeyboardClearance } from '../lib/useKeyboardClearance';
 
 /**
  * "Get paid": a worker adds the name on their PAN, the PAN, and a UPI id or bank account once.
- * Everything goes straight to Razorpay; the server keeps only whether it is set up. Nothing typed here is
- * kept: the fields live in this sheet's own state, are cleared the moment they are sent, and are never
+ * TaskDrop keeps the UPI ID or bank details privately on the server, only to send the worker's money. Nothing typed here is
+ * kept in the app: the fields live in this sheet's own state, are cleared the moment they are sent, and are never
  * logged or put in a store. The format lines are hints only; the server decides what is accepted.
  */
 
@@ -181,8 +181,8 @@ export function GetPaidSheet({
                 {result.status === 'active'
                   ? 'You are set up to get paid'
                   : result.status === 'rejected'
-                    ? 'Razorpay could not accept these details'
-                    : 'Being checked by Razorpay'}
+                    ? 'We could not accept these details'
+                    : 'Being checked'}
               </RNText>
               {result.hint ? <RNText style={tx('600', 14, t.colors.ink, { marginTop: 10 })}>{result.hint}</RNText> : null}
               <RNText style={tx('400', 13, t.colors.muted, { marginTop: 8, lineHeight: 19 })}>
@@ -222,7 +222,7 @@ export function GetPaidSheet({
               )}
 
               <RNText style={tx('400', 12, t.colors.muted, { marginTop: 14, lineHeight: 18 })}>
-                Sent straight to Razorpay. TaskDrop keeps only whether it is set up.
+                TaskDrop keeps your UPI ID or bank details privately, only to send you your money. Nobody else sees them.
               </RNText>
 
               {error ? <RNText style={tx('600', 12, t.colors.signalDeep, { marginTop: 12, lineHeight: 18 })}>{error}</RNText> : null}

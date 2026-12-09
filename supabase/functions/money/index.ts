@@ -11,6 +11,7 @@ import { PLATFORM_HEADER, VERSION_HEADER } from "../_shared/controls.ts";
 import {
   AMOUNT_TOO_BIG_CODE, AMOUNT_TOO_BIG_MESSAGE, AmountTooBig,
   type Environment, fundSyncStatus, holdSyncStatus, makeProvider, type MoneyProvider, payeeChangeRefusal, readPayee, runCapture, runMoves, UnknownOutcome,
+  usesRazorpayKeys,
 } from "../_shared/money/index.ts";
 
 /**
@@ -67,7 +68,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const slow = () => json(refuse(PROVIDER_SLOW, PROVIDER_SLOW_CODE, { retryable: true }), 503);
 
 async function providerFor(admin: SupabaseClient, name: string, environment: Environment): Promise<MoneyProvider | Response> {
-  if (name === "razorpay_route") {
+  // Current Plan B (taskdrop_account) and Razorpay Plan B (razorpay_route) both call Razorpay with our keys.
+  if (usesRazorpayKeys(name)) {
     const keyId = await secret("RAZORPAY_KEY_ID");
     const keySecret = await secret("RAZORPAY_KEY_SECRET");
     if (!keyId || !keySecret) {
@@ -153,6 +155,19 @@ Deno.serve(guarded("money", async (req: Request) => {
         return json(refuse("The payment company is slow to answer. Nothing was saved. Please try again.", PROVIDER_SLOW_CODE, { retryable: true }), 503);
       }
       return json(refuse(`The payment company said: ${e instanceof Error ? e.message : "no"}`, "PROVIDER_REFUSED"), 400);
+    }
+    // Current Plan B: TaskDrop pays the worker itself, so the details go to a private table only the server reads
+    // (migration 341), before the payee row says they are set up. Never logged, not even in an error.
+    if (result.destination) {
+      const d = result.destination;
+      const saved = await admin.rpc("plan_b_save_destination", {
+        p_user: userId, p_method: d.method, p_upi: d.upi ?? null, p_account_number: d.accountNumber ?? null,
+        p_ifsc: d.ifsc ?? null, p_name: d.name,
+      });
+      if (saved.error) {
+        await captureServerError(new Error("plan_b_save_destination failed"), { fn: "money", step: "save_destination", code: saved.error.code ?? "" });
+        return json(refuse("Could not save your details. Nothing was changed. Please try again.", "SAVE_FAILED", { retryable: true }), 500);
+      }
     }
     const { error } = await admin.rpc("plan_b_save_payee", {
       p_user: userId, p_provider: provider.name, p_account_id: result.accountId,

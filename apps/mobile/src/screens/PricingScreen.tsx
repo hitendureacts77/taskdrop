@@ -49,8 +49,8 @@ export function PricingScreen() {
         },
         {
           icon: 'send',
-          title: worker ? 'Paid to your bank or UPI' : 'Released to the worker’s bank or UPI',
-          body: `When the customer approves the work, or does not answer within ${TIMING.REVIEW_WINDOW_DAYS} days.`,
+          title: worker ? 'TaskDrop sends it to your UPI or bank' : 'TaskDrop sends the worker’s share',
+          body: `When the customer approves the work, or does not answer within ${TIMING.REVIEW_WINDOW_DAYS} days. Usually within one working day after that.`,
         },
         {
           icon: 'close',

@@ -66,6 +66,9 @@ also drops those fields from anything it stores, for an event queued before this
 Also on a schedule: `money-moves` (Plan B, hourly at :12 plus the `money.move` event; the task
 screen also asks for a waiting move when it opens) and `money-match` (Plan B, nightly 02:30 IST,
 our ledger against Razorpay's settlement report). Both call Razorpay, so they stay on Inngest.
+`money-payouts` (current Plan B, every 6 hours plus the `money.payout` event, which the database sends only for a `razorpayx` payout, migration 341) sends due worker
+payouts whose rail is `razorpayx` through RazorpayX Payouts; until `RAZORPAYX_ACCOUNT_NUMBER` is set it logs once
+and does nothing, and staff pay from admin Payouts.
 
 **Run budget.** Each Inngest account (staging `taskdrop`, production `TaskDrop Production`) is on the
 free Hobby plan: 50,000 executions a month for all jobs together. A run is one execution and every
@@ -79,10 +82,11 @@ Timers, with nothing to do (3 Dec 2026, review H10):
 |---|---|---|
 | `outbox-sweeper` (every 15 min, no steps) | 96 | 96 |
 | `money-moves` (hourly, one step to look) | 24 | 48 |
+| `money-payouts` (every 6 hours, no steps) | 4 | 4 |
 | `media-purge`, `push-receipts`, `safety-alarm` (hourly, no steps) | 72 | 72 |
 | `nightly-reconcile`, `money-match`, `morning-brief-note`, stray files | about 5 | about 14 |
 
-About 230 a day, **about 7,000 a month** (before 3 Dec it was about 570 a day, 17,000 a month).
+About 234 a day, **about 7,100 a month** (before 3 Dec it was about 570 a day, 17,000 a month).
 The rest of the 50,000 is for events, one execution each: a push, a money move, a team alert, a job failure
 report. A deleted account costs three.
 

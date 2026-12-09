@@ -4632,7 +4632,7 @@ start 2.20
 </details>
 
 <details id="t2-21" data-short="Plan B money flow">
-<summary>[BOTH] <b>2.21</b> The money flow, Plan B: pay per task, the payment company holds the money <small>· added 11 Nov · locked 18 Nov · design written (docs/design/plan-b-money/DESIGN.md) · live on staging: PRs 455 + 457 (user app), admin PR 69, migration 195; walk-through passed (PR 459); handover: docs/design/plan-b-money/HANDOVER.md; real money waits for Razorpay's written answer and the lawyer's yes</small></summary>
+<summary>[BOTH] <b>2.21</b> The money flow, Razorpay Plan B (the old Route flow, kept and switchable; the current Plan B is 2.21b): pay per task, the payment company holds the money <small>· added 11 Nov · locked 18 Nov · design written (docs/design/plan-b-money/DESIGN.md) · live on staging: PRs 455 + 457 (user app), admin PR 69, migration 195; walk-through passed (PR 459); handover: docs/design/plan-b-money/HANDOVER.md; real money waits for Razorpay's written answer and the lawyer's yes</small></summary>
 
 **Why this task exists:** decision 29 (9 Nov) chose Plan B, and everything after Step 4 depends on it: production, the ₹10 test, the AI attacker (2.16) and the paid tester (decision 30). Until the final pass it had no number, no steps and no gate line. Plan B means TaskDrop never holds a balance, so it needs no RBI wallet licence (PPI).
 
@@ -4658,13 +4658,31 @@ start 2.20
 **Steps**
 
 1. **Done 18 Nov:** you locked Plan B and Claude wrote the design: [docs/design/plan-b-money/DESIGN.md](../docs/design/plan-b-money/DESIGN.md) (screens, tables, server calls, the provider's API for Razorpay Route, and the undo for each database change).
-2. You send Razorpay's S.4 answer when it arrives. **Decision 3 is decided (19 Nov): Razorpay Route.** Razorpay must agree in writing to hold the money until the poster approves (RBI's rules leave that hold to the contract).
+2. You send Razorpay's S.4 answer when it arrives. **Decision 3 is decided (19 Nov): Razorpay Route (called "Razorpay Plan B" since 9 Dec).** Razorpay must agree in writing to hold the money until the poster approves (RBI's rules leave that hold to the contract).
 3. The lawyer's written yes (S.3).
 4. **Code built 19 Nov; on `main` since 21 Nov** ([PR 455](https://github.com/hitendureacts77/taskdrop/pull/455), [admin PR 69](https://github.com/hitendureacts77/taskdrop-admin/pull/69); migration renumbered **195**). It was left out of the 21 Nov move to `main` and brought back the same day. Earlier history: Claude built it with a staging-only simulated provider and the Razorpay Route adapter, behind the `money_flow` switch: user app, server and migration 195 in [PR 428](https://github.com/hitendureacts77/taskdrop/pull/428), the admin page `/money/plan-b` in [admin PR 66](https://github.com/hitendureacts77/taskdrop-admin/pull/66). `npm run check` passes; the SQL money test (`plan_b_money.test.sql`, every row of the table above) runs in CI, and its first run failed on one test line, fixed 19 Nov. **What is left and how to finish it:** [docs/design/plan-b-money/HANDOVER.md](../docs/design/plan-b-money/HANDOVER.md). Say "continue Plan B from the handover": Claude gets CI green, merges 428 (this applies migration 195 to staging; staging stays on the wallet until you say), merges admin 66, deploys the functions and runs the whole job with the simulated provider. Razorpay's **test keys** plug in when you add them.
 5. Claude runs the whole job with test money on the website and the Android app, and shows you the result.
 6. TELL Claude: "done 2.21".
 
 **Done when:** on staging, with test keys, every row of the table above works and is covered by a money test; a repeated payment message changes nothing; the daily match runs and its alarm fires on a planted difference; the emergency stop pauses payments and releases within a minute and undoes cleanly; no screen shows a wallet balance any more; and the security review of every pull request has no Critical or High open. The live keys only arrive in Step 6 (6.1).
+</details>
+
+<details>
+<summary>[BOTH] <b>2.21b</b> Plan B via TaskDrop's own account, switchable to RazorpayX or Razorpay Plan B <small>· Built 9 Dec 2026 · checks and your steps remain · contract: docs/design/plan-b-money/TASKDROP_ACCOUNT.md</small></summary>
+
+**Why:** Razorpay will not hold the money for us yet (Route needs ₹40 lakh turnover, Escrow ₹5 crore; S.4). The current Plan B: the customer pays by Razorpay, the money settles into TaskDrop's own bank account, and on approval TaskDrop sends the worker's share by UPI or bank (by hand now, by RazorpayX later); the commission stays with TaskDrop. The old Route flow is now called **Razorpay Plan B** (2.21) and stays built, switchable by `money_provider`.
+
+**Steps**
+
+1. [x] [opus] Migration 341: provider `taskdrop_account`, private payout details, `worker_payouts`, payout RPCs, `my_payouts()`, admin payout RPCs.
+2. [x] [opus] Provider adapter `taskdropAccount.ts` and the RazorpayX payout rail (`razorpayxPayouts.ts`, Inngest job, webhook).
+3. [x] [sonnet] Admin Payouts page (queue, mark sent with UTR, mark failed, totals).
+4. [x] [sonnet] App wording: "TaskDrop sends your share to your UPI or bank, usually within one working day"; Get paid says TaskDrop keeps the details privately; Money screen shows payout status (On its way, Sent · UTR, Delayed); Privacy and Terms drafts updated (draft only, no compliance claim).
+5. [ ] [sonnet] Checks and merge: `npm run check`, `npm run test:db`, security review, PR, migration on staging, the app asks for a `myPayouts` operation in the `api` function that calls `my_payouts()`.
+
+**Waiting for your:** a separate bank account for TaskDrop money only; a RazorpayX current account when ready; the CA's and lawyer's yes before real money (S.3).
+
+**Done when:** on staging an approved task makes a due payout, staff mark it sent with a UTR, the worker sees "Sent · UTR ...", a refund still goes back through Razorpay, and switching `money_provider` back to `razorpay_route` leaves open holds untouched.
 </details>
 
 <details id="t2-22" data-short="Hide backend and personal email">
@@ -8225,6 +8243,7 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 
 ## Changelog
 
+- **2026-12-09 (Plan B via TaskDrop's own account, task 2.21b · Built 9 Dec 2026; checks and your steps remain):** [x] money now sits in TaskDrop's own bank account and TaskDrop sends the worker's share on approval (by hand in admin Payouts now, RazorpayX later); the old Route flow is renamed Razorpay Plan B and kept switchable. App wording, Get paid privacy line, Money payout status and Privacy/Terms drafts updated. Waiting for your: separate bank account for TaskDrop money only, RazorpayX current account when ready, CA and lawyer yes before real money.
 - **2026-12-09 (Plan A second pass: TaskDrop Guarantee, S.4 · Done 9 Dec 2026; waiting for your CA and lawyer answers):** [x] you asked again for escrow at any cost and a Plan B. New: TaskDrop sells the task itself and holds the money as its own sale until approval, so the hold can start without Route; UPI Reserve Pay checked (₹10,000, 90 days, customer can cancel, so an add-on only); Razorpay email questions 7 and 8 added; Plan B unchanged (monthly plans and a ₹29 booking fee first, no paid credits, no in-app ads yet). Detail in `docs/marketing/MONEY_AND_GROWTH_PLAN.md`.
 - **2026-12-09 (Money and growth plan, S.4 and decision 59 · Done 9 Dec 2026; no income from abroad yet (your answer, 9 Dec), waiting for your email to Razorpay):** [x] you asked for escrow at any cost, a Plan B for earning, the first 10,000 users blueprint, the video's numbers, new app ideas, and the Google and Facebook tools. All in [docs/marketing/MONEY_AND_GROWTH_PLAN.md](marketing/MONEY_AND_GROWTH_PLAN.md). Main find: Route also opens with more than ₹5 lakh of income from abroad. Google's tool is installed and Meta's ads connector is added; both wait for your sign-in. Nothing in the app changed. Later on 9 Dec: a check that every line of the image and the video is covered, plus trends, the creator team, the scaling ladder and tracking which video brings hires.
 - **2026-12-08 (Hold the money until the work is done, S.4 and decision 59, waiting for your email to Razorpay):** [x] you want the money held until approval. Three ways written down in S.4; recommended: each helper has their own Razorpay account and the payment is captured on approval. Razorpay must confirm it. Nothing is built yet.

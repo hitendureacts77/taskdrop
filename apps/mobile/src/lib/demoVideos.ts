@@ -61,7 +61,7 @@ export const DEMO_VIDEOS: Record<DemoKey, DemoVideo> = {
       { start: 35.42, lab: 'Picked', head: 'You got the task', sub: 'The customer has paid. The money is held safely for you.' },
       { start: 43.75, lab: 'Start', head: 'Start the task', sub: 'Open it from My Work and tap Start when you begin.' },
       { start: 50.94, lab: 'Proof', head: 'Show the work', sub: 'Add a short note and a photo, then mark it done.' },
-      { start: 63.64, lab: 'Get paid', head: 'Get paid', sub: 'Your share goes to your bank or UPI.' },
+      { start: 63.64, lab: 'Get paid', head: 'Get paid', sub: 'TaskDrop sends your share to your UPI or bank.' },
     ],
   },
   map: {

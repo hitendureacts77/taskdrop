@@ -1,5 +1,7 @@
 import { razorpayRouteProvider, type RazorpayConfig } from "./razorpayRoute.ts";
 import { simulatedProvider } from "./simulated.ts";
+import { taskdropAccountProvider } from "./taskdropAccount.ts";
+import { payoutClaimFrom, type RazorpayXConfig, sendPayout } from "./razorpayxPayouts.ts";
 import { devModeAllowed } from "../devMode.ts";
 import {
   type CaptureInput,
@@ -13,6 +15,7 @@ import {
 } from "./types.ts";
 
 export * from "./types.ts";
+export { payoutClaimFrom, payoutIdempotencyKey, sendPayout, type PayoutClaim, type PayoutIds, type PayoutSent, type RazorpayXConfig } from "./razorpayxPayouts.ts";
 
 /**
  * Plan B money: building the provider and running one money move. Shared by the `money` and
@@ -37,15 +40,19 @@ export function makeProvider(name: string, cfg: ProviderConfig): MoneyProvider {
     }
     return simulatedProvider();
   }
-  if (name === "razorpay_route") {
+  if (name === "razorpay_route" || name === "taskdrop_account") {
     const r = cfg.razorpay;
     if (!r?.keyId || !r.keySecret) throw new Error("Razorpay is not configured for Plan B (RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET).");
-    return razorpayRouteProvider(r, cfg.fetch);
+    return name === "razorpay_route" ? razorpayRouteProvider(r, cfg.fetch) : taskdropAccountProvider(r, cfg.fetch);
   }
   throw new Error(`Unknown payment provider: ${name}`);
 }
 
-export const isProviderName = (v: unknown): v is ProviderName => v === "razorpay_route" || v === "simulated";
+export const isProviderName = (v: unknown): v is ProviderName =>
+  v === "taskdrop_account" || v === "razorpay_route" || v === "simulated";
+
+/** Providers whose calls go to Razorpay with our keys (and so pass the live/test key guard). */
+export const usesRazorpayKeys = (name: string): boolean => name === "razorpay_route" || name === "taskdrop_account";
 
 /** Anything with a Supabase-style `rpc` (the service-role client). */
 export type Rpc = {
@@ -188,6 +195,50 @@ export async function runCapture(db: Rpc, provider: MoneyProvider, fundId: strin
   if (r.data === "refund") await runMoves(db, provider, c.holdId);
   if (!result.ok) return { fund: fundId, done: "refused", note: result.note };
   return { fund: fundId, done: "held", result: String(r.data ?? ""), holdId: c.holdId, note: result.note ?? null };
+}
+
+// ------------------------------------------------------- worker payouts by RazorpayX (341) --
+
+export type PayoutOutcome =
+  | { payout: string; done: "nothing" }
+  | { payout: string; done: "sent" | "sending"; state: string }
+  | { payout: string; done: "refused"; note: string; state: string }
+  | { payout: string; done: "unknown"; note: string };
+
+/**
+ * Send one due worker payout through RazorpayX (rail razorpayx; current Plan B). Safe to call from anywhere at any
+ * time, like runMove: plan_b_claim_payout lasts 10 minutes (and refuses while the money stop is on), the payout is
+ * sent with its own idempotency key, and an unknown outcome (network, 5xx) records nothing so the claim runs out and
+ * the same key is sent again later. A contact and fund account made on the way are saved before the payout is sent.
+ */
+export async function runPayout(db: Rpc, cfg: RazorpayXConfig, payoutId: string, f?: Fetch): Promise<PayoutOutcome> {
+  const { data, error } = await db.rpc("plan_b_claim_payout", { p_payout_id: payoutId });
+  if (error) throw new Error(`plan_b_claim_payout: ${error.message}`);
+  const claim = payoutClaimFrom(data);
+  if (!claim) return { payout: payoutId, done: "nothing" };
+
+  let sent;
+  try {
+    sent = await sendPayout(cfg, claim, f ?? fetch, async (ids) => {
+      const r = await db.rpc("plan_b_save_razorpayx_ids", { p_user: claim.workerId, p_contact_id: ids.contactId, p_fund_account_id: ids.fundAccountId });
+      if (r.error) throw new Error(`plan_b_save_razorpayx_ids: ${r.error.message}`);
+    });
+  } catch (e) {
+    if (e instanceof UnknownOutcome) return { payout: payoutId, done: "unknown", note: e.message };
+    throw e;
+  }
+  const r = await db.rpc("plan_b_record_payout", {
+    p_payout_id: payoutId,
+    p_ok: sent.ok,
+    p_ref: sent.ref,
+    p_utr: sent.ok ? sent.utr : null,
+    p_note: sent.ok ? null : sent.note,
+    p_final: sent.ok ? sent.final : true,
+  });
+  if (r.error) throw new Error(`plan_b_record_payout: ${r.error.message}`);
+  const state = String(r.data ?? "");
+  if (!sent.ok) return { payout: payoutId, done: "refused", note: sent.note, state };
+  return { payout: payoutId, done: sent.final ? "sent" : "sending", state };
 }
 
 // ----------------------------------------------------------------- what a payment check says --

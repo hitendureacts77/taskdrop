@@ -170,7 +170,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     topic: 'earning',
     title: 'When do I get paid?',
     body: [
-      `When the customer approves the work, or does not answer within ${REVIEW} days, your pay is released to your bank or UPI. Each task is paid for on its own.`,
+      `When the customer approves the work, or does not answer within ${REVIEW} days, TaskDrop sends your share to your UPI or bank, usually within one working day. Each task is paid for on its own.`,
       'The worker is paid the price less the TaskDrop fee.',
     ],
     keywords: 'payout withdraw money bank upi release earnings',

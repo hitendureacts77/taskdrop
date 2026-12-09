@@ -109,7 +109,7 @@ export const EXPLAINERS: Record<ExplainerKey, Explainer> = {
       {
         scene: 'paid',
         title: 'Get the reward.',
-        body: 'If the customer picks your find, they pay and TaskDrop holds the money. You get it, less the usual TaskDrop fee, when they approve or after 3 days.',
+        body: 'If the customer picks your find, they pay and TaskDrop holds the money. You get it, less the usual TaskDrop fee, when they approve or after 3 days. TaskDrop sends it to your UPI or bank, usually within one working day.',
       },
     ],
     whoForTitle: 'WHO IT IS FOR',

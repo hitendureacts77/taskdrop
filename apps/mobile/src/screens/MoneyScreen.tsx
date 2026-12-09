@@ -23,11 +23,11 @@ import { useMode } from '../providers/ModeProvider';
 import { useApp } from '../providers/AppStateProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { reportError } from '../lib/errors';
-import { getMoneyLedger, type MoneyHeldTask, type MoneyLedger, type MoneyLedgerRow } from '../data/api';
+import { getMoneyLedger, getMyPayouts, type MyPayout, type MoneyHeldTask, type MoneyLedger, type MoneyLedgerRow } from '../data/api';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { useFees } from '../lib/useFees';
 import { onWayLine, posterHeldLine, moneyNow, workerHeldLine } from '../lib/moneyNow';
-import { CHANGE_PAYEE_LINE, ledgerIncoming, ledgerLabel, ledgerSide, payeeCard } from '../lib/moneyText';
+import { CHANGE_PAYEE_LINE, ledgerIncoming, ledgerLabel, ledgerSide, payeeCard, payoutStatusLine } from '../lib/moneyText';
 import { ShowMore, useShowMore } from '../components/ShowMore';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
 import { WeekEarningsChart } from '../components/WeekEarningsChart';
@@ -100,6 +100,7 @@ function MoneyBody() {
 
   const [data, setData] = useState<MoneyLedger | null>(null);
   const [failed, setFailed] = useState(false);
+  const [payouts, setPayouts] = useState<MyPayout[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [getPaid, setGetPaid] = useState(false);
   const [changePayee, setChangePayee] = useState(false);
@@ -116,6 +117,7 @@ function MoneyBody() {
   const load = async () => {
     try {
       setData(await getMoneyLedger(LEDGER_LIMIT));
+      void getMyPayouts().then(setPayouts);
       setFailed(false);
     } catch (e) {
       reportError(e, 'money');
@@ -181,6 +183,12 @@ function MoneyBody() {
           ? t.colors.purple
           : t.colors.accent;
   const dateOf = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  // A released row says where TaskDrop's payout to the worker stands (newest payout for that task).
+  const payoutNote = (r: MoneyLedgerRow) => {
+    if (r.kind !== 'released' || !r.task_id) return '';
+    const p = payouts.filter((x) => x.task_id === r.task_id && x.kind === 'release').sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+    return p ? payoutStatusLine(p) : '';
+  };
   const taskOf = (r: MoneyLedgerRow) => (r.task_title && r.kind !== 'paid' ? r.task_title : '');
 
   const boxCard = {
@@ -428,6 +436,7 @@ function MoneyBody() {
               </RNText>
               <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })} numberOfLines={1}>
                 {dateOf(r.created_at)}
+                {payoutNote(r) ? ` · ${payoutNote(r)}` : ''}
                 {taskOf(r) ? ` · ${taskOf(r)}` : ''}
               </RNText>
             </View>
@@ -661,6 +670,7 @@ function MoneyBody() {
               <View style={{ width: 6, height: 6, borderRadius: 999, backgroundColor: dotFor(r.kind) }} />
               <RNText style={tx('600', 15, t.colors.ink, { flex: 1 })} numberOfLines={1}>
                 {ledgerLabel(r)}
+                {payoutNote(r) ? ` · ${payoutNote(r)}` : ''}
               </RNText>
             </View>
           ),

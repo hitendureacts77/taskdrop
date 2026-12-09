@@ -1,5 +1,7 @@
 # Plan B money flow: the design (task 2.21)
 
+> **Names (9 Dec 2026).** This document describes **Razorpay Plan B**: Razorpay Route holds the money. It is built and kept, switchable with `money_provider = 'razorpay_route'`. The **current Plan B** (TaskDrop's own bank account holds the money, payout by hand now and RazorpayX later) is in [TASKDROP_ACCOUNT.md](TASKDROP_ACCOUNT.md) (task 2.21b).
+
 Written 18 Nov 2026, when you said "lock the Plan B feature for payments and implement the Plan B design".
 Plan B is now **locked**: TaskDrop never holds a balance. Each task is paid for on its own, the payment
 company holds the money, and the app's wallet becomes a read-only record of each task's money.

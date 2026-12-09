@@ -6,7 +6,7 @@ import { serve } from "npm:inngest@4.23.0/edge";
 import { devModeAllowed } from "../_shared/devMode.ts";
 import { configFrom as imageKitConfig } from "../_shared/imagekit.ts";
 import { guardKey, readEnvironment } from "../_shared/keyGuard.ts";
-import { makeProvider, type MoneyProvider, runCapture, runMoves } from "../_shared/money/index.ts";
+import { makeProvider, type MoneyProvider, runCapture, runMoves, runPayout, type RazorpayXConfig, usesRazorpayKeys } from "../_shared/money/index.ts";
 import { captureServerError, logServer } from "../_shared/monitoring.ts";
 import { alarmMessage, FORBIDDEN_IN_PRODUCTION, isProductionProject, safetyFindings } from "../_shared/safetyAlarm.ts";
 import { secret } from "../_shared/secrets.ts";
@@ -466,7 +466,7 @@ const safetyAlarm = inngest.createFunction(
 async function moneyProvider(name: string): Promise<MoneyProvider | null> {
   const environment = await readEnvironment(db, "inngest");
   try {
-    if (name !== "razorpay_route") return makeProvider(name, { environment, supabaseUrl: Deno.env.get("SUPABASE_URL") });
+    if (!usesRazorpayKeys(name)) return makeProvider(name, { environment, supabaseUrl: Deno.env.get("SUPABASE_URL") });
     const keyId = await secret("RAZORPAY_KEY_ID");
     const keySecret = await secret("RAZORPAY_KEY_SECRET");
     if (await guardKey(db, "inngest", keyId, environment)) return null;
@@ -548,6 +548,61 @@ const moneyMoves = inngest.createFunction(
   },
 );
 
+/** Logged once per warm instance, not every half hour. */
+let payoutsNotSetUpLogged = false;
+
+/** RazorpayX settings for worker payouts, or null (with the reason) when they are not there or the key is wrong here. */
+async function razorpayxConfig(): Promise<RazorpayXConfig | { missing: string }> {
+  const [accountNumber, xKeyId, xKeySecret, keyId, keySecret] = await Promise.all([
+    secret("RAZORPAYX_ACCOUNT_NUMBER"), secret("RAZORPAYX_KEY_ID"), secret("RAZORPAYX_KEY_SECRET"),
+    secret("RAZORPAY_KEY_ID"), secret("RAZORPAY_KEY_SECRET"),
+  ]);
+  if (!accountNumber) return { missing: "RAZORPAYX_ACCOUNT_NUMBER is not set" };
+  // RazorpayX may use the same keys as the payment account (NOT CONFIRMED); its own pair wins when both are set.
+  const id = xKeyId && xKeySecret ? xKeyId : keyId;
+  const sec = xKeyId && xKeySecret ? xKeySecret : keySecret;
+  if (!id || !sec) return { missing: "Razorpay keys are not set" };
+  if (await guardKey(db, "inngest", id, await readEnvironment(db, "inngest"))) return { missing: "the Razorpay key does not match this environment" };
+  return { keyId: id, keySecret: sec, webhookSecret: "", accountNumber };
+}
+
+/**
+ * Current Plan B, rail razorpayx (migration 341): send the worker payouts that are due through RazorpayX Payouts.
+ * Runs every 30 minutes and on a money.payout event. plan_b_payouts_to_send lists only due rows whose rail is
+ * razorpayx (none while the money stop is on), so with the default rail manual_bank there is nothing to send and
+ * staff pay from admin Payouts. Without RAZORPAYX_ACCOUNT_NUMBER it logs once and does nothing. Each payout claims
+ * itself and carries its own idempotency key, so overlap and retries are harmless. Nothing here decides an amount.
+ */
+const moneyPayouts = inngest.createFunction(
+  {
+    id: "money-payouts",
+    triggers: [{ cron: "15 */6 * * *" }, { event: "taskdrop/money.payout" }],
+    concurrency: 1,
+    retries: 3,
+    onFailure: reportFailure("money-payouts"),
+  },
+  async ({ event }) => {
+    // No steps: one execution a run (the Hobby plan counts them).
+    const cfg = await razorpayxConfig();
+    if ("missing" in cfg) {
+      if (!payoutsNotSetUpLogged) {
+        payoutsNotSetUpLogged = true;
+        await logServer("info", "inngest", "RazorpayX payouts are not set up, staff send payouts by hand", { reason: cfg.missing });
+      }
+      return { skipped: cfg.missing };
+    }
+    const named = (event?.data as Record<string, unknown> | undefined)?.payout_id;
+    const ids = typeof named === "string" ? [named] : ((await call<string[]>(rpc, "plan_b_payouts_to_send", { p_limit: 20 })) ?? []);
+    const out: Record<string, string> = {};
+    for (const id of ids) {
+      const o = await runPayout(db, cfg, id);
+      out[id] = o.done;
+      if (o.done === "refused") await captureServerError(new Error("A RazorpayX payout was refused"), { job: "money-payouts", payout: id });
+    }
+    return { sent: out };
+  },
+);
+
 /**
  * Plan B nightly match at 02:30 India time: yesterday's payments in our ledger against Razorpay's own
  * record. record_money_match stores the result and raises money.mismatch (a team alert) on any difference.
@@ -612,7 +667,7 @@ Deno.serve(serve({
   functions: [
     outboxSweeper, jobFailureReport, teamAlert, nightlyReconcile,
     pushSend, pushReceipts, pushNotification, taskAlertsPush, accountFiles, mediaPurge, strayImageKitFiles, safetyAlarm,
-    moneyMoves, moneyMatch, morningBriefNote,
+    moneyMoves, moneyPayouts, moneyMatch, morningBriefNote,
   ],
   servePath: "/functions/v1/inngest",
 }));

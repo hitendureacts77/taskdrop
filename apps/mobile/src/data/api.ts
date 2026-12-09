@@ -417,6 +417,21 @@ export const declineOffer = (bidId: string) => act<unknown>('declineOffer', { bi
 
 export const getMoneyLedger = (limit = 100) => ask<MoneyLedger | null>('getMoneyLedger', { limit }, null);
 
+/** One payout TaskDrop owes or has sent to the worker (RPC my_payouts, migration 341). */
+export type MyPayout = {
+  id: string;
+  hold_id: string;
+  task_id: string | null;
+  amount_minor: number;
+  kind: 'release' | 'fine';
+  status: 'due' | 'sending' | 'sent' | 'failed' | 'cancelled';
+  utr: string | null;
+  sent_at: string | null;
+  created_at: string;
+};
+/** The worker's own payouts. Quiet: an older server without the operation just means no status is shown. */
+export const getMyPayouts = () => quietly<MyPayout[]>('getMyPayouts', {}, []);
+
 export type Review = Tables<'reviews'> & { author: Profile | null };
 
 export const listReviewsAbout = (userId: string, role: Enums<'app_role'>, limit = 10) =>
