@@ -51,6 +51,16 @@ export type Controls = {
   withdrawals: boolean;
   promotions: boolean;
   chat_photos: boolean;
+  /**
+   * Feature switches added in migration 358 (plan 1.41): on unless the database says exactly false. Each one stops
+   * people STARTING that thing; what is already running finishes (a Hunt runs out, a crew keeps its chat).
+   */
+  hunt: boolean;
+  big_days: boolean;
+  crew: boolean;
+  repeat_tasks: boolean;
+  emergency: boolean;
+  reviews: boolean;
   /** When on, posting, offers and withdrawals need a confirmed phone number (migration 097). */
   require_phone_verified: boolean;
   /** Which kind of project this is (migration 127); anything unreadable counts as staging. */
@@ -118,14 +128,48 @@ export function insideLaunchAreas(la: LaunchAreas, lat: unknown, lng: unknown): 
 }
 
 /** The switches the api can refuse an operation for. */
-export type Feature = "posting" | "bidding" | "promotions" | "chat_photos";
+export type Feature =
+  | "posting"
+  | "bidding"
+  | "promotions"
+  | "chat_photos"
+  | "hunt"
+  | "big_days"
+  | "crew"
+  | "repeat_tasks"
+  | "emergency"
+  | "reviews";
 
 const FEATURE_WORDS: Record<Feature, string> = {
   posting: "Posting new tasks",
   bidding: "Sending offers",
   promotions: "Promotions",
   chat_photos: "Sending photos in chat",
+  hunt: "Starting a new Hunt",
+  big_days: "Posting from Big Days",
+  crew: "Posting a task for more than one worker",
+  repeat_tasks: "Setting a task to repeat",
+  emergency: "The Emergency button",
+  reviews: "Writing reviews",
 };
+
+/**
+ * Switches decided by what a request carries (migration 358). Only the start of something is refused: switching
+ * repeat OFF on a task, a find on a Hunt that is already running, or a crew chat always go ahead.
+ */
+export function argFeatures(op: string, args: Record<string, unknown>): Feature[] {
+  const out: Feature[] = [];
+  if (op === "createTask") {
+    if (args.huntWindow != null) out.push("hunt");
+    if (args.idea === "big_day") out.push("big_days");
+    if (typeof args.crewSize === "number" && args.crewSize > 1) out.push("crew");
+    if (args.repeatEvery != null) out.push("repeat_tasks");
+    if (args.flag === "emergency") out.push("emergency");
+  }
+  if (op === "setRepeat" && args.every != null) out.push("repeat_tasks");
+  if (op === "submitReview") out.push("reviews");
+  return out;
+}
 
 /** Which api operation sits behind which switch. Anything not listed is never switched off by a feature flag. */
 const OP_FEATURE: Record<string, Feature> = {
@@ -185,6 +229,9 @@ export function refusalFor(
   if (op === "createUpload" && args.purpose === "chat") feature = "chat_photos";
   if (op === "sendMessage" && typeof args.body === "string" && args.body.startsWith(CHAT_MEDIA_PREFIX)) feature = "chat_photos";
   if (feature && !controls[feature]) return { message: featureOffMessage(feature), code: "FEATURE_OFF", details: feature };
+  for (const f of argFeatures(op, args)) {
+    if (!controls[f]) return { message: featureOffMessage(f), code: "FEATURE_OFF", details: f };
+  }
   // Launch areas (migration 260): a new job with a place outside every area. FEATURE_OFF so the app refreshes its config.
   if (op === "createTask" && controls.launch_areas && !insideLaunchAreas(controls.launch_areas, args.locLat, args.locLng)) {
     return { message: controls.launch_areas.message ?? OUTSIDE_AREA_FALLBACK, code: "FEATURE_OFF", details: "launch_areas" };
@@ -222,6 +269,12 @@ export function parseControls(data: unknown): Controls | null {
     withdrawals: bool("withdrawals", true),
     promotions: bool("promotions", true),
     chat_photos: bool("chat_photos", true),
+    hunt: bool("hunt", true),
+    big_days: bool("big_days", true),
+    crew: bool("crew", true),
+    repeat_tasks: bool("repeat_tasks", true),
+    emergency: bool("emergency", true),
+    reviews: bool("reviews", true),
     require_phone_verified: bool("require_phone_verified", false),
     environment: parseEnvironment(d.environment),
     banner_text: text("banner_text"),
@@ -257,6 +310,13 @@ export type AppConfig = {
     withdrawals: boolean;
     promotions: boolean;
     chatPhotos: boolean;
+    /** Migration 358: the app hides the way in while one is off (the api refuses it either way). */
+    hunt: boolean;
+    bigDays: boolean;
+    crew: boolean;
+    repeatTasks: boolean;
+    emergency: boolean;
+    reviews: boolean;
     /** Plan 3.5b layer A: the app may reuse the same-for-everyone lists for a short time (admin switch "public cache: app"). Off unless set. */
     publicCache: boolean;
   };
@@ -294,6 +354,12 @@ export function publicConfig(c: Controls, client: Client): AppConfig {
       withdrawals: c.withdrawals,
       promotions: c.promotions,
       chatPhotos: c.chat_photos,
+      hunt: c.hunt,
+      bigDays: c.big_days,
+      crew: c.crew,
+      repeatTasks: c.repeat_tasks,
+      emergency: c.emergency,
+      reviews: c.reviews,
       publicCache: c.public_cache_app,
     },
     requirePhoneVerified: c.require_phone_verified,

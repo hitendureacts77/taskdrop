@@ -1540,6 +1540,42 @@ await t("a switch that is off refuses its own operations with a typed error, and
   assert.ok(up.ok);
 });
 
+await t("migration 358: the feature switches stop the start of a Hunt, Big Day, crew, repeat, emergency or review only", async () => {
+  const post = { pillar: "x", title: "t", benchmarkMinor: 1000, timeLimitMinutes: 1 };
+  const cases: [string, string, Record<string, unknown>][] = [
+    ["hunt", "createTask", { ...post, huntWindow: "2h" }],
+    ["big_days", "createTask", { ...post, idea: "big_day" }],
+    ["crew", "createTask", { ...post, crewSize: 3 }],
+    ["repeat_tasks", "createTask", { ...post, repeatEvery: "week" }],
+    ["repeat_tasks", "setRepeat", { taskId: TASK, every: "month" }],
+    ["emergency", "createTask", { ...post, flag: "emergency" }],
+    ["reviews", "submitReview", { taskId: TASK, rating: 5 }],
+  ];
+  for (const [feature, op, args] of cases) {
+    const f = fake();
+    const r = await runOp(op, args, ctx(f, { controls: controlsWith({ [feature]: false }) }));
+    assert.ok(!r.ok, `${feature} ${op}`);
+    if (!r.ok) {
+      assert.equal(r.error.code, "FEATURE_OFF", op);
+      assert.equal(r.error.details, feature, op);
+      assert.equal(r.error.message, featureOffMessage(feature as never), op);
+    }
+    assert.equal(f.calls.length, 0, `${op} reached the database although ${feature} is off`);
+  }
+  // Every switch off: a plain post, a one-worker task, turning repeat OFF and a find on a running Hunt still go ahead.
+  const allOff = controlsWith({ hunt: false, big_days: false, crew: false, repeat_tasks: false, emergency: false, reviews: false });
+  assert.equal(refusalFor("createTask", allOff, { ...post, crewSize: 1, flag: "urgent", idea: "many_hands" }), null);
+  assert.equal(refusalFor("setRepeat", allOff, { taskId: TASK, every: null }), null);
+  assert.equal(refusalFor("huntSendFind", allOff, { taskId: TASK }), null);
+  assert.equal(refusalFor("sendCrewMessage", allOff, { taskId: TASK, body: "hi" }), null);
+  // Missing in an old database: on.
+  const old = parseControls({ platform: "web" })!;
+  for (const k of ["hunt", "big_days", "crew", "repeat_tasks", "emergency", "reviews"] as const) assert.equal(old[k], true, k);
+  const pub = publicConfig(controlsWith({ emergency: false }), { platform: "android", appVersion: null });
+  assert.equal(pub.features.emergency, false);
+  assert.equal(pub.features.hunt, true);
+});
+
 await t("money already in motion is never blocked by a switch", () => {
   const off = controlsWith({ promotions: false, posting: false, bidding: false });
   for (const op of ["activatePromotion", "cancelPromotion", "lockBid", "payTaskFromWallet", "cancelWithdrawal", "cancelTask", "confirmRelease", "getWallet"]) {

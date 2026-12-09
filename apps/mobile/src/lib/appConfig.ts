@@ -40,6 +40,13 @@ export type AppConfig = {
     bidding: boolean;
     promotions: boolean;
     chatPhotos: boolean;
+    /** Migration 358 (admin switches): while one is off the app hides its way in; the api refuses it anyway. */
+    hunt: boolean;
+    bigDays: boolean;
+    crew: boolean;
+    repeatTasks: boolean;
+    emergency: boolean;
+    reviews: boolean;
     /** Plan 3.5b layer A: may the app reuse the same-for-everyone lists for a short time? Off unless the server says true. */
     publicCache: boolean;
   };
@@ -66,6 +73,12 @@ export const OPEN_CONFIG: AppConfig = {
     bidding: true,
     promotions: true,
     chatPhotos: true,
+    hunt: true,
+    bigDays: true,
+    crew: true,
+    repeatTasks: true,
+    emergency: true,
+    reviews: true,
     publicCache: false,
   },
   banner: null,
@@ -102,6 +115,12 @@ export function normaliseConfig(raw: unknown): AppConfig {
       bidding: feature('bidding'),
       promotions: feature('promotions'),
       chatPhotos: feature('chatPhotos'),
+      hunt: feature('hunt'),
+      bigDays: feature('bigDays'),
+      crew: feature('crew'),
+      repeatTasks: feature('repeatTasks'),
+      emergency: feature('emergency'),
+      reviews: feature('reviews'),
       // Unlike the others, missing or odd means OFF: reusing answers is the thing that must be opted into.
       publicCache: f.publicCache === true,
     },
