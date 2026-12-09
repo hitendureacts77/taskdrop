@@ -22,6 +22,7 @@ declare
   v_old     uuid := gen_random_uuid();
   v_idle    uuid := gen_random_uuid();
   v_busy    uuid := gen_random_uuid();
+  v_midhour uuid := gen_random_uuid();
   v_task    uuid;
   v_good    uuid := gen_random_uuid();
   v_bad     uuid := gen_random_uuid();
@@ -41,7 +42,8 @@ begin
     (v_fresh, v_admin, now() - interval '5 minutes', now() - interval '5 minutes', null),
     (v_old,   v_admin, now() - interval '13 hours',  now() - interval '1 minute',  (now() - interval '1 minute') at time zone 'UTC'),
     (v_idle,  v_admin, now() - interval '3 hours',   now() - interval '2 hours',   (now() - interval '2 hours') at time zone 'UTC'),
-    (v_busy,  v_admin, now() - interval '3 hours',   now() - interval '2 hours',   (now() - interval '10 minutes') at time zone 'UTC');
+    (v_busy,  v_admin, now() - interval '3 hours',   now() - interval '2 hours',   (now() - interval '10 minutes') at time zone 'UTC'),
+    (v_midhour, v_admin, now() - interval '45 minutes', now() - interval '45 minutes', null);
 
   -- ---- H37: the token's session decides -------------------------------------------------------
   perform pg_temp.claims(v_admin, null);
@@ -50,6 +52,10 @@ begin
   assert private.admin_session_ok(), 'a fresh session is fine';
   perform pg_temp.claims(v_admin, v_busy::text);
   assert private.admin_session_ok(), 'a session refreshed 10 minutes ago is fine';
+  -- 380: the token is refreshed about hourly, so 45 minutes after sign-in a busy admin still passes
+  -- (the panel itself signs out after 30 idle minutes).
+  perform pg_temp.claims(v_admin, v_midhour::text);
+  assert private.admin_session_ok(), 'a session signed in 45 minutes ago and not yet refreshed is fine (380)';
   perform pg_temp.claims(v_admin, v_old::text);
   assert not private.admin_session_ok(), 'a session older than 12 hours is refused, however busy';
   perform pg_temp.claims(v_admin, v_idle::text);
