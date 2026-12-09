@@ -8,7 +8,6 @@ import { LocateButton } from './LocateButton';
 import { useLocateMe } from '../lib/useLocateMe';
 import { TILE, TILE_HEADERS, project, tileUrl, unproject } from './MapPicker.tiles';
 import { mapWords as mapWordsOf } from './MapPinLayer';
-import { metresPerPixel } from '../lib/mapCluster';
 import { SPREAD_ZOOM } from '../lib/mapLayout';
 import { zoomToFit } from '../lib/mapReach';
 import { CALLOUT_LIFT, MapPinLayer, controlsRect, type JobPin, type MapTone } from './MapPinLayer';
@@ -103,17 +102,6 @@ export function YouMarker({ x, y, kind = 'area', color }: { x: number; y: number
       accessibilityLabel={kind === 'live' ? 'Your location' : 'Your area'}
       style={{ position: 'absolute', left: x, top: y, width: 0, height: 0, alignItems: 'center', justifyContent: 'center', zIndex: 1000 }}
     >
-      <Animated.View
-        style={{
-          position: 'absolute',
-          width: 44,
-          height: 44,
-          borderRadius: 999,
-          backgroundColor: blue + '2E',
-          opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 0.35] }),
-          transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.35] }) }],
-        }}
-      />
       <View style={{ position: 'absolute', width: 18, height: 18, borderRadius: 999, backgroundColor: blue, borderWidth: 3, borderColor: '#FFFFFF', shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 3 }} />
       <View style={{ position: 'absolute', top: 14, left: -50, width: 100, alignItems: 'center' }}>
         <View style={{ backgroundColor: t.colors.ink, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
@@ -138,7 +126,6 @@ export function centreFor(
 const MIN_ZOOM = 2;
 export const MAX_ZOOM = 17;
 /** Same reach as the "Near me" filter, drawn as a ring. */
-const RING_KM = 10;
 const DEFAULT_CENTRE = { lat: 12.9716, lng: 77.5946 };
 
 /**
@@ -158,7 +145,6 @@ export function JobsMap({
   selectedId,
   onSelect,
   height = 320,
-  ringKm = RING_KM,
   tone = 'jobs',
   focusId = null,
   onExpand,
@@ -169,7 +155,6 @@ export function JobsMap({
   startAt,
   startZoom = 12,
   fit = null,
-  ringAt,
   bare = false,
   meKind = 'area',
 }: JobsMapProps) {
@@ -306,9 +291,6 @@ export function JobsMap({
     const b = project(g.lat, g.lng, zoom);
     return Math.abs(a.x - b.x) < 8 && Math.abs(a.y - b.y) < 8;
   })();
-  const ringCentre = ringAt ?? me;
-  const ring = ringCentre ? toScreen(ringCentre.lat, ringCentre.lng) : null;
-  const ringPx = ringCentre ? (ringKm * 1000) / metresPerPixel(ringCentre.lat, zoom) : 0;
   const blue = sideHue(t, people);
   const words = mapWordsOf(tone);
 
@@ -341,12 +323,6 @@ export function JobsMap({
             importantForAccessibility="no-hide-descendants"
           />
         ))}
-
-        {ring ? (
-          <View pointerEvents="none" style={{ position: 'absolute', left: ring.x, top: ring.y, width: 0, height: 0, alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{ position: 'absolute', width: ringPx * 2, height: ringPx * 2, borderRadius: 999, borderWidth: 1, borderColor: blue + '77', borderStyle: 'dashed' }} />
-          </View>
-        ) : null}
 
         <MapPinLayer
           pins={pins}

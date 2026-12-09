@@ -167,40 +167,9 @@ export type LayerColours = {
  * symbol layer so street and place names stay readable on top; the pins are
  * drawn above everything by the caller.
  */
-export function shapeLayers(c: LayerColours): LayerSpec[] {
-  const fade = { duration: c.reduced ? 0 : 300, delay: 0 };
-  const glowRadius = (scale: number) => ['*', scale, ['+', 36, ['*', 46, ['get', 'k']]]];
-  const glowOpacity = ['+', 0.07, ['*', 0.12, ['get', 'k']]];
-  return [
-    {
-      id: 'td-ring-line',
-      type: 'line',
-      source: SRC.ring,
-      paint: { 'line-color': c.ring, 'line-opacity': 0.47, 'line-width': 1, 'line-dasharray': [10, 8] },
-    },
-    // The heat glow: two soft discs, the inner one doubling the colour, as the old map drew it.
-    { id: 'td-glow-outer', type: 'circle', source: SRC.glow, paint: { 'circle-color': c.hue, 'circle-opacity': glowOpacity, 'circle-radius': glowRadius(1), 'circle-opacity-transition': fade } },
-    { id: 'td-glow-inner', type: 'circle', source: SRC.glow, paint: { 'circle-color': c.hue, 'circle-opacity': glowOpacity, 'circle-radius': glowRadius(0.5), 'circle-opacity-transition': fade } },
-    { id: 'td-areas-fill', type: 'fill', source: SRC.areas, paint: { 'fill-color': c.hue, 'fill-opacity': 0.1, 'fill-opacity-transition': fade } },
-    { id: 'td-areas-line', type: 'line', source: SRC.areas, paint: { 'line-color': c.hue, 'line-opacity': 0.5, 'line-width': 1, 'line-dasharray': [8, 6] } },
-    { id: 'td-approx-fill', type: 'fill', source: SRC.approx, paint: { 'fill-color': c.hue, 'fill-opacity': 0.14, 'fill-opacity-transition': fade } },
-    { id: 'td-approx-line', type: 'line', source: SRC.approx, paint: { 'line-color': c.hue, 'line-opacity': 0.6, 'line-width': 1.5 } },
-    {
-      id: 'td-approx-label',
-      type: 'symbol',
-      source: SRC.approxLabel,
-      layout: {
-        'text-field': ['get', 'label'],
-        // OpenFreeMap serves Noto Sans; check the style's glyphs if this ever shows boxes.
-        'text-font': ['Noto Sans Bold'],
-        'text-size': 11,
-        'text-anchor': 'bottom',
-        'text-offset': [0, -0.3],
-        'text-allow-overlap': true,
-      },
-      paint: { 'text-color': c.ink, 'text-halo-color': c.halo, 'text-halo-width': 1.5 },
-    },
-  ];
+export function shapeLayers(_c: LayerColours): LayerSpec[] {
+  // Owner, 9 Dec: dots only. No reach ring, heat glow, area circles or "Approximate area" circle on the map.
+  return [];
 }
 
 /** 3D buildings from street zoom (owner, 26 Nov: "3D buildings at zoom 16+"). Rises over half a zoom level. */

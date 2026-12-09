@@ -3,7 +3,7 @@ import { View, Pressable } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { groupPins } from '../lib/mapCluster';
 import { SPREAD_ZOOM, drawOrder, layoutPins, topAmount, type MapItem, type PinBox } from '../lib/mapLayout';
-import { MAX_FRESH, TAG_MS, areaAt, easeOut, introDelays, introEnd } from '../lib/mapMotion';
+import { MAX_FRESH, TAG_MS, easeOut, introDelays, introEnd } from '../lib/mapMotion';
 import type { PinEnter } from './MapMarkers';
 import { bubbleRect, helperPinRects, planLabels, planSpread, stackRects, taskPinRects, youRect, type LabelItem, type LabelPlan, type Rect, type SpreadItem } from '../lib/mapLabels';
 import { useMapClock } from './useMapClock';
@@ -269,7 +269,6 @@ export function MapPinLayer({ pins, tone, selectedId, onSelect, dim, callout, le
   const hue = sideHue(t, people);
   const words = mapWords(tone);
   const byId = useMemo(() => new Map(pins.map((p) => [p.id, p])), [pins]);
-  const engine = onScene !== undefined;
   const controlsKey = controls ? `${controls.x},${controls.y},${controls.w},${controls.h}` : '';
 
   // The layout: which pins group, where spread pins sit, which names fit. With a frozen frame it is made once per
@@ -336,7 +335,6 @@ export function MapPinLayer({ pins, tone, selectedId, onSelect, dim, callout, le
 
   return (
     <>
-      {engine ? null : <AreaShapes items={items} offers={offers} hue={hue} delays={delays} introKey={introKey} count={pins.length} />}
 
       {/* Smallest offer first, so a bigger price that overlaps a smaller one sits on top. */}
       {drawOrder(items, (id) => byId.get(id)?.amount).map((i) => {
@@ -485,44 +483,6 @@ export function MapPinLayer({ pins, tone, selectedId, onSelect, dim, callout, le
           {callout}
         </View>
       ) : null}
-    </>
-  );
-}
-
-/** The tile map's own soft circles and heat glow, as views (the GL map draws these with the map engine instead). */
-function AreaShapes({ items, offers, hue, delays, introKey, count }: { items: MapItem[]; offers: { top: (number | null)[]; best: number | null } | null; hue: string; delays: number[]; introKey: string; count: number }) {
-  // Only this fallback draws its circles as views, so only it needs the frame clock (the GL map and the phone use engine layers).
-  const { elapsed } = useMapClock(introKey, introEnd(count), false);
-  const areas = new Map<string, { x: number; y: number; r: number }>();
-  for (const it of items) if (it.kind === 'one' && it.area) areas.set(`${it.area.x},${it.area.y}`, { x: it.area.x, y: it.area.y, r: Math.max(it.area.rx, it.area.ry) });
-  return (
-    <>
-      {/* Spread areas: one soft circle behind everyone in it, never a spot. */}
-      {[...areas.entries()].map(([key, a]) => (
-        <View
-          key={'area-' + key}
-          pointerEvents="none"
-          style={{ position: 'absolute', left: a.x - a.r, top: a.y - a.r, width: a.r * 2, height: a.r * 2, borderRadius: 999, backgroundColor: hue + '1A', borderWidth: 1, borderColor: hue + '80', borderStyle: 'dashed' }}
-        />
-      ))}
-
-      {/* Jobs: a soft heat glow under each area, stronger where the biggest offer is higher. */}
-      {offers && offers.best
-        ? items.map((it, i) => {
-            if (it.kind === 'one' && it.area) return null;
-            const k = (offers.top[i] ?? 0) / offers.best!;
-            const a = areaAt(elapsed, delays[i]!);
-            if (!a.shown) return null;
-            const r = (36 + 46 * k) * a.scale;
-            return (
-              <View key={'heat-' + i} pointerEvents="none" style={{ position: 'absolute', left: it.x - r, top: it.y - r, width: r * 2, height: r * 2, alignItems: 'center', justifyContent: 'center' }}>
-                {[1, 0.66, 0.36].map((s) => (
-                  <View key={s} style={{ position: 'absolute', width: r * 2 * s, height: r * 2 * s, borderRadius: 999, backgroundColor: hue, opacity: 0.05 + 0.1 * k }} />
-                ))}
-              </View>
-            );
-          })
-        : null}
     </>
   );
 }

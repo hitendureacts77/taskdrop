@@ -382,7 +382,7 @@ function GlJobsMap({
         role: 'region',
         // Read by the e2e tests (zoom and where the middle is), never by the app.
         'data-zoom': map ? map.getZoom().toFixed(2) : '',
-        'data-layers': map ? ['td-ring-line', 'td-areas-fill', 'td-glow-outer', 'td-approx-fill', 'td-buildings-3d'].filter((id) => map.getLayer(id)).length : '',
+        'data-layers': map ? ['td-buildings-3d'].filter((id) => map.getLayer(id)).length : '',
         'data-pitch': map ? map.getPitch().toFixed(0) : '',
         'data-centre': map ? `${map.getCenter().lat.toFixed(3)},${map.getCenter().lng.toFixed(3)}` : '',
       })}

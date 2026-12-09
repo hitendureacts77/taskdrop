@@ -91,10 +91,9 @@ test('layer ids are unique and point at our sources or the base vector source', 
   assert.equal(buildingLayer(true).minzoom, BUILDINGS_GL_ZOOM);
 });
 
-test('reduced motion turns the fades off', () => {
-  const layers = shapeLayers({ hue: '#0E8F72', ring: '#2F5BEA', ink: '#111111', halo: '#FFFFFF', isDark: false, reduced: true });
-  const fill = layers.find((l) => l.id === 'td-approx-fill')!;
-  assert.deepEqual(fill.paint['fill-opacity-transition'], { duration: 0, delay: 0 });
+test('the map draws no circles: no ring, glow or area layers', () => {
+  const layers = shapeLayers({ hue: '#0E8F72', ring: '#2F5BEA', ink: '#111111', halo: '#FFFFFF', isDark: false, reduced: false });
+  assert.equal(layers.length, 0);
 });
 
 test('the map leans back close in, lies flat further out, and never tilts itself under reduced motion', () => {
