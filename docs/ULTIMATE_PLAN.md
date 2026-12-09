@@ -7487,6 +7487,31 @@ To start building say "approve AI helper".
 **Left, waiting on you:** look at the brief in admin tomorrow morning and say what to add or drop.
 </details>
 
+<details id="tF-21" data-short="Best-practices review: after-launch list">
+<summary>[LATER] <b>F.21</b> After-launch ideas from the best-practices review of 9 Dec <small>· after launch · added 9 Dec · start words: "start F.21 row A27" (any row id)</small></summary>
+
+**In plain words:** on launch day every tool and every part of TaskDrop was checked against its maker's current advice. The base is strong. The fixes for launch are in the changelog line of 9 Dec; this entry holds what waits until after launch. The full list with proof, size and risk is in [BEST_PRACTICES_REVIEW_2026-12-09.md](BEST_PRACTICES_REVIEW_2026-12-09.md) (rows A1 to A51 and N1 to N16).
+
+**Dated, do these on the day:**
+- **15 Dec 2026:** move the admin to the patched Next.js 16.5 line (row A27). Next.js has announced eight high-severity fixes for that day.
+- **January 2027:** move to Supabase's new keys, staging first (row A18). Supabase retires the old keys "in early 2027". Forced by Supabase, needs your OK; not a rotation you chose.
+- **Before the first Play upload:** one Android build with API 36, the 16 KB page-size check and App Links (row A2). Play blocks updates that are not 16 KB ready from 1 Feb 2027.
+
+**First week after launch:**
+- Night alerts to your phone: Sentry's free uptime and cron monitors plus UptimeRobot (row A34, old E3).
+- Admin money actions: a repeat guard and the audit line in the same call (row A29).
+- Guest reads get a 3-second limit; migrations get a lock time limit; a test that one person cannot read another's live channel (rows A19 to A21).
+- Supply chain: Node 22 floor, pinned Supabase tool, npm 12's "no install scripts" setting, admin repo checks (rows A22, A33, A37, A38).
+
+**Screens:**
+- Lighter first web load (row A1); desktop map lets the page scroll, bigger touch sizes, typed text kept, an offline bar (rows A3 to A6).
+
+**Tools and accounts:**
+- Ask ImageKit about the second account (A46), keep a second map style ready (A47), wire PostHog or drop it (A16), Sentry spike protection and three alert rules (A49).
+
+**Only when a number says so:** rows N1 to N16 (paid plans, storage file backup, smoother lists, React Compiler, TypeScript 7, pnpm F.16).
+</details>
+
 ---
 
 ## Architecture and system design
@@ -8327,6 +8352,7 @@ Your learning list: the tech stack and tools worth studying to grow your own kno
 
 ## Changelog
 
+- **2026-12-09 (Best-practices review of every tool and part · Done 9 Dec 2026; waiting for your yes on two launch fixes: admin Payouts and Google place search):** [x] you asked if TaskDrop follows the best practices and what to change. Read-only review: eight workers read the code and each tool's official pages (read 9 Dec), the live sites were checked at phone and desktop width, and Supabase's advisor was run on staging. **Answer: the base is strong; money, database rules, jobs and release safety already follow best practice (Supabase's advisor shows no errors).** Report: `docs/BEST_PRACTICES_REVIEW_2026-12-09.md` (each tool Keep / Change / Watch, top 10, 8 rows before launch, 51 after launch, 16 "only when a number says so", what not to touch, what could not be checked). **Before launch:** (B1) the admin Payouts page cannot be opened: an old rule in the admin `next.config.mjs` sends `/payouts` to Money (`admin.taskdrop.in/payouts` answers a redirect), and that is the page used to pay workers under Plan B; (B2) Google's terms (section 15.2, 24 Nov 2026) say Places results must not be used with a non-Google map, ours is MapLibre: safest is the OpenStreetMap search on production, the switch exists; (B3) `RELEASE.md` names Vercel for the production website undo, it is Cloudflare; (B4) Dependabot alerts are off in both repos; (B5) "Production safety alarm" has been red since 4 Dec; (B6) "Helpers" in the search description; (B7) turn off the production `workers.dev` address at the domain swap; (B8) `/refunds`, `/shipping`, `/contact-us` are 404 on production until the release lands. **Dated:** Next.js security release 15 Dec (admin to 16.5), Supabase old keys retire early 2027, Play 16 KB rule 1 Feb 2027. Nothing was changed in code, settings, staging or production. After-launch ideas are in Future scope **F.21**.
 - **2026-12-09 (Database speed pass, migration 365 · Done 9 Dec 2026; waiting for your yes to the Pro plan and a bigger server for production):** [x] you asked for a plan to make the database fast for real customers, and to carry it out. Measured staging first: the design was already sound (live updates by one private channel per person, row security read once per query, hourly clean-up). Fixed what the numbers showed: photo look-ups and "who are the staff" each read a whole table (2 new indexes), 3 missing foreign-key indexes, 10 indexes that did the same job twice or were never read removed (tasks 20 -> 17), dead rows cleaned at 5% on the 10 busiest tables, forgotten open transactions now end by themselves. Applied on staging and checked by query plan; production gets it with the next release. Left for you: production is on the free plan with no backups and the smallest server. Plan, reasons and what to do at which size: [docs/DB_OPTIMISE_PLAN.md](DB_OPTIMISE_PLAN.md).
 - **2026-12-09 (Security video check, Chris Raroque "Vibe Coding Has A Security Problem" · Done 9 Dec 2026; waiting for your yes to fix the 4 gaps):** [x] you asked if the video's advice is in this plan. Checked 12 points. Covered (6): row level security on every table and the two-person test, users cannot change sensitive columns (migration 073), scenario-based tests, server-side per-person rate limits, no payment / AI / message calls from the app, no secret keys in the app (2.15). Partly (6), the gaps: (1) no prompt-injection check for the AI helper (F.18, F.19, F.20); (2) the per-IP limit covers only sign-in, not `api` (many fake accounts from one address); (3) hard spend caps or alerts exist only for Google and Places; Supabase, Vercel, Cloudflare, Inngest, Expo, Sentry, Meta and the AI provider are weekly looks or not set (5.2, 5.8b); (4) no per-person limit on direct database and Realtime calls until 3.9. Also checked in code: the rate-limit counters sit in `private.api_rate`, which users cannot reach (migration 084), so the video's main trap is closed. Nothing was built.
 - **2026-12-09 (Launch day prompt · Done 9 Dec 2026; money answered: no real money today; waiting for your launch areas):** [x] you asked for one detailed, step-by-step prompt to finish and launch staging and production in a day, covering security, search, debugging, everything live and the full set-up. Written as [docs/LAUNCH_DAY_PROMPT.md](LAUNCH_DAY_PROMPT.md), linked from "Staging and production, step by step". It says plainly what cannot be finished in one day (Google's 14 tester days, money held by the payment company, the CA and the lawyer). Found while writing it: production's last finished release is 2 Dec, and release run 47848472813 has waited for your Approve since 7 Dec.
