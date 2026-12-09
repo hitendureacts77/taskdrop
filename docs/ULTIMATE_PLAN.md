@@ -3406,6 +3406,23 @@ flowchart LR
 **Done when:** all rows are ticked.
 </details>
 
+<details id="t1-41" data-short="Admin end to end">
+<summary>[CLAUDE] <b>1.41</b> Your 9 Dec ask: the admin app checked flow by flow like 1.36, made easy to understand, and finished so you control all of TaskDrop from it <small>· added 9 Dec · prompt written · waiting for your "start admin end-to-end"</small></summary>
+
+**What you said (9 Dec):** check the logic of the admin app and every possible admin flow, like the user app; make it user friendly so you understand it easily; finish the build so you can control everything end to end, app and backend, on staging.
+
+**The prompt:** [docs/ADMIN_END_TO_END_PROMPT.md](ADMIN_END_TO_END_PROMPT.md). Paste it into a new session, or say "start admin end-to-end".
+
+- [ ] A. Control map: every app feature and backend part, where admin sees it, changes it, undoes it, and which role can
+- [ ] B. Every admin flow drawn here, with "admin stops half-way / user acts at the same time / two staff at once / wrong role / nobody acts"
+- [ ] C. Every flow run on staging with all 5 staff roles, both sides checked (admin and user app), problems in a ledger
+- [ ] D. Easy to understand: plain words, "what happens" before every change, help on each screen, "How your admin works" page, your 15-job five-minute test
+- [ ] E. Gaps built and bugs fixed, each with a database role check, an audit log entry and a test
+- [ ] F. Final check and report; your open decisions in one list
+
+**Done when:** all rows are ticked and you can run every job in the control map from admin on staging without help.
+</details>
+
 
 > **GATE 1: do not start Step 3 until all of these are true** (Step 2 can start at the same time as Step 1)
 
