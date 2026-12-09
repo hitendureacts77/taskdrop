@@ -254,6 +254,12 @@ export type Database = {
           banner_link: string | null
           banner_text: string | null
           bidding: boolean
+          big_days: boolean
+          crew: boolean
+          emergency: boolean
+          hunt: boolean
+          repeat_tasks: boolean
+          reviews: boolean
           chat_photos: boolean
           environment: string
           maintenance: boolean
@@ -281,6 +287,12 @@ export type Database = {
           banner_link?: string | null
           banner_text?: string | null
           bidding?: boolean
+          big_days?: boolean
+          crew?: boolean
+          emergency?: boolean
+          hunt?: boolean
+          repeat_tasks?: boolean
+          reviews?: boolean
           chat_photos?: boolean
           environment?: string
           maintenance?: boolean
@@ -308,6 +320,12 @@ export type Database = {
           banner_link?: string | null
           banner_text?: string | null
           bidding?: boolean
+          big_days?: boolean
+          crew?: boolean
+          emergency?: boolean
+          hunt?: boolean
+          repeat_tasks?: boolean
+          reviews?: boolean
           chat_photos?: boolean
           environment?: string
           maintenance?: boolean
@@ -3102,6 +3120,10 @@ export type Database = {
         Returns: Json
       }
       admin_set_payout_method: { Args: { p_method: string }; Returns: string }
+      admin_record_people_export: {
+        Args: { p_detail?: string; p_target: string }
+        Returns: undefined
+      }
       admin_set_staff: {
         Args: { p_notify?: boolean; p_role: string; p_user_id: string }
         Returns: string

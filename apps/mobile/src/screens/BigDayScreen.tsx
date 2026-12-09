@@ -38,11 +38,30 @@ import {
   type EventKey,
 } from '../lib/bigDays';
 import { reportError } from '../lib/errors';
+import { useAppConfig } from '../components/AppGate';
 
 /** The plan opens two weeks out: far enough to be a real date, near enough to be a real plan. */
 const DEFAULT_AHEAD_DAYS = 14;
 
 const todayKey = () => dayKey(new Date());
+
+/** Admin switch: while Big Days is off the screen says so and offers no way to post. */
+export function BigDayScreen() {
+  const { features } = useAppConfig();
+  const t = useTheme();
+  const { back } = useNav();
+  if (!features.bigDays) {
+    return (
+      <Screen padded={false}>
+        <TopBar title="Plan a big day" onBack={back} />
+        <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
+          <RNText style={tx('500', 15, t.colors.muted, { lineHeight: 22 })}>Big Days is switched off for now.</RNText>
+        </View>
+      </Screen>
+    );
+  }
+  return <BigDayPlanner />;
+}
 
 /**
  * Plan a big day (D19, "TaskDrop Together"): pick the event and the date and get a whole plan, a list of
@@ -50,7 +69,7 @@ const todayKey = () => dayKey(new Date());
  * writer, one at a time, and the person sets every price there. The saved plan lives on this device
  * (lib/bigDayStore.ts); its board shows each line's real task status.
  */
-export function BigDayScreen() {
+function BigDayPlanner() {
   const { params, back } = useNav();
   const { userId, guest } = useAuth();
   const owner = userId ?? (guest ? GUEST_DRAFTS_OWNER : null);

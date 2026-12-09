@@ -37,7 +37,8 @@ import { useMode } from '../providers/ModeProvider';
 import { createTask, getProfile, myRegulars, type Regular, type Task } from '../data/api';
 import { NO_OPTIONS, PosterOptionsStep, huntOn, optionsSummary, type PosterOptions } from '../components/PosterOptionsStep';
 import { HUNT_WINDOWS, huntWithin, needsFor } from '../lib/hunt';
-import { crewShareMinor, looksLikePlaceQuestion, suggestOptions } from '../lib/posterOptions';
+import { crewShareMinor, looksLikePlaceQuestion, optionAllowed, suggestOptions, withoutSwitchedOff } from '../lib/posterOptions';
+import { useAppConfig } from '../components/AppGate';
 import { SafetyCardSheet } from '../components/SafetyCardSheet';
 import { ExplainerSheet, useExplainerOnce } from '../components/ExplainerSheet';
 import { HuntHelpLink } from '../components/Hunt';
@@ -313,10 +314,12 @@ export function AiPostScreen() {
   const preferParam = params.preferWorker as { id?: unknown; name?: unknown } | undefined;
   // "Find it for me" on Home opens the writer with the Hunt already on (City Hunt, D19); nothing
   // else switches an option on without a tap.
+  // Admin switches (Hunt, crew, repeat): an option whose feature is off is not offered, and is dropped from the post.
+  const { features } = useAppConfig();
   const [opts, setOpts] = useState<PosterOptions>(() =>
     typeof preferParam?.id === 'string' && typeof preferParam.name === 'string'
       ? { ...NO_OPTIONS, preferWorker: { id: preferParam.id, name: preferParam.name } }
-      : params.hunt === true
+      : params.hunt === true && features.hunt
         ? huntOn(NO_OPTIONS, false)
         : NO_OPTIONS,
   );
@@ -834,9 +837,13 @@ export function AiPostScreen() {
     [regulars, category],
   );
   const suggestions = useMemo(
-    () => suggestOptions({ text: `${prompt} ${title}`, whenNow: whenKey === 'now', remote }),
-    [prompt, title, whenKey, remote],
+    () => suggestOptions({ text: `${prompt} ${title}`, whenNow: whenKey === 'now', remote }).filter((s) => optionAllowed(s.key, features)),
+    [prompt, title, whenKey, remote, features],
   );
+  // A switch turned off while the post is half filled (or in a restored draft): just drop that option.
+  useEffect(() => {
+    setOpts((o) => withoutSwitchedOff(o, features));
+  }, [features]);
 
   /**
    * Flash Drop rides on Auto-hire, so switching it on switches that on too,
@@ -2366,7 +2373,7 @@ export function AiPostScreen() {
         onClose={huntHelp.close}
         onExample={(ex) => {
           if (ex.prompt) setPrompt(ex.prompt);
-          if (!opts.hunt) changeOptions(huntOn(opts, remote));
+          if (!opts.hunt && features.hunt) changeOptions(huntOn(opts, remote));
           huntHelp.close();
         }}
       />

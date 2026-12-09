@@ -4,7 +4,8 @@ import { Icon, type IconName } from './Icon';
 import { FadeIn, tx } from './primitives';
 import { rupees } from './kit';
 import { useTheme } from '../providers/ThemeProvider';
-import { CREW_MAX, crewShareMinor, crewSizeFrom, type OptionKey, type Suggestion } from '../lib/posterOptions';
+import { CREW_MAX, crewShareMinor, crewSizeFrom, optionAllowed, type OptionKey, type Suggestion } from '../lib/posterOptions';
+import { useAppConfig } from './AppGate';
 import { HUNT_NEEDS, HUNT_WINDOWS, defaultNeeds, needsFor, type HuntNeed, type HuntWindow } from '../lib/hunt';
 import type { Regular } from '../data/api';
 import { HuntHelpLink } from './Hunt';
@@ -112,7 +113,7 @@ const ALL: OptionKey[] = ['hunt', 'flash', 'crew', 'liveAnswer'];
 export function PosterOptionsStep({
   value,
   onChange,
-  suggestions,
+  suggestions: allSuggestions,
   regulars,
   prompt,
   remote,
@@ -131,13 +132,16 @@ export function PosterOptionsStep({
   onHuntHelp?: () => void;
 }) {
   const t = useTheme();
+  // Admin switches: an option whose feature is off is not offered (also not as the suggestion).
+  const { features } = useAppConfig();
+  const suggestions = allSuggestions.filter((s) => optionAllowed(s.key, features));
   const suggested = suggestions.map((s) => s.key);
   // Kept for the whole visit, so switching "Also notify" off does not hide it.
   const [arrivedWithPick] = useState(value.preferWorker !== null);
   // Who was chosen when this step opened ("Notify about a task", or a service listing's owner who is
   // not a regular), so "Also notify" can be switched back on for them after being switched off.
   const [firstPick] = useState(value.preferWorker);
-  const offered: OptionKey[] = arrivedWithPick ? ['regular', ...ALL] : regulars.length > 0 ? [...ALL, 'regular'] : ALL;
+  const offered: OptionKey[] = ((arrivedWithPick ? ['regular', ...ALL] : regulars.length > 0 ? [...ALL, 'regular'] : ALL) as OptionKey[]).filter((k) => optionAllowed(k, features));
   const rest = offered.filter((k) => !suggested.includes(k));
   // Owner, 1 Dec: show only what fits. The other add-ons stay folded, also when none fits; they open by themselves
   // only when one of them is already on (coming back to this step), so a choice is never hidden.

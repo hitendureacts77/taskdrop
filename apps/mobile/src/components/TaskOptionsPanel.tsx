@@ -11,6 +11,7 @@ import { useReducedMotion } from '../lib/motion';
 import { setRepeat, type Task } from '../data/api';
 import { canSwitchRepeat } from '../lib/posterOptions';
 import { repeatOnWords } from '../lib/consequences';
+import { useAppConfig } from './AppGate';
 
 /**
  * The options a poster switched on for this task (migration 134), on the
@@ -28,7 +29,9 @@ export function TaskOptionsPanel({ task, onChanged }: { task: Task; onChanged: (
 
   const open = task.status === 'OPEN';
   const flashLeft = open && task.flash_until ? new Date(task.flash_until).getTime() - now : 0;
-  const canRepeat = canSwitchRepeat(task);
+  // Admin switch: while repeat is off, the way to turn it ON is hidden; the way to turn it OFF stays.
+  const { features } = useAppConfig();
+  const canRepeat = canSwitchRepeat(task) && (features.repeatTasks || !!task.repeat_every);
   const any =
     flashLeft > 0 || task.crew_id || task.want_photos || task.live_answer || task.repeated_from;
   if (!any && !canRepeat) return null;
