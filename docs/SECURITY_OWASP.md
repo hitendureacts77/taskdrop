@@ -47,7 +47,7 @@ ASVS chapter V1 (architecture) has no level 1 lines. Chapter V6 (cryptography) h
 | 2.1.10 | No forced periodic change | pass | No such rule |
 | 2.1.11 | Pasting and password managers allowed | pass | Plain text fields (`AccessScreen`, `AccountScreen`) |
 | 2.1.12 | Can show the typed password | n/a | Mobile text fields; not required for the hidden-by-default field |
-| 2.2.1 | Protection against guessing and automation | pass | `password_sign_in_gate`, `consume_auth_attempt`, `hit_auth_send_ip`; `scripts/security-round2.mjs` test T6 (task 2.9), `supabase/tests/sms_safety.test.sql` |
+| 2.2.1 | Protection against guessing and automation | pass | `password_sign_in_gate`, `consume_auth_attempt`, `hit_auth_send_ip`; `scripts/security-round2.mjs` test T6 (task 2.9), `supabase/tests/sms_safety.test.sql`. The per-address limits store only a hash of the address keyed with the server key, never the address (`_shared/clientIp.ts`; api in migration 370, phone-auth and password-auth in migration 373, `supabase/tests/sign_in_address_hash.test.sql`) |
 | 2.2.2 | Text/email codes only as a second check | fail, **accepted** | The text code is the main sign-in. **H31**, accepted by the owner 17 Nov 2026 |
 | 2.2.3 | The person is told after a credential change | pass | `password-auth` writes a security notice (in the app and as a push) after every set or change, and other devices are signed out. Fixed H30 |
 | 2.3.1 | No system-made first passwords | pass | None exist |

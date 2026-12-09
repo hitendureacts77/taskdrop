@@ -3,6 +3,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2.116.0";
 import { background, captureSecurityEvent, captureServerError, guarded, logServer } from "../_shared/monitoring.ts";
 import { signInRefusal } from "../_shared/signInSwitches.ts";
 import { secretKey, signInKey } from "../_shared/forwardedFor.ts";
+import { clientAddress, exactAddressKey } from "../_shared/clientIp.ts";
 import { freshNonPasswordSignIn, passwordProblem, tokenAmr } from "../_shared/passwordRules.ts";
 
 /**
@@ -79,19 +80,14 @@ Deno.serve(guarded("password-auth", async (req: Request) => {
   const refused = await signInRefusal(admin, req.headers, "password");
   if (refused) return json({ error: refused, switchedOff: true }, 403);
 
-  // cf-connecting-ip cannot be forged (Cloudflare rejects a request that sets
-  // it); the platform rewrites x-forwarded-for, whose first entry is the
-  // fallback. true-client-ip / forwarded pass through from the caller: never
-  // trust them (verified against this project, audit F-08).
-  const ip =
-    (req.headers.get("cf-connecting-ip") ?? "").trim() ||
-    (req.headers.get("x-forwarded-for") ?? "").split(",")[0]?.trim() ||
-    null;
+  // The address goes to GoTrue (Sb-Forwarded-For, below) and, as a keyed hash only, to the lockout counter.
+  const ip = callerIp(req);
+  const ipKey = await callerIpKey(ip);
 
   // Fail closed: if the counter cannot be read, no password is tried.
   const { data: waitMin, error: gateErr } = await admin.rpc("password_sign_in_gate", {
     p_username: username,
-    p_ip: ip,
+    p_ip: ipKey,
   });
   if (gateErr) {
     background(logServer("error", "password-auth", "sign-in gate unavailable", { error: gateErr.message }));
@@ -110,7 +106,7 @@ Deno.serve(guarded("password-auth", async (req: Request) => {
     return recordAttempt(ok);
   };
   const recordAttempt = (ok: boolean) =>
-    admin.rpc("record_password_attempt", { p_username: username, p_ip: ip, p_ok: ok }).then(
+    admin.rpc("record_password_attempt", { p_username: username, p_ip: ipKey, p_ok: ok }).then(
       ({ error }) => { if (error) background(logServer("error", "password-auth", "could not record attempt", { error: error.message })); },
       () => {},
     );
@@ -167,13 +163,20 @@ Deno.serve(guarded("password-auth", async (req: Request) => {
   });
 }));
 
-/** The caller's address, read the same way as for sign-in (see above). */
+/**
+ * The caller's address, read by _shared/clientIp.ts (cf-connecting-ip, then the first x-forwarded-for entry; never a
+ * header the caller can set, audit F-08). Null when the platform reports none.
+ */
 function callerIp(req: Request): string | null {
-  return (
-    (req.headers.get("cf-connecting-ip") ?? "").trim() ||
-    (req.headers.get("x-forwarded-for") ?? "").split(",")[0]?.trim() ||
-    null
-  );
+  return clientAddress(req.headers) || null;
+}
+
+/**
+ * What password_attempts stores for the address (migration 373): a hash of the exact address keyed with the server
+ * key, so the per-address lockout counts as before but the table never holds the address itself.
+ */
+function callerIpKey(ip: string | null): Promise<string | null> {
+  return exactAddressKey("pw-ip", ip, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 }
 
 /** Set or change the signed-in person's password (H30). See the header comment for the rules. */
@@ -222,13 +225,14 @@ async function changePassword(req: Request, body: Record<string, unknown>): Prom
   }
 
   const ip = callerIp(req);
+  const ipKey = await callerIpKey(ip);
   const fresh = freshNonPasswordSignIn(tokenAmr(jwt), Math.floor(Date.now() / 1000));
   if (hasOwn && !fresh) {
     if (!current) {
       return json({ error: "Enter your current password.", needCurrent: true }, 400);
     }
     // The same lock as sign-in: someone with an open session cannot guess the old password for ever.
-    const { data: waitMin, error: gateErr } = await admin.rpc("password_sign_in_gate", { p_username: username, p_ip: ip });
+    const { data: waitMin, error: gateErr } = await admin.rpc("password_sign_in_gate", { p_username: username, p_ip: ipKey });
     if (gateErr) {
       background(captureServerError(new Error(gateErr.message), { fn: "password-auth", step: "change_gate" }));
       return json({ error: "Busy. Try again in a minute." }, 503);
@@ -245,7 +249,7 @@ async function changePassword(req: Request, body: Record<string, unknown>): Prom
     if (proofErr?.status === 429) return json({ error: "Too many tries. Please wait a minute and try again." }, 429);
     if (proofErr || !proof.session) {
       background(captureSecurityEvent("refused_login", "password-auth"));
-      await admin.rpc("record_password_attempt", { p_username: username, p_ip: ip, p_ok: false }).then(() => {}, () => {});
+      await admin.rpc("record_password_attempt", { p_username: username, p_ip: ipKey, p_ok: false }).then(() => {}, () => {});
       return json({ error: "That is not your current password.", needCurrent: true }, 401);
     }
     // The check made a session of its own; end it so it is not left signed in somewhere.
