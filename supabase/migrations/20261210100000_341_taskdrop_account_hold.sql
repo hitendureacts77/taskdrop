@@ -503,6 +503,10 @@ begin
   select * into v_p from public.worker_payouts where id = p_payout_id for update;
   if not found then raise exception 'That payout does not exist'; end if;
   if v_p.status not in ('due', 'sending') then raise exception 'Only a payout still to send can be marked failed.'; end if;
+  -- RazorpayX has taken it (queued or processing): it will still arrive, so marking it failed here could pay twice.
+  if v_p.status = 'sending' and v_p.provider_payout_id is not null then
+    raise exception 'RazorpayX has already taken this payout. Wait for its answer before marking it failed.';
+  end if;
   update public.worker_payouts set status = 'failed', note = left(trim(p_note), 300), moving_until = null, updated_at = now()
    where id = v_p.id returning * into v_p;
   insert into public.admin_audit_log (actor, actor_kind, action, target_table, target_id, detail)
