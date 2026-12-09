@@ -3,7 +3,7 @@ import { BASE, type RazorpayConfig } from "./razorpayRoute.ts";
 import { callJson, MOVE_CALL_MS, refusalNote, str } from "./util.ts";
 
 /**
- * RazorpayX Payouts for current Plan B (rail `razorpayx`, docs/design/plan-b-money/TASKDROP_ACCOUNT.md): the worker's
+ * RazorpayX Payouts for current Plan B (rail `razorpayx`, docs/design/plan-b-money/DESIGN.md (Part A)): the worker's
  * share leaves TaskDrop's RazorpayX current account by API instead of by hand. Written from razorpay.com/docs/api/x
  * on 9 Dec 2026 and NOT yet run against a RazorpayX account (we do not have one yet).
  *

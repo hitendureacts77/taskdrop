@@ -3,7 +3,7 @@ import { BASE, items, keyOf, razorpayRouteProvider, type RazorpayConfig } from "
 import { callJson, MOVE_CALL_MS, num, PERSON_CALL_MS, payeeHint, refusalNote, str } from "./util.ts";
 
 /**
- * Current Plan B (9 Dec 2026, docs/design/plan-b-money/TASKDROP_ACCOUNT.md): the poster pays by a normal Razorpay
+ * Current Plan B (9 Dec 2026, docs/design/plan-b-money/DESIGN.md (Part A)): the poster pays by a normal Razorpay
  * checkout, the payment settles into TaskDrop's own account, and the worker's share is sent from there when the
  * poster approves (by staff from the bank app, or by RazorpayX Payouts later: razorpayxPayouts.ts). Razorpay never
  * holds anything for the worker, so there are no transfers and no linked accounts.

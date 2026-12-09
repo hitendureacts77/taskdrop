@@ -7,7 +7,7 @@
 -- Razorpay refunds. The old flow, where Razorpay Route holds the money, is kept as "Razorpay Plan B"
 -- (provider 'razorpay_route') and comes back with one setting.
 --
--- Contract: docs/design/plan-b-money/TASKDROP_ACCOUNT.md. Only adds (constraints are widened, never narrowed).
+-- Contract: docs/design/plan-b-money/DESIGN.md (Part A). Only adds (constraints are widened, never narrowed).
 
 -- ================================================================ provider values ===
 

@@ -1,10 +1,152 @@
-# Plan B money flow: the design (task 2.21)
+# Plan B money flow: both ways to hold the money (tasks 2.21 and 2.21b)
 
-> **Names (9 Dec 2026).** This document describes **Razorpay Plan B**: Razorpay Route holds the money. It is built and kept, switchable with `money_provider = 'razorpay_route'`. The **current Plan B** (TaskDrop's own bank account holds the money, payout by hand now and RazorpayX later) is in [TASKDROP_ACCOUNT.md](TASKDROP_ACCOUNT.md) (task 2.21b).
+One document for both Plan B money flows (owner, 9 Dec 2026: "include the Razorpay payment plan and the TaskDrop
+bank account payment plan inside the same doc").
+
+- **Part A, Plan B (current):** the customer pays by Razorpay, the money sits in **TaskDrop's own bank account**,
+  and TaskDrop sends the worker's share after approval. Built 9 Dec 2026, migration 341, task 2.21b.
+- **Part B, Razorpay Plan B (kept):** Razorpay Route holds the money and releases it to the worker. Built 18-21 Nov
+  2026, migration 195, task 2.21. Waits for Razorpay to allow holding for TaskDrop.
+
+Both use the same prices and sums (`packages/rules` `planBSplit`), the same holds table, the same app screens and
+the same safety rules (Part B sections 2, 2a, 3 and 6 apply to both). Only **who holds the money** and **how the worker is
+paid** differ.
+
+## The two plans side by side
+
+| | Plan B (current) | Razorpay Plan B (kept) |
+|---|---|---|
+| `money_provider` | `taskdrop_account` (default) | `razorpay_route` |
+| Customer pays | Razorpay checkout, ordinary order | Razorpay checkout, order with an on-hold transfer |
+| Who holds the money | TaskDrop's bank account (where Razorpay settles) | Razorpay Route, marked for the worker |
+| On approval | A payout row "due"; TaskDrop sends the share (by hand now, RazorpayX later) | Razorpay releases the on-hold transfer to the worker |
+| Commission and fee | Stay in TaskDrop's account | Stay with TaskDrop at Razorpay, settled to its bank |
+| Refund | Ordinary Razorpay refund from the Razorpay balance | Razorpay refund plus transfer reversal |
+| Worker setup ("Get paid") | UPI or bank, kept privately by TaskDrop | A Razorpay linked account (PAN, UPI or bank) |
+| What it needs | A bank account for TaskDrop money only | Route opened for TaskDrop (₹40 lakh turnover rule) |
+| Status | Built 9 Dec, waits for CA + lawyer before real money | Built, waits for Razorpay |
+| Test stand-in | `simulated` (staging only) | same |
+
+**Switching.** Change `money_provider` in admin Settings. Each hold keeps the provider it was paid with
+(`task_holds.provider`), so money already in flight finishes on its own plan. Workers set up "Get paid" again for
+the new plan the first time they are hired under it.
+
+---
+
+# Part A. Plan B (current): TaskDrop's bank account holds the money
+
+## A1. Why and how
+
+Owner, 9 Dec 2026: Razorpay will not hold the money for us yet (Route needs ₹40 lakh turnover, Escrow ₹5 crore).
+So for now:
+
+1. The poster pays by Razorpay checkout. The payment settles into **TaskDrop's own bank account** (the account
+   on TaskDrop's Razorpay merchant account; today the owner's own account).
+2. When the poster approves, TaskDrop sends the worker's share from that bank account (UPI or bank transfer).
+3. The commission and service fee simply stay in the account.
+4. Refunds go back to the poster's card or UPI through Razorpay's normal refund call.
+
+It must be easy to switch later, without changing workers' or posters' screens:
+- when **RazorpayX** opens for us, the worker payout is sent by the RazorpayX Payouts API instead of by hand;
+- when Razorpay allows holding (Route / Escrow), the whole provider switches back to "Razorpay Plan B".
+
+## A2. How the worker is paid: the payout rail
+
+Under current Plan B a second setting picks how the worker is paid:
+
+| `money_payout_rail` | What happens on approval | Needs |
+|---|---|---|
+| `manual_bank` (default) | A payout row "due" appears in admin **Payouts**. Staff pay from the bank app and type the UTR. | nothing |
+| `razorpayx` | Inngest job sends it with RazorpayX `POST /v1/payouts` (idempotency key = payout key); webhook marks it sent. | RazorpayX current account, secret `RAZORPAYX_ACCOUNT_NUMBER` |
+
+Each hold keeps the provider it was paid with (`task_holds.provider`) and each payout row keeps its rail, so a
+switch never breaks money already in flight. Switching rails needs no worker action: payout details are kept
+(see below) and a RazorpayX contact + fund account is made on the first RazorpayX payout.
+
+## A3. Database contract (migration 341, `20261210100000_341_taskdrop_account_hold.sql`)
+
+- `'taskdrop_account'` allowed in `payout_accounts.provider`, `task_holds.provider`, `task_funds.provider`.
+- Setting `money_payout_rail` ('manual_bank' default). Any `money_provider = 'razorpay_route'` row becomes
+  `'taskdrop_account'` (Route never ran with real money).
+- Ledger kinds add `'paid_out'` (money actually left TaskDrop's account to the worker).
+- `private.payout_destinations` (service role only, never exposed): `user_id pk, method ('upi'|'bank'),
+  upi, account_number, ifsc, holder_name, razorpayx_contact_id, razorpayx_fund_account_id, updated_at`.
+- `public.worker_payouts`: `id uuid, hold_id, task_id, worker_id, amount_minor > 0, kind ('release'|'fine'),
+  rail ('manual_bank'|'razorpayx'), status ('due'|'sending'|'sent'|'failed'|'cancelled'), payout_key unique,
+  provider_payout_id, utr, note, attempts, moving_until, sent_by, sent_at, created_at, updated_at`.
+  Worker reads own rows through `public.my_payouts()`.
+
+### A3a. RPCs (service role)
+
+| RPC | Args | Returns |
+|---|---|---|
+| `plan_b_save_destination` | `p_user uuid, p_method text, p_upi text, p_account_number text, p_ifsc text, p_name text` | void |
+| `plan_b_payouts_to_send` | `p_limit int default 20` | `setof uuid` (due rows with rail razorpayx; none while `money_paused`) |
+| `plan_b_claim_payout` | `p_payout_id uuid` | jsonb `{payout_id, key, amount_minor, worker_id, method, upi, account_number, ifsc, holder_name, razorpayx_contact_id, razorpayx_fund_account_id}` or null. Claim lasts 10 min, status -> 'sending'. Refused (null) while `money_paused`. |
+| `plan_b_save_razorpayx_ids` | `p_user uuid, p_contact_id text, p_fund_account_id text` | void |
+| `plan_b_record_payout` | `p_payout_id uuid, p_ok boolean, p_ref text, p_utr text, p_note text, p_final boolean` | text status. `p_ok and p_final` -> 'sent' (+ ledger `paid_out`, worker told). `p_ok and not p_final` -> stays 'sending' with ref (RazorpayX "processing"; the webhook finishes it). `not p_ok` -> 'failed' (staff told). |
+| `plan_b_payout_by_ref` | `p_ref text` | uuid (for the webhook) |
+
+### A3b. `plan_b_record_move` change
+
+For a hold whose `provider = 'taskdrop_account'`, a successful **release** also inserts one `worker_payouts`
+row (`kind` 'release' or 'fine', rail = `money_payout_rail` now, key = `payout:` + release_key) and the
+worker's notice says "Approved. TaskDrop is sending ₹X to your UPI or bank, usually within one working day"
+instead of "was sent". The adapter's `release()` returns `{ ok: true, ref: "payout:" + key }`; nothing leaves
+the account at that moment. Refunds are unchanged (a real Razorpay refund).
+
+### A3c. Admin RPCs (`private.assert_money_staff()`, every call audited)
+
+| RPC | Args | Returns |
+|---|---|---|
+| `admin_worker_payout_queue` | `p_status text default 'due'` | rows: `id, task_id, task_title, worker_id, worker_name, amount_minor, kind, rail, status, method, upi, account_number, ifsc, holder_name, utr, note, created_at, sent_at`. Full UPI/account only for `due`/`failed` rows, masked otherwise. |
+| `admin_mark_payout_sent` | `p_payout_id uuid, p_utr text, p_note text default null` | `worker_payouts` row. Only from due/failed and only manual_bank (or a failed razorpayx). UTR 6-40 letters/digits. |
+| `admin_mark_payout_failed` | `p_payout_id uuid, p_note text` | row. Only from due/sending. |
+| `admin_worker_payout_totals` | none | jsonb `{due_minor, due_count, sent_today_minor, failed_count}` |
+
+## A4. Server adapter (`supabase/functions/_shared/money/taskdropAccount.ts`)
+
+`taskdropAccountProvider(cfg: RazorpayConfig, f?: Fetch): MoneyProvider` with `name = "taskdrop_account"`:
+- `setupPayee`: no outside call. `accountId = "td_" + userId without dashes (first 16)`, status `active`,
+  hint as today, and a new optional field `PayeeResult.destination` that the money function saves with
+  `plan_b_save_destination`. Route never returns `destination`.
+- `payeeStatus`: always active.
+- `startPayment` / `checkoutPage` / `readPayment`: a normal Razorpay order (no `transfers`), notes
+  `hold_order`, same hosted checkout as Route.
+- Invite rounds: `startFunding`, `readAuthorization` as Route; `captureToHold` captures and refunds the
+  difference, no transfer; ref = `pay:` + paymentId.
+- `release`: returns `{ ok: true, ref: "payout:" + move.key }` (no call).
+- `refund`: Razorpay refund on the payment for `move.amountMinor`, keyed (look for an earlier refund with the
+  key first), same as Route minus transfer reversals.
+- `verifyWebhook`: as Route, plus RazorpayX `payout.processed` / `payout.reversed` / `payout.failed` events
+  mapped to a new `WebhookEvent.kind` `"payout.update"` with `payoutRef`, `payoutState`, `utr`.
+
+`supabase/functions/_shared/money/razorpayxPayouts.ts`: `sendPayout(cfg & { accountNumber }, claim, f)` makes the
+contact and fund account when the ids are missing (returns them to save), then `POST /v1/payouts` with header
+`X-Payout-Idempotency: <key>`, mode `UPI` / `IMPS`, purpose `payout`, `queue_if_low_balance: true`.
+
+## A5. Risks to keep in front of the owner
+
+- Holding customers' money for someone else in a personal account is the thing RBI's payment aggregator rules
+  are about. Use a **separate account used for nothing else**, and real money still waits for the CA + lawyer
+  yes (plan S.3). Sold as "TaskDrop Guarantee" (TaskDrop is the seller), GST is on the full price once registered.
+- Razorpay takes refunds from the Razorpay balance, not the bank. After settlement the balance can be too low,
+  so a refund can fail; it then shows in admin as a failed hold to send by hand.
+- Payout details (UPI / bank) are now stored by TaskDrop, in a private table only the server reads. The
+  privacy page must say so.
+
+---
+
+# Part B. Razorpay Plan B: Razorpay Route holds the money
+
+Part B keeps its section numbers (1 to 9) from 18 Nov 2026, because code comments point at them (for example
+"DESIGN.md §5").
 
 Written 18 Nov 2026, when you said "lock the Plan B feature for payments and implement the Plan B design".
 Plan B is now **locked**: TaskDrop never holds a balance. Each task is paid for on its own, the payment
 company holds the money, and the app's wallet becomes a read-only record of each task's money.
+(That is the 18 Nov wording for Razorpay Plan B. Under Part A, TaskDrop's own account holds each task's money until
+approval; people still have no wallet balance.)
 
 The payment company is **Razorpay Route** (decision 3, decided 19 Nov 2026: "we will be using Razorpay for
 Plan B"; Cashfree is out). The provider details, with every point still to confirm in writing, are in

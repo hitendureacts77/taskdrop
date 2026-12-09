@@ -9,7 +9,7 @@
 /**
  * taskdrop_account (current Plan B, 9 Dec 2026): the payment settles into TaskDrop's own account and the worker's
  * share is sent from there (by hand, or later by RazorpayX). razorpay_route: Razorpay holds it (waits for Razorpay).
- * Design: docs/design/plan-b-money/TASKDROP_ACCOUNT.md.
+ * Design: docs/design/plan-b-money/DESIGN.md (Part A).
  */
 export type ProviderName = "taskdrop_account" | "razorpay_route" | "simulated";
 export type Environment = "staging" | "production";
