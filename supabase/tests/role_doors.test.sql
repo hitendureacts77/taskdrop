@@ -399,7 +399,7 @@ declare
     "push_tokens":         {"person": "none", "staff": "none", "sales": "none"},
     "platform_ledger":     {"person": "none", "staff": "some", "sales": "none"},
     "admin_audit_log":     {"person": "none", "staff": "some", "sales": "none"},
-    "admin_alerts":        {"person": "none", "staff": "some", "sales": "none"},
+    "admin_alerts":        {"person": "none", "staff": "some", "sales": "some"},
     "admin_live_events":   {"person": "none", "staff": "some", "sales": "some"}
   }'::jsonb;
 begin
@@ -452,7 +452,8 @@ begin
       values (v_task, 12.9, 77.6, 'Role Door Building, 1 Test Road')
       on conflict (task_id) do update set address = excluded.address;
   end loop;
-  insert into public.admin_alerts (kind, title) values ('role_doors', 'role doors fixture');
+  -- A help-request kind, so Sales may read it (migration 364 allow-list).
+  insert into public.admin_alerts (kind, title) values ('support', 'role doors fixture');
   insert into public.admin_audit_log (actor_kind, action, target_table) values ('operator', 'role_doors', 'fixture');
   insert into public.admin_live_events (kind, record_type) values ('signup', 'profile');
   insert into public.platform_ledger (kind, amount_minor, note) values ('adjustment', 1, 'role doors fixture');

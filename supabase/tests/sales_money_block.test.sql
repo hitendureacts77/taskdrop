@@ -112,7 +112,8 @@ begin
   if pg_temp.n(format('select 1 from public.payouts where user_id = %L', v_other)) <> 0 then raise exception 'FAIL: sales can read someone else''s payout'; end if;
   if pg_temp.n('select 1 from public.platform_ledger') <> 0 then raise exception 'FAIL: sales can read the company ledger'; end if;
   if pg_temp.n('select 1 from public.admin_audit_log') <> 0 then raise exception 'FAIL: sales can read the audit log'; end if;
-  if pg_temp.n('select 1 from public.admin_alerts') <> 0 then raise exception 'FAIL: sales can read staff alerts'; end if;
+  -- Sales reads only alert kinds without company money (migration 364 allow-list), never the money ones.
+  if pg_temp.n($q$select 1 from public.admin_alerts where kind not in ('support', 'job_failed', 'outbox_stuck', 'ai_cap_reached', 'ai_provider_refused')$q$) <> 0 then raise exception 'FAIL: sales can read money alerts'; end if;
   if pg_temp.n('select 1 from public.app_controls') <> 0 then raise exception 'FAIL: sales can read the app controls'; end if;
   if pg_temp.n('select 1 from public.crm_rules') <> 0 then raise exception 'FAIL: sales can read the automation rules'; end if;
   if pg_temp.n(format('select 1 from public.admin_staff where user_id <> %L', v_sales)) <> 0 then raise exception 'FAIL: sales can read the rest of the team'; end if;
