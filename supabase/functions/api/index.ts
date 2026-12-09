@@ -9,7 +9,8 @@ import { type LogAttributes, captureSecurityEvent, guarded, background, captureS
 import { secret } from "../_shared/secrets.ts";
 import { type CatalogFn, type SessionCutoff, type Standing, StandingCache, USERNAME_OPS, callerFromClaims, cutoffOf, endedBefore, standingOf, tokenFacts } from "./core.ts";
 import { MAX_BODY_BYTES, REQUEST_ID_HEADER, readBody, requestIdFrom, withGatewayHeaders } from "./http.ts";
-import { type Db, RecentlyLimited, batchCalls, rateBucket, rateCost, runBatch, runOp, spendRate } from "./ops.ts";
+import { type Db, RecentlyLimited, batchCalls, rateBucket, rateCost, runBatch, runOp, spendRateWithAddress } from "./ops.ts";
+import { clientAddress, signedInAddressKey } from "../_shared/clientIp.ts";
 import { dedupesItself } from "./chat.ts";
 import { guardChatMessage } from "./chatGuard.ts";
 import { providerFrom } from "../_shared/aiHelper.ts";
@@ -187,7 +188,8 @@ async function handleGuest(
     }
     return parseControls(data);
   });
-  const [key, net] = await Promise.all([guestRateKey(address), guestNetKey(address)]);
+  // Keyed with the server key, so a stored key cannot be turned back into an address (../_shared/clientIp.ts).
+  const [key, net] = await Promise.all([guestRateKey(address, serviceKey), guestNetKey(address, serviceKey)]);
   const verdict = await guestSpend(admin as unknown as Db, key, net, guestCost(body.op, body.args), guestLocalLimit, (why) =>
     background(log("warn", "guest rate limiter unavailable", { error: why })), guestCeiling);
   if (verdict === "limited") {
@@ -298,6 +300,8 @@ async function handle(req: Request, requestId: string): Promise<Response> {
   // reset or spend anyone else's budget. If the counter cannot be reached the
   // request goes ahead -- an outage of the limiter must not become an outage
   // of the app -- and the failure is logged.
+  // Two limits in the same database call (migration 370): the person's (RATE_LIMITS) and their network address's
+  // (IP_RATE_LIMITS, IPv6 by /64, stored only as a keyed hash), so many accounts from one machine share one budget.
   const bucket = rateBucket(body.op);
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const admin = serviceKey
@@ -308,14 +312,16 @@ async function handle(req: Request, requestId: string): Promise<Response> {
     if (!admin) return null;
     try {
       // A batch counts once per call inside it, so batching never widens the budget: one database call, whole cost.
-      const hit = await spendRate(admin, userId, bucket, rateCost(body.op, body.args));
+      const addressKey = await signedInAddressKey(clientAddress(req.headers), serviceKey ?? "");
+      const hit = await spendRateWithAddress(admin, userId, addressKey, bucket, rateCost(body.op, body.args));
       if (hit.error) {
         background(log("warn", "rate limiter unavailable", { error: hit.error.message }));
         return null;
       }
-      if (hit.data === false) {
+      if (hit.verdict === "user" || hit.verdict === "ip") {
         limitedLately.mark(userId);
-        background(log("warn", "rate limited", { op: String(body.op), bucket, user_id: userId }));
+        // Which limit refused goes to the log only; the person sees the same plain refusal either way.
+        background(log("warn", "rate limited", { op: String(body.op), bucket, user_id: userId, limit: hit.verdict === "ip" ? "address" : "person" }));
         return refuse("You are going too fast. Please wait a moment and try again.", "RATE_LIMITED", 429);
       }
     } catch (e) {
@@ -455,6 +461,7 @@ async function handle(req: Request, requestId: string): Promise<Response> {
               return providerFrom(key, base, model);
             },
             log: (level, message, extra = {}) => background(log(level, message, { ...extra, user_id: userId })),
+            spendAlert: (message, used, cap) => captureServerError(new Error(message), { fn: "api", step: "ai_spend_70", used: String(used), cap: String(cap) }),
           },
           messageId,
           text,

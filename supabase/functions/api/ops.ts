@@ -112,6 +112,56 @@ export function spendRate(db: Db, user: string, bucket: RateBucket, cost: number
 }
 
 /**
+ * Requests per network address per minute for signed-in callers, by kind (security gap A, migration 370): four times
+ * one person's reads and writes, three times their uploads (the costliest kind: storage and ImageKit). One address is
+ * often many people: Indian mobile carriers put thousands of phones behind one IPv4 address (carrier NAT), and a college or office shares one. IPv6 counts by /64, one line. The point is not to
+ * stop a busy shared address but to stop one machine running many fake accounts: without this, ten accounts from one
+ * script get ten budgets. Guests have their own, tighter, per-address limits (./guest.ts, GUEST_READS_PER_MINUTE).
+ */
+export const IP_RATE_LIMITS: Readonly<Record<RateBucket, number>> = { read: 1_200, write: 240, upload: 60 };
+
+/** Which limit refused a request: "ok" when none did. */
+export type RateVerdict = "ok" | "user" | "ip";
+
+/**
+ * Count one signed-in request against the person's limit and, when the address is known, the address's limit, in ONE
+ * database call (api_rate_spend_ip, migration 370), so the address check adds no round trip. The person is counted
+ * first and an address is only charged for requests the person's own limit let through, so one account over its
+ * limit cannot use up a shared address's budget.
+ *
+ * Until migration 370 is applied the new function is missing (PostgREST PGRST202): this falls back to the person's
+ * limit alone (api_rate_spend), exactly as before, so the function and the migration can deploy in either order.
+ * Any other error is returned for the caller to treat as "limiter unavailable" (the request goes ahead, as before).
+ */
+export async function spendRateWithAddress(
+  db: Db,
+  user: string,
+  addressKey: string | null,
+  bucket: RateBucket,
+  cost: number,
+): Promise<{ verdict: RateVerdict | null; error: { message: string } | null }> {
+  if (addressKey) {
+    const r = await db.rpc("api_rate_spend_ip", {
+      p_user: user, p_bucket: bucket, p_limit: RATE_LIMITS[bucket], p_cost: cost, p_ip: addressKey, p_ip_limit: IP_RATE_LIMITS[bucket],
+    });
+    if (!r.error) {
+      return r.data === "ok" || r.data === "user" || r.data === "ip"
+        ? { verdict: r.data, error: null }
+        : { verdict: null, error: { message: "unexpected answer" } };
+    }
+    if (!isMissingFunction(r.error)) return { verdict: null, error: r.error };
+  }
+  const old = await spendRate(db, user, bucket, cost);
+  if (old.error) return { verdict: null, error: old.error };
+  return { verdict: old.data === false ? "user" : "ok", error: null };
+}
+
+/** PostgREST's answer when a function is not in its schema cache (not yet migrated). */
+function isMissingFunction(error: { message: string; code?: string | null }): boolean {
+  return error.code === "PGRST202" || /could not find the function/i.test(error.message);
+}
+
+/**
  * Several reads in one request: one sign-in check and one round trip for what
  * the app would otherwise ask for one call at a time. Each call runs exactly as
  * it would alone (the admin switches, its own checks, its own answer); a failed

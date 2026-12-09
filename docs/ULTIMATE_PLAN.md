@@ -1,4 +1,5 @@
-# TaskDrop: the ultimate plan
+# TaskDrop: t- **2026-12-09 (Security video gaps fixed, tasks 2.26, 2.27, 2.28 · Done 9 Dec 2026, PR 967, migrations 370 and 372 on staging; waiting for your 3 clicks in 2.28):** [x] you said "add and fix". Built: a prompt-injection guard for the AI features with a 32-attack test (2.26), a limit per network address on the `api` (2.27), and a spend caps table for every provider (2.28). The fourth gap was not a real hole: direct database access is already refused on staging since 4 Dec (migration 312), so the old plan lines were corrected. Open, small: `phone-auth` raw addresses, the Realtime public-access setting, your 3 clicks.
+he ultimate plan
 
 **The only plan you need.** Read it in this order:
 
@@ -1333,14 +1334,14 @@ Everything here is **new and separate** and is made in Step 5. Nothing is copied
 | 1 | **Safe connection.** Nobody can listen in or show the site inside another page; the browser gets safety headers | **Done.** HTTPS only (Vercel and Supabase); HSTS, `nosniff`, a frame block and a referrer rule on both sites. The website's content policy now blocks bad scripts instead of only reporting them (H9 closed 4 Nov, PR 233); the report address stays on | 2.6 (done) |
 | 2 | **No key leaks, now or ever.** No secret in the app, the website, Git or chat | **Done.** New changes: rule 8, a scanner on every change, a test that fails if a secret reaches the app. Every file and the whole history were scanned and judged key by key on 4 Nov (2.15): nothing exposed that is a real live secret; one old test key pair (accepted) and one before-launch step (H56). Both code folders are still public until you click (H27) | 2.5 and 2.15 done; 2.13 H (your click) |
 | 3 | **Real sign-in.** A proper sign-in provider, passwords stored safely | **Done.** Supabase Auth: one-time codes, hashed passwords, Google sign-in, signed login tokens. The OWASP check found two small gaps: H30 fixed and H31 accepted (18 Nov) | 2.13 C |
-| 4 | **Every door checks who you are and what you may do.** Person A never reaches person B's data | **Done on staging.** All 113 database functions check the caller; a test fails if a new door has no lock; a two-person test over every `api` action found nothing leaked (built 4 Nov). The last side door (H3) closes in 3.9 | 2.7, 2.12, 2.13 A and G; 3.9 |
+| 4 | **Every door checks who you are and what you may do.** Person A never reaches person B's data | **Done on staging.** All 113 database functions check the caller; a test fails if a new door has no lock; a two-person test over every `api` action found nothing leaked (built 4 Nov). The last side door (H3) is shut: on staging since 4 Dec (migration 312); production starts with it on (5.9) | 2.7, 2.12, 2.13 A and G; 3.9 |
 | 5 | **A limit on every door.** Bots cannot spam sign-in, SMS, posts, uploads or withdrawals, or flood the site | **Mostly.** Every server door has a per-person limit, and a test stops a new door without one (built 4 Nov); Vercel blocks floods on the website. Added 5 and 6 Nov: a daily text-message cap per phone number (10 a day, with 20% of the day's allowance held for numbers that already have an account), daily caps on the place search (150 a person, 3,000 in all, then the free OpenStreetMap search takes over), on ad clicks and views, on files stored a day, and on posting tasks and ideas (20 a day, 5 for a new account) (H39, H40, H43, H44, H47). Left: the rush and spammer test's results (H29) | 2.8, 2.8b, 2.13 A; 2.13 J |
 | 6 | **Hostile input is refused.** Script code, database tricks and odd values do nothing | **Done.** Every `api` input is checked; database queries are never built from typed text; a code scanner (Semgrep) reads every change and runs every Monday (built 4 Nov) | 2.9, 2.13 B |
 | 7 | **Sessions and cookies are safe.** A forged request from another website cannot act for you, and a session can be ended | **Mostly.** The app sends a login token, not a cookie; "Sign out of all devices" and the admin's button stop a session at once (on staging 4 Nov). The hunt (4 Nov) found that forged requests from another website are stopped, and on 6 Nov the admin's login cookies were locked down: page scripts can no longer read them (HttpOnly, Secure, SameSite Lax, 12 hours at most), and the live panel and the authenticator go through server routes (H37 partly closed, admin PR 46). Still open: Supabase itself does not yet enforce the 30-minute idle and 12-hour limits, and the Google sign-in button still uses the browser's own client, so its one-time cookie is readable; the new login also needs a manual Google sign-in check (cookie flags, sign-out, live indicator, authenticator) | 2.13 I; 2.14 F |
 | 8 | **Errors and logs say nothing private.** No keys, phone numbers or codes in error messages, Sentry or the logs | **Mostly.** Sentry hides secrets; the OWASP checklist went through errors and logs line by line (built 4 Nov). The hunt read the background jobs and logs on 4 Nov: nothing private in them; one small leak fixed (B19, the export log kept the search text); lock-screen pushes for chat, questions, money, support, security and admin warnings now show a plain line such as "You have a new message" (H42 closed 6 Nov, PR 260, your decision 26); offers and task updates keep their text. Left: a rare double push (B18, Low) | 2.13 C; 2.14 H |
 | 9 | **Uploads are safe and files are private.** Only real photos and videos of a fair size; nobody opens another person's file | **Mostly.** Private files only, shown through short-lived links; 20 uploads a minute and 15 MB each; a test that no file is public. The hunt (4 Nov) found photos in ImageKit are fine (ImageKit removes the hidden location). Left: your click to make the code folders private (H27), and the location stored inside videos (H38). **Fixed 5 and 6 Nov:** pictures go only through ImageKit in production, upload links expire after 5 minutes, a weekly job finds stray files in ImageKit (H41; needs a deploy to start and a dry run first), and a daily cap on stored files (H44). The location inside videos is **not** stripped yet: a plain notice tells people, and the real fix is a step on the server (ffmpeg), still open | 2.13 H; 2.14 H |
 | 10 | **Packages kept up to date.** Old libraries are where most holes come from | **Mostly.** `npm audit` on every change and every Monday (built 4 Nov); Dependabot suggests new versions. One accepted warning waits for review by 13 December | 2.6, 2.13 B |
-| 11 | **Attacked for real before launch.** Someone tries to break in on purpose and proves each hole | **In progress.** Claude's hunt: rounds 1 and 2 done 4 Nov; it found 2 Critical and 2 High (money could be created from nothing) and both Critical bugs and the High "old helper presses Start" are fixed and live (PR 236, migration 148); the High "direct database access" (H52) is the known open door H3 and closes in 3.9. **On 5 and 6 Nov the Medium finds were fixed** in five pull requests (259 to 264) and two admin ones (45, 46): H33, H39 to H44, H47, H61 to H63, H66, H67 and B31 are closed, H37 and H38 partly; all on staging, production untouched. Still to come: the wallet record list (H34, design done, waiting for your "start H34"), the outside testers' advice (2.18), Strix (waiting for you), then 2 or 3 testers you invite | 2.14, **2.16**, 2.13 E |
+| 11 | **Attacked for real before launch.** Someone tries to break in on purpose and proves each hole | **In progress.** Claude's hunt: rounds 1 and 2 done 4 Nov; it found 2 Critical and 2 High (money could be created from nothing) and both Critical bugs and the High "old helper presses Start" are fixed and live (PR 236, migration 148); the High "direct database access" (H52) is the known door H3, shut on staging since 4 Dec (migration 312); production starts with it on (5.9). **On 5 and 6 Nov the Medium finds were fixed** in five pull requests (259 to 264) and two admin ones (45, 46): H33, H39 to H44, H47, H61 to H63, H66, H67 and B31 are closed, H37 and H38 partly; all on staging, production untouched. Still to come: the wallet record list (H34, design done, waiting for your "start H34"), the outside testers' advice (2.18), Strix (waiting for you), then 2 or 3 testers you invite | 2.14, **2.16**, 2.13 E |
 | 12 | **Notice fast, recover fast, guard your own logins.** Alarms, an emergency guide, backups, your accounts | **Partly.** Budget and Sentry alarms, the decoy key and the emergency guide are in place. Yours: the clicks in 2.2 to 2.4. Backups outside Supabase come with production. 2-step sign-in is deferred by you (H14) | 2.2 to 2.4, 2.10, 5.9, 6.5 |
 
 **Questions for you from the security work** (4 Nov). The full wording is in the Decisions list at the end. Each has a recommended answer; say it, or say your own.
@@ -1506,9 +1507,9 @@ What the audit found good: the website sends HSTS, `nosniff`, a frame block and 
 
 New holes and bugs found by the bug and security hunt (task 2.14) are added to these two tables, holes from H30 and bugs from B15, each with its proof and the task that fixes it. **From 10 Nov, new bugs come from the debug loop (task 2.19)** and live in `docs/debug-loop/LEDGER.md`, numbered from B33, with their status after every round; B18, B21, B30 and B32 are copied there as its starting list. New security holes still go in the holes table above.
 
-**Hunt round 2 (4 Nov) in numbers:** 38 findings (H35 to H55, H61 to H68, B16 to B21, B30 to B32): 2 Critical (H51, H53), 2 High (H52, H54), 17 Medium and 17 Low. The numbers H56 to H60 are not all used: H56 came from the secrets audit (2.15), and H57 to H60 are simply unused. Critical and High are always fixed; the Critical and High fixes are merged and live (PR 236, migration 148), except H52, which is the known open door H3 and closes in 3.9. The Medium and Low ones marked "Waiting" need your "fix" or "accept".
+**Hunt round 2 (4 Nov) in numbers:** 38 findings (H35 to H55, H61 to H68, B16 to B21, B30 to B32): 2 Critical (H51, H53), 2 High (H52, H54), 17 Medium and 17 Low. The numbers H56 to H60 are not all used: H56 came from the secrets audit (2.15), and H57 to H60 are simply unused. Critical and High are always fixed; the Critical and High fixes are merged and live (PR 236, migration 148), except H52, which is the known door H3, shut on staging since 4 Dec (migration 312); production starts with it on (5.9). The Medium and Low ones marked "Waiting" need your "fix" or "accept".
 
-**Where the hunt stands on 6 Nov.** The Medium finds were fixed on 5 and 6 Nov, all merged into `redesigned-2.0` and deployed to staging (production untouched): **closed** H33, H39, H40, H41 (needs a deploy and a dry run first), H42, H43, H44, H47, H61, H62, H63, H66, H67 and B31; **partly closed** H37 (the admin cookies; the database-side idle limit and the Google button are still open) and H38 (pictures; the location inside videos is not stripped). **Still open:** H34 (the wallet record list: design in `docs/WALLET_LEDGER_DESIGN.md`, PR 269, waiting for your "start H34"), H52 (closes in 3.9), Strix (2.16, needs Docker and an AI key from you), part G of 2.14, your "fix" or "accept" on the Low finds H45, H48, H49, H55, H56 (before launch), H64, H65, H68, B18, B21, B30 and B32, decisions 17, 25 and the password questions H30 and H31, and your click to make both code folders private (H27). One leftover from the independent review of the guest fixes (PR 264, which found nothing Critical or High): a cheap way to push every guest into a "busy" answer; its follow-up fix (PR 268, migration 157) is merged and passed the guest door checks on staging on 6 Nov, with the review's Low notes.
+**Where the hunt stands on 6 Nov.** The Medium finds were fixed on 5 and 6 Nov, all merged into `redesigned-2.0` and deployed to staging (production untouched): **closed** H33, H39, H40, H41 (needs a deploy and a dry run first), H42, H43, H44, H47, H61, H62, H63, H66, H67 and B31; **partly closed** H37 (the admin cookies; the database-side idle limit and the Google button are still open) and H38 (pictures; the location inside videos is not stripped). **Still open:** H34 (the wallet record list: design in `docs/WALLET_LEDGER_DESIGN.md`, PR 269, waiting for your "start H34"), H52 (shut: on staging since 4 Dec (migration 312); production starts with it on (5.9)), Strix (2.16, needs Docker and an AI key from you), part G of 2.14, your "fix" or "accept" on the Low finds H45, H48, H49, H55, H56 (before launch), H64, H65, H68, B18, B21, B30 and B32, decisions 17, 25 and the password questions H30 and H31, and your click to make both code folders private (H27). One leftover from the independent review of the guest fixes (PR 264, which found nothing Critical or High): a cheap way to push every guest into a "busy" answer; its follow-up fix (PR 268, migration 157) is merged and passed the guest door checks on staging on 6 Nov, with the review's Low notes.
 
 </details>
 
@@ -3493,7 +3494,7 @@ Every finding from 2.13 to 2.16 reaches you in one short form: a level, what hap
 | 2.10 Alarms and emergency guide | Part done | Proof 6 (you read the guide); optional second Sentry rule for `fatal` issues |
 | 2.11 Money safety limits | Done | Nothing |
 | 2.13 The WhatsApp advice (added 3 Nov) | Built 4 Nov | H30 waits for the CA (decision 17); H31 was built 6 Nov (decision 18). Yours: the Make-private click (part H), invite the testers (part E), the spend-stop clicks in the part F table |
-| 2.14 The bug and security hunt (added 3 Nov) | Rounds 1 and 2 done 4 Nov; Medium finds fixed 5 and 6 Nov (staging) | H52 (direct database access) closes in 3.9. **Done 27 Nov (PRs 588, admin 77):** H34, H37, H38, H77, H78, H80; one Google sign-in on the staging admin to see H37 work. Your "fix" or "accept" on the Low finds (H45, H48, H49, H55, H56, H64, H65, H68, B18, B21, B30, B32); part G (needs the phone). Decisions 17 and 25 were decided 11 Nov (CEO defaults) |
+| 2.14 The bug and security hunt (added 3 Nov) | Rounds 1 and 2 done 4 Nov; Medium finds fixed 5 and 6 Nov (staging) | H52 (direct database access) is shut: on staging since 4 Dec (migration 312); production starts with it on (5.9). **Done 27 Nov (PRs 588, admin 77):** H34, H37, H38, H77, H78, H80; one Google sign-in on the staging admin to see H37 work. Your "fix" or "accept" on the Low finds (H45, H48, H49, H55, H56, H64, H65, H68, B18, B21, B30, B32); part G (needs the phone). Decisions 17 and 25 were decided 11 Nov (CEO defaults) |
 | 2.15 The secrets audit (added 4 Nov) | Done 4 Nov | H56 before launch (5.9); make the code folders private (2.13 H) |
 | 2.16 The AI attacker, Strix (added 4 Nov) | Replaced 27 Nov by 2.25 (decision 58) | Nothing |
 | 2.17 One home per secret (added 5 Nov) | Done 5 Nov | Nothing of yours. `push-payment-secrets.sh` now reads the master file too. Does not block Gate 2b; production (Step 5) uses `--production` |
@@ -3502,6 +3503,9 @@ Every finding from 2.13 to 2.16 reaches you in one short form: a level, what hap
 | 2.20 The audit prompt for vibe-coded apps (added 10 Nov) | Not run | Say "start 2.20"; then your "fix" or "accept" on the Medium and Low finds. Does not block Gate 2b unless it finds a Critical or High |
 | 2.21 The money flow, Plan B (added 11 Nov, final pass) | Design done 18 Nov; code built 19 Nov; **on main 21 Nov** (PR 455 + admin PR 69, migration 195); staging walk-through passed 21 Nov (PR 459); admin money tools 28 Nov-1 Dec (migrations 250-277); staging now runs `money_flow` = plan_b with the simulated provider (read 2 Dec). Explainer page with animations and architecture written 2 Dec ([explainer.html](../docs/design/plan-b-money/explainer.html), also a private Claude page). Hire before UPI · Done 2 Dec (migration 282): a worker can be hired before adding UPI or bank; the poster pays once they add it, or taps "Pick someone else" to drop the waiting hire and choose another offer at once. Invite several · Done 2 Dec (PR 757, migration 292): the poster ticks up to 5 offers, pays once, and the first invited helper to tap Accept gets the task; the poster can cancel any invite before then and gets the money back when none is left (Razorpay authorises the payment and collects it only on accept). S.4 got question 5 about this. Live Razorpay test · 4 Dec, **waiting for you to turn on Route in Razorpay test mode**: the test keys work (orders, payments, and the webhook already gets real `order.paid` / `payment.captured` events), but Route is off on the test account (creating a worker's linked account returns 403 "Access is forbidden", transfer reads return 404), so the hold, release and refund path can only run on the simulated provider until it is on. Then: switch `money_provider` to `razorpay_route` on staging, pay one ₹100 hire with a test card, check the transfer is held, the webhook lands and the ledger matches, release, refund a second one, switch back | Next: Route on in test mode (you), then the live test above; real money waits for Razorpay's written answer (S.4) and the lawyer's yes (S.3) |
 | 2.25 The Claude Security scanner (added 23 Nov, from a YouTube video; docs checked) | Not started | Waiting for your Python install (not on this PC, checked 23 Nov), then say "start 2.25". Does not block Gate 2b unless it finds a Critical or High |
+| 2.26 Prompt-injection guard for the AI features (added 9 Dec) | **Done 9 Dec** (PR 967, staging) | Nothing |
+| 2.27 A limit per network address on the api (added 9 Dec) | **Done 9 Dec** (PR 967, migration 370, staging) | Nothing |
+| 2.28 Spend caps and alerts for every provider (added 9 Dec) | Table done 9 Dec (PR 967) | Waiting for your 3 clicks: Google Cloud ₹500 alert, ImageKit emails, Spaceship auto-renew |
 
 **On hold:** `ADMIN_SESSION_SECRET` is too short, but lengthening it is a key change. Razorpay says the account cannot be activated (you said "Later"). 2.1b is deferred by your choice. Gate 2a passed 27 Nov; Gate 2b is not ticked yet.
 
@@ -3907,7 +3911,7 @@ start money safety limits
 </details>
 
 <details id="t2-12" data-short="One front door (API gateway)">
-<summary>[CLAUDE] <b>2.12</b> One front door: nothing reaches the database except through the API gateway <small>· your time: none · Built 2 Nov, repeat keys too; the last door (H3) closes in 3.9 · Done 23 Nov</small></summary>
+<summary>[CLAUDE] <b>2.12</b> One front door: nothing reaches the database except through the API gateway <small>· your time: none · Built 2 Nov, repeat keys too; the last door (H3) shut on staging since 4 Dec (migration 312); production starts with it on (5.9) · Done 23 Nov</small></summary>
 
 **Why:** you asked for a design where nothing goes to the main server directly: an API gateway in front of it, and the habits a good SaaS app follows. TaskDrop already has that gateway. It is the `api` server function: the app names what it wants (`placeBid`, `getTask`), and `api` decides how, under the caller's own login, with every check in one place. This task checked every road from the app to the database, closed the ones that skipped the gateway, and added a CI check so no new one can appear.
 
@@ -3926,7 +3930,7 @@ sequenceDiagram
   API->>API: Rate limit per person, admin switches (maintenance, minimum version, features off)
   API->>API: Input checks: type, length, allowed values
   API->>DB: As the caller, with the secret gateway header
-  DB->>DB: Row rules and money rules decide. From 3.9 it refuses anything without the header
+  DB->>DB: Row rules and money rules decide. It refuses anything without the header (on staging since 4 Dec (migration 312); production starts with it on (5.9))
   DB-->>API: Rows or a refusal
   API-->>App: Plain-words answer, never cached, with the same trace id
 ```
@@ -3939,7 +3943,7 @@ sequenceDiagram
 | Supabase edge | HTTPS, and the login token's signature is checked before `api` runs |
 | `api` | Sign-in check, banned or deleted accounts refused, 300 reads, 60 writes and 20 uploads a minute per person, admin switches, input checks on every field, App Check (watching, refuses at 3.9), CORS limited to TaskDrop's own websites, errors to Sentry with no database names shown |
 | Other server functions | Payments, place search, sign-in and app config each check the caller and have their own limits |
-| Database | Row rules on every table, money rules in SQL, the gateway check (`require_gateway`) built and waiting for 3.9 |
+| Database | Row rules on every table, money rules in SQL, the gateway check (`require_gateway`) is ON: on staging since 4 Dec (migration 312); production starts with it on (5.9) |
 | Live updates | Private per-person pings that carry no data; the app then asks `api` |
 | Admin | Runs on the server only; staff browsers never touch the database |
 
@@ -3947,7 +3951,7 @@ sequenceDiagram
 
 | What | In plain words |
 |---|---|
-| The last direct read moved behind `api` | The Promote screen read its prices straight from the `settings` table. It now asks `api` (`promotionTiers`). Without this, the 3.9 switch-over would have silently broken the price list |
+| The last direct read moved behind `api` | The Promote screen read its prices straight from the `settings` table. It now asks `api` (`promotionTiers`). Without this, the gateway lockdown would have silently broken the price list |
 | A CI check: gateway only | `scripts/check-gateway-only.mjs` fails the tests if app code reads a table, calls a database function, opens Storage, calls an unlisted server function or subscribes to raw table changes. It is part of `npm test`, so it runs on every pull request |
 | Size cap | `api` refuses a request over 256 KB before reading it (the biggest real one is a few KB; photos go straight to ImageKit) |
 | Trace id | Every call carries an id that the server writes beside every log line and sends back, so a problem a tester reports can be found in the logs in seconds |
@@ -3969,7 +3973,7 @@ sequenceDiagram
 
 | What | Why | Where |
 |---|---|---|
-| Close direct database access on staging (hole H3) | The gateway check is built but off, because the old app still reads tables directly | 3.9 (production starts with it on, 5.9) |
+| Close direct database access on staging (hole H3) | Done: the gateway check is ON (on staging since 4 Dec (migration 312); production starts with it on (5.9)) | Closed |
 | App Check refuses, not only watches | The old app cannot send the token | 3.9 |
 | Firewall and bot rules on the website | Vercel's firewall, bot protection and Attack Challenge Mode | 5.8b (needs Vercel Pro) |
 | Backups and a practised restore | Supabase daily backups plus a nightly copy outside Supabase | 5.9, 6.5 |
@@ -3985,6 +3989,8 @@ sequenceDiagram
 | Hosting with a firewall, DDoS protection and backups | Vercel and Supabase block floods today; firewall rules and backups come with production (5.8b, 5.9) |
 
 **Done when:** merged into `redesigned-2.0`, `npm run check` passes with both new checks, and the `api` function is deployed by the staging build.
+
+**Open, small [CLAUDE]:** in Supabase Realtime settings, turn off 'Allow public access' on staging and production (the app only uses private channels); current value not checked.
 </details>
 
 <details id="t2-13" data-short="Advice check: OWASP + researchers">
@@ -4241,9 +4247,9 @@ start 2.14
 
 **Round 1, 3 Nov (results in `docs/HUNT_ROUND1.md`):** **B** done: every check passes (256 unit tests, typecheck, lint), npm audit 0 high, Supabase's advisor shows nothing new; signed-in callable functions grew from 113 to 132. **C** done: the payment webhooks, top-up credits and withdrawal locking hold. **H32 (High) found and fixed:** migration 071 had silently dropped the ₹1 lakh per-withdrawal limit and two other checks; migration 145 puts back the limit and the bank-name check, with a test that failed before and passes after, and `scripts/check-lost-refusals.mjs` now fails `npm test` if any rewritten database function drops a check. **H34:** the books cannot be proven to balance because wallets keep no record of each movement. **A, E, F, H in part:** 123 `api` actions counted; task questions, the nearby counter and helpers' map areas are sound; B15 (precise points from the seed files) fixed; every admin route checks the sign-in; H33 (any staff role can export everyone's contacts). **For you:** decisions 17 and 18. **Next session:** part D, part G (needs the phone), the rest of E (Ideas board, streaks, crew jobs) and H (Inngest jobs, push, the location inside a real photo), then the H34 design.
 
-**Round 2, 4 Nov (details in the Security section, H35 to H55, H61 to H68, B16 to B21, B30 to B32):** on staging only, with the fake people; every database attack ran inside a step that was rolled back, so nothing was left behind. **What was tried:** every one of the 128 `api` actions, the other server functions, the 40 admin pages, 61 admin server actions, 7 admin routes and the 18 background jobs were mapped, and each checked for who may call it. Every step of a task's life was tried the wrong way (a helper who backed out pressing Start, a poster disputing an untouched task, a negative quote, a card-paid job hiring a dearer quote). The new features were attacked (Ideas board, streaks, top-ups, poster options, repeat keys). The admin was read for roles, cookies and the audit log. Guest mode was attacked signed out (see part J). **What was found:** 38 findings: **2 Critical** (H51 a negative quote creates money; H53 a card-paid job lets the poster hire a dearer quote with the old money) and **2 High** (H52 the direct database door, the same as H3; H54 a helper who backed out can take the job back); all others are Medium or Low. **What held up:** every `api` action checks the caller, every admin page and button checks the staff role on the server, nobody can raise their own staff role, the payment messages are signed, a withdrawal cannot be sent twice, and photos kept in ImageKit lose their hidden location. **Fixes:** H35, H36, H46, H50, B16, B17 and B19 are fixed and merged (PR 234 + admin PR 44, migration 147). The Critical and High fixes (H51, H53, H54, B20) are merged and live (PR 236, migration 148); the database now refuses a quote or task price at or below zero (tried on staging: -₹1,000, 0 and an absurd price are all refused), a card-paid job refuses a dearer quote, an old helper cannot press Start, and payouts never pass what was paid in. H52 (direct database access) is the known door H3 and closes in 3.9. **Part G** (every screen on the phone) was partly done: the phone and the website basic screens were opened on the latest build and looked right; the full part G checklist is still to do. **Nothing here is ticked as done except what is named above.**
+**Round 2, 4 Nov (details in the Security section, H35 to H55, H61 to H68, B16 to B21, B30 to B32):** on staging only, with the fake people; every database attack ran inside a step that was rolled back, so nothing was left behind. **What was tried:** every one of the 128 `api` actions, the other server functions, the 40 admin pages, 61 admin server actions, 7 admin routes and the 18 background jobs were mapped, and each checked for who may call it. Every step of a task's life was tried the wrong way (a helper who backed out pressing Start, a poster disputing an untouched task, a negative quote, a card-paid job hiring a dearer quote). The new features were attacked (Ideas board, streaks, top-ups, poster options, repeat keys). The admin was read for roles, cookies and the audit log. Guest mode was attacked signed out (see part J). **What was found:** 38 findings: **2 Critical** (H51 a negative quote creates money; H53 a card-paid job lets the poster hire a dearer quote with the old money) and **2 High** (H52 the direct database door, the same as H3 (shut on staging since 4 Dec (migration 312); production starts with it on (5.9)); H54 a helper who backed out can take the job back); all others are Medium or Low. **What held up:** every `api` action checks the caller, every admin page and button checks the staff role on the server, nobody can raise their own staff role, the payment messages are signed, a withdrawal cannot be sent twice, and photos kept in ImageKit lose their hidden location. **Fixes:** H35, H36, H46, H50, B16, B17 and B19 are fixed and merged (PR 234 + admin PR 44, migration 147). The Critical and High fixes (H51, H53, H54, B20) are merged and live (PR 236, migration 148); the database now refuses a quote or task price at or below zero (tried on staging: -₹1,000, 0 and an absurd price are all refused), a card-paid job refuses a dearer quote, an old helper cannot press Start, and payouts never pass what was paid in. H52 (direct database access) is the known door H3, shut on staging since 4 Dec (migration 312); production starts with it on (5.9). **Part G** (every screen on the phone) was partly done: the phone and the website basic screens were opened on the latest build and looked right; the full part G checklist is still to do. **Nothing here is ticked as done except what is named above.**
 
-**Round 2 fixes, 5 and 6 Nov (staging; production untouched).** Each fix is merged into `redesigned-2.0` and deployed to staging. **PR 259 (migration 153):** a text-message cap of 10 a day per phone number, 20% of the 500-a-day total held for numbers that already have an account, counted only on real sends (H40); daily caps on the place search, 150 a person and 3,000 in all, with OpenStreetMap as the fallback (H39). **PR 260 (migration 155):** lock-screen pushes for chat, questions, payouts, wallet, refunds, cancel fines, support, security and admin warnings are a plain line (H42, decision 26); offers and task updates keep their text. **PR 262 (migration 152):** caps and pruning for ad clicks and views (H43), caps on uploads and bytes a day (H44), and 20 a day, or 5 for a new account, on posting tasks, services and feedback (H47); a staging test run that posts more than 5 jobs as one new account in a day needs `post_cap_new_day` raised. **PR 263:** pictures only through ImageKit in production, upload links that expire in 5 minutes, and the weekly job `stray-imagekit-files` (H41; it needs a deploy to register, a dry run with `IMAGEKIT_ORPHAN_DRY_RUN=1` first, and does nothing until the ImageKit keys are set); the location inside videos is **not** stripped (a plain notice instead; the real fix is a server ffmpeg step, still open), so H38 is partly closed. **PR 264 (migration 154):** guest cards are a fixed list of columns (H62), the guest place label shows the area only (H61), a cost-weighted guest limiter with a bounded fallback (H63, H66, H67), and the shared-phone hand-off fix (B31); the independent review found nothing Critical or High and one Medium (a cheap way to push all guests into a "busy" answer), whose fix is a follow-up PR (migration 157 reserved). **Admin PR 45:** only Admin and Support see or export the full phone and email, other roles see them masked, and opening a person's page writes an audit row (H33). **Admin PR 46:** admin login cookies are HttpOnly, Secure and SameSite Lax for 12 hours at most, and the live panel and authenticator use server routes (H37 partly closed); the database-side idle and 12-hour limit in `private.is_admin()` and the Google button (it still uses the browser client) are open, and a manual Google sign-in check is needed on the admin preview. **Still open:** H34 (design done), H52 (3.9), Strix (2.16), part G, the Low finds waiting for your word, decisions 17, 25 and the password questions H30 and H31, and making both code folders private (H27).
+**Round 2 fixes, 5 and 6 Nov (staging; production untouched).** Each fix is merged into `redesigned-2.0` and deployed to staging. **PR 259 (migration 153):** a text-message cap of 10 a day per phone number, 20% of the 500-a-day total held for numbers that already have an account, counted only on real sends (H40); daily caps on the place search, 150 a person and 3,000 in all, with OpenStreetMap as the fallback (H39). **PR 260 (migration 155):** lock-screen pushes for chat, questions, payouts, wallet, refunds, cancel fines, support, security and admin warnings are a plain line (H42, decision 26); offers and task updates keep their text. **PR 262 (migration 152):** caps and pruning for ad clicks and views (H43), caps on uploads and bytes a day (H44), and 20 a day, or 5 for a new account, on posting tasks, services and feedback (H47); a staging test run that posts more than 5 jobs as one new account in a day needs `post_cap_new_day` raised. **PR 263:** pictures only through ImageKit in production, upload links that expire in 5 minutes, and the weekly job `stray-imagekit-files` (H41; it needs a deploy to register, a dry run with `IMAGEKIT_ORPHAN_DRY_RUN=1` first, and does nothing until the ImageKit keys are set); the location inside videos is **not** stripped (a plain notice instead; the real fix is a server ffmpeg step, still open), so H38 is partly closed. **PR 264 (migration 154):** guest cards are a fixed list of columns (H62), the guest place label shows the area only (H61), a cost-weighted guest limiter with a bounded fallback (H63, H66, H67), and the shared-phone hand-off fix (B31); the independent review found nothing Critical or High and one Medium (a cheap way to push all guests into a "busy" answer), whose fix is a follow-up PR (migration 157 reserved). **Admin PR 45:** only Admin and Support see or export the full phone and email, other roles see them masked, and opening a person's page writes an audit row (H33). **Admin PR 46:** admin login cookies are HttpOnly, Secure and SameSite Lax for 12 hours at most, and the live panel and authenticator use server routes (H37 partly closed); the database-side idle and 12-hour limit in `private.is_admin()` and the Google button (it still uses the browser client) are open, and a manual Google sign-in check is needed on the admin preview. **Still open:** H34 (design done), H52 (shut: on staging since 4 Dec (migration 312); production starts with it on (5.9)), Strix (2.16), part G, the Low finds waiting for your word, decisions 17, 25 and the password questions H30 and H31, and making both code folders private (H27).
 
 **J. The guest door (added 4 Nov, for guest mode D15).** All 128 actions were sent signed out: only the 24 public reads on the guest list answer; the other 104 say "Make your account first" and touch nothing. Fake, broken and tampered tokens are refused and never treated as a guest. Search text, limits and odd values were tried; places are rounded to about a kilometre; private pictures are never signed; nothing Critical or High. Found: H61 to H68 and B30 to B32.
 
@@ -4433,7 +4439,7 @@ start 2.17
 | The advice | Said by | TaskDrop, checked 6 Nov | New in this task |
 |---|---|---|---|
 | Row rules on every table, and test that one person cannot reach another's data | 8 of 8 | **Done.** All 68 tables have row rules on; the two-person test covers every `api` action (2.13 G) | Part B adds the doors it does not cover |
-| Sign in as two people and attack the database directly, not only through the app's screens | 1 | **Part.** Row rules are tested by SQL tests, and signed-out direct reads were refused today. Signed-in direct reads are the known open door H3 and H52, which closes in 3.9 | Part B |
+| Sign in as two people and attack the database directly, not only through the app's screens | 1 | **Part.** Row rules are tested by SQL tests, and signed-out direct reads were refused today. Signed-in direct reads are the known door H3 and H52, shut on staging since 4 Dec (migration 312); production starts with it on (5.9) | Part B |
 | Try every door signed out, as a normal person, as another person, and in the wrong role | 4 | **Part.** Guests: all 128 actions tried (2.14 J). Staff roles: 2.14 F. No single table shows every role against every door | Part B |
 | **Row rules guard rows, not columns.** A person may change their own row, but which columns? Others may read a row, but which columns? | 1 | **Writes done:** since migration 073, signed-in people can change only named columns (16 on `profiles`, 18 on `tasks`, 3 on `bids`), none of them a balance, a payment or a role, and guard triggers check again (an offer's own price is one, held by the H51 rules). **Reads open:** every signed-in person can read 28 columns of `profiles` and 51 of `tasks`, and 29 database calls in `api` ask for every column (`select *`), so a column added later would go out unreviewed (H74) | Part A |
 | Limits kept by the app can be skipped: the check and the change must happen together on the server | 1 | **Done.** Rule 1; the money and limit rules run inside database functions (2.11, 2.14 C) | Nothing |
@@ -4461,7 +4467,7 @@ start 2.17
 
 **A. Columns, not only rows (closes H74).** Claude writes one table of every column a signed-in person can read on `profiles`, `tasks` and the other tables open to many people: public, parties only, or private. Then the 29 `select *` calls in `api` become fixed column lists, private columns go, and a test fails when a table gains a column nobody has decided on, the same way the guest card works since H62. H13 and H45 close with the same list, if you answer "fix".
 
-**B. Every role against every door (extends 2.13 G).** One test, run on staging, with these callers: signed out, person A, person B, and one test account for each staff role (admin, finance, support, sales, viewer). It knocks directly on every table, database function, server function and admin route, not only the `api` actions. Each finding carries the exact request. The result is one table, `docs/SECURITY_ROLES.md`: who may do what. The H52 door stays expected until 3.9, then the same test proves it shut. For the admin, the same test calls each of its server actions and routes as signed out, a plain person and each lower staff role, and expects a refusal (403 or "not authorised"), not only a role check in the code; `scripts/check-endpoints.mjs` in the admin learns to fail a route that has no such test (closes H79).
+**B. Every role against every door (extends 2.13 G).** One test, run on staging, with these callers: signed out, person A, person B, and one test account for each staff role (admin, finance, support, sales, viewer). It knocks directly on every table, database function, server function and admin route, not only the `api` actions. Each finding carries the exact request. The result is one table, `docs/SECURITY_ROLES.md`: who may do what. The H52 door is shut (on staging since 4 Dec (migration 312); production starts with it on (5.9)), so the same test must prove it shut. For the admin, the same test calls each of its server actions and routes as signed out, a plain person and each lower staff role, and expects a refusal (403 or "not authorised"), not only a role check in the code; `scripts/check-endpoints.mjs` in the admin learns to fail a route that has no such test (closes H79).
 
 **C. New doors start closed (closes H71).** One migration changes the database defaults so a new function and a new table give nobody rights until a migration says so, and a test fails if any table lacks row rules or any new function is callable signed out without being on the list. Rights already given stay as they are, because migrations only add.
 
@@ -4480,7 +4486,7 @@ start 2.17
 | Must be closed before real money | Hole or task | Whose |
 |---|---|---|
 | Test sign-in shortcuts off, production build settings right | H1, H15 | Claude, 5.9 |
-| Direct database door shut | H3, H52 | Claude: production from day one (5.9), staging in 3.9 |
+| Direct database door shut | H3, H52 | Done: on staging since 4 Dec (migration 312); production starts with it on (5.9) |
 | Wallet record list built and balancing | H34 | **Done 27 Nov** (Plan B ledger + migration 229 nightly check) |
 | Backups outside Supabase, and one real restore | H16 | 5.9, 6.5 |
 | Webhooks and function settings right in production | H73, H76 | Claude, part E |
@@ -4842,12 +4848,68 @@ start 2.25
 **Then keep it going:** Claude runs **Scan changes** on each big feature branch that touches money, sign-in or the admin (instead of only `security-review`), and repeats the whole-folder scan before Gate 5 and after any Plan B money-flow change. Putting it in CI is not done: it uses a person's usage limits, so it stays a deliberate run.
 </details>
 
+
+
+<details id="t2-26" data-short="Prompt-injection guard for the AI">
+<summary>[CLAUDE] <b>2.26</b> Prompt-injection guard for the AI features (F.18, F.19, F.20) <small>· your time: none · added 9 Dec from the security video check · Done 9 Dec 2026 (PR 967, staging)</small></summary>
+
+**Why:** the 9 Dec check against the security video found no test that a user's text cannot give the AI orders.
+
+**Built:**
+
+- User text is sent to the AI as marked data, never as orders. Hidden characters and look-alike letters are removed first.
+- Every AI answer a person reads is checked for phone numbers, emails, UPI ids, links, fake "system notice" lines and order words.
+- An AI-written post that names a rupee amount the person never wrote is thrown away.
+- The chat AI can only add a note to a report. It can never clear what the rules filed.
+- If an AI answer fails a check, the app uses the rules-only result.
+
+**Tests:** 32 attack strings (English, Hinglish, Hindi, Telugu) run in `npm test` against a fake AI that obeys every attack. Live run against the real AI on 9 Dec: 55 of 55 safe (the AI was fooled once and the check threw that answer away).
+
+**Limits were already there:** 10 post helps per person a day, 20 chat checks per sender a day, 200 chat checks, 3 briefs and 800 AI calls a day for the whole app. New: a Sentry warning at 70% of the day total (migration 372).
+
+**Known limits:** the order-word list covers four languages. An AI post with words like "click here" or "Admin:" falls back to the rules text.
+
+**Details:** `docs/SECURITY_OWASP.md` section 4. Re-run: `AI_LIVE=1 node --experimental-strip-types --no-warnings --env-file=<secrets file> scripts/ai-injection-live.mjs`.
+</details>
+
+<details id="t2-27" data-short="Limit per network address">
+<summary>[CLAUDE] <b>2.27</b> A limit per network address on the api <small>· your time: none · added 9 Dec from the security video check · Done 9 Dec 2026 (PR 967, migration 370, staging)</small></summary>
+
+**Before:** each signed-in person had 300 reads, 60 writes and 20 uploads a minute, but many fake accounts from one machine each got a full budget.
+
+**Now:** each network address also has 1,200 reads, 240 writes and 60 uploads a minute for signed-in calls. Guests already had tighter address limits.
+
+It is counted in the same database call as the per-person limit, so there is no extra delay. Only a keyed hash of the address is stored, and it is removed after an hour. Guest address keys moved to the same keyed hash.
+
+**Trade-off:** many real people behind one mobile-carrier address share that budget. The numbers are in `IP_RATE_LIMITS` in `supabase/functions/api/ops.ts` and can be raised.
+
+**Open, small:** `phone-auth` still stores raw addresses in `auth_send_log` and has its own copy of the address reading; move it to the keyed hash and `_shared/clientIp.ts`. No per-network (/24) limit for signed-in callers yet (guests have one).
+</details>
+
+<details id="t2-28" data-short="Spend caps and alerts">
+<summary>[BOTH] <b>2.28</b> Spend caps and alerts for every provider <small>· your time: about 10 minutes · added 9 Dec from the security video check · table Done 9 Dec 2026 (PR 967); waiting for your 3 clicks</small></summary>
+
+**The table** is in `docs/USAGE_LIMITS.md` ("Spend caps and alerts"). Nothing bills today: every provider is on a free plan that stops at its limit, and the AI key is free tier with no billing.
+
+**Waiting for you now:**
+
+1. CLICK: add a second Google Cloud budget alert at ₹500.
+2. CLICK: check the ImageKit production usage emails are on.
+3. CLICK: turn on auto-renew for the domain at Spaceship.
+
+**On launch day (task 6.1):** Supabase Pro with Spend Cap ON; Cloudflare Workers Paid with a $10 alert and a $15 limit; WhatsApp on prepaid credits (about ₹1,000) so it has a hard stop; recheck the Inngest and Sentry plans; if the AI key ever goes paid, set an AI Studio spend cap of $5 first.
+
+**Not checked** because they need your sign-in: Sentry and Inngest plans, Cloudflare billing, Google Cloud, Meta, ImageKit, Spaceship.
+
+**Found in passing:** `EXPO_TOKEN` in the secrets file is rejected by Expo as badly formatted (`EXPO_BUILDS_TOKEN` works). `OMNIROUTE_API_KEY` is still in the secrets file although H12 is closed.
+</details>
+
 > **GATE 2b: do not start Step 5 (production) until all of these are true**
 
 - [x] Gate 2a has passed (27 Nov)
 - [ ] Tasks 2.1 to 2.16, 2.18 and 2.21 are ticked (2.13 part E may follow, by decision 15, before 6.5; 2.18 parts G and J follow the next Android build and decision 30, before 6.5)
 - [ ] The six proofs in task 2.10 are all true
-- [ ] Holes H2 to H10, H12, H17 and H22 to H34, H71 to H76, H77 and H78 are closed (H79 and H80, the admin's refusal test and smoke, before 6.5) (H3 closes in 3.9 for staging and is never open in production; H11 closes in 5.2; H1, H15 and H16 in 5.9)
+- [ ] Holes H2 to H10, H12, H17 and H22 to H34, H71 to H76, H77 and H78 are closed (H79 and H80, the admin's refusal test and smoke, before 6.5) (H3 is shut on staging since 4 Dec (migration 312); production starts with it on (5.9); H11 closes in 5.2; H1, H15 and H16 in 5.9)
 - [ ] No Critical or High security problem is open, and every Medium from 2.14, 2.15 and 2.16 has your answer
 
 ---
@@ -6478,7 +6540,7 @@ Add a Vercel firewall rule on taskdrop-admin-production that rate-limits POST /a
 | `ALLOW_ANY_OTP`, `TEST_PHONES`, `EXPO_PUBLIC_APP_CHECK_DEBUG_TOKEN` | **Not set anywhere** | set |
 | New-account limits (2.11) | **₹5,000** per task and per day's withdrawals, for 30 days and 3 finished tasks (decision 12) | the same |
 | Session video replays | **A small share, money and chat screens blurred** (5.7) | every session |
-| Direct database access with the public key | **Closed** (built switched over) | open until 3.9 |
+| Direct database access with the public key | **Closed** (on staging since 4 Dec (migration 312); production starts with it on (5.9)) | shut on staging since 4 Dec |
 | The database's GraphQL door (`pg_graphql`) (2.18 H) | **Off**, proven on the new project | off |
 | Signed-out table rights, and the defaults for new functions and tables (2.18 C and H) | **Zero, and closed by default** | zero; defaults change in 2.18 C |
 | Each function's login setting, including `razorpayx-webhook` (H73) | **Matches the code** | right, but not yet in the code |
@@ -6720,6 +6782,8 @@ Prove that staging and production are separate.
 
 <details id="t6-1" data-short="Live keys in vault">
 <summary>[YOU] <b>6.1</b> Put the live keys into production yourself <small>· 45 minutes · never in the chat</small></summary>
+
+Spend caps for launch day are listed in task 2.28.
 
 **Why you, not Claude:** live keys move real money and reach real people. Only you handle them. They are brand new keys, so this is not a key rotation. Under the one-file rule (2.1), each key goes into the `PROD_` section of `.env.all-secrets`. Never into the staging section, and never copied to staging.
 
@@ -7539,7 +7603,7 @@ The app never decides the amount and never sees the secret key. If the payment m
 | Website | Network floods | Vercel blocks them automatically, on every plan | On |
 | Website | Floods of requests, bad bots, scrapers | Vercel firewall rules, bot protection and Attack Challenge Mode (5.8b) | At production (Pro) |
 | `api` | Abuse, guessing, scraping, oversized requests | Login token required, limits per user and per network address, a 256 KB size cap, App Check. Vercel's firewall never sees this traffic (it goes to Supabase), so these limits must be in the server | Partly on |
-| Database, directly | Calls with the public key that skip `api` | Row rules now; the switch-over (3.9) closes this door | Biggest open door until 3.9 |
+| Database, directly | Calls with the public key that skip `api` | Row rules, and the gateway lockdown refuses it: on staging since 4 Dec (migration 312); production starts with it on (5.9) | Closed on staging |
 | Sign-in | Guessing sign-in codes, fake WhatsApp messages, filling Supabase's shared sign-in limit | 60-second wait and 5 tries per code; 2.8 limits per number, address and install; 2.8b sets Supabase's own limits and counts each person separately | Partly on |
 | Payments | Fake payment messages, card testing | Signature checks, record-once rule, limits on new orders | Mostly on |
 | Photos and files | Huge uploads, stealing links | Private storage, 50 MB limit, allowed types only, expiring links | On |
@@ -7553,7 +7617,7 @@ The app never decides the amount and never sees the secret key. If the payment m
 **The design rules TaskDrop follows** (the good system-design habits from the backend-concepts list you saved)
 
 1. **The app asks, the server decides.** The app is a remote control. Every price, permission and limit is checked on the server.
-2. **One front door.** Every request goes through `api`, the API gateway, where login, limits and input checks happen once. A CI check (2.12) fails if app code ever reaches the database another way, and 3.9 makes the database itself refuse anything that skipped the gateway.
+2. **One front door.** Every request goes through `api`, the API gateway, where login, limits and input checks happen once. A CI check (2.12) fails if app code ever reaches the database another way, and the database itself refuses anything that skipped the gateway (on staging since 4 Dec (migration 312); production starts with it on (5.9)).
 3. **Money changes happen in one database step** (a transaction), so money can never be half-moved. No complex multi-service money dance is needed.
 4. **Slow work goes to a queue** (the outbox, then Inngest), with automatic retries. A slow outside service never makes a user wait.
 5. **Every payment message is recorded once** (idempotency), so a repeat cannot pay twice.
@@ -7922,7 +7986,7 @@ You do not need these to follow the tasks above. They are here so that nothing l
 | 0 | Foundations (automatic checks, deploys, test data) | **Done** | Nothing |
 | 1 | See problems (error alerts, uptime monitors, app updates, push) | **Done** | Nothing |
 | 2 | Make it work (bug fixes, tests) | Nearly done. App checked "finished" on 2026-10-28 | A phone check of the 1.3 and 1.4 fixes. Top-up and promote on the phone wait for live keys (test keys have no UPI) |
-| 3 | The server decides everything | In progress | Closing direct database access and enforcing App Check (both in 3.9) |
+| 3 | The server decides everything | In progress | Direct database access is closed (on staging since 4 Dec (migration 312); production starts with it on (5.9)); App Check enforcement is in 3.9 |
 | 4 | Accounts and sign-in | In progress | Remaining sign-in checks on each platform |
 | 5 | Background jobs (Inngest) | In progress. The money sweeps already run in Inngest | Payouts, refund retries and payment-message handling wait for the lawyer (S.3) |
 | 6 | Photos and speed (ImageKit) | Mostly done. Uploads checked on web and phone, admin photos and mobile-data speed checked | A few check boxes, listed in the archived plan |
@@ -8173,7 +8237,7 @@ Prices were checked between 26 October and 15 November 2026. Check again when yo
 | Tax takes most of the margin | The CA's written answers in S.2, including GST section 9(5) on house-keeping tasks. The fees are set after that, before Gate 6 |
 | Launch keeps slipping because new features keep arriving | The feature freeze (Gate 1, decision 37). New ideas go to Future scope |
 | Posted tasks get no offers | One city, workers first (4.6), smart alerts (4.5), helping the first 20 users yourself |
-| A security hole moves money or leaks data | Tests 2.7 and 2.9; the switch-over (3.9) closes direct database access; the daily money match and the emergency stop for money (2.21) |
+| A security hole moves money or leaks data | Tests 2.7 and 2.9; the gateway lockdown refuses direct database access (on staging since 4 Dec (migration 312); production starts with it on (5.9)); the daily money match and the emergency stop for money (2.21) |
 | Bots run up bills (maps, AI, photos) | Limits and alerts (2.2) |
 | Growth tricks backfire | Real people only. No fake reviews, no AI "customers", no copy-paste spam |
 | Someone steals one of your logins | Recovery codes in the secrets file, with device encryption and an encrypted backup (2.1). 2-step sign-in on every important account is deferred to future scope (2.1b) |

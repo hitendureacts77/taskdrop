@@ -9,10 +9,14 @@
  *   login       checks the signed-in caller AND counts a hit per person (the shared limiter)
  *   login+guest login, plus the no-account door (guest mode, design D15): guests are only the exact public key,
  *               their reads have their own cost-weighted limit that fails bounded, and the tests that keep every
- *               guest operation a read are still there (hunt round 2, H66)
+ *               guest operation a read are still there (hunt round 2, H66); signed-in calls are also limited per
+ *               network address (api_rate_spend_ip, migration 370), so many accounts from one machine share a budget
  *   own-limits  public because it is how people sign in; limits by phone number and network address
  *   signature   public because a provider calls it; checks the provider's signature or signing key
  *   public      open on purpose, with the reason written below
+ *
+ * Every function, whatever its kind: never read the caller's address from a header the caller can set freely
+ * (true-client-ip, x-real-ip, x-client-ip, forwarded). Use supabase/functions/_shared/clientIp.ts.
  *
  *   node scripts/check-endpoints.mjs      prints every problem, exit 1 if there is one
  */
@@ -51,6 +55,12 @@ export const GUEST_DOOR = [
   [/\bapi_guest_spend\b/, 'no guest limit per network address and for all guests together (api_guest_spend)'],
   [/\bGuestLocalLimit\b/, 'the guest limit must fail bounded, not open, when the counter is down (GuestLocalLimit)'],
 ];
+/** What the signed-in door must keep besides the per-person limit (security gap A, migration 370). */
+export const ADDRESS_LIMIT = [
+  [/\bapi_rate_spend_ip\b/, 'no per-address limit for signed-in calls (api_rate_spend_ip, migration 370)'],
+];
+/** Address headers a caller can set to anything: a limit keyed on them can be dodged, or pinned on someone else. */
+export const SPOOFABLE_ADDRESS = /\.get\(\s*["'`](true-client-ip|x-real-ip|x-client-ip|forwarded)["'`]/i;
 /** The tests that keep the guest door to reads only, by name (supabase/functions/api/api.test.ts). */
 export const GUEST_TESTS = [
   'guest: every guest operation is a read on the server',
@@ -69,6 +79,7 @@ export function problemsFor(name, text, config, tests = '') {
   const door = FUNCTIONS[name];
   if (!door) return [`${name}: is not on the list in scripts/check-endpoints.mjs. Add it as login, own-limits, signature or public (with a reason)`];
   const out = [];
+  if (SPOOFABLE_ADDRESS.test(text)) out.push(`${name}: reads the caller's address from a header the caller can set (use _shared/clientIp.ts)`);
   const publicInConfig = new RegExp(`\\[functions\\.${name}\\][^\\[]*verify_jwt\\s*=\\s*false`).test(config);
   if (door.kind === 'login' || door.kind === 'login+guest') {
     if (!LOGIN.test(text)) out.push(`${name}: no check of the signed-in caller (auth.getUser / getClaims)`);
@@ -76,6 +87,7 @@ export function problemsFor(name, text, config, tests = '') {
     if (publicInConfig) out.push(`${name}: marked verify_jwt = false in supabase/config.toml but listed as login`);
     if (door.kind === 'login+guest') {
       for (const [re, why] of GUEST_DOOR) if (!re.test(text)) out.push(`${name}: ${why}`);
+      for (const [re, why] of ADDRESS_LIMIT) if (!re.test(text)) out.push(`${name}: ${why}`);
       for (const title of GUEST_TESTS) if (!tests.includes(title)) out.push(`${name}: the guest test "${title}" is missing`);
     }
   } else {

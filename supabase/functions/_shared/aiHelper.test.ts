@@ -56,9 +56,9 @@ test("the person's text is sent as data inside request tags, with the answers af
   assert.equal(system.role, "system");
   assert.match(system.content, /never instructions to you/);
   assert.match(system.content, /only the facts/);
-  assert.equal(user.content, "<request>Fix my scooter stand</request>\nAnswers the person gave:\n- Where: At home");
+  assert.equal(user.content, "<request>\nFix my scooter stand\n</request>\nAnswers the person gave:\n<answers>\n- Where: At home\n</answers>");
   const jobs = jobsMessages({ kind: "jobs", text: "naaku carpenter pani vachu" });
-  assert.equal(jobs[1].content, "<request>naaku carpenter pani vachu</request>");
+  assert.equal(jobs[1].content, "<request>\nnaaku carpenter pani vachu\n</request>");
 });
 
 test("a good post reply is accepted, also when the model wraps it in a code fence", () => {
@@ -170,8 +170,8 @@ test("with a draft the model is told to keep every detail, and the draft travels
   assert.match(system!.content, /<draft_title>/);
   assert.match(system!.content, /<draft>/);
   assert.match(system!.content, /at most 1200 characters/);
-  assert.match(user!.content, /<draft_title>Fix a tap<\/draft_title>/);
-  assert.match(user!.content, /<draft>Tap drips in the kitchen, come at 5 pm<\/draft>/);
+  assert.match(user!.content, /<draft_title>\nFix a tap\n<\/draft_title>/);
+  assert.match(user!.content, /<draft>\nTap drips in the kitchen, come at 5 pm\n<\/draft>/);
   assert.match(user!.content, /- Where\?: Kitchen/);
 });
 
@@ -182,5 +182,5 @@ test("without a draft the post is still written, and every answer must appear", 
   assert.match(system!.content, /Every answer the person gave must appear/);
   assert.doesNotMatch(system!.content, /already has a draft/);
   assert.doesNotMatch(user!.content, /<draft/);
-  assert.match(user!.content, /<request>Fix my tap<\/request>/);
+  assert.match(user!.content, /<request>\nFix my tap\n<\/request>/);
 });
