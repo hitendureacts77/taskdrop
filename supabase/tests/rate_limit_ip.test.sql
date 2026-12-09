@@ -68,10 +68,8 @@ begin
   if has_function_privilege('public', sig, 'execute') then raise exception 'FAIL: public must not call api_rate_spend_ip'; end if;
   if not has_function_privilege('service_role', sig, 'execute') then raise exception 'FAIL: the api function (service role) must call api_rate_spend_ip'; end if;
 
-  -- 5. the counter table and its schema are closed to the app
-  if has_schema_privilege('anon', 'private', 'usage') or has_schema_privilege('authenticated', 'private', 'usage') then
-    raise exception 'FAIL: the app roles must not use the private schema';
-  end if;
+  -- 6. the counter table is closed to the app. (The app roles do hold USAGE on the private schema, by design: row
+  -- rules call helper functions that live there. What matters is that they hold no right on the table itself.)
   if has_table_privilege('anon', 'private.api_rate', 'select, insert, update, delete')
      or has_table_privilege('authenticated', 'private.api_rate', 'select, insert, update, delete') then
     raise exception 'FAIL: the app roles must not read or write private.api_rate';
