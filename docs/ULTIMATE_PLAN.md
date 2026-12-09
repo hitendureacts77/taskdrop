@@ -3423,18 +3423,20 @@ flowchart LR
 </details>
 
 <details id="t1-41" data-short="Admin end to end">
-<summary>[CLAUDE] <b>1.41</b> Your 9 Dec ask: the admin app checked flow by flow like 1.36, made easy to understand, and finished so you control all of TaskDrop from it <small>· added 9 Dec · prompt written · waiting for your "start admin end-to-end"</small></summary>
+<summary>[CLAUDE] <b>1.41</b> Your 9 Dec ask: the admin app checked flow by flow like 1.36, made easy to understand, and finished so you control all of TaskDrop from it <small>· added 9 Dec · Done 9 Dec · waiting for your 20 decisions and your 15-job test</small></summary>
 
 **What you said (9 Dec):** check the logic of the admin app and every possible admin flow, like the user app; make it user friendly so you understand it easily; finish the build so you can control everything end to end, app and backend, on staging.
 
-**The prompt:** [docs/ADMIN_END_TO_END_PROMPT.md](ADMIN_END_TO_END_PROMPT.md). Paste it into a new session, or say "start admin end-to-end".
+**The prompt:** [docs/ADMIN_END_TO_END_PROMPT.md](ADMIN_END_TO_END_PROMPT.md).
 
-- [ ] A. Control map: every app feature and backend part, where admin sees it, changes it, undoes it, and which role can
-- [ ] B. Every admin flow drawn here, with "admin stops half-way / user acts at the same time / two staff at once / wrong role / nobody acts"
-- [ ] C. Every flow run on staging with all 5 staff roles, both sides checked (admin and user app), problems in a ledger
-- [ ] D. Easy to understand: plain words, "what happens" before every change, help on each screen, "How your admin works" page, your 15-job five-minute test
-- [ ] E. Gaps built and bugs fixed, each with a database role check, an audit log entry and a test
-- [ ] F. Final check and report; your open decisions in one list
+**Done 9 Dec.** Four area sessions (people; money and tasks; app controls and growth; today, team, alerts and payouts) plus a plain-words pass. The report: [03-report.md](https://github.com/hitendureacts77/taskdrop-admin/blob/redesigned-2.0/docs/admin-e2e/03-report.md) (64 controls mapped, 8 flows drawn, 40 problems found: 27 fixed, 1 kept, 12 open). **Your decisions:** [04-owner-decisions.md](https://github.com/hitendureacts77/taskdrop-admin/blob/redesigned-2.0/docs/admin-e2e/04-owner-decisions.md) (20 questions, each with a suggested answer). Found in the walk-through as you: the dashboard broke about 30 minutes after each sign-in (the database idle check could not see you working); fixed (migration 380, PR 980; admin PR 131, one failed box no longer breaks the page). Walk-through in Chrome as Admin: all 37 pages open.
+
+- [x] A. Control map: every app feature and backend part, where admin sees it, changes it, undoes it, and which role can
+- [x] B. Every admin flow drawn (in the report), with "admin stops half-way / user acts at the same time / two staff at once / wrong role / nobody acts"
+- [x] C. Every flow run on staging with all 5 staff roles, both sides checked (admin and user app), problems in a ledger
+- [x] D. Easy to understand: plain words, "what happens" before every change, help ("?") on each screen, "How your admin works" page (admin PRs 132, 134). **Waiting for your 15-job five-minute test:** open admin.taskdrop.in/help and try each job
+- [x] E. Gaps built and bugs fixed, each with a database role check, an audit log entry and a test
+- [x] F. Final check and report; your open decisions in one list (admin PR 133)
 
 **Done when:** all rows are ticked and you can run every job in the control map from admin on staging without help.
 </details>
