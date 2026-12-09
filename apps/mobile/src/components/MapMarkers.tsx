@@ -8,8 +8,7 @@ import { makeTheme } from '../theme';
 import { imageSource, peekSignedUrl, signedMediaUrl } from '../lib/media';
 import { tx } from './primitives';
 import { compactWords } from '../lib/mapLabels';
-import { RIPPLE_EVERY_MS, RIPPLE_MS } from '../lib/mapMotion';
-import { PULSE_MS, RING_OPACITY, RING_R1, RING_SCALE0, rippleDelay } from '../lib/mapMotion';
+import { PULSE_MS } from '../lib/mapMotion';
 
 /**
  * The pins of the redesigned map (plan D12), drawn the same on the tile map and
@@ -120,8 +119,6 @@ export type PinEnter = { delay: number; ms: number; from: number };
 export function PinMotion({
   box,
   enter = null,
-  ripple = null,
-  hue,
   children,
 }: {
   box: { w: number; h: number; anchor: number };
@@ -154,43 +151,7 @@ export function PinMotion({
       }}
     >
       {children}
-      {ripple !== null && !reduced && hue ? <Ripple box={box} turn={ripple} hue={hue} /> : null}
     </Animated.View>
-  );
-}
-
-/** The just-posted ring: 20 to 50 px round the area's point, fading, one every 3.6 s. */
-function Ripple({ box, turn, hue }: { box: { w: number; anchor: number }; turn: number; hue: string }) {
-  const v = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    const first = Animated.delay(rippleDelay(turn));
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(v, { toValue: 0, duration: 0, useNativeDriver: ND }),
-        Animated.timing(v, { toValue: 1, duration: RIPPLE_MS, easing: Easing.out(Easing.quad), useNativeDriver: ND }),
-        Animated.delay(RIPPLE_EVERY_MS - RIPPLE_MS),
-      ]),
-    );
-    const run = Animated.sequence([first, loop]);
-    run.start();
-    return () => run.stop();
-  }, [turn, v]);
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={{
-        position: 'absolute',
-        left: box.w / 2 - RING_R1,
-        top: box.anchor - RING_R1,
-        width: RING_R1 * 2,
-        height: RING_R1 * 2,
-        borderRadius: RING_R1,
-        borderWidth: 2,
-        borderColor: hue,
-        opacity: v.interpolate({ inputRange: [0, 1], outputRange: [RING_OPACITY, 0] }),
-        transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [RING_SCALE0, 1] }) }],
-      }}
-    />
   );
 }
 

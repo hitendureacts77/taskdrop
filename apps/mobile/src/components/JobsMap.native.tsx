@@ -138,7 +138,6 @@ function YouDot({ at, color, kind }: { at: { lat: number; lng: number }; color: 
   return (
     <Marker lngLat={[at.lng, at.lat]} anchor="center" offset={[0, YOU_BOX.h / 2 - YOU_BOX.dotY]} style={{ zIndex: 1000 }} pointerEvents="none" accessibilityLabel={kind === 'live' ? 'Your location' : 'Your area'}>
       <View style={{ width: YOU_BOX.w, height: YOU_BOX.h, alignItems: 'center' }} collapsable={false}>
-        <View style={{ position: 'absolute', top: YOU_BOX.dotY - 22, width: 44, height: 44, borderRadius: 999, backgroundColor: color + '2E' }} />
         <View style={{ position: 'absolute', top: YOU_BOX.dotY - 9, width: 18, height: 18, borderRadius: 999, backgroundColor: color, borderWidth: 3, borderColor: '#FFFFFF', shadowColor: '#000', shadowOpacity: 0.3, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 3 }} />
         {/* Only "You" gets a pill. "Your area" sat on top of the group's tag under the dot (round 7); the header names the area. */}
         {kind === 'live' ? (
