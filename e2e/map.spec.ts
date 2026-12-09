@@ -104,7 +104,7 @@ test.describe("signed in as the seed poster", () => {
     await expect(showList(page)).toBeVisible();
     test.skip(await chooseArea(page).isVisible(), "this account has no area yet");
     await pickDistance(page, 25);
-    await expect(page.getByText(/within 25 km/).first()).toBeVisible();
+    await expect(page.getByText(/within 25 km/).filter({ visible: true }).first()).toBeVisible();
     // Picking a reach is not the person moving the map.
     await expect(page.getByRole("button", { name: "Search this area" })).toHaveCount(0);
   });
@@ -166,7 +166,7 @@ test.describe("as a guest", { tag: "@smoke" }, () => {
       await openFeedTab(page);
       await expect(showList(page)).toBeVisible();
       await pickDistance(page, 50);
-      await expect(page.getByText(/within 50 km/).first()).toBeVisible();
+      await expect(page.getByText(/within 50 km/).filter({ visible: true }).first()).toBeVisible();
       // With a place, both the panel's "Show" switch and the chips row on the map carry the layer buttons (CI saw both).
       await expect(layerChip(page, "Tasks").first()).toBeVisible();
       await expect(layerChip(page, "Workers").first()).toBeVisible();
