@@ -41,7 +41,7 @@ If something in the left column turns out not to be reachable today, say so the 
 
 Each line has a default. Change any of them; what is written here is my word for today.
 
-1. **Money on production today:** `M1`
+1. **Money on production today:** `M1` (answered 9 Dec: "No real money today")
    - `M1` (default) **No real money today.** Production is released, checked and usable up to the pay step. Real-money switches stay off, and the pay step says so in plain words with no dead end or raw error. Real money starts on its own day (plan Step 6).
    - `M2` **Direct-pay pilot** (decision 59): the customer pays the worker directly by UPI or cash and TaskDrop takes no fee. This is not built. If I pick it: within the first hour list every place the money flow touches (pay step, hold, release, refunds, fines, commission, the Hunt, Emergency, promotions, the chat payment check, the legal pages, the admin), then tell me plainly whether it can be built and tested safely today. If not, fall back to `M1`.
    - `M3` **Real money today through TaskDrop's own account** (task 2.21b). Only possible if my Razorpay live account is already approved. I put the live keys in myself (6.1), never in the chat. You then do 6.2 and the ₹10 test (6.3) before anything is announced, and you remind me once that the CA's and lawyer's answers are still open.
