@@ -1173,6 +1173,23 @@ You use **two Google accounts**, plus one email alias. When Google shows an acco
 </div>
 ```
 
+### Test logins: username + password (added 9 Dec 2026)
+
+**In plain words:** ready-made accounts for checking the app and the admin by hand. On the app's sign-in page tap **@ Username**, on the admin's sign-in page use the **username** form. The same usernames exist on staging and on production, with different passwords.
+
+**The passwords are not written here.** Both GitHub repos are public, so anything in this plan can be read by anyone. Each password lives only in `.env.all-secrets` on your PC, under the name in the last column. `node scripts/test-logins.mjs staging` (or `production`) makes or repairs the accounts and checks that each one signs in; add `--check` to only check.
+
+| Username | Where it signs in | What it is | Staging password (in `.env.all-secrets`) | Production password (in `.env.all-secrets`) |
+|---|---|---|---|---|
+| `test_poster` | App (web and phone) | A customer: posts tasks. Set up, 18+, Hyderabad | `TEST_LOGIN_STAGING_POSTER_PASSWORD` | `TEST_LOGIN_PRODUCTION_POSTER_PASSWORD` |
+| `test_worker` | App (web and phone) | A worker: Earn side set up. Use it with `test_poster` to run a task end to end | `TEST_LOGIN_STAGING_WORKER_PASSWORD` | `TEST_LOGIN_PRODUCTION_WORKER_PASSWORD` |
+| `test_admin` | Admin panel, and the app | Staging: full admin (staff role admin). Production: **viewer**, read-only, so a leaked password cannot change anything | `TEST_LOGIN_STAGING_ADMIN_PASSWORD` | `TEST_LOGIN_PRODUCTION_ADMIN_PASSWORD` |
+
+**Checked 9 Dec 2026:** all three sign in to the app on staging and production. The admin accepts `test_admin` once `test-admin@taskdrop.test` is in the admin's `ADMIN_EMAIL` list (done on both Vercel projects 9 Dec). Staging admin: rebuilt 9 Dec. Production admin: starts working at your next **Release to production** run (Vercel skips any production build outside a release).
+
+- [ ] **Waiting for your next Release to production**, then run `node scripts/test-logins.mjs production --check` to see the admin line turn ok.
+- Accounts: `test-poster@taskdrop.test`, `test-worker@taskdrop.test`, `test-admin@taskdrop.test` (the `.test` addresses cannot receive mail). Money actions in the admin still ask for an authenticator code, which these test logins do not have.
+- To remove a test login: delete the user in Supabase Authentication, and take the email out of `ADMIN_EMAIL` for the admin one.
 ### Every tool, side by side (staging left, production right)
 
 | Tool | What it does for TaskDrop | Open it at | Signed in as (staging) | Project name (staging) | What is inside (staging) | Gmail to use (production) | Project name (production) | What is inside (production) |
