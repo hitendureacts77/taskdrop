@@ -18,6 +18,7 @@
  * No Deno imports on purpose, so the tests run from Node.
  */
 
+import { addressScope, clientAddress, hashedKey, networkScope } from "../_shared/clientIp.ts";
 import { refusalFor } from "../_shared/controls.ts";
 import { distanceKm } from "../_shared/rules.ts";
 import { type Args, type Ctx, type Db, GENERIC, MONEY_MAX, OpError, type Op, bad, int, limit, num, oneOf, rows, rpcOp, str, strOrNull, strings, take, uuid, uuids } from "./core.ts";
@@ -524,81 +525,25 @@ export async function runGuestBatch(
 export const guestBusy = busy;
 
 /**
- * The limiter's key for a guest: their network address, hashed, shaped like the uuid the counter wants. The
- * address itself is never stored. Everyone with no known address shares one key.
+ * The limiter's key for a guest: their network address (IPv6 by /64), hashed, shaped like the uuid the counter wants.
+ * The address itself is never stored. With `secret` (the api passes its server key) the hash is keyed, so a stored
+ * key cannot be turned back into an address by trying every IPv4 address. Everyone with no known address shares one key.
  */
-export async function guestRateKey(ip: string): Promise<string> {
-  return hashedKey(`guest|${guestRateScope(ip) || "unknown"}`);
+export async function guestRateKey(ip: string, secret?: string): Promise<string> {
+  return hashedKey(`guest|${addressScope(ip) || "unknown"}`, secret);
 }
 
 /** The limiter's key for the caller's wider network (IPv6 /48, IPv4 /24), hashed the same way, never equal to an address key. */
-export async function guestNetKey(ip: string): Promise<string> {
-  return hashedKey(`guestnet|${guestNetScope(ip) || "unknown"}`);
+export async function guestNetKey(ip: string, secret?: string): Promise<string> {
+  return hashedKey(`guestnet|${networkScope(ip) || "unknown"}`, secret);
 }
 
-async function hashedKey(text: string): Promise<string> {
-  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
-  const hex = [...bytes.slice(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
-}
-
-/**
- * What one limiter key stands for. An IPv4 address as it is. An IPv6 address by its /64 (one home or phone line is
- * handed a whole /64, so counting each address alone would give one person billions of budgets); an IPv4 address
- * written the IPv6 way (::ffff:1.2.3.4) as the IPv4 address. Anything unreadable stays as sent.
- */
-export function guestRateScope(ip: string): string {
-  const s = ip.trim().toLowerCase().replace(/%.*$/, "");
-  const v4 = ipv4Of(s);
-  if (v4 !== null) return v4;
-  const groups = ipv6Groups(s);
-  if (!groups) return s;
-  return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":") + "::/64";
-}
-
-/**
- * What one network key stands for: an IPv6 address by its /48 (a site or a home is handed a /48, 65,536 /64 blocks
- * each with its own address budget), an IPv4 address by its /24. Unreadable stays as sent.
- */
-export function guestNetScope(ip: string): string {
-  const s = ip.trim().toLowerCase().replace(/%.*$/, "");
-  const v4 = ipv4Of(s);
-  if (v4 !== null) {
-    const o = v4.split(".");
-    return o.length === 4 && o.every((x) => /^\d{1,3}$/.test(x)) ? `${o.slice(0, 3).map((x) => String(Number(x))).join(".")}.0/24` : v4;
-  }
-  const groups = ipv6Groups(s);
-  if (!groups) return s;
-  return groups.slice(0, 3).map((g) => g.replace(/^0+(?=.)/, "")).join(":") + "::/48";
-}
-
-/** A plain IPv4 address, or one written the IPv6 way (::ffff:1.2.3.4), as the IPv4 address; null for anything else. */
-function ipv4Of(s: string): string | null {
-  if (!s.includes(":")) return s;
-  const mapped = s.match(/^(?:::|(?:0{1,4}:){5})ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
-  return mapped ? mapped[1] : null;
-}
-
-/** The eight groups of an IPv6 address (each 1-4 hex digits), or null when it cannot be read. */
-function ipv6Groups(s: string): string[] | null {
-  const halves = s.split("::");
-  if (halves.length > 2) return null;
-  const head = halves[0] ? halves[0].split(":") : [];
-  const tail = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
-  // A trailing dotted IPv4 part counts as two groups.
-  if (tail.length && tail[tail.length - 1].includes(".")) tail.splice(tail.length - 1, 1, "0", "0");
-  if (head.length && head[head.length - 1].includes(".")) head.splice(head.length - 1, 1, "0", "0");
-  const missing = 8 - head.length - tail.length;
-  if (missing < 0 || (halves.length === 1 && missing !== 0)) return null;
-  const groups = [...head, ...Array(missing).fill("0"), ...tail];
-  if (groups.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return null;
-  return groups;
-}
-
-/** The caller's address as the platform reports it (same rule as phone-auth: never true-client-ip or forwarded). */
-export function guestAddress(headers: Headers): string {
-  return (headers.get("cf-connecting-ip") ?? "").trim() || (headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
-}
+/** What one guest address key stands for (../_shared/clientIp.ts, addressScope). */
+export const guestRateScope = addressScope;
+/** What one guest network key stands for (../_shared/clientIp.ts, networkScope). */
+export const guestNetScope = networkScope;
+/** The caller's address as the platform reports it (../_shared/clientIp.ts: never true-client-ip or forwarded). */
+export const guestAddress = clientAddress;
 
 /** True when the token is the project's public key with no person behind it: a guest. */
 export function isGuestToken(jwt: string, anonKey: string, claims: { data: { claims?: Record<string, unknown> } | null; error: unknown } | null): boolean {

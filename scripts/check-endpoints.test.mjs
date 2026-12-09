@@ -48,7 +48,7 @@ test('a login function may not be switched to public in the config', () => {
 });
 
 test('the api also keeps its guest door: exact public key, its own bounded limit, and the read-only tests', () => {
-  const door = 'await db.auth.getClaims(jwt); api_rate_spend; isGuestToken(jwt, anonKey, c); rpc("api_guest_spend"); new GuestLocalLimit()';
+  const door = 'await db.auth.getClaims(jwt); api_rate_spend; rpc("api_rate_spend_ip"); isGuestToken(jwt, anonKey, c); rpc("api_guest_spend"); new GuestLocalLimit()';
   const tests = GUEST_TESTS.join('\n');
   assert.deepEqual(problemsFor('api', door, config, tests), []);
   assert.equal(problemsFor('api', door, '[functions.api]\nverify_jwt = false\n', tests).length, 1);
@@ -57,6 +57,25 @@ test('the api also keeps its guest door: exact public key, its own bounded limit
   assert.equal(problemsFor('api', door.replace('isGuestToken', 'anyToken'), config, tests).length, 1);
   assert.equal(problemsFor('api', door, config, tests.split('\n').slice(1).join('\n')).length, 1, 'a guest read-only test was removed');
   assert.equal(problemsFor('api', door, config).length, GUEST_TESTS.length);
+});
+
+test('the api keeps its per-address limit for signed-in calls (security gap A)', () => {
+  const door = 'await db.auth.getClaims(jwt); api_rate_spend; rpc("api_rate_spend_ip"); isGuestToken(jwt, anonKey, c); rpc("api_guest_spend"); new GuestLocalLimit()';
+  const tests = GUEST_TESTS.join('\n');
+  assert.deepEqual(problemsFor('api', door, config, tests), []);
+  const p = problemsFor('api', door.replace('api_rate_spend_ip', 'nothing'), config, tests);
+  assert.equal(p.length, 1);
+  assert.match(p[0], /per-address/);
+});
+
+test('no function reads the address from a header the caller can set', () => {
+  const ok = 'await admin.auth.getUser(jwt); import { withinRate } from "../_shared/rateLimit.ts";';
+  for (const h of ['true-client-ip', 'X-Real-IP', 'x-client-ip', 'forwarded']) {
+    const p = problemsFor('razorpay', ok + ` req.headers.get("${h}")`, config);
+    assert.equal(p.length, 1, h);
+    assert.match(p[0], /can set/);
+  }
+  assert.deepEqual(problemsFor('razorpay', ok + ' req.headers.get("cf-connecting-ip"); req.headers.get("x-forwarded-for")', config), []);
 });
 
 test('a webhook needs its signature check', () => {
