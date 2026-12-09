@@ -207,19 +207,24 @@ begin
   end if;
   reset role;
 
-  -- ---- Sales is money-blind: only its own wallet, nobody's payouts, no ledger -------------------------------------
+  -- ---- Sales is money-blind: every company money total refuses it in so many words (migration 364) --------------
   perform pg_temp.as_user(v_sales);
   set local role authenticated;
-  v_got := public.admin_wallet_totals();
-  if v_got <> jsonb_build_object('walletBalances', 300, 'clearing', 0, 'credits', 0, 'walletsWithMoney', 1) then
-    raise exception 'FAIL: Sales adds up other people''s wallets: %', v_got;
-  end if;
-  if (public.admin_payout_totals(v_today) ->> 'totalCount')::int <> 0 then raise exception 'FAIL: Sales sees payouts'; end if;
-  if public.admin_earned_since(now() - interval '30 days') <> 0 then raise exception 'FAIL: Sales sees the company ledger'; end if;
-  v_got := public.admin_people_with_money(null, v_all || array[v_sales], false, 30, 0);
-  if (v_got ->> 'total')::int <> 1 or (v_got -> 'rows' -> 0 ->> 'id')::uuid <> v_sales then
-    raise exception 'FAIL: Sales sees other people''s money: %', v_got;
-  end if;
+  foreach v_call in array array[
+    'select public.admin_wallet_totals()',
+    'select public.admin_payout_totals(now())',
+    'select public.admin_earned_since(now())',
+    'select public.admin_escrow_totals(false)',
+    'select public.admin_people_with_money()']
+  loop
+    v_refused := false;
+    begin
+      execute v_call;
+    exception when insufficient_privilege then
+      v_refused := true;
+    end;
+    if not v_refused then raise exception 'FAIL: Sales ran: %', v_call; end if;
+  end loop;
   reset role;
 
   -- ---- an ordinary person is refused ------------------------------------------------------------------------------
