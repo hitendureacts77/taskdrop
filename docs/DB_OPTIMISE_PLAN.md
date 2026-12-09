@@ -1,7 +1,7 @@
 # Database speed plan (9 Dec 2026)
 
 Goal: a database that stays fast with real customers and live updates.
-Scope: staging (`wjxvingpfbfvkfqhrguj`) was measured and changed. The same migration files (365, 373) reach
+Scope: staging (`wjxvingpfbfvkfqhrguj`) was measured and changed. The same migration files (365, 377) reach
 production with the next "Release to production" run.
 
 Short answer: the design was already sound. Nothing needed rebuilding. The measured cost sat in a few
@@ -77,11 +77,11 @@ or function, and no query names an index, so the old app and admin are not affec
 - **PostGIS or a map index.** Open-task lists walk the newest open tasks first and stop at the page
   size. In one launch area nearly every task matches, so this is fast. See section 5, item 2.
 
-## 5. Part 2, done early: migration 373 (`20261211100030_373_presence_geo_alert_queue.sql`)
+## 5. Part 2, done early: migration 377 (`20261211100600_377_presence_geo_alert_queue.sql`)
 
 The owner asked on 9 Dec for the rest of this plan to be finished now, without waiting for the
 numbers. Items 1 to 3 are built. No screen, API answer or permission changes. Undo file:
-`supabase/undo/373_presence_geo_alert_queue.down.sql`.
+`supabase/undo/377_presence_geo_alert_queue.down.sql`.
 
 | # | Change | Why (measured) | Checked |
 |---|---|---|---|

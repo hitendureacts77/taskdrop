@@ -122,3 +122,23 @@ export function crewSizeFrom(text: string): number {
 
 /** Each helper's share of a crew budget, in paise: floor, like the server. */
 export const crewShareMinor = (totalMinor: number, size: number) => Math.floor(totalMinor / Math.max(1, size));
+
+/** The admin switches that decide which post options may be offered (AppConfig.features). */
+export type OptionSwitches = { hunt: boolean; crew: boolean; repeatTasks: boolean };
+
+/** Whether an option may be offered while its admin switch is on. Options without a switch always may. */
+export function optionAllowed(key: OptionKey, s: OptionSwitches): boolean {
+  if (key === 'hunt') return s.hunt;
+  if (key === 'crew') return s.crew;
+  if (key === 'repeat') return s.repeatTasks;
+  return true;
+}
+
+/** A half-filled post with the options of switched-off features dropped. Returns the same object when nothing changes. */
+export function withoutSwitchedOff<T extends { hunt: unknown; crewSize: number; repeat: unknown }>(o: T, s: OptionSwitches): T {
+  const hunt = s.hunt ? o.hunt : null;
+  const crewSize = s.crew ? o.crewSize : 0;
+  const repeat = s.repeatTasks ? o.repeat : null;
+  if (hunt === o.hunt && crewSize === o.crewSize && repeat === o.repeat) return o;
+  return { ...o, hunt, crewSize, repeat };
+}

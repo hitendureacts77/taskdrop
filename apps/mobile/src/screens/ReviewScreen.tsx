@@ -17,6 +17,7 @@ import { useLayout } from '../lib/layout';
 import { REVIEW_COMMENT_MAX, canSubmitReview, praiseAllowed, reviewBody } from '../lib/reviewBody';
 import { ALREADY_REVIEWED, reviewPriceLine } from '../lib/reviewOnce';
 import { dayMonth } from '../lib/myTasksBoard';
+import { useAppConfig } from '../components/AppGate';
 
 /**
  * Ratings & review — pixel parity with docs/design/_design_markup.html lines
@@ -78,6 +79,7 @@ function PraiseChip({
 export function ReviewScreen() {
   const t = useTheme();
   const { params, back, go, reset } = useNav();
+  const { features } = useAppConfig();
   const { mode: appMode } = useMode();
   // Which side of the job is reviewing comes from the job that opened this screen, not the Hire/Earn switch (a
   // reminder tap or an old link has no side: then the switch decides).
@@ -243,6 +245,18 @@ export function ReviewScreen() {
           <View style={{ alignSelf: 'stretch', marginTop: 22 }}>
             <PrimaryButton label="Done" onPress={back} />
           </View>
+        </View>
+      </Screen>
+    );
+  }
+
+  // Admin switch: while reviews are off there is no form (reviews already written show above).
+  if (!features.reviews) {
+    return (
+      <Screen padded={false}>
+        <TopBar title="Ratings & review" onBack={back} />
+        <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
+          <RNText style={tx('500', 15, t.colors.muted, { lineHeight: 22 })}>Reviews are switched off for now.</RNText>
         </View>
       </Screen>
     );

@@ -237,7 +237,7 @@ begin
 
   v_plan := '';
   for r in execute $q$
-    -- 373: "who is online" is read from the small presence table, not from profiles.
+    -- 377: "who is online" is read from the small presence table, not from profiles.
     explain select count(*) from private.user_presence up
      where up.last_seen_at > now() - interval '3 minutes'
   $q$ loop

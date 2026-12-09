@@ -42,7 +42,7 @@ declare v uuid;
 begin
   insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes, loc_lat, loc_lng, loc_label, kind, category)
   values (p_poster, 'services', p_title, 45000, 240, p_lat, p_lng, 'Indiranagar', 'request', p_cat) returning id into v;
-  -- 373: the post only queues the task; the every-minute job sends the alerts. Run it now, as that job would.
+  -- 377: the post only queues the task; the every-minute job sends the alerts. Run it now, as that job would.
   if not exists (select 1 from private.task_alert_queue where task_id = v) then
     raise exception 'alerts: a posted task was not queued';
   end if;
