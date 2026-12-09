@@ -33,7 +33,7 @@ function earnSteps(reviewDays: number): Step[] {
     {
       scene: 'paid',
       title: 'Get paid',
-      body: `The customer has ${days(reviewDays)} to approve, or it is released to you anyway, to your bank or UPI.`,
+      body: `The customer has ${days(reviewDays)} to approve, or it is approved anyway. TaskDrop then sends your share to your UPI or bank, usually within one working day.`,
     },
   ];
 }

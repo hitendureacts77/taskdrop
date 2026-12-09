@@ -6,7 +6,12 @@
  * Plain TypeScript with no Deno or npm imports, so the node test runner can load it.
  */
 
-export type ProviderName = "razorpay_route" | "simulated";
+/**
+ * taskdrop_account (current Plan B, 9 Dec 2026): the payment settles into TaskDrop's own account and the worker's
+ * share is sent from there (by hand, or later by RazorpayX). razorpay_route: Razorpay holds it (waits for Razorpay).
+ * Design: docs/design/plan-b-money/DESIGN.md (Part A).
+ */
+export type ProviderName = "taskdrop_account" | "razorpay_route" | "simulated";
 export type Environment = "staging" | "production";
 export type PayeeStatus = "pending" | "active" | "rejected" | "suspended";
 
@@ -29,6 +34,20 @@ export type PayeeResult = {
   /** Masked, for the app: "UPI ••••@okhdfc" or "Bank ••1234". */
   hint: string;
   note?: string | null;
+  /**
+   * taskdrop_account only: the details TaskDrop itself pays out to, which the money function saves with
+   * plan_b_save_destination (a private table only the server reads). Route never returns it. Never logged.
+   */
+  destination?: PayoutDestination | null;
+};
+
+export type PayoutDestination = {
+  method: "upi" | "bank";
+  upi?: string | null;
+  accountNumber?: string | null;
+  ifsc?: string | null;
+  /** The name on the PAN card, used as the account holder name. */
+  name: string;
 };
 
 /** What plan_b_checkout_terms returned, plus who is paying. */
@@ -128,7 +147,7 @@ export type MoveResult = { ok: true; ref: string } | { ok: false; note: string }
 export type WebhookEvent = {
   /** The provider's own id for this message, so a repeat is dropped. */
   id: string;
-  kind: "payment.paid" | "payment.authorized" | "payee.status" | "move.failed" | "other";
+  kind: "payment.paid" | "payment.authorized" | "payee.status" | "move.failed" | "payout.update" | "other";
   raw: string;
   orderId?: string | null;
   paymentId?: string | null;
@@ -137,7 +156,17 @@ export type WebhookEvent = {
   accountId?: string | null;
   payeeStatus?: PayeeStatus | null;
   note?: string | null;
+  /** payout.update (RazorpayX): the payout's own id (pout_...). */
+  payoutRef?: string | null;
+  /** payout.update: our payout key (notes.key), so a payout whose id we have not saved yet is still found. */
+  payoutKey?: string | null;
+  payoutState?: PayoutState | null;
+  /** payout.update: the bank's reference for a processed payout. */
+  utr?: string | null;
 };
+
+/** The RazorpayX payout states the webhook acts on: processed is done, the rest mean the worker was not paid. */
+export type PayoutState = "processed" | "reversed" | "failed" | "rejected";
 
 export type SettlementTotal = { totalMinor: number; rows: number } | null;
 

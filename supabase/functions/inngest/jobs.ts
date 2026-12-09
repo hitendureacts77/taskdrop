@@ -81,6 +81,13 @@ export function alertFor(eventName: string, d: Record<string, unknown>, who?: st
         body: `Our record ${rupees(Number(d.ours_minor ?? 0) / 100)}, Razorpay ${rupees(Number(d.theirs_minor ?? 0) / 100)}. Open Money to check.`,
       };
     case "money.move_failed":
+      if (d.part === "payout") {
+        return {
+          kind: "money_move_failed",
+          title: "A worker payout did not go through",
+          body: "One payout to a worker failed or has no payout details. Open Payouts, then Failed, to send it by hand.",
+        };
+      }
       return {
         kind: "money_move_failed",
         title: "A money move failed",

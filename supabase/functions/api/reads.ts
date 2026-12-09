@@ -1234,6 +1234,9 @@ export const READ_OPS: Record<string, Op> = {
   /** Plan B: the caller's own money record and totals. */
   getMoneyLedger: rpcOp("my_money_ledger", (a) => ({ p_limit: limit(a, "limit", 100, 500) })),
 
+  /** Plan B (current, migration 341): what TaskDrop owes or has sent the caller, newest first. */
+  getMyPayouts: rpcOp("my_payouts"),
+
   listPromotions: async (ctx) =>
     rows(await ctx.db.from("task_promotions").select(`${PROMOTION_SELECT}, day_budget_minor, spent_minor, alerted_count, task:tasks(title, kind, status)`).eq("user_id", ctx.userId).order("created_at", { ascending: false }).limit(20)),
 

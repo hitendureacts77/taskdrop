@@ -24,7 +24,7 @@ import { callJson, esc, hmacHex, MOVE_CALL_MS, num, PERSON_CALL_MS, payeeHint, r
  * our move key in `receipt`/`notes.key`, and we look for an earlier one with that key before sending.
  */
 
-const BASE = "https://api.razorpay.com";
+export const BASE = "https://api.razorpay.com";
 
 export type RazorpayConfig = { keyId: string; keySecret: string; webhookSecret: string };
 
@@ -41,11 +41,11 @@ function statusOf(s: unknown): PayeeStatus {
   }
 }
 
-function items(body: Record<string, unknown>): Record<string, unknown>[] {
+export function items(body: Record<string, unknown>): Record<string, unknown>[] {
   return Array.isArray(body.items) ? (body.items as Record<string, unknown>[]) : [];
 }
 
-const keyOf = (row: Record<string, unknown>): string | null =>
+export const keyOf = (row: Record<string, unknown>): string | null =>
   str((row.notes as Record<string, unknown> | undefined)?.key) ?? str(row.receipt);
 
 /**

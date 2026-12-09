@@ -556,9 +556,9 @@ do $$
 begin
   delete from public.admin_alerts where kind = 'inngest_runs';
   delete from private.outbox where created_at > now() - interval '7 days';
-  -- Timers alone: 230 a day, well under 70% of 50,000.
-  if private.inngest_month_estimate() <> 6900 then
-    raise exception 'FAIL: the idle estimate is not 230 a day: %', private.inngest_month_estimate();
+  -- Timers alone: 234 a day (money-payouts adds 4, migration 341), well under 70% of 50,000.
+  if private.inngest_month_estimate() <> 7020 then
+    raise exception 'FAIL: the idle estimate is not 234 a day: %', private.inngest_month_estimate();
   end if;
   if private.warn_inngest_runs() then
     raise exception 'FAIL: an idle month raised the runs warning';
@@ -566,7 +566,7 @@ begin
   -- 7,000 pushes in a week add 30,000 a month.
   insert into private.outbox (kind, data) select 'notification.created', '{}'::jsonb from generate_series(1, 7000);
   insert into private.outbox (kind, data) select 'user.updated', '{}'::jsonb from generate_series(1, 700);
-  if private.inngest_month_estimate() <> 36900 then
+  if private.inngest_month_estimate() <> 37020 then
     raise exception 'FAIL: pushes were not counted once each: %', private.inngest_month_estimate();
   end if;
   if not private.warn_inngest_runs() or private.warn_inngest_runs() then

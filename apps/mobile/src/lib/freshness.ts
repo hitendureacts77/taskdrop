@@ -33,7 +33,7 @@ export const NEVER_REUSE: ReadonlySet<string> = new Set([
   // own skills (row E): the already-covered check must see a term someone added a moment ago
   'checkCatalogTerm',
   // money
-  'getWallet', 'getEscrowHeld', 'listWalletActivity', 'getMoneyMode', 'getTaskHold', 'getTaskInvites', 'getMoneyLedger', 'listPayouts', 'listPayoutDestinations',
+  'getWallet', 'getEscrowHeld', 'listWalletActivity', 'getMoneyMode', 'getTaskHold', 'getTaskInvites', 'getMoneyLedger', 'getMyPayouts', 'listPayouts', 'listPayoutDestinations',
   'feesSince', 'platformFees', 'settleClearedEarnings', 'myStats', 'listPromotions',
   // promotions (migration 203): the auction charges and changes every time a list opens
   'promotionQuote', 'promotedLive', 'promotionResults', 'promotableTasksPage',

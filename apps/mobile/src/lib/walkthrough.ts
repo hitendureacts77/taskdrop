@@ -47,7 +47,7 @@ export const WALK_STEPS: Record<WalkSide, readonly WalkStep[]> = {
     { shot: 'e2', title: 'Send your price', purpose: 'You decide what your work is worth.', body: 'Accept the posted price or send your own. Ask a question first if you need to.' },
     { shot: 'e3', title: 'The money is held before you start', purpose: 'Start work knowing the money is already there.', body: 'The customer paid when they chose you. You see exactly what you earn.' },
     { shot: 'e4', title: 'Finish and send proof', purpose: 'Show the customer the work is done.', body: 'Say what you did, add photos, then tap Mark work done.' },
-    { shot: 'e5', title: 'Get paid to your bank or UPI', purpose: 'Your earnings reach you safely.', body: 'Add your bank or UPI once. Your share is paid out when the customer approves.' },
+    { shot: 'e5', title: 'Get paid to your bank or UPI', purpose: 'Your earnings reach you safely.', body: 'Add your UPI or bank once. TaskDrop sends your share when the customer approves.' },
     { shot: 'e6', title: 'See work on the map', purpose: 'Spot the tasks around you at a glance.', body: 'Open tasks near you show on the map with their price. Tap one to see the task.' },
   ],
 };
