@@ -19,7 +19,7 @@ Our plan only talked about ₹40 lakh. RBI's rule and Razorpay's Route page both
 
 Razorpay also wants a short written note saying the helper deals directly with the customer. Ours does. The review takes 5 to 7 business days. The Route flow is already built in the app, so after approval it needs the live keys and a real-money test, not a rebuild.
 
-**First question: did your business already receive more than ₹5 lakh from foreign clients, last financial year or this one?** If yes, you may be able to apply now.
+**Your answer (9 Dec): not yet.** So the ₹5 lakh must be earned first. Income received by 31 Mar 2027 counts for this financial year (Razorpay to confirm in the email). Until then: the UPI One Time Mandate question, the fixed packages, and the direct-pay pilot as the fallback.
 
 ---
 
