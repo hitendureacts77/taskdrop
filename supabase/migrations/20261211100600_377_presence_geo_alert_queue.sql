@@ -553,7 +553,7 @@ begin
     perform cron.unschedule('task-alerts-queue');
   end if;
   perform cron.schedule('task-alerts-queue', '* * * * *',
-    $c$set statement_timeout = '50s'; select private.run_cron_job('task-alerts-queue')$c$);
+    $c$set statement_timeout = '1min'; select private.run_cron_job('task-alerts-queue')$c$);
 end $$;
 
 analyze private.user_presence, public.profiles, public.tasks;
