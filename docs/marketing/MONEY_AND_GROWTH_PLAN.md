@@ -158,6 +158,24 @@ Plan A at 1,000 hires of ₹500 brings ₹65,000. **So Plan B can earn about the
 
 ## 4. First 10,000 users: the blueprint, filled in
 
+**Every line of the image, and where it is answered:**
+
+| Image line | Where |
+|---|---|
+| People care about what the product does for them, not the product | A |
+| Sell the transformation, not the features | A |
+| Content only has to drive a click | A |
+| Find viral content in your niche | B |
+| Use trends for easy views | B, Trends |
+| Hire creators on results only | C |
+| A team of consistent viral creators | C, The team |
+| CPM or flat-rate content | C, When to pay which way |
+| Use all channels | C |
+| Scale with simple maths | D, The scaling ladder |
+| CAC below LTV | D |
+| Subreddits: be helpful, be real, engage, then pitch | E |
+| r/SaaS, startups, Entrepreneur, startup, ProductMgt, sweatystartup, smallbusiness, RoastMyStartup, SideProject, indiebiz | E (all 10) |
+
 ### A. The message
 
 Sell the change, not the features. The video has one job: get the tap.
@@ -185,6 +203,16 @@ I searched YouTube Shorts from India on 9 December. It is a small sample.
 
 **The series to make: "One day on TaskDrop. How much did I earn?"** Same person, new task each day, the amount at the end. Each week, spend 30 minutes saving 10 videos with far more views than that channel normally gets, and remake the best idea in your own way.
 
+**Trends (cheap views).** Every Monday, check what is trending in Hyderabad (Reels audio, Shorts, X) and post one TaskDrop video on it within 48 hours. The trend gets the view; a real task gets the click. Skip any trend that does not fit a real task. Dates to plan for:
+
+| When | Moment | Video idea |
+|---|---|---|
+| Dec to Feb | Wedding season | "Someone stood in the tailor's queue for me" |
+| Mid Jan | Sankranti | House cleaning and shopping help before the festival |
+| Feb to Mar | Exams | A student earns between exams |
+| Usually Mar to May | IPL | "Someone queued for my match tickets" |
+| Apr to Jun | Moving season | Packing help, a helper checks the new flat |
+
 ### C. Creators, paid by results
 
 | | Offer |
@@ -195,6 +223,15 @@ I searched YouTube Shorts from India on 9 December. It is a small sample.
 | Compare | A fixed-price Reel from a creator that size is about ₹2,000 |
 | Rules | Real task, real amount, "Paid partnership" label on, video stays up 30 days, no bought views |
 | Keep | Anyone whose videos bring sign-ups twice. Offer them ₹8,000 a month for 8 videos |
+
+**When to pay which way.** Pay per 1,000 views (CPM) while testing someone new: you only pay for what works. Switch to a flat monthly fee only for proven regulars, so they can plan their month.
+
+**The team: keeping creators who go viral again and again.**
+1. Month 1: test 10 creators, one video each.
+2. Keep the ones whose own link brings sign-ups twice (₹8,000 a month for 8 videos).
+3. Every Monday, send each regular a short brief: one hook, one real task, the amount, three opening lines to choose from. They film it their own way.
+4. Share a weekly scoreboard with views, link taps and sign-ups. The best video of the week gets a ₹1,000 bonus.
+5. Each month, drop the weakest regular and test a new creator. Aim for 5 regulars by month 3.
 
 Post each video on Instagram, YouTube Shorts, Facebook and WhatsApp Status. Give every creator their own link so you know who brings users, not only views.
 
@@ -217,6 +254,14 @@ Want to try one this week?
 | **Most to pay per customer** | **₹57** | **₹32** |
 
 An install at ₹15, with 40% signing up and 10% of those hiring, costs **₹375 per paying customer** (₹15 ÷ 0.4 ÷ 0.1). **So do not buy installs yet.** A Studio customer brings about $260 a month after helper costs, so test ads there first, after 10 customers have come for free.
+
+**The scaling ladder (simple maths).**
+- **Budget = customers you want × most you can pay for each.** For example, 500 Plan A customers × ₹57 = ₹28,500 a month.
+- **Test:** ₹5,000 on one network (Meta), one area, 5 ads remade from your best free videos.
+- **Check after 7 days:** keep it only if the cost per paying customer (number 13 in section 5) is under the limit above.
+- **Grow slowly:** raise the budget 20 to 30% every 3 to 4 days, not all at once.
+- **Stop or cut** when what the last ₹1,000 brought back (number 17) falls below ₹1,000, or when payback (number 18) passes 3 months.
+- **Open a new area** only when 80% of tasks still get an offer within 24 hours (number 19). Ads with no helpers to answer waste money.
 
 ### E. Reddit
 
@@ -254,21 +299,21 @@ Source: [21 app marketing metrics you should track](https://www.youtube.com/shor
 
 | # | Number | What it tells us | Where from | When |
 |---|---|---|---|---|
-| | **Seen** | | | |
+| | **Seen (top of the funnel: awareness)** | | | |
 | 1 | Reach | Different people who saw it | Instagram, YouTube | Week 1 |
 | 2 | Impressions | Total times shown | Instagram, YouTube | Week 1 |
 | 3 | Video views | Which hook works | Instagram, YouTube | Week 1 |
 | 4 | Engagement rate | (Likes + comments + shares + saves) ÷ reach | Sheet | Week 1 |
 | 5 | Profile visits | Who wanted to know more | Instagram | Week 1 |
 | 6 | Share of voice | Our mentions against rivals | By hand, monthly | Month 3 |
-| | **Interested** | | | |
+| | **Interested (middle: consideration)** | | | |
 | 7 | Click-through rate | Clicks ÷ impressions | Link per video | Week 1 |
 | 8 | Cost per click | Spend ÷ clicks | Ads | With ads |
 | 9 | Cost per install | Spend ÷ installs | Ads, Play Console | With ads |
 | 10 | Install to sign-up | Is the first screen clear? | Play Console, PostHog | Launch |
 | 11 | Conversion rate | Sign-up to first task or offer | PostHog | Launch |
 | 12 | Incrementality | Would they have come anyway? Pause one area and compare | By hand | After ₹50,000 of ads |
-| | **Paying** | | | |
+| | **Paying (bottom: conversion)** | | | |
 | 13 | Cost to win a customer | All marketing ÷ new paying customers | Sheet | Launch |
 | 14 | Day 1 return | First visit was useful | PostHog | Launch |
 | 15 | Day 7 return | They have a reason to come back | PostHog | Launch |
@@ -282,7 +327,12 @@ Source: [21 app marketing metrics you should track](https://www.youtube.com/shor
 
 **Look at three each week: 19, 20 and 21.** If they are weak, more marketing only brings more disappointed people.
 
-The video promotes a paid tracking tool. Not needed yet: one link per creator, Play Console and PostHog cover it until you run ads on two networks. Return visits should be counted only for people who accepted analytics in the consent bar.
+**The video's last point: downloads alone do not show that marketing works. You need to know which channel and which video brought each user, and what they did next.** How:
+- Every link carries the channel, the creator and the video name (for example `?src=ig&c=ravi&v=queue1`).
+- The app reads it at sign-up and records it with each step: signed up, posted, got an offer, hired, hired again.
+- Each week, rank videos by **hires**, not by views.
+
+The video promotes a paid tracking tool (Linkrunner). Not needed yet: tagged links, Play Console and PostHog cover it until you run ads on two networks. Tagging links needs a small app change after the feature freeze. Return visits should be counted only for people who accepted analytics in the consent bar.
 
 ---
 
