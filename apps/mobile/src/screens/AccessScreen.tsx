@@ -414,6 +414,9 @@ export function AccessScreen() {
             </Pressable>
           ) : null}
           <RNText
+            accessibilityRole="header"
+            // The desktop frame beside the form already carries the page's one main heading (DesktopAuthFrame).
+            {...(desktop ? ({ 'aria-level': 2 } as object) : null)}
             style={
               desktop
                 ? tx('800', u(32), t.colors.ink, { letterSpacing: -u(0.7), lineHeight: u(38) })
@@ -630,7 +633,7 @@ export function AccessScreen() {
                     <ActivityIndicator color={t.colors.ink} />
                   ) : (
                     <>
-                      <RNText style={tx('800', desktop ? u(16) : 16, '#4285F4')}>G</RNText>
+                      <RNText aria-hidden style={tx('800', desktop ? u(16) : 16, '#4285F4')}>G</RNText>
                       <RNText style={tx('700', desktop ? u(15) : 14, t.colors.ink)}>Google</RNText>
                     </>
                   )}

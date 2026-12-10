@@ -1249,7 +1249,7 @@ export function TopBar({
     >
       {desktop ? <IconButton icon="back" label="Back" onPress={onBack} /> : <BackArrow onBack={onBack} />}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <RNText style={desktop ? tx('800', 20, t.colors.ink, { letterSpacing: -0.5 }) : tx('800', 18, t.colors.ink)} numberOfLines={1}>
+        <RNText accessibilityRole="header" style={desktop ? tx('800', 20, t.colors.ink, { letterSpacing: -0.5 }) : tx('800', 18, t.colors.ink)} numberOfLines={1}>
           {title}
         </RNText>
         {subtitle ? (

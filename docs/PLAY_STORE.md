@@ -85,7 +85,7 @@ Notes for the form:
 
 > Ask for anything. Someone gets it done for you.
 >
-> taskdrop. is where you post a task in plain words and people near you, or online from anywhere, send offers to do it. You pick the person you like, pay for that task, and the payment is held by Razorpay until you approve the work.
+> taskdrop. is where you post a task in plain words and people near you, or online from anywhere, send offers to do it. You pick the person you like, pay for that task, and the payment is held by TaskDrop until you approve the work.
 >
 > HIRE
 > • Describe what you need in a few lines, add photos, set a budget and a deadline.
@@ -95,8 +95,8 @@ Notes for the form:
 >
 > EARN
 > • Switch to Earn with one tap. Find work near you or online, and send an offer with your own price.
-> • Chat with the poster, send proof of your work, and get paid after approval.
-> • Your share is paid to your UPI or bank account when the poster approves the work.
+> • Chat with the customer, send proof of your work, and get paid after approval.
+> • Your share is paid to your UPI or bank account when the customer approves the work.
 >
 > BUILT FOR TRUST
 > • Only the area of a task shows until a worker is chosen; the exact address unlocks when work starts.

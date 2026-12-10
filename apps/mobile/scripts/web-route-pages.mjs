@@ -82,6 +82,12 @@ export const ROUTE_PAGES = [
     description: 'How to reach TaskDrop: email, postal address, in-app help and the Grievance Officer for complaints.',
   },
   {
+    path: '/ideas',
+    file: 'ideas.html',
+    title: 'Ideas and feedback · TaskDrop',
+    description: 'Suggest a feature, vote on ideas from other people and see what TaskDrop is building next.',
+  },
+  {
     path: '/get',
     file: 'get.html',
     title: 'Get TaskDrop for Android',
@@ -111,7 +117,6 @@ export const APP_ROUTES = [
   '/post',
   '/saved',
   '/help',
-  '/ideas',
   '/my-regulars',
   '/promotions',
   '/complaints',
@@ -216,7 +221,7 @@ export function noscriptBlock({ title, description, heading }) {
   return (
     `<noscript><h1>${escapeHtml(h)}</h1><p>${escapeHtml(description)}</p>` +
     '<p>You need to enable JavaScript to run this app.</p>' +
-    '<p><a href="/">Home</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/refunds">Refunds</a> · <a href="/shipping">Shipping</a> · <a href="/contact-us">Contact</a> · <a href="/support">Help and support</a></p></noscript>'
+    '<p><a href="/">Home</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/refunds">Refunds</a> · <a href="/shipping">Shipping</a> · <a href="/contact-us">Contact</a> · <a href="/support">Help and support</a> · <a href="/ideas">Ideas and feedback</a></p></noscript>'
   );
 }
 
