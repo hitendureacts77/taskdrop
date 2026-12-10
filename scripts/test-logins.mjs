@@ -42,7 +42,7 @@ const P = ENV === 'production' ? 'PROD_' : '';
 const URL = ENV === 'production' ? secret('PROD_SUPABASE_URL') : secret('EXPO_PUBLIC_SUPABASE_URL');
 const SERVICE = secret(`${P}SUPABASE_SERVICE_ROLE_KEY`);
 const ANON = ENV === 'production' ? secret('PROD_SUPABASE_ANON_KEY') : secret('EXPO_PUBLIC_SUPABASE_ANON_KEY');
-const ADMIN_URL = ENV === 'production' ? 'https://taskdrop-admin-production.vercel.app' : 'https://admin.taskdrop.in';
+const ADMIN_URL = ENV === 'production' ? 'https://admin.taskdrop.in' : 'https://admin.staging.taskdrop.in';
 if (!URL || !SERVICE || !ANON) throw new Error(`Missing ${ENV} Supabase settings in .env.all-secrets`);
 
 const ACCOUNTS = [

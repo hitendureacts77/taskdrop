@@ -84,10 +84,9 @@ verify_jwt = false
 # ---------------------------------------------------------------------------
 [auth]
 additional_redirect_urls = [
-  "https://taskdrop.in",
-  "https://taskdrop.in/**",
-  "https://www.taskdrop.in",
-  "https://www.taskdrop.in/**",
+  "https://staging.taskdrop.in",
+  "https://staging.taskdrop.in/**",
+  "https://admin.staging.taskdrop.in/auth/callback",
   "https://taskdrop-staging.hitendureacts.workers.dev",
   "https://taskdrop-staging.hitendureacts.workers.dev/**",
   "https://taskdrop-admin.vercel.app/auth/callback",

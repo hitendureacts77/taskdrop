@@ -159,7 +159,7 @@ jobs:
     timeout-minutes: 30
     env:
       ADMIN_REPO: hitendureacts77/taskdrop-admin
-      ADMIN_URL: https://taskdrop-admin-production.vercel.app
+      ADMIN_URL: https://admin.taskdrop.in
     steps:
       - name: the admin commit to release passed admin CI
         id: commit

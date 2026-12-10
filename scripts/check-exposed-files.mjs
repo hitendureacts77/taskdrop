@@ -13,8 +13,7 @@
  */
 
 export const DEFAULT_ADDRESSES = [
-  'https://taskdrop.in',
-  'https://www.taskdrop.in',
+  'https://staging.taskdrop.in',
   'https://taskdrop-five.vercel.app',
   'https://taskdrop-git-redesigned-20-hitenduteam.vercel.app',
   'https://taskdrop-staging.hitendureacts.workers.dev',

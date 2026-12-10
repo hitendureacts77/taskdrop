@@ -71,6 +71,9 @@ export const phoneMarker = (tenDigits) => String(tenDigits).replace(/\D/g, '').s
 /** Hosts this test must never be pointed at, whatever else is set: production. */
 export const PRODUCTION_HOSTS = ['taskdrop.in', 'www.taskdrop.in', 'admin.taskdrop.in'];
 
+/** The staging website's own names: allowed even though they end in .taskdrop.in. */
+export const STAGING_SITE_HOSTS = ['staging.taskdrop.in', 'admin.staging.taskdrop.in'];
+
 /** The only host the test runs against (the staging Supabase project), as in staging-session.mjs. */
 export const STAGING_HOST = 'wjxvingpfbfvkfqhrguj.supabase.co';
 
@@ -83,7 +86,7 @@ export function targetRefusal(url) {
   } catch {
     return `not a URL: ${String(url).slice(0, 60)}`;
   }
-  if (PRODUCTION_HOSTS.includes(host) || host.endsWith('.taskdrop.in')) return `${host} is production; this test only runs against staging`;
+  if (PRODUCTION_HOSTS.includes(host) || (host.endsWith('.taskdrop.in') && !STAGING_SITE_HOSTS.includes(host))) return `${host} is production; this test only runs against staging`;
   if (host !== STAGING_HOST) return `${host} is not the staging project (${STAGING_HOST})`;
   return null;
 }

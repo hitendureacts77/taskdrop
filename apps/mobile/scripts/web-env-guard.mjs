@@ -34,12 +34,12 @@ export const ROBOTS_TXT = '# Staging copy of TaskDrop: not for search engines.\n
  * this date one year on).
  */
 export const SECURITY_TXT_EXPIRES = '2027-10-31T00:00:00.000Z';
-export const DEFAULT_ORIGIN = 'https://taskdrop.in';
+export const DEFAULT_ORIGIN = 'https://staging.taskdrop.in';
 export const SUPPORT_URL = `${DEFAULT_ORIGIN}/?page=support`;
 
 /**
  * The address this build is served from: EXPO_PUBLIC_APP_URL, so the production site names its own address
- * (plan task 5.10) and not staging's. Unset means taskdrop.in, which is staging's.
+ * (plan task 5.10) and not staging's. Unset means staging.taskdrop.in, which is staging's.
  */
 export function originOf(raw = process.env.EXPO_PUBLIC_APP_URL) {
   return namedOrigin(raw) ?? DEFAULT_ORIGIN;

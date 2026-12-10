@@ -16,6 +16,7 @@ test('the cache section refuses production and anything but the staging project'
   for (const url of ['https://taskdrop.in', 'https://admin.taskdrop.in', 'https://www.taskdrop.in/x', 'https://api.taskdrop.in']) {
     assert.match(targetRefusal(url), /production/);
   }
+  for (const url of ['https://staging.taskdrop.in', 'https://admin.staging.taskdrop.in']) assert.doesNotMatch(targetRefusal(url) ?? '', /production/); // staging's own names are not production
   assert.match(targetRefusal('https://wjxvingpfbfvkfqhrguj.supabase.co.evil.example'), /not the staging/);
   assert.match(targetRefusal(undefined), /not set/);
   assert.match(targetRefusal('nope'), /not a URL/);

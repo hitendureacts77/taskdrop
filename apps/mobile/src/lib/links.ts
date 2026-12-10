@@ -9,7 +9,7 @@ import { STAGING_SITE, taskLink, taskShare, type TaskShare } from './taskShare';
  * A shared link has to land somewhere real, so the web build opens /task/<id>
  * (and the older ?task=<id>) on startup (providers/NavProvider.tsx). Native builds need an
  * absolute origin, which the app can't know on its own: EXPO_PUBLIC_APP_URL when it is set,
- * otherwise staging's taskdrop.in (task 128: the staging APK has no EXPO_PUBLIC_APP_URL, so a
+ * otherwise staging's staging.taskdrop.in (task 128: the staging APK has no EXPO_PUBLIC_APP_URL, so a
  * phone made no link at all). A production Android build refuses to start without
  * EXPO_PUBLIC_APP_URL (variant.cjs, plan 5.0a), so production never falls back to staging.
  */

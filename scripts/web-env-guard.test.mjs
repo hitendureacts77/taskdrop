@@ -59,8 +59,8 @@ test('vercel.json: staging hosts are noindex, and the production addresses are n
     .flatMap((r) => r.has.filter((c) => c.type === 'host').map((c) => new RegExp(`^(?:${c.value})$`)));
   const hidden = (host) => patterns.some((p) => p.test(host));
   for (const host of [
-    'taskdrop.in',
-    'www.taskdrop.in',
+    'staging.taskdrop.in',
+    'admin.staging.taskdrop.in',
     'taskdrop-five.vercel.app',
     'taskdrop-git-redesigned-20-hitenduteam.vercel.app',
     'taskdrop-git-feat-something-hitenduteam.vercel.app',
@@ -93,7 +93,7 @@ test('vercel.json: production reports security problems to its own Sentry projec
   assert.match(productionReport, /^https:\/\/o\d+\.ingest\.[a-z.]*sentry\.io\/api\/\d+\/security\/\?sentry_key=[0-9a-f]+$/);
   // The production rule must never match a staging address, or staging errors would land in production's Sentry.
   const hostRe = new RegExp(`^(?:${production.has.find((c) => c.type === 'host').value})$`);
-  for (const host of ['taskdrop.in', 'www.taskdrop.in', 'taskdrop-five.vercel.app', 'taskdrop-git-redesigned-20-hitenduteam.vercel.app']) {
+  for (const host of ['staging.taskdrop.in', 'admin.staging.taskdrop.in', 'taskdrop-five.vercel.app', 'taskdrop-git-redesigned-20-hitenduteam.vercel.app']) {
     assert.equal(hostRe.test(host), false, `${host} must keep staging's report address`);
   }
   assert.ok(cfg.headers.indexOf(production) > cfg.headers.indexOf(everywhere), 'the production rule comes after the catch-all so it wins');
@@ -147,7 +147,7 @@ test('security.txt names the support address and page, an expiry and the canonic
   assert.ok(withMail.split(NL).includes('Contact: mailto:help@taskdrop.in'));
   assert.ok(withMail.split(NL).includes(`Contact: ${SUPPORT_URL}`));
   assert.ok(withMail.split(NL).includes(`Expires: ${SECURITY_TXT_EXPIRES}`));
-  assert.ok(withMail.split(NL).includes('Canonical: https://taskdrop.in/.well-known/security.txt'));
+  assert.ok(withMail.split(NL).includes('Canonical: https://staging.taskdrop.in/.well-known/security.txt'));
   const noMail = securityTxt('', new Date('2026-11-03'));
   assert.ok(noMail.split(NL).includes(`Contact: mailto:${PUBLIC_EMAIL}`));
   assert.ok(noMail.split(NL).includes(`Contact: ${SUPPORT_URL}`));
@@ -166,7 +166,7 @@ test('security.txt names the address the build is served from (production has it
   const prod = securityTxt('help@example.in', new Date('2026-11-03'), 'https://taskdrop-production.vercel.app');
   assert.ok(prod.split(NL).includes('Canonical: https://taskdrop-production.vercel.app/.well-known/security.txt'));
   assert.ok(prod.split(NL).includes('Contact: https://taskdrop-production.vercel.app/?page=support'));
-  assert.ok(!prod.includes('https://taskdrop.in'), 'no staging address in the production file');
+  assert.ok(!prod.includes('https://staging.taskdrop.in'), 'no staging address in the production file');
 });
 
 test('originOf: EXPO_PUBLIC_APP_URL wins when it is a plain https address, otherwise staging\'s', () => {

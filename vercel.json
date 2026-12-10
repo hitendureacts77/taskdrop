@@ -34,12 +34,12 @@
     },
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "taskdrop\\.in" }],
+      "has": [{ "type": "host", "value": "staging\\.taskdrop\\.in" }],
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     },
     {
       "source": "/(.*)",
-      "has": [{ "type": "host", "value": "www\\.taskdrop\\.in" }],
+      "has": [{ "type": "host", "value": "admin\\.staging\\.taskdrop\\.in" }],
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]
     },
     {

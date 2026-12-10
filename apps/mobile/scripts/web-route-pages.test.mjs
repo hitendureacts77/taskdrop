@@ -111,7 +111,7 @@ function build(production, origin) {
   const dir = mkdtempSync(join(tmpdir(), 'route-pages-'));
   writeFileSync(join(dir, 'offline.html'), OFFLINE);
   writeFileSync(join(dir, 'index.html'), INDEX.replace(/<meta name="robots"[^>]*>/, '').replace('<body>', '<body><noscript> You need to enable JavaScript to run this app. </noscript>'));
-  guard(dir, production ? 'production' : 'staging', undefined, origin ?? 'https://taskdrop.in', '');
+  guard(dir, production ? 'production' : 'staging', undefined, origin ?? 'https://staging.taskdrop.in', '');
   const options = { production, origin };
   run(dir, options);
   run(dir, options); // a re-run must not double anything
@@ -127,13 +127,13 @@ test('every page carries its own share tags, the icons and a few words without J
       for (const tag of ['property="og:title"', 'property="og:description"', 'property="og:image"', 'name="twitter:card"', 'rel="manifest"', 'rel="apple-touch-icon"', 'name="theme-color"']) {
         assert.equal(count(html, tag), 1, `${p.file} ${tag}`);
       }
-      assert.ok(html.includes(`content="https://taskdrop.in/${SHARE_IMAGE.file}"`), p.file);
+      assert.ok(html.includes(`content="https://staging.taskdrop.in/${SHARE_IMAGE.file}"`), p.file);
       assert.equal(count(html, '<noscript>'), 1);
       assert.match(html, /<noscript><h1>[^<]+<\/h1>/);
     }
     // Home also answers /task/... and /profile/..., so it names no address of its own.
     assert.doesNotMatch(b.read('index.html'), /og:url/);
-    assert.match(b.read('terms.html'), /property="og:url" content="https:\/\/taskdrop\.in\/terms"/);
+    assert.match(b.read('terms.html'), /property="og:url" content="https:\/\/staging[.]taskdrop\.in\/terms"/);
   } finally {
     b.done();
   }

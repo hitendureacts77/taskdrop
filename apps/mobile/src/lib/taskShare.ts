@@ -9,7 +9,7 @@
  */
 
 /** Staging's web address: where a phone build without EXPO_PUBLIC_APP_URL sends its links. */
-export const STAGING_SITE = 'https://taskdrop.in';
+export const STAGING_SITE = 'https://staging.taskdrop.in';
 
 /** The line that asks for help, between the task and its link. */
 export const SHARE_ASK = 'Can you help? Send an offer on TaskDrop:';
