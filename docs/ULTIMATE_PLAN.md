@@ -136,7 +136,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 | 5.8, 5.8b (Vercel Pro, its firewall and spending stop) | Replaced by 5.12. The free-plan projects stay only until step 10 |
 | 5.10 (production web addresses) | Now done inside 5.12 steps 7 and 9, with Cloudflare's addresses |
 | 3.3c (PostHog on staging) | Dropped. PostHog watches production only (5.6b) |
-| 2.16 (Strix) | Replaced by 2.25, the Claude Security scan (not run yet: waiting for your yes to start it) |
+| 2.16 (Strix) | Before launch: replaced by 2.25, the Claude Security scan, which runs once the features are finished (your word, 10 Dec). After launch: Strix comes back as an extra attacker-style check on running staging (your word, 10 Dec). It needs Docker Desktop (free) and a paid AI key, about $5 to 15 a run: waiting for your OK on that spend |
 | 2.22 (e), decision 53 (`auth.taskdrop.in`) | Not at launch. Look again in Step 7 |
 | 4.5 (smart alerts), 4.10 (email sequences) | After launch, as features |
 | Gate 5, first line | Reads "5.0a to 5.0e, 5.1 to 5.7, 5.9, 5.11 and 5.12 steps 1 to 9" |
