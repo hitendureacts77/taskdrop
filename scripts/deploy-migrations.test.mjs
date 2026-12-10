@@ -14,6 +14,11 @@ const files = [
 ];
 assert.deepEqual(pending(files, history).map((m) => m.file), ["20261101000000_110_new_thing.sql", "20261102000000_111_another.sql"]);
 assert.deepEqual(pending(files, [["20261101000000", "110_new_thing"], ["20261019042823", "109_media_registry"]]).map((m) => m.file), ["20261102000000_111_another.sql"]);
+// A migration merged out of order (a newer one was applied first) is still applied, once (376, 10 Dec 2026).
+assert.deepEqual(
+  pending(["20261211120000_376_late.sql", "20261211140000_381_early.sql", "20261120000000_300_old_gap.sql"], [["20261211140000", "381_early"]]).map((m) => m.file),
+  ["20261211120000_376_late.sql"],
+);
 console.log("ok  - deploy-migrations applies only new migrations");
 
 assert.equal(ownsTransaction("begin;\ncreate table t();\ncommit;"), true);

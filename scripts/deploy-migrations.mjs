@@ -70,6 +70,9 @@ async function readHistory() {
   return res.rows.map((r) => [r.version, r.name]);
 }
 
+/** From this version on, history rows and files agree by number (checked 10 Dec 2026), so a missing number is a real gap. */
+export const RECENT_FROM = "20261201000000";
+
 /** `101_inngest_background_jobs` -> "101"; `051b_push_token` -> "051b"; names without a number -> null. */
 const numberOf = (name) => /^(\d+[a-z]?)_/.exec(name)?.[1] ?? null;
 
@@ -84,7 +87,7 @@ export function pending(files, history) {
       const m = /^(\d{14})_(.+)\.sql$/.exec(f);
       return m ? { file: f, version: m[1], name: m[2] } : null;
     })
-    .filter((x) => x && x.version > newest && !seen.has(numberOf(x.name)));
+    .filter((x) => x && (x.version > newest || x.version >= RECENT_FROM) && !seen.has(numberOf(x.name)));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
