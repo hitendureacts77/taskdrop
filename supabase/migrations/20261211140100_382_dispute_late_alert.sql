@@ -28,6 +28,9 @@ begin
      where t.status = 'DISPUTED'
      group by t.id, t.title, t.updated_at
     having coalesce(max(d.created_at), t.updated_at) < now() - interval '48 hours'
+       -- Only disputes that went late in the last day: the hourly run catches each one; older ones (171 on staging
+       -- when this shipped, mostly test data) stay in Needs you as late without a burst of alerts.
+       and coalesce(max(d.created_at), t.updated_at) >= now() - interval '72 hours'
   loop
     -- One per dispute: the same task disputed again later has a new "since" and may alert once more.
     if not exists (select 1 from public.admin_alerts a

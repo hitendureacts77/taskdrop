@@ -29,6 +29,7 @@ declare
   v_new    uuid;
   v_old    uuid;
   v_open   uuid;
+  v_stale  uuid;
   v_out    jsonb;
   v_count  integer;
 begin
@@ -47,12 +48,17 @@ begin
   insert into public.task_disputes (task_id, opened_by, reason, created_at)
   values (v_open, v_poster, 'was resolved', now() - interval '72 hours');
 
+  insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes, status)
+  values (v_poster, 'services', 'Stale dispute', 10000, 60, 'DISPUTED') returning id into v_stale;
+  insert into public.task_disputes (task_id, opened_by, reason, created_at)
+  values (v_stale, v_poster, 'went late days ago', now() - interval '96 hours');
+
   v_out := private.run_dispute_late_alert();
   if (v_out ->> 'alerted')::int <> 1 then raise exception 'FAIL: expected 1 alert, got %', v_out; end if;
   select count(*) into v_count from public.admin_alerts where kind = 'dispute_late' and data ->> 'task_id' = v_old::text;
   if v_count <> 1 then raise exception 'FAIL: old dispute should have one alert, has %', v_count; end if;
-  select count(*) into v_count from public.admin_alerts where kind = 'dispute_late' and data ->> 'task_id' in (v_new::text, v_open::text);
-  if v_count <> 0 then raise exception 'FAIL: a fresh or not-disputed task raised an alert'; end if;
+  select count(*) into v_count from public.admin_alerts where kind = 'dispute_late' and data ->> 'task_id' in (v_new::text, v_open::text, v_stale::text);
+  if v_count <> 0 then raise exception 'FAIL: a fresh, stale or not-disputed task raised an alert'; end if;
 
   v_out := private.run_dispute_late_alert();
   if (v_out ->> 'alerted')::int <> 0 then raise exception 'FAIL: the alert was repeated: %', v_out; end if;
