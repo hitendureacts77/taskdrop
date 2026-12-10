@@ -207,7 +207,10 @@ export function AccessScreen() {
       celebrate('Welcome back');
       await proceed();
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'Could not sign in');
+      // Under the boxes, not only in a toast: the toast sits behind this sheet, so a wrong password looked like nothing happened.
+      const msg = e instanceof Error && e.message ? e.message : 'Could not sign in';
+      setPwMissing(msg);
+      flash(msg);
     } finally {
       pwInFlight.current = false;
       setPwBusy(false);
