@@ -3423,7 +3423,7 @@ flowchart LR
 </details>
 
 <details id="t1-41" data-short="Admin end to end">
-<summary>[CLAUDE] <b>1.41</b> Your 9 Dec ask: the admin app checked flow by flow like 1.36, made easy to understand, and finished so you control all of TaskDrop from it <small>· added 9 Dec · Done 9 Dec · waiting for your 20 decisions and your 15-job test</small></summary>
+<summary>[CLAUDE] <b>1.41</b> Your 9 Dec ask: the admin app checked flow by flow like 1.36, made easy to understand, and finished so you control all of TaskDrop from it <small>· added 9 Dec · Done 9 Dec · decisions answered and built 10 Dec · job test done by Claude 10 Dec · waiting for the next release</small></summary>
 
 **What you said (9 Dec):** check the logic of the admin app and every possible admin flow, like the user app; make it user friendly so you understand it easily; finish the build so you can control everything end to end, app and backend, on staging.
 
@@ -3434,9 +3434,19 @@ flowchart LR
 - [x] A. Control map: every app feature and backend part, where admin sees it, changes it, undoes it, and which role can
 - [x] B. Every admin flow drawn (in the report), with "admin stops half-way / user acts at the same time / two staff at once / wrong role / nobody acts"
 - [x] C. Every flow run on staging with all 5 staff roles, both sides checked (admin and user app), problems in a ledger
-- [x] D. Easy to understand: plain words, "what happens" before every change, help ("?") on each screen, "How your admin works" page (admin PRs 132, 134). **Waiting for your 15-job five-minute test:** open admin.taskdrop.in/help and try each job
+- [x] D. Easy to understand: plain words, "what happens" before every change, help ("?") on each screen, "How your admin works" page (admin PRs 132, 134). **Job test done by Claude, 10 Dec:** all 16 jobs on the help page were done on staging as the right test staff role (refund, payout, dispute, promotion, find, suspend, birth date, help request, flagged content, copyright, pause money, a feature switch, a timing setting, add staff, audit log, money check), each with its "what happens" box, a wrong role blocked, and the database and audit log checked; every setting was put back (admin PR 140). Two small fixes: adding staff by a username with "_" now works, and the help says "Mark as resolved" like the button. The 20 decisions were also checked on staging for all five roles: all passed (admin PR 139). You can still try the jobs yourself at admin.taskdrop.in/help
 - [x] E. Gaps built and bugs fixed, each with a database role check, an audit log entry and a test
 - [x] F. Final check and report; your open decisions in one list (admin PR 133)
+
+- [x] G. Your 20 decisions: **you took all 20 suggested answers (9 Dec, "Take all 20")** · Done 10 Dec. Built on staging:
+  - 1. Admin or Finance may cancel an Overdue task when the worker is late: the customer gets back everything, the worker nothing, no fine (migration 381, PR 985; admin PR 138).
+  - 3. A dispute waiting more than 48 hours raises one alert (migration 382, PR 984; only disputes that went late in the last day, so the old test disputes did not flood the alerts).
+  - 4. Viewer no longer sees Razorpay payment ids; Support still does. 8. Support and Viewer can open Payouts without bank details. 20. The Payouts page and the help page say only one person sends payouts by hand (migration 382; admin PR 137).
+  - 5, 6, 9: the late times (payouts and flagged content 24 h) and Viewer marking own alerts read were already built; now marked as confirmed.
+  - 15. Earnings and money entries pages in the new look (admin PR 136).
+  - 10, 11, 13, 14, 17, 18, 19: already done or no change.
+- [ ] H. At the next production release (waiting for your release): turn the admin authenticator on (decision 7); switch the production admin to the new look and retire the old one (decision 16); the six new app switches reach phones in the next app update (decision 12).
+- [ ] I. Later (Future scope): a "Reopen for new offers" action for staff (decision 2).
 
 **Done when:** all rows are ticked and you can run every job in the control map from admin on staging without help.
 </details>
