@@ -58,8 +58,16 @@ export const APP_PATHS: readonly { path: string; screen: string; mode?: 'worker'
 /** Addresses that carry one id: a task (/task/<id>) and a person's public profile (/profile/<id>). */
 export const ID_PATHS = { task: '/task/', profile: '/profile/' } as const;
 
+/** App screens that are also served as a file of their own, with their own title and description (public, readable by anyone). */
+export const FILE_APP_PATHS: readonly string[] = ['/ideas'];
+
 /** Every address pattern the app answers beyond the files in KNOWN_PATHS, as Cloudflare `_redirects` sources. */
-export const APP_ROUTE_PATTERNS: readonly string[] = [...APP_PATHS.map((r) => r.path), `${ID_PATHS.task}*`, `${ID_PATHS.profile}*`];
+export const APP_ROUTE_PATTERNS: readonly string[] = [
+  // /ideas is the one app screen that is also a public page with a file of its own (KNOWN_PATHS), so no rewrite for it.
+  ...APP_PATHS.map((r) => r.path).filter((p) => !FILE_APP_PATHS.includes(p)),
+  `${ID_PATHS.task}*`,
+  `${ID_PATHS.profile}*`,
+];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isId = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
@@ -227,7 +235,7 @@ export function titleForScreen(screen: string, mode: 'poster' | 'worker' = 'post
  * screens (APP_ROUTE_PATTERNS) get index.html through a Cloudflare _redirects rule. Anything else is "Page not
  * found": the app shows NotFound, and Cloudflare sends dist/404.html with status 404.
  */
-export const KNOWN_PATHS: readonly string[] = ['/', '/get', ...PUBLIC_PAGES.map((p) => `/${p}`)];
+export const KNOWN_PATHS: readonly string[] = ['/', '/get', ...FILE_APP_PATHS, ...PUBLIC_PAGES.map((p) => `/${p}`)];
 
 /**
  * True for an address the website answers: the files above (with or without a trailing slash, or /index.html) and

@@ -30,6 +30,10 @@ export function ContactUsScreen() {
   return <LegalPage doc={CONTACT} />;
 }
 
+// The top bar carries the page's one main heading (h1); the document's own title and its sections sit under it.
+const H2 = { 'aria-level': 2 } as object;
+const H3 = { 'aria-level': 3 } as object;
+
 function LegalPage({ doc }: { doc: LegalDoc }) {
   const t = useTheme();
   const { back } = useNav();
@@ -38,13 +42,13 @@ function LegalPage({ doc }: { doc: LegalDoc }) {
     <Screen padded={false}>
       <TopBar title={doc.title} onBack={back} />
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-        <RNText style={tx('800', 24, t.colors.ink, { letterSpacing: -0.6 })}>{doc.title}</RNText>
+        <RNText accessibilityRole="header" {...H2} style={tx('800', 24, t.colors.ink, { letterSpacing: -0.6 })}>{doc.title}</RNText>
         <RNText style={tx('500', 12, t.colors.muted, { marginTop: 6 })}>Last updated {doc.updated}</RNText>
         <RNText style={tx('400', 14, t.colors.ink, { marginTop: 14, lineHeight: 21 })}>{doc.intro}</RNText>
 
         {doc.sections.map((s, i) => (
           <View key={s.heading} style={{ marginTop: 24 }}>
-            <RNText style={tx('800', 17, t.colors.ink, { letterSpacing: -0.3 })}>
+            <RNText accessibilityRole="header" {...H3} style={tx('800', 17, t.colors.ink, { letterSpacing: -0.3 })}>
               {i + 1}. {s.heading}
             </RNText>
             {s.body.map((b, j) =>
