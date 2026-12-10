@@ -200,7 +200,7 @@ Launch day is about **two weeks after the last of these three clocks finishes** 
 | 1 | **Book the CA** (S.2). It is the most important task in the plan: S.8 and decisions 10 and 17 wait for it | Release to production once the tests on the newest code are green (R.2) |
 | 2 | Send the Plan B questions to Razorpay (S.4) and the brief to two lawyers (S.3). Decision 59 if Razorpay says no | Run the release when the tests are green and send you the Approve link (R.2) |
 | 3 | **Name your 2 or 3 launch areas** (decision 38) · **Done 9 Dec: Hyderabad** | Finish the design picks already made: ask box first, the tucking Post button, the guest sign-in sheet (R.2) |
-| 4 | New SIM for WhatsApp sign-in, then say "SIM ready" (S.6) | Set up WhatsApp sign-in on production (S.6) |
+| 4 | Back up and delete WhatsApp on your personal number, then say "number free" (S.6) | Set up WhatsApp sign-in on production (S.6) |
 | 5 | Message **20** people for the Google Play test (3.3). Finding them takes days | Admin list fixes, once you trust the admin folder (R.2) |
 | 6 | Your clicks: 2.2, 2.3, 2.4, 2.22 parts b to d and 2.23 step 3 | |
 | 7 | Your looks: the phone and laptop checks in Step 1, the 5-person test (1.13, 1.16) and the admin (1.22) | |
@@ -860,7 +860,7 @@ The progress of the whole review is in `docs/APPLICATION_ANALYSIS_AND_IMPROVEMEN
 **Production and sign-in**
 
 - [ ] **Production release (wallet session):** you said OK on 5 Dec. Tests on the final code (`6667a16d`) re-started 5 Dec after the staging restart; the release starts when they are green. Before that: The two-person test was running on `418e6a67` and the browser tests on the newest app code (`7a91ad64`) were queued. When both are green, Claude starts the release and sends you the Approve link. Until then, do not merge app or server code and do not test on staging (docs-only merges are fine). No full browser run on the newest code has finished yet. · Checked 4 Dec: still not released since 2 Dec, and the 3 red browser tests were fixed the same day (PR 845; full run on `6ee4d043` passed). · 5 Dec: run `47538128570` on `6f2f6487` had 4 red browser specs that were stale after 1.31 (map Remote line, Notifications "Any type" chip, 2 Promotions specs now open the "Which task?" sheet); specs updated in the PR "fix/e2e-after-1-31", no app code changed.
-- [ ] **WhatsApp sign-in on production (S.6):** waiting for your new SIM, in a phone with no WhatsApp on it. Say "SIM ready".
+- [ ] **WhatsApp sign-in on production (S.6):** you chose your current personal number on 10 Dec, not a new SIM. Waiting for you to back up your WhatsApp chats and delete the WhatsApp account on that number (WhatsApp → Settings → Account → Delete account), then say "number free".
 - [ ] **Google sign-in showing taskdrop.in (2.22 (e)):** switched on in the live `taskdrop.in` code (checked 5 Dec). Waiting for your one Google sign-in there to check it.
 
 **Screens you approved (design board)**
@@ -1758,7 +1758,7 @@ This usually takes 1 to 3 weeks. One thing to check with a CA: GST law has speci
 </details>
 
 <details id="tS-6" data-short="WhatsApp sign-in">
-<summary>[YOU] <b>S.6</b> WhatsApp sign-in, no SMS <small>· You said no SMS at all, 3 Dec · staging works (Meta test number: only numbers added there, up to 5, can use it) · the sign-in screen now hides the number box and "Text me a code" when phone sign-in is switched off · you are getting a new SIM on 4 Dec · production webhook token made and stored, production Meta app "TaskDrop" created 3 Dec (you agreed to Meta's terms) · production release waiting for the browser tests to pass</small></summary>
+<summary>[YOU] <b>S.6</b> WhatsApp sign-in, no SMS <small>· You said no SMS at all, 3 Dec · staging works (Meta test number: only numbers added there, up to 5, can use it) · the sign-in screen now hides the number box and "Text me a code" when phone sign-in is switched off · 10 Dec: you chose your personal number instead of a new SIM; waiting for you to free it from the WhatsApp app · production webhook token made and stored, production Meta app "TaskDrop" created 3 Dec (you agreed to Meta's terms) · production release waiting for the browser tests to pass</small></summary>
 
 **Update, 3 Dec (you: "I don't want SMS, just WhatsApp sign-in, for staging and production"):** SMS is dropped: no Message Central, MSG91 or DLT, and the older SMS notes below are history only. **Done:** the sign-in screen follows the admin switch for phone sign-in (off: no number box, no "Text me a code"; WhatsApp, Google and username stay). Staging keeps phone sign-in on, because its code is shown on screen (no SMS is sent) and the tests use it. **Left:** (1) your number; (2) a production release, which carries the WhatsApp server code and everything else merged since 2 Dec; (3) Claude makes the production Meta app, webhook and `PROD_WHATSAPP_*` keys; (4) in production, WhatsApp on and phone sign-in off.
 
