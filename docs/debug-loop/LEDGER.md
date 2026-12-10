@@ -20,6 +20,7 @@ Every bug the debug loop has seen, in one place. Round reports: ROUND-4.md, ROUN
 | 8 | 16 to 17 Nov 2026 | 177573f / admin main | find only, nothing fixed: 7 code audits (S1 to S7) + 4 live signed-in walks (L1 website Hire, L2 website Earn, L3 Android phone, L4 admin); payments left out | 367 so far, not yet de-duplicated and without B numbers (0 Critical, 7 High, 90 Medium, 223 Low, 47 Info; L1, L2, L3 still running) | 0 | 0 | see ROUND-8.md | none | No |
 | 9 | 29 Nov 2026 | 6ebb1954 / 35d5b5c (admin) | Pin, Collect, Sweep only, nothing fixed: Supabase staging logs (24 h) and advisors, sweep x2 (user check, test:contract; admin typecheck, lint, test, build); Sentry, test:db and e2e skipped | 5 (B180-B184) | 0 | 0 | 0 / 0 / 1 / 4 (new) | none | No |
 | 10 | 5 Dec 2026 | 17656935 / n/a | task 1.32 row D: every task flow, both sides, on staging (Plan B, simulated provider); `e2e/flows132.spec.ts`, report `reports/flows-1-32.md` | 2 real bugs (blocked offer showed the generic refusal text; overdue tasks sent no notice to poster or worker) | 2 fixed in PR 911 (merged); overdue notice recheck on staging pending | 0 | 0 open known | none seen | No |
+| 11 | 10 Dec 2026 | 515ebca4 (app, base) / 1995b8d (admin) | launch day lane 2: staging complete. Checks, CI browser + two-person tests, Android bundle scan, admin tests (e2e/v2), headless two-person walk of 31 screens (390 + 1440, light + dark, customer + worker + guest), admin role proof at the database | 2 (L2-1 Medium, L2-2 Medium) + 5 Low | L2-1 fixed (migration 376 applied on staging, deploy script fixed, planB b+c green) | 0 | 0 C / 0 H / 1 M (L2-2, needs Supabase Pro) / 5 L | map, Money tab, top-up specs flake when staging is saturated | No |
 
 ## Round 1 results (12 Nov 2026, PR 336)
 
@@ -149,6 +150,38 @@ Details: `docs/debug-loop/ROUND-4.md`. Raw reports: `round-4/web.md`, `round-4/b
 | B72 (web) | Paste fixed, typing not | typing a +91 number one key at a time still changes the number: see B88 |
 
 Other B-numbers from B30-B86 were not rechecked this round.
+
+## Round 11 (10 Dec 2026, launch day lane 2)
+
+**Pinned:** app `515ebca4` (CI `56081294` at the end), admin `1995b8d`. Staging only. Test logins `test_poster` and `test_worker` (headless Chromium, two separate browser contexts, never the shared browser pane).
+
+**Walked (clean apart from the Low items below):** 31 screens (every address in `APP_PATHS`, the seven public pages and an unknown address) for customer and worker at 390 and 1440 wide, light and dark, plus 14 for a guest at 390 and 1440 (light). No screen showed an error word, blank page, sideways scroll or a signed-out bounce; no failed network call except the two Low items. Interactive extras at both widths: Filters sheet, notification settings, reload keeps the screen, offline then back (no raw error text, draft kept). The full task life (post, offers, pick, pay in test mode, chat, start, proof, approve, review, report, cancel at each stage, refunds, time-based moves) ran in the CI browser suite (`flows131`, `flows132`, `planB`, `money`) with two real accounts.
+
+**Not covered here:** my Android phone (not plugged in), the Hunt, Big Day, auto-hire and invite posts (no browser test exists for them; only the API and unit tests), the walkthrough videos playing, bigger text, keyboard open, delete account (covered by `accounts.spec.ts` only), real Razorpay checkout.
+
+### L2-1 · Migration 376 was never applied on staging, so a worker's "Get paid" and the poster's Pay button disagreed
+- Level: Medium · Status: **Fixed** (applied on staging 10 Dec; deploy script fixed in this PR) · Repo: app · Class: Backend (deploy)
+- Current: `scripts/deploy-migrations.mjs` applied only files newer than the newest history row, so 376 (merged after 381 and 382 were already applied) was skipped. `planB b+c` was red from 9 Dec because the poster saw "Waiting for … to add their UPI". Expected: a migration merged out of order is still applied. Test: `scripts/deploy-migrations.test.mjs`. Production applies every file on a fresh database, so it was never affected
+- Proof: `planB b+c` passed in the e2e run on `c9af5e63` after the fix
+
+### L2-2 · Staging database saturates when several test lanes run together
+- Level: Medium · Status: **Open, needs your call** (Supabase Pro waits for real-money day) · Repo: app · Class: Backend (capacity)
+- Current: with the browser suite, my walks and the admin tests running at once, the log shows "canceling statement due to statement timeout" and "cron job startup timeout"; one run of the browser suite had 20+ reds (map, Money tab, keepTask), the next, with less around it, passed 154. Admin pages timed out at 60 s. Expected: no timeouts. Cause is capacity, not code: the same ledger read takes 2 ms warm and 0.5 s cold
+- Rule for the rest of today: do not run the browser suite and the admin suite at the same time
+
+### L2-3 · Low · Every page load shows two console lines in automated Chrome
+- "requestStorageAccess: Permission denied" and a 403 from the Firebase App Check exchange (reCAPTCHA does not trust headless Chrome). The server is in monitor mode and nothing breaks. Check once in your own Chrome that real people get no 403. Accept.
+
+### L2-4 · Low · A blocked reporting call to `csp.withgoogle.com` on /ideas and /refunds (Google sign-in script). Noise. Accept.
+
+### L2-5 · Low · `admin_account_deletion_check` and `admin_live_counters` answer any staff role, Sales and Viewer included (they check "is admin" only). Read only: delete blockers and counters. Fix after launch or accept.
+
+### L2-6 · Low · Admin test setup: the `e2e/v2` README does not say the run needs `API_GATEWAY_SECRET` in the environment (without it every page reads "Could not check your access"), and two runs at once cancel each other's minted sign-ins ("Email link is invalid"). Admin repo, docs only.
+
+### L2-7 · Low · The two-person test failed once on `bbcaea8d` ("B's own state changed: tasks") while the browser suite had left tasks around and staging was timing out. Re-run at the newest commit is in the report.
+
+### Admin staff roles, proved at the database (staging, rolled back)
+For each of the five test staff (admin, finance, support, sales, viewer) every one of the 95 `admin_*` functions was called with that person's sign-in claims. Result: support, sales and viewer are refused `admin_cancel_task_with_refund`, `admin_resolve_dispute`, `admin_resolve_dispute_split`, `admin_mark_payout_sent`, `admin_mark_payout_failed`, `admin_plan_b_retry_move`, `admin_pause_promotion`, and the unmasked payout list; sales is also refused every money total and list; only a full admin passes `admin_set_money_paused`, `admin_set_staff`, `admin_set_app_control` (finance may switch top-ups and withdrawals only), `admin_delete_account`; viewer is refused every write. The old money-function gap is closed.
 
 ## Stop test (from the plan)
 
