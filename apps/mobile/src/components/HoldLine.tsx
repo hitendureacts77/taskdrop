@@ -4,7 +4,7 @@ import { useTheme } from '../providers/ThemeProvider';
 import { useFocusTick } from '../providers/NavProvider';
 import { getTaskHold, moneySettle, type TaskHold } from '../data/api';
 import { useMoneyMode } from '../lib/useMoneyMode';
-import { holdLine } from '../lib/moneyText';
+import { holdLine, paymentsOff } from '../lib/moneyText';
 import { Pressy, tx } from './primitives';
 import { formatINR } from './ui';
 import { GetPaidSheet } from './GetPaidSheet';
@@ -42,7 +42,9 @@ export function HoldLine({ taskId, onlyStuck = false }: { taskId: string; /** On
   const line = holdLine(hold.status, hold.stuck, hold.mine, { worker: formatINR(hold.release_minor), back: formatINR(hold.refund_minor) });
   if (!line) return null;
   // Hired before adding where to be paid (migration 281): the worker is asked to add it so the poster can pay.
-  const addPayee = hold.mine === 'worker' && hold.status === 'awaiting_payment' && mode?.payee?.status !== 'active' && mode?.payee?.status !== 'pending';
+  // M1: not while payments are off (money paused): there is nothing they could add then.
+  const addPayee =
+    !paymentsOff(mode) && hold.mine === 'worker' && hold.status === 'awaiting_payment' && mode?.payee?.status !== 'active' && mode?.payee?.status !== 'pending';
   // onlyStuck: the line itself only when stuck; the worker's add-UPI card still shows.
   if (onlyStuck && !hold.stuck && !addPayee) return null;
   return (

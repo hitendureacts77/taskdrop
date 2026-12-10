@@ -217,6 +217,19 @@ export const AMOUNT_TOO_BIG_MESSAGE =
   "This amount is more than one online payment can carry right now. Nothing was charged. Please write to support@taskdrop.in and we will help you pay.";
 export const AMOUNT_TOO_BIG_CODE = "AMOUNT_TOO_BIG";
 
+/**
+ * M1 (launch day): while money is paused (settings.money_paused), starting a payment or saving payout details is
+ * refused before any payment company is called. Neutral words: they fit both "not open yet" and an emergency pause.
+ */
+export const MONEY_PAUSED_MESSAGE = "Payments are switched off on TaskDrop right now. Nothing was charged or saved.";
+export const MONEY_PAUSED_CODE = "MONEY_PAUSED";
+const PAUSED_ACTIONS = new Set(["payout-setup", "checkout", "fund-checkout"]);
+
+/** True when this action must be refused because money is paused. Only `paused === true` refuses. */
+export function refusedWhilePaused(action: unknown, paused: unknown): boolean {
+  return paused === true && typeof action === "string" && PAUSED_ACTIONS.has(action);
+}
+
 /** True when a payment company answer says the amount is above its per-payment maximum. */
 export function isAmountTooBigAnswer(status: number, body: unknown): boolean {
   if (status !== 400 || !body || typeof body !== "object") return false;

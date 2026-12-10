@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EARNED_LINE, afterWorkNote, holdLine, ledgerSide, hireRefusal, waitingOnWorkerPayee } from './moneyText.ts';
+import { EARNED_LINE, PAYMENTS_OFF_REFUSAL, afterWorkNote, holdLine, isPaymentsOff, ledgerSide, hireRefusal, paymentsOff, paymentsOffCard, waitingOnWorkerPayee } from './moneyText.ts';
 
 test('B1: pay per task never promises a wallet, a withdraw or clearing days', () => {
   for (const words of [EARNED_LINE, afterWorkNote(3)]) {
@@ -36,4 +36,41 @@ test('plan 1.36: a split or refund is said from the reader’s side, with the re
   assert.equal(holdLine('refunded', false, 'worker'), 'The customer was refunded');
   // A hire dropped or cancelled before paying is not "not paid in time".
   assert.doesNotMatch(holdLine('expired', false, 'poster'), /in time/);
+});
+
+test('M1: paymentsOff is true only for paused === true', () => {
+  assert.equal(paymentsOff({ paused: true }), true);
+  assert.equal(paymentsOff({ paused: false }), false);
+  assert.equal(paymentsOff(null), false);
+  assert.equal(paymentsOff(undefined), false);
+  assert.equal(paymentsOff({}), false);
+});
+
+test('M1: the paused answers read as "switched off", never "a few minutes"', () => {
+  for (const msg of [
+    'Payments are paused for a few minutes. Nothing was charged. Please try again soon.',
+    'Payments are paused for a few minutes. Please try again soon.',
+    'Payments are switched off on TaskDrop right now. Nothing was charged or saved.',
+    'MONEY_PAUSED',
+  ]) {
+    const out = hireRefusal(msg);
+    assert.equal(out, PAYMENTS_OFF_REFUSAL);
+    assert.doesNotMatch(out, /few minutes|try again/i);
+  }
+  // Paused false: the other answers are unchanged.
+  assert.equal(hireRefusal('Something else'), 'Something else');
+  assert.equal(isPaymentsOff('Withdrawals are paused for a few minutes.'), false);
+});
+
+test('M1: the off card says each fact once and never points to paying outside the app', () => {
+  for (const kind of ['hire', 'invites', 'payee'] as const) {
+    const { title, body } = paymentsOffCard(kind);
+    assert.equal(title, 'Payments aren’t open yet');
+    assert.doesNotMatch(body, /cash|outside|directly|try again|few minutes/i);
+    assert.equal((body.match(/switched off/g) ?? []).length, 1);
+  }
+  assert.equal(
+    paymentsOffCard('hire').body,
+    'Paying in the app is switched off for now, so this task can’t start yet. Nothing was charged. Your hire is kept for 24 hours.',
+  );
 });

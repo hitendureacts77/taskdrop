@@ -36,6 +36,14 @@ async function load(userId: string): Promise<void> {
   return inflight;
 }
 
+/**
+ * M1: whether the last answer said payments are off, read without a hook or a new request. Used in a tap that
+ * would open a blank payment tab on web: no tab while payments are off. No answer yet counts as not off.
+ */
+export function moneyPausedNow(): boolean {
+  return state.mode?.paused === true;
+}
+
 export type MoneyModeView = {
   mode: MoneyMode | null;
   /** False until the first answer for this person. */

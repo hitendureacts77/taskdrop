@@ -135,8 +135,39 @@ export function isWaitingForPayee(message: string): boolean {
   return /waiting for the worker/i.test(message);
 }
 
+/**
+ * M1 (launch day): the server's money_paused switch is on, so no payment can start and no payout details can be
+ * saved. Only `paused === true` counts: no answer (null) keeps today's screens.
+ */
+export function paymentsOff(mode: { paused?: boolean } | null | undefined): boolean {
+  return mode?.paused === true;
+}
+
+/** The money function's words when money is paused (supabase/functions/_shared/money/types.ts). */
+export const PAYMENTS_OFF_REFUSAL = 'Payments are switched off on TaskDrop right now. Nothing was charged or saved.';
+
+/** The card shown instead of Pay (or the payout form) while payments are off. Each fact once, no other way to pay. */
+export function paymentsOffCard(kind: 'hire' | 'invites' | 'payee'): { title: string; body: string } {
+  const title = 'Payments aren’t open yet';
+  switch (kind) {
+    case 'hire':
+      return { title, body: 'Paying in the app is switched off for now, so this task can’t start yet. Nothing was charged. Your hire is kept for 24 hours.' };
+    case 'invites':
+      return { title, body: 'Paying in the app is switched off for now, so these invites can’t be sent yet. Nothing was charged.' };
+    case 'payee':
+      return { title, body: 'Paying in the app is switched off for now, so there is nothing to set up yet. You can add your UPI or bank when payments open.' };
+  }
+}
+
+/** True for the server's "money is paused" answers: the money function's code or words, or the older database words. */
+export function isPaymentsOff(message: string): boolean {
+  return /payments are paused|payments are switched off|MONEY_PAUSED/i.test(message);
+}
+
 /** A refusal when hiring or paying, in words for the poster. Other messages pass through unchanged. */
 export function hireRefusal(message: string): string {
+  // The database's older words promise "a few minutes"; while payments are off that is not true.
+  if (isPaymentsOff(message)) return PAYMENTS_OFF_REFUSAL;
   if (isWaitingForPayee(message)) return 'Waiting for the worker to add their UPI or bank. You can pay as soon as they do.';
   // An older server still refuses the hire itself.
   return /not set up payments/i.test(message) ? 'They need to add their UPI or bank before you can pay.' : message;
