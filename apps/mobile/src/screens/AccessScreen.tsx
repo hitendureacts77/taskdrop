@@ -633,7 +633,7 @@ export function AccessScreen() {
                     <ActivityIndicator color={t.colors.ink} />
                   ) : (
                     <>
-                      <RNText style={tx('800', desktop ? u(16) : 16, '#4285F4')}>G</RNText>
+                      <RNText aria-hidden style={tx('800', desktop ? u(16) : 16, '#4285F4')}>G</RNText>
                       <RNText style={tx('700', desktop ? u(15) : 14, t.colors.ink)}>Google</RNText>
                     </>
                   )}
