@@ -19,5 +19,26 @@
     "severity": "moderate",
     "reason": "Published 1 Dec 2026 (minimatch.escape() output can match more or less than the literal input); fixed only in minimatch 11.0.8, a major version. The vulnerable copy (10.2.6) is required as ^10 by @expo/fingerprint, which hashes this repository's own files on a developer or build machine (EAS / OTA fingerprints); it never sees text a user sends and is not in the web bundle or the phone app, and none of our code calls minimatch.escape(). Drop this exception when Expo moves @expo/fingerprint to minimatch 11 (npm update, then npm run audit:gate). Re-checked 3 Dec 2026: the latest @expo/fingerprint (0.22.0) still asks for minimatch ^10, so nothing newer to move to.",
     "reviewBy": "2027-01-17"
+  },
+  {
+    "id": "GHSA-4x64-245j-54h4",
+    "package": "css-what",
+    "severity": "moderate",
+    "reason": "Published Dec 2026; fixed only in css-what 8.1.0, a major version. The copy (6.2.2) comes from react-native-svg 15 through css-select 5, which asks for css-what ^6, and react-native-svg's own fix would be a downgrade to 10 (npm's suggestion), so there is no safe upgrade yet. css-select is used only by react-native-svg's SvgCss / SvgCssUri / SvgXml, which the app never calls (checked 10 Dec 2026: no use in apps/mobile/src); our SVGs are our own icons drawn as components, never user input. The flaw (raw CSS delimiters re-emitted in selectors) needs attacker-written CSS selectors. Re-check when react-native-svg moves to css-select 6 / css-what 8.",
+    "reviewBy": "2027-01-17"
+  },
+  {
+    "id": "GHSA-2xp8-p559-r942",
+    "package": "css-what",
+    "severity": "moderate",
+    "reason": "Published Dec 2026; fixed only in css-what 8.1.0, a major version. The copy (6.2.2) comes from react-native-svg 15 through css-select 5, which asks for css-what ^6, and react-native-svg's own fix would be a downgrade to 10 (npm's suggestion), so there is no safe upgrade yet. css-select is used only by react-native-svg's SvgCss / SvgCssUri / SvgXml, which the app never calls (checked 10 Dec 2026: no use in apps/mobile/src); our SVGs are our own icons drawn as components, never user input. The flaw (deeply nested selectors overflow the parser stack) needs attacker-written CSS selectors. Re-check when react-native-svg moves to css-select 6 / css-what 8.",
+    "reviewBy": "2027-01-17"
+  },
+  {
+    "id": "GHSA-9j36-46c5-8qff",
+    "package": "css-what",
+    "severity": "moderate",
+    "reason": "Published Dec 2026; fixed only in css-what 8.1.0, a major version. The copy (6.2.2) comes from react-native-svg 15 through css-select 5, which asks for css-what ^6, and react-native-svg's own fix would be a downgrade to 10 (npm's suggestion), so there is no safe upgrade yet. css-select is used only by react-native-svg's SvgCss / SvgCssUri / SvgXml, which the app never calls (checked 10 Dec 2026: no use in apps/mobile/src); our SVGs are our own icons drawn as components, never user input. The flaw (serializing deeply nested selectors overflows the stack) needs attacker-written CSS selectors. Re-check when react-native-svg moves to css-select 6 / css-what 8.",
+    "reviewBy": "2027-01-17"
   }
 ]
