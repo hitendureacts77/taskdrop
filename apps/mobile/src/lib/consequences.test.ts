@@ -95,7 +95,7 @@ test('posting: each kind of post says what it sets going', () => {
 });
 
 test('every alert written here is used on a screen', () => {
-  const dirs = ['../screens/', '../components/', './'];
+  const dirs = ['../screens/', '../screens/taskDetail/', '../screens/taskManage/', '../screens/active/', '../screens/myTasks/', '../components/', './'];
   const src = dirs
     .flatMap((d) => readdirSync(new URL(d, import.meta.url)).filter((f) => /\.tsx?$/.test(f) && !/\.test\.ts$/.test(f) && f !== 'consequences.ts').map((f) => readFileSync(new URL(d + f, import.meta.url), 'utf8')))
     .join('\n');
