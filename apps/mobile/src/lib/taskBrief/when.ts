@@ -1,6 +1,7 @@
 export const WHEN_OPTIONS = [
   { key: 'now', label: 'Right now', hours: 2 },
   { key: 'today', label: 'Today', hours: 0 },
+  { key: 'tomorrow', label: 'Tomorrow', hours: 0 },
   { key: '2days', label: '2 days', hours: 48 },
   { key: 'weekend', label: 'This weekend', hours: 0 },
   { key: 'week', label: 'This week', hours: 24 * 7 },
@@ -14,6 +15,13 @@ export function dueFor(key: WhenKey, from = new Date()): Date {
     ninePm.setHours(21, 0, 0, 0);
     const soonest = new Date(from.getTime() + 3 * 3600000);
     return ninePm > soonest ? ninePm : soonest;
+  }
+  if (key === 'tomorrow') {
+    // The next calendar day by 9 pm, whatever the clock says now (12 Dec: 2:11 AM "tomorrow" is the 13th, not now + 48 h).
+    const end = new Date(from);
+    end.setDate(end.getDate() + 1);
+    end.setHours(21, 0, 0, 0);
+    return end;
   }
   if (key === 'weekend') {
     // Sunday 9 pm of this weekend (Sunday itself counts); past that, in 3 hours.

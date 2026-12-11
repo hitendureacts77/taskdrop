@@ -1,13 +1,12 @@
 import type { WhenKey } from './taskBrief';
 
 /**
- * Which "when" choice a request already names: today, tomorrow (the 2 days choice is the
- * closest) or this weekend. Simple English, plus a few Hindi and Telugu words in English
+ * Which "when" choice a request already names: today, tomorrow or this weekend. Simple English, plus a few Hindi and Telugu words in English
  * letters. The earliest word wins. Null when the text names no day.
  */
 const WORDS: { key: WhenKey; re: RegExp }[] = [
   { key: 'weekend', re: /\b(this weekend|weekends?|saturday|sunday|shaniwar|ravivar|shanivaram|aadivaram)\b/ },
-  { key: '2days', re: /\b(tomorrow|tmrw|tomorow|kal|repu)\b/ },
+  { key: 'tomorrow', re: /\b(tomorrow|tmrw|tomorow|kal|repu)\b/ },
   { key: 'today', re: /\b(today|tonight|this evening|this afternoon|aaj|ee roju)\b/ },
 ];
 

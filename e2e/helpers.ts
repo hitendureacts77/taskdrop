@@ -160,7 +160,8 @@ export async function tidyE2eTasks(call: ReturnType<typeof apiAs>): Promise<numb
   for (const t of mine.data) {
     if (!t.title.startsWith("[e2e")) continue;
     if (["OPEN", "LOCKED", "TASK_STARTED"].includes(t.status)) {
-      await call("cancelTask", { taskId: t.id, reason: "End-to-end test cleanup." });
+      const r = await call("cancelTask", { taskId: t.id, reason: "End-to-end test cleanup." });
+      if (!r.ok) console.warn(`tidyE2eTasks: cancel of "${t.title}" was refused`);
       n++;
     } else if (t.status === "WORK_DONE") {
       await call("confirmRelease", { taskId: t.id });
