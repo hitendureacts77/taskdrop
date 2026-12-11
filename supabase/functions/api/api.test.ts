@@ -1998,6 +1998,26 @@ await t("no username, no posting, offers, chat or money; reading and an unknown 
   assert.equal(asked, 1, "a read does not even ask");
 });
 
+await t("no 18+ check, no posting, offers, chat or money; reading, a pass and an unknown answer go ahead (H85)", async () => {
+  const task = { pillar: "services", title: "Fix tap", benchmarkMinor: 10000, timeLimitMinutes: 30 };
+  const no = () => Promise.resolve(false as boolean | undefined);
+  for (const op of ["createTask", "placeBid", "sendMessage", "lockBid", "huntSendFind", "inviteHelpers", "acceptInvite", "huntAcceptFind"]) {
+    const f = fake();
+    const r = await runOp(op, {}, ctx(f, { ageChecked: no }));
+    assert.ok(!r.ok && r.error.code === "AGE_REQUIRED" && r.error.message === "Confirm your date of birth first.", op);
+    assert.equal(f.calls.length, 0, op + ": nothing reached the database");
+  }
+  let asked = 0;
+  const unknown = () => { asked++; return Promise.resolve(undefined); };
+  assert.equal((await runOp("createTask", task, ctx(fake(), { ageChecked: unknown }))).ok, true, "a failed read never refuses");
+  assert.equal((await runOp("createTask", task, ctx(fake(), { ageChecked: () => Promise.resolve(true) }))).ok, true, "passed");
+  for (const op of ["listOpenTasks", "recordBirthDate", "markWorkDone", "cancelTask"]) {
+    const r = await runOp(op, {}, ctx(fake(), { ageChecked: unknown }));
+    assert.ok(r.ok || r.error.code !== "AGE_REQUIRED", op + " is not gated");
+  }
+  assert.equal(asked, 1, "only the first gated call asked; ops outside USERNAME_OPS never ask");
+});
+
 await t("a username can be changed but never emptied (plan 1.18)", async () => {
   for (const username of [null, "", "   "]) {
     const f = fake();

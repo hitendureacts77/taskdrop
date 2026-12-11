@@ -91,6 +91,8 @@ const cutoffCache = new StandingCache<SessionCutoff>(5_000);
  * is skipped next time; a "no" or "unknown" is asked again. Emptied when it grows past 5,000 people.
  */
 const usernameSeen = new Set<string>();
+// H85: people known to have passed the 18+ check (a pass is never undone here), bounded like usernameSeen.
+const ageSeen = new Set<string>();
 
 /** Which App Check results were logged lately, so the log shows who passes without a line per request. */
 const appCheckLog = new AppCheckLog();
@@ -353,8 +355,27 @@ async function handle(req: Request, requestId: string): Promise<Response> {
     })();
     return usernameAsk;
   };
+  // H85: the 18+ check, read the same way. No row or passed=false is "no"; a failed read is "unknown", never a refusal.
+  let ageAsk: Promise<boolean | undefined> | null = null;
+  const ageChecked = (): Promise<boolean | undefined> => {
+    if (ageSeen.has(userId)) return Promise.resolve(true);
+    ageAsk ??= (async () => {
+      const { data, error } = await db.from("age_checks").select("passed").eq("user_id", userId).maybeSingle();
+      if (error) return undefined;
+      const passed = (data as { passed?: unknown } | null)?.passed === true;
+      if (passed) {
+        if (ageSeen.size >= 5000) ageSeen.clear();
+        ageSeen.add(userId);
+      }
+      return passed;
+    })();
+    return ageAsk;
+  };
   // Started now, beside the rate counter it would otherwise wait behind (F6).
-  if (body.op !== "batch" && USERNAME_OPS.has(String(body.op))) void usernameSet().catch(() => undefined);
+  if (body.op !== "batch" && USERNAME_OPS.has(String(body.op))) {
+    void usernameSet().catch(() => undefined);
+    void ageChecked().catch(() => undefined);
+  }
   // A token stays valid after a suspension or a deletion (up to an hour), so the person's standing is read too.
   // Asked now, beside the limiter and the switches, so it adds no round trip of its own to a call.
   const standing = admin
@@ -470,7 +491,7 @@ async function handle(req: Request, requestId: string): Promise<Response> {
         (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil?.(job);
       }
     : undefined;
-  const ctx = { db: db as unknown as Db, userId, removeOwnFiles, catalogEmbeddings, catalogRpc, client, controls, phoneVerified, usernameSet, imagekit, memo: publicMemo, searchFill: admin ? searchFiller(admin) : undefined, chatGuard };
+  const ctx = { db: db as unknown as Db, userId, removeOwnFiles, catalogEmbeddings, catalogRpc, client, controls, phoneVerified, usernameSet, ageChecked, imagekit, memo: publicMemo, searchFill: admin ? searchFiller(admin) : undefined, chatGuard };
   const onUnexpected = (e: unknown) => {
     // Both finish in the background after the response is sent.
     background(log("error", "op failed", { op: String(body.op), user_id: userId, error: e instanceof Error ? e.message : String(e) }));

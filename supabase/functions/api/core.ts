@@ -63,6 +63,12 @@ export type Ctx = {
    */
   usernameSet?: () => Promise<boolean | undefined>;
   /**
+   * Whether the caller passed the 18+ check (migration 082, public.age_checks, H85); resolves undefined when it could
+   * not be read. Asked only for USERNAME_OPS, and only a known `false` refuses. Absent (tests, signed-out reads),
+   * nothing is refused for it.
+   */
+  ageChecked?: () => Promise<boolean | undefined>;
+  /**
    * The server copy's shared answers (plan 3.5b layer D). Used only for the ops on PUBLIC_MEMO_OPS and only while
    * `controls.public_cache_memo` is on; absent, null or off, every op runs as before.
    */
@@ -103,8 +109,12 @@ export const GENERIC = GENERIC_REFUSAL;
 export const USERNAME_OPS: ReadonlySet<string> = new Set([
   "createTask", "placeBid", "updateBid", "sendMessage", "sendCrewMessage", "askTaskQuestion", "answerTaskQuestion",
   "huntSendFind", "lockBid", "raiseTopUp", "startPromotion",
+  // H85: also start something with another person (a direct invite, taking one, accepting a hunt find).
+  "inviteHelpers", "acceptInvite", "huntAcceptFind",
 ]);
 export const USERNAME_REQUIRED_MESSAGE = "Pick a username first.";
+/** H85: the same ops also need the 18+ birth-date check (migration 082) answered. */
+export const AGE_REQUIRED_MESSAGE = "Confirm your date of birth first.";
 
 /** What a customer is told about a database failure. Never a table, column or policy name (_shared/refusal.ts). */
 export function safeMessage(err: DbError): string {

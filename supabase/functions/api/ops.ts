@@ -11,7 +11,7 @@
  */
 
 import { refusalFor } from "../_shared/controls.ts";
-import { type Ctx, type Db, type DbResult, GENERIC, OpError, type Op, USERNAME_OPS, USERNAME_REQUIRED_MESSAGE } from "./core.ts";
+import { type Ctx, type Db, type DbResult, GENERIC, OpError, type Op, AGE_REQUIRED_MESSAGE, USERNAME_OPS, USERNAME_REQUIRED_MESSAGE } from "./core.ts";
 import { MEDIA_OPS } from "./media.ts";
 import { sharedAnswer } from "./publicMemo.ts";
 import { READ_OPS } from "./reads.ts";
@@ -193,6 +193,10 @@ export async function runOp(name: unknown, args: unknown, ctx: Ctx, onUnexpected
   // Plan 1.18: no posting, offers, chat or money until the caller has a username. Only a known "no" refuses.
   if (USERNAME_OPS.has(name as string) && ctx.usernameSet && (await ctx.usernameSet()) === false) {
     return { ok: false, error: { message: USERNAME_REQUIRED_MESSAGE, code: "USERNAME_REQUIRED", details: null } };
+  }
+  // H85: the 18+ check (migration 082) is otherwise only enforced when onboarding finishes. Only a known "no" refuses.
+  if (USERNAME_OPS.has(name as string) && ctx.ageChecked && (await ctx.ageChecked()) === false) {
+    return { ok: false, error: { message: AGE_REQUIRED_MESSAGE, code: "AGE_REQUIRED", details: null } };
   }
   const started = performance.now();
   try {
