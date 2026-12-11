@@ -30,6 +30,7 @@ import { publicProfileStats } from '../../data/extras';
 import { fromRate, sendTaskParams, serviceDistance, serviceFactRows } from '../../lib/serviceFacts';
 import { isOnlyOnTaskDrop } from '../../lib/onlyOnTaskDrop';
 import { Detail } from './types';
+import { currentPriceMinor } from '../../lib/currentPrice';
 
 export function useTaskDetailState() {
   const t = useTheme();
@@ -41,7 +42,9 @@ export function useTaskDetailState() {
   const worker = mode === 'worker';
   // Wide desktop: the task on the left, the price, offer and poster on the right (components/TwoPane.tsx).
   const { twoPane: split, contentWidth } = useLayout();
-  const detail: Detail = useMemo(() => {
+  // The whole task row and the address the server gave this person (task 1.34: the worker reads the poster's card).
+  const [fullTask, setFullTask] = useState<Task | null>(null);
+  const listDetail: Detail = useMemo(() => {
     const row = params.row as FeedRow;
     return {
       id: row.id,
@@ -70,6 +73,11 @@ export function useTaskDetailState() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params.row]);
+  // H86: the price is the task's current read; the list price stands only until the read arrives.
+  const detail: Detail = useMemo(
+    () => ({ ...listDetail, amountMinor: currentPriceMinor(listDetail.amountMinor, fullTask) }),
+    [listDetail, fullTask],
+  );
   useDocumentTitle(detail.title);
 
   const [quote, setQuote] = useState(detail.amountMinor);
@@ -136,8 +144,6 @@ export function useTaskDetailState() {
     unit: string | null;
   } | null>(null);
   const [huntTask, setHuntTask] = useState<Task | null>(null);
-  // The whole task row and the address the server gave this person (task 1.34: the worker reads the poster's card).
-  const [fullTask, setFullTask] = useState<Task | null>(null);
   const [fullAddress, setFullAddress] = useState<string | null>(null);
 
   useEffect(() => {
