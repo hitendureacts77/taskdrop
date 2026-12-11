@@ -69,7 +69,7 @@ export function useMapLib(): MapLib | 'loading' | null {
   useEffect(() => {
     if (state !== 'loading') return;
     let alive = true;
-    loadMapLib()
+    void loadMapLib()
       .then((m) => alive && setState(m))
       .catch(() => alive && setState(null));
     return () => {
