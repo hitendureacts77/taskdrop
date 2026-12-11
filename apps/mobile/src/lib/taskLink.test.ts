@@ -50,7 +50,7 @@ test('B148 the shared-link handlers and the task page use it', () => {
   const widget = readFileSync(new URL('../widgets/HomeWidgets.android.tsx', import.meta.url), 'utf8');
   assert.match(widget, /readTaskLink\(taskId, getTask, roughPlace\)/);
   assert.doesNotMatch(widget, /\.catch\(\(\) => null\)/);
-  const page = readFileSync(new URL('../screens/TaskDetailScreen.tsx', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../screens/TaskDetailScreen.tsx', import.meta.url), 'utf8') + readFileSync(new URL('../screens/taskDetail/TaskLinkStates.tsx', import.meta.url), 'utf8');
   assert.match(page, /TASK_UNAVAILABLE/);
   assert.match(page, /params\.unavailable === true/);
   assert.match(page, /params\.loadFailed === true/);
