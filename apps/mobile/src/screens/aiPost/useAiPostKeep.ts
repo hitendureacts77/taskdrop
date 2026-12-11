@@ -217,7 +217,7 @@ export function useAiPostKeep(s: CtxA) {
     resumeArmed.current = false;
     setPhase('review');
     void postRef.current();
-  }, [hydrated, userId, resumeSignal]);
+  }, [hydrated, userId, resumeSignal, postRef, setPhase]);
 
   // Signed in from "Enhance my post with AI" on the guest sheet: run the rewrite once, now the account is here and
   // the kept post is back in place (this screen may be a new copy of the one the guest tapped on).
@@ -225,7 +225,7 @@ export function useAiPostKeep(s: CtxA) {
     if (!hydrated || !userId || guestSheet) return;
     if (!takeEnhanceAfterSignIn()) return;
     enhanceRef.current();
-  }, [hydrated, userId, guestSheet]);
+  }, [hydrated, userId, guestSheet, enhanceRef]);
 
   // Start from where the poster lives: most jobs are near home. The address saved as Home
   // first, then the profile's area. Never over a place already chosen or put back.
@@ -249,7 +249,7 @@ export function useAiPostKeep(s: CtxA) {
     return () => {
       alive = false;
     };
-  }, [hydrated, userId, guest]);
+  }, [hydrated, userId, guest, setPlace, setPlaceSource]);
 
   // Spoken words show in the box while the person talks: each partial result
   // replaces the last one after whatever was typed before they tapped Speak.

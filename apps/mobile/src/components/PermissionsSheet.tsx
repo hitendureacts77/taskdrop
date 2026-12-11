@@ -90,7 +90,7 @@ export function PermissionsSheet() {
           </View>
         ))}
         <Pressy
-          onPress={allow}
+          onPress={() => { void allow(); }}
           label={PERMISSIONS_SHEET_COPY.allow}
           style={{ marginTop: 4, minHeight: 52, borderRadius: 999, backgroundColor: hue, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.7 : 1 }}
         >

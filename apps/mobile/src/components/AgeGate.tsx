@@ -257,13 +257,15 @@ export function AgeLocked({
         <PrimaryButton
           label={actionLabel}
           busy={busy}
-          onPress={async () => {
-            setBusy(true);
-            try {
-              await onAction();
-            } finally {
-              setBusy(false);
-            }
+          onPress={() => {
+            void (async () => {
+              setBusy(true);
+              try {
+                await onAction();
+              } finally {
+                setBusy(false);
+              }
+            })();
           }}
           tone="quiet"
           style={desktop ? { ...deskBtn, marginTop: u(28) } : { marginTop: 28, borderRadius: 999 }}

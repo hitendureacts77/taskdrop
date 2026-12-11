@@ -525,7 +525,7 @@ function HireSearch() {
               {place ?? 'Anywhere'}
             </RNText>
           </Pressy>
-          <Pressy onPress={useMyLocation} label="Use my current location">
+          <Pressy onPress={() => { void useMyLocation(); }} label="Use my current location">
             <RNText style={tx('600', 12, locationOff ? t.colors.signalDeep : t.colors.accentDeep)}>
               {locating ? 'Locating…' : locationOff ? 'Location is off' : 'Use my location'}
             </RNText>

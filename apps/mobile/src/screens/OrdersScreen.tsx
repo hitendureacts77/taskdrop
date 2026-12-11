@@ -393,7 +393,7 @@ export function OrdersScreen() {
         <ListPage
           scrollProps={{
             contentContainerStyle: LIST_SCROLL,
-            refreshControl: <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.colors.accent} colors={[t.colors.accent]} />,
+            refreshControl: <RefreshControl refreshing={refreshing} onRefresh={() => { void refresh(); }} tintColor={t.colors.accent} colors={[t.colors.accent]} />,
           }}
           toolbar={{
             left: (
@@ -419,7 +419,7 @@ export function OrdersScreen() {
   }
 
   return (
-    <Screen scroll padded={false} onRefresh={refresh} refreshing={refreshing}>
+    <Screen scroll padded={false} onRefresh={() => { void refresh(); }} refreshing={refreshing}>
       <FadeIn duration={260}>
         <RNText
           style={tx('800', 24, t.colors.ink, {
