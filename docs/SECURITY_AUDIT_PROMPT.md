@@ -146,3 +146,48 @@ RLS on every table with an auto-enable trigger; client writes revoked; definer f
 | 8.2 Upload permissions | N/A | No uploads. |
 | 8.3 Execution prevention | N/A | No uploads. |
 
+
+# Round 2: 12 Dec 2026 (after the 2.29 refactor)
+
+Run on 12 Dec 2026 by Claude (Opus 5.5), read-only, from a fresh start (point 7 of card 2.20): each folder was audited by a new agent that had not seen round 1, against `origin/redesigned-2.0` of both repos after the 2.29 refactor (user app PRs 1005 to 1015, admin PRs 146 to 148). Same prompt, word for word ([docs/prompts/AUDIT_PROMPT_2_20.md](prompts/AUDIT_PROMPT_2_20.md)). Database facts come from staging only; production was not queried. The full reports (every verdict with its proof) are kept outside the repo in the session notes; this section is the summary.
+
+## Rating
+
+**ACCEPTABLE (yellow) for both folders.** No Critical or High finding. The refactor moved code but dropped no check: the 183 `api` op bodies (83 writes, 100 reads) match the code before PR 1005 line for line, and the admin's 101 server actions (99 counted in 2.29, plus 2 more found here) keep the same role and authenticator checks as before admin PR 147.
+
+| Folder | PASS | FAIL | PARTIAL | N/A | Round 1 (23 Nov) |
+|---|---|---|---|---|---|
+| Taskdrop user (app + supabase) | 36 | 1 | 4 | 0 | 29 / 2 / 9 / 1 |
+| Taskdrop administrator | 28 | 1 | 6 | 6 | 24 / 1 / 5 / 11 |
+| Total (82 verdicts) | 64 | 2 | 10 | 6 | 53 / 3 / 14 / 12 |
+
+## What changed since 23 Nov
+
+**Better (user):** 4.5 error leaks FAIL to PASS (PR 488); 3.6 PARTIAL to PASS (gateway lockdown on staging, H83, PR 783); 2.8 PARTIAL to PASS (this time all 157 definer functions that take an id and are callable by signed-in people were listed: every one checks the caller); 4.1, 5.4, 6.2, 6.3 PARTIAL to PASS.
+**Better (admin):** 3.1 PARTIAL to PASS; 4.5 FAIL to PARTIAL (money errors show a short reference; about 23 other places still show database text to staff).
+**Still open:** user 3.5 FAIL (H81: the website keeps the session in localStorage, and the page's script rule still allows `unsafe-inline` and `unsafe-eval`). User 7.1 PARTIAL (old F8: unset `ALLOWED_ORIGINS` falls back to the staging list).
+**New this round:** admin 2.8 FAIL (the admin folder now has its database checks read too, instead of N/A: holes H87 and H88). User 8.1 PARTIAL (upload names take any short extension, H95), user 5.1 PARTIAL (one low `node-forge` advisory with no dated exception, H96), admin 1.5 PARTIAL (source-map deletion relies on the Sentry default), admin 3.5 PARTIAL (`/api/live/token` hands the staff token to page script for live updates; accepted design, kept behind the nonce script rule).
+
+## Findings and holes
+
+| Hole | Level | Where | What | Done |
+|---|---|---|---|---|
+| H81 | Medium | `apps/mobile/src/lib/secureStorage.ts`, `vercel.json` | Web session in localStorage, script rule allows inline and eval (round 1 F1) | Still open: needs its own design task (hashes or nonces for the Expo web export, then a cookie or tab-only session) |
+| H87 | Low | migration 386 | Launch areas, CRM rules and the AI block asked for the authenticator code only in the panel. (The audit also named staff role changes; the database already guards those through `require_staff_permission`.) | Fixed, PR 1021 |
+| H88 | Medium | migration 386 | CRM notes, tags, segments, rules, launch areas and help-request changes were logged only by the panel, after the change | Fixed, PR 1021 |
+| H95 | Low | `supabase/functions/api/media.ts:123` | Any 1-5 letter file extension; direct Storage upload would skip the daily upload caps (reasoned, not seen) | Your call |
+| H96 | Low | `package-lock.json` | `node-forge` low advisory with no dated exception | Your call |
+
+The 2.14 hunt round of the same day (card 2.14) found H84 to H86, H89, H90 and the Lows H91 to H94 and H97 to H106; they are listed in the plan's holes table.
+
+## Fix order
+
+H88 and the 2.14 Mediums first (all fixed and merged 12 Dec), then H81 as its own task before outside testers, then the Lows on your "fix" or "accept".
+
+## Checklist summary (12 Dec)
+
+**User:** 1.1 PASS | 1.2 PASS | 1.3 PASS | 1.4 PASS | 1.5 PASS | 1.6 PASS | 2.1 PASS | 2.2 PASS | 2.3 PASS | 2.4 PASS | 2.5 PASS | 2.6 PASS | 2.7 PASS | 2.8 PASS | 3.1 PASS | 3.2 PASS | 3.3 PASS | 3.4 PASS | 3.5 FAIL | 3.6 PASS | 3.7 PASS | 3.8 PASS | 4.1 PASS | 4.2 PASS | 4.3 PASS | 4.4 PASS | 4.5 PASS | 4.6 PASS | 5.1 PARTIAL | 5.2 PASS | 5.3 PASS | 5.4 PASS | 5.5 PARTIAL | 6.1 PASS | 6.2 PASS | 6.3 PASS | 7.1 PARTIAL | 7.2 PASS | 8.1 PARTIAL | 8.2 PASS | 8.3 PASS
+
+**Admin:** 1.1 PASS | 1.2 PASS | 1.3 PASS | 1.4 PASS | 1.5 PARTIAL | 1.6 PARTIAL | 2.1 PASS | 2.2 PASS | 2.3 PASS | 2.4 PASS | 2.5 PASS | 2.6 PASS | 2.7 PASS | 2.8 FAIL | 3.1 PASS | 3.2 PARTIAL | 3.3 PASS | 3.4 PASS | 3.5 PARTIAL | 3.6 PASS | 3.7 PASS | 3.8 N/A | 4.1 PARTIAL | 4.2 PASS | 4.3 PASS | 4.4 PASS | 4.5 PARTIAL | 4.6 N/A | 5.1 PASS | 5.2 PASS | 5.3 PASS | 5.4 PASS | 5.5 PASS | 6.1 PASS | 6.2 PASS | 6.3 PASS | 7.1 PASS | 7.2 N/A | 8.1 N/A | 8.2 N/A | 8.3 N/A
+
+Round 3 (point 7 of the card: stop when no FAIL is left, at most three rounds) runs after H81 is fixed.
