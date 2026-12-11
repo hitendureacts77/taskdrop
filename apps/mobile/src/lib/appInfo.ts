@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
-import * as Device from 'expo-device';
+import { deviceOs } from './deviceOs';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /**
@@ -35,8 +35,9 @@ export function osVersion(): string | null {
       const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
       return ua ? ua.slice(0, 64) : null;
     }
-    const name = Device.osName ?? Platform.OS;
-    const version = Device.osVersion ?? String(Platform.Version);
+    const os = deviceOs();
+    const name = os.name ?? Platform.OS;
+    const version = os.version ?? String(Platform.Version);
     return `${name} ${version}`.slice(0, 64);
   } catch {
     return null;

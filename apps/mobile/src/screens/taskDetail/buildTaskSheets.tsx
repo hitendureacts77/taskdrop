@@ -6,7 +6,7 @@ import { formatINR } from '../../components/ui';
 import { getMyBid } from '../../data/api';
 import { ShareSheet } from '../../components/ShareSheet';
 import { PersonSheet } from '../../components/PersonSheet';
-import { BidSheet } from '../../components/BidSheet';
+import { BidSheet } from '../../components/lazyParts';
 import { OfferSentSheet } from '../../components/OfferSentSheet';
 import { DateTimeSheet } from '../../components/DateTimeSheet';
 import { sendOfferWords } from '../../lib/consequences';
