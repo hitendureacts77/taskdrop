@@ -1,0 +1,127 @@
+// @ts-expect-error TS5097: the unit tests run this file in plain Node, which needs the .ts extension
+import { type Topic, x } from '../topicTypes.ts';
+// @ts-expect-error TS5097: the unit tests run this file in plain Node, which needs the .ts extension
+import { REGULAR, REMOTE_OK } from '../language.ts';
+
+export const LEARNING_BUSINESS_TOPICS: Topic[] = [
+  // ------------------------------------------------- tutoring & education --
+  {
+    key: 'tutor',
+    category: 'Tutoring & Education',
+    noun: 'a tutor',
+    strong: /\b(tutor|teacher|teach|tuition|homework|maths|math|physics|chemistry|biology|science|accounts|economics|exam prep|exam preparation|board exam|jee|neet|upsc|cat exam|gre|ielts|toefl|coding class|spoken english|english speaking)\b/,
+    weak: /\b(learn|class|classes|lesson|study|exam|revision|subject)\b/,
+    asks: [
+      { question: 'Which level?', label: 'Level', options: ['Primary school', 'Classes 6–10', 'Classes 11–12', x('College', 1.3), x('Competitive exam', 1.6), 'Adult learner'], skipIf: /\b((class|grade|std|standard) ?\d+|college|university|jee|neet|upsc|cat exam|gre|ielts|toefl|board exam)\b/ },
+      { question: 'Online or in person?', label: 'Mode', options: ['Online', 'At my home', 'Either'], skipIf: REMOTE_OK },
+      { question: 'How many sessions?', label: 'Sessions', options: ['Just one', 'A few', 'Weekly, ongoing'], skipIf: REGULAR },
+    ],
+    bullets: ['Check the current level in the first session', 'Explain step by step with examples', 'Give practice questions after each session', 'Share progress with me regularly'],
+    skills: ['tutoring'],
+    budget: [300, 1000],
+    difficulty: 'medium',
+    onSite: false,
+  },
+  {
+    key: 'coach',
+    category: 'Tutoring & Education',
+    noun: 'a coach',
+    strong: /\b(yoga|gym|fitness|personal trainer|workout|zumba|dance|dancing|guitar|piano|keyboard (lessons?|class|classes)|play (the )?keyboard|singing|music lessons?|swimming|cricket coach|chess|drawing class|painting class|art class|driving lessons?|learn to drive)\b/,
+    asks: [
+      { question: 'What would you like to learn?', label: 'Skill', options: ['Yoga or fitness', 'Dance', 'Music or an instrument', 'Sport', 'Art', 'Driving'], skipIf: /\b(yoga|gym|fitness|workout|zumba|dance|guitar|piano|keyboard|singing|music|swimming|cricket|chess|drawing|art|driving|drive)\b/ },
+      { question: 'What’s your level?', label: 'Level', options: ['Complete beginner', 'Some experience', 'Advanced'] },
+      { question: 'Online or in person?', label: 'Mode', options: ['Online', 'At my home', 'At a park or studio'], skipIf: REMOTE_OK },
+      { question: 'How often?', label: 'Frequency', options: ['One session', 'Twice a week', 'Daily'], skipIf: REGULAR },
+    ],
+    bullets: ['Start with a short assessment', 'Plan sessions around my goal', 'Correct form and technique closely', 'Share practice tips between sessions'],
+    skills: ['coaching'],
+    budget: [400, 1200],
+    difficulty: 'medium',
+    onSite: false,
+  },
+  // ---------------------------------------------------- career & resume --
+  {
+    key: 'resume',
+    category: 'Career & Resume',
+    noun: 'resume help',
+    strong: /\b(resume|linkedin profile|linkedin|cover letter|ats|portfolio review|job application)\b/,
+    asks: [
+      { question: 'What do you need?', label: 'Need', options: [x('Review with suggestions', 0.7), x('Rewrite my resume', 1.5), x('LinkedIn profile', 1), x('Cover letter', 0.7)] },
+      { question: 'Which field?', label: 'Field', options: ['IT or software', 'Sales or marketing', 'Finance or accounts', 'Design or creative', 'Something else'] },
+      { question: 'How much experience do you have?', label: 'Experience', options: ['Fresher', '1–3 years', '3–8 years', x('8+ years', 1.5)] },
+    ],
+    bullets: ['Review the documents shared in chat', 'Give specific, line-by-line fixes', 'Make it ATS-friendly with the right keywords', 'Deliver an editable final version'],
+    skills: ['career_coaching', 'resume_writing'],
+    budget: [300, 1500],
+    difficulty: 'easy',
+    onSite: false,
+  },
+  {
+    key: 'career',
+    category: 'Career & Resume',
+    noun: 'career help',
+    strong: /\b(referral|refer me|mock interview|interview prep|interview preparation|career advice|career guidance|placement|internship|switch careers?|salary negotiation|job search)\b/,
+    weak: /\b(job|interview|career|hr)\b/,
+    asks: [
+      { question: 'What help do you need?', label: 'Need', options: ['An employee referral', 'Mock interview', 'Career advice', 'Job search help'], skipIf: /\b(referral|mock interview|interview prep)\b/ },
+      { question: 'Which field?', label: 'Field', options: ['IT or software', 'Sales or marketing', 'Finance', 'Government jobs', 'Something else'] },
+      { question: 'How should it happen?', label: 'Mode', options: ['Video call', 'Chat only', 'Meet in person'] },
+    ],
+    bullets: ['Understand my background and goal first', 'Give honest, specific feedback', 'Share clear next steps', 'Keep my details confidential'],
+    skills: ['career_coaching'],
+    budget: [300, 2000],
+    difficulty: 'easy',
+    onSite: false,
+  },
+  // ------------------------------------------------ business & consulting --
+  {
+    key: 'bizsetup',
+    category: 'Business & Consulting',
+    noun: 'business setup help',
+    strong: /\b(gst|gst registration|company registration|register (my |a )?(company|business|firm)|msme|udyam|trade licen[cs]e|fssai|food licen[cs]e|trademark|startup india|business plan|pitch deck)\b/,
+    weak: /\b(business|startup|licen[cs]e|registration|company)\b/,
+    asks: [
+      { question: 'What do you need?', label: 'Need', options: ['GST registration', 'Company or firm registration', 'A licence (FSSAI, trade…)', x('Business plan or pitch deck', 1.5), 'Trademark'] },
+      { question: 'What stage is the business at?', label: 'Stage', options: ['Just an idea', 'Starting soon', 'Already running'] },
+      { question: 'Do you have the documents ready?', label: 'Documents', options: ['Yes', 'Some of them', 'Need help knowing what’s needed'] },
+    ],
+    bullets: ['List every document needed upfront', 'Explain government fees separately from your fee', 'Share the application number once filed', 'Keep my documents private'],
+    skills: ['business_consulting', 'compliance'],
+    budget: [800, 4000],
+    difficulty: 'medium',
+    onSite: false,
+  },
+  {
+    key: 'tax',
+    category: 'Business & Consulting',
+    noun: 'tax and accounts help',
+    strong: /\b(tax return|tax filing|file (my )?taxes|income tax|gst return|gst filing|bookkeeping|accounting|accountant|ca help|chartered accountant|balance sheet|audit)\b/,
+    asks: [
+      { question: 'What do you need?', label: 'Need', options: ['File income tax return', x('GST returns', 1.2), x('Bookkeeping', 1.5), 'Tax advice'], skipIf: /\b(tax return|gst return|gst filing|bookkeeping|accounting)\b/ },
+      { question: 'What’s your income type?', label: 'Income', options: ['Salary', 'Business or freelance', 'Salary + other income', 'Capital gains'] },
+      { question: 'Who is it for?', label: 'For', options: ['Just me', 'Me and family', 'My business'] },
+    ],
+    bullets: ['Check all documents before filing', 'Explain deductions and refunds clearly', 'Share the acknowledgement after filing', 'Keep financial details confidential'],
+    skills: ['accounting', 'tax'],
+    budget: [500, 3000],
+    difficulty: 'medium',
+    onSite: false,
+  },
+  {
+    key: 'marketing',
+    category: 'Business & Consulting',
+    noun: 'marketing help',
+    strong: /\b(marketing|social media manager|manage my (instagram|page)|grow my (instagram|page|business)|followers|instagram growth|facebook ads|google ads|meta ads|ads campaign|digital marketing|promote my|promotion|content calendar)\b/,
+    weak: /\b(instagram|facebook|youtube|brand|promote|sales)\b/,
+    asks: [
+      { question: 'What marketing help?', label: 'Need', options: ['Manage social media', x('Run paid ads', 1.5), 'Content calendar', 'Marketing plan', 'Google Business profile'] },
+      { question: 'Which platform?', label: 'Platform', options: ['Instagram', 'Facebook', 'YouTube', 'Google', 'All of them'], skipIf: /\b(instagram|facebook|youtube|google)\b/ },
+      { question: 'For how long?', label: 'Duration', options: [x('One-time setup', 1), x('One month', 2), x('Ongoing', 3)] },
+    ],
+    bullets: ['Understand my business and audience first', 'Share a plan before posting or spending', 'Report results weekly', 'Never buy fake followers'],
+    skills: ['digital_marketing'],
+    budget: [1000, 6000],
+    difficulty: 'medium',
+    onSite: false,
+  },
+];

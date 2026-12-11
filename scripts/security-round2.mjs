@@ -19,7 +19,7 @@
  *
  * Needs EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY (public values). Exit 1 if anything got through.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
 import { fileURLToPath } from 'node:url';
 import { URL as SUPABASE_URL, api, headers, phoneAuth, signIn } from './lib/staging-session.mjs';
@@ -40,7 +40,8 @@ async function fuzz() {
   const meera = await signIn('9990000003');
 
   const names = new Set();
-  for (const f of ['reads.ts', 'writes.ts', 'media.ts']) {
+  const groupFiles = (dir) => readdirSync(`${root}supabase/functions/api/${dir}`).filter((f) => f.endsWith('.ts') && f !== 'shared.ts').sort().map((f) => `${dir}/${f}`);
+  for (const f of ['reads.ts', ...groupFiles('reads'), 'writes.ts', ...groupFiles('writes'), 'media.ts']) {
     const src = readFileSync(`${root}supabase/functions/api/${f}`, 'utf8');
     for (const m of src.matchAll(/^ {2}([a-z][A-Za-z]+):\s/gm)) names.add(m[1]);
   }

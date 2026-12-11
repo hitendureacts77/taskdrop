@@ -36,7 +36,7 @@ test('My regulars: a failed read shows a retry, not "No regulars yet"', () => {
   const src = read('../screens/RegularsScreen.tsx');
   assert.match(src, /loadMyRegulars\(\)/);
   assert.match(src, /list === null && failed \?/);
-  assert.match(read('../data/api.ts'), /export const loadMyRegulars = \(\) => ask<Regular\[\]>\('myRegulars'/);
+  assert.match(read('../data/api/crewRegulars.ts'), /export const loadMyRegulars = \(\) => ask<Regular\[\]>\('myRegulars'/);
 });
 
 test('Notify about a task: a failed read of the open tasks offers a retry instead of an empty list', () => {
