@@ -14,7 +14,7 @@ test('Contact support: Send is taken on the tap, so two taps in one instant open
 });
 
 test('Find work: a pull-to-refresh that lands after a newer search is dropped, and caps travel with their rows', () => {
-  const src = read('../screens/ExploreScreen.tsx');
+  const src = read('../screens/explore/FindWork.tsx');
   const refresh = between(src, 'const refresh = async', '// Tell the screen what is searched');
   assert.match(refresh, /const asked = question;/);
   assert.match(refresh, /if \(askingNow\.current !== asked\) return;/);
