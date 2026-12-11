@@ -60,19 +60,3 @@ export const COMMUNITY_OPS: Record<string, Op> = {
   },
 };
 
-/** A notification about a task the caller posted is the poster side's; about any other task, the worker side's. */
-async function sidesFor(ctx: Ctx, items: { id: string; task_id: string | null }[]): Promise<Record<string, string>> {
-  const taskIds = [...new Set(items.map((r) => r.task_id).filter((x): x is string => Boolean(x)))];
-  const owner = new Map<string, string>();
-  if (taskIds.length) {
-    // In groups, so a long list does not make a web address too long for the database; all asked at once (F7).
-    const groups = Array.from({ length: Math.ceil(taskIds.length / 100) }, (_, i) => taskIds.slice(i * 100, i * 100 + 100));
-    const answers = await Promise.all(groups.map((g) => ctx.db.from("tasks").select("id, poster_id").in("id", g)));
-    for (const res of answers) {
-      for (const t of (res.data ?? []) as { id: string; poster_id: string }[]) owner.set(t.id, t.poster_id);
-    }
-  }
-  const out: Record<string, string> = {};
-  for (const r of items) out[r.id] = !r.task_id ? "both" : owner.get(r.task_id) === ctx.userId ? "poster" : "worker";
-  return out;
-};
