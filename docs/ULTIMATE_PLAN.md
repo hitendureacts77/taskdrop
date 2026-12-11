@@ -3473,6 +3473,8 @@ flowchart LR
 
 **Goal:** nobody can steal your logins, your keys, your users' data or your money, and if someone tries, you hear about it within the hour. This step closes holes H2 to H12, H17, H20 to H29 and H71 to H76 from the Security section. H14 (2-step sign-in) is left open for now by your decision.
 
+**Tidy the code first, then security (your rule, 11 Dec).** Before any more security work on the code (the scan 2.25, the six holes 2.18, the audit prompt 2.20, the AI attacker 2.16, new hunt rounds 2.14), Claude first does task 2.29: optimise and refactor both code folders. A scan on code that is about to be reshaped is wasted. Your own account clicks (2.2, 2.3, 2.28) are not code and may go any time.
+
 **No new kind of check before launch (rule 11, CEO rewrite, 11 Nov).** Step 2 now holds six whole-app checks: the invited testers (2.13 E), the hunt (2.14), the AI attacker (2.16), the outside testers' advice (2.18), the debug loop (2.19) and the audit prompt (2.20). That is enough. Each runs **once**, at the time that makes it worth the most:
 
 | When | Check | Why then |
@@ -3487,6 +3489,7 @@ A new idea for a check becomes one round ("charter") of the debug loop. It does 
 
 | # | Do this | Who | Time | Needed for |
 |---|---|---|---|---|
+| 0 | **Tidy and speed up the code first** (2.29): SAY "start 2.29". Comes before rows 1, 2, 5 and 8 | Claude | about 15 minutes of yours (look at the report) | Every security row below |
 | 1 | **The audit prompt** (2.20): SAY "start 2.20". Read-only | Claude | 5 minutes of yours | Gate 2b, only if it finds a Critical or High |
 | 2 | **The six holes from the outside testers** (2.18, H71 to H76): SAY "start 2.18". Decision 30 is decided | Claude | 30 minutes of yours | Gate 2b |
 | 3 | **Your clicks:** spending alerts (2.2), lock the key stores (2.3), read the emergency guide (2.4, also proof 6 of 2.10) | You | about 1.5 hours | Gate 2b |
@@ -3533,6 +3536,7 @@ Every finding from 2.13 to 2.16 reaches you in one short form: a level, what hap
 | 2.26 Prompt-injection guard for the AI features (added 9 Dec) | **Done 9 Dec** (PR 967, staging) | Nothing |
 | 2.27 A limit per network address on the api (added 9 Dec) | **Done 9 Dec** (PR 967, migration 370, staging) | Nothing |
 | 2.28 Spend caps and alerts for every provider (added 9 Dec) | Table done 9 Dec (PR 967) | Waiting for your 3 clicks: Google Cloud ₹500 alert, ImageKit emails, Spaceship auto-renew |
+| 2.29 Tidy and speed up the code first (added 11 Dec, your rule) | Not started | Say "start 2.29". Every security task on the code waits for it |
 
 **On hold:** `ADMIN_SESSION_SECRET` is too short, but lengthening it is a key change. Razorpay says the account cannot be activated (you said "Later"). 2.1b is deferred by your choice. Gate 2a passed 27 Nov; Gate 2b is not ticked yet.
 
@@ -4821,7 +4825,7 @@ start 2.20
 </details>
 
 <details id="t2-25" data-short="Claude Security scanner">
-<summary>[BOTH] <b>2.25</b> The Claude Security scanner: a second AI reader over both code folders <small>· your time: about 20 minutes (Python install, one switch) · uses your Claude usage limits, no extra bill · added 23 Nov · waiting for your yes to run it (10 Dec)</small></summary>
+<summary>[BOTH] <b>2.25</b> The Claude Security scanner: a second AI reader over both code folders <small>· your time: about 20 minutes (Python install, one switch) · uses your Claude usage limits, no extra bill · added 23 Nov · waiting for your yes to run it (10 Dec), and runs only after 2.29 (tidy the code first)</small></summary>
 
 **Where this came from:** a video by Digital Benjamins ("Claude Code Security Plugin", 7 Aug 2026, https://www.youtube.com/watch?v=LdxjEZ8Yx2Q) where the maker scans their own live SaaS with Anthropic's new `claude-security` plugin. Claude checked the plugin's own docs page on 23 Nov (https://code.claude.com/docs/en/claude-security) so every command below is the official one, not the video's.
 
@@ -4929,6 +4933,29 @@ It is counted in the same database call as the per-person limit, so there is no 
 **Not checked** because they need your sign-in: Sentry and Inngest plans, Cloudflare billing, Google Cloud, Meta, ImageKit, Spaceship.
 
 **Found in passing:** `EXPO_TOKEN` in the secrets file is rejected by Expo as badly formatted (`EXPO_BUILDS_TOKEN` works). `OMNIROUTE_API_KEY` is still in the secrets file although H12 is closed.
+</details>
+
+<details id="t2-29" data-short="Tidy code first">
+<summary>[CLAUDE] <b>2.29</b> Tidy and speed up the code first, before any more security work <small>· your time: about 15 minutes (look at the report) · added 11 Dec, your rule: "code optimising or refactoring before you do anything on the security" · not started</small></summary>
+
+**Why first:** the security scan (2.25), the six holes (2.18), the audit prompt (2.20) and the AI attacker (2.16) all read the code. If the code is reshaped after them, their findings point at old lines and part of the work is done twice. So the code is tidied first, then checked.
+
+**The one rule:** nothing the user sees changes. Same screens, same look, same features (your redesign rule). Only the inside gets smaller, cleaner and faster.
+
+**What Claude does, in both code folders (user app and admin):**
+
+1. **Measure first:** bundle size of the web app, the slowest screens on taskdrop.in, the slowest `api` actions and database calls on staging (Supabase advisors and logs). Written down, so the after numbers can be compared.
+2. **Remove dead code:** files, exports, packages and feature switches nothing uses any more (a tool such as knip finds them; each removal checked by hand).
+3. **Merge copies:** the same logic written in two or three places becomes one shared helper.
+4. **Split the giant files:** very long screen and `api` files are split into smaller parts with clear names.
+5. **Speed:** fix the slow calls found in step 1 (extra round trips, missing indexes, re-renders, large images or packages loaded on first paint).
+6. **Stricter checks once:** unhandled promises, a missing `await`, hooks with missing inputs; fix what they find.
+7. **Prove nothing broke:** `npm run check`, the unit, database and contract tests, and the e2e runs pass before and after; a short before/after table of sizes and speeds.
+
+**How:** small pull requests, one area at a time, each merged when green. Database changes, the money flow and sign-in are touched only with care and a test first.
+
+**Done when:** the report is written (`docs/REFACTOR_2_29.md`), all checks are green, and you have looked at the before/after table. Then the security tasks may start.
+
 </details>
 
 > **GATE 2b: do not start Step 5 (production) until all of these are true**
@@ -8395,6 +8422,7 @@ Removed 9 Dec (backup in ~/.claude/skills-removed-2026-12-09): the gstack bundle
 
 ## Changelog
 
+- **2026-12-11 (New rule: tidy the code before security, task 2.29 added):** [x] you said "make sure code optimising or refactoring before you do anything on the security". Added task 2.29 (optimise and refactor both code folders, nothing the user sees changes) and put it first in Step 2's list. The scan (2.25), 2.18, 2.20, 2.16 and new hunt rounds now wait for it. Your account clicks (2.2, 2.3, 2.28) do not.
 - **2026-12-10 (Login check 10 Dec · Done 10 Dec 2026):** [x] Login check 10 Dec: staging sign-ins all work (phone code, username + password, WhatsApp, Google set-up, admin); fixed the username sheet hiding the wrong-password message. Production: you said "follow what is there in staging", production gets the staging code in the launch-day release that is already lined up (it waits for your Approve), which also lets admin test_admin in; no second release was started. Production phone sign-in still has no SMS; copying staging's on-screen test code there would let anyone sign in as any number, so on your "start" it was switched off in production (admin switch signin_phone off for all platforms, 10 Dec); WhatsApp sign-in has its own switch and comes once the SIM and Meta setup are done.
 - **2026-12-10 (Launch day, morning · in progress; waiting for your yes to the security scan, your clicks list and the Approve of the production release):** [x] you said "complete the launch day tasks". Ran `docs/LAUNCH_DAY_PROMPT.md` with your 9 Dec answers (no real money, taskdrop.in stays staging, Hyderabad, $0). [x] Phase 0 truth check: production was 692 commits and 58 database changes behind, missing the `app-media` and `whatsapp-webhook` functions (so the hourly production alarm failed); staging jobs, outbox, backups and the restore test green. [x] Phase 1: PRs 954 + admin 118/119 merged; 953 (Expo 58.1, native) and 955 (red) closed till after launch; 949/968/973 closed (lines carried here); the stale release run cancelled; about 20 finished work folders removed. [x] Security on the final code: no open Critical or High; the two copies proven separate (5.11); 335 database functions have a fixed search path and the cross-user test passed; production password minimum raised from 6 to 12 and changing a password now needs the current one (same as staging). [ ] The Claude Security scan (2.25) waits for your yes. [x] Everything live on staging (PR 989, `docs/LIVE_CHECKLIST.md`): offers, hiring and chat reach the other person in under 2 seconds, reconnects lose nothing, 19 timers green, forged and repeated webhooks refused; push on the phone still to check. [x] Search and public pages (PR 987): one main heading per page, Ideas page title, Play text corrected; live on production at the next release. Speed on a slow phone is red (one 5 MB script), after launch. [x] Staging debug round 11 (`docs/debug-loop/LEDGER.md`): no High; one real bug fixed (a database change skipped on staging, PR 991); staging slows down when many tests run at once (needs Supabase Pro, your call). Staff roles proven at the database: support, sales and viewer refused every money and staff action. [x] Production checked tool by tool; the address swap is written down step by step, not switched. [ ] Next: tests green on one commit, then the release to production.
 - **2026-12-09 (Claude tools cut to a short best list (section 'Claude tools we use') · Done 9 Dec 2026):** [x] short list of the Claude tools we use, with the rule to add nothing that duplicates one.
