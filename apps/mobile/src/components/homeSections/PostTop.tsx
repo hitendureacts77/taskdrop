@@ -40,7 +40,7 @@ import { personPin } from '../mapPins';
 import { LivePill, LiveSheet } from '../HomeLive';
 import { IdeasToPost } from '../HomeIdeas';
 import { HomeNeedsNow, usePosterNeedPick, usePosterNeeds } from '../HomeNeeds';
-import { NowSheet } from '../NowSheet';
+import { NowSheet } from '../lazyParts';
 import { useHomeLoad } from './useHomeLoad';
 import { useAskLocationOnArrival } from './useAskLocationOnArrival';
 import { JustPosted } from './JustPosted';

@@ -1,10 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal, Pressable, Text as RNText, View } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { GET_PATH, browserInfo, isAppleMobile } from '../lib/appDownload';
 import { Icon } from './Icon';
-import { QrCode } from './QrCode';
+import { lazyPart } from './lazyPart';
 import { tx } from './primitives';
+import { afterDraw } from '../lib/afterDraw';
+
+/** The code's own file (it carries the QR library, about 19 KB) is fetched after the first screen is drawn; until then a blank white tile of the same size shows. */
+function QrTile({ size }: { size: number }) {
+  return <View style={{ width: size, height: size, borderRadius: 10, backgroundColor: '#FFFFFF' }} />;
+}
+const QrCode = lazyPart(() => import('./QrCode').then((m) => m.QrCode), QrTile);
 
 /** The address the code opens: this site's own /get page (so a preview deploy points at itself). */
 function getUrl(): { url: string; shown: string } {
@@ -97,6 +104,8 @@ export function AppQrPopover({
 }) {
   const t = useTheme();
   const { url, shown } = getUrl();
+  // The popover is always mounted: have the code ready before anyone opens it.
+  useEffect(() => afterDraw(() => QrCode.preload()), []);
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: 'rgba(8,10,12,0.25)' }}>

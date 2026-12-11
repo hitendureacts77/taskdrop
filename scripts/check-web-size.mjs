@@ -7,7 +7,7 @@
  *   node scripts/check-web-size.mjs [distFolder]     (default apps/mobile/dist; run after `npm run web:export`)
  *
  * Raising the budget is allowed, on purpose and in the same pull request that needs it, with a reason in
- * the pull request. Measured 1 Dec 2026: 5,306,039 B raw / 1,381,073 B gzip before the split, 4,367,458 / 1,147,642 after; Sentry loaded after first paint: 2,598,382 / 734,159. Raised to 2,760,000 raw on 6 Dec (task 1.34, PR 920): the shared task card ships with the up-front task page. Raised to 2,770,000 raw on 6 Dec (task 1.33, PR 921): the splash and intro decide whether a new phone install sees the demo (the videos themselves load on demand). Raised to 2,785,000 raw on 7 Dec (task 1.40, PR 942): the alert words and the Offer results tab ship with the up-front task page and My tasks (the "You won the offer!" popup loads on demand).
+ * the pull request. Measured 1 Dec 2026: 5,306,039 B raw / 1,381,073 B gzip before the split, 4,367,458 / 1,147,642 after; Sentry loaded after first paint: 2,598,382 / 734,159. Raised to 2,760,000 raw on 6 Dec (task 1.34, PR 920): the shared task card ships with the up-front task page. Raised to 2,770,000 raw on 6 Dec (task 1.33, PR 921): the splash and intro decide whether a new phone install sees the demo (the videos themselves load on demand). Raised to 2,785,000 raw on 7 Dec (task 1.40, PR 942): the alert words and the Offer results tab ship with the up-front task page and My tasks (the "You won the offer!" popup loads on demand). Lowered to 2,730,000 raw / 775,000 gzip on 11 Dec (task 2.29): the offer sheet, the Emergency sheet, the app QR code and the phone-only device reader no longer ship in the first script (2,765,626 -> 2,705,081 raw, 786,644 -> 764,014 gzip).
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
 /** Bytes, for the scripts loaded at start together. */
-export const BUDGET = { raw: 2_785_000, gzip: 790_000 };
+export const BUDGET = { raw: 2_730_000, gzip: 775_000 };
 
 /** The local script files index.html loads (src="/..."), in order. */
 export function startScripts(indexHtml) {
