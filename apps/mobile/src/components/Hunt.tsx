@@ -28,6 +28,7 @@ import { uploadMedia, type PickedMedia } from '../lib/media';
 import { resolveCurrentPlace } from '../lib/location';
 import { useFees } from '../lib/useFees';
 import { claimCheckoutWindow, dropCheckoutWindow, handOffCheckoutWindow, newAutoPayToken } from '../lib/checkoutWindow';
+import { moneyPausedNow } from '../lib/useMoneyMode';
 import { isNeedsAccount, needAccount } from '../lib/guest';
 import { reportError } from '../lib/errors';
 import { HUNT_LINK } from '../lib/explainers';
@@ -213,7 +214,8 @@ export function HuntPosterPanel({ task, onChanged }: { task: HuntTask; onChanged
     if (busy) return;
     setBusy(find.id);
     // Web claims the payment tab inside this tap, before any wait (as when an offer is chosen).
-    const win = claimCheckoutWindow();
+    // M1: no payment tab while payments are off (the payment screen shows the off card instead).
+    const win = moneyPausedNow() ? null : claimCheckoutWindow();
     try {
       const out = await huntAcceptFind(find.id);
       setAccepting(null);

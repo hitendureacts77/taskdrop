@@ -1,23 +1,9 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import {
-  View,
-  Text as RNText,
-  Pressable,
-  ScrollView,
-  Modal,
-  TextInput,
-  ActivityIndicator,
-  Animated,
-  AppState,
-  Platform,
-  type TextInputInstance,
-} from 'react-native';
+import { View, Modal, Animated, AppState, Platform, type TextInputInstance } from 'react-native';
 import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path, Circle } from 'react-native-svg';
 import { useTheme } from '../providers/ThemeProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { getProfile } from '../data/api';
-import { tx } from './primitives';
 import { TopInsetUsedCtx } from './topInsetUsed';
 import { MapPicker } from './MapPicker';
 import { AddressForm } from './AddressForm';
@@ -31,11 +17,14 @@ import {
   searchProvider,
   describeCoords,
   formatAddress,
-  addressTagLabel,
   type AddressDetails,
   type PickedPlace,
 } from '../lib/location';
 import { rememberPlace, recentPlaces, loadRecentPlaces } from '../lib/recentPlaces';
+import { SearchBar } from './locationSheet/SearchBar';
+import { ResultsPanel } from './locationSheet/ResultsPanel';
+import { LocateButton } from './locationSheet/LocateButton';
+import { AddressPanel } from './locationSheet/AddressPanel';
 
 export type { PickedPlace };
 
@@ -68,57 +57,6 @@ const FALLBACK = { lat: 12.9716, lng: 77.5946 };
 /** Long enough that typing does not fire a request per keystroke. */
 const TYPING_PAUSE = 350;
 
-function PinIcon({ color, size = 20 }: { color: string; size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"
-        stroke={color}
-        strokeWidth={1.7}
-        strokeLinejoin="round"
-      />
-      <Circle cx={12} cy={10} r={2.6} stroke={color} strokeWidth={1.7} />
-    </Svg>
-  );
-}
-
-function SearchIcon({ color }: { color: string }) {
-  return (
-    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-      <Circle cx={11} cy={11} r={6.5} stroke={color} strokeWidth={1.8} />
-      <Path d="m16 16 4.5 4.5" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
-    </Svg>
-  );
-}
-
-function CrosshairIcon({ color }: { color: string }) {
-  return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-      <Circle cx={12} cy={12} r={6} stroke={color} strokeWidth={1.8} />
-      <Circle cx={12} cy={12} r={1.8} fill={color} />
-      <Path
-        d="M12 2v3M12 19v3M2 12h3M19 12h3"
-        stroke={color}
-        strokeWidth={1.8}
-        strokeLinecap="round"
-      />
-    </Svg>
-  );
-}
-
-function BackIcon({ color }: { color: string }) {
-  return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M15 5l-7 7 7 7"
-        stroke={color}
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
 
 export function LocationSheet({
   visible,
@@ -413,39 +351,6 @@ export function LocationSheet({
   const topInset = Math.max(insets.top, initialWindowMetrics?.insets.top ?? 0, Platform.OS === 'web' && bannerUp ? 36 : 12);
   const bottomInset = Math.max(insets.bottom, 12);
 
-  const tagOf = (place: PickedPlace) => addressTagLabel(place.details);
-
-  const listRow = (place: PickedPlace, key: string, muted = false) => (
-    <Pressable
-      key={key}
-      onPress={() => chooseResult(place)}
-      accessibilityRole="button"
-      accessibilityLabel={place.label}
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        paddingVertical: 14,
-        paddingHorizontal: 16,
-        backgroundColor: pressed ? t.colors.surface2 : 'transparent',
-      })}
-    >
-      <PinIcon color={muted ? t.colors.muted : t.colors.accentDeep} />
-      <View style={{ flex: 1 }}>
-        {tagOf(place) && (
-          <RNText style={tx('700', 13, t.colors.ink)}>{tagOf(place)}</RNText>
-        )}
-        <RNText
-          style={tx('400', tagOf(place) ? 13 : 15, tagOf(place) ? t.colors.muted : t.colors.ink, {
-            marginTop: tagOf(place) ? 2 : 0,
-          })}
-          numberOfLines={2}
-        >
-          {place.label}
-        </RNText>
-      </View>
-    </Pressable>
-  );
 
   if (step === 'form') {
     return (
@@ -485,256 +390,55 @@ export function LocationSheet({
           }}
         />
 
-        {/* ---- floating search bar ---- */}
-        <View
-          style={{
-            position: 'absolute',
-            left: 12,
-            right: 12,
-            top: topInset,
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 8,
-            backgroundColor: t.colors.bg,
-            borderRadius: 14,
-            paddingHorizontal: 12,
-            paddingVertical: Platform.OS === 'web' ? 10 : 6,
-            borderWidth: 1,
-            borderColor: t.colors.line,
-            shadowColor: '#000',
-            shadowOpacity: 0.16,
-            shadowRadius: 12,
-            shadowOffset: { width: 0, height: 4 },
-            elevation: 4,
-          }}
-        >
-          <Pressable
-            onPress={() => {
-              if (panelOpen) {
-                setPanelOpen(false);
-                setQuery('');
-                inputRef.current?.blur();
-              } else {
-                onCancel();
-              }
-            }}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel={panelOpen ? 'Close search' : 'Close'}
-          >
-            <BackIcon color={t.colors.ink} />
-          </Pressable>
-          <TextInput
-            ref={inputRef}
-            value={query}
-            onChangeText={(v) => {
-              setQuery(v);
-              setPanelOpen(true);
-            }}
-            onFocus={() => setPanelOpen(true)}
-            placeholder="Search an area, street or landmark"
-            placeholderTextColor={t.colors.muted}
-            returnKeyType="search"
-            style={tx('400', 15, t.colors.ink, { flex: 1, paddingVertical: 8 })}
-          />
-          {searching ? <ActivityIndicator size="small" color={t.colors.accent} /> : null}
-          {!searching && query.length === 0 ? <SearchIcon color={t.colors.muted} /> : null}
-        </View>
+        <SearchBar
+          topInset={topInset}
+          panelOpen={panelOpen}
+          query={query}
+          searching={searching}
+          inputRef={inputRef}
+          setPanelOpen={setPanelOpen}
+          setQuery={setQuery}
+          onCancel={onCancel}
+        />
 
         {/* ---- results / recents, over the map ---- */}
         {panelOpen && (
-          <View
-            style={{
-              position: 'absolute',
-              left: 12,
-              right: 12,
-              top: topInset + 62,
-              maxHeight: '55%',
-              backgroundColor: t.colors.bg,
-              borderRadius: 14,
-              borderWidth: 1,
-              borderColor: t.colors.line,
-              overflow: 'hidden',
-              shadowColor: '#000',
-              shadowOpacity: 0.16,
-              shadowRadius: 12,
-              shadowOffset: { width: 0, height: 4 },
-              elevation: 4,
-            }}
-          >
-            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-              {query.trim().length < 2 && recents.length > 0 && (
-                <>
-                  <RNText
-                    style={tx('400', 11, t.colors.muted, {
-                      letterSpacing: 1.5,
-                      paddingHorizontal: 16,
-                      paddingTop: 14,
-                      paddingBottom: 4,
-                    })}
-                  >
-                    RECENT
-                  </RNText>
-                  {recents
-                    .filter((r) => r.lat != null && r.lng != null)
-                    .map((r, i) => listRow(r, `recent-${i}`, true))}
-                </>
-              )}
-
-              {query.trim().length < 2 && recents.length === 0 && (
-                <RNText style={tx('400', 13, t.colors.muted, { padding: 16, lineHeight: 19 })}>
-                  Type an area and pick it from the list — the map will move there, and you can
-                  still drag the pin to the exact spot.
-                </RNText>
-              )}
-
-              {results?.map((r, i) => listRow(r, `hit-${i}`))}
-
-              {results?.length === 0 && !searching && (
-                <RNText style={tx('400', 13, t.colors.muted, { padding: 16, lineHeight: 19 })}>
-                  Nothing matched “{query.trim()}”. Close this and drag the map instead — the pin is
-                  what gets saved, not the text.
-                </RNText>
-              )}
-
-              {(results?.length ?? 0) > 0 && (
-                <RNText
-                  style={tx('400', 11, t.colors.muted, {
-                    paddingHorizontal: 16,
-                    paddingVertical: 10,
-                  })}
-                >
-                  {provider === 'google' ? 'Results from Google Maps.' : 'Results from OpenStreetMap.'}
-                </RNText>
-              )}
-            </ScrollView>
-          </View>
+          <ResultsPanel
+            topInset={topInset}
+            query={query}
+            recents={recents}
+            results={results}
+            searching={searching}
+            provider={provider}
+            chooseResult={chooseResult}
+          />
         )}
 
         {/* ---- current location, sitting just above the address panel ---- */}
         {!panelOpen && (
-          <Pressable
-            onPress={() => void (blocked ? fixLocation() : findMe())}
-            accessibilityRole="button"
-            accessibilityLabel={blocked ? 'Turn on location' : 'Move the map to my current location'}
-            style={({ pressed }) => ({
-              position: 'absolute',
-              right: 14,
-              bottom: panelHeight + 14,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-              paddingHorizontal: 14,
-              paddingVertical: 11,
-              borderRadius: 999,
-              backgroundColor: t.colors.bg,
-              borderWidth: 1,
-              borderColor: t.colors.line,
-              shadowColor: '#000',
-              shadowOpacity: 0.18,
-              shadowRadius: 10,
-              shadowOffset: { width: 0, height: 3 },
-              elevation: 4,
-              transform: [{ scale: pressed ? 0.96 : 1 }],
-            })}
-          >
-            {locating ? (
-              <ActivityIndicator size="small" color={t.colors.accent} />
-            ) : (
-              <CrosshairIcon color={t.colors.accentDeep} />
-            )}
-            <RNText style={tx('700', 13, blocked ? t.colors.signalDeep : t.colors.accentDeep)}>
-              {locating ? 'Locating…' : blocked ? 'Turn on location' : 'Use my location'}
-            </RNText>
-          </Pressable>
+          <LocateButton
+            blocked={blocked}
+            locating={locating}
+            panelHeight={panelHeight}
+            fixLocation={fixLocation}
+            findMe={findMe}
+          />
         )}
 
         {/* ---- the address panel: always there, always the truth ---- */}
-        <Animated.View
-          onLayout={(e) => setPanelHeight(Math.round(e.nativeEvent.layout.height))}
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            bottom: 0,
-            paddingHorizontal: 20,
-            paddingTop: 18,
-            paddingBottom: bottomInset + 6,
-            backgroundColor: t.colors.bg,
-            borderTopLeftRadius: 22,
-            borderTopRightRadius: 22,
-            shadowColor: '#000',
-            shadowOpacity: 0.14,
-            shadowRadius: 16,
-            shadowOffset: { width: 0, height: -4 },
-            elevation: 12,
-            transform: [
-              { translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [220, 0] }) },
-            ],
-          }}
-        >
-          <RNText style={tx('400', 10, t.colors.muted, { letterSpacing: 1.4 })}>
-            PIN IS ON
-          </RNText>
-          <RNText style={tx('800', 17, t.colors.ink, { marginTop: 5, letterSpacing: -0.3 })} numberOfLines={2}>
-            {naming ? 'Working out where that is…' : pinLabel || 'Drag the map to set your spot'}
-          </RNText>
-          <RNText style={tx('400', 11, t.colors.muted, { marginTop: 4 })}>
-            {pin.lat.toFixed(5)}, {pin.lng.toFixed(5)}
-          </RNText>
-
-          {note && (
-            <View style={{ marginTop: 10 }}>
-              <RNText style={tx('600', 12, t.colors.signalDeep, { lineHeight: 17 })}>{note}</RNText>
-              {blocked && (
-                <Pressable
-                  onPress={() => {
-                    void openLocationSettings(blockedKind ?? undefined).then((opened) => {
-                      if (!opened) {
-                        // A browser will not let a page open its own permission
-                        // settings, so say where the control actually is.
-                        setNote(
-                          'Allow Location for this site in your browser settings, then reload. Some in-app browsers cannot grant it at all — open the site in Chrome or Safari instead.',
-                        );
-                      }
-                    });
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Open location settings"
-                  style={({ pressed }) => ({
-                    alignSelf: 'flex-start',
-                    marginTop: 9,
-                    paddingHorizontal: 14,
-                    paddingVertical: 9,
-                    borderRadius: 999,
-                    borderWidth: 1,
-                    borderColor: t.colors.line,
-                    backgroundColor: t.colors.surface,
-                    transform: [{ scale: pressed ? 0.96 : 1 }],
-                  })}
-                >
-                  <RNText style={tx('700', 12, t.colors.accentDeep)}>Open settings</RNText>
-                </Pressable>
-              )}
-            </View>
-          )}
-
-          <Pressable
-            onPress={confirmPin}
-            accessibilityRole="button"
-            accessibilityLabel="Confirm this location"
-            style={({ pressed }) => ({
-              marginTop: 14,
-              backgroundColor: t.colors.btn,
-              borderRadius: 999,
-              paddingVertical: 15,
-              alignItems: 'center',
-              transform: [{ scale: pressed ? 0.97 : 1 }],
-            })}
-          >
-            <RNText style={tx('700', 15, t.colors.onAccent)}>Confirm location</RNText>
-          </Pressable>
-        </Animated.View>
+        <AddressPanel
+          rise={rise}
+          bottomInset={bottomInset}
+          setPanelHeight={setPanelHeight}
+          naming={naming}
+          pinLabel={pinLabel}
+          pin={pin}
+          note={note}
+          setNote={setNote}
+          blocked={blocked}
+          blockedKind={blockedKind}
+          confirmPin={confirmPin}
+        />
       </View>
     </Modal>
   );

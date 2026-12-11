@@ -33,7 +33,10 @@ function code(src: string): string {
 
 test("no api read asks for every column, except the allow-list", () => {
   const found: Record<string, number> = {};
-  for (const file of readdirSync(DIR).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && f !== "columns.ts")) {
+  // reads/ and writes/ hold the op groups split out of reads.ts and writes.ts (plan 2.29); they are scanned as "reads/<file>".
+  const own = (f: string) => f.endsWith(".ts") && !f.endsWith(".test.ts") && f !== "columns.ts";
+  const files = [...readdirSync(DIR).filter(own), ...["reads", "writes"].flatMap((d) => readdirSync(join(DIR, d)).filter(own).map((f) => `${d}/${f}`))];
+  for (const file of files) {
     const src = code(readFileSync(join(DIR, file), "utf8"));
     for (const m of src.matchAll(/\.select\(\s*(?:\)|(["'`])([^"'`]*)\1)/g)) {
       const args = m[2] ?? "";
@@ -55,7 +58,7 @@ test("no api read asks for every column, except the allow-list", () => {
 });
 
 test("no join asks for every column of tasks", () => {
-  for (const file of ["reads.ts", "writes.ts", "ops.ts", "guest.ts"]) {
+  for (const file of ["reads.ts", "writes.ts", "ops.ts", "guest.ts", ...["reads", "writes"].flatMap((d) => readdirSync(join(DIR, d)).filter((f) => f.endsWith(".ts")).map((f) => `${d}/${f}`))]) {
     assert.ok(!/tasks\(\*\)/.test(code(readFileSync(join(DIR, file), "utf8"))), `${file} embeds tasks(*)`);
   }
 });

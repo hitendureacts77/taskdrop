@@ -26,7 +26,7 @@ import { canDropHire, canTapPay, openPaidTask, payButtonMode, payOutcome, payWai
 import { PaymentSheet } from '../components/PaymentSheet';
 import { hireFineNote } from '../lib/closeTaskText';
 import { MoneyFlowSteps, firstName } from '../components/HireMoneyFlow';
-import { isWaitingForPayee, waitingOnWorkerPayee } from '../lib/moneyText';
+import { PAYMENTS_OFF_REFUSAL, isPaymentsOff, isWaitingForPayee, paymentsOff, paymentsOffCard, waitingOnWorkerPayee } from '../lib/moneyText';
 import { useFees } from '../lib/useFees';
 import { dropHireWords } from '../lib/consequences';
 import { Pressy, tx } from '../components/primitives';
@@ -76,6 +76,8 @@ export function EscrowScreen() {
   const cancelPct = liveFees.cancelFine ?? FEES.POST_START_CANCEL_PENALTY_PCT;
   const { mode: money, loaded: modeLoaded, refresh: askMode } = useMoneyMode();
   const ready = modeLoaded && money !== null;
+  // M1: the server says payments are off (money paused): an off card instead of Pay, and nothing opens a payment.
+  const off = paymentsOff(money);
   const [checkout, setCheckout] = useState<{ url?: string; html?: string } | null>(null);
   const [payOpen, setPayOpen] = useState(false);
   const [testPay, setTestPay] = useState(false);
@@ -209,7 +211,7 @@ export function EscrowScreen() {
   };
 
   const pay = async (handed?: Window | null) => {
-    if (busy || !taskId || !ready) return;
+    if (busy || !taskId || !ready || off) return;
     setBusy(true);
     setStale(false);
     // web: claimed inside the tap, filled below. Hire-and-pay hands over the tab its confirm tap claimed (A6).
@@ -230,7 +232,12 @@ export function EscrowScreen() {
       dropCheckoutWindow(winRef.current);
       // The worker has not added where to be paid yet: a calm waiting state, not an error.
       if (e instanceof Error && isWaitingForPayee(e.message)) setPayeeWait(true);
-      else flash(e instanceof Error ? e.message : 'Could not start the payment. Nothing was charged.');
+      else {
+        // M1: payments were switched off since this screen asked: ask again, so the off card replaces Pay.
+        const offNow = e instanceof Error && isPaymentsOff(e.message);
+        if (offNow) void askMode();
+        flash(offNow ? PAYMENTS_OFF_REFUSAL : e instanceof Error ? e.message : 'Could not start the payment. Nothing was charged.');
+      }
       // Refused because the hire ended meanwhile (dropped or expired on another device): show that, not a live Pay.
       void getTaskHold(taskId)
         .then((h) => payOutcome(h?.status) !== 'open' && afterCheck(h?.status))
@@ -295,13 +302,13 @@ export function EscrowScreen() {
       dropCheckoutWindow(handed);
       return;
     }
-    if (!ready || lockedMinor === null || !taskId) {
+    if (!ready || off || lockedMinor === null || !taskId) {
       dropCheckoutWindow(handed);
       return;
     }
     void pay(handed);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoPay, modeLoaded, ready]);
+  }, [autoPay, modeLoaded, ready, off]);
 
   const mode = payButtonMode({ busy, waiting, stale });
   /** Stop waiting and look for the money again, for another two minutes. */
@@ -434,6 +441,26 @@ export function EscrowScreen() {
     </View>
   );
 
+  // M1: payments are off (money paused). The same calm card as waiting, with the same way to choose again.
+  const offWords = paymentsOffCard('hire');
+  const offCard = (
+    <View
+      accessibilityLiveRegion="polite"
+      style={{ backgroundColor: t.colors.accentSoft, borderWidth: 1, borderColor: t.colors.accentBorder, borderRadius: 14, padding: 16 }}
+    >
+      <RNText style={tx('700', 15, t.colors.accentDeep)}>{offWords.title}</RNText>
+      <RNText style={tx('400', 13, t.colors.accentDeep, { marginTop: 6, lineHeight: 19.5 })}>{offWords.body}</RNText>
+      <Pressy
+        onPress={() => setDropAsk(true)}
+        disabled={dropping}
+        scaleTo={0.97}
+        style={{ marginTop: 12, borderRadius: 999, borderWidth: 1, borderColor: t.colors.accentBorder, paddingVertical: 12, alignItems: 'center', opacity: dropping ? 0.6 : 1 }}
+      >
+        <RNText style={tx('700', 14, t.colors.accentDeep)}>{pickOther}</RNText>
+      </Pressy>
+    </View>
+  );
+
   // Poster sweep: the hire ended, it is already paid, the money is going back, or staff are checking the amount.
   const endedText: Record<Exclude<PayOutcome, 'open'>, { title: string; body: string; cta: string }> = {
     held: hunt
@@ -478,7 +505,7 @@ export function EscrowScreen() {
     </View>
   ) : null;
 
-  const payButton = endedCard ?? (payeeWait ? waitCard : (
+  const payButton = endedCard ?? (off ? offCard : payeeWait ? waitCard : (
     <Pressy
       onPress={() =>
         mode === 'stale' ? checkAgain() : !modeLoaded ? undefined : !ready ? void askMode() : canTapPay(mode) ? void pay() : undefined
@@ -515,7 +542,7 @@ export function EscrowScreen() {
   // A7: while waiting, a way back into the same payment; after two minutes, say what is happening.
   const linkStyle = { paddingVertical: 8, paddingHorizontal: 6, alignItems: 'center' as const };
   const payStatus =
-    !payeeWait && !ended && (mode === 'waiting' || mode === 'stale') ? (
+    !off && !payeeWait && !ended && (mode === 'waiting' || mode === 'stale') ? (
       <View style={{ marginTop: 10 }}>
         {mode === 'stale' ? (
           <View
@@ -543,7 +570,7 @@ export function EscrowScreen() {
 
   // 332: a wrong or automatic pick can be changed before paying, without closing the post.
   const dropLink =
-    !payeeWait && !ended && canDropHire({ unpaid, mode, sheetOpen: payOpen || testPay }) ? (
+    !off && !payeeWait && !ended && canDropHire({ unpaid, mode, sheetOpen: payOpen || testPay }) ? (
       <Pressy onPress={() => setDropAsk(true)} disabled={dropping} style={[linkStyle, { marginTop: 10 }]}>
         <RNText style={tx('600', 13, t.colors.accentDeep)}>{pickOther}</RNText>
       </Pressy>

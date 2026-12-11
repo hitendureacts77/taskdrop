@@ -69,7 +69,7 @@ export function useMapLib(): MapLib | 'loading' | null {
   useEffect(() => {
     if (state !== 'loading') return;
     let alive = true;
-    loadMapLib()
+    void loadMapLib()
       .then((m) => alive && setState(m))
       .catch(() => alive && setState(null));
     return () => {
@@ -190,7 +190,9 @@ export function installLayers(map: Gl.Map, colours: LayerColours): void {
 
 /** Feeds the shape sources (call when the map stops moving). */
 export function setShapes(map: Gl.Map, shapes: Shapes): void {
-  const put = (id: string, data: unknown) => (map.getSource(id) as Gl.GeoJSONSource | undefined)?.setData(data as GeoJSON.FeatureCollection);
+  const put = (id: string, data: unknown) => {
+    void (map.getSource(id) as Gl.GeoJSONSource | undefined)?.setData(data as GeoJSON.FeatureCollection);
+  };
   put(SRC.ring, shapes.ring);
   put(SRC.areas, shapes.areas);
   put(SRC.glow, shapes.glow);

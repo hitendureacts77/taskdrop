@@ -17,6 +17,7 @@ import { publicProfileStats } from '../data/extras';
 import { leftTasksLine } from '../lib/leftTasks';
 import { reportError } from '../lib/errors';
 import { hireRefusal } from '../lib/moneyText';
+import { moneyPausedNow } from '../lib/useMoneyMode';
 import { formatDeadline } from '../components/DateTimeSheet';
 import { FEES } from '@taskdrop/rules';
 import { HireConfirm } from '../components/HireMoneyFlow';
@@ -216,7 +217,8 @@ export function CompareScreen() {
     if (pickRow.bidId) {
       setBusy(true);
       // One confirm (review A6): web claims the payment tab inside this tap, before any wait.
-      const win = taskId ? claimCheckoutWindow() : null;
+      // M1: no payment tab while payments are off (the payment screen shows the off card instead).
+      const win = taskId && !moneyPausedNow() ? claimCheckoutWindow() : null;
       try {
         // The price and finish date shown are the ones hired on: a changed offer is refused (B53, 227).
         await lockBid(pickRow.bidId, 'one_time', pickRow.priceMinor, pickRow.canFinishBy ?? null);

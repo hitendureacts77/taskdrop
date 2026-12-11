@@ -13,6 +13,8 @@ import { useTheme } from '../providers/ThemeProvider';
 import { tx } from './primitives';
 import { moneyPayoutSetup, type PayeeStatus } from '../data/api';
 import { useKeyboardClearance } from '../lib/useKeyboardClearance';
+import { useMoneyMode } from '../lib/useMoneyMode';
+import { paymentsOff, paymentsOffCard } from '../lib/moneyText';
 
 /**
  * "Get paid": a worker adds the name on their PAN, the PAN, and a UPI id or bank account once.
@@ -51,6 +53,9 @@ export function GetPaidSheet({
 
   const panelRef = useRef<ViewInstance>(null);
   const lift = useKeyboardClearance(panelRef);
+  // M1: payments are off (money paused): the server refuses payout set-up, so the form is not shown at all.
+  const { mode } = useMoneyMode();
+  const off = paymentsOff(mode);
 
   const clear = () => {
     setName('');
@@ -198,6 +203,18 @@ export function GetPaidSheet({
                 style={{ marginTop: 20, backgroundColor: t.colors.btn, borderRadius: 999, paddingVertical: 15, alignItems: 'center' }}
               >
                 <RNText style={tx('700', 15, t.colors.onAccent)}>Done</RNText>
+              </Pressable>
+            </>
+          ) : off ? (
+            <>
+              <RNText style={tx('800', 20, t.colors.ink, { letterSpacing: -0.4 })}>{paymentsOffCard('payee').title}</RNText>
+              <RNText style={tx('400', 13, t.colors.muted, { marginTop: 8, lineHeight: 19 })}>{paymentsOffCard('payee').body}</RNText>
+              <Pressable
+                onPress={close}
+                accessibilityRole="button"
+                style={{ marginTop: 20, backgroundColor: t.colors.btn, borderRadius: 999, paddingVertical: 15, alignItems: 'center' }}
+              >
+                <RNText style={tx('700', 15, t.colors.onAccent)}>Close</RNText>
               </Pressable>
             </>
           ) : (

@@ -75,7 +75,7 @@ function useFirstSymbolLayer(isDark: boolean): string | null | undefined {
       return;
     }
     let live = true;
-    fetch(url)
+    void fetch(url)
       .then((r) => r.json())
       .then((j: { layers?: { id: string; type: string }[] }) => j.layers?.find((l) => l.type === 'symbol')?.id ?? null)
       .catch(() => null)
@@ -479,9 +479,11 @@ function NativeJobsMap({ me, pins, selectedId, onSelect, height = 320, ringKm = 
           size={fill ? 48 : 40}
           right={fill ? 16 : 8}
           bottom={(fill ? 40 : 38) + padBottom}
-          onPress={async () => {
-            const at = await locating.locate((p) => move(p, 14, 500));
-            if (!at && me) move(me, START_ZOOM, 400);
+          onPress={() => {
+            void (async () => {
+              const at = await locating.locate((p) => move(p, 14, 500));
+              if (!at && me) move(me, START_ZOOM, 400);
+            })();
           }}
         />
       )}

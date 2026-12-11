@@ -1,12 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, BackHandler, Easing, View, Text as RNText, ScrollView, PanResponder, Platform, Keyboard, type ScrollViewInstance, type ViewInstance } from 'react-native';
+import {
+  BackHandler,
+  View,
+  Text as RNText,
+  ScrollView,
+  Platform,
+  Keyboard,
+  type ScrollViewInstance,
+  type ViewInstance,
+} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav, useFocusTick } from '../providers/NavProvider';
 import { useMode } from '../providers/ModeProvider';
-import { attachPosters } from '../data/api';
-import { remoteTasks, tasksNear, workersNear, type NearbyWorker } from '../data/extras';
 import { JobsMap, mapWords, type JobPin } from './JobsMap';
 import { HelperSheet } from './HelperSheet';
 import { hireColours } from './MapMarkers';
@@ -26,20 +33,40 @@ import {
   Segmented,
   StatusPill,
   kmValue,
-  type MapArea,
   type MapJob,
 } from './NearMapParts';
-import { DropFilters, FiltersButton, FiltersPanel, JobChips, PlaceRow, QuickChip, WorkSwitch } from './MapFilterParts';
+import {
+  DropFilters,
+  FiltersButton,
+  FiltersPanel,
+  JobChips,
+  PlaceRow,
+  QuickChip,
+  WorkSwitch,
+} from './MapFilterParts';
 import { distanceKm, postedToday, withinReach } from '../lib/mapReach';
 import { pickSide, sideOptions } from '../lib/mapSides';
 import { FAIR_RULES_HELPERS, auctionIds, liftPromoted, pickPromotedItems } from '../lib/promoted';
 import { usePromotedLive } from '../lib/usePromotedLive';
 import { FairRulesNote } from './PromotedPill';
-import { REMOTE_LIMIT, capped, matchesSearch } from '../lib/findWorkRead';
-import { DEFAULT_FILTERS, KM_STEPS, changedFilters, clearJobFilters, filterJobs, WORK_LABELS, jobsSummary, mapPillText, matchesJob, narrowsJobs, searchTail, type MapFilters } from '../lib/mapFilters';
+import { capped, matchesSearch } from '../lib/findWorkRead';
+import {
+  DEFAULT_FILTERS,
+  KM_STEPS,
+  changedFilters,
+  clearJobFilters,
+  filterJobs,
+  WORK_LABELS,
+  jobsSummary,
+  mapPillText,
+  matchesJob,
+  narrowsJobs,
+  searchTail,
+  type MapFilters,
+} from '../lib/mapFilters';
 import { setJobFilters, useJobFilters } from '../lib/jobFiltersStore';
-import { REFRESH_DEBOUNCE_MS, createRefreshCache, refreshKey, shouldRefresh } from '../lib/mapRefresh';
-import { activeFirst, areaName, farText, jobPin, kmBetween, offerOf, personPin, taskIcon } from './mapPins';
+import { REFRESH_DEBOUNCE_MS, shouldRefresh } from '../lib/mapRefresh';
+import { areaName, farText, jobPin, offerOf, personPin, taskIcon } from './mapPins';
 import { categoryLabel } from './WorkCard';
 import { countNow, nowFirst, withNowTail } from '../lib/nowTask';
 import { Icon, type IconName } from './Icon';
@@ -47,119 +74,33 @@ import { BottomSheet, rupees } from './kit';
 import { FadeIn, Pressy, tx } from './primitives';
 import { useReducedMotion } from '../lib/motion';
 import { taskToFeedRow } from '../lib/openTask';
-import { isFresh } from '../lib/mapMotion';
 import { presenceOf } from '../lib/presence';
 import { useLayout } from '../lib/layout';
 import { mapLine } from '../lib/tabLines';
 import { browserInfo } from '../lib/appDownload';
-import { fakePinCount, makeFakePins } from '../lib/fakePins';
-
-// Read once, from the address the page was opened with (the router drops the query on its first move).
-const BOOT_FAKE_PINS = fakePinCount(Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.search : undefined);
-
-/** The desktop side panel. */
-const PANEL_W = 400;
-const PANEL_GAP = 16;
-/**
- * The phone sheet resting low: a slim bar (handle, one line on the best offer or nearest helper with
- * "See all", the layer chips), so the map fills the screen (owner video, 10 Nov: plan D24).
- */
-const PEEK_H = 118;
-/** About how tall a picked job's card is on a phone, so the map keeps its pin above it. */
-const CARD_H = 300;
-/** About how tall a tapped helper's sheet is, so the map keeps their pin above it. */
-const HELPER_H = 430;
-/**
- * The map is asked for everything the server will give (a country-wide reach, its newest 200), so zooming out
- * shows every task (PR 295); the distance choice only filters the list and cards and zooms the map to fit.
- */
-const WIDE_KM = 20000;
-const ITEMS = 200;
-/** The most remote jobs asked for: the same read and number as the Find work list (B170). */
-const REMOTE_ITEMS = REMOTE_LIMIT;
-/** The phone's top pill. */
-const TOP_BAR_H = 70;
-
-/** Where the person last typed a distance; the zoom tip is shown once per device. */
-const TIP_KEY = 'taskdrop.map.zoomTipSeen';
-
-type Point = { lat: number; lng: number };
-
-/** With no area chosen the map shows the whole country: about the middle of India, zoomed out as far as the map goes. */
-const INDIA_CENTRE: Point = { lat: 22.5, lng: 79 };
-const INDIA_ZOOM = 5;
-const noPick = () => {};
-
-/** Answers kept for a few minutes, by rounded centre and reach (decision 36b). */
-const jobsCache = createRefreshCache<{ rows: MapJob[]; nearFull: boolean }>();
-const helpersCache = createRefreshCache<NearbyWorker[]>();
-/** A search already on its way is shared, not asked twice. */
-const inFlight = new Map<string, Promise<unknown>>();
-function once<T>(key: string, make: () => Promise<T>): Promise<T> {
-  const have = inFlight.get(key) as Promise<T> | undefined;
-  if (have) return have;
-  const p = make().finally(() => inFlight.delete(key));
-  inFlight.set(key, p);
-  return p;
-}
-
-/**
- * What the map shows. 'jobs' = open tasks (Earn), 'people' = helpers (Hire). The opt-in "People" layer (plan D20)
- * was removed in task 1.21 row A (owner, 27 Nov): the map is for finding work, not people.
- */
-export type NearMapLayer = 'jobs' | 'people';
-
-/** The Explore list's search, applied to the jobs on the map too (Jobs layer only). The filters are shared (lib/jobFiltersStore). */
-export type NearMapListFilter = {
-  query: string;
-  /** The ids the list's smart search found (by meaning); the map keeps exactly these, not a words match. Null while unknown. */
-  ids?: ReadonlySet<string> | null;
-};
-
-/** Open tasks by area for "Best-paying areas": each area's biggest offer, highest first. */
-function bestAreas(jobs: MapJob[]): MapArea[] {
-  const by = new Map<string, MapArea>();
-  for (const j of jobs) {
-    if (j.loc_lat == null) continue;
-    const name = areaName(j.loc_label);
-    const a = by.get(name);
-    if (!a) by.set(name, { name, top: j, count: 1, km: j.km });
-    else {
-      a.count += 1;
-      a.km = Math.min(a.km, j.km);
-      if (j.benchmark_minor > a.top.benchmark_minor) a.top = j;
-    }
-  }
-  return [...by.values()].sort((a, b) => b.top.benchmark_minor - a.top.benchmark_minor);
-}
-
-/** Swipe a card left or right; the handler is made once, so it reads the latest callbacks through a ref. */
-function useSwipe(onNext: () => void, onPrev: () => void) {
-  const latest = useRef({ onNext, onPrev });
-  latest.current = { onNext, onPrev };
-  return useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
-      onPanResponderRelease: (_e, g) => {
-        if (g.dx < -60) latest.current.onNext();
-        else if (g.dx > 60) latest.current.onPrev();
-      },
-    }),
-  ).current;
-}
-
-/** The most common label in a list, with how many share it. */
-function topLabel(labels: string[]): { name: string; n: number } | null {
-  const by = new Map<string, { name: string; n: number }>();
-  for (const l of labels) {
-    const k = l.trim().toLowerCase();
-    if (!k) continue;
-    const e = by.get(k);
-    if (e) e.n += 1;
-    else by.set(k, { name: l.trim(), n: 1 });
-  }
-  return [...by.values()].sort((a, b) => b.n - a.n)[0] ?? null;
-}
+import { makeFakePins } from '../lib/fakePins';
+import {
+  BOOT_FAKE_PINS,
+  PANEL_W,
+  PANEL_GAP,
+  PEEK_H,
+  CARD_H,
+  HELPER_H,
+  REMOTE_ITEMS,
+  TOP_BAR_H,
+  TIP_KEY,
+  type Point,
+  type NearMapLayer,
+  type NearMapListFilter,
+} from './nearMap/shared';
+import { bestAreas, useSwipe, topLabel } from './nearMap/helpers';
+import { PeekArrow } from './nearMap/PeekArrow';
+import { NoAreaMap } from './nearMap/NoAreaMap';
+import { useNearMapReads } from './nearMap/useNearMapReads';
+export {
+  type NearMapLayer,
+  type NearMapListFilter,
+} from './nearMap/shared';
 
 /**
  * The full-screen map (plans D11-D14, D21). A worker sees each area's biggest offer,
@@ -257,24 +198,9 @@ export function NearMap({
   const setFilters = own ? setLocal : setJobFilters;
   const radius = filters.km;
   const [filtersOpen, setFiltersOpen] = useState(false);
-  // From-home jobs: no pin, so they are asked for on their own and only join the list.
-  const [remoteJobs, setRemoteJobs] = useState<MapJob[] | null>(null);
   // Where the results were looked up; it follows the map once it stops moving far enough (lib/mapRefresh).
   const [searchAt, setSearchAt] = useState<Point | null>(home);
   const [movedTo, setMovedTo] = useState<Point | null>(null);
-  // A search is on its way.
-  const [busy, setBusy] = useState(false);
-  const [jobs, setJobs] = useState<MapJob[] | null>(null);
-  // The read around you within the distance came back full, so its count is "at least" (B170).
-  const [nearFull, setNearFull] = useState(false);
-  // The last read failed with nothing to show: say so with a retry, not "No jobs within 10 km yet".
-  const [failed, setFailed] = useState(false);
-  const [retry, setRetry] = useState(0);
-  // The focus count the last read ran for: coming back to the tab reads again, past the 5-minute cache, so a
-  // job taken or cancelled meanwhile leaves the map.
-  const readTick = useRef({ tick, retry });
-  const [people, setPeople] = useState<NearbyWorker[] | null>(null);
-  const [now, setNow] = useState(() => Date.now());
   const [picked, setPicked] = useState<string | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
   // "Active now" (helpers).
@@ -359,117 +285,14 @@ export function NearMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [movedTo?.lat, movedTo?.lng, searchAt?.lat, searchAt?.lng, radius]);
 
-  useEffect(() => {
-    if (!searchAt) return;
-    let alive = true;
-    const at = Date.now();
-    const homeKey = home ? `${home.lat.toFixed(2)},${home.lng.toFixed(2)}` : '-';
-    // Distances are always from you, even when the map searched somewhere else.
-    const from = (lat: number | null, lng: number | null, km: number) => (home && lat != null && lng != null ? kmBetween(home, { lat, lng }) : km);
-    const done = () => alive && setBusy(false);
-    // A retry or a return to the tab reads again; otherwise a recent answer for the same place is reused.
-    const fresh = readTick.current.tick !== tick || readTick.current.retry !== retry;
-    readTick.current = { tick, retry };
-    if (mode === 'jobs') {
-      const key = refreshKey(`jobs:${homeKey}:${radius}`, searchAt, WIDE_KM);
-      const hit = fresh ? undefined : jobsCache.get(key, at);
-      if (hit) {
-        setNow(at);
-        setJobs(hit.rows);
-        setNearFull(hit.nearFull);
-        setFailed(false);
-        setBusy(false);
-        return () => {
-          alive = false;
-        };
-      }
-      setBusy(true);
-      // Posters ride along for the job card a tap opens (the pins themselves never show who posted: task 1.21 row A).
-      void once(key, async () => {
-        // The country-wide read is the newest 200 anywhere (for zooming out); past that many, an older job a few km
-        // away was missing from the list, the cards and the count while the Find work list had it. The read around
-        // you within the chosen distance gets a box on the server, so it holds those, and fills the gap.
-        const [wide, near] = await Promise.all([
-          tasksNear(searchAt, WIDE_KM, ITEMS),
-          home ? tasksNear(home, radius, ITEMS) : Promise.resolve([] as Awaited<ReturnType<typeof tasksNear>>),
-        ]);
-        const seen = new Set(wide.map((x) => x.id));
-        const r = [...wide, ...near.filter((x) => !seen.has(x.id))];
-        const withPeople = await attachPosters(r);
-        return {
-          rows: withPeople.map((x, i) => ({ ...x, km: from(x.loc_lat, x.loc_lng, r[i]!.km), fresh: isFresh(x.created_at, at) })),
-          nearFull: home ? near.length >= ITEMS : wide.length >= ITEMS,
-        };
-      })
-        .then((res) => {
-          jobsCache.set(key, res, Date.now());
-          if (alive) {
-            setNow(at);
-            setJobs(res.rows);
-            setNearFull(res.nearFull);
-            setFailed(false);
-          }
-        })
-        .catch(() => {
-          if (!alive) return;
-          setJobs((cur) => cur ?? []);
-          setFailed(true);
-        })
-        .finally(done);
-    } else {
-      const key = refreshKey(`helpers:${homeKey}`, searchAt, WIDE_KM);
-      const hit = fresh ? undefined : helpersCache.get(key, at);
-      if (hit) {
-        setNow(at);
-        setPeople(hit);
-        setBusy(false);
-        return () => {
-          alive = false;
-        };
-      }
-      setBusy(true);
-      void once(key, async () => {
-        const r = await workersNear(searchAt, WIDE_KM, ITEMS);
-        return activeFirst(r.map((w) => ({ ...w, km: from(w.loc_lat, w.loc_lng, w.km) })), at);
-      })
-        .then((rows) => {
-          helpersCache.set(key, rows, Date.now());
-          if (alive) {
-            setNow(at);
-            setPeople(rows);
-            setFailed(false);
-          }
-        })
-        .catch(() => {
-          if (!alive) return;
-          setPeople((cur) => cur ?? []);
-          setFailed(true);
-        })
-        .finally(done);
-    }
-    return () => {
-      alive = false;
-    };
-    // The point arrives as a fresh object each time; its numbers are what matter. The distance only changes the
-    // jobs read (its key); for helpers the same key hits the cache.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, searchAt?.lat, searchAt?.lng, radius, tick, retry]);
-
-  // From-home jobs (Jobs layer): they have no pin, so they join the list and the best offer, never the map.
-  useEffect(() => {
-    if (mode !== 'jobs') return;
-    let alive = true;
-    void once('remote', async () => {
-      const r = await remoteTasks(REMOTE_ITEMS);
-      const at = Date.now();
-      return (await attachPosters(r)).map((x) => ({ ...x, km: 0, fresh: isFresh(x.created_at, at), remote: true }));
-    })
-      .then((rows) => alive && setRemoteJobs(rows))
-      .catch(() => alive && setRemoteJobs((cur) => cur ?? []));
-    return () => {
-      alive = false;
-    };
-  }, [mode, tick]);
+  const { jobs, people, remoteJobs, busy, failed, nearFull, now, setRetry } = useNearMapReads({
+    mode,
+    kind,
+    home,
+    radius,
+    tick,
+    searchAt,
+  });
 
   // The Explore list's search narrows the jobs too.
   // The words as typed, for the chip and the count line; lower case for matching.
@@ -636,58 +459,15 @@ export function NearMap({
   // No area yet: a real map of the whole country (no pins, nothing fetched), with a card that asks for an area.
   if (!home) {
     return (
-      <View style={{ flex: 1, backgroundColor: t.colors.surface2 }}>
-        {tabHeaderBox('Choose your area')}
-        <View style={{ flex: 1, marginBottom: bottomInset }}>
-          <JobsMap
-            me={null}
-            pins={[]}
-            selectedId={null}
-            onSelect={noPick}
-            tone={mode}
-            startAt={INDIA_CENTRE}
-            startZoom={INDIA_ZOOM}
-            // Keeps the country in the part the "List" pill above and the card below leave uncovered.
-            fill={{ top: (tabHeader ? 0 : insets.top) + (tabHeader ? 16 : 70), bottom: 190 + insets.bottom }}
-          />
-          {tabHeader ? null : <View style={{ position: 'absolute', left: 16, top: insets.top + 10 }}>{leadingControl(44)}</View>}
-          <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 24, alignItems: 'center' }}>
-            <FadeIn {...(reduced ? { duration: 120 } : { duration: 280, translateY: 24 })} style={{ width: '100%', maxWidth: 360 }}>
-              <View
-                style={{
-                  width: '100%',
-                  borderRadius: 24,
-                  backgroundColor: t.colors.surface,
-                  borderWidth: 1,
-                  borderColor: t.colors.line,
-                  padding: 24,
-                  gap: 16,
-                  alignItems: 'center',
-                  shadowColor: '#000',
-                  shadowOpacity: 0.2,
-                  shadowRadius: 16,
-                  shadowOffset: { width: 0, height: 6 },
-                  elevation: 6,
-                }}
-              >
-                <RNText accessibilityRole="header" style={tx('800', 18, t.colors.ink, { textAlign: 'center', letterSpacing: -0.3 })}>
-                  Turn on location to see what's around you
-                </RNText>
-                {onUseLocation ? (
-                  <Pressy onPress={onUseLocation} label="Use my location" style={{ height: 46, paddingHorizontal: 22, borderRadius: 23, backgroundColor: t.colors.btn, alignItems: 'center', justifyContent: 'center' }}>
-                    <RNText style={tx('800', 14, t.colors.onBtn)}>Use my location</RNText>
-                  </Pressy>
-                ) : null}
-                {onChooseArea ? (
-                  <Pressy onPress={onChooseArea} label="Type my area" style={{ height: 46, paddingHorizontal: 22, borderRadius: 23, borderWidth: 1.5, borderColor: t.colors.line, alignItems: 'center', justifyContent: 'center' }}>
-                    <RNText style={tx('800', 14, t.colors.ink)}>Type my area</RNText>
-                  </Pressy>
-                ) : null}
-              </View>
-            </FadeIn>
-          </View>
-        </View>
-      </View>
+      <NoAreaMap
+        mode={mode}
+        header={tabHeaderBox('Choose your area')}
+        leading={leadingControl(44)}
+        hasTabHeader={Boolean(tabHeader)}
+        bottomInset={bottomInset}
+        {...(onUseLocation ? { onUseLocation } : {})}
+        {...(onChooseArea ? { onChooseArea } : {})}
+      />
     );
   }
 
@@ -1335,29 +1115,5 @@ export function NearMap({
         )}
       </View>
     </View>
-  );
-}
-
-/** The "See all" arrow: points up and gives a few small nudges after the map opens, then rests. */
-function PeekArrow({ color, reduced }: { color: string; reduced: boolean }) {
-  const y = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (reduced) return;
-    const nudge = Animated.sequence([
-      Animated.timing(y, { toValue: -3, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' }),
-      Animated.timing(y, { toValue: 0, duration: 320, easing: Easing.in(Easing.quad), useNativeDriver: Platform.OS !== 'web' }),
-      Animated.delay(900),
-    ]);
-    const run = Animated.loop(nudge, { iterations: 3 });
-    const id = setTimeout(() => run.start(), 700);
-    return () => {
-      clearTimeout(id);
-      run.stop();
-    };
-  }, [reduced, y]);
-  return (
-    <Animated.View style={{ transform: [{ translateY: y }, { rotate: '-90deg' }] }}>
-      <Icon name="chevronRight" size={14} color={color} />
-    </Animated.View>
   );
 }

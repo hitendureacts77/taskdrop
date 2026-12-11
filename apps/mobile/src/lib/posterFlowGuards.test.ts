@@ -23,7 +23,7 @@ test('Post a request (form): the date picked goes out as the due date, and Promo
 });
 
 test('AI post: the due date is worked out when Post is tapped, not when "when" was picked', () => {
-  const src = read('../screens/AiPostScreen.tsx');
+  const src = read('../screens/aiPost/useAiPostSubmit.ts');
   assert.match(src, /const dueNow = opts\.hunt \? null : postingDue\(whenKey, customDue\);/);
   assert.match(src, /dueAt: dueNow === null \? null : dueNow\.toISOString\(\)/);
 });
@@ -36,7 +36,7 @@ test('My regulars: a failed read shows a retry, not "No regulars yet"', () => {
   const src = read('../screens/RegularsScreen.tsx');
   assert.match(src, /loadMyRegulars\(\)/);
   assert.match(src, /list === null && failed \?/);
-  assert.match(read('../data/api.ts'), /export const loadMyRegulars = \(\) => ask<Regular\[\]>\('myRegulars'/);
+  assert.match(read('../data/api/crewRegulars.ts'), /export const loadMyRegulars = \(\) => ask<Regular\[\]>\('myRegulars'/);
 });
 
 test('Notify about a task: a failed read of the open tasks offers a retry instead of an empty list', () => {

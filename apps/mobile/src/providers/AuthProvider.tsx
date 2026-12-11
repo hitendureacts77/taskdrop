@@ -359,7 +359,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (intent === 'link') setNotice(GOOGLE_LINKED);
       setPostAuthRoute(await postSignInRoute(data.user?.id ?? ''));
     };
-    (async () => {
+    void (async () => {
       if (google && 'error' in google) {
         console.error('[auth] Google sign-in returned an error:', google.error);
         const problem = googleReturnProblem(google.error);

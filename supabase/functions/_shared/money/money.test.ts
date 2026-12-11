@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   captureFrom, fundSyncStatus, holdSyncStatus, makeProvider, moveFrom, payeeChangeRefusal, readPayee, runCapture, runMove, runMoves, type Rpc,
-  AmountTooBig, AMOUNT_TOO_BIG_MESSAGE, isAmountTooBigAnswer, UnknownOutcome,
+  AmountTooBig, AMOUNT_TOO_BIG_MESSAGE, isAmountTooBigAnswer, UnknownOutcome, MONEY_PAUSED_CODE, MONEY_PAUSED_MESSAGE, refusedWhilePaused,
 } from "./index.ts";
 import { razorpayRouteProvider } from "./razorpayRoute.ts";
 import { hmacHex, payeeHint } from "./util.ts";
@@ -483,4 +483,21 @@ test("1.31 E: an order above the account's most for one payment is a plain refus
     (e) => e instanceof AmountTooBig,
   );
   assert.match(AMOUNT_TOO_BIG_MESSAGE, /Nothing was charged/);
+});
+
+test("M1: while money is paused, payout-setup, checkout and fund-checkout are refused before any provider call", () => {
+  for (const action of ["payout-setup", "checkout", "fund-checkout"]) {
+    assert.equal(refusedWhilePaused(action, true), true, action);
+    // Paused false (staging today): nothing changes.
+    assert.equal(refusedWhilePaused(action, false), false, action);
+    assert.equal(refusedWhilePaused(action, null), false, action);
+    assert.equal(refusedWhilePaused(action, undefined), false, action);
+    assert.equal(refusedWhilePaused(action, "true"), false, "only a real true pauses");
+  }
+  // Reads and money already held keep working while paused: sync, capture, settle, payout-status.
+  for (const action of ["sync", "fund-sync", "capture", "settle", "payout-status", undefined, 42]) {
+    assert.equal(refusedWhilePaused(action, true), false, String(action));
+  }
+  assert.equal(MONEY_PAUSED_CODE, "MONEY_PAUSED");
+  assert.equal(MONEY_PAUSED_MESSAGE, "Payments are switched off on TaskDrop right now. Nothing was charged or saved.");
 });
