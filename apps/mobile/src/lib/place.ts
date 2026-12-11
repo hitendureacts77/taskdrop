@@ -16,6 +16,8 @@ export function roughPlace(label: string | null | undefined): string | null {
     .filter(Boolean)
     // Country, PIN codes, bare numbers and coordinates say nothing to a person.
     .filter((x) => !/^india$/i.test(x))
+    // A lone article ("The") is a cut-off building name, not a place (12 Dec phone check).
+    .filter((x) => !/^(the|a|an)$/i.test(x))
     .filter((x) => !/^[\d\s./#-]+$/.test(x))
     // Door-level pieces: house, flat, plot, door, block numbers, "#45", "12/3".
     .filter((x) => !/^(flat|house|h\.?\s?no|door|plot|apt|apartment|block|shop|floor|#)\b/i.test(x))
@@ -52,4 +54,27 @@ export function pickedPlaceName(label: string | null | undefined): string | null
     if (name) return name;
   }
   return null;
+}
+
+/**
+ * The first line of a device reverse-geocode, tidy. Some phones return a feature name that is only an
+ * article ("The", from "The Prestige ..."): that is dropped and the locality (district) stands in, so the
+ * area never reads "The".
+ */
+export function deviceGeocodeLabel(p: {
+  name?: string | null;
+  street?: string | null;
+  district?: string | null;
+  city?: string | null;
+  subregion?: string | null;
+  region?: string | null;
+} | null | undefined): string {
+  if (!p) return '';
+  const lead = (p.name ?? p.street ?? '').trim();
+  const lone = /^(the|a|an)$/i.test(lead);
+  const first = lone ? (p.district ?? p.street ?? '') : lead;
+  return [first, p.city ?? p.subregion, p.region]
+    .map((x) => (x ?? '').trim())
+    .filter(Boolean)
+    .join(', ');
 }

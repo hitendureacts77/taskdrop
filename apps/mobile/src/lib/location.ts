@@ -1,7 +1,7 @@
 import { Platform, Linking } from 'react-native';
 import * as Location from 'expo-location';
 import { FUNCTIONS_REGION, supabase } from './supabase';
-import { tidyLabel } from './place';
+import { deviceGeocodeLabel, tidyLabel } from './place';
 
 /**
  * Everything the app knows about finding places, in one file.
@@ -266,9 +266,7 @@ export async function describeCoords(lat: number, lng: number): Promise<string> 
   if (Platform.OS !== 'web') {
     try {
       const [place] = await withTimeout(Location.reverseGeocodeAsync({ latitude: lat, longitude: lng }), 5000);
-      const parts = [place?.name ?? place?.street, place?.city ?? place?.subregion, place?.region]
-        .filter(Boolean)
-        .join(', ');
+      const parts = deviceGeocodeLabel(place);
       if (parts) return parts;
     } catch {
       /* fall through */

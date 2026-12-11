@@ -26,7 +26,7 @@ export const SHOW_TONE = false;
 export const OTHER = 'Something else';
 
 /** One picture per "when" choice, so the rows tell apart at a glance. */
-export const WHEN_ICONS: Record<WhenKey, IconName> = { now: 'bolt', today: 'sun', '2days': 'calendarTwo', weekend: 'calendar', week: 'calendarWeek' };
+export const WHEN_ICONS: Record<WhenKey, IconName> = { now: 'bolt', today: 'sun', tomorrow: 'calendar', '2days': 'calendarTwo', weekend: 'calendar', week: 'calendarWeek' };
 
 export function isTask(v: unknown): v is Task {
   return !!v && typeof v === 'object' && 'title' in v && 'benchmark_minor' in v;

@@ -30,6 +30,7 @@
     "check:payments": "node scripts/check-payments.mjs",
     "test:e2e": "playwright test",
     "e2e:clear-notifications": "node scripts/clear-e2e-notifications.mjs",
+    "e2e:close-tasks": "node scripts/close-e2e-tasks.mjs",
     "prepare": "node scripts/install-git-hooks.mjs",
     "secret-guard": "node scripts/secret-guard.mjs --all",
     "check:exposed": "node scripts/check-exposed-files.mjs",
