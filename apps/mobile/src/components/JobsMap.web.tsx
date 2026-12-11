@@ -398,16 +398,18 @@ function GlJobsMap({
           blue={blue}
           right={16}
           bottom={16 + fill.bottom + 18 + (COARSE ? 0 : 73 + 10)}
-          onPress={async () => {
-            const at = await locating.locate((p) => {
-              moved.current = true;
-              ease({ center: [p.lng, p.lat], zoom: 14 - GL_TO_TILE });
-            });
-            if (!at && me) {
-              moved.current = false;
-              ease({ center: [me.lng, me.lat], zoom: 12 - GL_TO_TILE });
-              onMoveEndRef.current?.(me);
-            }
+          onPress={() => {
+            void (async () => {
+              const at = await locating.locate((p) => {
+                moved.current = true;
+                ease({ center: [p.lng, p.lat], zoom: 14 - GL_TO_TILE });
+              });
+              if (!at && me) {
+                moved.current = false;
+                ease({ center: [me.lng, me.lat], zoom: 12 - GL_TO_TILE });
+                onMoveEndRef.current?.(me);
+              }
+            })();
           }}
         />
         <View style={{ position: 'absolute', right: 16, bottom: 16 + fill.bottom + 18, gap: 10, alignItems: 'flex-end' }}>

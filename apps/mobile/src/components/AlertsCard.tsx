@@ -83,7 +83,7 @@ export function AlertsCard({ show, side }: { show: boolean; side: 'hire' | 'earn
       </View>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
         <Pressy
-          onPress={turnOn}
+          onPress={() => { void turnOn(); }}
           disabled={busy}
           style={{ flex: 1, height: 46, borderRadius: 999, backgroundColor: t.colors.btn, alignItems: 'center', justifyContent: 'center', opacity: busy ? 0.6 : 1 }}
         >

@@ -368,18 +368,20 @@ export function JobsMap({
           size={fill ? 48 : 40}
           right={fill ? 16 : 8}
           bottom={(fill ? 40 : 38) + padBottom}
-          onPress={async () => {
+          onPress={() => {
             const goTo = (at: { lat: number; lng: number }, z: number) => {
               moved.current = true;
               setCentre(clear(at, z));
               setZoom(z);
             };
-            const at = await locating.locate((p) => goTo(p, 14));
-            if (!at && me) {
-              moved.current = false;
-              goTo(me, 12);
-              onMoveEnd?.(me);
-            }
+            void (async () => {
+              const at = await locating.locate((p) => goTo(p, 14));
+              if (!at && me) {
+                moved.current = false;
+                goTo(me, 12);
+                onMoveEnd?.(me);
+              }
+            })();
           }}
         />
       )}

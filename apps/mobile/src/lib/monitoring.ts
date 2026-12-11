@@ -68,8 +68,8 @@ function initSentry(now = false): void {
     return;
   }
   starting = true;
-  const start = () =>
-    loadSentry()
+  const start = (): void => {
+    void loadSentry()
       .then((sdk) => {
         starting = false;
         if (!wanted) {
@@ -91,6 +91,7 @@ function initSentry(now = false): void {
         starting = false;
         queued = [];
       });
+  };
   if (now) start();
   else afterFirstPaint(start);
 }

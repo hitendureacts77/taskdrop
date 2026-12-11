@@ -66,7 +66,7 @@ export function useAiPostPrice(s: CtxC) {
   // A switch turned off while the post is half filled (or in a restored draft): just drop that option.
   useEffect(() => {
     setOpts((o) => withoutSwitchedOff(o, features));
-  }, [features]);
+  }, [features, setOpts]);
 
   /**
    * Flash Drop rides on Auto-hire, so switching it on switches that on too,
