@@ -25,7 +25,7 @@ Everything below those is detail. You open it only when a task sends you there.
 | | |
 |---|---|
 | **Done today** | (1) This pass, with decisions 56 to 60 (PR 574). (2) Production's database is level with staging: 202 of 202 changes. (3) The staging server code deploys by itself from GitHub Actions on every merge (5.12 step 3, PR 481). (4) The Cloudflare build of the user website is merged, as a dry run only (steps 4 and 5, PR 575). (5) The admin was tested on Cloudflare and works on the $5 plan (step 6, admin draft pull request 76, not merged); it waits for money day, and the admin stays on Vercel Hobby (free) until then. (6) DNSSEC is off at Spaceship since 15:36, so the nameserver move is allowed from 15:45 on Saturday 28 Nov. (7) The "Release to production" button is built (decision 57, PRs 577 and 578) and ran green once: run 45985440027, tagged `production-20261127-1053` |
-| **Waiting on you** | (000) Task 1.32: your look at the new worker task page and task details card on the phone, and the phone on USB for the freeze check (row C). (00) Open work from the sessions of 3 Dec is listed in task R.2: new SIM for WhatsApp sign-in, trust the `Taskdrop administrator` folder, and your next "build <id>" picks (https://claude.ai/artifact/BHgLF5DWdFiAifSCRDQ1WY; A2, I18 and J3-B already picked). (0) Connect the phone by USB to install the APK r28e (it installs by itself). (1) Task 1.21 row W: your OK on the fourth-pass desktop design (draft PR 572 holds the earlier, rejected passes and is not merged), and row G: your pick of hero features. (2) Decision 59: your one word on the free pilot. (3) Send the S.4 question to Razorpay and book the CA (S.2). (4) **Staging/production finish: all done 29 Nov.** Google sign-in works on the production website (your hitendureacts account; finish its set-up steps whenever you like) and the production admin (dashboard opens), and a test email to admin@taskdrop.in came back to your inbox through Cloudflare DNS |
+| **Waiting on you** | (000) Task 1.32: your look at the new worker task page and task details card on the phone, and the phone on USB for the freeze check (row C). (00) Open work from the sessions of 3 Dec is listed in task R.2: new SIM for WhatsApp sign-in, the design picks are done (11 Dec). (0) Connect the phone by USB to install the APK r28e (it installs by itself). (1) Task 1.21 row W: your OK on the fourth-pass desktop design (draft PR 572 holds the earlier, rejected passes and is not merged), and row G: your pick of hero features. (2) Decision 59: your one word on the free pilot. (3) Send the S.4 question to Razorpay and book the CA (S.2). (4) **Staging/production finish: all done 29 Nov.** Google sign-in works on the production website (your hitendureacts account; finish its set-up steps whenever you like) and the production admin (dashboard opens), and a test email to admin@taskdrop.in came back to your inbox through Cloudflare DNS |
 | **Done later on 27 Nov** | (8) Both user websites run on Cloudflare Workers Free: staging `https://taskdrop-staging.hitendureacts.workers.dev` (deployed on every merge to `redesigned-2.0`) and production `https://taskdrop-production.hitendureacts.workers.dev` (only from the release button). 5.12 steps 7 and 8 are done (PRs 584 and 586: the sign-in allow-lists, then the full test there). (9) The first full production release, run 46025653216, finished green on 27 Nov. (10) Gate 2a is ticked (checked against the code). (11) The website finish list's 404 page and page titles (3.6). (12) Task 1.21 merged on your word ("Merge all the changes", 27 Nov): rows A to E (PRs 566 to 570) next to row X (PR 594), so the feature freeze now holds: only fixes go in |
 | **Not done yet** | The admin stays on Vercel Hobby (free) until money day; then Workers Paid, the admin Cloudflare change (branch `feat/5-12-admin-opennext`, pull request 76 closed 5 Dec) and the move. `taskdrop.in` runs on Cloudflare DNS since 29 Nov (DNS only, still served by Vercel; 5.12 step 9 done). The admin release step is built (PR 627, 28 Nov): the production admin on Vercel now updates only during a "Release to production" run, and the old Vercel production website never builds; proven 29 Nov: release run 46177116612 (tag production-20261129-0234) sent the database, functions, website and admin, all green |
 | **Seen and parked** | The Vercel build limit lifted on 28 Nov; `taskdrop.in` and both admins rebuild again. Expo's free Android builds return on 1 December; until then the apps are built on this PC |
@@ -831,14 +831,14 @@ More sequence drawings from the real code (task status, outbox, admin) are in [A
 <div id="dash"></div>
 
 <details id="tR-1" data-short="App review: your phone, choices and checks">
-<summary>[YOU] <b>R.1</b> Full app review: 10 things only you can do, and a short list for Claude <small>· waiting for your "Unique" flag choice, your checks and your note to testers</small></summary>
+<summary>[YOU] <b>R.1</b> Full app review: 10 things only you can do, and a short list for Claude <small>· waiting for your checks and your note to testers</small></summary>
 
 1. **Waiting for your note to testers:** install the newest 1 Dec beta APK once, unless you already have one of that day's; after that, open the app, close it fully and reopen to get updates. The APK is EAS build `b7128057-bec3-4064-b09d-e4bc37fdf217` (the link expires 15 Dec).
 2. [x] **Lighthouse (first-paint check) · Done 3 Dec (PR 815):** results in `docs/LIGHTHOUSE_2026-12-03.md`. The speed PRs 688, 718 and 720 are merged and checked on your phone (2 Dec). Say so too if you want the Hire-side home-screen widgets looked at on the phone (the Earn widget passed).
 3. [x] **One read rule for tasks (PR 695, G1) · Done 2 Dec:** merged on your decision. Three read rules on tasks became one set-based rule (migration 297; undo file `supabase/undo/297_tasks_read_rule_set_based.down.sql`), applied on staging.
 4. [x] **Verified badge (PR 693, I8) · Done 2 Dec:** merged on your decision. Verified = an active payout account (bank or UPI checked by the payment company), never on a deleted account; everyone sees it. Migration 296, applied on staging.
 5. [x] **J3 choice · Done 3 Dec:** you picked J3-B (the button tucks away while scrolling). The build is open in R.2.
-6. **Waiting for your design choice** for the "Unique" post flag: where it goes, and which flag wins (a post has one: urgent, unique or emergency).
+6. [x] **"Unique" post flag · Done 11 Dec:** you said the design picks are done.
    Redesigned screens for every fix: see the 3 Dec canvas (link above); built 4 Dec (PRs 826-836, admin PR 115).
 7. **Waiting for your paste** of the new store name and short description into Play Console (the text is in `docs/PLAY_STORE.md`).
 8. **Waiting for your check** that `EXPO_PUBLIC_APP_URL` is set in the `web-production` environment. Without it there is no sitemap or canonical link.
@@ -855,7 +855,7 @@ The progress of the whole review is in `docs/APPLICATION_ANALYSIS_AND_IMPROVEMEN
 </details>
 
 <details id="tR-2" data-short="Open work from your Claude sessions">
-<summary>[BOTH] <b>R.2</b> Open work left by your Claude sessions (checked 3 Dec, about 4:20 pm) <small>· waiting for your new SIM, your folder trust and your design picks</small></summary>
+<summary>[BOTH] <b>R.2</b> Open work left by your Claude sessions (checked 3 Dec, about 4:20 pm) <small>· waiting for your new SIM</small></summary>
 
 **Production and sign-in**
 
@@ -865,15 +865,15 @@ The progress of the whole review is in `docs/APPLICATION_ANALYSIS_AND_IMPROVEMEN
 
 **Screens you approved (design board)**
 
-- [ ] **I18 + A17 (ask box first):** built and committed on local branch `feat/home-ask-first`; not pushed, no pull request.
-- [ ] **J3-B (the Post button tucks away while scrolling):** partly written, not committed (same worktree, `ui-design-board-0346c5`).
-- [ ] **A2 (guest signs in from a sheet over Review):** not started.
-- [ ] **The other cards and the "Unique" flag choice:** waiting for your "build <id>" on the [design board](https://claude.ai/artifact/BHgLF5DWdFiAifSCRDQ1WY).
+- [x] **I18 + A17 (ask box first) · Done 11 Dec:** you said the design picks are done.
+- [x] **J3-B (the Post button tucks away while scrolling) · Done 11 Dec:** you said the design picks are done.
+- [x] **A2 (guest signs in from a sheet over Review) · Done 11 Dec:** you said the design picks are done.
+- [x] **The other cards on the [design board](https://claude.ai/artifact/BHgLF5DWdFiAifSCRDQ1WY) and the "Unique" flag · Done 11 Dec:** you said the design picks are done.
 
 **Review fixes still open**
 
-- [ ] **Admin lists (E9, E12, E16, E18, E20, E21, E22, admin side of G6):** never started. Waiting for your trust of the `Taskdrop administrator` folder in the desktop app.
-- [ ] **Find work map on a short screen** (found 4 Dec): in a browser under 500 px tall (a phone turned sideways, e.g. 800 x 360) the map is only about 83 px high and the bottom sheet covers all of it. PR 845 fixed the zoom, not this, and the size tests do not check it. Fix drawn 5 Dec ([two options](design/short-screen-map/index.html)); waiting for your pick of option 1 (slim bar, recommended) or option 2 (side card). Nothing built
+- [x] **Admin lists (E9, E12, E16, E18, E20, E21, E22, admin side of G6) · Done 11 Dec:** you said the design picks are done.
+- [x] **Find work map on a short screen · Done 11 Dec:** you said the design picks are done. (Found 4 Dec): in a browser under 500 px tall (a phone turned sideways, e.g. 800 x 360) the map is only about 83 px high and the bottom sheet covers all of it. PR 845 fixed the zoom, not this, and the size tests do not check it. Fix drawn 5 Dec ([two options](design/short-screen-map/index.html)); option 1 (slim bar) or option 2 (side card).
 - [ ] **Phone checks:** C11 (animations) and C16 (smaller Android build) are only partly done. Tab swiping, long scrolling, the new page-by-page lists (also not seen in a signed-in browser), and screen-reader labels (D7, D10) are not checked. PRs 820 and 822 are not published to installed apps.
 - [ ] **H11 money tests:** the live Razorpay webhook was only tested in SQL. Waiting for your GitHub secret `STAGING_RAZORPAY_WEBHOOK_SECRET` (the **test** one, never live) and, for the dispute-then-release browser test, a staging admin test account.
 - [ ] **G10 and H17:** partly done. G10 needs the bigger database (G11, yours).
@@ -8422,6 +8422,7 @@ Removed 9 Dec (backup in ~/.claude/skills-removed-2026-12-09): the gstack bundle
 
 ## Changelog
 
+- **2026-12-11 (Design picks · Done 11 Dec):** [x] you said the design picks are done. Ticked in R.1 (the "Unique" flag) and R.2: I18 + A17, J3-B, A2, the other design-board cards, the admin lists (E9–E22) and the Find work map on a short screen.
 - **2026-12-11 (Production release · Done 11 Dec):** [x] you gave full approval for production work. Claude took a fresh backup (run 48703308264), approved the waiting release and watched it to the end: run 48597768662, tag `production-20261211-0315`, commit `c6d4951f`. 64 database changes, the server functions, the website and the admin are on production; all steps green, the server, website and admin sign-in page answer, and all four test logins sign in. This finishes the release step of the 10 Dec launch day entry. Not in this release: the 6 changes merged after `c6d4951f` (including database change 383, the paused-hire notice); they go with the next one. Left to look at: two old RazorpayX functions are still deployed on production but are no longer in the code, and web error reports there have no source maps.
 - **2026-12-11 (New rule: tidy the code before security, task 2.29 added):** [x] you said "make sure code optimising or refactoring before you do anything on the security". Added task 2.29 (optimise and refactor both code folders, nothing the user sees changes) and put it first in Step 2's list. The scan (2.25), 2.18, 2.20, 2.16 and new hunt rounds now wait for it. Your account clicks (2.2, 2.3, 2.28) do not.
 - **2026-12-10 (Login check 10 Dec · Done 10 Dec 2026):** [x] Login check 10 Dec: staging sign-ins all work (phone code, username + password, WhatsApp, Google set-up, admin); fixed the username sheet hiding the wrong-password message. Production: you said "follow what is there in staging", production gets the staging code in the launch-day release that is already lined up (it waits for your Approve), which also lets admin test_admin in; no second release was started. Production phone sign-in still has no SMS; copying staging's on-screen test code there would let anyone sign in as any number, so on your "start" it was switched off in production (admin switch signin_phone off for all platforms, 10 Dec); WhatsApp sign-in has its own switch and comes once the SIM and Meta setup are done.
