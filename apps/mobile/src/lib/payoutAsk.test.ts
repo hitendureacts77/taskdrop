@@ -16,3 +16,10 @@ test('never when the server gave no answer, or a second time', () => {
   assert.equal(needsPayoutAsk(null, false), false);
   assert.equal(needsPayoutAsk({ payee: null }, true), false);
 });
+
+test('M1: never while payments are off; paused false asks as before', () => {
+  assert.equal(needsPayoutAsk({ payee: null, paused: true }, false), false);
+  assert.equal(needsPayoutAsk({ payee: payee('rejected'), paused: true }, false), false);
+  assert.equal(needsPayoutAsk({ payee: null, paused: false }, false), true);
+  assert.equal(needsPayoutAsk({ payee: payee('rejected'), paused: false }, false), true);
+});

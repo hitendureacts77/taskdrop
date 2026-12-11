@@ -201,6 +201,23 @@ begin
     perform pg_temp.as_operator();
   end;
 
+  -- 383 (M1): while money is paused a hire still opens its unpaid hold, but the worker is not asked to add a
+  -- UPI they cannot add (the money function refuses payout set-up then). Paused false is row 1 above.
+  perform pg_temp.as_operator();
+  update public.settings set value = 'true'::jsonb where key = 'money_paused';
+  declare
+    v_quiet uuid := pg_temp.hire(v_poster, v_nopay, v_price, 'planb paused hire');
+  begin
+    perform pg_temp.as_operator();
+    assert (pg_temp.hold_of(v_quiet)).status = 'awaiting_payment', 'a hire while money is paused should still open its unpaid hold';
+    assert not exists (select 1 from public.notifications where user_id = v_nopay and task_id = v_quiet and kind = 'payee_needed'),
+      'while money is paused the hired worker must not be asked to add their UPI';
+    perform pg_temp.become(v_poster);
+    perform public.plan_b_drop_unpaid_hire(v_quiet);
+    perform pg_temp.as_operator();
+  end;
+  update public.settings set value = 'false'::jsonb where key = 'money_paused';
+
   -- the worker adds their UPI: the poster is told and can pay; the money is then held as usual
   perform public.plan_b_save_payee(v_nopay, 'simulated', 'acc_test_nopay', 'active', 'upi', 'UPI ••••@okaxis');
   assert exists (select 1 from public.notifications where user_id = v_poster and task_id = v_task and kind = 'payee_ready'),

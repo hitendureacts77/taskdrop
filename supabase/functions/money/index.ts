@@ -9,7 +9,7 @@ import { PROVIDER_SLOW, PROVIDER_SLOW_CODE, refuse, refuseDb } from "../_shared/
 import { guarded, captureSecurityEvent, captureServerError, logServer } from "../_shared/monitoring.ts";
 import { PLATFORM_HEADER, VERSION_HEADER } from "../_shared/controls.ts";
 import {
-  AMOUNT_TOO_BIG_CODE, AMOUNT_TOO_BIG_MESSAGE, AmountTooBig,
+  AMOUNT_TOO_BIG_CODE, AMOUNT_TOO_BIG_MESSAGE, AmountTooBig, MONEY_PAUSED_CODE, MONEY_PAUSED_MESSAGE, refusedWhilePaused,
   type Environment, fundSyncStatus, holdSyncStatus, makeProvider, type MoneyProvider, payeeChangeRefusal, readPayee, runCapture, runMoves, UnknownOutcome,
   usesRazorpayKeys,
 } from "../_shared/money/index.ts";
@@ -113,6 +113,9 @@ Deno.serve(guarded("money", async (req: Request) => {
   if (!body) return json(refuse("Expected a JSON body", "BAD_JSON"), 400);
   if (cfgRead.error) return json(refuse("Payments are not available right now.", "UNAVAILABLE", { retryable: true }), 503);
   const cfg = cfgRead.data as { provider: string; paused: boolean };
+  // M1: money paused (launch day, or an emergency stop). Nothing is charged or saved, and no payment company is
+  // called, so the pay step never ends in a provider error.
+  if (refusedWhilePaused(body.action, cfg.paused)) return json(refuse(MONEY_PAUSED_MESSAGE, MONEY_PAUSED_CODE), 409);
 
   // ---- Get paid ----------------------------------------------------------------------------
   if (body.action === "payout-setup") {

@@ -79,6 +79,7 @@ import { useRunningPromotions } from '../lib/useRunningPromotions';
 import { KeepTaskSheet } from '../components/KeepTaskSheet';
 import { TopUpSheet } from '../components/TopUpSheet';
 import { hireRefusal } from '../lib/moneyText';
+import { moneyPausedNow } from '../lib/useMoneyMode';
 import { TaskOptionsPanel } from '../components/TaskOptionsPanel';
 import { PromoteMyTaskCard } from '../components/PromoteMyTaskCard';
 import { TaskQuestions } from '../components/TaskQuestions';
@@ -437,7 +438,8 @@ export function TaskManageScreen() {
     if (locking) return;
     setLocking(true);
     // One confirm (review A6): web claims the payment tab inside this tap, before any wait.
-    const win = claimCheckoutWindow();
+    // M1: no payment tab while payments are off (the payment screen shows the off card instead).
+    const win = moneyPausedNow() ? null : claimCheckoutWindow();
     try {
       // The price and finish date shown are the ones hired on: a changed offer is refused (B53, 227).
       await lockBid(pick.bidId, 'one_time', pick.priceMinor, pick.dueAt);
@@ -477,7 +479,7 @@ export function TaskManageScreen() {
         flash(offerChangedMessage(e));
         await load().catch((err) => reportError(err, 'task-manage'));
       } else {
-        flash(e instanceof Error ? e.message : 'Could not send the invites');
+        flash(e instanceof Error ? hireRefusal(e.message) : 'Could not send the invites');
       }
     } finally {
       setInviting(false);

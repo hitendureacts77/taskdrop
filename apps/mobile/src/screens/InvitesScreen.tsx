@@ -17,6 +17,8 @@ import { claimCheckoutWindow, dropCheckoutWindow, fillCheckoutWindow } from '../
 import { payButtonMode, payWaitExpired } from '../lib/payStep';
 import { cancelInviteWords } from '../lib/consequences';
 import { canCancelInvite, closesInText, inviteStatusLabel, roundHeadline, roundIsOpen, roundNote } from '../lib/inviteText';
+import { PAYMENTS_OFF_REFUSAL, isPaymentsOff, paymentsOff, paymentsOffCard } from '../lib/moneyText';
+import { useMoneyMode } from '../lib/useMoneyMode';
 
 type Poster = Extract<TaskInvites, { mine: 'poster' }>;
 
@@ -33,6 +35,9 @@ export function InvitesScreen() {
   const { params, go, back } = useNav();
   const focusTick = useFocusTick();
   const { flash, celebrate } = useApp();
+  // M1: the server says payments are off (money paused): the off words instead of Pay.
+  const { mode: money, refresh: askMode } = useMoneyMode();
+  const off = paymentsOff(money);
   const taskId = typeof params.taskId === 'string' ? params.taskId : null;
   const title = typeof params.title === 'string' ? params.title : null;
 
@@ -78,7 +83,7 @@ export function InvitesScreen() {
   };
 
   const pay = async () => {
-    if (busy || !taskId) return;
+    if (busy || !taskId || off) return;
     setBusy(true);
     setStale(false);
     finished.current = false;
@@ -102,7 +107,10 @@ export function InvitesScreen() {
       else setPayOpen(true);
     } catch (e) {
       dropCheckoutWindow(winRef.current);
-      flash(e instanceof Error ? e.message : 'Could not start the payment. Nothing was charged.');
+      const offNow = e instanceof Error && isPaymentsOff(e.message);
+      // M1: payments were switched off since this screen asked: ask again, so the off words replace Pay.
+      if (offNow) void askMode();
+      flash(offNow ? PAYMENTS_OFF_REFUSAL : e instanceof Error ? e.message : 'Could not start the payment. Nothing was charged.');
     } finally {
       setBusy(false);
     }
@@ -317,6 +325,16 @@ export function InvitesScreen() {
   const payBlock =
     r.status === 'awaiting_payment' ? (
       <View>
+        {off ? (
+          // M1: payments are off (money paused): say so plainly; cancelling the invites stays below.
+          <View
+            accessibilityLiveRegion="polite"
+            style={{ backgroundColor: t.colors.accentSoft, borderWidth: 1, borderColor: t.colors.accentBorder, borderRadius: 14, padding: 16 }}
+          >
+            <RNText style={tx('700', 15, t.colors.accentDeep)}>{paymentsOffCard('invites').title}</RNText>
+            <RNText style={tx('400', 13, t.colors.accentDeep, { marginTop: 6, lineHeight: 19.5 })}>{paymentsOffCard('invites').body}</RNText>
+          </View>
+        ) : (
         <Pressy
           onPress={() => (mode === 'stale' ? checkAgain() : mode === 'ready' ? void pay() : undefined)}
           disabled={mode === 'starting' || mode === 'waiting'}
@@ -332,7 +350,8 @@ export function InvitesScreen() {
                   : `Pay ${formatINR(r.amount_minor)}`}
           </RNText>
         </Pressy>
-        {mode === 'stale' ? (
+        )}
+        {!off && mode === 'stale' ? (
           <RNText accessibilityLiveRegion="polite" style={tx('400', 12.5, t.colors.muted, { textAlign: 'center', marginTop: 10, lineHeight: 18 })}>
             Still checking your payment. Please do not pay a second time.
           </RNText>

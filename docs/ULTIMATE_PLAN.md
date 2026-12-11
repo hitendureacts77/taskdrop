@@ -1071,6 +1071,8 @@ I do not know. Pitch me three options and say which is best.
 
 **Launch day in one prompt (9 Dec 2026):** [docs/LAUNCH_DAY_PROMPT.md](LAUNCH_DAY_PROMPT.md) pulls the open work of Steps 2 to 6 into one day, in the safe order: truth check, staging tests and debug round, security, everything live (realtime, push, timers, webhooks), search, production tool by tool, the release, the address swap, Android, money, go or no-go. Fill in its section 2 (your answers), paste it into a new session, and SAY "start launch day". Your money answer (9 Dec): no real money today, so production stays on its Cloudflare address for people you invite and `taskdrop.in` does not move today. Launch areas answered 9 Dec: Hyderabad (decision 38); the other lines in section 2 have defaults. Address swap prepared 10 Dec (Phase 8): [docs/ADDRESS_SWAP.md](ADDRESS_SWAP.md) lists every address, the switch order and the way back; nothing is switched, it waits for money day and your words "swap now".
 
+**M1 pay step: payments-off card when money is paused (no dead end) · Done 11 Dec.** With `settings.money_paused` on (production on launch day), the money function refuses payment and payout set-up before any payment company is called (code `MONEY_PAUSED`), the pay screens show "Payments aren’t open yet" instead of Pay or the UPI form, and a hired worker is not asked to add a UPI (migration 383). Staging (paused off) is unchanged.
+
 ```steps
 # A · Staging, the test copy | Runs today on taskdrop.in. Finish these four now: they are free and do not wait for any gate.
 5.0a | Make the code know which copy it is | One switch sets the app name, package, icon, server and update channel. A build guard refuses a build that mixes the two copies.
