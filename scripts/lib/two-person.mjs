@@ -1,6 +1,6 @@
 // The parts of the two-person test (scripts/two-person-test.mjs, task 2.13 part G) that need no network,
 // so `npm test` can check them on every change.
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,10 +12,15 @@ export const SKIPPED = {
   endMySessions: 'would end the test sessions; covered by supabase/tests/session_cutoff.test.sql',
 };
 
+/** The files of one group folder (reads/, writes/): one file per group of operations, and shared.ts for their helpers. */
+function groupFiles(root, dir) {
+  return readdirSync(`${root}/supabase/functions/api/${dir}`).filter((f) => f.endsWith('.ts') && f !== 'shared.ts').sort().map((f) => `${dir}/${f}`);
+}
+
 /** Names of the operations the api offers, read from its source (same layout rule as security-round2.mjs). */
 export function opNames(root = ROOT) {
   const names = new Set();
-  for (const f of ['reads.ts', 'writes.ts', 'media.ts']) {
+  for (const f of ['reads.ts', ...groupFiles(root, 'reads'), 'writes.ts', ...groupFiles(root, 'writes'), 'media.ts']) {
     const src = readFileSync(`${root}/supabase/functions/api/${f}`, 'utf8');
     for (const m of src.matchAll(/^ {2}([a-z][A-Za-z]+):\s/gm)) names.add(m[1]);
   }
@@ -24,8 +29,12 @@ export function opNames(root = ROOT) {
 
 /** Which of those only read: the names in reads.ts. */
 export function readOpNames(root = ROOT) {
-  const src = readFileSync(`${root}/supabase/functions/api/reads.ts`, 'utf8');
-  return new Set([...src.matchAll(/^ {2}([a-z][A-Za-z]+):\s/gm)].map((m) => m[1]));
+  const names = new Set();
+  for (const f of ['reads.ts', ...groupFiles(root, 'reads')]) {
+    const src = readFileSync(`${root}/supabase/functions/api/${f}`, 'utf8');
+    for (const m of src.matchAll(/^ {2}([a-z][A-Za-z]+):\s/gm)) names.add(m[1]);
+  }
+  return names;
 }
 
 /** Operations the test will send, with the skipped ones taken out. A name that no longer exists is reported. */
