@@ -1,6 +1,6 @@
 import { type DbResult, type Op, limit, rows, take, uuid, uuids } from "../core.ts";
 import { ASSIGNMENT_SELECT, BID_SELECT, PROFILE_PUBLIC_SELECT, TASK_PARTY_SELECT } from "../columns.ts";
-import { type Row, type Task, forCaller, taskMoney, profilesById, peopleOfTasks, withProfiles, memberRows, searchHintOps, searchRows } from "./shared.ts";
+import { type Row, type Task, LIVE_HOLDS, forCaller, taskMoney, profilesById, peopleOfTasks, withProfiles, memberRows, searchHintOps, searchRows } from "./shared.ts";
 
 /** Searching and opening one task. */
 export const TASK_SEARCH_OPS: Record<string, Op> = {
@@ -48,7 +48,9 @@ export const TASK_SEARCH_OPS: Record<string, Op> = {
     // The hired-worker check runs beside the read, so a worker's page waits no longer for it.
     const [taskRes, hiredRes] = await Promise.all([
       ctx.db.from("tasks").select(TASK_PARTY_SELECT).eq("id", taskId).maybeSingle(),
-      ctx.db.from("assignments").select("task_id").eq("task_id", taskId).eq("worker_id", ctx.userId).limit(1),
+      // Only a live hold counts as hired (H91): a worker whose hire was dropped is not on the new deal.
+      ctx.db.from("assignments").select("task_id").eq("task_id", taskId).eq("worker_id", ctx.userId)
+        .in("status", LIVE_HOLDS).limit(1),
     ]);
     const task = take<Task | null>(taskRes);
     if (!task) return null;
@@ -72,8 +74,11 @@ export const TASK_SEARCH_OPS: Record<string, Op> = {
     const taskRow = take<Task | null>(taskRes);
     if (!taskRow) return null;
     const list = rows<Row & { status: string; worker_id: string }>(assignmentsRes);
-    // The poster and the hired worker see the money fields; anyone else who can read the task does not.
-    const hired = new Set(list.filter((x) => x.worker_id === ctx.userId).map(() => taskRow.id));
+    // The poster and the hired worker see the money fields; anyone else who can read the task does not. Only a live
+    // hold counts (H91): a worker whose hire was dropped, or who lost the race to start, does not see the new deal's.
+    const hired = new Set(
+      list.filter((x) => x.worker_id === ctx.userId && LIVE_HOLDS.includes(x.status)).map(() => taskRow.id),
+    );
     const task = (await forCaller(ctx, [taskRow], hired))[0];
     // A task can carry stale holds from workers who lost the race to start.
     const assignment = list.find((x) => x.status === "started" || x.status === "released") ?? list[0] ?? null;

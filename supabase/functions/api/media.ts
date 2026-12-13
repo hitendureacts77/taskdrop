@@ -66,6 +66,16 @@ export async function assertOwnImage(ctx: Ctx, ref: unknown, purposes: readonly 
 }
 
 /** What a file in Supabase Storage is, by its extension, for the registry. */
+/**
+ * The file endings an upload to the task-media bucket may have (H95): the ones its MIME list takes, plus gif and m4v,
+ * which kindFromExt names. Anything else (".html", ".svg", ".exe") is refused before an upload address is made.
+ */
+export const UPLOAD_EXTS = [
+  "jpg", "jpeg", "png", "webp", "heic", "heif", "gif",
+  "mp4", "mov", "webm", "m4v",
+  "pdf", "txt", "csv", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
+];
+
 function kindFromExt(ext: string): "image" | "video" | "file" {
   if (["jpg", "jpeg", "png", "webp", "heic", "heif", "gif"].includes(ext)) return "image";
   if (["mp4", "mov", "webm", "m4v"].includes(ext)) return "video";
@@ -122,6 +132,9 @@ export const MEDIA_OPS: Record<string, Op> = {
 
     const ext = str(a, "ext", 5).toLowerCase();
     if (!/^[a-z0-9]{1,5}$/.test(ext)) throw bad("ext");
+    if (!UPLOAD_EXTS.includes(ext)) {
+      throw uploadFailed("That file type can't be added. Use a photo, a video, or a PDF, Word, Excel, PowerPoint, text or CSV file.");
+    }
     // Pictures go to ImageKit only in production (hunt 2, H38): ImageKit removes a picture's location data when it serves
     // it; this bucket serves the file exactly as uploaded. Judged by the extension too, so a picture cannot be sent here
     // by calling it a video or a file. Staging keeps this path.

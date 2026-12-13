@@ -242,6 +242,43 @@ await t("chat: contact details are refused until the work starts, and allowed af
   assert.deepEqual(plain.calls.map((c) => c.table ?? c.rpc), ["messages"]);
 });
 
+await t("chat: a file path is only the name an upload makes, with nothing after it (H92)", async () => {
+  const f = fake(() => ({ data: { id: "m" }, error: null }));
+  const good = await runOp("sendMessage", { taskId: TASK, body: `::media::${UID}/1765612345678-a1b2c3d4e5.jpg` }, ctx(f));
+  assert.equal(good.ok, true);
+  for (const body of [
+    `::media::${UID}/x call 98765 43210`,
+    `::media::${UID}/1765612345678-a1b2c3d4e5.jpg wa.me/919876543210`,
+    `::media::${UID}/1765612345678-a1b2c3d4e5.html`,
+    `::media::${OTHER}/1765612345678-a1b2c3d4e5.jpg`,
+  ]) {
+    const r = await runOp("sendMessage", { taskId: TASK, body }, ctx(f));
+    assert.ok(!r.ok && r.error.code === "BAD_ARGS", body);
+  }
+  assert.equal(f.calls.filter((c) => c.table === "messages").length, 1);
+});
+
+await t("task reads: only a live hold counts as hired, so a dropped worker gets no money fields (H91)", async () => {
+  const task = { id: TASK, poster_id: OTHER, status: "LOCKED", locked_minor: 50000, funding_payment_id: "pay_x" };
+  const f = fake((c) => {
+    if (c.table === "tasks") return { data: task, error: null };
+    if (c.table === "assignments") {
+      return { data: [{ task_id: TASK, worker_id: UID, status: "refunded" }, { task_id: TASK, worker_id: "w2", status: "assigned" }], error: null };
+    }
+    return { data: null, error: null };
+  });
+  const r = await runOp("getTaskDetail", { taskId: TASK }, ctx(f));
+  assert.ok(r.ok);
+  const got = (r.data as { task: Record<string, unknown> }).task;
+  assert.equal(got.locked_minor, undefined);
+  assert.equal(got.funding_payment_id, undefined);
+
+  const g = fake((c) => (c.table === "tasks" ? { data: task, error: null } : { data: [], error: null }));
+  await runOp("getTask", { taskId: TASK }, ctx(g));
+  const held = g.calls.find((c) => c.table === "assignments")!;
+  assert.ok(held.steps.some(([n, args]) => n === "in" && args[0] === "status" && !(args[1] as string[]).includes("refunded")));
+});
+
 // ------------------------------------------------- chat window (1.19 row B, migration 215) --
 
 /** The database's answer for TASK: one task_chat_states row. */
@@ -1149,6 +1186,17 @@ await t("uploads go to a server-chosen path in the caller's own folder", async (
   assert.ok(!badExt.ok && badExt.error.code === "BAD_ARGS");
 });
 
+await t("uploads take only the file types the bucket holds (H95)", async () => {
+  const f = fake();
+  for (const ext of ["jpg", "mp4", "pdf", "docx", "csv"]) {
+    assert.ok((await runOp("createUpload", { purpose: "task", ext }, ctx(f))).ok, ext);
+  }
+  for (const ext of ["html", "svg", "exe", "js"]) {
+    const r = await runOp("createUpload", { purpose: "task", ext }, ctx(f));
+    assert.ok(!r.ok && r.error.code === "UPLOAD", ext);
+  }
+});
+
 await t("a file can only be removed from the caller's own folder", async () => {
   const f = fake();
   assert.ok((await runOp("removeMedia", { path: `${UID}/a.jpg` }, ctx(f))).ok);
@@ -1413,7 +1461,7 @@ await t("a plain storage path can only be saved on a record when it is in the ca
     ["updateProfile", { avatarUrl: `${UID}/avatar.jpg` }],
     ["updateProfile", { avatarUrl: "https://lh3.googleusercontent.com/a/photo.jpg" }],
     ["updateProfile", { avatarUrl: null }],
-    ["sendMessage", { taskId: TASK, body: `::media::${UID}/chat.jpg` }],
+    ["sendMessage", { taskId: TASK, body: `::media::${UID}/1765612345678-a1b2c3d4e5.jpg` }],
     ["submitProof", { taskId: TASK, summary: "Finished the work", files: [{ path: `${UID}/after.jpg`, kind: "image", name: "Photo" }] }],
   ];
   for (const [op, args] of allowed) {
