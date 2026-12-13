@@ -1,3 +1,4 @@
+import { useNav } from '../providers/NavProvider';
 import { View, Text as RNText } from 'react-native';
 import { Screen } from '../components/ui';
 import { BackButton, EmptyState, LoadFailed, Shimmer, systemHeader } from '../components/kit';
@@ -21,7 +22,14 @@ import { buildActiveProof } from './active/buildActiveProof';
  * money, asks for changes, or, if they don't answer within the review
  * window, the money is released to the worker automatically.
  */
+// Keyed by the task, so opening another task in the same place on the web never keeps the last one's typed
+// proof, picks or filters on screen (the same as TaskDetailScreen).
 export function ActiveScreen() {
+  const { params } = useNav();
+  return <ActiveBody key={typeof params.taskId === 'string' ? params.taskId : ''} />;
+}
+
+function ActiveBody() {
   const s1 = useActiveState();
   const { t, back, split, contentWidth, detail, setDetail, failed, loadOrFail, task, worker, knownTitle, desktopHeader } = s1;
   if (detail === undefined) {

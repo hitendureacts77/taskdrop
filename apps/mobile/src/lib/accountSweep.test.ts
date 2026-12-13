@@ -74,3 +74,22 @@ test('a guest after sign-out does not keep the last account’s tab badge', () =
     assert.match(read(f), /if \(!userId\) \{[\s\S]{0,120}setWaiting\(0\);/, f);
   }
 });
+
+// 13 Dec 2026, holes H97 and H98: a task page never keeps the last task's state, and Earn drops a late load.
+test('Active and Manage are keyed by the task and drop a late answer for an older read', () => {
+  for (const [screen, hook] of [
+    ['screens/ActiveScreen.tsx', 'screens/active/useActiveState.tsx'],
+    ['screens/TaskManageScreen.tsx', 'screens/taskManage/useTaskManageState.ts'],
+  ]) {
+    assert.match(read(screen), /Body key=\{typeof params\.taskId === 'string' \? params\.taskId : ''\}/, screen);
+    const h = read(hook);
+    assert.match(h, /const loadSeq = useRef\(0\)/, hook);
+    assert.match(h, /if \(my !== loadSeq\.current\) return;/, hook);
+  }
+});
+
+test('Earn Home load checks alive before it sets state', () => {
+  const s = read('components/homeSections/EarnTop.tsx');
+  assert.match(s, /async \(alive: \(\) => boolean\) =>/);
+  assert.ok((s.match(/if \(!alive\(\)\) return;/g) ?? []).length >= 3);
+});
