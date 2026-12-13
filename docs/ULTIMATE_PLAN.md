@@ -202,7 +202,7 @@ Launch day is about **two weeks after the last of these three clocks finishes** 
 | 3 | **Name your 2 or 3 launch areas** (decision 38) · **Done 9 Dec: Hyderabad** | Finish the design picks already made: ask box first, the tucking Post button, the guest sign-in sheet (R.2) |
 | 4 | Get the new SIM for production WhatsApp sign-in, then say "new SIM ready" (S.6) | Set up WhatsApp sign-in on production (S.6) |
 | 5 | Message **20** people for the Google Play test (3.3). Finding them takes days | Admin list fixes, once you trust the admin folder (R.2) |
-| 6 | Your clicks: 2.2, 2.3, 2.4, 2.22 parts b to d and 2.23 step 3 | |
+| 6 | Your clicks (Claude did the rest on 13 Dec): sign in to the production ImageKit account for its 2-step scan and usage alerts (2.1c, 2.2); keep or remove the Moesif Chrome extension (2.3); read the guide (2.4, 2.10 proof 6); sign in to Spaceship for the forwarding (2.22 b, 2.23 step 3); the `admin@taskdrop.in` Google account (2.22 d); your production sign-in (5.12) | |
 | 7 | Your looks: the phone and laptop checks in Step 1, the 5-person test (1.13, 1.16) and the admin (1.22) | |
 
 <details id="c-17-nov">
@@ -230,7 +230,7 @@ Launch day is about **two weeks after the last of these three clocks finishes** 
 **Still to do: yours**
 
 - [ ] **2.22 (b)** Spaceship email forwarding: `admin@taskdrop.in` to your inbox (5 minutes). Until then, mail and DMARC reports sent there do not reach you
-- [ ] **2.22 (c)** Set the three `EXPO_PUBLIC_..._EMAIL` settings on Vercel to `admin@taskdrop.in` (5 minutes)
+- [x] **2.22 (c)** Set the three `EXPO_PUBLIC_..._EMAIL` settings on Vercel to `admin@taskdrop.in` (5 minutes) · Done 13 Dec (Claude: Vercel `taskdrop`, the GitHub `web-staging` and `web-production` settings and `.env.all-secrets`)
 - [ ] **2.22 (d)** Google sign-in screen branding, with `admin@taskdrop.in` as the support email (15 minutes, needs (b) first)
 - [ ] **2.23 step 3** Spaceship: transfer lock ON, two-step sign-in ON (5 minutes)
 - [x] **Decision 53** (custom domain for production) · Closed: answered 27 Nov, no for now, look again in Step 7
@@ -261,7 +261,7 @@ You asked (17 Nov) for "OWASP fix, cookie banner, and all the third parties in a
 
 **Still to do: yours**
 
-- [ ] **2.24 step 1 (5 minutes):** copy the two Sentry EU DSNs and an upload token (`SENTRY_AUTH_TOKEN_TASKDROP_EU`) into `.env.all-secrets`, then SAY "Sentry EU is ready"
+- [x] **2.24 step 1 (5 minutes):** copy the two Sentry EU DSNs and an upload token (`SENTRY_AUTH_TOKEN_TASKDROP_EU`) into `.env.all-secrets`, then SAY "Sentry EU is ready" · Done 13 Dec (Claude, with your yes): `SENTRY_EU_DSN_APP`, `SENTRY_EU_DSN_ADMIN` and the org token `taskdrop-eu-sourcemaps` as `SENTRY_AUTH_TOKEN_TASKDROP_EU` (checked: it reads the EU org). Claude's swap below is next
 - [x] **Delete 7 finished GitHub branches** · Done: checked 4 Dec, none of them is on GitHub any more
 - [ ] **After 30 quiet days on the EU organisation:** delete the old US Sentry organisation
 
@@ -3617,9 +3617,11 @@ Do them in this order. Google and GitHub come first, because other sites let you
 </details>
 
 <details id="t2-1c" data-short="2-step on production">
-<summary>[YOU] <b>2.1c</b> Turn on 2-step sign-in on the production Inngest and ImageKit logins <small>· added 2 Dec · 5 minutes · free · production only (your decision 2 Dec, staging does not need it) · waiting for your scan and code on both</small></summary>
+<summary>[YOU] <b>2.1c</b> Turn on 2-step sign-in on the production Inngest and ImageKit logins <small>· added 2 Dec · 5 minutes · free · production only (your decision 2 Dec, staging does not need it) · Inngest Done 13 Dec · waiting for your ImageKit production sign-in and scan</small></summary>
 
 **Why:** your decision on 2 Dec: 2-step sign-in only where production lives. Staging accounts stay as they are.
+
+**13 Dec:** Inngest 2-step is on (you scanned the code; the Security page shows "Authenticator application, Default"). Inngest offers no recovery codes, so there is nothing to save; if the phone is lost, Inngest support restores the login. Inngest has one login for both organisations, so its 2-step also covers staging: it cannot be switched on for production only. ImageKit production is still open: it signs in with email and password, which Claude does not type. **Waiting for your** sign-in at https://imagekit.io/login with hitendure.acts@gmail.com, then Claude opens Settings, Security, multi-factor authentication for your scan and saves the recovery codes.
 
 **You need:** your phone with **Google Authenticator** or **Microsoft Authenticator**, and `.env.all-secrets` open for the recovery codes.
 
@@ -3633,7 +3635,7 @@ Do them in this order. Google and GitHub come first, because other sites let you
 </details>
 
 <details id="t2-2" data-short="Limits and alert emails">
-<summary>[YOU] <b>2.2</b> Set spending limits and alert emails <small>· 45 minutes · free</small></summary>
+<summary>[YOU] <b>2.2</b> Set spending limits and alert emails <small>· 45 minutes · free · Done 13 Dec except ImageKit usage alerts: waiting for your ImageKit sign-in</small></summary>
 
 **Why:** if a key ever leaks, a limit means you lose a little money, not a lot, and an alert email means you hear about it in minutes.
 
@@ -3658,6 +3660,8 @@ Do them in this order. Google and GitHub come first, because other sites let you
 **Done when:** the Google budget alert reaches you, Places shows its 1,000-a-day cap, and GitHub, Supabase, Vercel and Razorpay send their warnings to an address you read.
 
 **Checked in your Chrome on 1 Nov (Claude changed nothing):** GitHub already emails security alerts and failed workflows, and Dependabot alerts, to hitendureacts@gmail.com; Supabase's billing email is hitendureacts@gmail.com; Vercel already emails deployment failures to hitendureacts@gmail.com; the Google budget `taskdrop-monthly-100` exists. **Not done:** the Google budget's alert email and the Places cap (a Google page blocks the console until the account's identity verification, due 19 Feb 2027, is done by you), the ImageKit usage alerts, and Razorpay's notification settings. **Razorpay shows "Your account could not be activated: your business is not supported by Razorpay at this time" on its dashboard (test mode only works).** Live payments cannot start until that is resolved with Razorpay; this affects Step 5 and Step 6.
+
+**Done 13 Dec (Claude, in your Chrome):** (1) the Google budget `taskdrop-monthly-100` (₹100, alerts at 50, 90 and 100%) emails the billing admins, which is your account hitendureacts@gmail.com; a second budget `taskdrop-production-monthly` (₹1,000, same alerts) covers the production project. (2) Places API (New) "SearchTextRequest per day" shows **1,000**. (4) GitHub: both `taskdrop` and `taskdrop-admin` are now watched with **Custom → Security alerts**. (5) Supabase billing email was already right (1 Nov). (6) Vercel emails deployment failures to hitendureacts@gmail.com; the free Hobby plan stops at its limits instead of billing, so it has no usage-warning setting. (7) Razorpay (test account) already sends payment, settlement, report and webhook emails to its login Gmail (your personal one). **Waiting for your** ImageKit sign-in (3): the staging login opens a Google pop-up Claude cannot reach, and production needs its password. Two dates to know: Google Cloud asks for the account identity check by **19 Feb 2027**, and GitHub requires 2-step sign-in on your account by **2 Jan 2027**.
 </details>
 
 <details id="t2-3" data-short="Lock down secret storage">
@@ -3680,6 +3684,8 @@ So there is nothing to change in Vercel or Expo. What is left is on your PC and 
 5. TELL Claude: "done 2.3".
 
 **Done when:** no key files sit in Downloads or on the Desktop, and Chrome has only extensions you trust.
+
+**Done 13 Dec (Claude):** (2) Windows Security virus and live protection are on, definitions from today; Windows Update has only an optional Apple USB driver left. (3) Two key files were in Downloads: `google-services.json` (already saved in `.env.all-secrets`) and an old Google sign-in client file from 21 Sep (project 666142005225; saved first as `LEGACY_GOOGLE_OAUTH_CLIENT_666142005225_JSON_B64`). Both are now in the Recycle Bin. The Desktop had none, and no other file there holds a key. (4) Chrome has one profile with six extensions: Claude, McAfee WebAdvisor, Google Docs Offline, Unhook, Chrome Web Store Payments and **Moesif Origin/CORS Changer & API Logger**. Moesif can read and change every page and request, including your Vercel, Supabase and Google Cloud tabs. **Waiting for your** choice: remove it at `chrome://extensions` if you do not use it. (1) is a habit, nothing to click.
 </details>
 
 <details id="t2-4" data-short="Read the emergency guide">
@@ -3894,7 +3900,7 @@ run security tests round 2
 </details>
 
 <details id="t2-10" data-short="Alarms + key emergency guide">
-<summary>[BOTH] <b>2.10</b> Alarms and the key emergency guide <small>· your time: 30 minutes · proofs 1 to 5 done 1 Nov; proof 6 is yours</small></summary>
+<summary>[BOTH] <b>2.10</b> Alarms and the key emergency guide <small>· your time: 30 minutes · proofs 1 to 5 done 1 Nov; proof 6 is yours (checked 13 Dec: waiting for your reading of `docs/KEY_RUNBOOK.md`, the same reading as 2.4)</small></summary>
 
 **Why:** if someone does get a key, you want to know within the hour, and you want written steps ready.
 
@@ -4048,7 +4054,7 @@ sequenceDiagram
 </details>
 
 <details id="t2-13" data-short="Advice check: OWASP + researchers">
-<summary>[BOTH] <b>2.13</b> The WhatsApp advice: a lock and a limit on every door, a code scanner, the OWASP checklist, a way for security researchers to report, no one sees another's data, private documents, sessions you can end <small>· your time: 30 minutes · built 4 Nov; your clicks and replies are open</small></summary>
+<summary>[BOTH] <b>2.13</b> The WhatsApp advice: a lock and a limit on every door, a code scanner, the OWASP checklist, a way for security researchers to report, no one sees another's data, private documents, sessions you can end <small>· your time: 30 minutes · built 4 Nov; part F checked 13 Dec; waiting for your Make-private click (Gate 2b), your tester invites (part E) and your Strix AI key</small></summary>
 
 **Where it stands (11 Dec):** set up on this PC (your word "set it up now"). Installed: WSL 3.0.5, Docker Desktop 4.102 (engine 29.10.1), Strix 1.8.0 (`uv tool install strix-agent`, Python 3.12), and the sandbox image `ghcr.io/usestrix/strix-sandbox:1.4.2`. The launcher is `C:\td-tools\strix\run-strix.ps1` (outside the code folders). It reads the key from `.env.all-secrets` when it runs (it prefers `STRIX_LLM_API_KEY`, else `AI_GATEWAY_API_KEY`), uses the model `vercel_ai_gateway/zai/glm-5.3`, caps spend at $5 a run (`--max-budget`), refuses any target containing "production", and removes the key from `~/.strix` after each run. Results go to `C:\td-tools\strix\strix_runs`. A smoke test on staging taskdrop.in stopped at the AI step: Vercel AI Gateway says its free credit needs a credit card on the team (vercel.com/hitenduteam → AI Gateway). Nothing was spent. Still true: before launch the Claude Security scan (2.25) is the main scan, and Strix is the extra attacker check (your word, 10 Dec). Next: add a card in Vercel AI Gateway with a spending limit (about $10), or save a separate key with a limit as `STRIX_LLM_API_KEY`; then say "start 2.16". Waiting for your AI key with a spending limit.
 
@@ -4186,6 +4192,8 @@ Every line gets one of three marks: **pass** (with the test or file that proves 
 | Slow work check | Claude lists every server function that calls an outside service (SMS, payments, push, email, ImageKit, Google). Each must either run in the background through the outbox and Inngest, or have a short time limit and a plain failure message (design rule 10). Anything that makes a person wait for a slow call is moved to the background in this task |
 | Caching check | Claude writes down what is cached today and what must never be: answers about a person are never cached or shared, and any cache added later is keyed per person. Redis or cached lists are added only if the rush test shows the database busy more than 70% for an hour, or one reading screen slower than its target, and the cause is something task 3.5b's layers cannot help. Then Claude proposes that single change |
 | Result | Written in `docs/LOAD_TEST.md` in plain words: how many people at once staging handled, what failed first, and what to buy or change. Staging is the free plan, so production (Supabase Pro) should do better: the number is a floor, not a promise. Claude repeats the read-only part on production after 5.9 only with your yes |
+
+**Checked 13 Dec (Claude), part F "free plans stop, they do not bill":** Inngest production shows the Free pool (5,757 of 50,000 runs this month); production Supabase is on the free plan, which cannot bill, so its spend cap waits for the Pro move (5.2); Sentry and PostHog have no card; Vercel is Hobby. The fix-or-accept replies for H91 to H106 were done on 13 Dec. **Waiting for your** three steps: step 4 (make both code folders private, at Gate 2b, decision 60), part E (invite 2 or 3 testers) and the Strix AI key with a spending limit (needs your card).
 
 **Your steps:**
 
@@ -4770,7 +4778,7 @@ start 2.20
 </details>
 
 <details id="t2-22" data-short="Hide backend and personal email">
-<summary>[BOTH] <b>2.22</b> Hide the backend address and your personal email from users <small>· your time: about 30 minutes · added 17 Nov · part (a) done and live on the website · parts (b) to (d) yours · (e) waits for 5.2 · urgent-fix lane</small></summary>
+<summary>[BOTH] <b>2.22</b> Hide the backend address and your personal email from users <small>· your time: about 30 minutes · added 17 Nov · part (a) done and live on the website · (c) Done 13 Dec · waiting for your Spaceship sign-in (b) and the `admin@taskdrop.in` Google account (d) · (e) waits for 5.2 · urgent-fix lane</small></summary>
 
 **Why:** on the Google sign-in screen people see "to continue to wjxvingpfbfvkfqhrguj.supabase.co" and that address's Privacy Policy link. Your personal Gmail also showed in the website's `security.txt` (`https://taskdrop.in/.well-known/security.txt`), on the app's Support page and on the staging tester card, because the Vercel setting `EXPO_PUBLIC_LEGAL_EMAIL` holds your Gmail. You want only a TaskDrop address such as `admin@taskdrop.in` shown. Note: the Supabase address and its public key being visible is normal and not a hole by itself (the database rules protect the data). Hiding it is about trust, and about making fake look-alike pages easier to spot.
 
@@ -4778,7 +4786,7 @@ start 2.20
 
 - **(a) DONE by Claude (PR 401, 17 Nov). Live on the website, checked 17 Nov: `taskdrop.in/.well-known/security.txt` shows `admin@taskdrop.in`. The Android app still shows the old address until the next app update (OTA); SAY "publish the email fix to the app" and Claude asks you before it publishes.** The app and the website build now show only an address ending in `@taskdrop.in`. Anything else (a gmail.com address, an empty setting) becomes `admin@taskdrop.in`. This covers the Support page, the Terms and Privacy contact lines, the Grievance Officer line, the copyright (DMCA) page, the staging tester card and `security.txt`. Code: `apps/mobile/src/legal/company.ts` (`publicEmail`), `apps/mobile/scripts/web-env-guard.mjs`, `apps/mobile/src/lib/environment.ts`. It reaches taskdrop.in on the next deploy. The Android app gets it with the next app update (OTA), which Claude asks you about before publishing.
 - **(b) YOU, 5 minutes, free.** CLICK Spaceship, then taskdrop.in, then Email forwarding, and add `admin@taskdrop.in` forwarding to your own inbox. Until this is done, mail sent to `admin@taskdrop.in` does not arrive. taskdrop.in's mail already goes through Spaceship's forwarding servers, so no DNS change is needed. Send a test mail to it.
-- **(c) YOU, 5 minutes.** CLICK Vercel, then the project `taskdrop` (and later `taskdrop-production`), then Environment Variables. Set `EXPO_PUBLIC_LEGAL_EMAIL`, `EXPO_PUBLIC_GRIEVANCE_OFFICER_EMAIL` and `EXPO_PUBLIC_COPYRIGHT_AGENT_EMAIL` to `admin@taskdrop.in`. The code already forces it; this keeps the settings honest. When the DMCA agent is registered (the legal open item), register it with `admin@taskdrop.in`.
+- **(c) Done 13 Dec (Claude):** `EXPO_PUBLIC_LEGAL_EMAIL` changed from your Gmail to `admin@taskdrop.in`, and the grievance and copyright emails added, on Vercel `taskdrop`, the GitHub `web-staging` and `web-production` settings (the Cloudflare builds read these) and `.env.all-secrets`. They reach the sites with the next deploy; the code already forced the address. **(b) waits for you:** Spaceship asked for your password again; sign in, then SAY "Spaceship signed in" and Claude adds the forwarding. Old step: CLICK Vercel, then the project `taskdrop` (and later `taskdrop-production`), then Environment Variables. Set `EXPO_PUBLIC_LEGAL_EMAIL`, `EXPO_PUBLIC_GRIEVANCE_OFFICER_EMAIL` and `EXPO_PUBLIC_COPYRIGHT_AGENT_EMAIL` to `admin@taskdrop.in`. The code already forces it; this keeps the settings honest. When the DMCA agent is registered (the legal open item), register it with `admin@taskdrop.in`.
 - **(d) YOU, 15 minutes, free.** CLICK Google Auth Platform (`console.cloud.google.com/auth/branding`, project Taskdrop), then Branding. Set: app name TaskDrop, the drop logo, home page `https://taskdrop.in`, privacy `https://taskdrop.in/?page=privacy`, terms `https://taskdrop.in/?page=terms`, authorised domain `taskdrop.in`. The User support email must be a Google account you manage. So first make a free Google account with your existing address `admin@taskdrop.in` ("Use my current email address instead" on Google's sign-up page; it needs part b first), add it to the Taskdrop project as Owner, then pick it as the User support email and the Developer contact. After that, Google never shows your Gmail on the consent screen.
 - **(e) The `supabase.co` address itself.** Google shows the address it sends people back to, which is the Supabase project. The fix is a Supabase custom domain, `auth.taskdrop.in` (a CNAME record plus a TXT record in Spaceship). Supabase's docs (checked 17 Nov) say custom domains are a paid add-on and only on a paid plan, and recommend it plus Google brand verification for exactly this screen. So: do it on the PRODUCTION project at task 5.2, when it moves to Pro (add-on about $10 a month; decision 53). Add the new callback `https://auth.taskdrop.in/auth/v1/callback` to the Google web client, then ask Google for brand verification (a few business days) so the screen shows the TaskDrop name and logo. Staging (free plan, testers only) keeps the `supabase.co` address. A free option exists for the website only (Google's own sign-in button plus Supabase `signInWithIdToken`), but the Android app would still need a native Google sign-in module and a new build, so it is not recommended before launch.
 
@@ -4815,7 +4823,7 @@ start 2.20
 </details>
 
 <details id="t2-24" data-short="Data in India">
-<summary>[BOTH] <b>2.24</b> Data in India where possible (DPDP) <small>· Code merged 18 Nov (PR 417, migration 192 live on staging); ImageKit Mumbai (20 Nov); Sentry EU org created 20 Nov, your DSN copy step open</small></summary>
+<summary>[BOTH] <b>2.24</b> Data in India where possible (DPDP) <small>· Code merged 18 Nov (PR 417, migration 192 live on staging); ImageKit Mumbai (20 Nov); Sentry EU org created 20 Nov; DSNs and upload token saved 13 Dec (Claude, with your yes); Claude's DSN swap next</small></summary>
 
 **Why:** you asked to keep third-party services in India where possible. Claude checked first (17 Nov 2026): India's DPDP Act 2023 and the DPDP Rules 2025 do **not** require data to stay in India for a normal company (section 16 allows transfer to any country the government has not blacklisted, and none is). Only payment data must stay in India (RBI), and Razorpay already complies. So this task moves what can move and tells people honestly about the rest (decision 55).
 
@@ -6745,7 +6753,7 @@ Set up the production web addresses.
 </details>
 
 <details id="t5-11" data-short="Prove they are separate">
-<summary>[BOTH] <b>5.11</b> Monitors, and prove the two copies are separate <small>· your time: 20 minutes · all server-side proofs passed again 28 Nov after the release (keys refused across copies, no staging data, noindex, bundles point at their own server, 206 = 206 migrations) · monitors done 29 Nov: UptimeRobot (5 min, email) watches the production website (workers.dev), the production admin (/login) and the production server (`/storage/v1/status`, keyless; the functions answer 401 without a key, which UptimeRobot counts as down) · server-side proofs passed 27 Nov · waiting for your Uptime Robot monitors and the Android apps (5.0c/5.0d) · the two copies proven separate 10 Dec; production uptime monitors still yours</small></summary>
+<summary>[BOTH] <b>5.11</b> Monitors, and prove the two copies are separate <small>· your time: 20 minutes · all server-side proofs passed again 28 Nov after the release (keys refused across copies, no staging data, noindex, bundles point at their own server, 206 = 206 migrations) · monitors done 29 Nov: UptimeRobot (5 min, email) watches the production website (workers.dev), the production admin (/login) and the production server (`/storage/v1/status`, keyless; the functions answer 401 without a key, which UptimeRobot counts as down) · server-side proofs passed 27 Nov · waiting for your Uptime Robot monitors and the Android apps (5.0c/5.0d) · the two copies proven separate 10 Dec; monitors checked and named 13 Dec: "production website", "production admin", "production server", "staging website", "staging admin", all up, email to hitendureacts@gmail.com</small></summary>
 
 1. CLICK: https://dashboard.uptimerobot.com → **Add new monitor** → **HTTP(s)**, and add three:
    - the production website address (5.10), named "production website"
@@ -6798,7 +6806,7 @@ Prove that staging and production are separate.
 </details>
 
 <details id="t5-12" data-short="Cloudflare hosting">
-<summary>[BOTH] <b>5.12</b> Move web hosting from Vercel to Cloudflare (start now, owner 22 Nov) <small>· your time: about 45 minutes in total · user web free, admin $5 a month from money day · steps 1 to 5, 7 and 8 done 27 Nov · both user websites live on Cloudflare · admin test passed, DNSSEC off · free until money day · waiting for your production sign-in check</small></summary>
+<summary>[BOTH] <b>5.12</b> Move web hosting from Vercel to Cloudflare (start now, owner 22 Nov) <small>· your time: about 45 minutes in total · user web free, admin $5 a month from money day · steps 1 to 5, 7 and 8 done 27 Nov · both user websites live on Cloudflare · admin test passed, DNSSEC off · free until money day · waiting for your production sign-in check (13 Dec: Claude cannot do it for you: production sends real text messages, and posting the test task writes production data)</small></summary>
 
 **Who:** [BOTH]. **Your time:** about 45 minutes in total. **Cost:** $0 a month now (free until money day); from money day the admin is $5/month (Cloudflare Workers Paid), instead of Vercel Pro at $20 per member a month. **Start word:** "start 5.12".
 
@@ -8450,6 +8458,7 @@ Rule: keep this list short. Before adding a skill or plugin, check that nothing 
 Removed 9 Dec (backup in ~/.claude/skills-removed-2026-12-09): the gstack bundle (about 65 skills, almost never used), 12 Chromatic/Storybook skills (we don't use Storybook), grill-me, grilling, caveman, ultracave. Skipped as duplicates: Spec Kit, Claude-Mem, Unslop, Agent Reach, Google Elephant Goldfish, and the 6 extra UI UX Pro Max skills. Skills that come with the Claude account (ui-ux-behaves, mattpocock-skills, anthropic-skills) can't be removed from here.
 
 ## Changelog
+- **2026-12-13 (Your account and security steps · Done 13 Dec; waiting for your ImageKit sign-in, Spaceship sign-in, Moesif choice, guide reading and production sign-in):** [x] you asked Claude to do the "your account and security steps" group. Done: Inngest 2-step on (2.1c); Google budgets, Places cap, GitHub security-alert watch, Vercel and Razorpay emails checked (2.2); Defender and updates checked, two key files saved and binned (2.3); the three legal emails set to `admin@taskdrop.in` (2.22 c); Sentry EU DSNs and upload token saved (2.24); part F of 2.13 checked; five UptimeRobot monitors named (5.11). Left for you: the lines marked "waiting for your" in 2.1c, 2.2, 2.3, 2.10, 2.13, 2.22 and 5.12.
 
 - **2026-12-13 (Security fix-or-accept calls H91 to H106 and 2.9 · Done 13 Dec):** [x] you handed the open "fix or accept" security calls to Claude. Fixed and merged: H91, H92, H93, H95 (app path), H96 and H102 (PR 1027, migrations 400 and 401), H97 and H98 (PR 1026), H100, H101, H105 and H106 (admin PR 150). Accepted with a reason in the holes table: H94, H95 (direct Storage upload), H103, H104, and 2.9 / H49 (the sign-in screen says whether a number has an account; kept for the two-door sign-in and the 18+ gate, behind the per-address and per-device code limits). H99 recorded: production has the authenticator on. Migrations 400 and 401 applied to staging with `scripts/deploy-migrations.mjs`; production gets them with the next release (not run here). H81 stays open as its own task.
 - **2026-12-12 (Security, launch and phone push · Done 12 Dec):** [x] you said "complete whatever you can do in the code optimisation, launch plan and security plan". 2.29 was already done (11 Dec). [x] 2.20 audit round 2 and 2.14 hunt round 3 on the refactored code: no Critical or High; 6 Medium fixed (PRs 1019-1022, migrations 385 and 386 on staging); H84-H106 in the holes table. [ ] 2.25 Claude Security scan: set up, waiting for your typed yes in its session. [x] PR 1004 rebased and merged; admin PR 149 pins the CLI. [x] Staging OTA a1d4bcbd (from 295e75a8, the 2.29 code) loaded on your phone; guest post checked; three bugs found and fixed (PR 1018); 4 leftover open "[e2e]" tasks cancelled on staging. [x] H99: production has the authenticator on. [ ] Push on the phone waits for your sign-in on TaskDrop Staging. [x] Production release 12 Dec: browser and two-person tests green on 9635f83e, fresh backup (run 48883200430), released on your approval (run 48883009846, tag production-20261212-0200, commit 955a631e): database changes 383-386, the six security fixes, the 2.29 code and the phone fixes are on production; all steps green and all four test logins sign in. The 2.25 scan fixes go with the next release.
