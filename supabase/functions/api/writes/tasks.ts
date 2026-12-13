@@ -4,7 +4,7 @@ import { assertChatOpen, insertChatMessage } from "../chat.ts";
 import { PRICE_LIMITS, PROOF_LIMITS, priceUnitProblem } from "../../_shared/rules.ts";
 import { findContactIssue } from "../../_shared/contacts.ts";
 import { BID_SELECT, PROOF_SELECT, TASK_PARTY_SELECT } from "../columns.ts";
-import { quoteRefusal, CONTACT_CODE, refuseContacts, posterOptions, IDEA_KINDS, uniqueIsNotAFlag, assertOwnFolder, refuseHiddenContacts, CONTACTS_OPEN, dueAtOrNull, topUpPct, splitPlace, keepAddress, videoSeconds, cleanMilestones, offerTerms, description } from "./shared.ts";
+import { quoteRefusal, CONTACT_CODE, refuseContacts, posterOptions, IDEA_KINDS, uniqueIsNotAFlag, assertOwnFolder, assertOwnMediaPath, refuseHiddenContacts, CONTACTS_OPEN, dueAtOrNull, topUpPct, splitPlace, keepAddress, videoSeconds, cleanMilestones, offerTerms, description } from "./shared.ts";
 
 /** Posting and editing tasks, offers, proofs and messages. */
 export const TASK_OPS: Record<string, Op> = {
@@ -207,7 +207,8 @@ export const TASK_OPS: Record<string, Op> = {
     // A chat photo kept in ImageKit is "::media::media:<id>", and must be the sender's own.
     if (body.startsWith("::media::media:")) await assertOwnImage(ctx, body.slice("::media::".length), ["chat"]);
     // Any other chat photo is a plain storage path, and must be in the sender's own folder (B59).
-    else if (body.startsWith("::media::")) assertOwnFolder(ctx, body.slice("::media::".length), "body");
+    // Only the exact name an upload makes (H92): free text after a path would skip the contact check and the chat guard.
+    else if (body.startsWith("::media::")) assertOwnMediaPath(ctx, body.slice("::media::".length), "body");
     // 1.19 row B (migration 215): only while the task is locked to the two of them, and for 48 hours after it
     // is completed. The insert policy refuses a send outside that, and insertChatMessage reads why (CHAT_CLOSED)
     // only then, so a plain send is one round trip (F6).

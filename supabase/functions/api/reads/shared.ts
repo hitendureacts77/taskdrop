@@ -13,6 +13,9 @@ export type Row = Record<string, unknown>;
 export const LEARNED_SKILL_SELECT = "category_key, category, skill, jobs_done, last_done_at, hidden";
 export type Task = Row & { id: string; poster_id: string; status: string; loc_lat: number | null; loc_lng: number | null };
 
+/** Holds that make a worker a party to the deal (H91); a refunded one is a hire that ended. */
+export const LIVE_HOLDS = ["assigned", "started", "released"];
+
 /**
  * Task rows that may belong to someone else, with the money and hiring fields kept only on the ones the caller is a
  * party to (task 2.18 A): their own posts, and tasks they are hired on. `hired` is the set of task ids the caller
@@ -24,7 +27,8 @@ export async function forCaller<T extends Task>(ctx: Ctx, list: T[], hired?: Set
   if (others.length === 0) return list;
   let mine = hired ?? new Set<string>();
   if (!hired && others.some((t) => t.status !== "OPEN")) {
-    const res = await ctx.db.from("assignments").select("task_id").in("task_id", others.map((t) => t.id)).eq("worker_id", ctx.userId);
+    const res = await ctx.db.from("assignments").select("task_id").in("task_id", others.map((t) => t.id)).eq("worker_id", ctx.userId)
+      .in("status", LIVE_HOLDS);
     mine = new Set(rows<{ task_id: string }>(res).map((r) => r.task_id));
   }
   return list.map((t) => (t.poster_id === ctx.userId || mine.has(t.id) ? t : redactTask(t)));

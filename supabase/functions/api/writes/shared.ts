@@ -1,5 +1,5 @@
 import { type Args, type Ctx, type DbError, type Op, OpError, bad, bool, isoOrNull, nowIso, num, oneOf, priceMinor, str, strOrNull, strings, take, toOpError, uuid, uuidOrNull } from "../core.ts";
-import { assertOwnImage, isMediaRef } from "../media.ts";
+import { UPLOAD_EXTS, assertOwnImage, isMediaRef } from "../media.ts";
 import { roughPlace } from "../../_shared/place.ts";
 import { MEDIA, OFFER_LIMITS, PRICE_LIMITS, TOP_UP_PCTS } from "../../_shared/rules.ts";
 import { contactIssueMessage, findContactIssue, maskContacts, nameCarriesContact, profileIssueMessage } from "../../_shared/contacts.ts";
@@ -111,6 +111,18 @@ export function huntNeeds(a: Args): string[] {
  */
 export function assertOwnFolder(ctx: Ctx, path: unknown, field: string): void {
   if (typeof path !== "string" || !path.startsWith(`${ctx.userId}/`) || path.includes("..")) throw bad(field);
+}
+
+/**
+ * A chat file sent as a plain storage path (H92): exactly the name createUpload (media.ts) makes,
+ * "<uid>/[proof-]<time>-<random>.<ext>" with an extension the bucket takes, and nothing after it. A looser check let
+ * a message carry free text after a real-looking path, past the contact check and the chat guard.
+ */
+export function assertOwnMediaPath(ctx: Ctx, path: unknown, field: string): void {
+  assertOwnFolder(ctx, path, field);
+  const name = (path as string).slice(ctx.userId.length + 1);
+  if (!/^(proof-)?[0-9]{10,16}-[a-z0-9]{6,32}\.[a-z0-9]{2,5}$/.test(name)) throw bad(field);
+  if (!UPLOAD_EXTS.includes(name.slice(name.lastIndexOf(".") + 1))) throw bad(field);
 }
 
 /** A find's photo: the finder's own finished picture ("media:<id>", uploaded for proof) or a file in their own folder. */
