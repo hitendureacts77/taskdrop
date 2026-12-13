@@ -2057,7 +2057,7 @@ draw D1, D3 and D4
 </details>
 
 <details id="t1-6" data-short="Build the approved designs">
-<summary>[CLAUDE] <b>1.6</b> Build the approved designs and two small features <small>· Built and merged (D10 finished 1 Nov), waiting for the phone check · your time: 20 minutes</small></summary>
+<summary>[CLAUDE] <b>1.6</b> Build the approved designs and two small features <small>· Built and merged (D10 finished 1 Nov) · phone check done by Claude 13 Dec on TaskDrop Staging (OTA 6059b67e): Post restores a draft, closing it says "Draft saved", the Drafts pill and list work; one small bug found (the pill showed only after switching tabs), fixed in PR 1030 · the "ask for the location after sign-in" step needs a new account and was not run · Done 13 Dec</small></summary>
 
 **What Claude builds:**
 
@@ -2084,7 +2084,7 @@ build the approved designs
 </details>
 
 <details id="t1-7" data-short="Notifications in plain words">
-<summary>[CLAUDE] <b>1.7</b> Make every notification clear and short <small>· Built and applied to staging 31 Oct, waiting for your phone check · your time: 10 minutes</small></summary>
+<summary>[CLAUDE] <b>1.7</b> Make every notification clear and short <small>· Built and applied to staging 31 Oct · phone check done by Claude 13 Dec: the unread alerts read as a short title plus one task line ("Your money is on its way", "Harsha has paid. You can start", "Payment released", "A problem was reported"); alerts saved before the change keep their old words (one 27 Nov alert still says "wallet") · Done 13 Dec</small></summary>
 
 **What you saw (31 Oct):** notifications were ambiguous. They used the build team's words ("escrow", "poster", "quote", "clearing"), told you a task name but not what happened or what to do, and the test tasks called "[e2e] ..." filled the bell with fake alerts. A customer who reads that does not trust the app.
 
@@ -2353,7 +2353,7 @@ A search cannot prove that nobody has a feature; these are the closest things fo
 </details>
 
 <details id="t1-12" data-short="Map feel, smart panel, Explore list (D21)">
-<summary>[CLAUDE] <b>1.12</b> Map zoom like Google Maps, a smarter map panel and a tidy Explore list (D21) <small>· Built 9 Nov (PR 297), live on taskdrop.in · waiting for your look on the laptop · Android needs an app update</small></summary>
+<summary>[CLAUDE] <b>1.12</b> Map zoom like Google Maps, a smarter map panel and a tidy Explore list (D21) <small>· Built 9 Nov (PR 297), live on taskdrop.in · checked by Claude 13 Dec on the laptop (taskdrop.in, 1280 wide) and the Android phone: wheel zoom moves the map and not the page, zoomed far out the map stays drawn with a "Back to Kondapur" chip, the Work near you panel has the hero card, Tasks/Workers switch, All/Nearby/Remote, place and 10 km chips and a list, the List view shows a short map strip and one List/Map switch with no empty grey box; on the phone the slim pull-up bar ("Top pay near you"), pins with the highest price and the short map strip all work · Done 13 Dec</small></summary>
 
 **What you saw (video, 8 Nov):** a trackpad pinch zoomed the whole browser page instead of the map; zooming out with − went dark and the map drifted to America; the top bar ("7 jobs within 5 km", 5 / 10 / 25 km, "Search this area") was confusing; the List view showed an empty grey box; the "Work near you" panel had a scroll bar and squeezed its hero, and scroll bars show in many places.
 
@@ -2498,7 +2498,7 @@ design D22
 </details>
 
 <details id="t1-14" data-short="Fits every screen">
-<summary>[CLAUDE] <b>1.14</b> Fits every phone, tablet and laptop: one layout that follows the width of the screen <small>· added 11 Nov · decision 40: level 1 before launch (a fix, allowed inside the freeze) · level 1 built 23 Nov · your time: 20 minutes · free</small></summary>
+<summary>[CLAUDE] <b>1.14</b> Fits every phone, tablet and laptop: one layout that follows the width of the screen <small>· added 11 Nov · decision 40: level 1 before launch (a fix, allowed inside the freeze) · level 1 built 23 Nov · checked by Claude 13 Dec: taskdrop.in as a guest at 375, 768 and 1280 wide (Home, Find work, Help, Privacy), nothing runs off the side and the page never scrolls sideways; the phone width shows the bottom tab bar and the Android phone screens fit · no tablet or foldable was tried (the wide-phone case stays for the 5-person test 1.13) · Done 13 Dec</small></summary>
 
 **Level 1 built 23 Nov (PRs 483 + 491):** on Android, 600 wide and up keeps a centred 720 column; state is kept when the screen is resized; the 320-wide header is fixed; the sizes test passes at 11 sizes. **Still left:** bigger 48-point tap targets (changes the look, waiting for your OK), the admin sites (item 11), unlocking native rotation (next build), a tablet/foldable phone check, and Firefox/WebKit runs.
 
@@ -2717,7 +2717,7 @@ You asked for ideas a poster can solve with the app, ones that pull posters in a
 </details>
 
 <details id="t1-17" data-short="Find work filters">
-<summary>[CLAUDE] <b>1.17</b> One set of filters for the Find work map and the Find work list (D27) <small>· added 11 Nov, from your message · built 11 Nov, live on taskdrop.in · no category (your call) · Android phone check open</small></summary>
+<summary>[CLAUDE] <b>1.17</b> One set of filters for the Find work map and the Find work list (D27) <small>· added 11 Nov, from your message · built 11 Nov, live on taskdrop.in · no category (your call) · Android phone check done by Claude 13 Dec: one Filters sheet (where, nearby or remote, how far, price, how they hire, when, show first, Reset) feeds both the map and the list; a ₹1,000 to ₹5,000 price shows as one chip and "Filters 1" on the list, and Clear all resets both · Done 13 Dec</small></summary>
 
 **What you said (11 Nov):** add more filters, all optional, and put them in the Find work **list** too, not only on the map: Open to counter offers, Auto-hire, Price range, Nearby or Remote, and Category (each category on its own).
 
@@ -2781,7 +2781,7 @@ done 1.17
 </details>
 
 <details id="t1-18" data-short="Username is compulsory">
-<summary>[CLAUDE] <b>1.18</b> Everyone who signs in must set a username: no way in without one <small>· added 14 Nov, from your message · decision 51: yes · a fix, allowed inside the freeze · built 23 Nov · your time: 10 minutes · free</small></summary>
+<summary>[CLAUDE] <b>1.18</b> Everyone who signs in must set a username: no way in without one <small>· added 14 Nov, from your message · decision 51: yes · a fix, allowed inside the freeze · built 23 Nov · checked by Claude 13 Dec from the code, the server and the tests: the app gate (UsernameGate, Pick a username) and the server refusal ("Pick a username first" on post, offer and chat) are in place and covered by api.test.ts and e2e/accounts.spec.ts; the live sign-up on web and phone was not run because it creates an account · waiting for your OK to create one test account (or sign up yourself) to finish the live check</small></summary>
 
 **Built 23 Nov (PR 489):** a pick-username gate page; the api refuses posting, offers, chat and money actions until a username is set. 32 staging profiles have none. **Waiting for your check** on taskdrop.in in a private window. The phone needs an OTA (not published).
 
@@ -2931,7 +2931,7 @@ done 1.18
 </details>
 
 <details id="t1-22" data-short="Admin redesign">
-<summary>[CLAUDE] <b>1.22</b> Admin panel redesign (design + staging build) <small>· added 28 Nov · design brief and clickable design done 28 Nov · design v2 (today's admin improved, all 446 features, no two-step sign-in) done 28 Nov · design approved 28 Nov · built + tested on staging 29 Nov · waiting for your look at admin.taskdrop.in, then "release admin to production"</small></summary>
+<summary>[CLAUDE] <b>1.22</b> Admin panel redesign (design + staging build) <small>· added 28 Nov · design brief and clickable design done 28 Nov · design v2 (today's admin improved, all 446 features, no two-step sign-in) done 28 Nov · design approved 28 Nov · built + tested on staging 29 Nov · walked by Claude 13 Dec on admin.taskdrop.in signed in as the owner's Admin account (Google), 40 pages read without an error: Dashboard, Needs you, Money (earnings, Payouts, Refunds, Disputes, Money check, Promotions), Tasks and a task page, People, Devices, Help requests, Flagged content, Copyright, Feedback board, Skills & categories, Customer hub, Follow-ups, Team alerts, Business reports, Settings (team, money, switches, rules, app controls, replies, integrations, health, audit, my security), Help; search, light and dark both work. No money or settings button was pressed (staging fake data). Checked by Claude, ready for production release. Things it showed that are not new bugs: the Money check lists 75 open problems and the Razorpay check read 0 payments ("ask the developer to look at the Razorpay key"), 2 pay per task refunds from e2e tasks are Failed, and the launch blocker banner says developer sign-in is ON · Done 13 Dec</small></summary>
 
 **In plain words:** the admin gets a calmer, safer layout: 8 sections instead of 25 menu items and 9 tabs, one Inbox for everything waiting on you, three confirm levels (tap, confirm, type a word + authenticator code) on every risky action, and every November app feature covered (Plan B holds and money moves, chat, counter-offers, skills, City Hunt, guest mode). It is built on staging first; production keeps the old admin until you say "promote the admin design".
 
@@ -5175,7 +5175,7 @@ This is a test version. All money and all data are fake. Do not type a real addr
 </details>
 
 <details id="t3-3b" data-short="Marketplace numbers">
-<summary>[CLAUDE] <b>3.3b</b> Put the two marketplace numbers on the admin dashboard <small>· Built and merged 2 Nov, waiting for your look at Reports · your time: 10 minutes</small></summary>
+<summary>[CLAUDE] <b>3.3b</b> Put the two marketplace numbers on the admin dashboard <small>· Built and merged 2 Nov · checked by Claude 13 Dec on admin.taskdrop.in Business reports (30 days): the card "Do tasks get offers, and get done?" shows time to first offer (2 sec typical, slowest 1 in 10: 4.0 h), fill rate (17.35% of tasks done and paid, 555 of 3,199) and got at least one offer (60.58%), with the By category and By area tables under it; the numbers match the tasks list · Done 13 Dec</small></summary>
 
 **Why:** "posted tasks get no offers" is your second-biggest risk. Every marketplace watches two numbers above all, and you should start reading them with the testers, not after launch:
 
@@ -6196,7 +6196,7 @@ Add admin.taskdrop.in to the staging allow-lists.
 </details>
 
 <details id="t5-0c" data-short="Staging Android app">
-<summary>[BOTH] <b>5.0c</b> Staging Android app: TaskDrop Staging (an APK) <small>· phone checks 2 Dec: ribbon, map tiles, a fresh photo upload and the link check pass; staging push fixed 2 Dec (the saved Firebase key linked to com.taskdrop.app.staging in Expo, a test alert reached the phone); Google sign-in not tried on staging (the test account signs in by email) · step 10 done 2 Dec</small></summary>
+<summary>[BOTH] <b>5.0c</b> Staging Android app: TaskDrop Staging (an APK) <small>· phone checks 2 Dec: ribbon, map tiles, a fresh photo upload and the link check pass; staging push fixed 2 Dec (the saved Firebase key linked to com.taskdrop.app.staging in Expo, a test alert reached the phone); Google sign-in not tried on staging (the test account signs in by email) · step 10 done 2 Dec · push test done by Claude 13 Dec: with the app in the background, a notification row for the owner's staging account made TaskDrop Staging post a phone notification about 3 s later and it showed in the in-app list (the test row was deleted afterwards) · Done 13 Dec</small></summary>
 
 **Why a new app and not the old one:** Android allows only one app per package on a phone. If staging and production both used `com.taskdrop.app`, you could never have both on one phone, and a sign-in, push token or link from one could land in the other. A separate package keeps them apart for good. The price is one more install for your testers. Their accounts and data live on the server, so nothing is lost.
 
@@ -8460,6 +8460,7 @@ Removed 9 Dec (backup in ~/.claude/skills-removed-2026-12-09): the gstack bundle
 ## Changelog
 - **2026-12-13 (Your account and security steps · Done 13 Dec; waiting for your ImageKit sign-in, Spaceship sign-in, Moesif choice, guide reading and production sign-in):** [x] you asked Claude to do the "your account and security steps" group. Done: Inngest 2-step on (2.1c); Google budgets, Places cap, GitHub security-alert watch, Vercel and Razorpay emails checked (2.2); Defender and updates checked, two key files saved and binned (2.3); the three legal emails set to `admin@taskdrop.in` (2.22 c); Sentry EU DSNs and upload token saved (2.24); part F of 2.13 checked; five UptimeRobot monitors named (5.11). Left for you: the lines marked "waiting for your" in 2.1c, 2.2, 2.3, 2.10, 2.13, 2.22 and 5.12.
 
+- **2026-12-13 (Owner checks of built work · Done 13 Dec):** [x] Claude ran the checks that were waiting on you, on the Android phone (TaskDrop Staging, OTA 6059b67e from e5f69423), the laptop browser and admin.taskdrop.in. Passed: 1.6, 1.7, 1.12, 1.14, 1.17, 3.3b, 1.22 ("checked by Claude, ready for production release") and the push test of 5.0c. Found and fixed one small bug: the Drafts pill in My Tasks only showed after switching tabs (PR 1030, merged); it reaches the phone with the next staging OTA. 1.18 is checked from the code, the server and the tests only: the live sign-up creates an account and waits for your OK. Not run: the 5-person tests 1.13 and 1.16, R.1, a tablet for 1.14, and the "ask for location after sign-in" step of 1.6 (needs a new account). The phone was signed in as your own staging account, not the test account. Worth a look by you (not bugs of this work): the admin Money check shows 75 open problems and the Razorpay check read 0 payments.
 - **2026-12-13 (Security fix-or-accept calls H91 to H106 and 2.9 · Done 13 Dec):** [x] you handed the open "fix or accept" security calls to Claude. Fixed and merged: H91, H92, H93, H95 (app path), H96 and H102 (PR 1027, migrations 400 and 401), H97 and H98 (PR 1026), H100, H101, H105 and H106 (admin PR 150). Accepted with a reason in the holes table: H94, H95 (direct Storage upload), H103, H104, and 2.9 / H49 (the sign-in screen says whether a number has an account; kept for the two-door sign-in and the 18+ gate, behind the per-address and per-device code limits). H99 recorded: production has the authenticator on. Migrations 400 and 401 applied to staging with `scripts/deploy-migrations.mjs`; production gets them with the next release (not run here). H81 stays open as its own task.
 - **2026-12-12 (Security, launch and phone push · Done 12 Dec):** [x] you said "complete whatever you can do in the code optimisation, launch plan and security plan". 2.29 was already done (11 Dec). [x] 2.20 audit round 2 and 2.14 hunt round 3 on the refactored code: no Critical or High; 6 Medium fixed (PRs 1019-1022, migrations 385 and 386 on staging); H84-H106 in the holes table. [ ] 2.25 Claude Security scan: set up, waiting for your typed yes in its session. [x] PR 1004 rebased and merged; admin PR 149 pins the CLI. [x] Staging OTA a1d4bcbd (from 295e75a8, the 2.29 code) loaded on your phone; guest post checked; three bugs found and fixed (PR 1018); 4 leftover open "[e2e]" tasks cancelled on staging. [x] H99: production has the authenticator on. [ ] Push on the phone waits for your sign-in on TaskDrop Staging. [x] Production release 12 Dec: browser and two-person tests green on 9635f83e, fresh backup (run 48883200430), released on your approval (run 48883009846, tag production-20261212-0200, commit 955a631e): database changes 383-386, the six security fixes, the 2.29 code and the phone fixes are on production; all steps green and all four test logins sign in. The 2.25 scan fixes go with the next release.
 - **2026-12-12 (Security re-run after 2.29: audit 2.20 round 2 and hunt 2.14 round 3 · Done 12 Dec 2026; Lows H91 to H106 settled 13 Dec):** [x] both runs on the refactored code, from a fresh start, staging only. No Critical or High. Fixed and merged: H84 (PR 1019, migration 385), H85 (PR 1022), H86 (PR 1020), H87 to H90 (PR 1021, migration 386). Migrations 385 and 386 applied to staging with `scripts/deploy-migrations.mjs`; production not touched. H81 stays open as its own task. Report: `docs/SECURITY_AUDIT_PROMPT.md` (Round 2).
