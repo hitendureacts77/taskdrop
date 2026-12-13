@@ -106,7 +106,8 @@ export function EarnTop() {
     !guest,
   );
 
-  const load = useCallback(async () => {
+  // `alive` turns false when the account changes or Home is left: a late answer for the old account is dropped.
+  const load = useCallback(async (alive: () => boolean) => {
     if (!userId && !guest) return;
     // Remote work does not depend on the profile, so it is asked for beside it, posters attached (J2).
     const remoteAsked = listWithPosters('remoteTasks', { limit: 8 }, () => remoteTasks(8)).catch((): Task[] => []);
@@ -118,12 +119,14 @@ export function EarnTop() {
           listSavedTaskIds().catch(() => new Set<string>()),
         ])
       : [null, null, new Set(await listGuestSaves())];
+    if (!alive()) return;
     setStats(s);
     setRating(Number(p?.worker_rating_avg ?? 0));
     setSkills(p?.skills ?? []);
     setSavedIds(ids);
     // A guest's area sits on the device (B87); read it once, then the pin they pick stays in state.
     const guestSaved = userId ? null : await readGuestArea();
+    if (!alive()) return;
     setPlace((cur) => {
       if (!userId) {
         const g = cur ?? guestSaved;
@@ -141,7 +144,9 @@ export function EarnTop() {
     // The skills and urgent lists depend on the area, so they are read below, once the area is known.
     setListTick((n) => n + 1);
     // Posters came in the same answer; a task no longer visible has dropped out.
-    setRemote((await remoteAsked) as TaskWithPoster[]);
+    const remoteRows = await remoteAsked;
+    if (!alive()) return;
+    setRemote(remoteRows as TaskWithPoster[]);
   }, [userId, guest]);
 
   useHomeLoad(load);

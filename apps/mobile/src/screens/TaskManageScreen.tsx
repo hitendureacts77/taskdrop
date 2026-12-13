@@ -1,3 +1,4 @@
+import { useNav } from '../providers/NavProvider';
 import { View, Text as RNText, ScrollView, Platform, RefreshControl } from 'react-native';
 import { Screen, formatINR } from '../components/ui';
 import { Badge, BottomSheet, ConfirmDialog, EmptyState, IconButton, LoadFailed, SwipeTabs, MenuRow, PrimaryButton, Shimmer, TopBar, UnderlineTabs } from '../components/kit';
@@ -30,7 +31,14 @@ import { buildTaskManageOffers } from './taskManage/buildTaskManageOffers';
  * existing flows -- compare, escrow, active, confirm, review -- so the money
  * rules stay in the one place they already live.
  */
+// Keyed by the task, so opening another task in the same place on the web never keeps the last one's typed
+// proof, picks or filters on screen (the same as TaskDetailScreen).
 export function TaskManageScreen() {
+  const { params } = useNav();
+  return <TaskManageBody key={typeof params.taskId === 'string' ? params.taskId : ''} />;
+}
+
+function TaskManageBody() {
   const s1 = useTaskManageState();
   const { fees, t, desktop, params, back, go, flash, userId, detail, bids, declineQ, declineAsk, setDeclineAsk, tab, setTab, share, menu, setMenu, closing, keepIt, setKeepIt, topUp, setTopUp, confirmClose, setConfirmClose, scrollRef, dateOpen, setDateOpen, reporting, setReporting, refreshing, loadFailed, setLoadFailed, selecting, setSelecting, reportingOffer, setReportingOffer, locking, load, refresh } = s1;
   if (detail === undefined && loadFailed) {

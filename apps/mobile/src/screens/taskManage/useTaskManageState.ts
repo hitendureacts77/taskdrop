@@ -122,7 +122,10 @@ export function useTaskManageState() {
     };
   }, [taskId, focusTick]);
 
+  // Only the newest read is shown: a slow answer for an older request must not land over a newer one.
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
+    const my = ++loadSeq.current;
     if (!taskId) return setDetail(null);
     // Both or neither: an offers list that quietly failed would read as "no offers yet".
     const [d, b, mine] = await Promise.all([
@@ -131,6 +134,7 @@ export function useTaskManageState() {
       // Only a nicety for the page: a failed read just keeps "Rate the worker" (the server refuses a repeat).
       myTaskPeople([taskId]).catch(() => []),
     ]);
+    if (my !== loadSeq.current) return;
     setDetail(d);
     setBids(b);
     setMyRating(mine.find((x) => x.taskId === taskId)?.myReview?.rating ?? null);

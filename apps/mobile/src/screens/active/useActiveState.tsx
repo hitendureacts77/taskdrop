@@ -58,16 +58,23 @@ export function useActiveState() {
   const [files, setFiles] = useState<ProofFile[]>([]);
   const [uploading, setUploading] = useState(false);
 
+  // Only the newest read is shown: a slow answer for an older request must not land over a newer one.
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
+    const my = ++loadSeq.current;
     if (!taskId) return setDetail(null);
     const [d, list, h] = await Promise.all([getTaskDetail(taskId), listProofs(taskId), getTaskHold(taskId).catch(() => undefined)]);
+    if (my !== loadSeq.current) return;
     setDetail(d);
     setHold(h);
     setProof(list[0] ?? null);
     setProofs(list);
     setFailed(false);
     const paths = [...new Set(list.flatMap((p) => p.files).filter((f) => f.kind !== 'file').map((f) => f.path))];
-    if (paths.length) setProofUrls(await signedMediaUrls(paths));
+    if (paths.length) {
+      const urls = await signedMediaUrls(paths);
+      if (my === loadSeq.current) setProofUrls(urls);
+    }
   }, [taskId]);
 
   // On failure keep whatever is already on screen; with nothing yet, show the retry card.
