@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GUEST_DRAFTS_OWNER } from './guest';
+import { noteChange } from './freshness';
 import { markDraftAi, putDraft, type PostDraft } from './postAiOnce';
 
 /**
@@ -27,6 +28,8 @@ export async function listDrafts(userId: string): Promise<PostDraft[]> {
 async function write(userId: string, rows: PostDraft[]) {
   try {
     await AsyncStorage.setItem(KEY(userId), JSON.stringify(rows.slice(0, MAX)));
+    // My Tasks keeps its read for half a minute: tell it a draft changed so its Drafts pill shows at once.
+    noteChange();
   } catch {
     // A draft that cannot be kept is not worth an error: the person is leaving.
   }
