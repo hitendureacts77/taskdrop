@@ -301,6 +301,14 @@ code { background: var(--code); padding: 1px 6px; border-radius: 6px; font-size:
 .side .mini i { display: block; height: 100%; background: var(--jade); }
 .scrim { display: none; }
 main { min-width: 0; padding: 8px clamp(16px, 3vw, 48px) 80px; }
+#documents { display: none; min-width: 0; padding: 16px clamp(16px, 3vw, 48px) 80px; }
+#documents:target { display: block; }
+#documents:target + main, body:has(#documents:target) :is(.bar-top .search, .bar-top .qinfo, .bar-top [data-filter], #expand, #next) { display: none; }
+.side:has(~ #documents:target) a[href="#documents"] { background: var(--jade-soft); color: var(--jade-deep); font-weight: 700; }
+.doc-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+.doc-list a { display: grid; align-content: start; gap: 6px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); text-decoration: none; }
+.doc-list a:hover, .doc-list a:focus-visible { border-color: var(--jade); background: var(--jade-soft); }
+.doc-list span { font-size: .9rem; color: var(--ink); }
 main p, main > ul, main > ol, .sec > ul, .sec > ol, .dr-body > p, .dr-body > ul, .dr-body > ol, .body > p, .body > ul, .body > ol { max-width: 82ch; }
 @media (max-width: 1000px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
@@ -882,6 +890,7 @@ const JS = `
   }
   var groupNames = ['Overview', 'Work through the plan', 'How to do the work', 'Understand TaskDrop', 'Decisions and reference', 'History'];
   var side = document.getElementById('side');
+  side.querySelector('a[href="#documents"]').addEventListener('click', function () { document.body.classList.remove('nav-open'); });
   var groupEls = groupNames.map(function (name) {
     var box = document.createElement('div');
     var h = document.createElement('h5');
@@ -1269,6 +1278,7 @@ const JS = `
 
   // 11. Opening a link to a task (#t1-2) or anything inside a drawer opens it.
   function openHash() {
+    setBarHeight();
     var el = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
     if (!el) return;
     clearBlockingFilters(el);
@@ -1289,6 +1299,30 @@ const JS = `
 
 const md = readFileSync(src, 'utf8');
 const content = convert(md);
+
+// Paths are relative to docs/ so the library works in a local checkout.
+const library = [
+  ['Payments', [
+    ['design/plan-b-money/flows.html', 'Plan B payment diagrams', 'Follow both ways of holding and releasing money.'],
+    ['design/plan-b-money/DESIGN.md', 'Plan B design (Markdown)', 'Read the full requirements for tasks 2.21 and 2.21b.'],
+  ]],
+  ['Product and architecture', [
+    ['TaskDrop-PRD.html', 'Product requirements', 'Review what the app should do.'],
+    ['architecture/taskdrop-task-lifecycle.html', 'Task lifecycle', 'Trace a task through its different states.'],
+    ['architecture/taskdrop-architecture.html', 'App architecture', 'See how the app and services connect.'],
+    ['architecture/taskdrop-admin-architecture.html', 'Admin architecture', 'Explore the admin tools and their connections.'],
+    ['architecture/taskdrop-database-erd.html', 'Database diagram', 'Look up tables and relationships.'],
+    ['architecture/taskdrop-outbox-dataflow.html', 'Outbox flow', 'Trace how queued events are processed.'],
+  ]],
+  ['Testing and operations', [
+    ['ANDROID_TEST_PLAN.md', 'Android tests (Markdown)', 'Check the Android release on a device.'],
+    ['IOS_TEST_PLAN.md', 'iOS tests (Markdown)', 'Check the iPhone release on a device.'],
+    ['DEBUGGING_PLAN.html', 'Debugging plan', 'Work through bug investigation and verification.'],
+    ['RUNBOOK.md', 'Runbook (Markdown)', 'Find procedures for operating the service.'],
+  ]],
+].map(([group, items]) => `<h3>${esc(group)}</h3><div class="doc-list">${items.map(([path, title, description]) =>
+  `<a href="${path}" target="_blank" rel="noopener"><strong>${esc(title)} ↗</strong><span>${esc(description)}</span></a>`
+).join('')}</div>`).join('\n');
 
 const html = `<!doctype html>
 <html lang="en">
@@ -1324,9 +1358,14 @@ const html = `<!doctype html>
   </div>
 </div>
 <div class="layout">
-<nav class="side" id="side" aria-label="Sections"></nav>
+<nav class="side" id="side" aria-label="Sections"><a href="#documents">Documents</a></nav>
 <div class="scrim" id="scrim"></div>
-<main>
+<section id="documents" aria-labelledby="documents-title">
+  <a href="#plan">← Back to the plan</a>
+  <h2 id="documents-title">Documents</h2>
+  ${library}
+</section>
+<main id="plan">
 ${content}
 <footer>Made from <code>docs/ULTIMATE_PLAN.md</code> by <code>node scripts/build-plan-html.mjs</code>. Your ticks are saved in this browser only; a task marked "Done" in the plan starts ticked. Planning aid, not legal, tax or investment advice.</footer>
 </main>

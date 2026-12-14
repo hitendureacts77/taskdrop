@@ -95,6 +95,14 @@ code { background: var(--code); padding: 1px 6px; border-radius: 6px; font-size:
 .side .mini i { display: block; height: 100%; background: var(--jade); }
 .scrim { display: none; }
 main { min-width: 0; padding: 8px clamp(16px, 3vw, 48px) 80px; }
+#documents { display: none; min-width: 0; padding: 16px clamp(16px, 3vw, 48px) 80px; }
+#documents:target { display: block; }
+#documents:target + main, body:has(#documents:target) :is(.bar-top .search, .bar-top .qinfo, .bar-top [data-filter], #expand, #next) { display: none; }
+.side:has(~ #documents:target) a[href="#documents"] { background: var(--jade-soft); color: var(--jade-deep); font-weight: 700; }
+.doc-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+.doc-list a { display: grid; align-content: start; gap: 6px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); text-decoration: none; }
+.doc-list a:hover, .doc-list a:focus-visible { border-color: var(--jade); background: var(--jade-soft); }
+.doc-list span { font-size: .9rem; color: var(--ink); }
 main p, main > ul, main > ol, .sec > ul, .sec > ol, .dr-body > p, .dr-body > ul, .dr-body > ol, .body > p, .body > ul, .body > ol { max-width: 82ch; }
 @media (max-width: 1000px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
@@ -420,9 +428,16 @@ footer { margin-top: 48px; color: var(--muted); font-size: .85rem; }
   </div>
 </div>
 <div class="layout">
-<nav class="side" id="side" aria-label="Sections"></nav>
+<nav class="side" id="side" aria-label="Sections"><a href="#documents">Documents</a></nav>
 <div class="scrim" id="scrim"></div>
-<main>
+<section id="documents" aria-labelledby="documents-title">
+  <a href="#plan">← Back to the plan</a>
+  <h2 id="documents-title">Documents</h2>
+  <h3>Payments</h3><div class="doc-list"><a href="design/plan-b-money/flows.html" target="_blank" rel="noopener"><strong>Plan B payment diagrams ↗</strong><span>Follow both ways of holding and releasing money.</span></a><a href="design/plan-b-money/DESIGN.md" target="_blank" rel="noopener"><strong>Plan B design (Markdown) ↗</strong><span>Read the full requirements for tasks 2.21 and 2.21b.</span></a></div>
+<h3>Product and architecture</h3><div class="doc-list"><a href="TaskDrop-PRD.html" target="_blank" rel="noopener"><strong>Product requirements ↗</strong><span>Review what the app should do.</span></a><a href="architecture/taskdrop-task-lifecycle.html" target="_blank" rel="noopener"><strong>Task lifecycle ↗</strong><span>Trace a task through its different states.</span></a><a href="architecture/taskdrop-architecture.html" target="_blank" rel="noopener"><strong>App architecture ↗</strong><span>See how the app and services connect.</span></a><a href="architecture/taskdrop-admin-architecture.html" target="_blank" rel="noopener"><strong>Admin architecture ↗</strong><span>Explore the admin tools and their connections.</span></a><a href="architecture/taskdrop-database-erd.html" target="_blank" rel="noopener"><strong>Database diagram ↗</strong><span>Look up tables and relationships.</span></a><a href="architecture/taskdrop-outbox-dataflow.html" target="_blank" rel="noopener"><strong>Outbox flow ↗</strong><span>Trace how queued events are processed.</span></a></div>
+<h3>Testing and operations</h3><div class="doc-list"><a href="ANDROID_TEST_PLAN.md" target="_blank" rel="noopener"><strong>Android tests (Markdown) ↗</strong><span>Check the Android release on a device.</span></a><a href="IOS_TEST_PLAN.md" target="_blank" rel="noopener"><strong>iOS tests (Markdown) ↗</strong><span>Check the iPhone release on a device.</span></a><a href="DEBUGGING_PLAN.html" target="_blank" rel="noopener"><strong>Debugging plan ↗</strong><span>Work through bug investigation and verification.</span></a><a href="RUNBOOK.md" target="_blank" rel="noopener"><strong>Runbook (Markdown) ↗</strong><span>Find procedures for operating the service.</span></a></div>
+</section>
+<main id="plan">
 <h1 id="taskdrop-the-ultimate-plan">TaskDrop: The ultimate plan</h1>
 <p><strong><a href="#start-here">Start here</a></strong> for progress and your next task. Check <a href="#tR-1">your app review</a>, <a href="#tR-2">open work</a> or <a href="#decisions-only-you-can-make-these">decisions</a> for things that need your input.</p>
 <ul>
@@ -4518,6 +4533,7 @@ Status: FIX NOW</code></pre>
 </details>
 <details>
 <summary>[BOTH] <b>2.21b</b> Plan B via TaskDrop's own account, switchable to RazorpayX or Razorpay Plan B <small>· Done 9 Dec 2026 (code, live on staging) · waiting for your separate bank account, RazorpayX account and CA + lawyer yes · both plans in one doc: docs/design/plan-b-money/DESIGN.md (Part A current, Part B Razorpay)</small></summary>
+<p><strong>Start with the <a href="design/plan-b-money/flows.html" target="_blank" rel="noopener">payment flow diagrams</a>.</strong> Follow a payment from checkout to approval and worker payout, or see what happens when the customer needs a refund. The <a href="design/plan-b-money/DESIGN.md" target="_blank" rel="noopener">payment design</a> covers the current TaskDrop bank account flow in Part A and the alternative Razorpay Route flow in Part B. Both guides are in the Documents page of the Ultimate Plan.</p>
 <p><strong>Why:</strong> Razorpay will not hold the money for us yet (Route needs ₹40 lakh turnover, Escrow ₹5 crore; S.4). The current Plan B: the customer pays by Razorpay, the money settles into TaskDrop's own bank account, and on approval TaskDrop sends the worker's share by UPI or bank (by hand now, by RazorpayX later); the commission stays with TaskDrop. The old Route flow is now called <strong>Razorpay Plan B</strong> (2.21) and stays built, switchable by <code>money_provider</code>.</p>
 <p><strong>Steps</strong></p>
 <ol start="1">
@@ -7945,8 +7961,7 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
 <li><strong>2026-12-16 (Debugging and security round 12 · Done 16 Dec 2026, staging only; production not changed)</strong> [x] Written up in <a href="debug-loop/ROUND-12.md" target="_blank" rel="noopener">ROUND-12.md</a> and ledger row 12. Merged on staging: PR 1049 (Sentry budget, daily <code>monitoring_down</code> alert), 1050 (H48), 1051 (H45, H64, H65, L2-5; migrations 403 to 405), 1052 (secret-scan false alarms; guest 401 cause), 1053 (website script rule, script half of H81), admin PR 154 (2.25 F6). Also merged: 1055, 1056 (migration 406), 1057 and admin 155 (Sentry EU on staging), 1045, admin 152. Closed for now: 1046, 1047 (do by hand with the next APK build). <a href="debug-loop/NOTION_GUIDE_CHECK.md" target="_blank" rel="noopener">NOTION_GUIDE_CHECK.md</a> updated (gaps 1 and 6 fixed, gap 7 half) and linked from the guide card and the left-out card. Corrected: Dependabot alerts are off in both repos, not on. Waiting for your: make both repos private (H27), turn on Dependabot alerts, required checks on the admin repo, your choice on B21, accept H55 and B18, unlock the phone, yes or no to the user-repo Claude Security scan (2.25).</li>
 <li><strong>2026-12-15 (Remaining work review · Done 15 Dec 2026)</strong> [x] <a href="#start-here">Start here</a> shows 69 of 128 tasks done and 59 open (54 through launch and 5 after). Of those open tasks, 16 are flagged <strong>Waiting on you</strong>. The code for 2.21b is complete. Payment setup still needs separate bank and RazorpayX accounts and approval from the accountant and lawyer.</li>
 <li><strong>2026-12-15 (Plan navigation and Vibe Coder OS practice review · Done 15 Dec 2026)</strong> [x] Moved <a href="#start-here">Start here</a> to the top, linked the launch steps and separated older reviews from current tasks. The <a href="#c-vibe-guide">Vibe Coder OS guide</a> links to the source and shows which practices to use in TaskDrop.</li>
-</ul>
-<ul>
+<li><strong>2026-12-14 (Payment diagrams and Documents page · Done 14 Dec 2026)</strong> [x] Open Documents in the Ultimate Plan for quick access to key guides. Task 2.21b links to the <a href="design/plan-b-money/flows.html" target="_blank" rel="noopener">payment flow diagrams</a> and <a href="design/plan-b-money/DESIGN.md" target="_blank" rel="noopener">payment design</a>. The current flow uses TaskDrop's bank account and manual worker payouts. RazorpayX is planned and Razorpay Route remains an alternative.</li>
 <li><strong>2026-12-13 (Where things stand when the usage limit hit, for the next session · waiting for the production release (Claude) and your items below):</strong> Merged today: PRs 1026, 1027 (migrations 400 and 401, staging only), admin 150 and plan 1028 (security calls H91 to H106); 1030 (Drafts pill shows at once in My Tasks; reaches phones with the next staging OTA); 1031 (account steps); 1033 (owner checks: 1.6, 1.7, 1.12, 1.14, 1.17, 3.3b, 1.22 and push test 5.0c passed). <strong>Next for Claude, in order:</strong> (1) check PRs 1026, 1027, admin 150 and 1030 (diff and CI); (2) production release, which you approved on 13 Dec ("release admin to production ... add the code to production"): set <code>NEXT_PUBLIC_ADMIN_V2</code> on the Vercel project <code>taskdrop-admin-production</code> if missing, run <strong>Release to production</strong> (<code>release-production.yml</code>, carries migrations 400 and 401), approve <code>production-database</code>, then <code>node scripts/test-logins.mjs production --check</code>, and mark 1.22 released; (3) after you say yes, publish a staging OTA with the 1030 fix; (4) the Sentry EU swap (2.24 next step; rebuild the "Security spike" alert in the EU organisation first). <strong>2.25 scan:</strong> paused 13 Dec at the 5-hour usage limit; after it resets, type <code>/claude-security continue the scan</code> in that session. Any migrations from its fixes must take versions after <code>20261213100100</code>. <strong>Waiting for you:</strong> the OK to create a test account for 1.18's live check; row 6 of "Waiting on you" (ImageKit and Spaceship sign-ins, Moesif, the guide, production sign-in and one test task); GitHub 2-step on your account by 2 Jan 2027; Google Cloud identity check by 19 Feb 2027.</li>
 <li><strong>2026-12-13 (Your account and security steps · Done 13 Dec; waiting for your ImageKit sign-in, Spaceship sign-in, Moesif choice, guide reading and production sign-in):</strong> [x] you asked Claude to do the "your account and security steps" group. Done: Inngest 2-step on (2.1c); Google budgets, Places cap, GitHub security-alert watch, Vercel and Razorpay emails checked (2.2); Defender and updates checked, two key files saved and binned (2.3); the three legal emails set to <code>admin@taskdrop.in</code> (2.22 c); Sentry EU DSNs and upload token saved (2.24); part F of 2.13 checked; five UptimeRobot monitors named (5.11). Left for you: the lines marked "waiting for your" in 2.1c, 2.2, 2.3, 2.10, 2.13, 2.22 and 5.12.</li>
 </ul>
@@ -8476,6 +8491,7 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
   }
   var groupNames = ['Overview', 'Work through the plan', 'How to do the work', 'Understand TaskDrop', 'Decisions and reference', 'History'];
   var side = document.getElementById('side');
+  side.querySelector('a[href="#documents"]').addEventListener('click', function () { document.body.classList.remove('nav-open'); });
   var groupEls = groupNames.map(function (name) {
     var box = document.createElement('div');
     var h = document.createElement('h5');
@@ -8863,6 +8879,7 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
 
   // 11. Opening a link to a task (#t1-2) or anything inside a drawer opens it.
   function openHash() {
+    setBarHeight();
     var el = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
     if (!el) return;
     clearBlockingFilters(el);
