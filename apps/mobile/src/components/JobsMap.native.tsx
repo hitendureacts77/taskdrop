@@ -158,6 +158,11 @@ function NativeJobsMap({ me, pins, selectedId, onSelect, height = 320, ringKm = 
   const reduced = useReducedMotion();
   const camera = useRef<CameraRef>(null);
   const start = me ?? startAt ?? (pins[0] ? { lat: pins[0].lat, lng: pins[0].lng } : DEFAULT_CENTRE);
+  // The camera ref can exist before Android has registered its native view.
+  // Let initialViewState handle the first location without a second, premature easeTo.
+  const [initial] = useState(() => ({ lat: start.lat, lng: start.lng, zoom: startZoom }));
+  const [ready, setReady] = useState(false);
+  const lastLocation = useRef<{ lat: number; lng: number }>(initial);
   const [size, setSize] = useState({ w: 0, h: height });
   const [view, setView] = useState<ViewNow>({ lat: start.lat, lng: start.lng, glZoom: tileToGl(startZoom), pitch: 0 });
   const below = useFirstSymbolLayer(t.isDark);
@@ -180,22 +185,24 @@ function NativeJobsMap({ me, pins, selectedId, onSelect, height = 320, ringKm = 
   };
 
   useEffect(() => {
-    if (!moved.current && me) {
+    if (!ready || moved.current || !me) return;
+    if (me.lat !== lastLocation.current.lat || me.lng !== lastLocation.current.lng) {
+      lastLocation.current = { lat: me.lat, lng: me.lng };
       camera.current?.easeTo({ center: [me.lng, me.lat], zoom: tileToGl(START_ZOOM), duration: reduced ? 0 : 400 });
     }
     // The numbers, not the object: a new object with the same place must not pull the camera back.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [me?.lat, me?.lng]);
+  }, [ready, me?.lat, me?.lng]);
 
   // The reach buttons: fly to fit the circle. The camera follows, but only the person's own
   // gestures reach onMoveEnd, so "Search this area" does not appear by itself.
   useEffect(() => {
-    if (!fit || size.w === 0) return;
+    if (!ready || !fit || size.w === 0) return;
     const w = size.w - padLeft;
     const h = size.h - padTop - padBottom;
     move(fit.at, zoomToFit(fit.km, fit.at.lat, Math.min(w, h)), 400);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fit?.key, size.w > 0]);
+  }, [ready, fit?.key, size.w > 0]);
 
   const onLayout = (e: LayoutChangeEvent) =>
     setSize({ w: Math.round(e.nativeEvent.layout.width), h: Math.round(e.nativeEvent.layout.height) });
@@ -213,11 +220,12 @@ function NativeJobsMap({ me, pins, selectedId, onSelect, height = 320, ringKm = 
 
   // The full map's card rail picks a pin: bring it into the middle, close enough to see it on its own.
   useEffect(() => {
+    if (!ready) return;
     const hit = focusId ? pins.find((p) => p.id === focusId) : null;
     if (!hit) return;
     move(hit, Math.max(Math.round(zoom), SPREAD_ZOOM), 350);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusId]);
+  }, [ready, focusId]);
 
   const people = tone === 'people';
   const byId = useMemo(() => new globalThis.Map(pins.map((p) => [p.id, p])), [pins]);
@@ -322,6 +330,7 @@ function NativeJobsMap({ me, pins, selectedId, onSelect, height = 320, ringKm = 
       <MLMap
         style={{ flex: 1 }}
         mapStyle={glStyleUrl(t.isDark)}
+        onDidFinishLoadingStyle={() => setReady(true)}
         dragPan={!bare}
         touchZoom={!bare}
         touchPitch={!bare}
@@ -336,7 +345,7 @@ function NativeJobsMap({ me, pins, selectedId, onSelect, height = 320, ringKm = 
         }}
         onRegionDidChange={onRegionDidChange}
       >
-        <Camera ref={camera} initialViewState={{ center: [start.lng, start.lat], zoom: tileToGl(startZoom) }} minZoom={tileToGl(MIN_ZOOM)} maxZoom={tileToGl(MAX_ZOOM)} />
+        <Camera ref={camera} initialViewState={{ center: [initial.lng, initial.lat], zoom: tileToGl(initial.zoom) }} minZoom={tileToGl(MIN_ZOOM)} maxZoom={tileToGl(MAX_ZOOM)} />
 
         {below !== undefined ? (
           <>
