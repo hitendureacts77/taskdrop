@@ -79,6 +79,7 @@ function guide(lines) {
 function convert(md) {
   const lines = md.split(/\r?\n/);
   const out = [];
+  const headingIds = new Set();
   let para = [];
   const flush = () => {
     if (para.length) {
@@ -119,7 +120,11 @@ function convert(md) {
       let title = m[2];
       const keepOpen = /\s*\{open\}\s*$/.test(title);
       title = title.replace(/\s*\{open\}\s*$/, '');
-      out.push(`<h${n} id="${slug(title)}"${keepOpen ? ' class="open-sec"' : ''}>${inline(title)}</h${n}>`);
+      const base = slug(title);
+      let id = base;
+      for (let suffix = 1; headingIds.has(id); suffix++) id = base + '-' + suffix;
+      headingIds.add(id);
+      out.push(`<h${n} id="${id}"${keepOpen ? ' class="open-sec"' : ''}>${inline(title)}</h${n}>`);
       i++;
       continue;
     }
@@ -284,7 +289,7 @@ code { background: var(--code); padding: 1px 6px; border-radius: 6px; font-size:
 .layout { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); }
 .side { position: sticky; top: var(--bar-h, 110px); align-self: start; height: calc(100vh - var(--bar-h, 110px)); overflow-y: auto; border-right: 1px solid var(--line); padding: 14px 10px 60px; scrollbar-width: thin; }
 .side h5 { margin: 16px 8px 6px; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.side h5:first-child { margin-top: 0; }
+.side > div:first-child h5 { margin-top: 0; }
 .side a { display: flex; gap: 8px; align-items: center; text-decoration: none; color: var(--ink); padding: 5px 8px; border-radius: 8px; font-size: .88rem; line-height: 1.3; }
 .side a:hover { background: var(--soft); }
 .side a.on { background: var(--jade-soft); color: var(--jade-deep); font-weight: 700; }
@@ -298,8 +303,10 @@ code { background: var(--code); padding: 1px 6px; border-radius: 6px; font-size:
 main { min-width: 0; padding: 8px clamp(16px, 3vw, 48px) 80px; }
 main p, main > ul, main > ol, .sec > ul, .sec > ol, .dr-body > p, .dr-body > ul, .dr-body > ol, .body > p, .body > ul, .body > ol { max-width: 82ch; }
 @media (max-width: 1000px) {
-  .layout { grid-template-columns: 1fr; }
+  .layout { grid-template-columns: minmax(0, 1fr); }
   #menu { display: inline-block; }
+  body:not(.nav-open) .side { visibility: hidden; }
+  .side a { min-height: 44px; }
   .side { position: fixed; left: 0; top: var(--bar-h, 110px); bottom: 0; height: auto; width: min(320px, 86vw); background: var(--bg); z-index: 25; transform: translateX(-105%); transition: transform .2s; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
   body.nav-open .side { transform: none; }
   body.nav-open .scrim { display: block; position: fixed; inset: 0; z-index: 24; background: rgba(0,0,0,.25); }
@@ -392,9 +399,8 @@ details[open] > summary .chev { transform: rotate(90deg); }
 .body p.k-status { background: var(--gold-soft); border-left: 4px solid var(--gold); border-radius: 8px; padding: 8px 12px; }
 details.role-later { border-style: dashed; background: var(--soft); }
 .hidden, .hide-role, .hide-q { display: none !important; }
-body.searching .sec > :not(h2):not(.q-hit) { display: none !important; }
+body.searching .sec > :not(h2):not(.q-hit), body.searching .intro > :not(.q-hit) { display: none !important; }
 body.searching .sec.q-none { display: none; }
-body.searching .intro, body.searching .sec-bar { display: none; }
 
 /* Start here panel */
 .dash { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); margin: 10px 0 16px; }
@@ -576,11 +582,19 @@ footer { margin-top: 48px; color: var(--muted); font-size: .85rem; }
   .say { padding-right: 14px; padding-top: 40px; }
   .say::before { position: absolute; top: 14px; left: 14px; }
   .g-step { padding: 8px 12px; grid-template-columns: 30px 1fr; }
-  .brand small { display: none; }
-  .search { max-width: none; order: 5; flex-basis: 100%; }
-  .tools .btn:not(#theme) { display: none; }
-  .progress { order: 4; flex-basis: 100%; max-width: none; }
+  .brand, #expand { display: none; }
+  .row.top { gap: 5px; }
+  .btn { padding: 6px 8px; min-height: 40px; }
+  .search { max-width: none; order: 3; flex: 1 1 60%; min-width: 0; }
+  .search input { font-size: 1rem; }
+  .qinfo { order: 4; }
+  .qinfo:empty { display: none; }
+  .progress { order: 2; flex-basis: 100%; max-width: none; display: flex; gap: 10px; align-items: center; }
+  .progress .track { flex: 1; }
   .bar-inner { gap: 6px; padding: 8px 12px; }
+}
+@media (max-width: 370px) {
+  .btn { padding-inline: 5px; font-size: .8rem; }
 }
 @media print {
   .bar-top, .side { display: none; }
@@ -602,7 +616,6 @@ const JS = `
   var labels = { YOU: 'You', CLAUDE: 'Claude', BOTH: 'Both', CARD: 'Card', LATER: 'Later' };
   var tasks = [];
   var later = [];
-  var cards = [];
   var byId = {};
   var defaults = {};
   function isDone(d) { return Object.prototype.hasOwnProperty.call(state, d.id) ? !!state[d.id] : !!defaults[d.id]; }
@@ -622,7 +635,6 @@ const JS = `
     var small = (rest.match(/<small>([\\s\\S]*?)<\\/small>/) || [])[1] || '';
     small = small.replace(/<[^>]+>/g, '');
     if (role === 'LATER') later.push(d);
-    if (role === 'CARD') cards.push(d);
     if (role !== 'CARD' && role !== 'LATER') {
       d.classList.add('task');
       defaults[d.id] = /(^|\\u00b7)\\s*Done\\b/.test(small);
@@ -677,14 +689,7 @@ const JS = `
     });
   });
 
-  // 2. Gate ticks.
-  Array.prototype.forEach.call(main.querySelectorAll('li.gate-item input'), function (cb, n) {
-    var id = 'gate:' + n + ':' + cb.parentNode.textContent.trim().slice(0, 40);
-    cb.checked = !!state[id] || cb.checked;
-    cb.addEventListener('change', function () { state[id] = cb.checked; save(); });
-  });
-
-  // 3. Sections: each h2 and everything after it becomes one <section>. Sections not marked
+  // 2. Sections: each h2 and everything after it becomes one <section>. Sections not marked
   //    {open} keep their first paragraph, tasks, cards and gates on screen and fold the rest
   //    into drawers titled by their sub-heading.
   var kids = Array.prototype.slice.call(main.children);
@@ -774,8 +779,9 @@ const JS = `
       function flush(final) {
         if (buf.length) {
           var name = title || (first ? 'Background and details' : 'More detail');
-          sec.el.appendChild(makeDrawer(name, buf));
-          if (titleEl) titleEl.remove();
+          var drawer = makeDrawer(name, buf);
+          if (titleEl) { drawer.id = titleEl.id; titleEl.remove(); }
+          sec.el.appendChild(drawer);
         } else if (titleEl) {
           titleEl.classList.add('subhead');
           sec.el.appendChild(titleEl);
@@ -822,6 +828,20 @@ const JS = `
     }
   });
 
+  // 3. Saved gate keys include the original position. Before Start here moved
+  // to the top, the one-page overview contained the first set of checkboxes.
+  var gatesInSaveOrder = sections.slice();
+  var overview = gatesInSaveOrder.findIndex(function (sec) { return sec.h.id === 'the-plan-on-one-page'; });
+  if (overview > 0) gatesInSaveOrder.unshift(gatesInSaveOrder.splice(overview, 1)[0]);
+  var gateNumber = 0;
+  gatesInSaveOrder.forEach(function (sec) {
+    sec.el.querySelectorAll('li.gate-item input').forEach(function (cb) {
+      var id = 'gate:' + gateNumber++ + ':' + cb.parentNode.textContent.trim().slice(0, 40);
+      cb.checked = !!state[id] || cb.checked;
+      cb.addEventListener('change', function () { state[id] = cb.checked; save(); });
+    });
+  });
+
   // Done tasks are hidden by default (one switch for the whole page, remembered in this browser).
   var hideDone = '1';
   try { hideDone = localStorage.getItem(KEY + ':hidedone') || '1'; } catch (e) {}
@@ -833,12 +853,13 @@ const JS = `
   }
 
   function openTask(d) {
+    clearBlockingFilters(d);
     d.classList.remove('hidden', 'hide-role', 'hide-q');
     d.classList.add('force-show');
     var p = d.parentNode;
     while (p && p !== main) { if (p.tagName === 'DETAILS') p.open = true; p = p.parentNode; }
     d.open = true;
-    document.body.classList.remove('nav-open');
+    setMenu(false);
     d.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
@@ -852,12 +873,14 @@ const JS = `
     return { n: '', text: t.split(/[:(]/)[0].trim() };
   }
   function groupOf(t) {
-    if (/^(The 3-day finish|The plan on one page|Start here|The CEO review|Your app in one page|The playbook|Staging and production, step by step|The map)/.test(t)) return 0;
+    if (/^(Start here|The plan on one page|The map)/.test(t)) return 0;
     if (/^(START NOW|STEP \\d)/.test(t)) return 1;
-    if (/^(FUTURE SCOPE|Snapshot|Changelog)/.test(t)) return 3;
-    return 2;
+    if (/^(The playbook|Marketing playbook|Cards|Claude tools)/.test(t)) return 2;
+    if (/^(Understand your app|Staging and production|Your accounts|Security|Architecture|What it costs|Risks)/.test(t)) return 3;
+    if (/^(The 3-day finish|The CEO review|Snapshot|Changelog)/.test(t)) return 5;
+    return 4;
   }
-  var groupNames = ['Start', 'The plan, in order', 'Know your setup', 'Later and history'];
+  var groupNames = ['Overview', 'Work through the plan', 'How to do the work', 'Understand TaskDrop', 'Decisions and reference', 'History'];
   var side = document.getElementById('side');
   var groupEls = groupNames.map(function (name) {
     var box = document.createElement('div');
@@ -886,13 +909,21 @@ const JS = `
       sec.h.appendChild(hc);
       sec.headCount = hc;
     }
-    a.addEventListener('click', function () { document.body.classList.remove('nav-open'); });
     sec.navLink = a;
     groupEls[groupOf(sec.h.textContent)].appendChild(a);
   });
   groupEls.forEach(function (g) { if (g.children.length > 1) side.appendChild(g); });
-  document.getElementById('menu').addEventListener('click', function () { document.body.classList.toggle('nav-open'); });
-  document.getElementById('scrim').addEventListener('click', function () { document.body.classList.remove('nav-open'); });
+  var menu = document.getElementById('menu');
+  function setMenu(open) {
+    document.body.classList.toggle('nav-open', open);
+    menu.setAttribute('aria-expanded', String(open));
+  }
+  menu.addEventListener('click', function () { setMenu(!document.body.classList.contains('nav-open')); });
+  document.getElementById('scrim').addEventListener('click', function () { setMenu(false); });
+  side.addEventListener('click', function (e) { if (e.target.closest('a')) setMenu(false); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && document.body.classList.contains('nav-open')) { setMenu(false); menu.focus(); }
+  });
   if ('IntersectionObserver' in window) {
     var visible = {};
     var io = new IntersectionObserver(function (entries) {
@@ -910,6 +941,7 @@ const JS = `
   function setBarHeight() { document.documentElement.style.setProperty('--bar-h', barTop.offsetHeight + 'px'); }
   setBarHeight();
   window.addEventListener('resize', setBarHeight);
+  if ('ResizeObserver' in window) new ResizeObserver(setBarHeight).observe(barTop);
 
   // 5. The clickable roadmap, drawn from the sections and tasks (so it never drifts).
   var chips = [];
@@ -1118,33 +1150,48 @@ const JS = `
   Array.prototype.forEach.call(filters, function (b) {
     b.addEventListener('click', function () {
       var f = b.getAttribute('data-filter');
-      Array.prototype.forEach.call(filters, function (x) { x.classList.toggle('on', x === b); });
+      Array.prototype.forEach.call(filters, function (x) {
+        x.classList.toggle('on', x === b);
+        x.setAttribute('aria-pressed', String(x === b));
+      });
       tasks.concat(later).forEach(function (d) {
         var show = f === 'all' || d.classList.contains('role-' + f) || d.classList.contains('role-both');
         if (f !== 'all' && d.classList.contains('role-later')) show = false;
         d.classList.toggle('hide-role', !show);
       });
+      if (q.value) runSearch();
     });
   });
   var q = document.getElementById('q');
   var qinfo = document.getElementById('qinfo');
-  var searchable = tasks.concat(later, cards, Array.prototype.slice.call(main.querySelectorAll('details.drawer')));
+  // Index each block once, including prose and tables outside drawers.
+  // Ignore controls and generated copies of the task list.
+  var searchable = Array.from(main.querySelectorAll('.intro > *, .sec > *'))
+    .filter(function (el) { return !el.matches('hr, .sec-bar, .done-toggle, #dash, #roadmap, .map-text'); })
+    .map(function (el) { return { el: el, text: el.textContent.toLowerCase() }; });
   var qTimer = null;
   function runSearch() {
     var v = q.value.trim().toLowerCase();
     document.body.classList.toggle('searching', !!v);
     var hits = 0;
-    searchable.forEach(function (d) {
-      var hit = !!v && d.textContent.toLowerCase().indexOf(v) >= 0;
-      d.classList.toggle('q-hit', hit);
-      if (hit && !d.parentNode.closest('details')) hits++;
+    searchable.forEach(function (item) {
+      var hit = !!v && !item.el.classList.contains('hide-role') && item.text.includes(v);
+      item.el.classList.toggle('q-hit', hit);
+      if (hit) hits++;
     });
     sections.forEach(function (sec) {
       sec.el.classList.toggle('q-none', !!v && !sec.el.querySelector('.q-hit'));
-      if (v && sec.h.textContent.toLowerCase().indexOf(v) >= 0) sec.el.classList.remove('q-none');
     });
     if (v) window.scrollTo(0, 0);
     qinfo.textContent = v ? (hits ? hits + ' found' : 'nothing found') : '';
+  }
+  function clearBlockingFilters(target) {
+    if (q.value || document.body.classList.contains('searching')) {
+      clearTimeout(qTimer);
+      q.value = '';
+      runSearch();
+    }
+    if (target.closest('.hide-role')) document.querySelector('[data-filter="all"]').click();
   }
   q.addEventListener('input', function () { clearTimeout(qTimer); qTimer = setTimeout(runSearch, 120); });
   q.addEventListener('keydown', function (e) { if (e.key === 'Escape') { q.value = ''; runSearch(); } });
@@ -1224,11 +1271,18 @@ const JS = `
   function openHash() {
     var el = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
     if (!el) return;
+    clearBlockingFilters(el);
+    setBarHeight();
     var p = el;
     while (p && p !== main) { if (p.tagName === 'DETAILS') { p.open = true; p.classList.add('force-show'); } p = p.parentNode; }
     setTimeout(function () { el.scrollIntoView({ block: 'start' }); }, 0);
   }
   window.addEventListener('hashchange', openHash);
+  // Re-selecting the current destination does not fire hashchange.
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('a[href^="#"]');
+    if (a && a.hash === location.hash && !e.ctrlKey && !e.metaKey && !e.shiftKey) openHash();
+  });
   openHash();
 })();
 `;
@@ -1252,16 +1306,16 @@ const html = `<!doctype html>
   <div class="bar-inner">
     <div class="row top">
       <div class="row" style="gap:10px">
-        <button class="btn" type="button" id="menu" aria-label="Open the sections menu">&#9776; Sections</button>
+        <button class="btn" type="button" id="menu" aria-controls="side" aria-expanded="false">&#9776; Sections</button>
         <span class="brand">taskdrop<span class="dot">.</span> <small>ultimate plan</small></span>
       </div>
       <div class="progress"><div class="lbl" id="count"></div><div class="track"><i id="fill"></i></div></div>
       <div class="search"><input id="q" type="search" placeholder="Search tasks and notes  ( / )" aria-label="Search the plan"></div>
-      <span class="qinfo" id="qinfo"></span>
+      <span class="qinfo" id="qinfo" role="status"></span>
       <div class="row tools" style="gap:6px">
-        <button class="btn on" type="button" data-filter="all">All</button>
-        <button class="btn" type="button" data-filter="you">Mine</button>
-        <button class="btn" type="button" data-filter="claude">Claude's</button>
+        <button class="btn on" type="button" data-filter="all" aria-pressed="true">All</button>
+        <button class="btn" type="button" data-filter="you" aria-pressed="false">Mine</button>
+        <button class="btn" type="button" data-filter="claude" aria-pressed="false">Claude's</button>
         <button class="btn" type="button" id="expand">Open all</button>
         <button class="btn" type="button" id="theme" aria-label="Switch dark or light">&#9680;</button>
       </div>

@@ -83,7 +83,7 @@ code { background: var(--code); padding: 1px 6px; border-radius: 6px; font-size:
 .layout { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); }
 .side { position: sticky; top: var(--bar-h, 110px); align-self: start; height: calc(100vh - var(--bar-h, 110px)); overflow-y: auto; border-right: 1px solid var(--line); padding: 14px 10px 60px; scrollbar-width: thin; }
 .side h5 { margin: 16px 8px 6px; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.side h5:first-child { margin-top: 0; }
+.side > div:first-child h5 { margin-top: 0; }
 .side a { display: flex; gap: 8px; align-items: center; text-decoration: none; color: var(--ink); padding: 5px 8px; border-radius: 8px; font-size: .88rem; line-height: 1.3; }
 .side a:hover { background: var(--soft); }
 .side a.on { background: var(--jade-soft); color: var(--jade-deep); font-weight: 700; }
@@ -97,8 +97,10 @@ code { background: var(--code); padding: 1px 6px; border-radius: 6px; font-size:
 main { min-width: 0; padding: 8px clamp(16px, 3vw, 48px) 80px; }
 main p, main > ul, main > ol, .sec > ul, .sec > ol, .dr-body > p, .dr-body > ul, .dr-body > ol, .body > p, .body > ul, .body > ol { max-width: 82ch; }
 @media (max-width: 1000px) {
-  .layout { grid-template-columns: 1fr; }
+  .layout { grid-template-columns: minmax(0, 1fr); }
   #menu { display: inline-block; }
+  body:not(.nav-open) .side { visibility: hidden; }
+  .side a { min-height: 44px; }
   .side { position: fixed; left: 0; top: var(--bar-h, 110px); bottom: 0; height: auto; width: min(320px, 86vw); background: var(--bg); z-index: 25; transform: translateX(-105%); transition: transform .2s; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
   body.nav-open .side { transform: none; }
   body.nav-open .scrim { display: block; position: fixed; inset: 0; z-index: 24; background: rgba(0,0,0,.25); }
@@ -191,9 +193,8 @@ details[open] > summary .chev { transform: rotate(90deg); }
 .body p.k-status { background: var(--gold-soft); border-left: 4px solid var(--gold); border-radius: 8px; padding: 8px 12px; }
 details.role-later { border-style: dashed; background: var(--soft); }
 .hidden, .hide-role, .hide-q { display: none !important; }
-body.searching .sec > :not(h2):not(.q-hit) { display: none !important; }
+body.searching .sec > :not(h2):not(.q-hit), body.searching .intro > :not(.q-hit) { display: none !important; }
 body.searching .sec.q-none { display: none; }
-body.searching .intro, body.searching .sec-bar { display: none; }
 
 /* Start here panel */
 .dash { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); margin: 10px 0 16px; }
@@ -375,11 +376,19 @@ footer { margin-top: 48px; color: var(--muted); font-size: .85rem; }
   .say { padding-right: 14px; padding-top: 40px; }
   .say::before { position: absolute; top: 14px; left: 14px; }
   .g-step { padding: 8px 12px; grid-template-columns: 30px 1fr; }
-  .brand small { display: none; }
-  .search { max-width: none; order: 5; flex-basis: 100%; }
-  .tools .btn:not(#theme) { display: none; }
-  .progress { order: 4; flex-basis: 100%; max-width: none; }
+  .brand, #expand { display: none; }
+  .row.top { gap: 5px; }
+  .btn { padding: 6px 8px; min-height: 40px; }
+  .search { max-width: none; order: 3; flex: 1 1 60%; min-width: 0; }
+  .search input { font-size: 1rem; }
+  .qinfo { order: 4; }
+  .qinfo:empty { display: none; }
+  .progress { order: 2; flex-basis: 100%; max-width: none; display: flex; gap: 10px; align-items: center; }
+  .progress .track { flex: 1; }
   .bar-inner { gap: 6px; padding: 8px 12px; }
+}
+@media (max-width: 370px) {
+  .btn { padding-inline: 5px; font-size: .8rem; }
 }
 @media print {
   .bar-top, .side { display: none; }
@@ -393,16 +402,16 @@ footer { margin-top: 48px; color: var(--muted); font-size: .85rem; }
   <div class="bar-inner">
     <div class="row top">
       <div class="row" style="gap:10px">
-        <button class="btn" type="button" id="menu" aria-label="Open the sections menu">&#9776; Sections</button>
+        <button class="btn" type="button" id="menu" aria-controls="side" aria-expanded="false">&#9776; Sections</button>
         <span class="brand">taskdrop<span class="dot">.</span> <small>ultimate plan</small></span>
       </div>
       <div class="progress"><div class="lbl" id="count"></div><div class="track"><i id="fill"></i></div></div>
       <div class="search"><input id="q" type="search" placeholder="Search tasks and notes  ( / )" aria-label="Search the plan"></div>
-      <span class="qinfo" id="qinfo"></span>
+      <span class="qinfo" id="qinfo" role="status"></span>
       <div class="row tools" style="gap:6px">
-        <button class="btn on" type="button" data-filter="all">All</button>
-        <button class="btn" type="button" data-filter="you">Mine</button>
-        <button class="btn" type="button" data-filter="claude">Claude's</button>
+        <button class="btn on" type="button" data-filter="all" aria-pressed="true">All</button>
+        <button class="btn" type="button" data-filter="you" aria-pressed="false">Mine</button>
+        <button class="btn" type="button" data-filter="claude" aria-pressed="false">Claude's</button>
         <button class="btn" type="button" id="expand">Open all</button>
         <button class="btn" type="button" id="theme" aria-label="Switch dark or light">&#9680;</button>
       </div>
@@ -414,151 +423,102 @@ footer { margin-top: 48px; color: var(--muted); font-size: .85rem; }
 <nav class="side" id="side" aria-label="Sections"></nav>
 <div class="scrim" id="scrim"></div>
 <main>
-<h1 id="taskdrop-t-2026-12-09-security-video-gaps-fixed-tasks-2-26-2-27-2-28-done-9-dec-2026-pr-967-migrations-370-and-372-on-staging-waiting-for-your-3-clicks-in-2-28-x-you-said-add-and-fix-built-a-prompt-injection-guard-for-the-ai-features-with-a-32-attack-test-2-26-a-limit-per-network-address-on-the-api-2-27-and-a-spend-caps-table-for-every-provider-2-28-the-fourth-gap-was-not-a-real-hole-direct-database-access-is-already-refused-on-staging-since-4-dec-migration-312-so-the-old-plan-lines-were-corrected-open-small-phone-auth-raw-addresses-the-realtime-public-access-setting-your-3-clicks">TaskDrop: t- <strong>2026-12-09 (Security video gaps fixed, tasks 2.26, 2.27, 2.28 · Done 9 Dec 2026, PR 967, migrations 370 and 372 on staging; waiting for your 3 clicks in 2.28):</strong> [x] you said "add and fix". Built: a prompt-injection guard for the AI features with a 32-attack test (2.26), a limit per network address on the <code>api</code> (2.27), and a spend caps table for every provider (2.28). The fourth gap was not a real hole: direct database access is already refused on staging since 4 Dec (migration 312), so the old plan lines were corrected. Open, small: <code>phone-auth</code> raw addresses, the Realtime public-access setting, your 3 clicks.</h1>
-<p>he ultimate plan</p>
-<p><strong>The only plan you need.</strong> Read it in this order:</p>
-<ol start="0">
-<li><strong>The 3-day finish</strong> (5 minutes, 27 November): the stack and cost verdict, the final staging and production design, and what you and Claude do on each of the three days. It is the newest page and wins where another differs.</li>
-<li><strong>The plan on one page</strong> (5 minutes): the road to launch as one picture, the three things that decide launch day, and what to do now. Rewritten on 11 November.</li>
-<li><strong>Understand your app</strong> (10 minutes, new 7 December): the front door to your own app. The architecture in one drawing, every user flow, every data flow, the tech stack, the costs, the budget and the marketing, with links to the long versions.</li>
-<li><strong>Start here:</strong> your progress, and the green <strong>Next</strong> button at the top, which always opens the next task. Click a task to open its steps. Claude ticks every task it finishes (rule 5); tick the ones only you can do.</li>
-<li><strong>The playbook,</strong> whenever you wonder how something is done: coding, testing, debugging, security, Google Play, search, email, marketing.</li>
-<li><strong>Staging and production, step by step,</strong> when you set up the two copies.</li>
-</ol>
-<p>Everything below those is detail. You open it only when a task sends you there.</p>
-<hr>
-<h2 id="the-3-day-finish-ceo-pass-27-november-2026" class="open-sec">The 3-day finish: CEO pass, 27 November 2026</h2>
-<p><strong>You asked (27 Nov):</strong> think as a CEO. Check the tech stack, the staging and production setup, and whether a second account is needed. Pick the best and cheapest way, decide everything, and finish in 2 to 3 days.</p>
-<p><strong>What was checked, the same day:</strong> this whole plan (108 tasks), the live setup (the four websites, both databases, GitHub, the open pull requests) and today's prices and terms, read on each company's own pages. <strong>Where this section and an older one differ, this section wins.</strong></p>
-<p><strong>Where it stands (27 Nov, end of day; updated late 27 Nov)</strong></p>
-<div class="tablewrap"><table>
-<thead><tr><th></th><th></th></tr></thead>
-<tbody>
-<tr><td><strong>Done today</strong></td><td>(1) This pass, with decisions 56 to 60 (PR 574). (2) Production's database is level with staging: 202 of 202 changes. (3) The staging server code deploys by itself from GitHub Actions on every merge (5.12 step 3, PR 481). (4) The Cloudflare build of the user website is merged, as a dry run only (steps 4 and 5, PR 575). (5) The admin was tested on Cloudflare and works on the $5 plan (step 6, admin draft pull request 76, not merged); it waits for money day, and the admin stays on Vercel Hobby (free) until then. (6) DNSSEC is off at Spaceship since 15:36, so the nameserver move is allowed from 15:45 on Saturday 28 Nov. (7) The "Release to production" button is built (decision 57, PRs 577 and 578) and ran green once: run 45985440027, tagged <code>production-20261127-1053</code></td></tr>
-<tr><td><strong>Waiting on you</strong></td><td>(000) Task 1.32: your look at the new worker task page and task details card on the phone, and the phone on USB for the freeze check (row C). (00) Open work from the sessions of 3 Dec is listed in task R.2: new SIM for WhatsApp sign-in, the design picks are done (11 Dec). (0) Connect the phone by USB to install the APK r28e (it installs by itself). (1) Task 1.21 row W: your OK on the fourth-pass desktop design (draft PR 572 holds the earlier, rejected passes and is not merged), and row G: your pick of hero features. (2) Decision 59: your one word on the free pilot. (3) Send the S.4 question to Razorpay and book the CA (S.2). (4) <strong>Staging/production finish: all done 29 Nov.</strong> Google sign-in works on the production website (your hitendureacts account; finish its set-up steps whenever you like) and the production admin (dashboard opens), and a test email to admin@taskdrop.in came back to your inbox through Cloudflare DNS</td></tr>
-<tr><td><strong>Done later on 27 Nov</strong></td><td>(8) Both user websites run on Cloudflare Workers Free: staging <code>https://taskdrop-staging.hitendureacts.workers.dev</code> (deployed on every merge to <code>redesigned-2.0</code>) and production <code>https://taskdrop-production.hitendureacts.workers.dev</code> (only from the release button). 5.12 steps 7 and 8 are done (PRs 584 and 586: the sign-in allow-lists, then the full test there). (9) The first full production release, run 46025653216, finished green on 27 Nov. (10) Gate 2a is ticked (checked against the code). (11) The website finish list's 404 page and page titles (3.6). (12) Task 1.21 merged on your word ("Merge all the changes", 27 Nov): rows A to E (PRs 566 to 570) next to row X (PR 594), so the feature freeze now holds: only fixes go in</td></tr>
-<tr><td><strong>Not done yet</strong></td><td>The admin stays on Vercel Hobby (free) until money day; then Workers Paid, the admin Cloudflare change (branch <code>feat/5-12-admin-opennext</code>, pull request 76 closed 5 Dec) and the move. <code>taskdrop.in</code> runs on Cloudflare DNS since 29 Nov (DNS only, still served by Vercel; 5.12 step 9 done). The admin release step is built (PR 627, 28 Nov): the production admin on Vercel now updates only during a "Release to production" run, and the old Vercel production website never builds; proven 29 Nov: release run 46177116612 (tag production-20261129-0234) sent the database, functions, website and admin, all green</td></tr>
-<tr><td><strong>Seen and parked</strong></td><td>The Vercel build limit lifted on 28 Nov; <code>taskdrop.in</code> and both admins rebuild again. Expo's free Android builds return on 1 December; until then the apps are built on this PC</td></tr>
-<tr><td><strong>Next for Claude</strong></td><td>Day 2 in the table below. It starts on your word: SAY "start day 2"</td></tr>
-</tbody>
-</table></div>
-<p><strong>The verdict in five lines</strong></p>
+<h1 id="taskdrop-the-ultimate-plan">TaskDrop: The ultimate plan</h1>
+<p><strong><a href="#start-here">Start here</a></strong> for progress and your next task. Check <a href="#tR-1">your app review</a>, <a href="#tR-2">open work</a> or <a href="#decisions-only-you-can-make-these">decisions</a> for things that need your input.</p>
 <ul>
-<li><strong>The tech stack is right. Keep it.</strong> One part changes: the websites move off Vercel's free plan, which does not allow business use, to Cloudflare (task 5.12, which stalled on 22 Nov and restarts today).</li>
-<li><strong>A second Gmail is not needed, and it would break the rules.</strong> One login, one separate project per copy. The proof is in the table "One login or two" below.</li>
-<li><strong>One real fault was found in the setup.</strong> Production's website updated on every merge, but its database waited for an Approve click. A run from 23 Nov sat waiting and blocked every later one, so production's database fell 33 changes behind its website. Fixed today (the stuck run cleared, the waiting deploy approved). From now on production moves as <strong>one release</strong> (decision 57).</li>
-<li><strong>Three days can finish everything that is code and setup.</strong> They cannot finish what waits on other people: the CA, Razorpay, the lawyer and Google's 14 tester days.</li>
-<li><strong>The biggest risk to launch is not technical.</strong> Razorpay's own page says Route needs more than ₹40 lakh of yearly turnover, which a new business does not have. <strong>8 Dec: the limit is RBI's own rule, so every payment company has it, and RazorpayX Escrow needs ₹5 crore.</strong> <strong>9 Dec: there is a second way in: more than ₹5 lakh of income from abroad in a financial year also opens Route.</strong> See decision 59.</li>
+<li><strong>Get oriented</strong> with <a href="#the-plan-on-one-page">the launch overview</a>, <a href="#understand-your-app">how the app works</a> and the <a href="#words-you-will-see">glossary</a>.</li>
+<li><strong>Build or fix something</strong> with <a href="#the-playbook-how-every-kind-of-work-is-done">the playbook</a>, the <a href="#c-vibe-guide">Vibe Coder OS guide</a> and <a href="#cards-use-these-again-and-again">reusable checklists</a>.</li>
+<li><strong>Look up details</strong> in <a href="#staging-and-production-step-by-step">staging and production</a>, <a href="#what-it-costs">costs</a>, <a href="#risks-the-10-biggest-and-what-protects-you">risks</a>, the <a href="#reference-the-details-behind-the-tasks">task reference</a> or the <a href="#changelog">changelog</a>.</li>
 </ul>
-<p><strong>What 3 days can finish, and what they cannot</strong></p>
+<p><strong>Follow the launch steps</strong> · <a href="#start-now-the-slow-track-start-in-week-1-runs-beside-steps-1-to-4">Parallel work</a> · <a href="#step-1-finish-the-features-then-freeze-fix-what-is-broken-first">1. Features</a> · <a href="#step-2-make-it-hacker-proof-weeks-1-to-3">2. Security</a> · <a href="#step-3-prove-it-with-real-testers-weeks-3-to-6">3. Testing</a> · <a href="#step-4-get-ready-to-market-weeks-4-to-8-beside-step-3">4. Marketing</a> · <a href="#step-5-build-production-a-separate-copy-of-every-tool-1-to-2-weeks-after-gate-4">5. Production</a> · <a href="#step-6-launch-one-city-real-money">6. Launch</a> · <a href="#step-7-run-and-grow-the-first-90-days-then-every-week">7. Growth</a></p>
+<hr>
+<h2 id="start-here" class="open-sec">Start here</h2>
+<div id="dash"></div>
+<details id="tR-1" data-short="App review: your phone, choices and checks">
+<summary>[YOU] <b>R.1</b> Full app review: 10 things only you can do, and a short list for Claude <small>· waiting for your checks and your note to testers</small></summary>
+<ol start="1">
+<li><strong>Waiting for your note to testers:</strong> install the newest 1 Dec beta APK once, unless you already have one of that day's; after that, open the app, close it fully and reopen to get updates. The APK is EAS build <code>b7128057-bec3-4064-b09d-e4bc37fdf217</code> (the link expires 15 Dec).</li>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>Lighthouse (first-paint check) · Done 3 Dec (PR 815):</strong> results in <code>docs/LIGHTHOUSE_2026-12-03.md</code>. The speed PRs 688, 718 and 720 are merged and checked on your phone (2 Dec). Say so too if you want the Hire-side home-screen widgets looked at on the phone (the Earn widget passed).</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>One read rule for tasks (PR 695, G1) · Done 2 Dec:</strong> merged on your decision. Three read rules on tasks became one set-based rule (migration 297; undo file <code>supabase/undo/297_tasks_read_rule_set_based.down.sql</code>), applied on staging.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>Verified badge (PR 693, I8) · Done 2 Dec:</strong> merged on your decision. Verified = an active payout account (bank or UPI checked by the payment company), never on a deleted account; everyone sees it. Migration 296, applied on staging.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>J3 choice · Done 3 Dec:</strong> you picked J3-B (the button tucks away while scrolling). The build is open in R.2.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>"Unique" post flag · Done 11 Dec:</strong> you said the design picks are done. Redesigned screens for every fix: see the 3 Dec canvas (link above); built 4 Dec (PRs 826-836, admin PR 115).</span></label></li>
+<li><strong>Waiting for your paste</strong> of the new store name and short description into Play Console (the text is in <code>docs/PLAY_STORE.md</code>).</li>
+<li><strong>Waiting for your check</strong> that <code>EXPO_PUBLIC_APP_URL</code> is set in the <code>web-production</code> environment. Without it there is no sitemap or canonical link.</li>
+<li><strong>Waiting for your look</strong> at <code>apps/mobile/public/og.jpg</code>, and a try at sharing the website link on WhatsApp.</li>
+<li><strong>Waiting for your OK before the production release</strong> (nothing is changed on production without it): the <code>ai-helper</code> function is missing on production (Sentry alarm). Any beta update (OTA) or EAS publish also waits for your word.</li>
+</ol>
+<p><strong>Pending on Claude's side (kept open, 2 Dec):</strong></p>
+<ul>
+<li>Look once at the browser tests ("End-to-end" and "Two-person test") on the last merges; they were still queued. Fix at once if red. · 3 Dec: the 4 red tests were out of date after recent screen changes (fixed in PR 790, now passing). The next full run found 10 more out of date or broken (the guest map tab, the sign-up walkthrough, the under-18 wording); being fixed now.</li>
+<li class="gate-item"><label><input type="checkbox" checked> <span>Find out why the SQL test <code>notification_wording</code> ("review reminder") failed once on CI and passed on re-run, and why "money and access rules" was red once on main at <code>1d61bd33</code> (probably the same test). · Done 3 Dec: the red at <code>1d61bd33</code> was not the test. The CI machine still held database port 54322, so the database never started. The CI step now retries once. The "review reminder" failure has no saved log and could not be reproduced. The test now fails with a clear message if the reminder run is skipped because another run holds its lock.</span></label></li>
+<li>Small follow-ups · Done 3 Dec (PR 788): My tasks counters show "–" instead of 0 when loading fails (poster view); "Skip to main content" is now the first Tab stop; the take-home line was already in the desktop Find work rows (since PR 686). Sentry late-load · Done 3 Dec (PR 795): on the website Sentry now loads after the first screen, and only once crash reports are accepted. The first script went from 4.24 MB to 2.60 MB (1.13 MB to 0.73 MB compressed; 644 KB checked on the staging site, with no console errors).</li>
+<li>Optional tidy-up: scratch folders <code>C:	d-toolsscratch-speed</code>, <code>scratch-speed-apk</code>, <code>scratch-main2</code>, and old test worktrees (<code>wt-aa-webtest</code> has two unpushed merge commits).</li>
+</ul>
+<p>The progress of the whole review is in <code>docs/APPLICATION_ANALYSIS_AND_IMPROVEMENT.md</code>. Every unticked finding was checked on 3 Dec: <code>docs/audit/FULL_APP_REVIEW_STATUS_2026-12-03.md</code> (2 fixed, 6 need no change, 32 partly done, 69 open, 2 cannot be told from code).</p>
+</details>
+<details id="tR-2" data-short="Open work from your Claude sessions">
+<summary>[BOTH] <b>R.2</b> Open work left by your Claude sessions (checked 3 Dec, about 4:20 pm) <small>· waiting for your new SIM</small></summary>
+<p><strong>Production and sign-in</strong></p>
+<ul>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>Production release · Done 11 Dec:</strong> run 48597768662, tag <code>production-20261211-0315</code>, commit <code>c6d4951f</code>.</span></label></li>
+<li class="gate-item"><label><input type="checkbox"> <span><strong>WhatsApp sign-in on production (S.6):</strong> 11 Dec: you decided not to use your personal number. WhatsApp sign-in stays on staging only for now (switched on there); production keeps WhatsApp sign-in off until you get the new SIM. Waiting for your new SIM, then say "new SIM ready".</span></label></li>
+<li class="gate-item"><label><input type="checkbox"> <span><strong>Google sign-in showing taskdrop.in (2.22 (e)):</strong> switched on in the live <code>taskdrop.in</code> code (checked 5 Dec). Waiting for your one Google sign-in there to check it.</span></label></li>
+</ul>
+<p><strong>Screens you approved (design board)</strong></p>
+<ul>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>I18 + A17 (ask box first) · Done 11 Dec:</strong> you said the design picks are done.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>J3-B (the Post button tucks away while scrolling) · Done 11 Dec:</strong> you said the design picks are done.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>A2 (guest signs in from a sheet over Review) · Done 11 Dec:</strong> you said the design picks are done.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>The other cards on the <a href="https://claude.ai/artifact/BHgLF5DWdFiAifSCRDQ1WY" target="_blank" rel="noopener">design board</a> and the "Unique" flag · Done 11 Dec:</strong> you said the design picks are done.</span></label></li>
+</ul>
+<p><strong>Review fixes still open</strong></p>
+<ul>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>Admin lists (E9, E12, E16, E18, E20, E21, E22, admin side of G6) · Done 11 Dec:</strong> you said the design picks are done.</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>Find work map on a short screen · Done 11 Dec:</strong> you said the design picks are done. (Found 4 Dec): in a browser under 500 px tall (a phone turned sideways, e.g. 800 x 360) the map is only about 83 px high and the bottom sheet covers all of it. PR 845 fixed the zoom, not this, and the size tests do not check it. Fix drawn 5 Dec (<a href="design/short-screen-map/index.html" target="_blank" rel="noopener">two options</a>); option 1 (slim bar) or option 2 (side card).</span></label></li>
+<li class="gate-item"><label><input type="checkbox"> <span><strong>Phone checks:</strong> C11 (animations) and C16 (smaller Android build) are only partly done. Tab swiping, long scrolling, the new page-by-page lists (also not seen in a signed-in browser), and screen-reader labels (D7, D10) are not checked. PRs 820 and 822 are not published to installed apps.</span></label></li>
+<li class="gate-item"><label><input type="checkbox"> <span><strong>H11 money tests:</strong> the live Razorpay webhook was only tested in SQL. Waiting for your GitHub secret <code>STAGING_RAZORPAY_WEBHOOK_SECRET</code> (the <strong>test</strong> one, never live) and, for the dispute-then-release browser test, a staging admin test account.</span></label></li>
+<li class="gate-item"><label><input type="checkbox"> <span><strong>G10 and H17:</strong> partly done. G10 needs the bigger database (G11, yours).</span></label></li>
+<li class="gate-item"><label><input type="checkbox" checked> <span><strong>Admin CI (Claude) · Done 12 Dec (admin PR 149):</strong> the types check now uses Supabase CLI 3.5.0 (pinned), the same as the production restore job.</span></label></li>
+</ul>
+<p><strong>Your try-outs</strong></p>
+<ul>
+<li class="gate-item"><label><input type="checkbox"> <span>Chat payment check: type "pay me directly on GPay" in a chat on taskdrop.in, then open admin → Reports. The first Morning brief with an AI note shows under admin → Alerts.</span></label></li>
+<li class="gate-item"><label><input type="checkbox"> <span>One new sign-up and one guest post on your phone (the shorter sign-up and posting have not been tried on a real device). · 12 Dec: Claude tried the guest post on your phone (TaskDrop Staging, OTA a1d4bcbd): all 8 steps work and the sign-in sheet opens over Review (A2). The sign-up itself is yours (WhatsApp or Google), then say "signed in" and Claude tests push on the phone.</span></label></li>
+</ul>
+<p>The reusable app-building playbook (<a href="REUSABLE_PLAYBOOK.md" target="_blank" rel="noopener">REUSABLE_PLAYBOOK.md</a>, PR 785) was merged 5 Dec.</p>
+</details>
+<p><strong>How to read a task</strong></p>
 <div class="tablewrap"><table>
-<thead><tr><th>Finished by Sunday 29 November, night</th><th>Cannot be finished in 3 days by anyone</th></tr></thead>
+<thead><tr><th>Tag</th><th>Who does it</th></tr></thead>
 <tbody>
-<tr><td>Both copies set up the right way: staging deploys by itself, production by one button</td><td>S.2: the CA, GST and the bank account (1 to 3 weeks)</td></tr>
-<tr><td>All four websites on Cloudflare (allowed for business, user web free)</td><td>S.4 and S.8: Razorpay's written answer and its account check</td></tr>
-<tr><td>Production level with staging, and proven separate (5.11)</td><td>S.3: the lawyer's written answer</td></tr>
-<tr><td>The staging Android app and a production rehearsal app (5.0c, 5.0d)</td><td>S.6: WhatsApp sign-in in production (needs a phone number for WhatsApp)</td></tr>
-<tr><td>The last security finds closed and one AI scan on the final code (2.14, 2.25). 2.14 leftovers done 27 Nov; 2.25 is waiting for your yes to start the scan (you answered No on 27 Nov)</td><td>3.3: Google's 12 testers for 14 days in a row</td></tr>
-<tr><td>Task 1.21 merged or parked, then the freeze really holds. <strong>Done 28 Nov:</strong> rows A to F and X merged or done (PRs 566 to 570, 594); row W approved by you, built and merged (PR 600); the freeze holds</td><td>4.6: 20 workers lined up in your launch areas</td></tr>
-<tr><td>This plan true again: stale lines ticked, the Vercel tasks replaced</td><td>5.12 step 10: 7 quiet days before Vercel is switched off</td></tr>
+<tr><td><strong>You</strong></td><td>You, in a browser or on your phone</td></tr>
+<tr><td><strong>Claude</strong></td><td>You copy one sentence to Claude; Claude does the work and reports back</td></tr>
+<tr><td><strong>Both</strong></td><td>Claude does part, you click the rest</td></tr>
+<tr><td><strong>Later</strong></td><td>Future scope: shown so nothing is lost, never counted in your progress</td></tr>
 </tbody>
 </table></div>
-<p>So "the application is complete" is a fair sentence on Sunday night. "TaskDrop is launched" is not: launch day is about 3 weeks after the CA is booked, if the money path is settled (decision 59).</p>
-<p><strong>The stack, tool by tool</strong> (prices read on 27 Nov 2026 from each company's own page; check again when you pay)</p>
-<div class="tablewrap"><table>
-<thead><tr><th>Tool</th><th>Verdict</th><th>Staging</th><th>Production</th><th>Pay more only when</th></tr></thead>
-<tbody>
-<tr><td>The app: Expo, React Native, one codebase for Android and web</td><td>Keep</td><td></td><td></td><td></td></tr>
-<tr><td>The admin: Next.js</td><td>Keep</td><td></td><td></td><td></td></tr>
-<tr><td><strong>Hosting</strong></td><td><strong>Change: Cloudflare Workers</strong></td><td>User web free; admin stays on Vercel Hobby (free) until money day</td><td>User web on Workers Free ($0); admin on Vercel Hobby ($0) until money day, then Workers Paid, <strong>$5 a month</strong></td><td>Over 10 million admin requests a month (not at launch size)</td></tr>
-<tr><td>Supabase (database, sign-in, files, server code), Mumbai</td><td>Keep</td><td>Free</td><td>Free now; <strong>Pro, $25 a month, on the day real money starts</strong> (6.1)</td><td>Free pauses after a quiet week and has no backups, so real money needs Pro. Never buy branching (about $10 a month each) or point-in-time recovery ($100) at launch</td></tr>
-<tr><td>Background jobs: pg_cron inside the database, plus Inngest</td><td>Keep</td><td>Free (about 15,000 of 50,000 runs a month)</td><td>Free, its own 50,000</td><td>Inngest's next plan is $99. If the limit warns, move a job to pg_cron instead</td></tr>
-<tr><td>Photos: ImageKit</td><td>Keep</td><td>Free (20 GB a month)</td><td>Free, own account</td><td>$9 a month when 20 GB warns</td></tr>
-<tr><td>Errors: Sentry</td><td>Keep</td><td>Free (5,000 errors a month, one user)</td><td>Same organization, own projects</td><td>$26 a month when the 5,000 warns</td></tr>
-<tr><td>Funnels: PostHog</td><td>Keep, <strong>production only</strong></td><td>Not made: task 3.3c is dropped</td><td>Free (1 million events), EU</td><td>Stops by itself at the limit; no bill</td></tr>
-<tr><td>Maps: MapLibre with OpenFreeMap</td><td>Keep</td><td>Free</td><td>Free</td><td>OpenFreeMap allows business use with no limit. MapTiler's and Stadia's free plans do not</td></tr>
-<tr><td>Place search: Google</td><td>Keep</td><td>Free monthly allowance</td><td>Capped at 2,000 a day (5.3)</td><td>The ₹1,000 budget alert</td></tr>
-<tr><td>Android builds: Expo (EAS)</td><td>Keep, <strong>build on this PC first</strong></td><td>Free (15 cloud builds a month)</td><td>Free; own project</td><td>$19 a month above 1,000 people getting app updates</td></tr>
-<tr><td>Phone sign-in</td><td>WhatsApp: the person sends the message (S.6), ₹0. No SMS (you, 3 Dec)</td><td>WhatsApp and Google only on every screen (you, 5 Dec); the on-screen test code is kept for automated tests only</td><td>Google or username</td><td>A real WhatsApp number is needed before more than 5 phones can use it</td></tr>
-<tr><td>Sign-in emails</td><td>Add before launch, only if any sign-in email is sent</td><td>Not needed</td><td>Resend's free plan (3,000 a month) as Supabase's mail sender. Supabase's own sender is 2 an hour, team addresses only</td><td>$20 a month above 3,000</td></tr>
-<tr><td>Payments: Razorpay</td><td>Keep (decision 3)</td><td>Test mode</td><td>Live mode: 2% + GST a payment, Route 0.25% a transfer</td><td>See decision 59</td></tr>
-<tr><td>Code: GitHub</td><td>Keep. Public today, which is why checks cost nothing</td><td></td><td></td><td>Decision 60</td></tr>
-<tr><td>Domain and DNS</td><td>DNS moves to Cloudflare (free) with 5.12</td><td><code>taskdrop.in</code> until launch</td><td><code>taskdrop.in</code> from launch (decision 28)</td><td>about $6 a year</td></tr>
-</tbody>
-</table></div>
-<p><strong>What it costs each month</strong></p>
-<div class="tablewrap"><table>
-<thead><tr><th>When</th><th>Bill</th><th>Was</th></tr></thead>
-<tbody>
-<tr><td>Today</td><td>$0</td><td>$0</td></tr>
-<tr><td>From money day (admin moves to Cloudflare)</td><td>$5</td><td>$0 (on a plan that forbids business use)</td></tr>
-<tr><td>From the day real money starts</td><td><strong>about $34</strong>: Supabase Pro $25, Cloudflare $5, GitHub Pro about $4</td><td>about $45</td></tr>
-</tbody>
-</table></div>
-<p>Not bought at launch: Vercel Pro ($20), the <code>auth.taskdrop.in</code> add-on ($10, decision 53: no for now), Inngest Pro ($99), Supabase branching and point-in-time recovery.</p>
-<p><strong>One login or two? (your question, checked again today)</strong></p>
-<div class="tablewrap"><table>
-<thead><tr><th>Tool</th><th>What its own rules say</th><th>So</th></tr></thead>
-<tbody>
-<tr><td>Expo</td><td>"You may not maintain more than one account for any individual person or entity without payment"</td><td>One account, two projects (as now)</td></tr>
-<tr><td>Vercel</td><td>The free plan is for personal, non-commercial use only, and each account gets one free team. Getting round a limit breaks its fair-use rules</td><td>A second login does not make a business allowed. We leave Vercel instead</td></tr>
-<tr><td>Supabase</td><td>Two free projects per person, counted across all of that person's organizations</td><td>You use exactly two (staging and production) under one login. A second login gains nothing allowed</td></tr>
-<tr><td>Cloudflare</td><td>Making several accounts to get round a limit is forbidden</td><td>One account, four Workers</td></tr>
-<tr><td>Inngest, Sentry, PostHog</td><td>A separate organization or project under the same login is the normal way</td><td>As now</td></tr>
-</tbody>
-</table></div>
-<p>The best practice everywhere is the same: <strong>one owner login with 2-step sign-in, and a separate project with its own keys for each copy.</strong> Keys keep the copies apart, not email addresses. One honest note: the production ImageKit account (15 Nov) was made with a dotted form of your Gmail because ImageKit has no projects. Its rules on that could not be confirmed today. If ImageKit ever objects, production moves to its $9 plan.</p>
-<p><strong>The two copies, final design</strong></p>
-<div class="tablewrap sp"><table>
-<thead><tr><th></th><th>Staging (the test copy)</th><th>Production (the real copy)</th></tr></thead>
-<tbody>
-<tr><td>Website</td><td>Worker <code>taskdrop-staging</code>: <code>taskdrop.in</code> until launch, then <code>staging.taskdrop.in</code></td><td>Worker <code>taskdrop-production</code>: its Cloudflare address until launch, then <code>taskdrop.in</code></td></tr>
-<tr><td>Admin</td><td>Worker <code>taskdrop-admin-staging</code>: <code>admin.taskdrop.in</code>, then <code>admin.staging.taskdrop.in</code></td><td>Worker <code>taskdrop-admin-production</code>, then <code>admin.taskdrop.in</code></td></tr>
-<tr><td>Database and server code</td><td>Supabase <code>wjxvingpfbfvkfqhrguj</code>, free</td><td>Supabase <code>taskdrop-production</code>, free now, Pro at 6.1</td></tr>
-<tr><td>What deploys it</td><td><strong>Every merge</strong> into <code>redesigned-2.0</code>, by GitHub Actions, in this order: database, server code, background jobs, website, admin</td><td><strong>One button</strong>, "Release to production", run by you or by Claude when you say "release to production". Same order, then a short check, then a tag. Nothing reaches production any other way</td></tr>
-<tr><td>What may be released</td><td></td><td>Only a commit that staging is already running</td></tr>
-<tr><td>Android</td><td>TaskDrop Staging, <code>com.taskdrop.app.staging</code>, update channel <code>staging</code></td><td>TaskDrop, <code>com.taskdrop.app</code>, update channel <code>production</code></td></tr>
-<tr><td>Money and data</td><td>Fake; Razorpay test mode</td><td>Real; starts empty; nothing is ever copied from staging</td></tr>
-</tbody>
-</table></div>
-<p><strong>Decisions taken today</strong> (you asked Claude to decide; say the sentence to change one)</p>
-<div class="tablewrap"><table>
-<thead><tr><th>#</th><th>Decision</th><th>Why</th></tr></thead>
-<tbody>
-<tr><td>56</td><td><strong>Keep the stack. Host on Cloudflare. Do not buy Vercel Pro.</strong> The admin was tested on Cloudflare the same day and runs there on the $5 plan, so nothing stays on Vercel</td><td>The stack fits one founder and costs nothing until launch. Vercel's free plan forbids business use</td></tr>
-<tr><td>57</td><td><strong>Production moves as one release:</strong> database, server code, website and admin together, from one button. This replaces the 21 Nov rule that one merge updates the production websites</td><td>The website and the database must never be on different versions. Today they were 33 changes apart</td></tr>
-<tr><td>58</td><td><strong>Pay only on the day real money starts:</strong> Supabase Pro then, not before. No <code>auth.taskdrop.in</code> at launch (decision 53: no for now). PostHog on production only (3.3c dropped). One AI scan, not two: the Claude Security scan (2.25) replaces Strix (2.16), which needed Docker and a paid key</td><td>Rule 10: spend only when a number says so. Rule 11: no new kind of check</td></tr>
-<tr><td>59</td><td><strong>The money path. 9 Dec: Route also opens with more than ₹5 lakh of income from abroad (S.4). You have none yet (your answer, 9 Dec), so it must be earned first: income received by 31 Mar 2027 counts for this financial year.</strong> <strong>Open, waiting for your email to Razorpay (8 Dec): can each helper have their own Razorpay account, with the payment captured on approval (S.4)? The direct-pay pilot is the fallback.</strong> Written 27 Nov: send the S.4 question to Razorpay today. If there is no written yes within 7 days, launch the first areas as a <strong>free pilot</strong>: the poster pays the helper directly (UPI or cash) and TaskDrop takes no fee, while Plan B stays built and switched off</td><td>Route's published rule needs ₹40 lakh of turnover. Without a plan for "no", the whole launch waits on one email. A free pilot also needs no GST on fees and no payment approval. It gives up "your money is protected" for the pilot, which is why it is your call. Not legal or tax advice: ask the CA and the lawyer the same question</td></tr>
-<tr><td>60</td><td><strong>The code folders go private at Gate 2b, with GitHub Pro (about $4 a month).</strong> Decision 16 stands, with its real price now known</td><td>A private folder on GitHub's free plan loses the protected branch and gets about 2,000 minutes of checks a month; this week used about 1,400. The release button (57) does not need the Approve feature that private folders lose. Until then the folders stay public and checks stay free</td></tr>
-</tbody>
-</table></div>
-<p><strong>Day by day</strong></p>
-<div class="tablewrap"><table>
-<thead><tr><th></th><th>You</th><th>Claude</th></tr></thead>
-<tbody>
-<tr><td><strong>Day 1, Friday 27 Nov</strong></td><td>About 40 minutes. (1) Done 27 Nov: the Cloudflare token needed no second one; the existing token got the Workers permissions (value in <code>.env.all-secrets</code> as <code>CLOUDFLARE_PLAN_API_TOKEN</code>). (2) Done 27 Nov, 15:36: DNSSEC is off at Spaceship (Claude did it in your Chrome on your yes). (3) Open the 1.21 design page and SAY "approve 1.21" or "drop 1.21". (4) Send the S.4 question to Razorpay and book the CA (S.2)</td><td><strong>All done 27 Nov:</strong> this pass. Production's database level with staging (202 of 202). The staging deploy moved from the Vercel build into GitHub Actions (5.12 step 3, PR 481). The Cloudflare build of the user web (steps 4 and 5, PR 575). The admin tested on Cloudflare (step 6): it works on the $5 plan, which waits for money day</td></tr>
-<tr><td><strong>Day 2, Saturday 28 Nov</strong></td><td>About 2 hours. No Workers Paid click now: everything stays free until money day. Your security clicks: 2.2, 2.3, 2.4, 2.22 b to d, 2.23 step 3. Play Console: make the app and upload the store file (3.1, 3.2). Message 20 people for the Play test (3.3). Name your launch areas (decision 38)</td><td>Staging and production websites live on their Cloudflare addresses. The sign-in allow-lists (step 7). Full test there: sign-in, post a task, a ₹1 test payment, the admin (step 8). The "Release to production" button (57): built early, on 27 Nov. The 2.14 leftovers (H34, H37, H38, H77, H78, H80). The website finish list (3.6: a 404 page, page titles). Stale lines ticked (Gate 2a, 2.9, 1.13)</td></tr>
-<tr><td><strong>Day 3, Sunday 29 Nov</strong></td><td>About 30 minutes, with Claude. Add <code>taskdrop.in</code> to Cloudflare and change the nameservers at Spaceship (5.12 step 9). Send a test email to <code>admin@taskdrop.in</code></td><td>The domain names attached, DNSSEC on again, <code>staging.taskdrop.in</code> ready for the launch swap. The plan page locked and live (1.19 row Q). The 5.11 proofs. The staging Android app and the production rehearsal app, built on this PC (5.0c, 5.0d). The Claude Security scan (2.25). Gates 1 and 2a ticked. A last report: what is left is only the calendar list</td></tr>
-<tr><td><strong>After</strong></td><td>The calendar list above. Day 10: say "done 5.12" after 7 quiet days</td><td>Vercel switched off (step 10). The code folders made private at Gate 2b (60)</td></tr>
-</tbody>
-</table></div>
-<p><strong>The freeze, for real this time.</strong> Task 1.21 (your voice notes of today) is the last feature. <strong>Holds from 28 Nov:</strong> rows A to E were merged (PRs 566 to 570) next to row X (PR 594). Only fixes go in now. Row W (the desktop look) waits for your design OK; its draft PR 572 is not merged.</p>
-<p><strong>Cut or changed today, so that "finished" is true</strong></p>
-<div class="tablewrap"><table>
-<thead><tr><th>Task</th><th>Change</th></tr></thead>
-<tbody>
-<tr><td>5.8, 5.8b (Vercel Pro, its firewall and spending stop)</td><td>Replaced by 5.12. The free-plan projects stay only until step 10</td></tr>
-<tr><td>5.10 (production web addresses)</td><td>Now done inside 5.12 steps 7 and 9, with Cloudflare's addresses</td></tr>
-<tr><td>3.3c (PostHog on staging)</td><td>Dropped. PostHog watches production only (5.6b)</td></tr>
-<tr><td>2.16 (Strix)</td><td>Before launch: replaced by 2.25, the Claude Security scan, which runs once the features are finished (your word, 10 Dec). After launch: Strix comes back as an extra attacker-style check on running staging (your word, 10 Dec). It needs Docker Desktop (free) and a paid AI key, about $5 to 15 a run: set up 11 Dec; waiting for your AI key (card with a spending limit on Vercel AI Gateway, or a limited key)</td></tr>
-<tr><td>2.22 (e), decision 53 (<code>auth.taskdrop.in</code>)</td><td>Not at launch. Look again in Step 7</td></tr>
-<tr><td>4.5 (smart alerts), 4.10 (email sequences)</td><td>After launch, as features</td></tr>
-<tr><td>Gate 5, first line</td><td>Reads "5.0a to 5.0e, 5.1 to 5.7, 5.9, 5.11 and 5.12 steps 1 to 9"</td></tr>
-</tbody>
-</table></div>
+<p>Inside a task, every line is one of three kinds: <strong>CLICK</strong> (you do it), <strong>SAY</strong> (copy the purple box to Claude), <strong>TELL</strong> (write what you saw; a screenshot is fine).</p>
+<details id="c-rules">
+<summary>[CARD] The twelve rules (go in order, pass each gate, never paste a secret, and nine more)</summary>
+<ol start="1">
+<li><strong>Go in order.</strong> Start the whole <strong>Start now</strong> track in week 1 as well. It is slow, so it runs beside Steps 1 to 4.</li>
+<li><strong>Pass each gate.</strong> A gate is a short checklist at the end of each step. Do not start the next step until every line is true.</li>
+<li><strong>Never paste a password, key or secret into the chat.</strong> Claude will never ask you for one.</li>
+<li><strong>If a screen looks different</strong> from the steps, stop and send Claude a screenshot. Websites rename their buttons. <strong>If Claude says Chrome is not connected</strong> (17 Nov), click the Claude icon in Chrome's toolbar to open its side panel and leave it open, signed in with the same Claude account as the desktop app. Claude cannot reach Chrome while that panel is closed. Claude also never logs in for you: when a site's session has expired, you click its log-in button.</li>
+<li><strong>Claude ticks every task it finishes, by itself</strong> (your rule, 14 Nov). When Claude completes a task, or a part of one that has its own line, it marks the task <strong>Done</strong> in this plan and rebuilds this page (<code>node scripts/build-plan-html.mjs</code>) in the same pull request, so the tick shows as soon as the change is merged. It never waits for you to ask. Claude ticks only when the task's <strong>Done when</strong> line is true, and it writes in the pull request how it checked. If a part could not be checked, the task stays open and Claude says which part. For a task that only you can do (a login, a form, a payment), <strong>tell Claude its number</strong> (for example "done 2.1") and Claude ticks it then.</li>
+<li><strong>Claude pushes, opens the pull request and merges it without asking you</strong> (your rule, 31 Oct). Merging is never a question for you. Claude still asks you first only before: publishing an app update to testers, wiping or resetting data, rotating a key, or touching <code>main</code> or production.</li>
+<li><strong>After every new feature, check it fits the browser and the screen</strong> (your rule, 1 Nov). Claude does not call a feature done until the website works in Chrome, Edge, Firefox and Safari (latest versions) at phone, tablet and laptop widths, and the Android app works on your phone: nothing cut off, no sideways scrolling, every button easy to reach and tap, text readable (also with bigger text and with the keyboard open). The steps are in the card "Fits every browser and screen".</li>
+<li><strong>Secrets live only in the server-side env file</strong> (your rule, 1 Nov). Every secret, new or old, is stored only in <code>.env.all-secrets</code> on your PC and in the server-side store that needs it (Supabase function secrets or Vault, Vercel Sensitive variables, Expo Secret variables). Claude never puts a secret in the app or website code, in a name that starts with <code>EXPO_PUBLIC_</code> or <code>NEXT_PUBLIC_</code>, in Git, in this plan, in a pull request or in chat, and never prints one. Only public values (the Supabase public key, the Sentry address, Firebase web settings) may sit in public names. The details are in task 2.1.</li>
+<li><strong>Feature freeze on Sunday 22 November</strong> (decisions 37 and 41). Until then, only what is already in Step 1 is finished (1.13, 1.14, 1.18, the 1.16 and 1.17 checks). From 22 November only fixes go in. Every new idea goes to <strong>Future scope</strong>, however good it is: a new feature must be tested, secured and explained again, and it moves launch day. <strong>A fix</strong> is a change that makes something already in the app work, read or fit better; <strong>a feature</strong> is anything a person could not do before. When unsure, it is a feature.</li>
+<li><strong>Spend only when a number says so</strong> (CEO review, 9 Nov). Before launch, money goes only to what launch cannot happen without (see <strong>What it costs</strong>). A tool is upgraded only when its limit warns (task 7.5). No paid ads until a free post has clearly worked.</li>
+<li><strong>No new kind of check before launch</strong> (CEO rewrite, 11 Nov). Step 2 already holds six whole-app checks. Each one runs once, in the order written at the top of Step 2. A new idea for a check becomes one round of the debug loop (2.19), never a new task.</li>
+<li><strong>Every screen is laid out by its width, never by the device</strong> (CEO rewrite, 11 Nov). A new screen must work from 320 to 1920 wide, on Android and in the browser. The eight layout rules are in task 1.14.</li>
+</ol>
+</details>
 <hr>
 <h2 id="the-plan-on-one-page" class="open-sec">The plan on one page</h2>
-<p><strong>Read "The 3-day finish" above first (27 Nov): it is newer and wins where the two differ.</strong></p>
+<p><strong>November launch overview.</strong> Use the diagram to see which steps depend on each other. For current priorities, follow <a href="#start-here">Start here</a> and the latest <a href="#decisions-only-you-can-make-these">decisions</a>.</p>
 <p><strong>CEO rewrite, 11 November 2026.</strong> The plan was read from top to bottom, the app's code was checked for screen sizes, and the rules and prices were checked online on the same day.</p>
 <p><strong>The verdict in four lines</strong></p>
 <ul>
@@ -1126,7 +1086,7 @@ footer { margin-top: 48px; color: var(--muted); font-size: .85rem; }
 <div class="tablewrap"><table>
 <thead><tr><th>You want</th><th>Go to</th></tr></thead>
 <tbody>
-<tr><td>The newest verdict on the stack, hosting and cost</td><td><a href="#the-3-day-finish-ceo-pass-27-november-2026">The 3-day finish</a></td></tr>
+<tr><td>November review of the stack, hosting and cost</td><td><a href="#the-3-day-finish-ceo-pass-27-november-2026">The 3-day finish</a></td></tr>
 <tr><td>Every account and login, staging and production</td><td><a href="#your-accounts-map-staging-and-production-side-by-side">Your accounts map</a></td></tr>
 <tr><td>More drawings from the real code, the scaling ladder</td><td><a href="#architecture-and-system-design">Architecture and system design</a></td></tr>
 <tr><td>Every flow checked and the fixes</td><td><a href="#t1-36">Task 1.36</a></td></tr>
@@ -1137,139 +1097,69 @@ footer { margin-top: 48px; color: var(--muted); font-size: .85rem; }
 </tbody>
 </table></div>
 <hr>
-<h2 id="start-here" class="open-sec">Start here</h2>
-<div id="dash"></div>
-<details id="tR-1" data-short="App review: your phone, choices and checks">
-<summary>[YOU] <b>R.1</b> Full app review: 10 things only you can do, and a short list for Claude <small>· waiting for your checks and your note to testers</small></summary>
-<ol start="1">
-<li><strong>Waiting for your note to testers:</strong> install the newest 1 Dec beta APK once, unless you already have one of that day's; after that, open the app, close it fully and reopen to get updates. The APK is EAS build <code>b7128057-bec3-4064-b09d-e4bc37fdf217</code> (the link expires 15 Dec).</li>
-<li class="gate-item"><label><input type="checkbox" checked> <span><strong>Lighthouse (first-paint check) · Done 3 Dec (PR 815):</strong> results in <code>docs/LIGHTHOUSE_2026-12-03.md</code>. The speed PRs 688, 718 and 720 are merged and checked on your phone (2 Dec). Say so too if you want the Hire-side home-screen widgets looked at on the phone (the Earn widget passed).</span></label></li>
-<li class="gate-item"><label><input type="checkbox" checked> <span><strong>One read rule for tasks (PR 695, G1) · Done 2 Dec:</strong> merged on your decision. Three read rules on tasks became one set-based rule (migration 297; undo file <code>supabase/undo/297_tasks_read_rule_set_based.down.sql</code>), applied on staging.</span></label></li>
-<li class="gate-item"><label><input type="checkbox" checked> <span><strong>Verified badge (PR 693, I8) · Done 2 Dec:</strong> merged on your decision. Verified = an active payout account (bank or UPI checked by the payment company), never on a deleted account; everyone sees it. Migration 296, applied on staging.</span></label></li>
-<li class="gate-item"><label><input type="checkbox" checked> <span><strong>J3 choice · Done 3 Dec:</strong> you picked J3-B (the button tucks away while scrolling). The build is open in R.2.</span></label></li>
-<li class="gate-item"><label><input type="checkbox" checked> <span><strong>"Unique" post flag · Done 11 Dec:</strong> you said the design picks are done. Redesigned screens for every fix: see the 3 Dec canvas (link above); built 4 Dec (PRs 826-836, admin PR 115).</span></label></li>
-<li><strong>Waiting for your paste</strong> of the new store name and short description into Play Console (the text is in <code>docs/PLAY_STORE.md</code>).</li>
-<li><strong>Waiting for your check</strong> that <code>EXPO_PUBLIC_APP_URL</code> is set in the <code>web-production</code> environment. Without it there is no sitemap or canonical link.</li>
-<li><strong>Waiting for your look</strong> at <code>apps/mobile/public/og.jpg</code>, and a try at sharing the website link on WhatsApp.</li>
-<li><strong>Waiting for your OK before the production release</strong> (nothing is changed on production without it): the <code>ai-helper</code> function is missing on production (Sentry alarm). Any beta update (OTA) or EAS publish also waits for your word.</li>
-</ol>
-<p><strong>Pending on Claude's side (kept open, 2 Dec):</strong></p>
-<ul>
-<li>Look once at the browser tests ("End-to-end" and "Two-person test") on the last merges; they were still queued. Fix at once if red. · 3 Dec: the 4 red tests were out of date after recent screen changes (fixed in PR 790, now passing). The next full run found 10 more out of date or broken (the guest map tab, the sign-up walkthrough, the under-18 wording); being fixed now.</li>
-<li class="gate-item"><label><input type="checkbox" checked> <span>Find out why the SQL test <code>notification_wording</code> ("review reminder") failed once on CI and passed on re-run, and why "money and access rules" was red once on main at <code>1d61bd33</code> (probably the same test). · Done 3 Dec: the red at <code>1d61bd33</code> was not the test. The CI machine still held database port 54322, so the database never started. The CI step now retries once. The "review reminder" failure has no saved log and could not be reproduced. The test now fails with a clear message if the reminder run is skipped because another run holds its lock.</span></label></li>
-<li>Small follow-ups · Done 3 Dec (PR 788): My tasks counters show "–" instead of 0 when loading fails (poster view); "Skip to main content" is now the first Tab stop; the take-home line was already in the desktop Find work rows (since PR 686). Sentry late-load · Done 3 Dec (PR 795): on the website Sentry now loads after the first screen, and only once crash reports are accepted. The first script went from 4.24 MB to 2.60 MB (1.13 MB to 0.73 MB compressed; 644 KB checked on the staging site, with no console errors).</li>
-<li>Optional tidy-up: scratch folders <code>C:	d-toolsscratch-speed</code>, <code>scratch-speed-apk</code>, <code>scratch-main2</code>, and old test worktrees (<code>wt-aa-webtest</code> has two unpushed merge commits).</li>
-</ul>
-<p>The progress of the whole review is in <code>docs/APPLICATION_ANALYSIS_AND_IMPROVEMENT.md</code>. Every unticked finding was checked on 3 Dec: <code>docs/audit/FULL_APP_REVIEW_STATUS_2026-12-03.md</code> (2 fixed, 6 need no change, 32 partly done, 69 open, 2 cannot be told from code).</p>
-</details>
-<details id="tR-2" data-short="Open work from your Claude sessions">
-<summary>[BOTH] <b>R.2</b> Open work left by your Claude sessions (checked 3 Dec, about 4:20 pm) <small>· waiting for your new SIM</small></summary>
-<p><strong>Production and sign-in</strong></p>
-<ul>
-<li class="gate-item"><label><input type="checkbox" checked> <span><strong>Production release · Done 11 Dec:</strong> run 48597768662, tag <code>production-20261211-0315</code>, commit <code>c6d4951f</code>.</span></label></li>
-<li class="gate-item"><label><input type="checkbox"> <span><strong>WhatsApp sign-in on production (S.6):</strong> 11 Dec: you decided not to use your personal number. WhatsApp sign-in stays on staging only for now (switched on there); production keeps WhatsApp sign-in off until you get the new SIM. Waiting for your new SIM, then say "new SIM ready".</span></label></li>
-<li class="gate-item"><label><input type="checkbox"> <span><strong>Google sign-in showing taskdrop.in (2.22 (e)):</strong> switched on in the live <code>taskdrop.in</code> code (checked 5 Dec). Waiting for your one Google sign-in there to check it.</span></label></li>
-</ul>
-<p><strong>Screens you approved (design board)</strong></p>
-<ul>
-<li class="gate-item"><label><input type="checkbox" checked> <span><strong>I18 + A17 (ask box first) · Done 11 Dec:</strong> you said the design picks are done.</span></label></li>
-<li class="gate-item"><label><input type="checkbox" checked> <span><strong>J3-B (the Post button tucks away while scrolling) · Done 11 Dec:</strong> you said the design picks are done.</span></label></li>
-<li class="gate-item"><label><input type="checkbox" checked> <span><strong>A2 (guest signs in from a sheet over Review) · Done 11 Dec:</strong> you said the design picks are done.</span></label></li>
-<li class="gate-item"><label><input type="checkbox" checked> <span><strong>The other cards on the <a href="https://claude.ai/artifact/BHgLF5DWdFiAifSCRDQ1WY" target="_blank" rel="noopener">design board</a> and the "Unique" flag · Done 11 Dec:</strong> you said the design picks are done.</span></label></li>
-</ul>
-<p><strong>Review fixes still open</strong></p>
-<ul>
-<li class="gate-item"><label><input type="checkbox" checked> <span><strong>Admin lists (E9, E12, E16, E18, E20, E21, E22, admin side of G6) · Done 11 Dec:</strong> you said the design picks are done.</span></label></li>
-<li class="gate-item"><label><input type="checkbox" checked> <span><strong>Find work map on a short screen · Done 11 Dec:</strong> you said the design picks are done. (Found 4 Dec): in a browser under 500 px tall (a phone turned sideways, e.g. 800 x 360) the map is only about 83 px high and the bottom sheet covers all of it. PR 845 fixed the zoom, not this, and the size tests do not check it. Fix drawn 5 Dec (<a href="design/short-screen-map/index.html" target="_blank" rel="noopener">two options</a>); option 1 (slim bar) or option 2 (side card).</span></label></li>
-<li class="gate-item"><label><input type="checkbox"> <span><strong>Phone checks:</strong> C11 (animations) and C16 (smaller Android build) are only partly done. Tab swiping, long scrolling, the new page-by-page lists (also not seen in a signed-in browser), and screen-reader labels (D7, D10) are not checked. PRs 820 and 822 are not published to installed apps.</span></label></li>
-<li class="gate-item"><label><input type="checkbox"> <span><strong>H11 money tests:</strong> the live Razorpay webhook was only tested in SQL. Waiting for your GitHub secret <code>STAGING_RAZORPAY_WEBHOOK_SECRET</code> (the <strong>test</strong> one, never live) and, for the dispute-then-release browser test, a staging admin test account.</span></label></li>
-<li class="gate-item"><label><input type="checkbox"> <span><strong>G10 and H17:</strong> partly done. G10 needs the bigger database (G11, yours).</span></label></li>
-<li class="gate-item"><label><input type="checkbox" checked> <span><strong>Admin CI (Claude) · Done 12 Dec (admin PR 149):</strong> the types check now uses Supabase CLI 3.5.0 (pinned), the same as the production restore job.</span></label></li>
-</ul>
-<p><strong>Your try-outs</strong></p>
-<ul>
-<li class="gate-item"><label><input type="checkbox"> <span>Chat payment check: type "pay me directly on GPay" in a chat on taskdrop.in, then open admin → Reports. The first Morning brief with an AI note shows under admin → Alerts.</span></label></li>
-<li class="gate-item"><label><input type="checkbox"> <span>One new sign-up and one guest post on your phone (the shorter sign-up and posting have not been tried on a real device). · 12 Dec: Claude tried the guest post on your phone (TaskDrop Staging, OTA a1d4bcbd): all 8 steps work and the sign-in sheet opens over Review (A2). The sign-up itself is yours (WhatsApp or Google), then say "signed in" and Claude tests push on the phone.</span></label></li>
-</ul>
-<p>The reusable app-building playbook (<a href="REUSABLE_PLAYBOOK.md" target="_blank" rel="noopener">REUSABLE_PLAYBOOK.md</a>, PR 785) was merged 5 Dec.</p>
-</details>
-<p><strong>How to read a task</strong></p>
-<div class="tablewrap"><table>
-<thead><tr><th>Tag</th><th>Who does it</th></tr></thead>
-<tbody>
-<tr><td><strong>You</strong></td><td>You, in a browser or on your phone</td></tr>
-<tr><td><strong>Claude</strong></td><td>You copy one sentence to Claude; Claude does the work and reports back</td></tr>
-<tr><td><strong>Both</strong></td><td>Claude does part, you click the rest</td></tr>
-<tr><td><strong>Later</strong></td><td>Future scope: shown so nothing is lost, never counted in your progress</td></tr>
-</tbody>
-</table></div>
-<p>Inside a task, every line is one of three kinds: <strong>CLICK</strong> (you do it), <strong>SAY</strong> (copy the purple box to Claude), <strong>TELL</strong> (write what you saw; a screenshot is fine).</p>
-<details id="c-rules">
-<summary>[CARD] The twelve rules (go in order, pass each gate, never paste a secret, and nine more)</summary>
-<ol start="1">
-<li><strong>Go in order.</strong> Start the whole <strong>Start now</strong> track in week 1 as well. It is slow, so it runs beside Steps 1 to 4.</li>
-<li><strong>Pass each gate.</strong> A gate is a short checklist at the end of each step. Do not start the next step until every line is true.</li>
-<li><strong>Never paste a password, key or secret into the chat.</strong> Claude will never ask you for one.</li>
-<li><strong>If a screen looks different</strong> from the steps, stop and send Claude a screenshot. Websites rename their buttons. <strong>If Claude says Chrome is not connected</strong> (17 Nov), click the Claude icon in Chrome's toolbar to open its side panel and leave it open, signed in with the same Claude account as the desktop app. Claude cannot reach Chrome while that panel is closed. Claude also never logs in for you: when a site's session has expired, you click its log-in button.</li>
-<li><strong>Claude ticks every task it finishes, by itself</strong> (your rule, 14 Nov). When Claude completes a task, or a part of one that has its own line, it marks the task <strong>Done</strong> in this plan and rebuilds this page (<code>node scripts/build-plan-html.mjs</code>) in the same pull request, so the tick shows as soon as the change is merged. It never waits for you to ask. Claude ticks only when the task's <strong>Done when</strong> line is true, and it writes in the pull request how it checked. If a part could not be checked, the task stays open and Claude says which part. For a task that only you can do (a login, a form, a payment), <strong>tell Claude its number</strong> (for example "done 2.1") and Claude ticks it then.</li>
-<li><strong>Claude pushes, opens the pull request and merges it without asking you</strong> (your rule, 31 Oct). Merging is never a question for you. Claude still asks you first only before: publishing an app update to testers, wiping or resetting data, rotating a key, or touching <code>main</code> or production.</li>
-<li><strong>After every new feature, check it fits the browser and the screen</strong> (your rule, 1 Nov). Claude does not call a feature done until the website works in Chrome, Edge, Firefox and Safari (latest versions) at phone, tablet and laptop widths, and the Android app works on your phone: nothing cut off, no sideways scrolling, every button easy to reach and tap, text readable (also with bigger text and with the keyboard open). The steps are in the card "Fits every browser and screen".</li>
-<li><strong>Secrets live only in the server-side env file</strong> (your rule, 1 Nov). Every secret, new or old, is stored only in <code>.env.all-secrets</code> on your PC and in the server-side store that needs it (Supabase function secrets or Vault, Vercel Sensitive variables, Expo Secret variables). Claude never puts a secret in the app or website code, in a name that starts with <code>EXPO_PUBLIC_</code> or <code>NEXT_PUBLIC_</code>, in Git, in this plan, in a pull request or in chat, and never prints one. Only public values (the Supabase public key, the Sentry address, Firebase web settings) may sit in public names. The details are in task 2.1.</li>
-<li><strong>Feature freeze on Sunday 22 November</strong> (decisions 37 and 41). Until then, only what is already in Step 1 is finished (1.13, 1.14, 1.18, the 1.16 and 1.17 checks). From 22 November only fixes go in. Every new idea goes to <strong>Future scope</strong>, however good it is: a new feature must be tested, secured and explained again, and it moves launch day. <strong>A fix</strong> is a change that makes something already in the app work, read or fit better; <strong>a feature</strong> is anything a person could not do before. When unsure, it is a feature.</li>
-<li><strong>Spend only when a number says so</strong> (CEO review, 9 Nov). Before launch, money goes only to what launch cannot happen without (see <strong>What it costs</strong>). A tool is upgraded only when its limit warns (task 7.5). No paid ads until a free post has clearly worked.</li>
-<li><strong>No new kind of check before launch</strong> (CEO rewrite, 11 Nov). Step 2 already holds six whole-app checks. Each one runs once, in the order written at the top of Step 2. A new idea for a check becomes one round of the debug loop (2.19), never a new task.</li>
-<li><strong>Every screen is laid out by its width, never by the device</strong> (CEO rewrite, 11 Nov). A new screen must work from 320 to 1920 wide, on Android and in the browser. The eight layout rules are in task 1.14.</li>
-</ol>
-</details>
-<hr>
-<h2 id="the-ceo-review-9-november-2026-the-cheapest-safe-path-to-launch">The CEO review, 9 November 2026: the cheapest safe path to launch</h2>
-<p><strong>This section is the reasons behind the plan.</strong> The up-to-date picture and to-do list are in <strong>The plan on one page</strong> above (11 November); where the two differ, that page wins.</p>
-<p><strong>The short answer.</strong> The plan is safe and complete, but it was not yet the cheapest or the fastest way to launch. The code is weeks ahead of the paperwork, new features kept arriving before the first real customer, and the way money moves (decision 29) is still open, although almost everything after Step 4 depends on it. The seven changes below fix that. They are already written into this plan, and every task number stays the same.</p>
-<div class="tablewrap"><table>
-<thead><tr><th>#</th><th>Change</th><th>Why it saves money or time</th><th>Where</th></tr></thead>
-<tbody>
-<tr><td>1</td><td><strong>Freeze the features now.</strong> <strong>Decided 9 Nov.</strong> Finish the map work in progress (1.12 and the D20 map tab), then build nothing new before launch. New ideas go to Future scope</td><td>Every new feature must be tested, secured and explained again. No customer has asked for one yet, because there are no customers yet</td><td>Gate 1, decision 37</td></tr>
-<tr><td>2</td><td><strong>Do the paperwork this week.</strong> S.2 first (a sole proprietorship with GST and Udyam, and a current account), then one fixed-fee lawyer (S.3) and the trademark (S.5)</td><td>S.2 has not started, and S.6, S.8 and decisions 10 and 17 all wait for it. Paperwork, not code, now decides launch day</td><td>Start now</td></tr>
-<tr><td>3</td><td><strong>Settle the money flow before production.</strong> <strong>Decided 9 Nov: Plan B</strong> (pay per task; the payment company holds the money until approval). <strong>Decision 3 is decided (19 Nov): Razorpay Route.</strong> <strong>Locked 18 Nov (owner): Plan A wallet retired; top-ups, pay-from-wallet and withdraw-anytime go; the wallet becomes a record of each task's money.</strong> The design is written and the build is under way on staging; real money waits for Razorpay's and the lawyer's written yes</td><td>The wallet (Plan A) needs an RBI PPI licence, which needs about ₹5 crore net worth. Building production, KYC and security tests on the wallet and then switching means doing all of it twice</td><td>Decision 29</td></tr>
-<tr><td>4</td><td><strong>Give production the real name.</strong> At launch, <code>taskdrop.in</code> moves to production and staging moves to <code>staging.taskdrop.in</code> (free, same domain)</td><td>The payment company, the WhatsApp sign-in number, Google sign-in and Google Play each want a real website. The pages Google can read (4.3) and the Business Profile (4.4) only help if they sit on the address customers use. No second domain to buy</td><td>Decision 28</td></tr>
-<tr><td>5</td><td><strong>Keep the monthly bill near $34.</strong> Only Supabase Pro ($25), Cloudflare Workers Paid ($5, from money day) and GitHub Pro (about $4) are paid, and Supabase Pro only from the day real money starts (27 Nov, decisions 56 to 60). Inngest, Sentry, PostHog, ImageKit, Loops and Expo start on free plans in their own production accounts, and one is upgraded only when its limit warns (7.5)</td><td>Task 5.4 asked for Inngest's paid plan; its free plan already gives production its own 50,000 runs a month, and 3.5c moves the database-only jobs to pg_cron, so far fewer runs are used</td><td>5.4, What it costs</td></tr>
-<tr><td>6</td><td><strong>Test security once, on the final code.</strong> The automatic guards keep running on every change. The AI attacker (2.16) and any paid tester (decision 30) run after the money flow is built</td><td>Testing money code that is about to be rewritten is wasted money</td><td>2.16, decision 30</td></tr>
-<tr><td>7</td><td><strong>Launch in 2 or 3 neighbourhoods, not all of Hyderabad.</strong> Workers first, then posters, in the same few square kilometres</td><td>A task needs an offer within 30 minutes, and that only happens where workers are close together. A whole city is too big to fill at once</td><td>4.1, 4.6, decision 38</td></tr>
-</tbody>
-</table></div>
-<p><strong>Parked until after launch</strong> (nothing is deleted; say "unpark" and the number to bring one back): <strong>1.9</strong> (ideas from Qwikyo and Heplo), <strong>3.5b</strong> (caching: the database is far from busy), <strong>4.10</strong> (email sequences: with no users there is no one to nudge, so they start in month 2).</p>
-<p><strong>New in S.2: a tax that can eat the margin.</strong> For house-keeping tasks such as cleaning, plumbing and carpentry done by a worker who is not GST-registered, GST law (section 9(5)) makes the platform pay the GST, reportedly 5% of the task price with no credit back. On a ₹150 cleaning task that is about ₹7.50, more than half of what TaskDrop keeps. The CA must answer this before the fees are final. The sums are in <strong>What it costs</strong>.</p>
-<hr>
 <h2 id="the-playbook-how-every-kind-of-work-is-done" class="open-sec">The playbook: how every kind of work is done</h2>
-<p class="plain">one place that says how TaskDrop is planned, built, tested, fixed, secured, released and marketed. Each row is the rule in one sentence and a link to the task or card with the steps. When you wonder "how do we do this?", look here first.</p>
-<p><strong>Where it comes from (14 November 2026).</strong> Three sources you shared, each checked line by line against what this plan already does: the Starter Story <strong>AI App Bootcamp</strong> (all 36 lessons; the four on debugging and design were already in), the <strong>Vibe Coder OS</strong> Notion page (its 12-day checklist and prompt library), and Nick Saraev's 4-hour <strong>How to Build Mobile Apps with Claude Code</strong> course with its store guide and security prompt. TaskDrop already follows most of their advice, often more strictly. Rows marked <strong>New</strong> are what they added. What was left out, and why, is the last card.</p>
+<p><strong><a href="https://vibecode.notion.site/Vibe-Coder-OS-The-Builders-Survival-Kit-2073ce60f9248078a08ef89be17c0485" target="_blank" rel="noopener">Vibe Coder OS — The Builders Survival Kit</a></strong> · Reviewed 15 December 2026. <a href="#c-vibe-guide">Open the 12-day guide</a> to check a feature idea or find the matching TaskDrop checklist. The day numbers refer to the course. Follow the launch steps above for TaskDrop’s schedule.</p>
+<details id="c-vibe-guide">
+<summary>[CARD] Vibe Coder OS · From a feature idea to the first week after launch</summary>
+<p><a href="https://vibecode.notion.site/Vibe-Coder-OS-The-Builders-Survival-Kit-2073ce60f9248078a08ef89be17c0485" target="_blank" rel="noopener">Original Notion guide</a> · Open each linked task to see what still needs work.</p>
+<p><strong>Day 1 · Is the problem worth solving?</strong> Use this when a new request comes up in <a href="#t3-4">tester feedback</a> or the <a href="#t7-1">weekly review</a>. Keep ideas in <a href="#future-scope-ideas-for-later-not-part-of-your-progress">Future scope</a> during the freeze.</p>
+<ol start="1">
+<li>Ask a poster or worker about the last time this happened. Record what they tried, how often it happens and what it cost in time or money. Remove identifying details.</li>
+<li>Compare their workaround with a competing service. Check recent complaints and write down one thing TaskDrop could do better. Separate what you saw from what you assume.</li>
+<li>Test the smallest change with a sketch or a manual walkthrough. Decide what would count as success before showing it. Watch what people do without hints. For paid ideas, ask what they already pay and why. Keep live payments behind the <a href="#t6-5">launch checks</a>.</li>
+<li>Save the result with the idea. Choose <strong>build</strong>, <strong>revise</strong> or <strong>park</strong>, give the reason and name the next check. A positive result feeds the next scope decision.</li>
+</ol>
+<p><strong>Example</strong> · If posters struggle to compare offers, show two sample offers with price and timing side by side. Can they pick one and explain the total unaided? If the fee still surprises them, try clearer wording first.</p>
+<p><strong>Day 2 · Turn the evidence into a short brief.</strong> Save this short product requirements document (PRD) with the task in Git. Link the relevant decisions, design and example screens. Use it to start a fresh session or hand off to a reviewer.</p>
+<div class="say"><pre>Who needs this and why? ___  Evidence and alternatives ___
+Smallest useful change ___  What stays out ___
+Screens and roles ___  Data, access rules and outside services ___
+Expected result ___  Failure case ___  How to test and undo it ___
+Read the linked material. Explain the flow back to me, flag conflicts and
+unknowns, then propose the smallest testable steps before writing code.</pre><button type="button" class="copy">Copy</button></div>
+<p><strong>Days 3–12 · Follow the work</strong></p>
 <div class="tablewrap"><table>
-<thead><tr><th>Area</th><th>The rule, in one line</th><th>Where the steps are</th><th>Status</th></tr></thead>
+<thead><tr><th>When</th><th>What to check</th><th>Open</th></tr></thead>
 <tbody>
-<tr><td>Planning</td><td>Every task lives in this plan; Claude reads it before working and ticks it in the same pull request</td><td><a href="#c-rules">The twelve rules</a></td><td>Have</td></tr>
-<tr><td>Asking for a change</td><td>Name the task, the screen, what should happen, what happens to the data next, and add a screenshot</td><td>Card "Working with Claude" below</td><td><strong>New</strong></td></tr>
-<tr><td>A new outside service</td><td>Before a new provider is coded, Claude reads its official docs and writes a one-page brief you approve</td><td>Card "Working with Claude"</td><td><strong>New</strong></td></tr>
-<tr><td>Risky edits</td><td>For money, migrations, row rules and sign-in, Claude writes the plan and why it will work, waits for your yes, then changes only that</td><td>Card "Working with Claude"</td><td><strong>New</strong> (was only for bugs)</td></tr>
-<tr><td>New packages</td><td>A package is checked before it goes in: real, widely used, not brand new, works with Expo 58</td><td>Card "Working with Claude"</td><td><strong>New</strong></td></tr>
-<tr><td>Who does what</td><td>Opus plans and reviews the hard parts; Sonnet helpers build and check</td><td>Your model-split rule</td><td>Have</td></tr>
-<tr><td>Design</td><td>Borrow proven patterns, rebuild them in TaskDrop's own components and colours, you approve the still first</td><td><a href="#c-design">Design card</a></td><td>Have</td></tr>
-<tr><td>Fits every screen</td><td>320 to 1920 wide, four browsers, Android, bigger text</td><td><a href="#c-compat">Card</a>, <a href="#t1-14">1.14</a></td><td>Have</td></tr>
-<tr><td>Testing on a phone</td><td>Website at phone size, then the staging app, then your phone on mobile data; after a phone-found fix, start again from the top</td><td><a href="#c-phone">Real-phone checklist</a></td><td><strong>New</strong></td></tr>
-<tr><td>Debugging</td><td>Rounds, a ledger, one bug at a time, evidence before code, a failing test first</td><td><a href="#t2-19">2.19</a>, <a href="DEBUGGING_PLAN.html" target="_blank" rel="noopener">DEBUGGING_PLAN.html</a></td><td>Have</td></tr>
-<tr><td>Security</td><td>12 checks, the hunt, and the 41-item audit run in rounds, each round from a fresh start</td><td><a href="#security-your-shield-and-the-holes-found-today">Security</a>, <a href="#t2-20">2.20</a></td><td>Have, <strong>rounds added</strong></td></tr>
-<tr><td>Releasing a change</td><td>Staging first, one quiet day, then production to 20% of phones</td><td><a href="#c-release">Release card</a>, <a href="#t5-0e">5.0e</a></td><td>Have</td></tr>
-<tr><td>Google Play</td><td>Listing, data safety checked against a scan of the code, a reviewer login, 12 testers for 14 days, 20% rollout</td><td><a href="#t3-1">3.1</a>, <a href="#t3-3">3.3</a>, <a href="#t6-6">6.6</a></td><td>Have, <strong>code scan added</strong></td></tr>
-<tr><td>Found on Google and WhatsApp</td><td>One heading per page, a title and description, a share preview that looks right on WhatsApp, a sitemap, Search Console</td><td><a href="#t4-3">4.3</a>, <a href="#t6-4">6.4</a></td><td><strong>Checklist added</strong></td></tr>
-<tr><td>Website finish: 20 basics people notice (clickable logo and email, mobile menu, working footer, custom 404, no placeholder text, success and error messages, no sideways scroll)</td><td>Run on every public page at phone and laptop width before launch</td><td><a href="#t3-6">3.6</a> (T13), <a href="#t4-3">4.3</a></td><td><strong>Added 23 Nov</strong></td></tr>
-<tr><td>Moving to the real address</td><td>Every place that names the web address is changed in one pass</td><td><a href="#t5-10">5.10</a></td><td>Have, <strong>3 lines added</strong></td></tr>
-<tr><td>Email</td><td>The sender domain is proven (SPF, DKIM, DMARC), no test links in emails, one test in a real inbox</td><td><a href="#t4-10">4.10</a>, decision 48</td><td><strong>Checklist added</strong></td></tr>
-<tr><td>Backups</td><td>A nightly copy outside Supabase and one practised restore before GO</td><td><a href="#t5-9">5.9</a>, <a href="#t6-5">6.5</a></td><td>Have</td></tr>
-<tr><td>Marketing before launch</td><td>Workers first in 2 or 3 areas; Reddit only from an account warmed up for two weeks; three versions of every post</td><td><a href="#marketing-playbook-how-taskdrop-gets-its-first-users">Marketing playbook</a>, <a href="#t4-8">4.8</a></td><td>Have, <strong>warm-up added</strong></td></tr>
-<tr><td>After launch</td><td>20% of your time building, 40% getting attention, 40% talking to customers, and one feedback loop every week; a 1 to 10 grade of the app every 30 days</td><td><a href="#step-7-run-and-grow-the-first-90-days-then-every-week">Step 7</a>, <a href="#t7-3">7.3</a></td><td><strong>New</strong>, grade added</td></tr>
-<tr><td>Honest answers</td><td>Claude labels what it checked, what it only reasoned out, and what it could not verify; asks until it is sure; and offers three options when you do not know</td><td>Card "Working with Claude", habits 6 to 8</td><td><strong>New</strong></td></tr>
-<tr><td>Every surface, every log</td><td>The website, the Android app, the admin and each backend tool: how it is driven, where its errors are read, which security check covers it</td><td><a href="#c-surfaces">Card</a>, <a href="DEBUGGING_PLAN.html" target="_blank" rel="noopener">DEBUGGING_PLAN.html</a> sections 11, 14 and 20</td><td><strong>New</strong> (one table)</td></tr>
-<tr><td>An urgent fix</td><td>Production broken, leaking data or moving money wrongly: roll back first, then fix on a short branch with every check, skipping only the quiet day</td><td><a href="#c-release">Release card</a></td><td><strong>New</strong></td></tr>
-<tr><td>Using all this for the next app</td><td>Every practice above, written for any app: the plan, working with Claude, models and parallel sessions, design, building, testing, debugging, security, two copies, releases, store, money and launch, a day-1 checklist and the files to copy</td><td><a href="REUSABLE_PLAYBOOK.md" target="_blank" rel="noopener">REUSABLE_PLAYBOOK.md</a></td><td><strong>New</strong> (3 Dec)</td></tr>
+<tr><td>3–4 · First screen</td><td>Agree on one representative screen with real copy. Prove one complete action on staging before repeating the pattern. Check sign-in redirects, permissions, server-side secrets and spend limits.</td><td><a href="#c-design">Design</a> · <a href="#c-claude-habits">Service brief</a> · <a href="#c-keys">Keys</a> · <a href="#t2-28">Costs</a></td></tr>
+<tr><td>5–6 · Debugging</td><td>Reproduce with the role, device, steps and expected result. Trace the same request through the screen, API logs and database. Test one fix, record the cause and keep a regression test.</td><td><a href="#t2-19">Debug loop</a> · <a href="#c-surfaces">Logs</a></td></tr>
+<tr><td>7–8 · Polish</td><td>Compare the screen with the approved still. Try long text, loading, empty and error states on a real phone. Check motion with reduced motion enabled.</td><td><a href="#t1-14">Screen sizes</a> · <a href="#c-phone">Phone checks</a></td></tr>
+<tr><td>9–10 · Public pages</td><td>Check delivery and links in a real inbox. Open a shared URL directly and reload it. Check its preview, searchable content and how fast the main content appears on mobile.</td><td><a href="#t4-10">Email</a> · <a href="#t4-3">Search</a> · <a href="#t2-20">Security</a> · <a href="#t5-10">Domains</a></td></tr>
+<tr><td>11–12 · Release</td><td>Walk through posting, offering, approval and payout with test data. Try cancelled and failed steps, menus, buttons and emails. Verify restore instructions for data, access rules and files separately from a code rollback.</td><td><a href="#t3-6">Quality tests</a> · <a href="#t2-21">Payments</a> · <a href="#c-release">Release</a> · <a href="#t6-5">Go or pause</a></td></tr>
+<tr><td>After launch</td><td>Check that analytics record each key action once. Ask where people got stuck, compare with drop-offs and pick one change to measure next week. Revisit the monthly score and what could be removed.</td><td><a href="#t5-6b">Analytics</a> · <a href="#t7-1">Numbers</a> · <a href="#t7-3">Feedback</a></td></tr>
+</tbody>
+</table></div>
+<p><a href="#c-left-out">How TaskDrop adapts the guide’s tool suggestions</a></p>
+</details>
+<p><strong>Practice index</strong> · The November review also covers Starter Story’s AI App Bootcamp and Nick Saraev’s mobile app course. Use these shortcuts for individual jobs. Task checkboxes show progress.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Job</th><th>What to do</th><th>Where to start</th></tr></thead>
+<tbody>
+<tr><td>Check demand</td><td>Compare the current workaround and test the smallest useful change with a poster or worker</td><td><a href="#c-vibe-guide">Validation and brief</a></td></tr>
+<tr><td>Planning</td><td>Every task lives in this plan; Claude reads it before working and ticks it in the same pull request</td><td><a href="#c-rules">The twelve rules</a></td></tr>
+<tr><td>Asking for a change</td><td>Name the task, the screen, what should happen, what happens to the data next, and add a screenshot</td><td><a href="#c-claude-habits">Working with Claude</a></td></tr>
+<tr><td>A new outside service</td><td>Before a new provider is coded, Claude reads its official docs and writes a one-page brief you approve</td><td><a href="#c-claude-habits">Working with Claude</a></td></tr>
+<tr><td>Risky edits</td><td>For money, migrations, row rules and sign-in, Claude writes the plan and why it will work, waits for your yes, then changes only that</td><td><a href="#c-claude-habits">Working with Claude</a></td></tr>
+<tr><td>New packages</td><td>A package is checked before it goes in: real, widely used, not brand new, works with Expo 58</td><td><a href="#c-claude-habits">Working with Claude</a></td></tr>
+<tr><td>Who does what</td><td>Opus plans and reviews the hard parts; Sonnet helpers build and check</td><td><a href="#claude-tools-we-use-owner-rule-9-dec-few-best-no-duplicates">Team tools</a></td></tr>
+<tr><td>Design</td><td>Borrow proven patterns, rebuild them in TaskDrop's own components and colours, you approve the still first</td><td><a href="#c-design">Design card</a></td></tr>
+<tr><td>Fits every screen</td><td>320 to 1920 wide, four browsers, Android, bigger text</td><td><a href="#c-compat">Card</a>, <a href="#t1-14">1.14</a></td></tr>
+<tr><td>Testing on a phone</td><td>Website at phone size, then the staging app, then your phone on mobile data; after a phone-found fix, start again from the top</td><td><a href="#c-phone">Real-phone checklist</a></td></tr>
+<tr><td>Debugging</td><td>Rounds, a ledger, one bug at a time, evidence before code, a failing test first</td><td><a href="#t2-19">2.19</a>, <a href="DEBUGGING_PLAN.html" target="_blank" rel="noopener">DEBUGGING_PLAN.html</a></td></tr>
+<tr><td>Security</td><td>12 checks, the hunt, and the 41-item audit run in rounds, each round from a fresh start</td><td><a href="#security-your-shield-and-the-holes-found-today">Security</a>, <a href="#t2-20">2.20</a></td></tr>
+<tr><td>Releasing a change</td><td>Staging first, one quiet day, then production to 20% of phones</td><td><a href="#c-release">Release card</a>, <a href="#t5-0e">5.0e</a></td></tr>
+<tr><td>Google Play</td><td>Listing, data safety checked against a scan of the code, a reviewer login, 12 testers for 14 days, 20% rollout</td><td><a href="#t3-1">3.1</a>, <a href="#t3-3">3.3</a>, <a href="#t6-6">6.6</a></td></tr>
+<tr><td>Found on Google and WhatsApp</td><td>One heading per page, a title and description, a share preview that looks right on WhatsApp, a sitemap, Search Console</td><td><a href="#t4-3">4.3</a>, <a href="#t6-4">6.4</a></td></tr>
+<tr><td>Public website</td><td>Check navigation, links, forms, messages, 404s and layout on a phone and a laptop</td><td><a href="#t3-6">3.6</a> (T13), <a href="#t4-3">4.3</a></td></tr>
+<tr><td>Moving to the real address</td><td>Every place that names the web address is changed in one pass</td><td><a href="#t5-10">5.10</a></td></tr>
+<tr><td>Email</td><td>The sender domain is proven (SPF, DKIM, DMARC), no test links in emails, one test in a real inbox</td><td><a href="#t4-10">4.10</a>, decision 48</td></tr>
+<tr><td>Backups</td><td>A nightly copy outside Supabase and one practised restore before GO</td><td><a href="#t5-9">5.9</a>, <a href="#t6-5">6.5</a></td></tr>
+<tr><td>Marketing before launch</td><td>Workers first in 2 or 3 areas; Reddit only from an account warmed up for two weeks; three versions of every post</td><td><a href="#marketing-playbook-how-taskdrop-gets-its-first-users">Marketing playbook</a>, <a href="#t4-8">4.8</a></td></tr>
+<tr><td>After launch</td><td>20% of your time building, 40% getting attention, 40% talking to customers, and one feedback loop every week; a 1 to 10 grade of the app every 30 days</td><td><a href="#t7-1">Weekly numbers</a> · <a href="#t7-3">Weekly review</a></td></tr>
+<tr><td>Honest answers</td><td>Claude labels what it checked, what it only reasoned out, and what it could not verify; asks until it is sure; and offers three options when you do not know</td><td><a href="#c-claude-habits">Working with Claude</a></td></tr>
+<tr><td>Every surface, every log</td><td>The website, the Android app, the admin and each backend tool: how it is driven, where its errors are read, which security check covers it</td><td><a href="#c-surfaces">Card</a>, <a href="DEBUGGING_PLAN.html" target="_blank" rel="noopener">DEBUGGING_PLAN.html</a> sections 11, 14 and 20</td></tr>
+<tr><td>An urgent fix</td><td>Production broken, leaking data or moving money wrongly: roll back first, then fix on a short branch with every check, skipping only the quiet day</td><td><a href="#c-release">Release card</a></td></tr>
+<tr><td>Using all this for the next app</td><td>Every practice above, written for any app: the plan, working with Claude, models and parallel sessions, design, building, testing, debugging, security, two copies, releases, store, money and launch, a day-1 checklist and the files to copy</td><td><a href="REUSABLE_PLAYBOOK.md" target="_blank" rel="noopener">REUSABLE_PLAYBOOK.md</a></td></tr>
 </tbody>
 </table></div>
 <details id="c-claude-habits">
@@ -1338,14 +1228,15 @@ footer { margin-top: 48px; color: var(--muted); font-size: .85rem; }
 <summary>[CARD] What was left out of the three sources, and why</summary>
 <ul>
 <li><strong>Lovable</strong> (its credits, "Try to fix", visual edit, knowledge settings, hosting) and <strong>Cursor</strong>: TaskDrop is built with Claude Code; <code>CLAUDE.md</code>, this plan and the ledger do those jobs.</li>
-<li><strong>Stripe</strong> and its lessons: TaskDrop uses Razorpay (decision 3). The one general lesson (start with the simplest payment step; check every webhook signature on the raw message; record each payment once) is already done.</li>
+<li><strong>Stripe</strong> and its lessons: TaskDrop uses Razorpay (decision 3). Keep the payment flow simple and check the current implementation and outstanding steps in <a href="#t2-21">Plan B</a>.</li>
 <li><strong>Resend:</strong> decision 48 (not yet; the Notion page itself says Supabase's own email is enough for Google or low-volume sign-in with no email sequences, and TaskDrop signs in by phone code and sends sequences through Loops). <strong>DataFast:</strong> decision 49 (after launch; $9 a month, checked 14 Nov). <strong>Mapbox:</strong> decision 50 (keep MapLibre).</li>
 <li><strong>The Notion page's other parts:</strong> its eleven Lovable app-idea prompts, its custom GPTs, personality and consultant prompts, thumbnail and landing-page prompts, and its UI library list (21st.dev, which the plan already uses, is on it).</li>
 <li><strong>Skipping Claude's permission prompts, pasting keys into chat or into an app screen, one Supabase project for testing and real use, switching email confirmation off for good:</strong> each breaks a TaskDrop rule.</li>
 <li><strong>An eleven-agent "AI team" and paid add-ons</strong> (SuperClaude, memory plugins, CodeRabbit): more cost and noise; the three narrow helpers above keep the useful part.</li>
 <li><strong>Google Analytics:</strong> PostHog is planned (3.3c), and Google Analytics would need its own consent decision.</li>
 <li><strong>Web UI kits</strong> (shadcn, Aceternity, Magic UI): they do not run in the React Native app; only the admin could use them.</li>
-<li><strong>Idea finding and idea validation:</strong> TaskDrop is already built.</li>
+<li><strong>New app ideas</strong> stay outside launch scope. Use <a href="#c-vibe-guide">the validation exercise</a> to assess recurring requests for local or remote tasks.</li>
+<li><strong>An installable web app (PWA), looping hero videos and extra design tools</strong> are optional examples. Use the current Expo app and web experience. Test a specific user need before adding another format.</li>
 <li><strong>Sales content:</strong> the bootcamp and coaching links, custom GPTs, discount bundles and affiliate tools.</li>
 <li><strong>A real-looking secret key</strong> in one lesson's sample files was seen and not copied anywhere.</li>
 </ul>
@@ -2750,7 +2641,7 @@ Typical tickets are small, around ₹150 to ₹1,000 per task. All users are 18+
 <tr><td>More ideas</td><td>Some exist online (Fiverr, Upwork, Topmate), but not local, same day, fixed price, pay when done</td><td>"Ideas for you"</td></tr>
 </tbody>
 </table></div>
-<h3 id="the-order-and-what-fits-the-freeze">The order, and what fits the freeze</h3>
+<h3 id="the-order-and-what-fits-the-freeze-1">The order, and what fits the freeze</h3>
 <div class="tablewrap"><table>
 <thead><tr><th>Order</th><th>What</th><th>Kind of change</th><th>Before launch?</th></tr></thead>
 <tbody>
@@ -2794,7 +2685,7 @@ Typical tickets are small, around ₹150 to ₹1,000 per task. All users are 18+
 <li><strong>Code:</strong> <code>POSTER_IDEAS</code> and <code>PosterIdeas</code> in <code>apps/mobile/src/components/HomeSections.tsx</code>. No database or server change.</li>
 <li><strong>Still to do:</strong> the Android phone check (with the next app update), and the 5-person test of step 4 below with these cards.</li>
 </ul>
-<h3 id="steps">Steps</h3>
+<h3 id="steps-1">Steps</h3>
 <p><strong>Final pass, 11 Nov night:</strong> the old steps ("look at the D26 canvas", "approve D26") were overtaken the same evening, when you set the Home order yourself (D28) and Claude built the poster ideas (D29). Order 1 of the table above is therefore done in the form you chose. What is left:</p>
 <ol start="1">
 <li>LOOK at Home on <code>taskdrop.in</code>, as a guest and signed in, in Hire (green) and Earn (blue). SAY what to change, or nothing.</li>
@@ -2851,7 +2742,7 @@ Typical tickets are small, around ₹150 to ₹1,000 per task. All users are 18+
 <tr><td>5</td><td>Filters sent to the server search, when one area has more than 60 open jobs</td><td>After launch</td></tr>
 </tbody>
 </table></div>
-<h3 id="steps">Steps</h3>
+<h3 id="steps-2">Steps</h3>
 <ol start="1">
 <li>~~LOOK at the D27 board and answer decision 45~~ (you said "build it", 11 Nov; built).</li>
 <li>On the next Android app update, CHECK the Filters sheet and the list chips on the phone, and SAY:</li>
@@ -2888,7 +2779,7 @@ Typical tickets are small, around ₹150 to ₹1,000 per task. All users are 18+
 <li><strong>Tests:</strong> unit tests for the rule; Playwright runs for new phone sign-up, Google, guest sign-up, and an old account with no username (each must end at the gate and cannot reach Home or Post without it); a server test that a no-username profile is refused on post, offer and chat.</li>
 </ol>
 <p><strong>Not changed:</strong> the username page's look, the @username in profiles and chats, username + password sign-in, or the rule that a person can change their username later in Profile (Claude checks that the change screen also refuses an empty name).</p>
-<h3 id="steps">Steps</h3>
+<h3 id="steps-3">Steps</h3>
 <ol start="1">
 <li>SAY your answer to <strong>decision 51</strong> if you want to change it (the default is yes).</li>
 <li>Claude builds it in one or two pull requests. Merging puts it on <code>taskdrop.in</code>. Open the website in a private window, sign up as a guest, make an account, and try to skip the username. Then TELL Claude what happened.</li>
@@ -7845,7 +7736,159 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
 </tbody>
 </table></div>
 <p>Removed 9 Dec (backup in ~/.claude/skills-removed-2026-12-09): the gstack bundle (about 65 skills, almost never used), 12 Chromatic/Storybook skills (we don't use Storybook), grill-me, grilling, caveman, ultracave. Skipped as duplicates: Spec Kit, Claude-Mem, Unslop, Agent Reach, Google Elephant Goldfish, and the 6 extra UI UX Pro Max skills. Skills that come with the Claude account (ui-ux-behaves, mattpocock-skills, anthropic-skills) can't be removed from here.</p>
+<h2 id="the-3-day-finish-ceo-pass-27-november-2026">The 3-day finish: CEO pass, 27 November 2026</h2>
+<p><strong>Historical review from 27 November.</strong> The three-day schedule and cost estimates describe that week. See <a href="#start-here">Start here</a> for current work.</p>
+<p><strong>You asked (27 Nov):</strong> think as a CEO. Check the tech stack, the staging and production setup, and whether a second account is needed. Pick the best and cheapest way, decide everything, and finish in 2 to 3 days.</p>
+<p><strong>What was checked, the same day:</strong> this whole plan (108 tasks), the live setup (the four websites, both databases, GitHub, the open pull requests) and today's prices and terms, read on each company's own pages. This review superseded earlier November estimates. Later task updates and decisions take precedence.</p>
+<p><strong>Where it stands (27 Nov, end of day; updated late 27 Nov)</strong></p>
+<div class="tablewrap"><table>
+<thead><tr><th></th><th></th></tr></thead>
+<tbody>
+<tr><td><strong>Done today</strong></td><td>(1) This pass, with decisions 56 to 60 (PR 574). (2) Production's database is level with staging: 202 of 202 changes. (3) The staging server code deploys by itself from GitHub Actions on every merge (5.12 step 3, PR 481). (4) The Cloudflare build of the user website is merged, as a dry run only (steps 4 and 5, PR 575). (5) The admin was tested on Cloudflare and works on the $5 plan (step 6, admin draft pull request 76, not merged); it waits for money day, and the admin stays on Vercel Hobby (free) until then. (6) DNSSEC is off at Spaceship since 15:36, so the nameserver move is allowed from 15:45 on Saturday 28 Nov. (7) The "Release to production" button is built (decision 57, PRs 577 and 578) and ran green once: run 45985440027, tagged <code>production-20261127-1053</code></td></tr>
+<tr><td><strong>Waiting on you</strong></td><td>(000) Task 1.32: your look at the new worker task page and task details card on the phone, and the phone on USB for the freeze check (row C). (00) Open work from the sessions of 3 Dec is listed in task R.2: new SIM for WhatsApp sign-in, the design picks are done (11 Dec). (0) Connect the phone by USB to install the APK r28e (it installs by itself). (1) Task 1.21 row W: your OK on the fourth-pass desktop design (draft PR 572 holds the earlier, rejected passes and is not merged), and row G: your pick of hero features. (2) Decision 59: your one word on the free pilot. (3) Send the S.4 question to Razorpay and book the CA (S.2). (4) <strong>Staging/production finish: all done 29 Nov.</strong> Google sign-in works on the production website (your hitendureacts account; finish its set-up steps whenever you like) and the production admin (dashboard opens), and a test email to admin@taskdrop.in came back to your inbox through Cloudflare DNS</td></tr>
+<tr><td><strong>Done later on 27 Nov</strong></td><td>(8) Both user websites run on Cloudflare Workers Free: staging <code>https://taskdrop-staging.hitendureacts.workers.dev</code> (deployed on every merge to <code>redesigned-2.0</code>) and production <code>https://taskdrop-production.hitendureacts.workers.dev</code> (only from the release button). 5.12 steps 7 and 8 are done (PRs 584 and 586: the sign-in allow-lists, then the full test there). (9) The first full production release, run 46025653216, finished green on 27 Nov. (10) Gate 2a is ticked (checked against the code). (11) The website finish list's 404 page and page titles (3.6). (12) Task 1.21 merged on your word ("Merge all the changes", 27 Nov): rows A to E (PRs 566 to 570) next to row X (PR 594), so the feature freeze now holds: only fixes go in</td></tr>
+<tr><td><strong>Not done yet</strong></td><td>The admin stays on Vercel Hobby (free) until money day; then Workers Paid, the admin Cloudflare change (branch <code>feat/5-12-admin-opennext</code>, pull request 76 closed 5 Dec) and the move. <code>taskdrop.in</code> runs on Cloudflare DNS since 29 Nov (DNS only, still served by Vercel; 5.12 step 9 done). The admin release step is built (PR 627, 28 Nov): the production admin on Vercel now updates only during a "Release to production" run, and the old Vercel production website never builds; proven 29 Nov: release run 46177116612 (tag production-20261129-0234) sent the database, functions, website and admin, all green</td></tr>
+<tr><td><strong>Seen and parked</strong></td><td>The Vercel build limit lifted on 28 Nov; <code>taskdrop.in</code> and both admins rebuild again. Expo's free Android builds return on 1 December; until then the apps are built on this PC</td></tr>
+<tr><td><strong>Next for Claude</strong></td><td>Day 2 in the table below. It starts on your word: SAY "start day 2"</td></tr>
+</tbody>
+</table></div>
+<p><strong>The verdict in five lines</strong></p>
+<ul>
+<li><strong>The tech stack is right. Keep it.</strong> One part changes: the websites move off Vercel's free plan, which does not allow business use, to Cloudflare (task 5.12, which stalled on 22 Nov and restarts today).</li>
+<li><strong>A second Gmail is not needed, and it would break the rules.</strong> One login, one separate project per copy. The proof is in the table "One login or two" below.</li>
+<li><strong>One real fault was found in the setup.</strong> Production's website updated on every merge, but its database waited for an Approve click. A run from 23 Nov sat waiting and blocked every later one, so production's database fell 33 changes behind its website. Fixed today (the stuck run cleared, the waiting deploy approved). From now on production moves as <strong>one release</strong> (decision 57).</li>
+<li><strong>Three days can finish everything that is code and setup.</strong> They cannot finish what waits on other people: the CA, Razorpay, the lawyer and Google's 14 tester days.</li>
+<li><strong>The biggest risk to launch is not technical.</strong> Razorpay's own page says Route needs more than ₹40 lakh of yearly turnover, which a new business does not have. <strong>8 Dec: the limit is RBI's own rule, so every payment company has it, and RazorpayX Escrow needs ₹5 crore.</strong> <strong>9 Dec: there is a second way in: more than ₹5 lakh of income from abroad in a financial year also opens Route.</strong> See decision 59.</li>
+</ul>
+<p><strong>What 3 days can finish, and what they cannot</strong></p>
+<div class="tablewrap"><table>
+<thead><tr><th>Finished by Sunday 29 November, night</th><th>Cannot be finished in 3 days by anyone</th></tr></thead>
+<tbody>
+<tr><td>Both copies set up the right way: staging deploys by itself, production by one button</td><td>S.2: the CA, GST and the bank account (1 to 3 weeks)</td></tr>
+<tr><td>All four websites on Cloudflare (allowed for business, user web free)</td><td>S.4 and S.8: Razorpay's written answer and its account check</td></tr>
+<tr><td>Production level with staging, and proven separate (5.11)</td><td>S.3: the lawyer's written answer</td></tr>
+<tr><td>The staging Android app and a production rehearsal app (5.0c, 5.0d)</td><td>S.6: WhatsApp sign-in in production (needs a phone number for WhatsApp)</td></tr>
+<tr><td>The last security finds closed and one AI scan on the final code (2.14, 2.25). 2.14 leftovers done 27 Nov; 2.25 is waiting for your yes to start the scan (you answered No on 27 Nov)</td><td>3.3: Google's 12 testers for 14 days in a row</td></tr>
+<tr><td>Task 1.21 merged or parked, then the freeze really holds. <strong>Done 28 Nov:</strong> rows A to F and X merged or done (PRs 566 to 570, 594); row W approved by you, built and merged (PR 600); the freeze holds</td><td>4.6: 20 workers lined up in your launch areas</td></tr>
+<tr><td>This plan true again: stale lines ticked, the Vercel tasks replaced</td><td>5.12 step 10: 7 quiet days before Vercel is switched off</td></tr>
+</tbody>
+</table></div>
+<p>So "the application is complete" is a fair sentence on Sunday night. "TaskDrop is launched" is not: launch day is about 3 weeks after the CA is booked, if the money path is settled (decision 59).</p>
+<p><strong>The stack, tool by tool</strong> (prices read on 27 Nov 2026 from each company's own page; check again when you pay)</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Tool</th><th>Verdict</th><th>Staging</th><th>Production</th><th>Pay more only when</th></tr></thead>
+<tbody>
+<tr><td>The app: Expo, React Native, one codebase for Android and web</td><td>Keep</td><td></td><td></td><td></td></tr>
+<tr><td>The admin: Next.js</td><td>Keep</td><td></td><td></td><td></td></tr>
+<tr><td><strong>Hosting</strong></td><td><strong>Change: Cloudflare Workers</strong></td><td>User web free; admin stays on Vercel Hobby (free) until money day</td><td>User web on Workers Free ($0); admin on Vercel Hobby ($0) until money day, then Workers Paid, <strong>$5 a month</strong></td><td>Over 10 million admin requests a month (not at launch size)</td></tr>
+<tr><td>Supabase (database, sign-in, files, server code), Mumbai</td><td>Keep</td><td>Free</td><td>Free now; <strong>Pro, $25 a month, on the day real money starts</strong> (6.1)</td><td>Free pauses after a quiet week and has no backups, so real money needs Pro. Never buy branching (about $10 a month each) or point-in-time recovery ($100) at launch</td></tr>
+<tr><td>Background jobs: pg_cron inside the database, plus Inngest</td><td>Keep</td><td>Free (about 15,000 of 50,000 runs a month)</td><td>Free, its own 50,000</td><td>Inngest's next plan is $99. If the limit warns, move a job to pg_cron instead</td></tr>
+<tr><td>Photos: ImageKit</td><td>Keep</td><td>Free (20 GB a month)</td><td>Free, own account</td><td>$9 a month when 20 GB warns</td></tr>
+<tr><td>Errors: Sentry</td><td>Keep</td><td>Free (5,000 errors a month, one user)</td><td>Same organization, own projects</td><td>$26 a month when the 5,000 warns</td></tr>
+<tr><td>Funnels: PostHog</td><td>Keep, <strong>production only</strong></td><td>Not made: task 3.3c is dropped</td><td>Free (1 million events), EU</td><td>Stops by itself at the limit; no bill</td></tr>
+<tr><td>Maps: MapLibre with OpenFreeMap</td><td>Keep</td><td>Free</td><td>Free</td><td>OpenFreeMap allows business use with no limit. MapTiler's and Stadia's free plans do not</td></tr>
+<tr><td>Place search: Google</td><td>Keep</td><td>Free monthly allowance</td><td>Capped at 2,000 a day (5.3)</td><td>The ₹1,000 budget alert</td></tr>
+<tr><td>Android builds: Expo (EAS)</td><td>Keep, <strong>build on this PC first</strong></td><td>Free (15 cloud builds a month)</td><td>Free; own project</td><td>$19 a month above 1,000 people getting app updates</td></tr>
+<tr><td>Phone sign-in</td><td>WhatsApp: the person sends the message (S.6), ₹0. No SMS (you, 3 Dec)</td><td>WhatsApp and Google only on every screen (you, 5 Dec); the on-screen test code is kept for automated tests only</td><td>Google or username</td><td>A real WhatsApp number is needed before more than 5 phones can use it</td></tr>
+<tr><td>Sign-in emails</td><td>Add before launch, only if any sign-in email is sent</td><td>Not needed</td><td>Resend's free plan (3,000 a month) as Supabase's mail sender. Supabase's own sender is 2 an hour, team addresses only</td><td>$20 a month above 3,000</td></tr>
+<tr><td>Payments: Razorpay</td><td>Keep (decision 3)</td><td>Test mode</td><td>Live mode: 2% + GST a payment, Route 0.25% a transfer</td><td>See decision 59</td></tr>
+<tr><td>Code: GitHub</td><td>Keep. Public today, which is why checks cost nothing</td><td></td><td></td><td>Decision 60</td></tr>
+<tr><td>Domain and DNS</td><td>DNS moves to Cloudflare (free) with 5.12</td><td><code>taskdrop.in</code> until launch</td><td><code>taskdrop.in</code> from launch (decision 28)</td><td>about $6 a year</td></tr>
+</tbody>
+</table></div>
+<p><strong>What it costs each month</strong></p>
+<div class="tablewrap"><table>
+<thead><tr><th>When</th><th>Bill</th><th>Was</th></tr></thead>
+<tbody>
+<tr><td>Today</td><td>$0</td><td>$0</td></tr>
+<tr><td>From money day (admin moves to Cloudflare)</td><td>$5</td><td>$0 (on a plan that forbids business use)</td></tr>
+<tr><td>From the day real money starts</td><td><strong>about $34</strong>: Supabase Pro $25, Cloudflare $5, GitHub Pro about $4</td><td>about $45</td></tr>
+</tbody>
+</table></div>
+<p>Not bought at launch: Vercel Pro ($20), the <code>auth.taskdrop.in</code> add-on ($10, decision 53: no for now), Inngest Pro ($99), Supabase branching and point-in-time recovery.</p>
+<p><strong>One login or two? (your question, checked again today)</strong></p>
+<div class="tablewrap"><table>
+<thead><tr><th>Tool</th><th>What its own rules say</th><th>So</th></tr></thead>
+<tbody>
+<tr><td>Expo</td><td>"You may not maintain more than one account for any individual person or entity without payment"</td><td>One account, two projects (as now)</td></tr>
+<tr><td>Vercel</td><td>The free plan is for personal, non-commercial use only, and each account gets one free team. Getting round a limit breaks its fair-use rules</td><td>A second login does not make a business allowed. We leave Vercel instead</td></tr>
+<tr><td>Supabase</td><td>Two free projects per person, counted across all of that person's organizations</td><td>You use exactly two (staging and production) under one login. A second login gains nothing allowed</td></tr>
+<tr><td>Cloudflare</td><td>Making several accounts to get round a limit is forbidden</td><td>One account, four Workers</td></tr>
+<tr><td>Inngest, Sentry, PostHog</td><td>A separate organization or project under the same login is the normal way</td><td>As now</td></tr>
+</tbody>
+</table></div>
+<p>The best practice everywhere is the same: <strong>one owner login with 2-step sign-in, and a separate project with its own keys for each copy.</strong> Keys keep the copies apart, not email addresses. One honest note: the production ImageKit account (15 Nov) was made with a dotted form of your Gmail because ImageKit has no projects. Its rules on that could not be confirmed today. If ImageKit ever objects, production moves to its $9 plan.</p>
+<p><strong>The two copies, final design</strong></p>
+<div class="tablewrap sp"><table>
+<thead><tr><th></th><th>Staging (the test copy)</th><th>Production (the real copy)</th></tr></thead>
+<tbody>
+<tr><td>Website</td><td>Worker <code>taskdrop-staging</code>: <code>taskdrop.in</code> until launch, then <code>staging.taskdrop.in</code></td><td>Worker <code>taskdrop-production</code>: its Cloudflare address until launch, then <code>taskdrop.in</code></td></tr>
+<tr><td>Admin</td><td>Worker <code>taskdrop-admin-staging</code>: <code>admin.taskdrop.in</code>, then <code>admin.staging.taskdrop.in</code></td><td>Worker <code>taskdrop-admin-production</code>, then <code>admin.taskdrop.in</code></td></tr>
+<tr><td>Database and server code</td><td>Supabase <code>wjxvingpfbfvkfqhrguj</code>, free</td><td>Supabase <code>taskdrop-production</code>, free now, Pro at 6.1</td></tr>
+<tr><td>What deploys it</td><td><strong>Every merge</strong> into <code>redesigned-2.0</code>, by GitHub Actions, in this order: database, server code, background jobs, website, admin</td><td><strong>One button</strong>, "Release to production", run by you or by Claude when you say "release to production". Same order, then a short check, then a tag. Nothing reaches production any other way</td></tr>
+<tr><td>What may be released</td><td></td><td>Only a commit that staging is already running</td></tr>
+<tr><td>Android</td><td>TaskDrop Staging, <code>com.taskdrop.app.staging</code>, update channel <code>staging</code></td><td>TaskDrop, <code>com.taskdrop.app</code>, update channel <code>production</code></td></tr>
+<tr><td>Money and data</td><td>Fake; Razorpay test mode</td><td>Real; starts empty; nothing is ever copied from staging</td></tr>
+</tbody>
+</table></div>
+<p><strong>Decisions taken today</strong> (you asked Claude to decide; say the sentence to change one)</p>
+<div class="tablewrap"><table>
+<thead><tr><th>#</th><th>Decision</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>56</td><td><strong>Keep the stack. Host on Cloudflare. Do not buy Vercel Pro.</strong> The admin was tested on Cloudflare the same day and runs there on the $5 plan, so nothing stays on Vercel</td><td>The stack fits one founder and costs nothing until launch. Vercel's free plan forbids business use</td></tr>
+<tr><td>57</td><td><strong>Production moves as one release:</strong> database, server code, website and admin together, from one button. This replaces the 21 Nov rule that one merge updates the production websites</td><td>The website and the database must never be on different versions. Today they were 33 changes apart</td></tr>
+<tr><td>58</td><td><strong>Pay only on the day real money starts:</strong> Supabase Pro then, not before. No <code>auth.taskdrop.in</code> at launch (decision 53: no for now). PostHog on production only (3.3c dropped). One AI scan, not two: the Claude Security scan (2.25) replaces Strix (2.16), which needed Docker and a paid key</td><td>Rule 10: spend only when a number says so. Rule 11: no new kind of check</td></tr>
+<tr><td>59</td><td><strong>The money path. 9 Dec: Route also opens with more than ₹5 lakh of income from abroad (S.4). You have none yet (your answer, 9 Dec), so it must be earned first: income received by 31 Mar 2027 counts for this financial year.</strong> <strong>Open, waiting for your email to Razorpay (8 Dec): can each helper have their own Razorpay account, with the payment captured on approval (S.4)? The direct-pay pilot is the fallback.</strong> Written 27 Nov: send the S.4 question to Razorpay today. If there is no written yes within 7 days, launch the first areas as a <strong>free pilot</strong>: the poster pays the helper directly (UPI or cash) and TaskDrop takes no fee, while Plan B stays built and switched off</td><td>Route's published rule needs ₹40 lakh of turnover. Without a plan for "no", the whole launch waits on one email. A free pilot also needs no GST on fees and no payment approval. It gives up "your money is protected" for the pilot, which is why it is your call. Not legal or tax advice: ask the CA and the lawyer the same question</td></tr>
+<tr><td>60</td><td><strong>The code folders go private at Gate 2b, with GitHub Pro (about $4 a month).</strong> Decision 16 stands, with its real price now known</td><td>A private folder on GitHub's free plan loses the protected branch and gets about 2,000 minutes of checks a month; this week used about 1,400. The release button (57) does not need the Approve feature that private folders lose. Until then the folders stay public and checks stay free</td></tr>
+</tbody>
+</table></div>
+<p><strong>Day by day</strong></p>
+<div class="tablewrap"><table>
+<thead><tr><th></th><th>You</th><th>Claude</th></tr></thead>
+<tbody>
+<tr><td><strong>Day 1, Friday 27 Nov</strong></td><td>About 40 minutes. (1) Done 27 Nov: the Cloudflare token needed no second one; the existing token got the Workers permissions (value in <code>.env.all-secrets</code> as <code>CLOUDFLARE_PLAN_API_TOKEN</code>). (2) Done 27 Nov, 15:36: DNSSEC is off at Spaceship (Claude did it in your Chrome on your yes). (3) Open the 1.21 design page and SAY "approve 1.21" or "drop 1.21". (4) Send the S.4 question to Razorpay and book the CA (S.2)</td><td><strong>All done 27 Nov:</strong> this pass. Production's database level with staging (202 of 202). The staging deploy moved from the Vercel build into GitHub Actions (5.12 step 3, PR 481). The Cloudflare build of the user web (steps 4 and 5, PR 575). The admin tested on Cloudflare (step 6): it works on the $5 plan, which waits for money day</td></tr>
+<tr><td><strong>Day 2, Saturday 28 Nov</strong></td><td>About 2 hours. No Workers Paid click now: everything stays free until money day. Your security clicks: 2.2, 2.3, 2.4, 2.22 b to d, 2.23 step 3. Play Console: make the app and upload the store file (3.1, 3.2). Message 20 people for the Play test (3.3). Name your launch areas (decision 38)</td><td>Staging and production websites live on their Cloudflare addresses. The sign-in allow-lists (step 7). Full test there: sign-in, post a task, a ₹1 test payment, the admin (step 8). The "Release to production" button (57): built early, on 27 Nov. The 2.14 leftovers (H34, H37, H38, H77, H78, H80). The website finish list (3.6: a 404 page, page titles). Stale lines ticked (Gate 2a, 2.9, 1.13)</td></tr>
+<tr><td><strong>Day 3, Sunday 29 Nov</strong></td><td>About 30 minutes, with Claude. Add <code>taskdrop.in</code> to Cloudflare and change the nameservers at Spaceship (5.12 step 9). Send a test email to <code>admin@taskdrop.in</code></td><td>The domain names attached, DNSSEC on again, <code>staging.taskdrop.in</code> ready for the launch swap. The plan page locked and live (1.19 row Q). The 5.11 proofs. The staging Android app and the production rehearsal app, built on this PC (5.0c, 5.0d). The Claude Security scan (2.25). Gates 1 and 2a ticked. A last report: what is left is only the calendar list</td></tr>
+<tr><td><strong>After</strong></td><td>The calendar list above. Day 10: say "done 5.12" after 7 quiet days</td><td>Vercel switched off (step 10). The code folders made private at Gate 2b (60)</td></tr>
+</tbody>
+</table></div>
+<p><strong>The freeze, for real this time.</strong> Task 1.21 (your voice notes of today) is the last feature. <strong>Holds from 28 Nov:</strong> rows A to E were merged (PRs 566 to 570) next to row X (PR 594). Only fixes go in now. Row W (the desktop look) waits for your design OK; its draft PR 572 is not merged.</p>
+<p><strong>Cut or changed today, so that "finished" is true</strong></p>
+<div class="tablewrap"><table>
+<thead><tr><th>Task</th><th>Change</th></tr></thead>
+<tbody>
+<tr><td>5.8, 5.8b (Vercel Pro, its firewall and spending stop)</td><td>Replaced by 5.12. The free-plan projects stay only until step 10</td></tr>
+<tr><td>5.10 (production web addresses)</td><td>Now done inside 5.12 steps 7 and 9, with Cloudflare's addresses</td></tr>
+<tr><td>3.3c (PostHog on staging)</td><td>Dropped. PostHog watches production only (5.6b)</td></tr>
+<tr><td>2.16 (Strix)</td><td>Before launch: replaced by 2.25, the Claude Security scan, which runs once the features are finished (your word, 10 Dec). After launch: Strix comes back as an extra attacker-style check on running staging (your word, 10 Dec). It needs Docker Desktop (free) and a paid AI key, about $5 to 15 a run: set up 11 Dec; waiting for your AI key (card with a spending limit on Vercel AI Gateway, or a limited key)</td></tr>
+<tr><td>2.22 (e), decision 53 (<code>auth.taskdrop.in</code>)</td><td>Not at launch. Look again in Step 7</td></tr>
+<tr><td>4.5 (smart alerts), 4.10 (email sequences)</td><td>After launch, as features</td></tr>
+<tr><td>Gate 5, first line</td><td>Reads "5.0a to 5.0e, 5.1 to 5.7, 5.9, 5.11 and 5.12 steps 1 to 9"</td></tr>
+</tbody>
+</table></div>
+<hr>
+<h2 id="the-ceo-review-9-november-2026-the-cheapest-safe-path-to-launch">The CEO review, 9 November 2026: the cheapest safe path to launch</h2>
+<p><strong>Historical review from 9 November.</strong> This explains the original launch priorities. See <a href="#start-here">Start here</a> for current work.</p>
+<p><strong>The 9 November assessment.</strong> The review found ways to cut launch costs and time. The code is weeks ahead of the paperwork, new features kept arriving before the first real customer, and the way money moves (decision 29) is still open, although almost everything after Step 4 depends on it. The seven changes below fix that. They are already written into this plan, and every task number stays the same.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>#</th><th>Change</th><th>Why it saves money or time</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><strong>Freeze the features now.</strong> <strong>Decided 9 Nov.</strong> Finish the map work in progress (1.12 and the D20 map tab), then build nothing new before launch. New ideas go to Future scope</td><td>Every new feature must be tested, secured and explained again. No customer has asked for one yet, because there are no customers yet</td><td>Gate 1, decision 37</td></tr>
+<tr><td>2</td><td><strong>Do the paperwork this week.</strong> S.2 first (a sole proprietorship with GST and Udyam, and a current account), then one fixed-fee lawyer (S.3) and the trademark (S.5)</td><td>S.2 has not started, and S.6, S.8 and decisions 10 and 17 all wait for it. Paperwork, not code, now decides launch day</td><td>Start now</td></tr>
+<tr><td>3</td><td><strong>Settle the money flow before production.</strong> <strong>Decided 9 Nov: Plan B</strong> (pay per task; the payment company holds the money until approval). <strong>Decision 3 is decided (19 Nov): Razorpay Route.</strong> <strong>Locked 18 Nov (owner): Plan A wallet retired; top-ups, pay-from-wallet and withdraw-anytime go; the wallet becomes a record of each task's money.</strong> The design is written and the build is under way on staging; real money waits for Razorpay's and the lawyer's written yes</td><td>The wallet (Plan A) needs an RBI PPI licence, which needs about ₹5 crore net worth. Building production, KYC and security tests on the wallet and then switching means doing all of it twice</td><td>Decision 29</td></tr>
+<tr><td>4</td><td><strong>Give production the real name.</strong> At launch, <code>taskdrop.in</code> moves to production and staging moves to <code>staging.taskdrop.in</code> (free, same domain)</td><td>The payment company, the WhatsApp sign-in number, Google sign-in and Google Play each want a real website. The pages Google can read (4.3) and the Business Profile (4.4) only help if they sit on the address customers use. No second domain to buy</td><td>Decision 28</td></tr>
+<tr><td>5</td><td><strong>Keep the monthly bill near $34.</strong> Only Supabase Pro ($25), Cloudflare Workers Paid ($5, from money day) and GitHub Pro (about $4) are paid, and Supabase Pro only from the day real money starts (27 Nov, decisions 56 to 60). Inngest, Sentry, PostHog, ImageKit, Loops and Expo start on free plans in their own production accounts, and one is upgraded only when its limit warns (7.5)</td><td>Task 5.4 asked for Inngest's paid plan; its free plan already gives production its own 50,000 runs a month, and 3.5c moves the database-only jobs to pg_cron, so far fewer runs are used</td><td>5.4, What it costs</td></tr>
+<tr><td>6</td><td><strong>Test security once, on the final code.</strong> The automatic guards keep running on every change. The AI attacker (2.16) and any paid tester (decision 30) run after the money flow is built</td><td>Testing money code that is about to be rewritten is wasted money</td><td>2.16, decision 30</td></tr>
+<tr><td>7</td><td><strong>Launch in 2 or 3 neighbourhoods, not all of Hyderabad.</strong> Workers first, then posters, in the same few square kilometres</td><td>A task needs an offer within 30 minutes, and that only happens where workers are close together. A whole city is too big to fill at once</td><td>4.1, 4.6, decision 38</td></tr>
+</tbody>
+</table></div>
+<p><strong>Parked until after launch</strong> (nothing is deleted; say "unpark" and the number to bring one back): <strong>1.9</strong> (ideas from Qwikyo and Heplo), <strong>3.5b</strong> (caching: the database is far from busy), <strong>4.10</strong> (email sequences: with no users there is no one to nudge, so they start in month 2).</p>
+<p><strong>New in S.2: a tax that can eat the margin.</strong> For house-keeping tasks such as cleaning, plumbing and carpentry done by a worker who is not GST-registered, GST law (section 9(5)) makes the platform pay the GST, reportedly 5% of the task price with no credit back. On a ₹150 cleaning task that is about ₹7.50, more than half of what TaskDrop keeps. The CA must answer this before the fees are final. The sums are in <strong>What it costs</strong>.</p>
+<hr>
 <h2 id="changelog">Changelog</h2>
+<ul>
+<li><strong>2026-12-15 (Plan navigation and Vibe Coder OS practice review · Done 15 Dec 2026)</strong> [x] Moved <a href="#start-here">Start here</a> to the top, linked the launch steps and separated older reviews from current tasks. The <a href="#c-vibe-guide">Vibe Coder OS guide</a> links to the source and shows which practices to use in TaskDrop.</li>
+</ul>
 <ul>
 <li><strong>2026-12-13 (Where things stand when the usage limit hit, for the next session · waiting for the production release (Claude) and your items below):</strong> Merged today: PRs 1026, 1027 (migrations 400 and 401, staging only), admin 150 and plan 1028 (security calls H91 to H106); 1030 (Drafts pill shows at once in My Tasks; reaches phones with the next staging OTA); 1031 (account steps); 1033 (owner checks: 1.6, 1.7, 1.12, 1.14, 1.17, 3.3b, 1.22 and push test 5.0c passed). <strong>Next for Claude, in order:</strong> (1) check PRs 1026, 1027, admin 150 and 1030 (diff and CI); (2) production release, which you approved on 13 Dec ("release admin to production ... add the code to production"): set <code>NEXT_PUBLIC_ADMIN_V2</code> on the Vercel project <code>taskdrop-admin-production</code> if missing, run <strong>Release to production</strong> (<code>release-production.yml</code>, carries migrations 400 and 401), approve <code>production-database</code>, then <code>node scripts/test-logins.mjs production --check</code>, and mark 1.22 released; (3) after you say yes, publish a staging OTA with the 1030 fix; (4) the Sentry EU swap (2.24 next step; rebuild the "Security spike" alert in the EU organisation first). <strong>2.25 scan:</strong> paused 13 Dec at the 5-hour usage limit; after it resets, type <code>/claude-security continue the scan</code> in that session. Any migrations from its fixes must take versions after <code>20261213100100</code>. <strong>Waiting for you:</strong> the OK to create a test account for 1.18's live check; row 6 of "Waiting on you" (ImageKit and Spaceship sign-ins, Moesif, the guide, production sign-in and one test task); GitHub 2-step on your account by 2 Jan 2027; Google Cloud identity check by 19 Feb 2027.</li>
 <li><strong>2026-12-13 (Your account and security steps · Done 13 Dec; waiting for your ImageKit sign-in, Spaceship sign-in, Moesif choice, guide reading and production sign-in):</strong> [x] you asked Claude to do the "your account and security steps" group. Done: Inngest 2-step on (2.1c); Google budgets, Places cap, GitHub security-alert watch, Vercel and Razorpay emails checked (2.2); Defender and updates checked, two key files saved and binned (2.3); the three legal emails set to <code>admin@taskdrop.in</code> (2.22 c); Sentry EU DSNs and upload token saved (2.24); part F of 2.13 checked; five UptimeRobot monitors named (5.11). Left for you: the lines marked "waiting for your" in 2.1c, 2.2, 2.3, 2.10, 2.13, 2.22 and 5.12.</li>
@@ -7864,6 +7907,7 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
 <li><strong>2026-12-11 (New rule: tidy the code before security, task 2.29 added):</strong> [x] you said "make sure code optimising or refactoring before you do anything on the security". Added task 2.29 (optimise and refactor both code folders, nothing the user sees changes) and put it first in Step 2's list. The scan (2.25), 2.18, 2.20, 2.16 and new hunt rounds now wait for it. Your account clicks (2.2, 2.3, 2.28) do not.</li>
 <li><strong>2026-12-10 (Login check 10 Dec · Done 10 Dec 2026):</strong> [x] Login check 10 Dec: staging sign-ins all work (phone code, username + password, WhatsApp, Google set-up, admin); fixed the username sheet hiding the wrong-password message. Production: you said "follow what is there in staging", production gets the staging code in the launch-day release that is already lined up (it waits for your Approve), which also lets admin test_admin in; no second release was started. Production phone sign-in still has no SMS; copying staging's on-screen test code there would let anyone sign in as any number, so on your "start" it was switched off in production (admin switch signin_phone off for all platforms, 10 Dec); WhatsApp sign-in has its own switch and comes once the SIM and Meta setup are done.</li>
 <li><strong>2026-12-10 (Launch day, morning · in progress; waiting for your yes to the security scan, your clicks list and the Approve of the production release):</strong> [x] you said "complete the launch day tasks". Ran <code>docs/LAUNCH_DAY_PROMPT.md</code> with your 9 Dec answers (no real money, taskdrop.in stays staging, Hyderabad, $0). [x] Phase 0 truth check: production was 692 commits and 58 database changes behind, missing the <code>app-media</code> and <code>whatsapp-webhook</code> functions (so the hourly production alarm failed); staging jobs, outbox, backups and the restore test green. [x] Phase 1: PRs 954 + admin 118/119 merged; 953 (Expo 58.1, native) and 955 (red) closed till after launch; 949/968/973 closed (lines carried here); the stale release run cancelled; about 20 finished work folders removed. [x] Security on the final code: no open Critical or High; the two copies proven separate (5.11); 335 database functions have a fixed search path and the cross-user test passed; production password minimum raised from 6 to 12 and changing a password now needs the current one (same as staging). [ ] The Claude Security scan (2.25) waits for your yes. [x] Everything live on staging (PR 989, <code>docs/LIVE_CHECKLIST.md</code>): offers, hiring and chat reach the other person in under 2 seconds, reconnects lose nothing, 19 timers green, forged and repeated webhooks refused; push on the phone still to check. [x] Search and public pages (PR 987): one main heading per page, Ideas page title, Play text corrected; live on production at the next release. Speed on a slow phone is red (one 5 MB script), after launch. [x] Staging debug round 11 (<code>docs/debug-loop/LEDGER.md</code>): no High; one real bug fixed (a database change skipped on staging, PR 991); staging slows down when many tests run at once (needs Supabase Pro, your call). Staff roles proven at the database: support, sales and viewer refused every money and staff action. [x] Production checked tool by tool; the address swap is written down step by step, not switched. [ ] Next: tests green on one commit, then the release to production.</li>
+<li><strong>2026-12-09 (Security video gaps fixed, tasks 2.26, 2.27, 2.28 · Done 9 Dec 2026, PR 967, migrations 370 and 372 on staging; waiting for your 3 clicks in 2.28):</strong> [x] you said "add and fix". Built: a prompt-injection guard for the AI features with a 32-attack test (2.26), a limit per network address on the <code>api</code> (2.27), and a spend caps table for every provider (2.28). The fourth gap was not a real hole: direct database access is already refused on staging since 4 Dec (migration 312), so the old plan lines were corrected. Open, small: <code>phone-auth</code> raw addresses, the Realtime public-access setting, your 3 clicks.</li>
 <li><strong>2026-12-09 (Claude tools cut to a short best list (section 'Claude tools we use') · Done 9 Dec 2026):</strong> [x] short list of the Claude tools we use, with the rule to add nothing that duplicates one.</li>
 <li><strong>2026-12-09 (Red End-to-end run on <code>redesigned-2.0</code> fixed: Plan B test + a real pay bug, migration 376 · Done 9 Dec 2026; you chose to keep <code>taskdrop_account</code> on staging; CI secret <code>STAGING_RAZORPAY_WEBHOOK_SECRET</code> added 9 Dec):</strong> [x] the last four merges failed the same test (<code>e2e/planB.spec.ts</code> b+c, 4-minute time-out). <strong>Real bug:</strong> the worker's Money screen showed "Get paid is set up" from details saved under the old money setting, while the server only pays to details saved under the current one, so after staging moved to <code>taskdrop_account</code> every customer who hired that worker saw "Waiting for them to add their UPI" with no way to pay and the worker was never asked again. Fixed in migration 376 (<code>my_money_mode</code> shows the details only when they work now, so the worker gets Set up; the server check is unchanged). <strong>Stale test:</strong> it assumed the simulated payment sheet and the old "Sent to your bank or UPI" line; it now pays by the sheet on <code>simulated</code> and by Razorpay's signed "payment captured" message on <code>taskdrop_account</code>, and checks the released row and "Approved, TaskDrop sends your share". Tests d and e (refunds): Razorpay refuses to refund the made-up test payments, so on <code>taskdrop_account</code> they check the server's refund amounts and that the hold stops "stuck" for staff (each run leaves 2 stuck refunds and 2 staff alerts on staging). <strong>Flaky map test</strong> (<code>e2e/map.spec.ts</code> 99): it matched a hidden copy of "within 25 km"; now it matches the visible one.</li>
 <li><strong>2026-12-09 (Database speed pass part 2, migration 377 · Done 9 Dec 2026):</strong> [x] The owner asked for the rest of <a href="DB_OPTIMISE_PLAN.md" target="_blank" rel="noopener">DB_OPTIMISE_PLAN.md</a> to be finished now, without the Pro plan. Built: "last seen" copied into a small table so the once-a-minute heartbeat no longer rewrites all 8 profile indexes; a map index on profiles and open tasks, used by the task-alert pick (same people picked on all 297 open staging tasks). Left open on purpose: moving task alerts out of the posting request (it needs an every-minute job, which the "no two timed jobs in one minute" rule forbids), dropping unused indexes (needs 30 days of production traffic) and splitting <code>notifications</code> by month (13,669 rows; it would slow reads, and needs a table rebuild that AGENTS.md rule 2 forbids).</li>
@@ -8109,7 +8153,6 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
   var labels = { YOU: 'You', CLAUDE: 'Claude', BOTH: 'Both', CARD: 'Card', LATER: 'Later' };
   var tasks = [];
   var later = [];
-  var cards = [];
   var byId = {};
   var defaults = {};
   function isDone(d) { return Object.prototype.hasOwnProperty.call(state, d.id) ? !!state[d.id] : !!defaults[d.id]; }
@@ -8129,7 +8172,6 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
     var small = (rest.match(/<small>([\s\S]*?)<\/small>/) || [])[1] || '';
     small = small.replace(/<[^>]+>/g, '');
     if (role === 'LATER') later.push(d);
-    if (role === 'CARD') cards.push(d);
     if (role !== 'CARD' && role !== 'LATER') {
       d.classList.add('task');
       defaults[d.id] = /(^|\u00b7)\s*Done\b/.test(small);
@@ -8184,14 +8226,7 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
     });
   });
 
-  // 2. Gate ticks.
-  Array.prototype.forEach.call(main.querySelectorAll('li.gate-item input'), function (cb, n) {
-    var id = 'gate:' + n + ':' + cb.parentNode.textContent.trim().slice(0, 40);
-    cb.checked = !!state[id] || cb.checked;
-    cb.addEventListener('change', function () { state[id] = cb.checked; save(); });
-  });
-
-  // 3. Sections: each h2 and everything after it becomes one <section>. Sections not marked
+  // 2. Sections: each h2 and everything after it becomes one <section>. Sections not marked
   //    {open} keep their first paragraph, tasks, cards and gates on screen and fold the rest
   //    into drawers titled by their sub-heading.
   var kids = Array.prototype.slice.call(main.children);
@@ -8281,8 +8316,9 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
       function flush(final) {
         if (buf.length) {
           var name = title || (first ? 'Background and details' : 'More detail');
-          sec.el.appendChild(makeDrawer(name, buf));
-          if (titleEl) titleEl.remove();
+          var drawer = makeDrawer(name, buf);
+          if (titleEl) { drawer.id = titleEl.id; titleEl.remove(); }
+          sec.el.appendChild(drawer);
         } else if (titleEl) {
           titleEl.classList.add('subhead');
           sec.el.appendChild(titleEl);
@@ -8329,6 +8365,20 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
     }
   });
 
+  // 3. Saved gate keys include the original position. Before Start here moved
+  // to the top, the one-page overview contained the first set of checkboxes.
+  var gatesInSaveOrder = sections.slice();
+  var overview = gatesInSaveOrder.findIndex(function (sec) { return sec.h.id === 'the-plan-on-one-page'; });
+  if (overview > 0) gatesInSaveOrder.unshift(gatesInSaveOrder.splice(overview, 1)[0]);
+  var gateNumber = 0;
+  gatesInSaveOrder.forEach(function (sec) {
+    sec.el.querySelectorAll('li.gate-item input').forEach(function (cb) {
+      var id = 'gate:' + gateNumber++ + ':' + cb.parentNode.textContent.trim().slice(0, 40);
+      cb.checked = !!state[id] || cb.checked;
+      cb.addEventListener('change', function () { state[id] = cb.checked; save(); });
+    });
+  });
+
   // Done tasks are hidden by default (one switch for the whole page, remembered in this browser).
   var hideDone = '1';
   try { hideDone = localStorage.getItem(KEY + ':hidedone') || '1'; } catch (e) {}
@@ -8340,12 +8390,13 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
   }
 
   function openTask(d) {
+    clearBlockingFilters(d);
     d.classList.remove('hidden', 'hide-role', 'hide-q');
     d.classList.add('force-show');
     var p = d.parentNode;
     while (p && p !== main) { if (p.tagName === 'DETAILS') p.open = true; p = p.parentNode; }
     d.open = true;
-    document.body.classList.remove('nav-open');
+    setMenu(false);
     d.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
@@ -8359,12 +8410,14 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
     return { n: '', text: t.split(/[:(]/)[0].trim() };
   }
   function groupOf(t) {
-    if (/^(The 3-day finish|The plan on one page|Start here|The CEO review|Your app in one page|The playbook|Staging and production, step by step|The map)/.test(t)) return 0;
+    if (/^(Start here|The plan on one page|The map)/.test(t)) return 0;
     if (/^(START NOW|STEP \d)/.test(t)) return 1;
-    if (/^(FUTURE SCOPE|Snapshot|Changelog)/.test(t)) return 3;
-    return 2;
+    if (/^(The playbook|Marketing playbook|Cards|Claude tools)/.test(t)) return 2;
+    if (/^(Understand your app|Staging and production|Your accounts|Security|Architecture|What it costs|Risks)/.test(t)) return 3;
+    if (/^(The 3-day finish|The CEO review|Snapshot|Changelog)/.test(t)) return 5;
+    return 4;
   }
-  var groupNames = ['Start', 'The plan, in order', 'Know your setup', 'Later and history'];
+  var groupNames = ['Overview', 'Work through the plan', 'How to do the work', 'Understand TaskDrop', 'Decisions and reference', 'History'];
   var side = document.getElementById('side');
   var groupEls = groupNames.map(function (name) {
     var box = document.createElement('div');
@@ -8393,13 +8446,21 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
       sec.h.appendChild(hc);
       sec.headCount = hc;
     }
-    a.addEventListener('click', function () { document.body.classList.remove('nav-open'); });
     sec.navLink = a;
     groupEls[groupOf(sec.h.textContent)].appendChild(a);
   });
   groupEls.forEach(function (g) { if (g.children.length > 1) side.appendChild(g); });
-  document.getElementById('menu').addEventListener('click', function () { document.body.classList.toggle('nav-open'); });
-  document.getElementById('scrim').addEventListener('click', function () { document.body.classList.remove('nav-open'); });
+  var menu = document.getElementById('menu');
+  function setMenu(open) {
+    document.body.classList.toggle('nav-open', open);
+    menu.setAttribute('aria-expanded', String(open));
+  }
+  menu.addEventListener('click', function () { setMenu(!document.body.classList.contains('nav-open')); });
+  document.getElementById('scrim').addEventListener('click', function () { setMenu(false); });
+  side.addEventListener('click', function (e) { if (e.target.closest('a')) setMenu(false); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && document.body.classList.contains('nav-open')) { setMenu(false); menu.focus(); }
+  });
   if ('IntersectionObserver' in window) {
     var visible = {};
     var io = new IntersectionObserver(function (entries) {
@@ -8417,6 +8478,7 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
   function setBarHeight() { document.documentElement.style.setProperty('--bar-h', barTop.offsetHeight + 'px'); }
   setBarHeight();
   window.addEventListener('resize', setBarHeight);
+  if ('ResizeObserver' in window) new ResizeObserver(setBarHeight).observe(barTop);
 
   // 5. The clickable roadmap, drawn from the sections and tasks (so it never drifts).
   var chips = [];
@@ -8625,33 +8687,48 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
   Array.prototype.forEach.call(filters, function (b) {
     b.addEventListener('click', function () {
       var f = b.getAttribute('data-filter');
-      Array.prototype.forEach.call(filters, function (x) { x.classList.toggle('on', x === b); });
+      Array.prototype.forEach.call(filters, function (x) {
+        x.classList.toggle('on', x === b);
+        x.setAttribute('aria-pressed', String(x === b));
+      });
       tasks.concat(later).forEach(function (d) {
         var show = f === 'all' || d.classList.contains('role-' + f) || d.classList.contains('role-both');
         if (f !== 'all' && d.classList.contains('role-later')) show = false;
         d.classList.toggle('hide-role', !show);
       });
+      if (q.value) runSearch();
     });
   });
   var q = document.getElementById('q');
   var qinfo = document.getElementById('qinfo');
-  var searchable = tasks.concat(later, cards, Array.prototype.slice.call(main.querySelectorAll('details.drawer')));
+  // Index each block once, including prose and tables outside drawers.
+  // Ignore controls and generated copies of the task list.
+  var searchable = Array.from(main.querySelectorAll('.intro > *, .sec > *'))
+    .filter(function (el) { return !el.matches('hr, .sec-bar, .done-toggle, #dash, #roadmap, .map-text'); })
+    .map(function (el) { return { el: el, text: el.textContent.toLowerCase() }; });
   var qTimer = null;
   function runSearch() {
     var v = q.value.trim().toLowerCase();
     document.body.classList.toggle('searching', !!v);
     var hits = 0;
-    searchable.forEach(function (d) {
-      var hit = !!v && d.textContent.toLowerCase().indexOf(v) >= 0;
-      d.classList.toggle('q-hit', hit);
-      if (hit && !d.parentNode.closest('details')) hits++;
+    searchable.forEach(function (item) {
+      var hit = !!v && !item.el.classList.contains('hide-role') && item.text.includes(v);
+      item.el.classList.toggle('q-hit', hit);
+      if (hit) hits++;
     });
     sections.forEach(function (sec) {
       sec.el.classList.toggle('q-none', !!v && !sec.el.querySelector('.q-hit'));
-      if (v && sec.h.textContent.toLowerCase().indexOf(v) >= 0) sec.el.classList.remove('q-none');
     });
     if (v) window.scrollTo(0, 0);
     qinfo.textContent = v ? (hits ? hits + ' found' : 'nothing found') : '';
+  }
+  function clearBlockingFilters(target) {
+    if (q.value || document.body.classList.contains('searching')) {
+      clearTimeout(qTimer);
+      q.value = '';
+      runSearch();
+    }
+    if (target.closest('.hide-role')) document.querySelector('[data-filter="all"]').click();
   }
   q.addEventListener('input', function () { clearTimeout(qTimer); qTimer = setTimeout(runSearch, 120); });
   q.addEventListener('keydown', function (e) { if (e.key === 'Escape') { q.value = ''; runSearch(); } });
@@ -8731,11 +8808,18 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
   function openHash() {
     var el = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
     if (!el) return;
+    clearBlockingFilters(el);
+    setBarHeight();
     var p = el;
     while (p && p !== main) { if (p.tagName === 'DETAILS') { p.open = true; p.classList.add('force-show'); } p = p.parentNode; }
     setTimeout(function () { el.scrollIntoView({ block: 'start' }); }, 0);
   }
   window.addEventListener('hashchange', openHash);
+  // Re-selecting the current destination does not fire hashchange.
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('a[href^="#"]');
+    if (a && a.hash === location.hash && !e.ctrlKey && !e.metaKey && !e.shiftKey) openHash();
+  });
   openHash();
 })();
 </script>
