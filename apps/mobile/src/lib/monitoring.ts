@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
-import { apiFailureKind, setErrorReporter, type RawError } from './errors';
+import { apiFailureKind, setErrorReporter, warnDevError, type RawError } from './errors';
 import { scrubEvent, scrubText, scrubValue } from './scrub';
 import { cleanTapCrumb } from './tapCrumbs';
 import { sentryRelease } from './sentryRelease';
@@ -177,7 +177,7 @@ export function installMonitoring(): void {
   }
 
   setErrorReporter((err, context) => {
-    if (__DEV__) console.warn(`[error${context ? `:${context}` : ''}]`, err);
+    warnDevError(err, context);
     // Website, SDK still loading: keep the first few errors and send them once it is up.
     if (!active && starting && queued.length < 20) queued.push([err, context]);
     report(err, context);
@@ -243,13 +243,14 @@ export function setMonitoringUser(id: string | null): void {
 type Attributes = Record<string, string | number | boolean | null | undefined>;
 
 function write(level: 'info' | 'warn' | 'error', message: string, attributes?: Attributes): void {
-  if (__DEV__) console[level === 'info' ? 'log' : level](`[${level}] ${message}`, attributes ?? '');
-  const Sentry = getSentry();
-  if (!active || !Sentry) return;
+  if (!__DEV__ && !active) return;
   try {
     const clean: Record<string, string | number | boolean> = {};
     for (const [k, v] of Object.entries(attributes ?? {})) if (v !== null && v !== undefined) clean[k] = v;
-    Sentry.logger[level](scrubText(message), scrubValue(clean) as Record<string, string | number | boolean>);
+    const safeMessage = scrubText(message);
+    const safeAttributes = scrubValue(clean) as Record<string, string | number | boolean>;
+    if (__DEV__) console[level === 'info' ? 'log' : level](`[${level}] ${safeMessage}`, safeAttributes);
+    if (active) getSentry()?.logger[level](safeMessage, safeAttributes);
   } catch {
     /* logging must never become the crash */
   }
@@ -286,7 +287,7 @@ export function count(name: string, attributes?: Record<string, string | number 
   const Sentry = getSentry();
   if (!active || !Sentry) return;
   try {
-    Sentry.metrics.count(name, 1, attributes ? { attributes } : undefined);
+    Sentry.metrics.count(scrubText(name), 1, attributes ? { attributes: scrubValue(attributes) as typeof attributes } : undefined);
   } catch {
     /* metrics must never become the crash */
   }

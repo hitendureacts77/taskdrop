@@ -1,4 +1,5 @@
-import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { KeyboardAvoidingView, Platform } from 'react-native';
+import { StartupWait } from './src/components/StartupWait';
 import { RoleTheme } from './src/providers/ThemeProvider';
 import { useMode } from './src/providers/ModeProvider';
 import { useAuth } from './src/providers/AuthProvider';
@@ -30,9 +31,9 @@ import './src/lib/serviceWorker';
  * is restored, otherwise at the splash.
  */
 function Routes() {
-  const { ready, session, postAuthRoute, guest } = useAuth();
+  const { ready, startupFailed, session, postAuthRoute, guest } = useAuth();
   const { mode } = useMode();
-  if (!ready) return <View style={{ flex: 1, backgroundColor: '#0F1012' }} />;
+  if (!ready) return <StartupWait failed={startupFailed} />;
   return (
     // Earning, signed in or as a guest: the whole app turns royal blue. Sign-up and the
     // welcome screens keep the brand green.

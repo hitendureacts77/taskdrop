@@ -80,9 +80,9 @@ async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<void> {
           const fresh = await readFresh(snap);
           await saveSnapshot(fresh);
           snap = fresh;
-        } catch (e) {
+        } catch {
           // Offline or slow: keep the last snapshot on screen.
-          log.warn('Widget refresh failed', { error: e instanceof Error ? e.message : String(e) });
+          log.warn('Widget refresh failed', { step: 'snapshot' });
         }
       }
       props.renderWidget(widgetFor(name, snap ?? SIGNED_OUT, scheme(), props.widgetInfo.width));
@@ -120,8 +120,8 @@ export function syncWidgets({ force = false }: { force?: boolean } = {}): Promis
       if (started !== generation) return;
       await saveSnapshot(fresh);
       await drawAll(fresh);
-    } catch (e) {
-      log.warn('Widget refresh failed', { error: e instanceof Error ? e.message : String(e) });
+    } catch {
+      log.warn('Widget refresh failed', { step: 'refresh' });
     } finally {
       running = null;
     }

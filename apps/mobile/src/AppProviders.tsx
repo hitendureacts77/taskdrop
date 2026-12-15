@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { useCallback, useState, type ReactNode } from 'react';
+import { RetryStartup, StartupWait } from './components/StartupWait';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { FontDisplay, useFonts } from 'expo-font';
@@ -56,7 +56,7 @@ const FONT_SOURCES =
 function FontGate({ children }: { children: ReactNode }) {
   const [fontsLoaded, fontError] = useFonts(FONT_SOURCES);
   if (process.env.EXPO_OS !== 'web' && !fontsLoaded && !fontError) {
-    return <View style={{ flex: 1, backgroundColor: '#0F1012' }} />;
+    return <StartupWait />;
   }
   return <>{children}</>;
 }
@@ -100,21 +100,25 @@ export function Background() {
  * and the native tabs layout (app/_layout.tsx). Navigation sits below this.
  */
 export function AppProviders({ children }: { children: ReactNode }) {
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((previous) => previous + 1), []);
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <AuthProvider>
-          <ModeProvider initial="worker">
-            <AppStateProvider>
-              <SyncProvider>
-                <FontGate>
-                  {/* Maintenance, "update the app" and the announcement banner, from the admin panel. */}
-                  <AppGate>{children}</AppGate>
-                </FontGate>
-              </SyncProvider>
-            </AppStateProvider>
-          </ModeProvider>
-        </AuthProvider>
+        <RetryStartup.Provider value={retry}>
+          <AuthProvider key={attempt}>
+            <ModeProvider initial="worker">
+              <AppStateProvider>
+                <SyncProvider>
+                  <FontGate>
+                    {/* Maintenance, "update the app" and the announcement banner, from the admin panel. */}
+                    <AppGate>{children}</AppGate>
+                  </FontGate>
+                </SyncProvider>
+              </AppStateProvider>
+            </ModeProvider>
+          </AuthProvider>
+        </RetryStartup.Provider>
       </ThemeProvider>
     </SafeAreaProvider>
   );
