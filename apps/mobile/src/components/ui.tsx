@@ -1,5 +1,5 @@
 import React from 'react';
-import {
+import { Platform,
   View,
   Text as RNText,
   Pressable,
@@ -30,9 +30,9 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 function usePressScale(to = 0.96) {
   const scale = React.useRef(new Animated.Value(1)).current;
   const onPressIn = () =>
-    Animated.spring(scale, { toValue: to, useNativeDriver: true, speed: 50, bounciness: 4 }).start();
+    Animated.spring(scale, { toValue: to, useNativeDriver: Platform.OS !== 'web', speed: 50, bounciness: 4 }).start();
   const onPressOut = () =>
-    Animated.spring(scale, { toValue: 1, useNativeDriver: true, speed: 30, bounciness: 6 }).start();
+    Animated.spring(scale, { toValue: 1, useNativeDriver: Platform.OS !== 'web', speed: 30, bounciness: 6 }).start();
   return { scale, onPressIn, onPressOut };
 }
 

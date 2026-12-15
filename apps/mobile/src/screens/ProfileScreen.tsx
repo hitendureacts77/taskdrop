@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useSignOutMessage } from '../lib/useSignOutMessage';
-import { View, Text as RNText, Pressable, Animated, ScrollView } from 'react-native';
+import { Platform, View, Text as RNText, Pressable, Animated, ScrollView } from 'react-native';
 import { Image } from 'expo-image';
 import { Avatar, Screen, cardSurface } from '../components/ui';
 import { useTheme, useThemeControls } from '../providers/ThemeProvider';
@@ -41,7 +41,7 @@ import { MyOffersCard } from '../components/MyOffersCard';
 function SlideIn({ delay, children }: { delay: number; children: React.ReactNode }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    const anim = Animated.timing(v, { toValue: 1, duration: 340, delay, useNativeDriver: true });
+    const anim = Animated.timing(v, { toValue: 1, duration: 340, delay, useNativeDriver: Platform.OS !== 'web' });
     anim.start();
     return () => anim.stop();
   }, [v, delay]);

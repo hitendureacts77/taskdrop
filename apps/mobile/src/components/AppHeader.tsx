@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSignOutMessage } from '../lib/useSignOutMessage';
-import { View, Text as RNText, Pressable, Animated, Modal, ScrollView } from 'react-native';
+import { Platform, View, Text as RNText, Pressable, Animated, Modal, ScrollView } from 'react-native';
 import { Image } from 'expo-image';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
@@ -231,7 +231,7 @@ export function AccountDrawer({ visible, onClose }: { visible: boolean; onClose:
       slide.setValue(0);
       return;
     }
-    const anim = Animated.timing(slide, { toValue: 1, duration: 240, useNativeDriver: true });
+    const anim = Animated.timing(slide, { toValue: 1, duration: 240, useNativeDriver: Platform.OS !== 'web' });
     anim.start();
     return () => anim.stop();
   }, [visible, slide]);

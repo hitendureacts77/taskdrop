@@ -33,7 +33,7 @@ const PRAISE = ['On time', 'Great communication', 'Fair price', 'Went the extra 
 function Star({ label, selected, onPress, color }: { label: string; selected: boolean; onPress: () => void; color: string }) {
   const scale = useRef(new Animated.Value(selected ? 1.06 : 1)).current;
   useEffect(() => {
-    const anim = Animated.timing(scale, { toValue: selected ? 1.06 : 1, duration: 200, useNativeDriver: true });
+    const anim = Animated.timing(scale, { toValue: selected ? 1.06 : 1, duration: 200, useNativeDriver: Platform.OS !== 'web' });
     anim.start();
     return () => anim.stop();
   }, [selected, scale]);

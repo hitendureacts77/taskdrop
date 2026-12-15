@@ -35,12 +35,12 @@ export function Overlays() {
   const draw = useRef(new Animated.Value(60)).current;
 
   useEffect(() => {
-    const o = Animated.timing(toastO, { toValue: toast ? 1 : 0, duration: 220, useNativeDriver: true });
+    const o = Animated.timing(toastO, { toValue: toast ? 1 : 0, duration: 220, useNativeDriver: Platform.OS !== 'web' });
     const y = Animated.timing(toastY, {
       toValue: toast ? 0 : 26,
       duration: 300,
       easing: Easing.bezier(0.2, 0.8, 0.25, 1),
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     });
     o.start();
     y.start();
@@ -55,8 +55,8 @@ export function Overlays() {
     pop.setValue(0);
     ring.setValue(0);
     draw.setValue(60);
-    const a = Animated.timing(pop, { toValue: 1, duration: 420, useNativeDriver: true });
-    const b = Animated.timing(ring, { toValue: 1, duration: 900, easing: Easing.out(Easing.ease), useNativeDriver: true });
+    const a = Animated.timing(pop, { toValue: 1, duration: 420, useNativeDriver: Platform.OS !== 'web' });
+    const b = Animated.timing(ring, { toValue: 1, duration: 900, easing: Easing.out(Easing.ease), useNativeDriver: Platform.OS !== 'web' });
     const c = Animated.timing(draw, { toValue: 0, duration: 450, delay: 160, useNativeDriver: false });
     a.start();
     b.start();

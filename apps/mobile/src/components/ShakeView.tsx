@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Animated, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { useReducedMotion } from '../lib/motion';
 
@@ -32,10 +32,10 @@ export function ShakeView({
       return;
     }
     Animated.sequence([
-      Animated.timing(x, { toValue: 6, duration: 30, useNativeDriver: true }),
-      Animated.timing(x, { toValue: -6, duration: 60, useNativeDriver: true }),
-      Animated.timing(x, { toValue: 6, duration: 60, useNativeDriver: true }),
-      Animated.timing(x, { toValue: 0, duration: 30, useNativeDriver: true }),
+      Animated.timing(x, { toValue: 6, duration: 30, useNativeDriver: Platform.OS !== 'web' }),
+      Animated.timing(x, { toValue: -6, duration: 60, useNativeDriver: Platform.OS !== 'web' }),
+      Animated.timing(x, { toValue: 6, duration: 60, useNativeDriver: Platform.OS !== 'web' }),
+      Animated.timing(x, { toValue: 0, duration: 30, useNativeDriver: Platform.OS !== 'web' }),
     ]).start();
   }, [pulse, reduced, x, flash]);
   return (

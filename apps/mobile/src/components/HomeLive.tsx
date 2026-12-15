@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { peopleCountText } from '../lib/presence';
-import { View, Text as RNText, Pressable, Animated, Easing, ScrollView } from 'react-native';
+import { Platform, View, Text as RNText, Pressable, Animated, Easing, ScrollView } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { onHero } from '../theme';
 import { useReducedMotion, LOOP_NATIVE } from '../lib/motion';
@@ -99,7 +99,7 @@ export function NewBadge({ count }: { count: number }) {
       return;
     }
     pop.setValue(0);
-    const anim = Animated.spring(pop, { toValue: 1, friction: t.motion.spring.friction, tension: t.motion.spring.tension, useNativeDriver: true });
+    const anim = Animated.spring(pop, { toValue: 1, friction: t.motion.spring.friction, tension: t.motion.spring.tension, useNativeDriver: Platform.OS !== 'web' });
     const cap = setTimeout(() => pop.setValue(1), t.motion.pop);
     anim.start();
     return () => {
@@ -141,7 +141,7 @@ export function ChipFade({ chip, children }: { chip: string; children: React.Rea
       return;
     }
     fade.setValue(0);
-    const anim = Animated.timing(fade, { toValue: 1, duration: t.motion.ui, easing: Easing.out(Easing.quad), useNativeDriver: true });
+    const anim = Animated.timing(fade, { toValue: 1, duration: t.motion.ui, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' });
     anim.start();
     return () => anim.stop();
   }, [chip, fade, reduced, t.motion.ui]);

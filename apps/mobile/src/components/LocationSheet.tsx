@@ -338,7 +338,7 @@ export function LocationSheet({
   useEffect(() => {
     Animated.spring(rise, {
       toValue: visible ? 1 : 0,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
       friction: 9,
       tension: 70,
     }).start();

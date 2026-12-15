@@ -131,8 +131,8 @@ export function FadeIn({
   const ty = useRef(new Animated.Value(translateY)).current;
   useEffect(() => {
     const anim = Animated.parallel([
-      Animated.timing(opacity, { toValue: 1, duration, delay, useNativeDriver: true }),
-      Animated.timing(ty, { toValue: 0, duration, delay, useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 1, duration, delay, useNativeDriver: Platform.OS !== 'web' }),
+      Animated.timing(ty, { toValue: 0, duration, delay, useNativeDriver: Platform.OS !== 'web' }),
     ]);
     anim.start();
     return () => anim.stop();

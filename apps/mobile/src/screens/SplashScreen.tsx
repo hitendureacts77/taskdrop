@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useRef } from 'react';
-import { View, Text as RNText, Pressable, Animated, Easing } from 'react-native';
+import { Platform, View, Text as RNText, Pressable, Animated, Easing } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { useNav } from '../providers/NavProvider';
@@ -66,7 +66,7 @@ export function SplashScreen() {
       return;
     }
     const t = (v: Animated.Value, toValue: number, duration: number, easing = Easing.bezier(0.2, 0.8, 0.3, 1)) =>
-      Animated.timing(v, { toValue, duration, easing, useNativeDriver: true });
+      Animated.timing(v, { toValue, duration, easing, useNativeDriver: Platform.OS !== 'web' });
     const fall = Animated.sequence([
       Animated.parallel([
         t(fallY, 0, LAND, Easing.bezier(0.55, 0, 1, 0.45)),
@@ -77,7 +77,7 @@ export function SplashScreen() {
       Animated.parallel([t(fallY, -3, 350), t(sx, 0.97, 350), t(sy, 1.04, 350)]),
       Animated.parallel([t(fallY, 0, 400), t(sx, 1, 400), t(sy, 1, 400)]),
     ]);
-    const time = Animated.timing(clock, { toValue: 4000, duration: 4000, easing: Easing.linear, useNativeDriver: true });
+    const time = Animated.timing(clock, { toValue: 4000, duration: 4000, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' });
     fall.start();
     time.start();
     return () => {

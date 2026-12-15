@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, PanResponder, type ViewStyle, type StyleProp } from 'react-native';
+import { Platform, Animated, PanResponder, type ViewStyle, type StyleProp } from 'react-native';
 
 /**
  * Swipe left or right to change tab, the way every native tab strip works.
@@ -45,7 +45,7 @@ export function useSwipeTabs(index: number, count: number, onChange: (next: numb
   useEffect(() => {
     if (!entering.current) return;
     entering.current = 0;
-    Animated.spring(x, { toValue: 0, useNativeDriver: true, friction: 8, tension: 80 }).start();
+    Animated.spring(x, { toValue: 0, useNativeDriver: Platform.OS !== 'web', friction: 8, tension: 80 }).start();
   }, [index, x]);
 
   const pan = useRef(
@@ -62,17 +62,17 @@ export function useSwipeTabs(index: number, count: number, onChange: (next: numb
         const dir = g.dx < -60 || g.vx < -0.5 ? 1 : g.dx > 60 || g.vx > 0.5 ? -1 : 0;
         const next = i + dir;
         if (dir === 0 || next < 0 || next >= n) {
-          Animated.spring(x, { toValue: 0, useNativeDriver: true, friction: 7 }).start();
+          Animated.spring(x, { toValue: 0, useNativeDriver: Platform.OS !== 'web', friction: 7 }).start();
           return;
         }
-        Animated.timing(x, { toValue: -dir * 120, duration: 110, useNativeDriver: true }).start(() => {
+        Animated.timing(x, { toValue: -dir * 120, duration: 110, useNativeDriver: Platform.OS !== 'web' }).start(() => {
           entering.current = dir;
           change(next);
           x.setValue(dir * 120);
         });
       },
       onPanResponderTerminate: () => {
-        Animated.spring(x, { toValue: 0, useNativeDriver: true, friction: 7 }).start();
+        Animated.spring(x, { toValue: 0, useNativeDriver: Platform.OS !== 'web', friction: 7 }).start();
       },
     }),
   ).current;

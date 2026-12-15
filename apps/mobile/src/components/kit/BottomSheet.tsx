@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import {
+  Platform,
   View,
   Text as RNText,
   Pressable,
@@ -46,8 +47,8 @@ export function BottomSheet({
     // Phone: a spring rise from the bottom edge (SYS-Motion "sheet", 380 ms).
     // Wider screens: a centred dialog that scales and fades in.
     const anim = dialog
-      ? Animated.timing(rise, { toValue: 1, duration: 260, useNativeDriver: true })
-      : Animated.spring(rise, { toValue: 1, useNativeDriver: true, friction: 10, tension: 68 });
+      ? Animated.timing(rise, { toValue: 1, duration: 260, useNativeDriver: Platform.OS !== 'web' })
+      : Animated.spring(rise, { toValue: 1, useNativeDriver: Platform.OS !== 'web', friction: 10, tension: 68 });
     anim.start();
     return () => anim.stop();
   }, [visible, rise, dialog]);

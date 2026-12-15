@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { View, Text as RNText, Animated, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, View, Text as RNText, Animated, type StyleProp, type ViewStyle } from 'react-native';
 import { AppHeader } from '../../components/AppHeader';
 import { Pressy, tx } from '../../components/primitives';
 import { useTheme } from '../../providers/ThemeProvider';
@@ -41,8 +41,8 @@ export function ViewSwap({ on, reduced, style, children }: { on: boolean; reduce
     opacity.setValue(0);
     rise.setValue(reduced ? 0 : 8);
     const anim = Animated.parallel([
-      Animated.timing(opacity, { toValue: 1, duration: ms, useNativeDriver: true }),
-      Animated.timing(rise, { toValue: 0, duration: ms, useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 1, duration: ms, useNativeDriver: Platform.OS !== 'web' }),
+      Animated.timing(rise, { toValue: 0, duration: ms, useNativeDriver: Platform.OS !== 'web' }),
     ]);
     anim.start();
     return () => anim.stop();

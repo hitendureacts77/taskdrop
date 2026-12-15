@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text as RNText, Pressable, Animated, Easing } from 'react-native';
+import { Platform, View, Text as RNText, Pressable, Animated, Easing } from 'react-native';
 import { Icon, type IconName } from './Icon';
 import { tx } from './primitives';
 import { ConfirmDialog } from './kit';
@@ -149,7 +149,7 @@ function FlashCountdown({ msLeft }: { msLeft: number }) {
   useEffect(() => {
     if (reduced) return;
     const loop = Animated.loop(
-      Animated.timing(pulse, { toValue: 1, duration: 2200, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.timing(pulse, { toValue: 1, duration: 2200, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' }),
     );
     loop.start();
     return () => loop.stop();

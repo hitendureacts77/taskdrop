@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEscapeKey } from '../lib/useEscapeKey';
-import { View, Text as RNText, Pressable, Animated, ScrollView, type TextStyle } from 'react-native';
+import { Platform, View, Text as RNText, Pressable, Animated, ScrollView, type TextStyle } from 'react-native';
 import { formatINR } from '../components/ui';
 import { AmountField } from '../components/AmountField';
 import { priceNote } from '../lib/limits';
@@ -64,7 +64,7 @@ export function DetailSheetScreen() {
 
   const rise = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    const anim = Animated.timing(rise, { toValue: 1, duration: 340, useNativeDriver: true });
+    const anim = Animated.timing(rise, { toValue: 1, duration: 340, useNativeDriver: Platform.OS !== 'web' });
     anim.start();
     return () => anim.stop();
   }, [rise]);

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text as RNText, Pressable, Animated, ScrollView } from 'react-native';
+import { Platform, View, Text as RNText, Pressable, Animated, ScrollView } from 'react-native';
 import { Screen, cardSurface } from '../components/ui';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
@@ -12,7 +12,7 @@ import { useLayout } from '../lib/layout';
 function CardIn({ delay, children }: { delay: number; children: React.ReactNode }) {
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    const anim = Animated.timing(v, { toValue: 1, duration: 360, delay, useNativeDriver: true });
+    const anim = Animated.timing(v, { toValue: 1, duration: 360, delay, useNativeDriver: Platform.OS !== 'web' });
     anim.start();
     return () => anim.stop();
   }, [v, delay]);

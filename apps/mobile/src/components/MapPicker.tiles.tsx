@@ -118,7 +118,7 @@ export function MapPicker({
     (up: boolean) => {
       Animated.spring(lift, {
         toValue: up ? 1 : 0,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
         friction: 6,
         tension: 140,
       }).start();
@@ -209,7 +209,7 @@ export function MapPicker({
   const landed = useRef(new Animated.Value(reduced ? 1 : 0)).current;
   useEffect(() => {
     if (reduced) return;
-    const anim = Animated.spring(landed, { toValue: 1, useNativeDriver: true, friction: 6, tension: 60 });
+    const anim = Animated.spring(landed, { toValue: 1, useNativeDriver: Platform.OS !== 'web', friction: 6, tension: 60 });
     anim.start();
     return () => anim.stop();
   }, [landed, reduced]);

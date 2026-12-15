@@ -17,6 +17,13 @@ export function guardLabelNumbers(style: StyleSpecification): StyleSpecification
   return {
     ...style,
     layers: style.layers.map((layer) => {
+      // OpenFreeMap Dark asks for a wood texture absent from its sprite sheet.
+      // Use the layer's own colour and zoom-dependent opacity instead.
+      if (layer.id === 'landcover_wood' && layer.type === 'fill' && layer.paint?.['fill-pattern'] === 'wood-pattern' && layer.paint['fill-color']) {
+        const paint = { ...layer.paint };
+        delete paint['fill-pattern'];
+        return { ...layer, paint };
+      }
       if (layer.type !== 'symbol' || !Array.isArray(layer.filter) || layer.filter[0] !== 'all') return layer;
       for (const condition of layer.filter) {
         if (!Array.isArray(condition) || !['<=', '>=', '>', '<'].includes(condition[0]) || typeof condition[2] !== 'number') continue;
