@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text as RNText, Pressable, ScrollView, Modal, Animated, Easing, type ScrollViewInstance } from 'react-native';
+import { Platform, View, Text as RNText, Pressable, ScrollView, Modal, Animated, Easing, type ScrollViewInstance } from 'react-native';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { useTheme } from '../providers/ThemeProvider';
 import { onHero } from '../theme';
@@ -76,7 +76,7 @@ function ClockIcon({ color }: { color: string }) {
 function Pop({ on, children }: { on: boolean; children: React.ReactNode }) {
   const pop = useRef(new Animated.Value(on ? 1 : 0)).current;
   useEffect(() => {
-    const anim = Animated.spring(pop, { toValue: on ? 1 : 0, useNativeDriver: true, friction: 5, tension: 180 });
+    const anim = Animated.spring(pop, { toValue: on ? 1 : 0, useNativeDriver: Platform.OS !== 'web', friction: 5, tension: 180 });
     anim.start();
     return () => anim.stop();
   }, [on, pop]);
@@ -140,7 +140,7 @@ export function DateTimeSheet({
       rise.setValue(0);
       return;
     }
-    const anim = Animated.spring(rise, { toValue: 1, useNativeDriver: true, friction: 9, tension: 70 });
+    const anim = Animated.spring(rise, { toValue: 1, useNativeDriver: Platform.OS !== 'web', friction: 9, tension: 70 });
     anim.start();
     return () => anim.stop();
   }, [visible, rise]);
@@ -151,12 +151,12 @@ export function DateTimeSheet({
   const shiftMonth = useCallback(
     (by: number) => {
       slide.setValue(0);
-      Animated.timing(slide, { toValue: -by, duration: 110, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(
+      Animated.timing(slide, { toValue: -by, duration: 110, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' }).start(
         ({ finished }) => {
           if (!finished) return;
           setCursor((c) => new Date(c.getFullYear(), c.getMonth() + by, 1));
           slide.setValue(by);
-          Animated.spring(slide, { toValue: 0, useNativeDriver: true, friction: 8, tension: 90 }).start();
+          Animated.spring(slide, { toValue: 0, useNativeDriver: Platform.OS !== 'web', friction: 8, tension: 90 }).start();
         },
       );
     },

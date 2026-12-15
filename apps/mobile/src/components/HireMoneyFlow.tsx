@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { ActivityIndicator, Animated, Keyboard, Modal, Pressable, ScrollView, Text as RNText, View } from 'react-native';
+import { Platform, ActivityIndicator, Animated, Keyboard, Modal, Pressable, ScrollView, Text as RNText, View } from 'react-native';
 import { TIMING, posterEscrowCharge } from '@taskdrop/rules';
 import { useTheme } from '../providers/ThemeProvider';
 import { Icon } from './Icon';
@@ -138,7 +138,7 @@ export function HireConfirm({
       return;
     }
     Keyboard.dismiss();
-    const anim = Animated.spring(pop, { toValue: 1, useNativeDriver: true, friction: 8, tension: 110 });
+    const anim = Animated.spring(pop, { toValue: 1, useNativeDriver: Platform.OS !== 'web', friction: 8, tension: 110 });
     anim.start();
     return () => anim.stop();
   }, [visible, pop]);

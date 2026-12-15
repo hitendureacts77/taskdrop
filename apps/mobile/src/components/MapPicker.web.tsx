@@ -45,7 +45,7 @@ function GlPicker({ lib, lat, lng, zoom = 15, onMoved, height, radius = 12, cont
       cooperativeGestures: true,
     });
     noRotation(m);
-    const up = (on: boolean) => Animated.spring(lift, { toValue: on ? 1 : 0, useNativeDriver: true, friction: 6, tension: 140 }).start();
+    const up = (on: boolean) => Animated.spring(lift, { toValue: on ? 1 : 0, useNativeDriver: false, friction: 6, tension: 140 }).start();
     m.on('dragstart', () => {
       dragging.current = true;
       up(true);
@@ -87,7 +87,7 @@ function GlPicker({ lib, lat, lng, zoom = 15, onMoved, height, radius = 12, cont
   // The pin drops onto the map when it opens.
   useEffect(() => {
     if (reduced) return;
-    const anim = Animated.spring(landed, { toValue: 1, useNativeDriver: true, friction: 6, tension: 60 });
+    const anim = Animated.spring(landed, { toValue: 1, useNativeDriver: false, friction: 6, tension: 60 });
     anim.start();
     return () => anim.stop();
   }, [landed, reduced]);

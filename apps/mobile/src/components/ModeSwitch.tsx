@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, Text as RNText, View } from 'react-native';
+import { Platform, Animated, Pressable, Text as RNText, View } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { useMode } from '../providers/ModeProvider';
 import { useSwitchMode } from '../lib/useSwitchMode';
@@ -40,7 +40,7 @@ export function ModeSwitch({
       pos.setValue(index);
       return;
     }
-    const anim = Animated.spring(pos, { toValue: index, useNativeDriver: true, friction: 7, tension: 120 });
+    const anim = Animated.spring(pos, { toValue: index, useNativeDriver: Platform.OS !== 'web', friction: 7, tension: 120 });
     anim.start();
     return () => anim.stop();
   }, [index, pos, reduced]);

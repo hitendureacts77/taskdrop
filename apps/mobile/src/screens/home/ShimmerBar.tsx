@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Animated } from 'react-native';
+import { Platform, Animated } from 'react-native';
 import { type Theme } from '../../theme';
 
 /** Shimmering skeleton bar, standing in for the markup's tdShim background-position animation. */
@@ -18,8 +18,8 @@ export function ShimmerBar({
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(opacity, { toValue: 1, duration: 575, useNativeDriver: true }),
-        Animated.timing(opacity, { toValue: 0.45, duration: 575, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 1, duration: 575, useNativeDriver: Platform.OS !== 'web' }),
+        Animated.timing(opacity, { toValue: 0.45, duration: 575, useNativeDriver: Platform.OS !== 'web' }),
       ]),
     );
     loop.start();

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Animated, Easing, Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { HeroCard, heroStops } from './Hero';
 import { Drop } from './Ripples';
@@ -42,8 +42,8 @@ export function MoneyHero({
 
   useEffect(() => {
     const a = reduced
-      ? Animated.timing(enter, { toValue: 1, duration: 180, useNativeDriver: true })
-      : Animated.spring(enter, { toValue: 1, damping: 18, stiffness: 150, mass: 0.9, useNativeDriver: true });
+      ? Animated.timing(enter, { toValue: 1, duration: 180, useNativeDriver: Platform.OS !== 'web' })
+      : Animated.spring(enter, { toValue: 1, damping: 18, stiffness: 150, mass: 0.9, useNativeDriver: Platform.OS !== 'web' });
     a.start();
     return () => a.stop();
   }, [enter, reduced]);
@@ -78,7 +78,7 @@ export function MoneyHero({
   }, [float, shine, reduced]);
 
   const sink = (to: number) =>
-    Animated.spring(press, { toValue: to, damping: 15, stiffness: 320, mass: 0.6, useNativeDriver: true }).start();
+    Animated.spring(press, { toValue: to, damping: 15, stiffness: 320, mass: 0.6, useNativeDriver: Platform.OS !== 'web' }).start();
 
   const enterScale = enter.interpolate({ inputRange: [0, 1], outputRange: reduced ? [1, 1] : [0.96, 1] });
   const pressScale = press.interpolate({ inputRange: [0, 1], outputRange: [1, 0.982] });

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { View, Animated } from 'react-native';
+import { Platform, View, Animated } from 'react-native';
 import { useReducedMotion } from '../../lib/motion';
 import { useTheme } from '../../providers/ThemeProvider';
 
@@ -18,7 +18,7 @@ export function StepDot({ here, done, children }: { here: boolean; done: boolean
       return;
     }
     pop.setValue(0);
-    const anim = Animated.spring(pop, { toValue: 1, useNativeDriver: true, friction: 5, tension: 160 });
+    const anim = Animated.spring(pop, { toValue: 1, useNativeDriver: Platform.OS !== 'web', friction: 5, tension: 160 });
     anim.start();
     return () => anim.stop();
   }, [here, pop, reduced]);

@@ -32,3 +32,13 @@ test('leave unrelated layers and optional branches intact', () => {
   ];
   assert.deepEqual(guardLabelNumbers({ version: 8, sources: {}, layers }).layers, layers);
 });
+
+test('dark woodland retains its colour and opacity when the texture is missing', () => {
+  const fallback = { 'fill-color': 'rgb(32,32,32)', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 8, 0, 10, 0.8] };
+  const wood = { id: 'landcover_wood', type: 'fill', paint: { ...fallback, 'fill-pattern': 'wood-pattern' } };
+  const other = { ...wood, id: 'other' };
+  const changed = { ...wood, paint: { ...fallback, 'fill-pattern': 'new-pattern' } };
+  const result = guardLabelNumbers({ version: 8, sources: {}, layers: [wood, other, changed] });
+  assert.deepEqual(result.layers, [{ ...wood, paint: fallback }, other, changed]);
+  assert.equal(wood.paint['fill-pattern'], 'wood-pattern');
+});

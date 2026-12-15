@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text as RNText, Pressable, Modal, Animated, ActivityIndicator, Keyboard } from 'react-native';
+import { Platform, View, Text as RNText, Pressable, Modal, Animated, ActivityIndicator, Keyboard } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
 import { Icon, type IconName } from '../Icon';
 import { desktopButtonBox, hoverLighten, tx, type PressState } from '../primitives';
@@ -49,7 +49,7 @@ export function ConfirmDialog({
       pop.setValue(0);
       return;
     }
-    const anim = Animated.spring(pop, { toValue: 1, useNativeDriver: true, friction: 8, tension: 110 });
+    const anim = Animated.spring(pop, { toValue: 1, useNativeDriver: Platform.OS !== 'web', friction: 8, tension: 110 });
     anim.start();
     return () => anim.stop();
   }, [visible, pop]);

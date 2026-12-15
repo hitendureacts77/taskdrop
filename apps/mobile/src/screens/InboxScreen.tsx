@@ -156,9 +156,9 @@ export function InboxScreen() {
         windowSize={11}
         ListEmptyComponent={
           shown === null ? (
-            <>
+            <View>
               {[0, 1, 2].map((i) => <Shimmer key={i} height={64} style={{ marginTop: 12 }} />)}
-            </>
+            </View>
           ) : failed && (threads?.length ?? 0) === 0 ? (
             <LoadFailed onRetry={() => setRetry((n) => n + 1)} />
           ) : q.trim() ? (

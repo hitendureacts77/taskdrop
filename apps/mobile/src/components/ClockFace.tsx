@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text as RNText, Pressable, PanResponder, Animated, Easing, type LayoutChangeEvent } from 'react-native';
+import { Platform, View, Text as RNText, Pressable, PanResponder, Animated, Easing, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { useTheme } from '../providers/ThemeProvider';
 import { useReducedMotion } from '../lib/motion';
@@ -155,7 +155,7 @@ export function ClockFace({
       angle.setValue(target);
       return;
     }
-    const anim = Animated.timing(angle, { toValue: target, duration: 140, easing: Easing.out(Easing.quad), useNativeDriver: true });
+    const anim = Animated.timing(angle, { toValue: target, duration: 140, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' });
     anim.start();
     return () => anim.stop();
   }, [handValue, handCount, reduced, angle]);

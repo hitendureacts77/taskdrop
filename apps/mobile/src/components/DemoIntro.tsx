@@ -297,7 +297,7 @@ function DemoStage({
     }
     setShown(true);
     if (reduced) fade.setValue(1);
-    else Animated.timing(fade, { toValue: 1, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
+    else Animated.timing(fade, { toValue: 1, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' }).start();
   };
 
   const onContinue = () => {
@@ -326,7 +326,7 @@ function DemoStage({
   useEffect(() => {
     if (reduced) return;
     words.setValue(0);
-    const a = Animated.timing(words, { toValue: 1, duration: 240, easing: Easing.out(Easing.quad), useNativeDriver: true });
+    const a = Animated.timing(words, { toValue: 1, duration: 240, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' });
     a.start();
     return () => {
       a.stop();

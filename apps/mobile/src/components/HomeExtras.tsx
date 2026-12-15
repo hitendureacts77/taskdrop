@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text as RNText, Animated } from 'react-native';
+import { Platform, View, Text as RNText, Animated } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNav } from '../providers/NavProvider';
 import { useAuth } from '../providers/AuthProvider';
@@ -30,9 +30,9 @@ export function RotatingExample({ prefix, paused, style }: { prefix: string; pau
   useEffect(() => {
     if (reduced || paused) return;
     const id = setInterval(() => {
-      Animated.timing(fade, { toValue: 0, duration: 250, useNativeDriver: true }).start(() => {
+      Animated.timing(fade, { toValue: 0, duration: 250, useNativeDriver: Platform.OS !== 'web' }).start(() => {
         setI((n) => (n + 1) % ASK_EXAMPLES.length);
-        Animated.timing(fade, { toValue: 1, duration: 250, useNativeDriver: true }).start();
+        Animated.timing(fade, { toValue: 1, duration: 250, useNativeDriver: Platform.OS !== 'web' }).start();
       });
     }, ASK_CYCLE_MS);
     return () => clearInterval(id);

@@ -36,7 +36,7 @@ export function CreateFab({ bottom }: { bottom: number }) {
       toValue: to,
       duration: appeared.current ? FAB_SLIDE_MS : reduced ? 0 : 260,
       easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== 'web',
     });
     appeared.current = true;
     anim.start();
