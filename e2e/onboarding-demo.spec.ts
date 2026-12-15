@@ -38,11 +38,51 @@ async function enterAsGuest(page: Page) {
   await expect(title(page)).toBeVisible({ timeout: 15_000 });
 }
 
+test.beforeEach(async ({ page }) => {
+  // The app handles rejections globally, so pageerror alone misses an interrupted video start.
+  await page.addInitScript(() => {
+    window.addEventListener("unhandledrejection", ({ reason }) => {
+      if (reason?.name === "AbortError" && /play\(\)/.test(reason.message)) {
+        document.documentElement.dataset.interruptedPlay = "yes";
+      }
+    });
+  });
+});
+
+test.afterEach(async ({ page }) => {
+  await page.waitForTimeout(100); // A rejected play() dispatches unhandledrejection on the next turn.
+  expect(await page.locator("html").getAttribute("data-interrupted-play")).toBeNull();
+});
+
+test("Skip while the first clip is loading leaves no pending playback", async ({ page }) => {
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/functions/v1/app-media/**", async (route) => {
+    await wait;
+    await route.abort().catch(() => undefined);
+  });
+  try {
+    const requested = page.waitForRequest(/demo-hire-v\d+\.mp4/);
+    await enterAsGuest(page);
+    await requested;
+    await btn(page, "Skip").click();
+    await expect(title(page)).toHaveCount(0);
+  } finally {
+    release();
+  }
+});
+
 test("a new phone: sign-in first, then as a guest the demo opens once, Skip is back on Home, and the ? plays it again", async ({ page }) => {
+  const downloads = new Set<string>();
+  page.on("request", (request) => {
+    const clip = request.url().match(/demo-(hire|earn|map)-v\d+\.mp4/)?.[1];
+    if (clip) downloads.add(clip);
+  });
   await enterAsGuest(page);
   // Always Hire first, even though a new device starts on Earn.
   await expect(page.getByRole("tab", { name: /^(Hire side|Earn side|Map)$/ })).toHaveText(["Hire", "Earn", "Map"]);
   await expectPlaying(page, /demo-hire-v\d+\.mp4/);
+  expect([...downloads]).toEqual(["hire"]);
   await btn(page, "Continue").click();
   await expect.poll(async () => (await videoState(page))?.t ?? 0, { timeout: 15_000 }).toBeGreaterThanOrEqual(5.6);
 

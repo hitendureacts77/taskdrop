@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react';
-import { View, Text as RNText, Animated, Easing, StyleSheet, type ViewInstance } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { forwardRef, useEffect, useRef } from 'react';
+import { View, Text as RNText, Animated, Easing, Platform, StyleSheet, type ViewInstance } from 'react-native';
+import Svg, { Path, type PathProps } from 'react-native-svg';
 import { useApp } from '../providers/AppStateProvider';
 import { useTheme } from '../providers/ThemeProvider';
 import { fontFamilyFor } from '../theme';
@@ -12,7 +12,14 @@ import { useKeyboardClearance } from '../lib/useKeyboardClearance';
  * circle, tdDraw checkmark, and the tdUp toast).
  */
 
-const AnimatedPath = Animated.createAnimatedComponent(Path);
+// Animated injects collapsable=false for native views. SVG on web forwards it to the DOM.
+const WebPath = forwardRef<Path, PathProps & { collapsable?: boolean }>(function WebPath(
+  { collapsable: _collapsable, ...props },
+  ref,
+) {
+  return <Path ref={ref} {...props} />;
+});
+const AnimatedPath = Animated.createAnimatedComponent(Platform.OS === 'web' ? WebPath : Path);
 
 export function Overlays() {
   const { toast, burst } = useApp();

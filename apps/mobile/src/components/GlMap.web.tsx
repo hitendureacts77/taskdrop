@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type * as Gl from 'maplibre-gl';
 import { useLayout } from '../lib/layout';
 import { pageZoom } from '../lib/desktopScale';
-import { glStyleUrl } from '../lib/mapStyle';
+import { glStyleUrl, guardLabelNumbers } from '../lib/mapStyle';
 import { BASE_VECTOR_SOURCE, SRC, buildingLayer, shapeLayers, type LayerColours, type LayerSpec, type Shapes } from '../lib/mapLayers';
 
 /**
@@ -83,6 +83,7 @@ export function useMapLib(): MapLib | 'loading' | null {
 export function baseOptions(isDark: boolean): Partial<Gl.MapOptions> {
   return {
     style: glStyleUrl(isDark),
+    transformStyle: (_previous, next) => guardLabelNumbers(next),
     minZoom: GL_MIN_ZOOM,
     maxZoom: GL_MAX_ZOOM,
     renderWorldCopies: true,

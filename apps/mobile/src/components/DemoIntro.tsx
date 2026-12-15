@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { View, Text as RNText, Pressable, Image, Animated, Easing, useWindowDimensions, type ImageSourcePropType, type LayoutChangeEvent } from 'react-native';
+import { View, Text as RNText, Pressable, Image, Animated, Easing, Platform, useWindowDimensions, type ImageSourcePropType, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { StatusBar } from 'expo-status-bar';
@@ -35,6 +35,12 @@ const LOAD_TIMEOUT_MS = 8000;
 /** With no video, each line stays this long before the next. */
 const FALLBACK_STEP_MS = 5000;
 
+// Expo web stores this URL until the one visible VideoView mounts. Calling replace() on a mounted
+// video instead starts playback, then React sets src again and the browser aborts the pending play().
+function initialSource(key: DemoKey) {
+  return Platform.OS === 'web' ? demoUrl(key, process.env.EXPO_PUBLIC_SUPABASE_URL) : null;
+}
+
 export type DemoIntroProps = {
   /** The side the person is on: where the end leaves them, unless they pick the other bar. */
   side: DemoSide;
@@ -66,16 +72,16 @@ export function DemoIntro({ side: startSide, onSkip, onDone }: DemoIntroProps) {
     pl.loop = false;
     pl.timeUpdateEventInterval = 0.2;
   }, []);
-  // One player per video, made empty and filled only when needed, so nothing downloads before it can be watched.
+  // Native players start empty and cache the next clip only after the first frame.
   const players: Record<DemoKey, VideoPlayer> = {
-    hire: useVideoPlayer(null, setup),
-    earn: useVideoPlayer(null, setup),
-    map: useVideoPlayer(null, setup),
+    hire: useVideoPlayer(initialSource('hire'), setup),
+    earn: useVideoPlayer(initialSource('earn'), setup),
+    map: useVideoPlayer(initialSource('map'), setup),
   };
   const loaded = useRef<Set<DemoKey>>(new Set());
   const load = useCallback(
     (k: DemoKey) => {
-      if (loaded.current.has(k)) return;
+      if (Platform.OS === 'web' || loaded.current.has(k)) return;
       const uri = demoUrl(k, process.env.EXPO_PUBLIC_SUPABASE_URL);
       if (!uri) return;
       loaded.current.add(k);
@@ -222,7 +228,9 @@ function DemoStage({
     const gate = endGate(v.end);
     try {
       player.currentTime = 0;
-      player.play();
+      // Expo web discards the play promise. A Skip or a change of tab during loading would
+      // pause that pending request. Wait for this particular video element's first frame.
+      if (Platform.OS !== 'web') player.play();
     } catch {
       setFailed(true);
     }
@@ -241,9 +249,8 @@ function DemoStage({
           broken.current = true;
           setFailed(true);
         }
-        // A source set just now (a replay, or the map video before it had loaded): play once it can. On the web a
-        // play() sent before the file is there is dropped.
-        if (status === 'readyToPlay' && !done.current && !failedRef.current) player.play();
+        // Native players may need a second play request after replacing their source.
+        if (Platform.OS !== 'web' && status === 'readyToPlay' && !done.current && !failedRef.current) player.play();
       }),
     ];
     return () => subs.forEach((s) => s.remove());
@@ -284,6 +291,8 @@ function DemoStage({
       setFailed(false);
       setT(at);
       player.currentTime = at;
+      player.play();
+    } else if (Platform.OS === 'web') {
       player.play();
     }
     setShown(true);
