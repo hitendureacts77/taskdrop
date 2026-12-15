@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { StartupWait } from '../components/StartupWait';
 import { RoleTheme } from '../providers/ThemeProvider';
 import { useMode } from '../providers/ModeProvider';
 import { useAuth } from '../providers/AuthProvider';
@@ -16,9 +16,9 @@ import { usesWorkerColours } from '../lib/roleColours';
  * native stack.
  */
 function Routes() {
-  const { ready, session, postAuthRoute, guest } = useAuth();
+  const { ready, startupFailed, session, postAuthRoute, guest } = useAuth();
   const { mode } = useMode();
-  if (!ready) return <View style={{ flex: 1, backgroundColor: '#0F1012' }} />;
+  if (!ready) return <StartupWait failed={startupFailed} />;
   decideStart(postAuthRoute === 'setup' ? 'setup' : session || guest ? null : 'splash');
   return (
     // Earning, signed in or as a guest: the whole app turns royal blue. Sign-up and the

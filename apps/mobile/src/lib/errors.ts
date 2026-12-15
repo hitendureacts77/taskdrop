@@ -80,16 +80,28 @@ export function friendlyMessage(err: RawError, fallback = GENERIC): string {
 }
 
 /**
- * Where raw failures go. Dev builds print them so they can be fixed; release
- * builds stay quiet on the device. `installMonitoring` (lib/monitoring.ts)
+ * Where failures go. Dev builds print only a summary, since the original
+ * can include server data or OAuth URLs. `installMonitoring` (lib/monitoring.ts)
  * points `setErrorReporter` at Sentry; every failure the app wants seen goes
  * through `reportError`, nowhere else.
  */
 type Reporter = (err: unknown, context?: string) => void;
 
-let reporter: Reporter = (err, context) => {
-  if (__DEV__) console.warn(`[error${context ? `:${context}` : ''}]`, err);
-};
+export function warnDevError(err: unknown, context?: string): void {
+  if (!__DEV__) return;
+  const raw = err && typeof err === 'object' ? err as Partial<RawError> : {};
+  const status = typeof raw.status === 'number' && Number.isInteger(raw.status) && raw.status >= 100 && raw.status <= 599
+    ? raw.status : undefined;
+  const kind = apiFailureKind({
+    message: typeof err === 'string' ? err : typeof raw.message === 'string' ? raw.message : '',
+    code: typeof raw.code === 'string' ? raw.code : undefined,
+    status,
+  });
+  const source = context && /^[a-z][a-z._-]{0,47}$/i.test(context) ? context : 'unknown';
+  console.warn(`[error:${source}]`, kind, status ?? '');
+}
+
+let reporter: Reporter = warnDevError;
 
 export function setErrorReporter(fn: Reporter): void {
   reporter = fn;

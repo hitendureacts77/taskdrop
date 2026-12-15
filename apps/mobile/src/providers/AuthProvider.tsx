@@ -44,6 +44,7 @@ type AuthCtx = {
   session: Session | null;
   userId: string | null;
   ready: boolean;
+  startupFailed: boolean;
   /**
    * Set once, right when a Google sign-in completes on web -- the redirect
    * back is a full page load, so nothing in SignupScreen survives it to route
@@ -329,6 +330,7 @@ async function redeemAuthUrl(url: string): Promise<{ createdAt: string | undefin
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
+  const [startupFailed, setStartupFailed] = useState(false);
   const [postAuthRoute, setPostAuthRoute] = useState<SignInRoute | null>(null);
   const [guestChosen, setGuestChosen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -361,13 +363,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
     void (async () => {
       if (google && 'error' in google) {
-        console.error('[auth] Google sign-in returned an error:', google.error);
         const problem = googleReturnProblem(google.error);
+        if (problem) log.warn('Google sign-in failed', { step: 'redirect' });
         if (problem) setNotice(problem);
       } else if (google) {
         const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: google.idToken, nonce: google.nonce });
         if (error) {
-          console.error('[auth] signInWithIdToken failed:', error.code, error.message);
+          log.warn('Google sign-in failed', { step: 'id-token' });
           setNotice(apiError(error).message);
         } else if (alive) {
           await arrivedFromGoogle();
@@ -398,9 +400,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // in the client -- there is nothing here to catch, so this is the
           // only place that ever sees a rejected redirect_to, a cancelled
           // consent, or a provider-side failure.
-          console.error('[auth] Google sign-in returned an error:', oauthError);
           // Said out loud (a closed account, a failure), except when the person just backed out.
           const problem = googleReturnProblem(oauthError);
+          if (problem) log.warn('Google sign-in failed', { step: 'oauth' });
           if (problem) setNotice(problem);
         } else if (code) {
           // exchangeCodeForSession posts this argument as-is as `auth_code`
@@ -412,7 +414,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // flow_state_not_found for this reason alone, not a timing issue.
           const { error } = await exchangeCodeForSessionWithRetry(code);
           if (error) {
-            console.error('[auth] exchangeCodeForSession failed:', error.code, error.message);
+            log.warn('Google sign-in failed', { step: 'exchange' });
             setNotice(apiError(error).message);
           } else if (alive) {
             await arrivedFromGoogle();
@@ -432,7 +434,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               setPostAuthRoute(await postSignInRoute(data.user?.id ?? ''));
             }
           } catch (e) {
-            log.error('Google return link failed', { error: e instanceof Error ? e.message : String(e) });
+            log.error('Google return link failed', { step: 'cold-start' });
             if (e instanceof Error) setNotice(e.message);
           }
         }
@@ -446,7 +448,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setSession(data.session);
       setMonitoringUser(data.session?.user.id ?? null);
       setReady(true);
-    })();
+    })().catch(() => {
+      if (!alive) return;
+      log.error('Could not restore the sign-in session');
+      setStartupFailed(true);
+    });
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s);
       if (s) {
@@ -475,7 +481,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // auth session's result. redeemAuthUrl makes sure a code is spent once.
     const onLink = (url: string | null) => {
       if (!authCodeFrom(url)) return;
-      redeemAuthUrl(url!).catch((e) => log.error('Google return link failed', { error: e instanceof Error ? e.message : String(e) }));
+      redeemAuthUrl(url!).catch(() => log.error('Google return link failed', { step: 'resume' }));
     };
     const linkSub = Platform.OS === 'web' ? null : Linking.addEventListener('url', ({ url }) => onLink(url));
 
@@ -747,6 +753,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       session,
       userId: session?.user?.id ?? null,
       ready,
+      startupFailed,
       postAuthRoute,
       requestCode,
       verifyCode,
@@ -762,7 +769,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       notice,
       clearNotice,
     }),
-    [session, ready, postAuthRoute, requestCode, verifyCode, startWhatsApp, whatsAppStatus, finishWhatsApp, signInWithGoogle, signInWithApple, linkGoogle, signOut, guest, continueAsGuest, notice, clearNotice],
+    [session, ready, startupFailed, postAuthRoute, requestCode, verifyCode, startWhatsApp, whatsAppStatus, finishWhatsApp, signInWithGoogle, signInWithApple, linkGoogle, signOut, guest, continueAsGuest, notice, clearNotice],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
