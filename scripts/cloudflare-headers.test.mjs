@@ -22,7 +22,9 @@ test('staging: every base header, the staging CSP without vercel.live, noindex',
   }
   assert.match(text, /^  X-Robots-Tag: noindex, nofollow$/m);
   assert.doesNotMatch(text, /vercel\.live|assets\.vercel\.com|pusher/);
-  assert.match(csp(text), /sentry_key=599a574f/); // the staging Sentry project
+  // The staging Sentry project, in the EU organisation (plan 2.24). The US host stays allowed for builds made before the switch.
+  assert.match(csp(text), /; report-uri https:\/\/o\d+\.ingest\.de\.sentry\.io\/api\/\d+\/security\/\?sentry_key=[0-9a-f]{32}$/);
+  assert.match(csp(text), /connect-src [^;]*https:\/\/\*\.ingest\.us\.sentry\.io https:\/\/\*\.ingest\.de\.sentry\.io /);
 });
 
 test('production: its own CSP; noindex on the app screens only', () => {
@@ -32,6 +34,7 @@ test('production: its own CSP; noindex on the app screens only', () => {
   assert.equal(headersFor(vercel, 'production').global['X-Robots-Tag'], undefined);
   assert.doesNotMatch(text, /vercel\.live|assets\.vercel\.com|pusher/);
   assert.match(csp(text), /sentry_key=c27bc327/); // the production Sentry project
+  assert.doesNotMatch(csp(text), /ingest\.de\.sentry\.io/); // still the US organisation
   assert.equal((text.match(/Content-Security-Policy/g) ?? []).length, 1);
 });
 

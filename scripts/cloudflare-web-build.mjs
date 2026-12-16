@@ -25,6 +25,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderHeadersFile, renderRedirectsFile, routesFor, TARGETS, unhashedAssets } from './lib/cloudflare-headers.mjs';
+import { sentryUploadTarget } from './lib/sentry-target.mjs';
 import { preloadList } from '../apps/mobile/scripts/web-route-pages.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -90,9 +91,9 @@ function main() {
     if (!run('scan the web build for secrets', 'node', ['scripts/scan-build.mjs', 'apps/mobile/dist'])) fail('the build scan found a problem. Nothing was published.');
 
     // The upload script deletes every .map file whether or not it uploads, so it always runs. No token = skipped, not an error.
-    const hasToken = Boolean(env.SENTRY_AUTH_TOKEN || env.SENTRY_AUTH_TOKEN_TASKDROP_USERAPP);
+    const { tokenName, token } = sentryUploadTarget(env);
     const ok = run('web source maps', 'node', ['scripts/upload-web-sourcemaps.mjs']);
-    if (!hasToken) note('Sentry token not set: source maps not uploaded (removed from the build).');
+    if (!token) note(`${tokenName} not set: source maps not uploaded (removed from the build).`);
     else if (!ok) warn('Web source maps were not uploaded; web errors in Sentry will show minified stacks.');
   }
 

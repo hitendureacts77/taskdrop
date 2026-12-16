@@ -2,7 +2,7 @@
 
 | Alarm | Where it is set | What triggers it | How it reaches you |
 |---|---|---|---|
-| **Security spike** | Sentry, project `taskdrop`, Monitors, Alerts, "Security spike (refused logins, App Check, bad signatures, SMS limits)" (created 1 Nov 2026) | An issue tagged `security_event` (kinds: `refused_login`, `app_check_failed`, `bad_signature`, `sms_budget_hit`) that has happened at least 10 times. At most one email an hour per issue | Email to the Sentry members |
+| **Security spike** | Sentry, project `taskdrop` (staging: organisation `taskdrop-eu` since 16 Dec 2026), Monitors, Alerts, "Security spike (refused logins, App Check, bad signatures, SMS limits)" (created 1 Nov 2026) | An issue tagged `security_event` (kinds: `refused_login`, `app_check_failed`, `bad_signature`, `sms_budget_hit`) that has happened at least 10 times. At most one email an hour per issue | Email to the Sentry members |
 | **Sign-in codes sent, few used** | Database (migration 132) and the `sms-pumping-watch` Inngest job, every 15 minutes | 20 or more codes sent today and fewer than one in five used | Admin **Alerts** page and the team bell |
 | **Daily code limit** | `hit_sms_daily_cap` (migration 132) | 80% of today's limit used, and the limit reached | Admin **Alerts** page and the team bell |
 | **Self-dealing** | Migration 133 | A poster and the chosen worker share a UPI id, a bank account or an app install | Admin **Alerts** page and the team bell |

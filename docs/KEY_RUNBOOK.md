@@ -41,7 +41,7 @@ Do **not** try to delete a key from the code history. Copies may already exist, 
 
 | Key | If stolen | Cancel it here | Set it here |
 |---|---|---|---|
-| `SENTRY_AUTH_TOKEN`, `SENTRY_AUTH_TOKEN_ADMIN`, `SENTRY_AUTH_TOKEN_TASKDROP_USERAPP`, expo `SENTRY_AUTH_TOKEN` | Read or upload Sentry data | Sentry, Settings, Developer settings, Auth tokens, delete | Vercel (`taskdrop`, `taskdrop-admin`), Expo environment variables |
+| `SENTRY_AUTH_TOKEN`, `SENTRY_AUTH_TOKEN_ADMIN`, `SENTRY_AUTH_TOKEN_TASKDROP_USERAPP`, `SENTRY_AUTH_TOKEN_TASKDROP_EU` (staging, EU organisation), expo `SENTRY_AUTH_TOKEN` | Read or upload Sentry data | Sentry, Settings, Developer settings, Auth tokens, delete | Vercel (`taskdrop`, `taskdrop-admin`), Expo environment variables |
 | `EXPO_GOOGLE_MAPS_API_KEY`, `GOOGLE_MAPS_API_KEY` | Run up map and address-search charges (the daily cap on address search is 1,000, and a budget alert is set) | Google Cloud, APIs & Services, Credentials, delete the key | Vercel `taskdrop`, Expo, Supabase function secrets |
 | `GOOGLE_SERVICES_JSON` (Firebase, Android) | Send push messages as the app | Firebase console, Project settings, Service accounts, delete the key | Expo environment variable of that name (Secret) |
 | `EXPO_PUBLIC_APP_CHECK_DEBUG_TOKEN` (staging builds only) | Skip App Check on staging | Firebase console, App Check, Apps, debug tokens, delete | Expo build variable. It must never exist in production (plan task 5.9) |
