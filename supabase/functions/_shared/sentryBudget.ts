@@ -15,17 +15,23 @@ export const HOUR = 3600;
 export const DAY = 86_400;
 /** One kind of security event from one function: enough to pass the "seen 10 times" mark of the Sentry spike alert. */
 export const SECURITY_PER_HOUR = 12;
-/** The same error from the same function: five an hour show that it is still going on. */
-export const SAME_ERROR_PER_HOUR = 5;
+/** The same error from the same place: enough to show it is going on, too few to fill a pot and silence the others. */
+export const SAME_ERROR_PER_DAY = 10;
+/** The same error about the same payment or task: somebody is retrying, and the first few say all there is to say. */
+export const SAME_RECORD_PER_DAY = 3;
 /**
  * The most that may go out in a day, in three separate pots, so that forged logins cannot crowd out money errors.
- * Together they fit a 31-day month of Sentry's free 5,000 (a test holds that). `fatal` errors come on top.
+ * Staging and production count in their own databases but use one Sentry allowance, so staging gets the smaller share.
+ * Both together fit a 31-day month of Sentry's free 5,000 (a test holds that). `fatal` errors come on top.
  */
-export const PER_DAY = { security: 50, errors: 70, money: 40 } as const;
+export const PRODUCTION_PER_DAY = { security: 35, errors: 50, money: 35 } as const;
+export const TESTING_PER_DAY = { security: 12, errors: 16, money: 12 } as const;
 export const MONTHLY_ALLOWANCE = 5000;
+export type Pots = { security: number; errors: number; money: number };
+export const potsFor = (production: boolean): Pots => production ? PRODUCTION_PER_DAY : TESTING_PER_DAY;
 
 const MONEY = new Set(["money", "money-webhook", "razorpay", "razorpay-webhook", "money-moves", "money-payouts"]);
-/** True for the functions and jobs that move money: their errors have their own pot and are not thinned out. */
+/** True for the functions and jobs that move money: their errors have their own pot. */
 export const isMoney = (fn: string): boolean => MONEY.has(fn);
 
 /** The counter is per person; these counts belong to nobody. */
@@ -121,28 +127,32 @@ export function makeBudget(rpc: Rpc | null, now: () => number = Date.now): Budge
   };
 }
 
-/** Whether a security event may go out: the hour's count for this kind and function, then the day's pot. */
-export async function allowSecurity(budget: Budget, kind: string, fn: string): Promise<boolean> {
-  // A wrong amount is money: it is never thinned out, and only shares the money pot.
-  if (kind === "amount_mismatch") return await budget.allow("day:money", PER_DAY.money, DAY);
-  return await budget.allow(`security:${kind}:${fn}`, SECURITY_PER_HOUR) &&
-    await budget.allow("day:security", PER_DAY.security, DAY);
+type Report = { fn: string; kind: string; message: string; step?: string; record?: string };
+
+/** One error: first its own count for the day, then the pot. `record` is the id of the payment or task it is about. */
+async function allowOne(budget: Budget, pots: Pots, pot: keyof Pots, r: Report): Promise<boolean> {
+  const name = errorBucket([r.fn, r.step ?? "", r.record ?? ""].join("|"), r.kind, r.message);
+  return await budget.allow(name, r.record ? SAME_RECORD_PER_DAY : SAME_ERROR_PER_DAY, DAY) &&
+    await budget.allow(`day:${pot}`, pots[pot], DAY);
 }
 
-/** Whether an error that is not `fatal` may go out. */
-export async function allowError(budget: Budget, fn: string, type: string, message: string): Promise<boolean> {
-  // Two money errors with the same words are two payments to look at, so "the same error" does not apply to them.
-  if (isMoney(fn)) return await budget.allow("day:money", PER_DAY.money, DAY);
-  return await budget.allow(errorBucket(fn, type, message), SAME_ERROR_PER_HOUR) &&
-    await budget.allow("day:errors", PER_DAY.errors, DAY);
+/** Whether an error that is not `fatal` may go out. Two payments with the same problem are two records, so both do. */
+export const allowError = (budget: Budget, pots: Pots, r: Report): Promise<boolean> =>
+  allowOne(budget, pots, isMoney(r.fn) ? "money" : "errors", r);
+
+/** Whether a security event may go out. A wrong amount is money, so it counts per payment and uses the money pot. */
+export async function allowSecurity(budget: Budget, pots: Pots, kind: string, fn: string, record?: string): Promise<boolean> {
+  if (kind === "amount_mismatch") return await allowOne(budget, pots, "money", { fn, kind, message: kind, record });
+  return await budget.allow(`security:${kind}:${fn}`, SECURITY_PER_HOUR) &&
+    await budget.allow("day:security", pots.security, DAY);
 }
 
 /**
  * A short name for "the same error from the same place": the numbers and ids in the message are left out, so
  * "task 12 failed" and "task 13 failed" count together. Hashed, so no message text is kept in the database.
  */
-export function errorBucket(fn: string, type: string, message: string): string {
-  const text = `${fn}|${type}|${message.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, "#").replace(/\d+/g, "#").slice(0, 300)}`;
+export function errorBucket(from: string, type: string, message: string): string {
+  const text = `${from}|${type}|${message.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, "#").replace(/\d+/g, "#").slice(0, 300)}`;
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
   return `error:${(h >>> 0).toString(16)}`;

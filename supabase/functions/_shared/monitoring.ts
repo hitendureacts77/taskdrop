@@ -1,8 +1,9 @@
 import { secret } from "./secrets.ts";
+import { isProductionProject } from "./safetyAlarm.ts";
 import { parseStack } from "./stack.ts";
 import { scrubText } from "./scrub.ts";
 import { withCors } from "./cors.ts";
-import { allowError, allowSecurity, type Budget, type Db, makeBudget, makeDb, sentryTrouble, tellTeamOnce } from "./sentryBudget.ts";
+import { allowError, allowSecurity, type Budget, type Db, makeBudget, makeDb, potsFor, sentryTrouble, tellTeamOnce } from "./sentryBudget.ts";
 
 /**
  * Sentry for the Edge Functions, if SENTRY_DSN is configured (as an Edge
@@ -44,6 +45,8 @@ function database(): Db | null {
 }
 let budgetOnce: Budget | undefined;
 const budget = () => (budgetOnce ??= makeBudget(database()?.rpc ?? null));
+/** Told apart by the database the server is on, not by a setting: a setting left out must not give staging the bigger share. */
+const pots = () => potsFor(isProductionProject(Deno.env.get("SUPABASE_URL")));
 
 /** Sentry is throwing our errors away: say so in the function logs and, once a day, on the admin Alerts page. */
 let troubleHour = 0;
@@ -77,9 +80,9 @@ async function send(d: Dsn, items: [Record<string, unknown>, Record<string, unkn
  * mean money moved and the books do not know (a payout or refund made but not
  * recorded): the alert rules page on that level.
  *
- * Counted over all server copies (sentryBudget.ts): the same error at most 5 times an hour and a limited number a day,
- * so one broken screen cannot use up the month's allowance. Money errors have their own daily pot and are never thinned
- * out for being alike; `fatal` is never held back. What is held back is written to the function logs.
+ * Counted over all server copies (sentryBudget.ts): the same error at most 10 times a day, inside a daily total, so one
+ * broken screen cannot use up the month's allowance. Money errors have their own total. When an error is about one
+ * payment or task, pass its id as `record`: then each one is counted for itself. `fatal` is never held back. What is held back is written to the function logs.
  */
 export async function captureServerError(
   err: unknown,
@@ -92,7 +95,8 @@ export async function captureServerError(
     const id = crypto.randomUUID().replace(/-/g, "");
     const e = err instanceof Error ? err : new Error(typeof err === "object" && err !== null && "message" in err ? String((err as { message: unknown }).message) : String(err));
     const from = context.fn ?? context.job ?? "";
-    if (level !== "fatal" && !(await allowError(budget(), from, e.name, e.message))) {
+    const report = { fn: from, kind: e.name, message: e.message, step: context.step ?? context.op, record: context.record ?? context.task_id };
+    if (level !== "fatal" && !(await allowError(budget(), pots(), report))) {
       console.error(`${from}: not sent to Sentry (limit reached): ${scrubText(e.message)}`);
       return;
     }
@@ -125,18 +129,18 @@ export async function captureServerError(
  *   sms_code_sent      a real sign-in SMS went out (a sudden rise is SMS pumping)
  *   sms_budget_hit     the per-address or daily limit on sign-in codes stopped a request
  *
- * At most 12 per kind and function an hour and 50 a day in all are sent, counted over all server copies
+ * At most 12 per kind and function an hour are sent, inside a daily total, counted over all server copies
  * (sentryBudget.ts): enough for the "seen 10 times" alert, without letting an attack use up the allowance.
- * `amount_mismatch` is money: it uses the money pot and is never thinned out.
+ * `amount_mismatch` is money: it uses the money total and is counted per payment (`record`, its id).
  * No phone number, name, address or token is ever included: counts only.
  */
 export type SecurityKind = "refused_login" | "app_check_failed" | "bad_signature" | "amount_mismatch" | "sms_code_sent" | "sms_budget_hit";
 
-export async function captureSecurityEvent(kind: SecurityKind, fn: string): Promise<void> {
+export async function captureSecurityEvent(kind: SecurityKind, fn: string, record?: string): Promise<void> {
   try {
     const d = await dsn();
     if (!d) return;
-    if (!(await allowSecurity(budget(), kind, fn))) {
+    if (!(await allowSecurity(budget(), pots(), kind, fn, record))) {
       console.warn(fn + ": not sent to Sentry (limit reached): security " + kind);
       return;
     }

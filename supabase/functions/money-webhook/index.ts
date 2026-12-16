@@ -164,16 +164,16 @@ async function afterAnswer(
   try {
     if (result === "amount_mismatch") {
       await logServer("error", "money-webhook", "paid amount differs from what we hold, kept for staff", { event: kind });
-      await captureSecurityEvent("amount_mismatch", "money-webhook");
+      await captureSecurityEvent("amount_mismatch", "money-webhook", holdId ?? undefined);
     }
     if (result === "alerted") {
-      await captureServerError(new Error(`Razorpay reported ${kind}`), { fn: "money-webhook", step: "move_failed" });
+      await captureServerError(new Error(`Razorpay reported ${kind}`), { fn: "money-webhook", step: "move_failed", ...(holdId ? { record: holdId } : {}) });
     }
     if (result === "refund" && holdId) {
       // Paid for a hire that had ended: send it straight back. money-moves retries this if it does not finish.
       await providerForHold(admin, keys, holdId)
         .then((provider) => runMoves(admin, provider, holdId))
-        .catch((e) => captureServerError(e, { fn: "money-webhook", step: "late_refund" }));
+        .catch((e) => captureServerError(e, { fn: "money-webhook", step: "late_refund", ...(holdId ? { record: holdId } : {}) }));
     }
     await logServer("info", "money-webhook", "message", { event: kind, result });
   } catch (e) {

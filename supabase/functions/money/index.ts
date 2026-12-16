@@ -312,11 +312,11 @@ Deno.serve(guarded("money", async (req: Request) => {
         const o = await runCapture(admin, provider, fund.id);
         await logServer("info", "money", "capture ran", { task_id: taskId, done: o.done });
         if (o.done === "held" && o.note) {
-          await captureServerError(new Error("invite extra refund refused"), { fn: "money", step: "capture_extra" });
+          await captureServerError(new Error("invite extra refund refused"), { fn: "money", step: "capture_extra", record: String(fund.id) });
         }
       } catch (e) {
         // The hourly money-moves run retries; the person needs no error here.
-        await captureServerError(e, { fn: "money", step: "capture" });
+        await captureServerError(e, { fn: "money", step: "capture", record: String(fund.id) });
       }
       const { data: after } = await admin.from("task_funds").select("status").eq("id", fund.id).maybeSingle();
       return json({ ok: true, status: after?.status ?? fund.status });
@@ -346,7 +346,7 @@ Deno.serve(guarded("money", async (req: Request) => {
     }
     if (res === "amount_mismatch") {
       await logServer("error", "money", "invite payment differs from the round, kept for staff", { task_id: taskId });
-      await captureSecurityEvent("amount_mismatch", "money");
+      await captureSecurityEvent("amount_mismatch", "money", String(taskId));
     }
     // 'already' is not "the invites went out": read the round again (a wrong amount also sets its payment).
     const after = res === "already"
@@ -394,11 +394,11 @@ Deno.serve(guarded("money", async (req: Request) => {
       // The hold stays awaiting_payment, so the app keeps polling: alert staff the first time only.
       if (String(hold.note ?? "").startsWith("amount_mismatch")) return json({ ok: true, status: "amount_mismatch" });
       await logServer("error", "money", "paid amount differs from the hold, kept for staff", { task_id: taskId });
-      await captureSecurityEvent("amount_mismatch", "money");
+      await captureSecurityEvent("amount_mismatch", "money", String(taskId));
     }
     if (res === "refund") {
       // Paid for a hire that had ended: send it straight back.
-      await runMoves(admin, provider, hold.id).catch((e) => captureServerError(e, { fn: "money", step: "late_refund" }));
+      await runMoves(admin, provider, hold.id).catch((e) => captureServerError(e, { fn: "money", step: "late_refund", record: String(hold.id) }));
     }
     // 'already' is not "held": the webhook may have got there first and found the hire ended (sent back) or
     // the amount wrong (kept for staff). Read the hold again and say what it is.

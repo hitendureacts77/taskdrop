@@ -10,10 +10,12 @@ import {
   makeBudget,
   makeDb,
   MONTHLY_ALLOWANCE,
-  PER_DAY,
+  potsFor,
+  PRODUCTION_PER_DAY,
   type Rpc,
   sentryTrouble,
   tellTeamOnce,
+  TESTING_PER_DAY,
 } from "./sentryBudget.ts";
 
 /** The database's counter, shared by every server copy. */
@@ -77,7 +79,7 @@ test("an unreachable counter is left alone for a minute, so an outage slows noth
 test("the counter row is stamped with the end of its window, so housekeeping leaves it until then", async () => {
   const lengths: number[] = [];
   const budget = makeBudget((_n, args) => { lengths.push(Number(args.p_window_seconds)); return Promise.resolve(true); });
-  await allowSecurity(budget, "refused_login", "api");
+  await allowSecurity(budget, PRODUCTION_PER_DAY, "refused_login", "api");
   assert.deepEqual(lengths, [-3600, -86400]);
   // The same sum as api_rate_hit: floor(now / length) * length.
   const now = 1_797_391_670;
@@ -87,30 +89,44 @@ test("the counter row is stamped with the end of its window, so housekeeping lea
   }
 });
 
-test("a whole month at the limit fits the allowance", () => {
-  assert.ok((PER_DAY.security + PER_DAY.errors + PER_DAY.money) * 31 <= MONTHLY_ALLOWANCE);
+test("a whole month at the limit fits the allowance, staging and production together", () => {
+  const day = (p: typeof PRODUCTION_PER_DAY | typeof TESTING_PER_DAY) => p.security + p.errors + p.money;
+  assert.ok((day(PRODUCTION_PER_DAY) + day(TESTING_PER_DAY)) * 31 <= MONTHLY_ALLOWANCE);
+  assert.equal(potsFor(true), PRODUCTION_PER_DAY);
+  assert.equal(potsFor(false), TESTING_PER_DAY);
 });
+
+const pots = PRODUCTION_PER_DAY;
+const late = { fn: "razorpay", kind: "Error", message: "a top-up was paid after top-ups closed: refund it", step: "late_topup" };
 
 test("an attack uses up its own pot only: money errors and other errors still go out", async () => {
   const rpc = sharedCounter();
   let sent = 0;
-  for (let i = 0; i < 500; i++) if (await allowSecurity(makeBudget(rpc), "bad_signature", `fn${i % 20}`)) sent++;
-  assert.equal(sent, PER_DAY.security);
-  assert.equal(await allowError(makeBudget(rpc), "money", "Error", "x"), true);
-  assert.equal(await allowError(makeBudget(rpc), "api", "Error", "x"), true);
-  assert.equal(await allowSecurity(makeBudget(rpc), "amount_mismatch", "money"), true);
+  for (let i = 0; i < 500; i++) if (await allowSecurity(makeBudget(rpc), pots, "bad_signature", `fn${i % 20}`)) sent++;
+  assert.equal(sent, pots.security);
+  assert.equal(await allowError(makeBudget(rpc), pots, { fn: "money", kind: "Error", message: "x" }), true);
+  assert.equal(await allowError(makeBudget(rpc), pots, { fn: "api", kind: "Error", message: "x" }), true);
+  assert.equal(await allowSecurity(makeBudget(rpc), pots, "amount_mismatch", "money", "t1"), true);
 });
 
-test("the same words from a money function are separate payments: none is dropped for being alike", async () => {
+test("the same problem on many payments is reported for each of them", async () => {
   const rpc = sharedCounter();
-  let money = 0;
-  let other = 0;
-  for (let i = 0; i < 20; i++) {
-    if (await allowError(makeBudget(rpc), "razorpay", "Error", "a top-up was paid after top-ups closed: refund it")) money++;
-    if (await allowError(makeBudget(rpc), "api", "Error", "the list could not be read")) other++;
+  let sent = 0;
+  for (let i = 0; i < 20; i++) if (await allowError(makeBudget(rpc), pots, { ...late, record: `payment-${"abcdefghijklmnopqrst"[i]}` })) sent++;
+  assert.equal(sent, 20);
+});
+
+test("one repeating money fault cannot silence the other money errors", async () => {
+  const rpc = sharedCounter();
+  let checkout = 0;
+  let resync = 0;
+  for (let i = 0; i < 500; i++) {
+    if (await allowError(makeBudget(rpc), pots, { fn: "money", kind: "Error", message: "checkout refused", step: "checkout" })) checkout++;
+    if (await allowSecurity(makeBudget(rpc), pots, "amount_mismatch", "razorpay", "payment-a")) resync++;
   }
-  assert.equal(money, 20);
-  assert.equal(other, 5);
+  assert.equal(checkout, 10);
+  assert.equal(resync, 3);
+  assert.equal(await allowError(makeBudget(rpc), pots, { ...late, record: "payment-b" }), true);
 });
 
 test("makeDb fails loudly on a refusal and passes the answer on", async () => {
