@@ -14,3 +14,6 @@ d3089a849773afbc702805aaff7e69f77be1bc55:vercel.json:generic-api-key:21
 
 # vercel.json, the same public Sentry report address as above, seen again because the line was edited (hole H81, PR 1053).
 eafd2639687c9c9e556bbc164995350467c48126:vercel.json:generic-api-key:33
+
+# vercel.json, staging's report address in the EU Sentry organisation (plan 2.24): the same kind of public DSN key.
+98c9fc0c66f2afb4a2d9f88ad6aa700e3f0d479a:vercel.json:generic-api-key:27
