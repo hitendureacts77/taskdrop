@@ -4,7 +4,7 @@
  * It only builds the web app:
  *
  *   1. web export               npm run web:export
- *   2. scan the build           scripts/scan-build.mjs apps/mobile/dist  (task 2.18 D: a key in the bundle, or a missing build, stops the deploy)
+ *   2. scan the build           scripts/scan-build.mjs apps/mobile/dist  (task 2.18 D: a key in the bundle, an inline script the site's policy would block (H81), or a missing build, stops the deploy)
  *   3. web source maps          scripts/upload-web-sourcemaps.mjs  (warning only)
  *
  * Since 22 Nov 2026 (plan task 5.12) the staging backend (old-app contract, migrations, old-app database

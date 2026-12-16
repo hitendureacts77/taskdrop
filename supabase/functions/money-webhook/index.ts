@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2.116.0";
+import { CALLER_GONE_LOG, CALLER_GONE_STATUS, unlessGone } from "../_shared/callerGone.ts";
 import { background, guarded, captureSecurityEvent, captureServerError, logServer } from "../_shared/monitoring.ts";
 import { secret } from "../_shared/secrets.ts";
 import { type MoneyProvider, runMoves, type WebhookEvent } from "../_shared/money/index.ts";
@@ -55,7 +56,12 @@ Deno.serve(guarded("money-webhook", async (req: Request) => {
 
   // Razorpay needs no environment to read a signature or send a refund (only the simulated provider does).
   const keys: RazorpayConfig = { keyId, keySecret, webhookSecret };
-  const raw = await req.text();
+  const raw = await unlessGone(() => req.text());
+  if (raw === null) {
+    // Razorpay hung up mid-request; it sends the event again.
+    background(logServer("info", "money-webhook", CALLER_GONE_LOG));
+    return json({ ok: false, error: "The request did not arrive in full", code: "CALLER_GONE" }, CALLER_GONE_STATUS);
+  }
   let event = await taskdropAccountProvider(keys).verifyWebhook(raw, req.headers);
   if (!event && payoutsSecret && payoutsSecret !== webhookSecret) {
     event = await taskdropAccountProvider({ ...keys, webhookSecret: payoutsSecret }).verifyWebhook(raw, req.headers);
@@ -164,16 +170,16 @@ async function afterAnswer(
   try {
     if (result === "amount_mismatch") {
       await logServer("error", "money-webhook", "paid amount differs from what we hold, kept for staff", { event: kind });
-      await captureSecurityEvent("amount_mismatch", "money-webhook");
+      await captureSecurityEvent("amount_mismatch", "money-webhook", holdId ?? undefined);
     }
     if (result === "alerted") {
-      await captureServerError(new Error(`Razorpay reported ${kind}`), { fn: "money-webhook", step: "move_failed" });
+      await captureServerError(new Error(`Razorpay reported ${kind}`), { fn: "money-webhook", step: "move_failed", ...(holdId ? { record: holdId } : {}) });
     }
     if (result === "refund" && holdId) {
       // Paid for a hire that had ended: send it straight back. money-moves retries this if it does not finish.
       await providerForHold(admin, keys, holdId)
         .then((provider) => runMoves(admin, provider, holdId))
-        .catch((e) => captureServerError(e, { fn: "money-webhook", step: "late_refund" }));
+        .catch((e) => captureServerError(e, { fn: "money-webhook", step: "late_refund", ...(holdId ? { record: holdId } : {}) }));
     }
     await logServer("info", "money-webhook", "message", { event: kind, result });
   } catch (e) {

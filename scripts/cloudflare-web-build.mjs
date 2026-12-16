@@ -8,7 +8,7 @@
  *
  * It does what scripts/vercel-build.mjs does for the web part, then adds the Cloudflare files:
  *   1. web export           npm run web:export   (expo export + scripts/web-env-guard.mjs: noindex + robots.txt on staging)
- *   2. scan the build       scripts/scan-build.mjs apps/mobile/dist   (a key in the bundle stops the build)
+ *   2. scan the build       scripts/scan-build.mjs apps/mobile/dist   (a key in the bundle, or an inline script the site's policy would block, stops the build)
  *   3. Sentry source maps   scripts/upload-web-sourcemaps.mjs; skipped when the token is absent; the .map files are
  *                           deleted either way and the build fails if one is left
  *   4. _headers and _redirects written into apps/mobile/dist, from vercel.json and the app's screen addresses
