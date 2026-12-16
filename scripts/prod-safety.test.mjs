@@ -287,9 +287,12 @@ test('production moves as one release: guard, then database, then website, then 
     assert.ok(declared(db, name), `production-database.yml must declare ${name}`);
     assert.ok(y.includes(`      ${name}: \${{ secrets.${name} }}`), `the release must pass ${name}`);
   }
+  // Plan 2.24: staging reports to the EU Sentry organisation, production does not. Its token must not reach the release.
+  const STAGING_ONLY_SECRETS = ['SENTRY_AUTH_TOKEN_TASKDROP_EU'];
   for (const name of read(web)) {
     assert.ok(declared(web, name), `web-deploy.yml must declare ${name}`);
-    assert.ok(y.includes(`      ${name}: \${{ secrets.${name} }}`), `the release must pass ${name}`);
+    if (STAGING_ONLY_SECRETS.includes(name)) assert.ok(!y.includes(name), `the release must not pass ${name}`);
+    else assert.ok(y.includes(`      ${name}: \${{ secrets.${name} }}`), `the release must pass ${name}`);
     assert.ok(staging.includes(`      ${name}: \${{ secrets.${name} }}`), `deploy-staging must pass ${name}`);
   }
 });

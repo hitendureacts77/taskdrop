@@ -69,6 +69,9 @@ on:
         required: false
       SENTRY_AUTH_TOKEN_TASKDROP_USERAPP:
         required: false
+      # Staging only (plan 2.24): the EU organisation's upload token.
+      SENTRY_AUTH_TOKEN_TASKDROP_EU:
+        required: false
 
 concurrency:
   group: web-deploy-${{ inputs.target }}
@@ -149,6 +152,7 @@ jobs:
           EXPO_PUBLIC_COPYRIGHT_AGENT_ADDRESS: ${{ secrets.EXPO_PUBLIC_COPYRIGHT_AGENT_ADDRESS }}
           EXPO_PUBLIC_COPYRIGHT_AGENT_PHONE: ${{ secrets.EXPO_PUBLIC_COPYRIGHT_AGENT_PHONE }}
           SENTRY_AUTH_TOKEN_TASKDROP_USERAPP: ${{ secrets.SENTRY_AUTH_TOKEN_TASKDROP_USERAPP }}
+          SENTRY_AUTH_TOKEN_TASKDROP_EU: ${{ secrets.SENTRY_AUTH_TOKEN_TASKDROP_EU }}
 
       - name: upload to Cloudflare
         if: steps.ready.outputs.ok == 'true'

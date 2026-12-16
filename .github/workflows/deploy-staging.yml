@@ -90,4 +90,6 @@ jobs:
       EXPO_PUBLIC_COPYRIGHT_AGENT_ADDRESS: ${{ secrets.EXPO_PUBLIC_COPYRIGHT_AGENT_ADDRESS }}
       EXPO_PUBLIC_COPYRIGHT_AGENT_PHONE: ${{ secrets.EXPO_PUBLIC_COPYRIGHT_AGENT_PHONE }}
       SENTRY_AUTH_TOKEN_TASKDROP_USERAPP: ${{ secrets.SENTRY_AUTH_TOKEN_TASKDROP_USERAPP }}
+      # Staging reports to the EU Sentry organisation (plan 2.24). Production is never given this one.
+      SENTRY_AUTH_TOKEN_TASKDROP_EU: ${{ secrets.SENTRY_AUTH_TOKEN_TASKDROP_EU }}
 
