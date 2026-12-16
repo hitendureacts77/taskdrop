@@ -4,19 +4,21 @@ Checked 16 December 2026 on `redesigned-2.0` (user repo `5e75b2f0`, admin repo `
 
 **How it was checked.** The proof column names what was read: a file and line, a migration, a test, a workflow run or a live setting. The plan's word was not used as proof. Staging was only read. "Setting" means read from GitHub or the staging database on 16 December. Paths starting `admin:` are in the admin repo.
 
+**Counts (updated 16 Dec, evening).** 16 gaps: 2 fixed (1 and 6), 1 half fixed (7), 13 still open. Four of them wait for you: 3, 4, 5 and 9.
+
 **States.** Done · Partly · Missing · Does not apply (with the reason).
 
 ## 1. What is left, worst first
 
 | # | Gap | Why it matters | Smallest fix | Who |
 |---|---|---|---|---|
-| 1 | **The weekly scan of Git history for secrets has failed every Monday since at least 16 November, and nobody was told.** The scan on each change is green, which hides it | A real leak in the history would look the same as the four finds already known | Check the four finds, list only those by fingerprint, so the next red run means something. Send failed scheduled runs to the same alert as the production alarm | Claude (CI lane) |
+| 1 | **FIXED 16 Dec (PR 1052).** The weekly scan of Git history for secrets has failed every Monday since at least 16 November, and nobody was told.** The scan on each change is green, which hides it | A real leak in the history would look the same as the four finds already known | Done: the four finds were false alarms and are now listed by fingerprint, so the next red run means something. Also a new check that the tests' public key is accepted. Still to do, small: send failed scheduled runs to the same alert as the production alarm | Claude (CI lane) |
 | 2 | **The "hourly" production alarm ran only 12 times in the last 8 days, and the "every 15 minutes" uptime check about as often.** GitHub starts scheduled runs late or drops them | A production safety switch could be wrong for most of a day before anyone hears. Uptime Robot covers the staging website and admin; its production monitors are still yours to add (5.11) | Start the alarm from a timer that keeps time (Inngest or the database's own scheduler) instead of GitHub's, and add the three production monitors in Uptime Robot | Claude for the alarm, you for the monitors |
 | 3 | **Both code folders are public** and they hold this list, the plan's open holes and the emergency guide (H27) | No key is in them, but they are a map for an attacker | Make both private. First check what your GitHub plan keeps for private folders: branch rules, secret scanning and free build minutes can differ | You |
 | 4 | **GitHub's alerts for vulnerable packages are off in both repos**, and so are its security updates. The plan (1 Nov) says the alerts are on | The audit gate only speaks when someone opens a change, or on Monday | Turn on "Dependabot alerts" in both repos (Settings, Advanced Security) | You, or Claude with your yes |
 | 5 | **The admin repo has no required checks.** A change can be merged there while its checks are red. The user repo has four required checks | The admin holds the service key and the money actions | Require the same CI checks on the admin's `redesigned-2.0` | You, or Claude with your yes |
-| 6 | **Made-up names could lock staff out of password sign-in** (2.25, F6): the panel's sign-ins share one server address, and 40 wrong tries lock it | Anyone can do it, with no account | Built: admin PR 154. The full fix, `password-auth` trusting the real address sent by the panel, is a later change in this repo | Claude |
-| 7 | **The website keeps the sign-in token in browser storage, and the content policy still allows inline scripts and `eval`** | If a bad script ever ran on the page, it could take the session | Find what needs `unsafe-eval` and remove it first, then inline scripts by hash. Try it in report-only mode beside the live policy | Claude |
+| 6 | **FIXED 16 Dec (admin PR 154).** Made-up names could lock staff out of password sign-in (2.25, F6): the panel's sign-ins share one server address, and 40 wrong tries lock it | Anyone can do it, with no account | Fixed in admin PR 154. A later, wider change in this repo (`password-auth` trusting the real address sent by the panel) is optional | Claude |
+| 7 | **HALF FIXED 16 Dec (PR 1053).** The content policy no longer allows inline scripts or `eval`. The website still keeps the sign-in token in browser storage | If a bad script ever ran on the page, it could take the session | Script half done and checked signed in on Home, Messages, Explore and Account (nothing blocked); sign-in and payment pages not tried yet. Left: move the session out of browser storage (H81) | Claude |
 | 8 | **Passwords are not checked against known leaks.** Supabase's own switch needs the paid plan; ours refuses 18 common words | People reuse leaked passwords | Until the paid plan: ask the free Have I Been Pwned range service from `password-auth`. It gets the first 5 characters of a hash, never the password. Let the password through if the service is down | Claude, after your yes to the new service |
 | 9 | **Admin sign-in has no second step.** A code is asked only for money and team changes | A stolen staff password shows every customer record | Ask for the code at sign-in for Admin and Finance. The parts exist (`admin:src/lib/mfa-route.ts`). You chose to wait on this | You decide |
 | 10 | **The nightly production backup has the database but not the photos and videos** | Proof of work and dispute photos would be lost | A weekly copy of the two Storage buckets and ImageKit. Needed before real customers, not before | Claude, at launch |
@@ -86,7 +88,7 @@ Checked 16 December 2026 on `redesigned-2.0` (user repo `5e75b2f0`, admin repo `
 | **Secrets** | | | |
 | No key in the app, website or Git | Basics; nmn.gl; Appwrite; Lovable; YouTube | Done | `scripts/secret-guard.mjs`; `scripts/scan-build.mjs`; `android-bundle-scan.yml` green 16 Dec |
 | `.env` files never committed | nmn.gl; subagents | Done | `.gitignore` (`.env.*`); only `.env.example` is tracked |
-| Scan the whole Git history | architjn | Partly | `.github/workflows/secret-scan.yml`: each change green, every scheduled run red since at least 16 Nov. Gap 1 |
+| Scan the whole Git history | architjn | Partly | `.github/workflows/secret-scan.yml`: each change green, every scheduled run was red since at least 16 Nov; the 4 finds were false alarms and are listed (PR 1052, gap 1 fixed). The next scheduled run, on Monday, has not been seen yet |
 | GitHub stops a push that holds a key | Lovable overview | Done | Setting: secret scanning and push protection on, both repos |
 | Keys live in the server's secret store | Basics; Stripe document | Done | `supabase/functions/_shared/secrets.ts`; `supabase/migrations/20260914130000_016_vault_secrets_rpc.sql` |
 | Change a key if it leaks | nmn.gl | Does not apply | Your standing rule: no key changes |
@@ -95,7 +97,7 @@ Checked 16 December 2026 on `redesigned-2.0` (user repo `5e75b2f0`, admin repo `
 | Use a proven sign-in service and strong hashing | nmn.gl; Appwrite | Done | Supabase Auth; bcrypt limit handled in `supabase/functions/_shared/passwordRules.ts` |
 | Good passwords: length, no common words | Appwrite | Done | `supabase/functions/_shared/passwordRules.ts` (12 or more) |
 | Refuse passwords known from leaks | Lovable overview | Missing | `docs/SECURITY_OWASP.md:44`. Gap 8 |
-| Lock after many wrong tries | architjn; Appwrite | Done | `supabase/migrations/20261006110000_088_sign_in_throttle_hardening.sql`. The lock could be turned on staff: gap 6 |
+| Lock after many wrong tries | architjn; Appwrite | Done | `supabase/migrations/20261006110000_088_sign_in_throttle_hardening.sql`. The lock could be turned on staff: fixed in admin PR 154 (gap 6) |
 | Reset codes run out | architjn | Done | `supabase/functions/_shared/spentCode.ts`; fresh sign-in of 15 minutes in `passwordRules.ts` |
 | Confirm the email address | architjn | Does not apply | People sign in with a phone code or Google |
 | Sessions end, and can be ended everywhere | architjn; Lovable | Partly | Admin: 30 idle minutes, 12 hours (`admin:src/middleware.ts`). Phone and website sessions renew until signed out; ending them works (`supabase/tests/session_cutoff.test.sql`). Accepted for a consumer app |
@@ -120,7 +122,7 @@ Checked 16 December 2026 on `redesigned-2.0` (user repo `5e75b2f0`, admin repo `
 | **Input and output** | | | |
 | Check every input on the server | nmn.gl; Appwrite; Lovable | Done | `supabase/functions/api/core.ts:272` and the checks around it; 205 check rules in the database (setting) |
 | No SQL built from typed text | Appwrite; architjn | Done | Calls go through Supabase's client and database functions; `semgrep.yml` green 16 Dec |
-| No script injection | architjn | Done | No raw HTML in `apps/mobile/src` (searched); the policy itself is loose, gap 7 |
+| No script injection | architjn | Done | No raw HTML in `apps/mobile/src` (searched); the policy no longer allows inline scripts or `eval` (PR 1053, gap 7) |
 | Limit the size of a request | Appwrite | Done | `supabase/functions/api/http.ts:15` (256 KB) |
 | Errors tell the person nothing internal | MVP audit; architjn | Done | `supabase/functions/_shared/refusal.ts`; `supabase/functions/_shared/monitoring.ts:173` |
 | Treat text typed by people as data, not orders, in AI calls | Our addition | Done | `supabase/functions/_shared/aiGuard.ts:24`; `scripts/ai-injection-live.mjs` |
@@ -128,7 +130,7 @@ Checked 16 December 2026 on `redesigned-2.0` (user repo `5e75b2f0`, admin repo `
 | Limits per person and per address | nmn.gl; YouTube; Lovable | Done | `supabase/functions/api/ops.ts:30`; `supabase/migrations/20261211090000_370_api_rate_spend_ip.sql` |
 | HTTPS only | Appwrite; architjn | Done | `vercel.json:22`; `apps/mobile/app.json:42` |
 | Only our websites may call the API from a browser | Appwrite | Done | `supabase/functions/_shared/cors.ts:35`; `supabase/functions/_shared/corsOrigins.test.ts` |
-| Safety headers | Appwrite | Partly | `vercel.json:22-27`. The plan's "report only" note is out of date: the policy is enforced, but allows inline scripts and `eval`. Gap 7 |
+| Safety headers | Appwrite | Partly | `vercel.json:22-27`. The plan's "report only" note is out of date: the policy is enforced, and since 16 Dec (PR 1053) it no longer allows inline scripts or `eval`. Sign-in and payment pages not tried yet. Gap 7 |
 | Firewall, flood protection, attack mode | Basics; Appwrite | Partly | The host's automatic protection only; the attack switch was not looked at. Fix: write in `docs/RUNBOOK.md` where the switch is |
 | **Files** | | | |
 | Only certain file types and sizes | Appwrite | Done | Setting: both buckets limit type and size (50 MB, 20 MB); `supabase/functions/api/media.ts:70` |
