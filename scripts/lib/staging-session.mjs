@@ -3,12 +3,15 @@
 //
 // On staging the sign-in code comes back in the reply (`dev_otp_for_all`); this is refused for any other project.
 import { createClient } from '@supabase/supabase-js';
+import { takeStagingSlot } from './staging-slot.mjs';
 
 export const URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
 export const KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 if (!URL || !KEY) throw new Error('Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY (public values).');
 // The whole host must be staging's: a substring test would let `https://wjxvingpfbfvkfqhrguj.evil.example` through.
 if (new globalThis.URL(URL).hostname !== 'wjxvingpfbfvkfqhrguj.supabase.co') throw new Error('These tests only run against the staging project.');
+// One-shot local scripts hold the slot until process exit. CI queues separately.
+await takeStagingSlot();
 
 export const headers = { apikey: KEY, 'Content-Type': 'application/json', 'x-taskdrop-platform': 'web', 'x-taskdrop-app-version': '1.0.0' };
 

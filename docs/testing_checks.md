@@ -407,6 +407,19 @@ npm run web:export && grep -R "service_role\|sk_live\|rzp_live\|AIza\|BEGIN PRIV
 npm run test:e2e                   # Playwright against the test project
 ```
 
+### Keep staging test suites separate (Round 11, L2-2)
+
+The app's Playwright suite and scripts using `staging-session.mjs` now check GitHub for queued or running full browser and two-person tests. They share one local slot across checkouts. If busy, retry after the other run finishes. If GitHub rate limits the check, the runner also tries the signed-in GitHub CLI.
+
+From the user repository, run admin staging tests and one-off Node walks through the same slot. Pass the actual checkout or script path and set the usual staging environment first.
+
+```bash
+node scripts/staging-run.mjs --admin "../Taskdrop administrator" e2e/smoke.spec.ts
+node scripts/staging-run.mjs ./my-staging-walk.cjs
+```
+
+The check runs at startup. Coordinate with testers on other machines and avoid starting a new CI run during a local suite. Direct admin commands and standalone walks outside this wrapper do not reserve the slot.
+
 ## 2. Test identities and what each must be able to do
 
 | Identity | Purpose | Must be able to | Must not be able to |
