@@ -165,9 +165,9 @@ Other B-numbers from B30-B86 were not rechecked this round.
 - Proof: `planB b+c` passed in the e2e run on `c9af5e63` after the fix
 
 ### L2-2 · Staging database saturates when several test lanes run together
-- Level: Medium · Status: **Open, needs your call** (Supabase Pro waits for real-money day) · Repo: app · Class: Backend (capacity)
+- Level: Medium · Status: **Local overlap mitigated 16 Dec 2026** (capacity unchanged) · Repo: app · Class: Backend (capacity)
 - Current: with the browser suite, my walks and the admin tests running at once, the log shows "canceling statement due to statement timeout" and "cron job startup timeout"; one run of the browser suite had 20+ reds (map, Money tab, keepTask), the next, with less around it, passed 154. Admin pages timed out at 60 s. Expected: no timeouts. Cause is capacity, not code: the same ledger read takes 2 ms warm and 0.5 s cold
-- Rule for the rest of today: do not run the browser suite and the admin suite at the same time
+- Use the local staging slot for app tests and scripts/staging-run.mjs for admin and manual walks. This checks active CI at startup only. The staging snapshot showed 21 of 60 client connections, no lock waits and 975 scheduled jobs without failures in 24 hours. Concurrent capacity remains unproven.
 
 ### L2-3 · Low · Every page load shows two console lines in automated Chrome
 - "requestStorageAccess: Permission denied" and a 403 from the Firebase App Check exchange (reCAPTCHA does not trust headless Chrome). The server is in monitor mode and nothing breaks. Check once in your own Chrome that real people get no 403. Accept.

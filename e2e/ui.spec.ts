@@ -79,6 +79,26 @@ test.describe("signed in as the seed poster", () => {
     expect(errors).toEqual([]);
   });
 
+  test("reloading Settings keeps the signed-in account form open", async ({ page }) => {
+    await page.goto("/");
+    await expectSignedIn(page);
+    if (page.viewportSize()!.width < 600) {
+      await page.getByRole("tab", { name: "Profile" }).click();
+      await page.getByText("Account & settings", { exact: true }).first().click();
+    } else {
+      await page.getByText("Settings", { exact: true }).first().click();
+    }
+    // On a phone the account form covers the tab bar, so Home is not a sign-in check here.
+    const expectAccount = async () => {
+      await expect(page).toHaveURL(/\/account$/);
+      await expect(page.getByRole("textbox", { name: "Display name", exact: true })).toBeVisible();
+      await expect(page.getByRole("textbox", { name: "Username", exact: true })).toBeVisible();
+    };
+    await expectAccount();
+    await page.reload();
+    await expectAccount();
+  });
+
   test("the Money tab shows money in rupees", async ({ page }) => {
     // The seed account can use both sides; this checks the Hire side.
     await page.addInitScript(() => localStorage.setItem("taskdrop.mode", "poster"));
