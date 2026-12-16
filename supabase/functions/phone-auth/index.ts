@@ -7,6 +7,7 @@ import { acceptsPhone } from "../_shared/indianMobile.ts";
 import { accountFromMode, phoneCounterKey, smsRefusal } from "../_shared/sendCaps.ts";
 import { FAILED_SEND_PAUSE_SEC, undoFailedSend } from "../_shared/smsUndo.ts";
 import { spentCodePatch } from "../_shared/spentCode.ts";
+import { codeMatches, hashCode } from "../_shared/codeHash.ts";
 import { clientAddress, signInAddressKey } from "../_shared/clientIp.ts";
 import {
   WA_FINISH_MIN,
@@ -131,15 +132,6 @@ const TEST_PHONES = new Set(
     .map(normalise)
     .filter((p) => p.length === 10),
 );
-
-/** Constant-time comparison, so response time does not reveal how many leading digits matched. */
-function safeEqual(a: string, b: string): boolean {
-  const ea = new TextEncoder().encode(a);
-  const eb = new TextEncoder().encode(b);
-  let diff = ea.length ^ eb.length;
-  for (let i = 0; i < Math.max(ea.length, eb.length); i++) diff |= (ea[i] ?? 0) ^ (eb[i] ?? 0);
-  return diff === 0;
-}
 
 /**
  * The key the per-address budgets store for the caller (`auth-send` for codes, `wa-start` for WhatsApp starts). The
@@ -623,11 +615,13 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
     // it with no special-casing downstream.
     const code = DEV_BYPASS ? DEV_OTP : sixDigits();
     const sentAt = new Date(now).toISOString();
+    // Only the hash is written down (H48); the digits go to the phone and nowhere else.
+    const codeHash = await hashCode(phone, code, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
     const { error } = await admin.from("auth_codes").upsert(
       {
         phone,
-        code,
+        code: codeHash,
         // The guess budget carries across a resend. Resetting it here is what
         // made MAX_ATTEMPTS bypassable by alternating resend and guess.
         attempts: fresh ? prior!.attempts : 0,
@@ -667,7 +661,7 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
         .from("auth_codes")
         .update(undo)
         .eq("phone", phone)
-        .eq("code", code)
+        .eq("code", codeHash)
         .eq("last_sent_at", sentAt);
       if (undoErr) background(logServer("warn", "phone-auth", "could not undo a failed send", { error: undoErr.message }));
       // The provider's own words stay in the log above; the person gets a plain sentence (S1-18).
@@ -710,7 +704,7 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
       await admin.from("auth_codes").update(spentCodePatch()).eq("phone", phone);
       return json({ error: "That code expired. Request a new one." }, 400);
     }
-    if (!safeEqual(String(row.out_code), code)) {
+    if (!(await codeMatches(String(row.out_code), phone, code, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!))) {
       background(captureSecurityEvent("refused_login", "phone-auth"));
       return json({ error: "That code is not right" }, 400);
     }
