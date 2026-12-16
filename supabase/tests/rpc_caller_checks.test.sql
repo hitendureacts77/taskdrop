@@ -96,6 +96,8 @@ begin
        'can_read_task_message', 'can_send_task_message',
        -- tasks_read (297): the caller''s own sets, worked out once per query
        'my_bid_task_ids', 'my_assigned_task_ids', 'my_blocked_people', 'hidden_task_ids',
+       -- tasks_read (407): the open posts of suspended people, post ids only
+       'paused_task_ids',
        -- task-media owner delete / replace rules (306): a file in use stays
        'task_media_in_use'
      ]);
