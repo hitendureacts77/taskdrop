@@ -26,7 +26,7 @@ for (const scenario of ['success', 'rejected', 'missing CLI', 'missing token', '
         const assert = require('node:assert/strict');
         assert.equal(process.env.SENTRY_AUTH_TOKEN, 'test-eu');
         assert.deepEqual(process.argv.slice(2), ['sourcemaps','upload','--org','taskdrop-eu',
-          '--project','taskdrop','--strict','--wait-for','120',process.env.TEST_DIST]);
+          '--project','taskdrop','--ignore','sw.js','--strict','--wait-for','120',process.env.TEST_DIST]);
         assert.ok(require('node:fs').existsSync(process.env.TEST_MAP));
         console.log('mock upload');
         process.exitCode = Number(process.env.TEST_EXIT);
