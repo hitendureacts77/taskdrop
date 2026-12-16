@@ -35,6 +35,16 @@ export function policiesOf(config) {
   return (config.headers ?? []).flatMap((r) => r.headers).filter((h) => h.key === 'Content-Security-Policy').map((h) => h.value);
 }
 
+/**
+ * The production policy for the browser tests' own server (e2e/serve-dist.mjs), so a page the real rule would break
+ * fails there first. Reports are left out: a test run must not write to Sentry.
+ */
+export function policyForTests(config) {
+  const strictest = policiesOf(config).filter((p) => !scriptSources(p).some((s) => s.includes('vercel.live')));
+  if (strictest.length !== 1) throw new Error(`expected one production Content-Security-Policy in vercel.json, found ${strictest.length}`);
+  return strictest[0].split(';').map((d) => d.trim()).filter((d) => d && !/^report-(?:uri|to)\b/.test(d)).join('; ');
+}
+
 /** What in this page the policies would block. Plain sentences; empty when the page is fine. */
 export function blockedIn(html, policies) {
   const problems = [];
