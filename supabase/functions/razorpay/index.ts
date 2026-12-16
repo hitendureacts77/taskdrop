@@ -75,7 +75,7 @@ async function fundTask(admin: ReturnType<typeof createClient>, paymentId: strin
  */
 async function reportLateTopup(paymentId: string): Promise<void> {
   await logServer("error", "razorpay", "a top-up was paid after top-ups closed: refund it", { payment_id: paymentId });
-  await captureServerError(new Error("a top-up was paid after top-ups closed: refund it"), { fn: "razorpay", step: "late_topup" });
+  await captureServerError(new Error("a top-up was paid after top-ups closed: refund it"), { fn: "razorpay", step: "late_topup", record: paymentId });
 }
 
 /** Switch on the campaign a paid promotion payment was for (migration 177). Idempotent in the database. */
@@ -340,7 +340,7 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
     if (paid && !paidAmountMatches(row.amount_minor, link.amount_paid)) {
       if (payId) await admin.from("payments").update({ provider_payment_id: payId }).eq("id", row.id);
       await logServer("error", "razorpay", "paid amount differs from the record, held", { payment_id: row.id, purpose: row.purpose });
-      await captureSecurityEvent("amount_mismatch", "razorpay");
+      await captureSecurityEvent("amount_mismatch", "razorpay", String(row.id));
       return json({ ok: true, status: row.status, funded: false });
     }
 

@@ -113,7 +113,8 @@ begin
   end if;
   select string_agg(column_name, ', ') into v_bad
     from information_schema.columns
-   where table_schema = 'public' and table_name = 'profiles' and column_name <> 'payout_upi'
+   where table_schema = 'public' and table_name = 'profiles'
+     and column_name not in ('payout_upi', 'sessions_revoked_at', 'sessions_keep_session') -- server only (312b, 403)
      and not has_column_privilege('authenticated', 'public.profiles', column_name, 'SELECT');
   if v_bad is not null then
     raise exception 'FAIL G-04: signed-in people cannot read profiles column(s) %: decide them in api/columns.ts and grant select in a migration', v_bad;
@@ -127,7 +128,7 @@ begin
   if not pg_temp.gw_denied('select * from public.profiles limit 1') then
     raise exception 'FAIL G-04: a signed-in caller reads every column of profiles';
   end if;
-  if pg_temp.gw_denied('select id, display_name, sessions_revoked_at, sessions_keep_session, referral_code, weekly_goal_minor, earn_goal from public.profiles limit 1') then
+  if pg_temp.gw_denied('select id, display_name, referral_code, weekly_goal_minor, earn_goal from public.profiles limit 1') then
     raise exception 'FAIL G-04: a signed-in caller cannot read the columns the api asks for';
   end if;
   perform set_config('role', 'postgres', true);

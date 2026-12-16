@@ -31,16 +31,16 @@ What this does **not** change: database grants and row rules. The old app still 
 | loc_lat, loc_lng | public | The rounded public area (migration 074), used by the map. The exact spot is in `profile_private`. |
 | poster_rating_avg, poster_rating_count | public | Reputation. |
 | worker_rating_avg, worker_rating_count | public | Reputation. |
-| last_seen_at | public | "Active now" / "Active today" is a product feature. |
+| last_seen_at | public, rounded | "Active now" / "Active today" is a product feature. The exact time never leaves the server except on your own row (`api/lastSeen.ts`, H65): one answer for everyone active now, then the quarter of an hour, then the hour. |
 | live_until | public | Old "go live" time. Empty in practice, kept for the old app. |
 | onboarded_at, worker_onboarded_at | public | Shows whether the person finished set-up; the guest card shows them too. |
-| created_at, updated_at | public | "Member since". |
+| created_at, updated_at | public | "Member since". `updated_at` moves with every presence beat, so it is rounded like `last_seen_at`. |
 | deleted_at | public | Lets the app show "deleted account" in old threads. |
 | referral_code | private | Only the owner's Wallet screen reads it; nobody else needs another person's code. |
 | weekly_goal_minor | private | A person's own earnings goal (hole H45). The app reads it through `myStreaks`. |
 | earn_goal | private | Why the person earns: business sales, gig-style earning or other (migration 179). Asked in worker onboarding; only their own setup screens read it. |
-| sessions_revoked_at | private | When the person last signed out of all devices (H45). Used by the server only. |
-| sessions_keep_session | private | Which session survived that sign-out (H45). Used by the server only. |
+| sessions_revoked_at | private | When the person last signed out of all devices (H45). Used by the server only; signed-in people have no right to read it (migration 403). |
+| sessions_keep_session | private | Which session survived that sign-out (H45). Used by the server only; signed-in people have no right to read it (migration 403). |
 | payout_upi | private | Old UPI column, empty since migration 073 and replaced by payout destinations (H13). In no answer. Since migration 312b signed-in people hold no SELECT right on it at all (their profiles read right is a list of the other columns; a new column needs its own `grant select (col)`, see supabase/tests/gateway_lockdown.test.sql). |
 
 A person's **own** profile read adds only `referral_code`, `weekly_goal_minor` and `earn_goal`. The sign-out fields and `payout_upi` are in no `api` answer at all.

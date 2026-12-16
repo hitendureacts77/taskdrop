@@ -6,6 +6,8 @@
  * No Deno imports on purpose, so the tests run from Node.
  */
 
+import { callerGone } from "../_shared/callerGone.ts";
+
 /**
  * The largest request body the gateway reads. The biggest real call (a new task
  * with a long description, or a batch of 20 reads) is a few kilobytes; pictures
@@ -41,12 +43,12 @@ export function withGatewayHeaders(res: Response, requestId: string): Response {
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }
 
-export type Body = { ok: true; text: string } | { ok: false; reason: "too_large" };
+export type Body = { ok: true; text: string } | { ok: false; reason: "too_large" | "gone" };
 
 /**
  * The request body as text, read no further than `max` bytes. A declared length
  * over the cap is refused without reading; a body that keeps coming past it is
- * cut off as soon as it crosses.
+ * cut off as soon as it crosses. A caller that hangs up while sending is `gone`; any other failure is thrown.
  */
 export async function readBody(req: Request, max = MAX_BODY_BYTES): Promise<Body> {
   const declared = Number(req.headers.get("content-length") ?? "");
@@ -56,7 +58,14 @@ export async function readBody(req: Request, max = MAX_BODY_BYTES): Promise<Body
   const parts: Uint8Array[] = [];
   let size = 0;
   for (;;) {
-    const { done, value } = await reader.read();
+    let chunk: ReadableStreamReadResult<Uint8Array>;
+    try {
+      chunk = await reader.read();
+    } catch (e) {
+      if (callerGone(e)) return { ok: false, reason: "gone" };
+      throw e;
+    }
+    const { done, value } = chunk;
     if (done) break;
     size += value.byteLength;
     if (size > max) {
