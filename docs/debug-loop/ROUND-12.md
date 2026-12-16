@@ -37,13 +37,13 @@ Closed for now: 1046 and 1047 (native packages need a new APK, and `@types/react
 | H55 | Recommend accept |
 | B18 | Recommend accept |
 | B21 | A hire waiting for the worker's UPI never ends (3 on staging since 9 Dec). Recommended: remind after 24 hours, reopen after 3 days. Your choice |
-| H68 | Decided 11 Nov, not built |
-| Suspended customer | Signed-in people can still see a suspended customer's open posts and send offers. Open |
+| H68 | Fixed 16 Dec, PR 1063 |
+| Suspended customer | Fixed 16 Dec, PR 1062 (migration 407) |
 | H27 | Make both repos private |
 | Dependabot alerts | Off in both repos. Turn on |
 | Admin repo | Required checks not set |
-| Phone | Unlock it for the screen-by-screen walk |
-| 2.25 | Yes or no to the Claude Security scan of the user repo (the only part left there) |
+| Phone | Done 16 Dec, Earn side: no crashes. Hire Home not walked |
+| 2.25 | You said yes. Scan part-way, no findings reported yet |
 
 ## Counts
 
