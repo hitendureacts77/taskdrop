@@ -14,6 +14,7 @@
  *
  *   node scripts/upload-web-sourcemaps.mjs [dist-dir]
  */
+import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -33,20 +34,30 @@ function maps(dir) {
 
 const { org, project, tokenName, token } = sentryUploadTarget(process.env);
 
-let ok = false;
-if (!token) {
-  console.log(`[sourcemaps] ${tokenName} is not set; nothing uploaded to ${org}.`);
-} else {
-  const cli = join("node_modules", ".bin", process.platform === "win32" ? "sentry-cli.cmd" : "sentry-cli");
-  const r = spawnSync(cli, ["sourcemaps", "upload", "--org", org, "--project", project, dist], {
-    stdio: "inherit",
-    shell: process.platform === "win32",
-    env: { ...process.env, SENTRY_AUTH_TOKEN: token },
-  });
-  ok = r.status === 0;
-}
-
 const found = existsSync(dist) ? maps(dist) : [];
-for (const f of found) rmSync(f);
-console.log(`[sourcemaps] removed ${found.length} .map file(s) from ${dist}`);
-process.exit(ok ? 0 : 1);
+let ok = false;
+try {
+  if (!found.length) {
+    console.error("[sourcemaps] No source maps found in the export.");
+  } else if (!token) {
+    console.log(`[sourcemaps] ${tokenName} is not set; nothing uploaded to ${org}.`);
+  } else {
+    // npm can keep the SDK's CLI under apps/mobile or hoist it to the root.
+    // Execute its JS entry directly so paths with spaces work without a shell.
+    const mobile = createRequire(new URL("../apps/mobile/package.json", import.meta.url));
+    const cli = mobile.resolve("@sentry/cli/bin/sentry-cli");
+    const result = spawnSync(process.execPath, [
+      cli, "sourcemaps", "upload", "--org", org, "--project", project,
+      "--strict", "--wait-for", "120", dist,
+    ], { stdio: "inherit", env: { ...process.env, SENTRY_AUTH_TOKEN: token } });
+    if (result.error) throw result.error;
+    ok = result.status === 0;
+    if (!ok) console.error(`[sourcemaps] CLI failed (${result.signal ?? result.status}).`);
+  }
+} catch (error) {
+  console.error("[sourcemaps] Could not start the mobile workspace CLI:", error.code ?? error.name);
+} finally {
+  for (const f of found) rmSync(f);
+  console.log(`[sourcemaps] removed ${found.length} .map file(s) from ${dist}`);
+}
+process.exitCode = ok ? 0 : 1;
