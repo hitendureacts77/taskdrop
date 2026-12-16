@@ -113,3 +113,10 @@ test('--from-env reads only the production names this script may send, never any
   assert.deepEqual(Object.keys(f).sort(), ['PROD_SENTRY_DSN', 'PROD_SUPABASE_PROJECT_ID']);
   assert.ok(!('ALLOW_ANY_OTP' in pick(f, { production: true }).send));
 });
+
+test('staging sends the EU Sentry address when the file has one; production never does (plan 2.24)', () => {
+  const file = { SENTRY_DSN: 'us', SENTRY_EU_DSN_APP: 'eu', PROD_SENTRY_DSN: 'prod' };
+  assert.equal(pick(file).send.SENTRY_DSN, 'eu');
+  assert.equal(pick(file, { production: true }).send.SENTRY_DSN, 'prod');
+  assert.equal(pick({ SENTRY_DSN: 'us' }).send.SENTRY_DSN, 'us');
+});
