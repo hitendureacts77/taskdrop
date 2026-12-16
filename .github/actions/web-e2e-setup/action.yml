@@ -19,6 +19,12 @@ runs:
       run: |
         test -n "$EXPO_PUBLIC_SUPABASE_URL" && test -n "$EXPO_PUBLIC_SUPABASE_ANON_KEY" || { echo "::error::Set the repository variables EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY first."; exit 1; }
 
+    # Found 16 Dec 2026: the variable held the legacy anon JWT, which the server does not take as a guest, so every
+    # signed-out read in these runs was refused 401 and the tests still passed. Fails here, in plain words, if it recurs.
+    - name: Check a signed-out read is answered 200
+      shell: bash
+      run: node scripts/check-guest-read.mjs
+
     # The web build is a function of the tracked app and package files, the lockfile and the two public values: the
     # same key means the same build. No restore-keys, so a build of other code is never used.
     - name: Cache keys
