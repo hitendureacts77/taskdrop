@@ -35,6 +35,7 @@ test('the staging variant is a separate app that can sit beside the others', () 
   assert.equal(out.extra.eas.projectId, v.STAGING_EAS_PROJECT_ID);
   assert.equal(out.updates.url, `https://u.expo.dev/${v.STAGING_EAS_PROJECT_ID}`);
   assert.equal(v.sentryProject({ APP_VARIANT: 'staging' }), 'taskdrop');
+  for (const env of [{}, { APP_VARIANT: 'play-testing' }, { APP_VARIANT: 'staging' }]) assert.equal(v.sentryOrg(env), 'taskdrop-eu');
   // the original is never edited
   assert.equal(appJson.android.package, 'com.taskdrop.app');
 });
@@ -56,6 +57,7 @@ test('the production variant keeps the real package and has its own Expo project
   assert.equal(out.updates.url, `https://u.expo.dev/${PROD_OK.TASKDROP_PRODUCTION_EAS_PROJECT_ID}`);
   assert.notEqual(out.updates.url, appJson.updates.url);
   assert.equal(v.sentryProject(PROD_OK), 'taskdrop-production');
+  assert.equal(v.sentryOrg(PROD_OK), 'hitendu');
 });
 
 test('a production config never keeps the staging Expo project, even with no project id', () => {
@@ -156,4 +158,18 @@ test('app.config.js throws on a mixed build and returns the variant otherwise', 
     for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
     Object.assign(process.env, saved);
   }
+});
+
+test('eas.json: every staging profile reports to the EU Sentry project, production profiles name no address (plan 2.24)', () => {
+  const { build } = require('./eas.json');
+  const addresses = new Set();
+  for (const [name, p] of Object.entries(build)) {
+    const dsn = p.env.EXPO_PUBLIC_SENTRY_DSN;
+    if (p.env.APP_VARIANT === 'production') assert.equal(dsn, undefined, name);
+    else {
+      assert.match(dsn, /^https:\/\/[0-9a-f]{32}@o\d+\.ingest\.de\.sentry\.io\/\d+$/, name);
+      addresses.add(dsn);
+    }
+  }
+  assert.equal(addresses.size, 1);
 });

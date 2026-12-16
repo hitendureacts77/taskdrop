@@ -28,9 +28,10 @@ const STAGING_HOSTS = ['taskdrop.in', 'www.taskdrop.in', 'admin.taskdrop.in', 't
   'taskdrop-staging.hitendureacts.workers.dev'];
 
 const VARIANTS = {
-  'play-testing': { server: 'staging', sentryProject: 'taskdrop', identity: null },
+  'play-testing': { server: 'staging', sentryOrg: 'taskdrop-eu', sentryProject: 'taskdrop', identity: null },
   staging: {
     server: 'staging',
+    sentryOrg: 'taskdrop-eu',
     sentryProject: 'taskdrop',
     identity: {
       name: 'TaskDrop Staging',
@@ -42,6 +43,7 @@ const VARIANTS = {
   },
   production: {
     server: 'production',
+    sentryOrg: 'hitendu',
     sentryProject: 'taskdrop-production',
     identity: { slug: 'taskdrop-production' },
   },
@@ -129,6 +131,15 @@ function sentryProject(env) {
 }
 
 /**
+ * The Sentry organisation that project is in: staging is in the EU (plan 2.24), production still in the US. Decided by
+ * the variant and not by EXPO_PUBLIC_SENTRY_DSN: the plugin options are part of the update fingerprint, and the EAS
+ * fingerprint job does not see eas.json's profile variables.
+ */
+function sentryOrg(env) {
+  return VARIANTS[resolveVariant(env)].sentryOrg;
+}
+
+/**
  * The app config for this variant. `play-testing` and "not set" return the config unchanged (the same
  * object), so today's builds keep their fingerprint.
  */
@@ -175,5 +186,6 @@ module.exports = {
   supabaseRef,
   checkVariant,
   sentryProject,
+  sentryOrg,
   applyVariant,
 };
