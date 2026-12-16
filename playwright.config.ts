@@ -22,7 +22,7 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   workers: 1,
   fullyParallel: false,
-  globalTeardown: "./e2e/global-teardown.ts",
+  globalSetup: "./e2e/global-setup.ts",
   retries: process.env.CI ? 1 : 0,
   // The look-only guard (desktopWeb.spec.ts) keeps its baselines next to the spec: one folder, no platform suffix.
   snapshotPathTemplate: "{testDir}/{testFileName}-snapshots/{arg}{ext}",

@@ -160,9 +160,11 @@ function NativeJobsMap({ me, pins, selectedId, onSelect, height = 320, ringKm = 
   const start = me ?? startAt ?? (pins[0] ? { lat: pins[0].lat, lng: pins[0].lng } : DEFAULT_CENTRE);
   // The camera ref can exist before Android has registered its native view.
   // Let initialViewState handle the first location without a second, premature easeTo.
-  const [initial] = useState(() => ({ lat: start.lat, lng: start.lng, zoom: startZoom }));
+  // With a radius, wait for the viewport before starting tile requests at the wrong zoom.
+  const [initial, setInitial] = useState(() => fit ? null : { lat: start.lat, lng: start.lng, zoom: startZoom });
+  const appliedFit = useRef<number | null>(null);
   const [ready, setReady] = useState(false);
-  const lastLocation = useRef<{ lat: number; lng: number }>(initial);
+  const lastLocation = useRef<{ lat: number; lng: number }>(start);
   const [size, setSize] = useState({ w: 0, h: height });
   const [view, setView] = useState<ViewNow>({ lat: start.lat, lng: start.lng, glZoom: tileToGl(startZoom), pitch: 0 });
   const below = useFirstSymbolLayer(t.isDark);
@@ -197,15 +199,29 @@ function NativeJobsMap({ me, pins, selectedId, onSelect, height = 320, ringKm = 
   // The reach buttons: fly to fit the circle. The camera follows, but only the person's own
   // gestures reach onMoveEnd, so "Search this area" does not appear by itself.
   useEffect(() => {
-    if (!ready || !fit || size.w === 0) return;
+    if (!ready || !fit || size.w === 0 || appliedFit.current === fit.key) return;
+    appliedFit.current = fit.key;
     const w = size.w - padLeft;
     const h = size.h - padTop - padBottom;
     move(fit.at, zoomToFit(fit.km, fit.at.lat, Math.min(w, h)), 400);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, fit?.key, size.w > 0]);
 
-  const onLayout = (e: LayoutChangeEvent) =>
-    setSize({ w: Math.round(e.nativeEvent.layout.width), h: Math.round(e.nativeEvent.layout.height) });
+  const onLayout = (e: LayoutChangeEvent) => {
+    const w = Math.round(e.nativeEvent.layout.width);
+    const h = Math.round(e.nativeEvent.layout.height);
+    setSize({ w, h });
+    if (initial || !w || !h) return;
+    const at = fit?.at ?? start;
+    const px = Math.min(w - padLeft, h - padTop - padBottom);
+    const zoom = fit ? zoomToFit(fit.km, at.lat, px) : startZoom;
+    if (fit) {
+      appliedFit.current = fit.key;
+      moved.current = true;
+    }
+    setInitial({ lat: at.lat, lng: at.lng, zoom });
+    setView({ lat: at.lat, lng: at.lng, glZoom: tileToGl(zoom), pitch: 0 });
+  };
 
   // What the screen shows, as the app's 256 px zoom, so the same pixel layout as the tile map
   // runs on top of the native camera. The camera centre sits in the middle of the part the
@@ -325,6 +341,7 @@ function NativeJobsMap({ me, pins, selectedId, onSelect, height = 320, ringKm = 
     </Pressable>
   );
 
+  if (!initial) return <View onLayout={onLayout} style={frame} />;
   return (
     <View onLayout={onLayout} style={frame}>
       <MLMap

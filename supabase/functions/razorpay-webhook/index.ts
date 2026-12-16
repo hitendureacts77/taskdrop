@@ -168,7 +168,7 @@ Deno.serve(guarded("razorpay-webhook", async (req: Request) => {
     }
     background(Promise.all([
       logServer("error", "razorpay-webhook", "paid amount differs from the record, held", { payment_id: row.id, purpose: row.purpose }),
-      captureSecurityEvent("amount_mismatch", "razorpay-webhook"),
+      captureSecurityEvent("amount_mismatch", "razorpay-webhook", String(row.id)),
     ]));
     return json({ ok: true, held: "amount_mismatch" });
   }
@@ -220,7 +220,7 @@ async function finishPaid(admin: SupabaseClient, row: PaymentRow, retry: boolean
     // Top-ups are closed (339), but an old top-up link has no expiry. Nothing is credited: staff send it back.
     if (row.purpose === "topup" && !retry) {
       await logServer("error", "razorpay-webhook", "a top-up was paid after top-ups closed: refund it", { payment_id: row.id });
-      await captureServerError(new Error("a top-up was paid after top-ups closed: refund it"), { fn: "razorpay-webhook", step: "late_topup" });
+      await captureServerError(new Error("a top-up was paid after top-ups closed: refund it"), { fn: "razorpay-webhook", step: "late_topup", record: String(row.id) });
     }
     // A paid promotion switches its campaign on (W1). Harmless if it already runs.
     if (row.purpose === "promotion") await activatePromotion(admin, row.id, step("activate_promotion"));

@@ -6,6 +6,7 @@ import { ControlsCache,PLATFORM_HEADER, VERSION_HEADER, parseControls, readClien
 import { gatewayHeaders } from "../_shared/gateway.ts";
 import { configFrom as imageKitConfig } from "../_shared/imagekit.ts";
 import { type LogAttributes, captureSecurityEvent, guarded, background, captureServerError, logServer } from "../_shared/monitoring.ts";
+import { harmlessToken } from "../_shared/sentryBudget.ts";
 import { secret } from "../_shared/secrets.ts";
 import { type CatalogFn, type SessionCutoff, type Standing, StandingCache, USERNAME_OPS, callerFromClaims, cutoffOf, endedBefore, standingOf, tokenFacts } from "./core.ts";
 import { CALLER_GONE_LOG, CALLER_GONE_STATUS } from "../_shared/callerGone.ts";
@@ -293,7 +294,8 @@ async function handle(req: Request, requestId: string): Promise<Response> {
   // Guest mode (D15): the public key with nobody behind it may read a short list of public things.
   if (!userId && isGuestToken(jwt, anonKey, claimsResult)) return await handleGuest(req, url, request, log);
   if (!userId) {
-    background(captureSecurityEvent("refused_login", "api"));
+    // A session that ran out, or a public key, is no attack: those once used up the month's error reports.
+    if (!harmlessToken(jwt)) background(captureSecurityEvent("refused_login", "api"));
     return refuse("Your session has expired. Please sign in again.", "UNAUTHENTICATED", 401);
   }
 
