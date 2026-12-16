@@ -56,6 +56,7 @@ $$;
 
 -- Every open post one person has, by name.
 create temp table posts (who uuid, name text, id uuid, crew uuid, primary key (who, name)) on commit drop;
+grant select on posts to authenticated;
 
 create or replace function pg_temp.post_all(p_who uuid) returns void
 language plpgsql as $$
