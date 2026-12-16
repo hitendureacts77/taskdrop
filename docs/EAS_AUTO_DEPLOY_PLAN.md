@@ -34,7 +34,6 @@ The owner asked for this: when code lands on GitHub branch `redesigned-2.0`, exp
 
 ### Variable gap (checked 2026-11-04 with `eas env:list`, names only)
 
-- **EU Sentry (plan 2.24, 16 Dec 2026):** the staging profiles now report to the organisation `taskdrop-eu`. Before the next staging build or update, two values in the EAS `preview` environment must change: `SENTRY_AUTH_TOKEN` (the EU organisation's upload token; the old one cannot upload there, and a failed upload can fail the job) and, if it is set there, `EXPO_PUBLIC_SENTRY_DSN` (an update reads this one, not `eas.json`).
 - The EAS `preview` environment holds: `EXPO_GOOGLE_MAPS_API_KEY`, `EXPO_PUBLIC_APP_CHECK_DEBUG_TOKEN`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `GOOGLE_SERVICES_JSON`, `SENTRY_AUTH_TOKEN`. Builds are fine.
 - **Missing for a cloud OTA:**
   - `EXPO_PUBLIC_SUPABASE_URL`. Without it the app cannot reach the server at all (src/lib/supabase.ts falls back to `''`).

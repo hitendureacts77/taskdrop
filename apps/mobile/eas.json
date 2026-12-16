@@ -13,7 +13,7 @@
       "env": {
         "APP_VARIANT": "play-testing",
         "EXPO_PUBLIC_SUPABASE_URL": "https://wjxvingpfbfvkfqhrguj.supabase.co",
-        "EXPO_PUBLIC_SENTRY_DSN": "https://4ee942da0d688748dc1fe80cbf8f65a9@o4512462298873856.ingest.de.sentry.io/4512462314668112",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://599a574f9339e096caaae5ca5d36aa82@o4512219654389760.ingest.us.sentry.io/4512219688009728",
         "EXPO_PUBLIC_SENTRY_ENVIRONMENT": "beta",
         "EXPO_PUBLIC_SENTRY_REPLAY_RATE": "1"
       }
@@ -28,7 +28,7 @@
       "env": {
         "APP_VARIANT": "play-testing",
         "EXPO_PUBLIC_SUPABASE_URL": "https://wjxvingpfbfvkfqhrguj.supabase.co",
-        "EXPO_PUBLIC_SENTRY_DSN": "https://4ee942da0d688748dc1fe80cbf8f65a9@o4512462298873856.ingest.de.sentry.io/4512462314668112",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://599a574f9339e096caaae5ca5d36aa82@o4512219654389760.ingest.us.sentry.io/4512219688009728",
         "EXPO_PUBLIC_SENTRY_ENVIRONMENT": "beta",
         "EXPO_PUBLIC_SENTRY_REPLAY_RATE": "1"
       }
@@ -43,7 +43,7 @@
       "env": {
         "APP_VARIANT": "staging",
         "EXPO_PUBLIC_SUPABASE_URL": "https://wjxvingpfbfvkfqhrguj.supabase.co",
-        "EXPO_PUBLIC_SENTRY_DSN": "https://4ee942da0d688748dc1fe80cbf8f65a9@o4512462298873856.ingest.de.sentry.io/4512462314668112",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://599a574f9339e096caaae5ca5d36aa82@o4512219654389760.ingest.us.sentry.io/4512219688009728",
         "EXPO_PUBLIC_SENTRY_ENVIRONMENT": "beta",
         "EXPO_PUBLIC_SENTRY_REPLAY_RATE": "1"
       }
@@ -58,7 +58,7 @@
       "env": {
         "APP_VARIANT": "play-testing",
         "EXPO_PUBLIC_SUPABASE_URL": "https://wjxvingpfbfvkfqhrguj.supabase.co",
-        "EXPO_PUBLIC_SENTRY_DSN": "https://4ee942da0d688748dc1fe80cbf8f65a9@o4512462298873856.ingest.de.sentry.io/4512462314668112",
+        "EXPO_PUBLIC_SENTRY_DSN": "https://599a574f9339e096caaae5ca5d36aa82@o4512219654389760.ingest.us.sentry.io/4512219688009728",
         "EXPO_PUBLIC_SENTRY_ENVIRONMENT": "beta",
         "EXPO_PUBLIC_SENTRY_REPLAY_RATE": "1"
       }

@@ -3,18 +3,20 @@
 //
 // This file adds the Sentry plugin, which uploads source maps and debug symbols
 // during native builds so crash stacks are readable. It needs SENTRY_AUTH_TOKEN
-// of the organisation variant.cjs names (staging: taskdrop-eu) in the build
-// environment (apps/mobile/.env.local on this machine, an EAS
+// in the build environment (apps/mobile/.env.local on this machine, an EAS
 // secret for EAS builds); without one the upload is skipped and the build
 // still succeeds.
 //
 // APP_VARIANT (variant.cjs, plan task 5.0a) decides which TaskDrop this is: today's app (not set),
 // the staging app, or production. checkVariant() stops a build that mixes the two copies, and runs
 // everywhere this file is read: builds, updates, web exports and `expo start`.
-const { applyVariant, checkVariant, resolveVariant, sentryOrg, sentryProject } = require('./variant.cjs');
+const { applyVariant, checkVariant, resolveVariant, sentryProject } = require('./variant.cjs');
 
-// The same address answers for both Sentry organisations; it passes an EU upload on to the EU servers.
-const SENTRY_URL = 'https://sentry.io/';
+const SENTRY = {
+  url: 'https://sentry.io/',
+  organization: 'hitendu',
+  project: 'taskdrop',
+};
 
 // Android home-screen widgets (react-native-android-widget; src/widgets/nativeWidgets.android.ts draws them).
 // Small is 2x2 cells, medium 4x2; there is no large size. updatePeriodMillis is the platform's 30-minute minimum.
@@ -57,7 +59,7 @@ module.exports = ({ config }) => {
     const name = Array.isArray(p) ? p[0] : p;
     return name !== '@sentry/react-native/expo';
   });
-  plugins.push(['@sentry/react-native/expo', { url: SENTRY_URL, organization: sentryOrg(process.env), project: sentryProject(process.env) }]);
+  plugins.push(['@sentry/react-native/expo', { ...SENTRY, project: sentryProject(process.env) }]);
   // Push on Android needs the Firebase app's google-services.json. It is kept out
   // of git: on EAS it is a file environment variable (GOOGLE_SERVICES_JSON, whose
   // value is the path to the file); on this machine point it at a local file.
