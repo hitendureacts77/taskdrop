@@ -8,7 +8,7 @@ import test from 'node:test';
 import { run as buildPages } from '../apps/mobile/scripts/web-route-pages.mjs';
 import { razorpayRouteProvider } from '../supabase/functions/_shared/money/razorpayRoute.ts';
 import { renderHeadersFile } from './lib/cloudflare-headers.mjs';
-import { blockedIn, hashSource, inlineScripts, policiesOf, scriptSources } from './lib/page-scripts.mjs';
+import { blockedIn, hashSource, inlineScripts, policiesOf, policyForTests, scriptSources } from './lib/page-scripts.mjs';
 import { scanPages } from './scan-build.mjs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -78,4 +78,13 @@ test('what counts as an inline script', () => {
   assert.equal(blockedIn('<button onclick="x()">Go</button>', policies).length, 1);
   assert.equal(blockedIn('<a href="javascript:x()">Go</a>', policies).length, 1);
   assert.deepEqual(blockedIn('<!-- <b onclick="x"> --><p>only = one</p>', policies), []);
+});
+
+test('the browser tests get the production rule, without the report address', () => {
+  const p = policyForTests(vercel);
+  assert.ok(scriptSources(p).includes("'self'"));
+  for (const loose of ["'unsafe-inline'", "'unsafe-eval'", 'https://vercel.live']) assert.ok(!scriptSources(p).includes(loose), loose);
+  assert.doesNotMatch(p, /report-(uri|to)|sentry_key/);
+  assert.match(p, /frame-ancestors 'none'/);
+  assert.match(readFileSync(new URL('../e2e/serve-dist.mjs', import.meta.url), 'utf8'), /setHeader\("Content-Security-Policy", policy\)/);
 });
