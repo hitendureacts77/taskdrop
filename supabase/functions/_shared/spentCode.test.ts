@@ -15,7 +15,7 @@ test("phone-auth no longer deletes the code row on a wrong-guess cap or an expir
   const { readFileSync } = await import("node:fs");
   const src = readFileSync(new URL("../phone-auth/index.ts", import.meta.url), "utf8");
   const verify = src.slice(src.indexOf('body.action === "verify"'));
-  const before = verify.slice(0, verify.indexOf("safeEqual("));
+  const before = verify.slice(0, verify.indexOf("codeMatches("));
   assert.doesNotMatch(before, /auth_codes"\)\.delete\(\)/);
   assert.match(before, /spentCodePatch\(\)/);
 });
