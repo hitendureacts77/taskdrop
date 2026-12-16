@@ -48,7 +48,8 @@ try {
     const cli = mobile.resolve("@sentry/cli/bin/sentry-cli");
     const result = spawnSync(process.execPath, [
       cli, "sourcemaps", "upload", "--org", org, "--project", project,
-      "--strict", "--wait-for", "120", dist,
+      // The root service worker is emitted as plain JS outside Metro.
+      "--ignore", "sw.js", "--strict", "--wait-for", "120", dist,
     ], { stdio: "inherit", env: { ...process.env, SENTRY_AUTH_TOKEN: token } });
     if (result.error) throw result.error;
     ok = result.status === 0;

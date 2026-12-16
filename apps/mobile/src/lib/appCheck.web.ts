@@ -1,3 +1,5 @@
+import { shareAppCheckLookup } from './shareAppCheckLookup';
+
 /**
  * Firebase App Check token for the `api` function (web, reCAPTCHA Enterprise).
  *
@@ -40,16 +42,25 @@ function start() {
   return started;
 }
 
+const lookup = shareAppCheckLookup(async () => {
+  const ready = await start();
+  if (!ready) return null;
+  // Bound the shared lookup itself so a stalled exchange cannot block future calls.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      ready.lib.getToken(ready.instance, false),
+      new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), 3000); }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+});
+
 export async function appCheckHeaders(): Promise<Record<string, string>> {
   if (!configured) return {};
   try {
-    const ready = await start();
-    if (!ready) return {};
-    // Never wait long for it: a slow token must not slow the app down.
-    const result = await Promise.race([
-      ready.lib.getToken(ready.instance, false),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
-    ]);
+    const result = await lookup();
     return result?.token ? { 'X-Firebase-AppCheck': result.token } : {};
   } catch {
     return {};
