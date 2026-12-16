@@ -158,12 +158,13 @@ const scriptJson = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
 /**
  * index.html answers "/" and every app screen (APP_ROUTES), so on production its search tags depend on the address:
  * "/" names itself as the real address; any other address says noindex (Cloudflare also sends that as a header).
+ * The script's text never changes (the address is in data-home, not in the code): the site's script rule names it by
+ * its hash (vercel.json, hole H81), and scripts/scan-build.mjs stops a build whose hash is not there.
  */
+const INDEXING_CODE =
+  "(function(){var l=location,h=document.currentScript.getAttribute('data-home'),e;if(l.pathname==='/'){if(!h||l.search)return;e=document.createElement('link');e.rel='canonical';e.href=h}else{e=document.createElement('meta');e.name='robots';e.content='noindex'}document.head.appendChild(e)})()";
 export function indexingScript(origin) {
-  const home = origin
-    ? `if(l.search)return;e=document.createElement('link');e.rel='canonical';e.href=${scriptJson(`${origin}/`)}`
-    : 'return';
-  return `<script>(function(){var l=location,e;if(l.pathname==='/'){${home}}else{e=document.createElement('meta');e.name='robots';e.content='noindex'}document.head.appendChild(e)})()</script>`;
+  return `<script${origin ? ` data-home="${escapeHtml(`${origin}/`)}"` : ''}>${INDEXING_CODE}</script>`;
 }
 
 /** Who runs the site, for search engines (production Home only). */

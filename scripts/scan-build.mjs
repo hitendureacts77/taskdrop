@@ -10,12 +10,15 @@
  * - It uses the same rules as the commit guard (scripts/lib/secret-patterns.mjs).
  * - It prints the file, the rule NAME and the slice position. NEVER the matched text.
  * - A folder that is missing, or holds no files, FAILS the scan: a missing build must not pass.
+ * - Web pages (.html): every inline script must be named by its hash in the script rule of vercel.json, or the browser
+ *   would refuse to run it on the live site (hole H81, scripts/lib/page-scripts.mjs).
  *
- * Exit 0: scanned, nothing found. Exit 1: a hit, a missing or empty folder, or no folder named.
+ * Exit 0: scanned, nothing found. Exit 1: a hit, a page script the site's rule would block, a missing or empty folder, or no folder named.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { blockedIn, policiesOf } from './lib/page-scripts.mjs';
 import { FAKE, RULES } from './lib/secret-patterns.mjs';
 
 export const SLICE = 3000;
@@ -84,13 +87,21 @@ export function scanFolders(folders, cwd = process.cwd()) {
   return { problems, files };
 }
 
+/** Page scripts the live site's security policy (vercel.json) would block, as plain sentences. */
+export function scanPages(folders, cwd = process.cwd()) {
+  const policies = policiesOf(JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8')));
+  const pages = folders.map((f) => resolve(cwd, f)).filter((d) => existsSync(d) && statSync(d).isDirectory()).flatMap((d) => listFiles(d)).filter((f) => f.endsWith('.html'));
+  return pages.flatMap((f) => blockedIn(readFileSync(f, 'utf8'), policies).map((p) => `${relative(cwd, f).replace(/\\/g, '/')}: ${p}`));
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const folders = process.argv.slice(2);
   const { problems, files } = scanFolders(folders);
+  problems.push(...scanPages(folders));
   if (problems.length) {
     console.error(`scan-build: STOP, ${problems.length} problem(s):`);
     for (const p of problems) console.error(` - ${p}`);
     process.exit(1);
   }
-  console.log(`scan-build: ${files} file(s) in ${folders.join(', ')} scanned, no secret found`);
+  console.log(`scan-build: ${files} file(s) in ${folders.join(', ')} scanned: no secret found, and every inline page script is in the site's script rule`);
 }
