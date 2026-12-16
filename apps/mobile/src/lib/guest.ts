@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
+import { createGuestAdult } from './guestAdult';
 import { handoffFresh } from './guestHandoff';
 
 /**
@@ -52,10 +53,16 @@ export const QUIET_WRITES: ReadonlySet<string> = new Set([
 
 const CHOICE_KEY = 'taskdrop.guest.v1';
 
-/** Whether this device chose "Continue as guest" before (decision 19: then it opens on Home). */
+/** Whether this device has said "I am 18 or older" (H68, lib/guestAdult.ts). */
+export const guestAdult = createGuestAdult(AsyncStorage);
+
+/**
+ * Whether this device chose "Continue as guest" before (decision 19: then it opens on Home). A device that chose it
+ * before the 18+ question existed opens on the sign-in page once more and is asked there (H68).
+ */
 export async function loadGuestChoice(): Promise<boolean> {
   try {
-    return (await AsyncStorage.getItem(CHOICE_KEY)) === '1';
+    return (await AsyncStorage.getItem(CHOICE_KEY)) === '1' && (await guestAdult.confirmed());
   } catch {
     return false;
   }

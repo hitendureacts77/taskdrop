@@ -16,7 +16,7 @@ import { linkTo } from '../lib/webLink';
 import { normalizeMobileInput, spacedMobile } from '../lib/phone';
 import { Screen } from '../components/ui';
 import { Icon } from '../components/Icon';
-import { BottomSheet, Field, PrimaryButton } from '../components/kit';
+import { BottomSheet, ConfirmDialog, Field, PrimaryButton } from '../components/kit';
 import { HitArea, tx } from '../components/primitives';
 import { useTheme } from '../providers/ThemeProvider';
 import { desktopUi, onHero } from '../theme';
@@ -28,7 +28,7 @@ import { AppleSignInButton } from '../components/AppleSignInButton';
 import { postSignInRoute } from '../data/api';
 import { supabase } from '../lib/supabase';
 import { signInWithUsername } from '../data/extras';
-import { parseBirthDate } from '@taskdrop/rules';
+import { MIN_SIGNUP_AGE, parseBirthDate } from '@taskdrop/rules';
 import { BirthDateField, EMPTY_BIRTH_DATE } from '../components/BirthDateField';
 import { AgeLocked, TurnedAway } from '../components/AgeGate';
 import { KeyboardScrollView, RevealWhen } from '../components/KeyboardScrollView';
@@ -37,7 +37,8 @@ import { useSignInFlow } from '../lib/useSignInFlow';
 import { phoneCodeOffered } from '../lib/phoneCodeDoor';
 import { ResendLink } from '../components/ResendLink';
 import { LiveStrip, liveStripShows, useLiveCounts } from '../components/LiveStrip';
-import { FROM_GUEST, clearGuestHandoff, declineAccount, markGuestHandoff, releaseAccountHold, runPendingAfterSignIn } from '../lib/guest';
+import { guestDoor } from '../lib/guestAdult';
+import { FROM_GUEST, clearGuestHandoff, declineAccount, guestAdult, markGuestHandoff, releaseAccountHold, runPendingAfterSignIn } from '../lib/guest';
 
 /**
  * The way in: one screen for new and returning people alike.
@@ -130,9 +131,18 @@ export function AccessScreen() {
   const live = useLiveCounts();
   const liveRoom = !desktop && !compactHero && (live === null || liveStripShows(live));
   // Review A5: look around without an account, from the top of the picture and under the code button.
-  const browseAsGuest = () => {
+  // H68: the Terms are 18+, so the first time on a device one tap says so. A device locked by an under-18 birth date
+  // gets the same refusal as at sign-up.
+  const [askAdult, setAskAdult] = useState(false);
+  const enterAsGuest = () => {
     void continueAsGuest();
     reset('home');
+  };
+  const browseAsGuest = async () => {
+    const way = guestDoor({ locked: ageLocked, confirmed: await guestAdult.confirmed() });
+    if (way === 'refused') setTurnedAway(true);
+    else if (way === 'ask') setAskAdult(true);
+    else enterAsGuest();
   };
 
   // Where to go once a session exists. Returning people go straight in; a
@@ -365,7 +375,7 @@ export function AccessScreen() {
             </RNText>
             {compactHero || fromGuest ? null : (
               <Pressable
-                onPress={browseAsGuest}
+                onPress={() => void browseAsGuest()}
                 accessibilityRole="button"
                 accessibilityLabel="Look around first"
                 hitSlop={6}
@@ -591,7 +601,7 @@ export function AccessScreen() {
               {fromGuest || desktop ? null : (
                 <RNText style={tx('500', 13, t.colors.muted, { textAlign: 'center', marginTop: 14, lineHeight: 19 })}>
                   Not ready?{' '}
-                  <RNText onPress={browseAsGuest} accessibilityRole="link" style={tx('700', 13, t.colors.accentDeep)}>
+                  <RNText onPress={() => void browseAsGuest()} accessibilityRole="link" style={tx('700', 13, t.colors.accentDeep)}>
                     Browse tasks without an account
                   </RNText>
                 </RNText>
@@ -670,7 +680,7 @@ export function AccessScreen() {
                   the pill and the link instead). The account is made at the last step (design D15). */}
               {fromGuest || !desktop ? null : (
                 <Pressable
-                  onPress={browseAsGuest}
+                  onPress={() => void browseAsGuest()}
                   accessibilityRole="button"
                   accessibilityLabel="Continue as guest"
                   accessibilityHint="Look around first. Make your account when you post, offer or pay."
@@ -969,6 +979,18 @@ export function AccessScreen() {
           Forgot it? Use your mobile number instead, then set a new password in Settings → Security within 15 minutes.
         </RNText>
       </BottomSheet>
+      <ConfirmDialog
+        visible={askAdult}
+        title={`Are you ${MIN_SIGNUP_AGE} or older?`}
+        message={`You need to be ${MIN_SIGNUP_AGE} or older to use TaskDrop.`}
+        confirmLabel={`I am ${MIN_SIGNUP_AGE} or older`}
+        onConfirm={() => {
+          setAskAdult(false);
+          void guestAdult.confirm();
+          enterAsGuest();
+        }}
+        onCancel={() => setAskAdult(false)}
+      />
     </Screen>
   );
 }

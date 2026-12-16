@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ASHA, answerConsent, closeStagingCard } from "./helpers";
+import { ASHA, answerConsent, closeStagingCard, sayAdult } from "./helpers";
 import { NEW_DEVICE, WALK_SEEN_PREFIX } from "./freshBrowser";
 
 /**
@@ -146,6 +146,7 @@ test.describe("a new device, signed out (owner, 27 Nov + 6 Dec: never on the sig
     await expect(title(page)).toHaveCount(0);
 
     await page.getByRole("button", { name: /^(Look around first|Continue as guest)$/ }).first().click();
+    await sayAdult(page);
     await expect(title(page)).toBeVisible({ timeout: 30_000 });
     await btn(page, "Skip").click();
     await expect(title(page)).toHaveCount(0);

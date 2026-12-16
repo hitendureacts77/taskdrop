@@ -19,7 +19,7 @@ export function IntroScreen() {
   const layout = useLayout();
   const wide = layout.desktop || layout.tablet;
   const { reset, back, params } = useNav();
-  const { session, userId, guest, continueAsGuest } = useAuth();
+  const { session, userId, guest } = useAuth();
   const { mode: appMode, setMode } = useMode();
   const mode = introMode({ replay: Boolean(params.replay), signedIn: Boolean(session) });
   const side = walkSideFor(params.side, mode === 'first' ? 'poster' : appMode);
@@ -32,12 +32,12 @@ export function IntroScreen() {
 
   const leave = useCallback(() => {
     if (mode === 'first') {
-      void continueAsGuest();
-      reset('home');
+      // Nobody is in yet: the sign-in page, whose "Look around first" asks the 18+ question (H68).
+      reset('welcome');
     } else {
       back();
     }
-  }, [mode, continueAsGuest, reset, back]);
+  }, [mode, reset, back]);
 
   // Watched to the end: the app is on the side just watched. (On the sign-in page there is no side yet.)
   const done = useCallback(
