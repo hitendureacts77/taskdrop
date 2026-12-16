@@ -1,0 +1,16 @@
+# Findings judged by hand on 16 Dec 2026 (lane CI, fix/ci-logs-16dec). Each is a false positive, not a secret.
+# The weekly scan reads the whole history, so these old commits made it fail every Monday since 16 Nov.
+# Do NOT add a real key here: a real key is handled by the key runbook, not by hiding it.
+
+# vercel.json, CSP report-uri: the "sentry_key" is a Sentry DSN public key. It is public by design
+# (sent in the Content-Security-Policy header to every visitor, and the same kind of value as the app DSN).
+# It is not in .env.all-secrets (checked by SHA-256 hash). It can only send reports in, not read anything.
+aec5971c574488bc3c38638c10c9c19d1a49dc4e:vercel.json:generic-api-key:22
+bec90673fd398cbc93ea12d5ef6807ac6fcd64e1:vercel.json:generic-api-key:21
+d3089a849773afbc702805aaff7e69f77be1bc55:vercel.json:generic-api-key:21
+
+# supabase/functions/api/api.test.ts: a random UUID used as a made-up repeat key in a unit test.
+185db94b4bac6815874b21310f9e002161eaf1a5:supabase/functions/api/api.test.ts:generic-api-key:1385
+
+# vercel.json, the same public Sentry report address as above, seen again because the line was edited (hole H81, PR 1053).
+eafd2639687c9c9e556bbc164995350467c48126:vercel.json:generic-api-key:33

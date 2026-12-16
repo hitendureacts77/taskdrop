@@ -172,13 +172,34 @@ Run on 12 Dec 2026 by Claude (Opus 5.5), read-only, from a fresh start (point 7 
 
 | Hole | Level | Where | What | Done |
 |---|---|---|---|---|
-| H81 | Medium | `apps/mobile/src/lib/secureStorage.ts`, `vercel.json` | Web session in localStorage, script rule allows inline and eval (round 1 F1) | Still open: needs its own design task (hashes or nonces for the Expo web export, then a cookie or tab-only session) |
+| H81 | Medium | `apps/mobile/src/lib/secureStorage.ts`, `vercel.json` | Web session in localStorage, script rule allows inline and eval (round 1 F1) | **Script half fixed 16 Dec** (see "H81: the script rule and the session" below). The session is still in localStorage: moving it changes sign-in, so it waits for the owner's yes |
 | H87 | Low | migration 386 | Launch areas, CRM rules and the AI block asked for the authenticator code only in the panel. (The audit also named staff role changes; the database already guards those through `require_staff_permission`.) | Fixed, PR 1021 |
 | H88 | Medium | migration 386 | CRM notes, tags, segments, rules, launch areas and help-request changes were logged only by the panel, after the change | Fixed, PR 1021 |
 | H95 | Low | `supabase/functions/api/media.ts:123` | Any 1-5 letter file extension; direct Storage upload would skip the daily upload caps (reasoned, not seen) | Your call |
 | H96 | Low | `package-lock.json` | `node-forge` low advisory with no dated exception | Your call |
 
 The 2.14 hunt round of the same day (card 2.14) found H84 to H86, H89, H90 and the Lows H91 to H94 and H97 to H106; they are listed in the plan's holes table.
+
+## H81: the script rule and the session (16 Dec)
+
+**What the site really runs.** A staging page has no inline script. Three exist elsewhere: the search-tag script on production's `index.html`, the "Try again" script in `offline.html`, and the one-line script of the Razorpay hand-off page, which the server sends and the app writes into a new tab (that tab keeps our policy). The bundle holds two `eval` calls, both in code paths for a server, never for a browser. Razorpay's script is never loaded on our pages: paying is a form sent to `api.razorpay.com` in its own tab.
+
+**Script rule, before:** `'self' 'unsafe-inline' 'unsafe-eval' https://*.razorpay.com https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/`
+**After:** `'self'`, three `'sha256-...'` hashes, `https://www.google.com/recaptcha/enterprise.js https://www.gstatic.com/recaptcha/releases/` (plus `https://vercel.live` on Vercel's staging, as before). The reCAPTCHA folder is narrowed because it also serves a page script that contains AngularJS, a known way around a script rule.
+
+`vercel.json` is the one source; the Cloudflare `_headers` file is made from it. `scripts/scan-build.mjs` (already part of both web builds) now stops a deploy whose pages hold an inline script the rule does not name.
+
+**Where the session should live.** Our site is static files; Supabase answers from another domain, so an HttpOnly cookie needs a small server of our own in between.
+
+| Option | What an injected script could still do | Cost and risk |
+|---|---|---|
+| 1. Keep localStorage, strict script rule (this change), 1-hour access token with a rotating refresh token | Such a script must first get past the rule (for example a poisoned package inside our own bundle); then it can take the refresh token away and stay signed in until the sessions are ended | Done. No change to sign-in |
+| 2. Access token in memory, refresh token in an HttpOnly, Secure, SameSite=Strict cookie set by a small `/auth` route on our own Worker | Act as the person while the page is open, but not take the sign-in away | Medium. Every way of signing in, renewing, several tabs, "sign out of all devices" and people already signed in must be redone and re-tested; if the route is down nobody can renew. Staging's `taskdrop.in` is still on Vercel, so before the domain swap it would be built twice |
+| 3. All Supabase traffic through our own Worker, tokens never in the page | Same as option 2 | Large. Data, files, live updates and functions all pass through it: one more thing that can fail, paid Workers sooner, Supabase sees the Worker's address instead of the person's, and forged-request protection is needed |
+
+**Recommendation:** option 1 now; option 2 as its own task after the domain swap, on the owner's yes; not option 3. Level now: Low to Medium, from Medium. Two cheap follow-ups make stealing harder still: name our own Supabase project in `connect-src` instead of `*.supabase.co`, and list the picture hosts in `img-src` instead of every `https:` address; today both would let a script that did run send data out.
+
+**Watch for:** Cloudflare features that write inline scripts into pages (Bot Fight Mode's JavaScript detections, Rocket Loader) would be blocked by this rule. Keep them off when `taskdrop.in` moves to Cloudflare.
 
 ## Fix order
 

@@ -14,10 +14,10 @@ test('seen within three minutes is active now', () => {
   assert.deepEqual(presenceOf(ago(60_000), NOW), { online: true, label: 'Active now' });
 });
 
-test('minutes and hours away', () => {
+test('minutes, then whole hours away', () => {
   assert.equal(presenceOf(ago(10 * 60_000), NOW).label, 'Away · 10 min');
   assert.equal(presenceOf(ago(2 * H), NOW).label, 'Away · 2h');
-  assert.equal(presenceOf(ago(2 * H + 5 * 60_000), NOW).label, 'Away · 2h 5m');
+  assert.equal(presenceOf(ago(2 * H + 5 * 60_000), NOW).label, 'Away · 2h', 'the server rounds to the hour, so no minutes (H65)');
 });
 
 test('days away are rounded down, never up', () => {
