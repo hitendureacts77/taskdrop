@@ -28,7 +28,7 @@ If a screen doesn't look like the step says (a button has another name, or isn't
 | GitHub, admin repo | https://github.com/hitendureacts77/taskdrop-admin |
 | Supabase test project | https://supabase.com/dashboard/project/wjxvingpfbfvkfqhrguj |
 | Vercel | https://vercel.com (team `hitenduteam`, projects `taskdrop` and `taskdrop-admin`) |
-| Sentry | Staging: https://taskdrop-eu.sentry.io (EU, since 16 Dec 2026). Production: https://hitendu.sentry.io |
+| Sentry | Staging website and server: https://taskdrop-eu.sentry.io (EU, from 16 Dec 2026). Phones and production: https://hitendu.sentry.io |
 | Inngest | https://app.inngest.com |
 | ImageKit | https://imagekit.io/dashboard |
 | Razorpay | https://dashboard.razorpay.com |

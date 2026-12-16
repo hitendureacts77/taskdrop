@@ -71,7 +71,7 @@ Mark each line pass / fail / not testable, with a screenshot for every fail.
 - Turn each switch in the admin panel (maintenance, update required, feature off) and see the app respond.
 
 **I. Sentry check (APK build only)**
-After passes A to F, open Sentry (org taskdrop-eu, project taskdrop; org hitendu for a build made before the EU switch, plan 2.24): the sign-in and post-task logs, the
+After passes A to F, open Sentry (org hitendu, project taskdrop): the sign-in and post-task logs, the
 `task.posted` and `payment.link_opened` metrics, one session replay with text masked, and the bug report.
 Force one error and confirm it appears with a readable stack.
 

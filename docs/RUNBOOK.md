@@ -13,7 +13,7 @@ Two rules for all of it:
 |---|---|
 | Admin panel, **Needs you now** (home) | Everything waiting on a person, ranked by how close it is to a deadline |
 | Admin panel, **Alerts** | Messages the background jobs left: withdrawal waiting, payout failed, help request, dispute, daily digest |
-| Sentry (staging: org `taskdrop-eu`; production: org `hitendu`) | Errors from the app, the admin and every server function. A `fatal` issue means money moved and the books may not know |
+| Sentry (staging website and server: org `taskdrop-eu`; phones and production: org `hitendu`) | Errors from the app, the admin and every server function. A `fatal` issue means money moved and the books may not know |
 | Uptime monitors | `api` health, `taskdrop.in`, the admin (once Uptime Robot is set up, Phase 1) |
 | **Money check** (`/money/reconcile`) | Payments, wallets and payouts that do not add up |
 
