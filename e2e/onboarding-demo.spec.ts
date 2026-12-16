@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { GUEST_WALK_SEEN, NEW_DEVICE } from "./freshBrowser";
-import { answerConsent } from "./helpers";
+import { answerConsent, sayAdult } from "./helpers";
 
 /**
  * Owner, 6 Dec 2026 (recording): a brand-new phone opens on the sign-in page, as it always did. "Look around first"
@@ -24,7 +24,7 @@ async function expectPlaying(page: Page, file: RegExp) {
   await expect.poll(async () => (await videoState(page))?.t ?? 0, { timeout: 20_000 }).toBeGreaterThan(0.5);
 }
 
-/** A new phone: the splash, the sign-in page (never the demo), then "Look around first". */
+/** A new phone: the splash, the sign-in page (never the demo), then "Look around first" and "I am 18 or older". */
 async function enterAsGuest(page: Page) {
   await page.goto("/");
   await expect(btn(page, "Look around first").first()).toBeVisible({ timeout: 20_000 });
@@ -32,6 +32,7 @@ async function enterAsGuest(page: Page) {
   await expect(title(page)).toHaveCount(0);
   await answerConsent(page);
   await btn(page, "Look around first").first().click();
+  await sayAdult(page);
   const perms = btn(page, "Not now");
   await perms.or(title(page)).first().waitFor({ timeout: 30_000 });
   if (await perms.isVisible().catch(() => false)) await perms.click();

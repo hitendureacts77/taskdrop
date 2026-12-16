@@ -254,14 +254,20 @@ export async function closeStagingCard(page: Page): Promise<void> {
   }
 }
 
+/** The one tap before guest mode, the first time on a device (H68). */
+export async function sayAdult(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "I am 18 or older", exact: true }).click();
+}
+
 /**
  * A guest's way in since the sign-in-first front door (AccessScreen): the consent bar, then "Look around first" on the
- * picture (phone, review A5) or "Continue as guest" (desktop).
+ * picture (phone, review A5) or "Continue as guest" (desktop), then "I am 18 or older" (H68).
  * Leaves the page on the guest's Home.
  */
 export async function continueAsGuest(page: Page): Promise<void> {
   await answerConsent(page);
   await page.getByRole("button", { name: /^(Look around first|Continue as guest)$/ }).first().click();
+  await sayAdult(page);
   // A browser that already played the demo (e2e/freshBrowser.ts) goes straight to the guest's Home: the sign-in page is gone.
   await expect(page.getByPlaceholder("98765 43210")).toHaveCount(0);
 }
