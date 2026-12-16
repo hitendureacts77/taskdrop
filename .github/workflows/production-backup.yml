@@ -19,7 +19,7 @@ name: Production nightly backup
 #   secret   PROD_BACKUP_PASSPHRASE      encrypts the copy (AES-256); without it the copy cannot be opened
 #   secret   PROD_BACKUP_REPO_TOKEN      a fine-grained GitHub token for taskdrop-backups ONLY, Contents: read and write
 #   variable PROD_SUPABASE_POOLER_HOST   optional: the Session pooler host, only if it is not aws-0-ap-south-1...
-# The same environment also holds PROD_SENTRY_DSN and PROD_SUPABASE_ACCESS_TOKEN for the hourly safety alarm
+# The same environment also holds PROD_SENTRY_DSN and PROD_SUPABASE_ACCESS_TOKEN for the daily safety alarm
 # (.github/workflows/production-alarm.yml). The production ref is fixed below (also in scripts/lib/db.mjs).
 #
 # To open a copy (RELEASE.md section 7): download it from the taskdrop-backups release, then

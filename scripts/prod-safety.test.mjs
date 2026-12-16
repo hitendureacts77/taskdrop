@@ -297,7 +297,7 @@ test('production moves as one release: guard, then database, then website, then 
   }
 });
 
-test('the hourly alarm and the nightly copy run from redesigned-2.0 in their own environment', () => {
+test('the daily alarm and the nightly copy run from redesigned-2.0 in their own environment', () => {
   for (const name of ['production-alarm.yml', 'production-backup.yml']) {
     const y = wf(name);
     assert.match(y, /environment: production-backup/, name);

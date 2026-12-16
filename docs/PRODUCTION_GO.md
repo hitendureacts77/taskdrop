@@ -9,7 +9,7 @@ Where production stands: on 15 Nov Claude built its database once by hand (all 1
 | Piece | What it does | When it runs |
 |---|---|---|
 | `.github/workflows/production-database.yml` | Puts the code's database changes and server functions on production, switches every test shortcut off, closes the direct database door, then checks all of it | When you promote code to `main` that changes `supabase/`, or when you press **Run workflow**. It always **waits for your Approve** |
-| `.github/workflows/production-alarm.yml` | Every hour, reads production. If a test shortcut is on or a door is open, Sentry emails you and the run turns red | Every hour, from `main` |
+| `.github/workflows/production-alarm.yml` | Once a day, reads production. If a test shortcut is on or a door is open, Sentry emails you and the run turns red | Once a day, from `redesigned-2.0` |
 | `.github/workflows/production-backup.yml` | Every night, an encrypted copy of the production database, kept 30 days in a separate **private** repository `taskdrop-backups` | 03:00 India time, from `main` |
 | `supabase/production/first_day.sql` | The switches: test sign-in off, admin authenticator code on, environment "production", GraphQL off, signed-out table rights none | Inside the first workflow, production only |
 | `docs/RELEASE.md` sections 4 and 7 | How a production change goes out, and how to restore the nightly copy | Reading |

@@ -1,21 +1,25 @@
 name: Uptime check (staging)
 
-# Review H15: nothing watched the api and the money functions. Every 15 minutes this asks the staging project
-# (scripts/uptime-check.mjs, read-only). When something is down it opens one issue labelled `uptime` (GitHub emails
+# Review H15: nothing watched the api and the money functions. Once a day this asks the staging project
+# (scripts/uptime-check.mjs, read-only), and asks GitHub whether the production safety alarm (production-alarm.yml)
+# has run in the last 36 hours. When something is down it opens one issue labelled `uptime` (GitHub emails
 # the owner) and adds a comment on later failures at most once every 6 hours; when everything answers again it
 # closes the issue. The repository is public, so the issue holds check names, status codes and times only.
 #
 # Production's website, admin and storage are watched by UptimeRobot (plan 5.11), and its database and settings by
 # production-alarm.yml.
+#
+# Once a day (owner, 16 Dec 2026): set to every 15 minutes, GitHub started it only once or twice a day anyway.
 
 on:
   schedule:
-    - cron: '8,23,38,53 * * * *'
+    - cron: '8 13 * * *' # 18:38 India time, 12 hours after the production alarm
   workflow_dispatch:
 
 permissions:
   contents: read
   issues: write
+  actions: read # when the production alarm last ran
 
 concurrency:
   group: uptime-check
@@ -23,7 +27,7 @@ concurrency:
 
 jobs:
   check:
-    name: staging api and money functions answer
+    name: staging answers, production alarm ran
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -41,6 +45,7 @@ jobs:
         run: node scripts/uptime-check.mjs
         env:
           UPTIME_REPORT: ${{ runner.temp }}/uptime.md
+          GH_TOKEN: ${{ github.token }}
 
       - name: open or update the issue
         if: failure() && steps.ping.outcome == 'failure'
@@ -55,7 +60,7 @@ jobs:
           gh label create uptime --repo "$GITHUB_REPOSITORY" --color B60205 --description "Staging uptime check" 2>/dev/null || true
           open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label uptime --state open --json number,updatedAt --jq '.[0] | "\(.number) \(.updatedAt)"' )
           if [ -z "$open" ] || [ "$open" = "null null" ]; then
-            gh issue create --repo "$GITHUB_REPOSITORY" --label uptime --title "Uptime: staging backend is not answering" --body-file "$REPORT"
+            gh issue create --repo "$GITHUB_REPOSITORY" --label uptime --title "Uptime: staging is not answering, or the production alarm did not run" --body-file "$REPORT"
           else
             read -r number updated <<< "$open"
             if [ "$(date -u -d "$updated" +%s)" -lt "$(date -u -d '6 hours ago' +%s)" ]; then
@@ -72,5 +77,5 @@ jobs:
         run: |
           set -euo pipefail
           for number in $(gh issue list --repo "$GITHUB_REPOSITORY" --label uptime --state open --json number --jq '.[].number'); do
-            gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "Everything answers again."
+            gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "Everything answers again, and the production alarm has run."
           done
