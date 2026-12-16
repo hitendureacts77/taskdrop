@@ -6,8 +6,9 @@
  * The bundles carry Debug IDs (added by the Sentry Metro config), so Sentry
  * matches a crash to its map without a release name.
  *
- * Needs SENTRY_AUTH_TOKEN in the build environment (Vercel, project `taskdrop`,
- * a secret; never an EXPO_PUBLIC_ name). Without it, or if the upload fails,
+ * The organisation follows the report address the build carries (scripts/lib/sentry-target.mjs): staging's EU
+ * address needs SENTRY_AUTH_TOKEN_TASKDROP_EU, anything else SENTRY_AUTH_TOKEN_TASKDROP_USERAPP (or
+ * SENTRY_AUTH_TOKEN), as a secret in the build environment, never an EXPO_PUBLIC_ name. Without it, or if the upload fails,
  * the maps are still deleted and this exits 1, which the build reports as a
  * warning: the site works either way.
  *
@@ -16,6 +17,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { sentryUploadTarget } from "./lib/sentry-target.mjs";
 
 const dist = resolve(process.argv[2] || "apps/mobile/dist");
 
@@ -29,16 +31,14 @@ function maps(dir) {
   return out;
 }
 
-// The Vercel project stores the token as SENTRY_AUTH_TOKEN_TASKDROP_USERAPP (the
-// name its Sentry token was created under); the plain name is accepted too.
-const token = process.env.SENTRY_AUTH_TOKEN || process.env.SENTRY_AUTH_TOKEN_TASKDROP_USERAPP;
+const { org, project, tokenName, token } = sentryUploadTarget(process.env);
 
 let ok = false;
 if (!token) {
-  console.log("[sourcemaps] SENTRY_AUTH_TOKEN is not set; nothing uploaded.");
+  console.log(`[sourcemaps] ${tokenName} is not set; nothing uploaded to ${org}.`);
 } else {
   const cli = join("node_modules", ".bin", process.platform === "win32" ? "sentry-cli.cmd" : "sentry-cli");
-  const r = spawnSync(cli, ["sourcemaps", "upload", "--org", "hitendu", "--project", "taskdrop", dist], {
+  const r = spawnSync(cli, ["sourcemaps", "upload", "--org", org, "--project", project, dist], {
     stdio: "inherit",
     shell: process.platform === "win32",
     env: { ...process.env, SENTRY_AUTH_TOKEN: token },

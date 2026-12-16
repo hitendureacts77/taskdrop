@@ -86,8 +86,15 @@ test('vercel.json: production reports security problems to its own Sentry projec
   // B152: staging (Vercel preview deployments) loads the Vercel toolbar, so its rules may add the toolbar's own
   // sources and nothing else. Production never gets them.
   const TOOLBAR = [' https://vercel.live', ' https://assets.vercel.com', ' wss://ws-us3.pusher.com'];
-  const stagingRules = TOOLBAR.reduce((v, s) => v.split(s).join(''), stagingRulesRaw);
-  assert.equal(productionRules, stagingRules, 'only the report address and the staging toolbar may differ, so the two rule sets cannot drift');
+  // Plan 2.24: staging reports to Sentry's EU servers, so it may also send there. Production still reports to the US.
+  const EU = ' https://*.ingest.de.sentry.io';
+  const stagingRules = [...TOOLBAR, EU].reduce((v, s) => v.split(s).join(''), stagingRulesRaw);
+  assert.equal(productionRules, stagingRules, 'only the report address, the EU Sentry host and the staging toolbar may differ, so the two rule sets cannot drift');
+  const connect = (rules) => rules.split('; ').find((d) => d.startsWith('connect-src ')).split(' ');
+  assert.ok(connect(stagingRulesRaw).includes(EU.trim()), 'staging may send errors to the EU');
+  for (const r of [stagingRulesRaw, productionRules]) assert.ok(connect(r).includes('https://*.ingest.us.sentry.io'));
+  assert.ok(!/ingest\.de\.sentry\.io/.test(productionRules + productionReport), 'production does not use the EU organisation yet');
+  assert.match(stagingReport, /^https:\/\/o\d+\.ingest\.de\.sentry\.io\/api\/\d+\/security\/\?sentry_key=[0-9a-f]+$/);
   assert.ok(!/vercel\.live|pusher\.com/.test(productionRules), 'production does not allow the Vercel toolbar');
   assert.notEqual(productionReport, stagingReport, 'production must not report into the staging project');
   assert.match(productionReport, /^https:\/\/o\d+\.ingest\.[a-z.]*sentry\.io\/api\/\d+\/security\/\?sentry_key=[0-9a-f]+$/);
