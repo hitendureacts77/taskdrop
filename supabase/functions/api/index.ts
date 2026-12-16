@@ -9,6 +9,7 @@ import { type LogAttributes, captureSecurityEvent, guarded, background, captureS
 import { harmlessToken } from "../_shared/sentryBudget.ts";
 import { secret } from "../_shared/secrets.ts";
 import { type CatalogFn, type SessionCutoff, type Standing, StandingCache, USERNAME_OPS, callerFromClaims, cutoffOf, endedBefore, standingOf, tokenFacts } from "./core.ts";
+import { CALLER_GONE_LOG, CALLER_GONE_STATUS } from "../_shared/callerGone.ts";
 import { MAX_BODY_BYTES, REQUEST_ID_HEADER, readBody, requestIdFrom, withGatewayHeaders } from "./http.ts";
 import { type Db, RecentlyLimited, batchCalls, rateBucket, rateCost, runBatch, runOp, spendRateWithAddress } from "./ops.ts";
 import { clientAddress, signedInAddressKey } from "../_shared/clientIp.ts";
@@ -257,6 +258,11 @@ async function handle(req: Request, requestId: string): Promise<Response> {
 
   // Read once, and no further than MAX_BODY_BYTES: nothing the app sends comes near it.
   const raw = await readBody(req, MAX_BODY_BYTES);
+  if (!raw.ok && raw.reason === "gone") {
+    // The caller hung up mid-request: nobody is left to answer, and it is no fault of ours (_shared/callerGone.ts).
+    background(log("info", CALLER_GONE_LOG));
+    return refuse("The request did not arrive in full.", "CALLER_GONE", CALLER_GONE_STATUS);
+  }
   if (!raw.ok) {
     background(log("warn", "request too large"));
     return refuse("That is too much to send at once.", "TOO_LARGE", 413);

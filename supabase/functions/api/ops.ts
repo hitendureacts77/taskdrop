@@ -12,6 +12,7 @@
 
 import { refusalFor } from "../_shared/controls.ts";
 import { type Ctx, type Db, type DbResult, GENERIC, OpError, type Op, AGE_REQUIRED_MESSAGE, USERNAME_OPS, USERNAME_REQUIRED_MESSAGE } from "./core.ts";
+import { hideExactSeen } from "./lastSeen.ts";
 import { MEDIA_OPS } from "./media.ts";
 import { sharedAnswer } from "./publicMemo.ts";
 import { READ_OPS } from "./reads.ts";
@@ -201,7 +202,9 @@ export async function runOp(name: unknown, args: unknown, ctx: Ctx, onUnexpected
   const started = performance.now();
   try {
     // Only the same-for-everyone reads, and only while the admin switch is on, may share one answer (3.5b layer D).
-    return { ok: true, data: (await sharedAnswer(name, a, ctx, () => op(ctx, a))) ?? null };
+    const data = (await sharedAnswer(name, a, ctx, () => op(ctx, a))) ?? null;
+    // Nobody's exact last-seen time leaves the server except their own (H65).
+    return { ok: true, data: hideExactSeen(data, ctx.userId, ctx.now?.().getTime()) };
   } catch (e) {
     if (e instanceof OpError) return { ok: false, error: { message: e.message, code: e.code, details: e.details } };
     onUnexpected(e);

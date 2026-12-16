@@ -22,6 +22,7 @@ import { addressScope, clientAddress, hashedKey, networkScope } from "../_shared
 import { refusalFor } from "../_shared/controls.ts";
 import { distanceKm } from "../_shared/rules.ts";
 import { type Args, type Ctx, type Db, GENERIC, MONEY_MAX, OpError, type Op, bad, int, limit, num, oneOf, rows, rpcOp, str, strOrNull, strings, take, uuid, uuids } from "./core.ts";
+import { hideExactSeen } from "./lastSeen.ts";
 import { MEDIA_OPS } from "./media.ts";
 import { MAX_BATCH, type Reply, batchCalls } from "./ops.ts";
 import { sharedAnswer } from "./publicMemo.ts";
@@ -499,7 +500,8 @@ export async function runGuestOp(
   if (off) return { ok: false, error: off };
   try {
     // The shared reads use the same memo as a signed-in caller: the key never says who asked (3.5b layer D).
-    return { ok: true, data: (await sharedAnswer(name, a, ctx, () => GUEST_OPS[name as string](ctx, a))) ?? null };
+    const data = (await sharedAnswer(name, a, ctx, () => GUEST_OPS[name as string](ctx, a))) ?? null;
+    return { ok: true, data: hideExactSeen(data, null, ctx.now?.().getTime()) }; // H65
   } catch (e) {
     if (e instanceof OpError) return { ok: false, error: { message: e.message, code: e.code, details: e.details } };
     onUnexpected(e);
