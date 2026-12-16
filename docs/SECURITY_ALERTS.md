@@ -7,10 +7,11 @@
 | **Daily code limit** | `hit_sms_daily_cap` (migration 132) | 80% of today's limit used, and the limit reached | Admin **Alerts** page and the team bell |
 | **Self-dealing** | Migration 133 | A poster and the chosen worker share a UPI id, a bank account or an app install | Admin **Alerts** page and the team bell |
 | **Money mismatch** | `nightly-reconcile` Inngest job | The 02:30 money check finds a difference | Admin Alerts page, plus a fatal Sentry issue ("Money check found N difference(s)") that the Sentry rule for fatal issues emails |
+| **Sentry not taking errors** | `tellTeamOnce` in `_shared/sentryBudget.ts` (16 Dec 2026) | Sentry answers that the monthly allowance is used up, or refuses our address | Admin **Alerts** page (kind `monitoring_down`), once a day |
 | **Decoy key used** | Canarytokens ("AWS keys" token, note "TaskDrop decoy file"), file `C:\complete taskdrop\.env.production-old` | Anyone uses the fake key in that file | Email to hitendureacts@gmail.com |
 | **Leaked key on GitHub** | GitHub secret scanning and gitleaks (`.github/workflows/secret-scan.yml`) | A key-shaped value in a commit | GitHub email, failed check |
 
-What the server sends to Sentry (`captureSecurityEvent`, `supabase/functions/_shared/monitoring.ts`): counts only, never a phone number, name, address or token; at most 20 events per kind per instance per hour, so an attack cannot use up the Sentry quota. `sms_code_sent` is sent under its own tag (`sms_event`) and is judged by the database watch above, not by the spike alert.
+What the server sends to Sentry (`captureSecurityEvent`, `supabase/functions/_shared/monitoring.ts`): counts only, never a phone number, name, address or token; at most 12 events per kind an hour, counted over all server copies with the same counter the speed limits use (`_shared/sentryBudget.ts`), so an attack cannot use up the Sentry allowance. Ordinary server errors are held to 5 an hour for the same error and 40 an hour in all; `fatal` errors and `amount_mismatch` are always sent. A session that simply ran out, or the public key on its own, is refused but not counted as an attack. `sms_code_sent` is sent under its own tag (`sms_event`) and is judged by the database watch above, not by the spike alert.
 
 **Proven 1 Nov:** 15 wrong codes sent to a seed account on staging produced the Sentry issue TASKDROP-S, and the "Security spike" email reached hitendureacts@gmail.com.
 

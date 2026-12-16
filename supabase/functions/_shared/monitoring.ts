@@ -2,6 +2,18 @@ import { secret } from "./secrets.ts";
 import { parseStack } from "./stack.ts";
 import { scrubText } from "./scrub.ts";
 import { withCors } from "./cors.ts";
+import {
+  type Budget,
+  type Db,
+  errorBucket,
+  ERRORS_PER_HOUR,
+  makeBudget,
+  makeDb,
+  SAME_ERROR_PER_HOUR,
+  SECURITY_PER_HOUR,
+  sentryTrouble,
+  tellTeamOnce,
+} from "./sentryBudget.ts";
 
 /**
  * Sentry for the Edge Functions, if SENTRY_DSN is configured (as an Edge
@@ -31,22 +43,52 @@ async function dsn(): Promise<Dsn | null> {
 
 const environment = () => Deno.env.get("SENTRY_ENVIRONMENT") ?? "production";
 
+/** The database, for the shared counts and the admin alert. Null where the keys are missing (a local run). */
+let dbOnce: Db | null | undefined;
+function database(): Db | null {
+  if (dbOnce === undefined) {
+    const url = Deno.env.get("SUPABASE_URL");
+    const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    dbOnce = url && key ? makeDb(url, key) : null;
+  }
+  return dbOnce;
+}
+let budgetOnce: Budget | undefined;
+const budget = () => (budgetOnce ??= makeBudget(database()?.rpc ?? null));
+
+/** Sentry is throwing our errors away: say so in the function logs and, once a day, on the admin Alerts page. */
+let troubleHour = 0;
+async function reportTrouble(trouble: "over" | "refused"): Promise<void> {
+  const hour = Math.floor(Date.now() / 3_600_000);
+  if (troubleHour === hour) return;
+  troubleHour = hour;
+  console.error(`monitoring: Sentry is not taking errors (${trouble})`);
+  const db = database();
+  if (db) await tellTeamOnce(db, budget(), trouble);
+}
+
 async function send(d: Dsn, items: [Record<string, unknown>, Record<string, unknown>][], eventId: string): Promise<void> {
   const body = [
     JSON.stringify({ event_id: eventId, sent_at: new Date().toISOString() }),
     ...items.flatMap(([header, payload]) => [JSON.stringify(header), JSON.stringify(payload)]),
   ].join("\n");
-  await fetch(`https://${d.host}/api/${d.project}/envelope/?sentry_key=${d.key}&sentry_version=7`, {
+  const res = await fetch(`https://${d.host}/api/${d.project}/envelope/?sentry_key=${d.key}&sentry_version=7`, {
     method: "POST",
     headers: { "Content-Type": "application/x-sentry-envelope" },
     body,
   });
+  await res.body?.cancel();
+  const trouble = sentryTrouble(res.status, res.headers.get("x-sentry-rate-limits"));
+  if (trouble) await reportTrouble(trouble);
 }
 
 /**
  * Send an unexpected server error to Sentry. Use `fatal` for the failures that
  * mean money moved and the books do not know (a payout or refund made but not
  * recorded): the alert rules page on that level.
+ *
+ * Counted over all server copies (sentryBudget.ts): the same error at most 5 times an hour and all errors together
+ * at most 40, so one broken screen cannot use up the month's allowance. `fatal` is never held back.
  */
 export async function captureServerError(
   err: unknown,
@@ -58,6 +100,10 @@ export async function captureServerError(
     if (!d) return;
     const id = crypto.randomUUID().replace(/-/g, "");
     const e = err instanceof Error ? err : new Error(typeof err === "object" && err !== null && "message" in err ? String((err as { message: unknown }).message) : String(err));
+    if (level !== "fatal") {
+      if (!(await budget().allow(errorBucket(context.fn ?? "", e.name, e.message), SAME_ERROR_PER_HOUR))) return;
+      if (!(await budget().allow("errors", ERRORS_PER_HOUR))) return;
+    }
     const frames = parseStack(e.stack);
     const event = {
       event_id: id,
@@ -87,27 +133,21 @@ export async function captureServerError(
  *   sms_code_sent      a real sign-in SMS went out (a sudden rise is SMS pumping)
  *   sms_budget_hit     the per-address or daily limit on sign-in codes stopped a request
  *
- * One event per kind per instance per hour is plenty to make the issue count rise; at most 20 per kind per instance per hour
- * are sent, so an attack cannot use up the Sentry quota. No phone number, name, address or token is ever included: counts only.
+ * At most 12 per kind an hour are sent, counted over all server copies (sentryBudget.ts): enough for the "seen 10 times"
+ * alert, not enough for an attack to use up the allowance. `amount_mismatch` is money, so every one is sent.
+ * No phone number, name, address or token is ever included: counts only.
  */
 export type SecurityKind = "refused_login" | "app_check_failed" | "bad_signature" | "amount_mismatch" | "sms_code_sent" | "sms_budget_hit";
-const securitySeen = new Map<string, { windowStart: number; sent: number }>();
-const SECURITY_PER_HOUR = 20;
 
 export async function captureSecurityEvent(kind: SecurityKind, fn: string): Promise<void> {
   try {
-    const now = Date.now();
-    const seen = securitySeen.get(kind);
-    if (!seen || now - seen.windowStart > 3_600_000) securitySeen.set(kind, { windowStart: now, sent: 1 });
-    else if (seen.sent >= SECURITY_PER_HOUR) return;
-    else seen.sent++;
-
     const d = await dsn();
     if (!d) return;
+    if (kind !== "amount_mismatch" && !(await budget().allow(`security:${kind}`, SECURITY_PER_HOUR))) return;
     const id = crypto.randomUUID().replace(/-/g, "");
     const event = {
       event_id: id,
-      timestamp: now / 1000,
+      timestamp: Date.now() / 1000,
       platform: "javascript",
       level: "warning",
       server_name: "edge-function",
