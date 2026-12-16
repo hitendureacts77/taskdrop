@@ -11,14 +11,22 @@
  * No Deno imports on purpose, so it can be tested from Node. Nothing here throws.
  */
 
-/** The counter's window. Never longer than an hour: run_housekeeping deletes counter rows older than that. */
-export const WINDOW_SECONDS = 3600;
-/** One kind of security event: enough to pass the "seen 10 times" mark of the Sentry spike alert, and no more. */
+export const HOUR = 3600;
+export const DAY = 86_400;
+/** One kind of security event from one function: enough to pass the "seen 10 times" mark of the Sentry spike alert. */
 export const SECURITY_PER_HOUR = 12;
 /** The same error from the same function: five an hour show that it is still going on. */
 export const SAME_ERROR_PER_HOUR = 5;
-/** Every error that is not `fatal`, together, so a storm of different messages is capped too. */
-export const ERRORS_PER_HOUR = 40;
+/**
+ * The most that may go out in a day, in three separate pots, so that forged logins cannot crowd out money errors.
+ * Together they fit a 31-day month of Sentry's free 5,000 (a test holds that). `fatal` errors come on top.
+ */
+export const PER_DAY = { security: 50, errors: 70, money: 40 } as const;
+export const MONTHLY_ALLOWANCE = 5000;
+
+const MONEY = new Set(["money", "money-webhook", "razorpay", "razorpay-webhook", "money-moves", "money-payouts"]);
+/** True for the functions and jobs that move money: their errors have their own pot and are not thinned out. */
+export const isMoney = (fn: string): boolean => MONEY.has(fn);
 
 /** The counter is per person; these counts belong to nobody. */
 const NOBODY = "00000000-0000-0000-0000-000000000000";
@@ -27,7 +35,7 @@ export type Rpc = (name: string, args: Record<string, unknown>) => Promise<unkno
 export type Db = { rpc: Rpc; read: (path: string) => Promise<unknown> };
 
 /** The database, with the server's own key. Gives up after `timeoutMs`: monitoring may never hold a request. */
-export function makeDb(url: string, serviceKey: string, fetchFn: typeof fetch = fetch, timeoutMs = 1500): Db {
+export function makeDb(url: string, serviceKey: string, fetchFn: typeof fetch = fetch, timeoutMs = 1000): Db {
   const call = async (path: string, init: RequestInit) => {
     const res = await fetchFn(`${url}/rest/v1/${path}`, {
       ...init,
@@ -69,41 +77,64 @@ export async function tellTeamOnce(db: Db, budget: Budget, trouble: "over" | "re
   return true;
 }
 
-export type Budget = { allow: (bucket: string, perHour: number) => Promise<boolean> };
+export type Budget = { allow: (bucket: string, limit: number, seconds?: number) => Promise<boolean> };
+
+/** After the counter could not be reached, it is left alone this long, so a database outage slows nothing twice. */
+const REST_MS = 60_000;
 
 /**
- * `allow` is true while this hour's count for `bucket`, over all server copies, is within `perHour`.
+ * `allow` is true while the count for `bucket` in this hour (or day), over all server copies, is within `limit`.
  * When the shared counter cannot be reached (the database is down: exactly when errors matter) each copy counts for
- * itself instead. A bucket this copy already knows is full is not asked about again until the next hour.
+ * itself instead. A bucket this copy already knows is full is not asked about again until the next window.
  */
 export function makeBudget(rpc: Rpc | null, now: () => number = Date.now): Budget {
-  const local = new Map<string, { hour: number; sent: number; full: boolean }>();
+  const local = new Map<string, { window: number; sent: number; full: boolean }>();
+  let restUntil = 0;
   return {
-    async allow(bucket, perHour) {
-      const hour = Math.floor(now() / (WINDOW_SECONDS * 1000));
+    async allow(bucket, limit, seconds = HOUR) {
+      const window = Math.floor(now() / (seconds * 1000));
       let mine = local.get(bucket);
-      if (!mine || mine.hour !== hour) {
+      if (!mine || mine.window !== window) {
         if (local.size > 500) local.clear();
-        mine = { hour, sent: 0, full: false };
+        mine = { window, sent: 0, full: false };
         local.set(bucket, mine);
       }
-      if (mine.full || mine.sent >= perHour) return false;
+      if (mine.full || mine.sent >= limit) return false;
       mine.sent++;
-      if (!rpc) return true;
+      if (!rpc || now() < restUntil) return true;
       try {
         const ok = await rpc("api_rate_hit", {
           p_user: NOBODY,
           p_bucket: `sentry:${bucket}`,
-          p_limit: perHour,
-          p_window_seconds: WINDOW_SECONDS,
+          p_limit: limit,
+          // Housekeeping deletes counter rows that started over an hour ago. A NEGATIVE length makes api_rate_hit
+          // round up, so the row is stamped with the window's end instead of its start and lasts until it is over.
+          p_window_seconds: -seconds,
         });
         if (ok === false) mine.full = true;
         return ok !== false;
       } catch {
+        restUntil = now() + REST_MS;
         return true;
       }
     },
   };
+}
+
+/** Whether a security event may go out: the hour's count for this kind and function, then the day's pot. */
+export async function allowSecurity(budget: Budget, kind: string, fn: string): Promise<boolean> {
+  // A wrong amount is money: it is never thinned out, and only shares the money pot.
+  if (kind === "amount_mismatch") return await budget.allow("day:money", PER_DAY.money, DAY);
+  return await budget.allow(`security:${kind}:${fn}`, SECURITY_PER_HOUR) &&
+    await budget.allow("day:security", PER_DAY.security, DAY);
+}
+
+/** Whether an error that is not `fatal` may go out. */
+export async function allowError(budget: Budget, fn: string, type: string, message: string): Promise<boolean> {
+  // Two money errors with the same words are two payments to look at, so "the same error" does not apply to them.
+  if (isMoney(fn)) return await budget.allow("day:money", PER_DAY.money, DAY);
+  return await budget.allow(errorBucket(fn, type, message), SAME_ERROR_PER_HOUR) &&
+    await budget.allow("day:errors", PER_DAY.errors, DAY);
 }
 
 /**
@@ -119,15 +150,17 @@ export function errorBucket(fn: string, type: string, message: string): string {
 
 /**
  * What Sentry's answer says about the errors we send it. `over`: the allowance is used up, so they are thrown away.
- * `refused`: the address or key is wrong, or the project is switched off.
+ * `refused`: the address or key is wrong, or the project is switched off. A short slow-down is neither.
  */
 export function sentryTrouble(status: number, rateLimits: string | null): "over" | "refused" | null {
   if (status === 401 || status === 403 || status === 404) return "refused";
-  // "60:error;transaction:organization:error_usage_exceeded, ...": no categories named means all of them.
+  // "60:error;transaction:organization:error_usage_exceeded, ...": no categories named means all of them. Sentry may
+  // leave the reason out; then a limit on the whole organization is taken for the allowance.
   for (const part of (rateLimits ?? "").split(",")) {
-    const [seconds, categories] = part.trim().split(":");
+    const [seconds, categories, scope, reason] = part.trim().split(":");
     if (!seconds || categories === undefined) continue;
-    if (categories === "" || categories.split(";").includes("error")) return "over";
+    if (categories !== "" && !categories.split(";").includes("error")) continue;
+    if (reason ? reason.includes("usage_exceeded") : scope === "organization") return "over";
   }
   return status === 429 && !rateLimits ? "over" : null;
 }

@@ -2,18 +2,7 @@ import { secret } from "./secrets.ts";
 import { parseStack } from "./stack.ts";
 import { scrubText } from "./scrub.ts";
 import { withCors } from "./cors.ts";
-import {
-  type Budget,
-  type Db,
-  errorBucket,
-  ERRORS_PER_HOUR,
-  makeBudget,
-  makeDb,
-  SAME_ERROR_PER_HOUR,
-  SECURITY_PER_HOUR,
-  sentryTrouble,
-  tellTeamOnce,
-} from "./sentryBudget.ts";
+import { allowError, allowSecurity, type Budget, type Db, makeBudget, makeDb, sentryTrouble, tellTeamOnce } from "./sentryBudget.ts";
 
 /**
  * Sentry for the Edge Functions, if SENTRY_DSN is configured (as an Edge
@@ -76,6 +65,7 @@ async function send(d: Dsn, items: [Record<string, unknown>, Record<string, unkn
     method: "POST",
     headers: { "Content-Type": "application/x-sentry-envelope" },
     body,
+    signal: AbortSignal.timeout(5000),
   });
   await res.body?.cancel();
   const trouble = sentryTrouble(res.status, res.headers.get("x-sentry-rate-limits"));
@@ -87,8 +77,9 @@ async function send(d: Dsn, items: [Record<string, unknown>, Record<string, unkn
  * mean money moved and the books do not know (a payout or refund made but not
  * recorded): the alert rules page on that level.
  *
- * Counted over all server copies (sentryBudget.ts): the same error at most 5 times an hour and all errors together
- * at most 40, so one broken screen cannot use up the month's allowance. `fatal` is never held back.
+ * Counted over all server copies (sentryBudget.ts): the same error at most 5 times an hour and a limited number a day,
+ * so one broken screen cannot use up the month's allowance. Money errors have their own daily pot and are never thinned
+ * out for being alike; `fatal` is never held back. What is held back is written to the function logs.
  */
 export async function captureServerError(
   err: unknown,
@@ -100,9 +91,10 @@ export async function captureServerError(
     if (!d) return;
     const id = crypto.randomUUID().replace(/-/g, "");
     const e = err instanceof Error ? err : new Error(typeof err === "object" && err !== null && "message" in err ? String((err as { message: unknown }).message) : String(err));
-    if (level !== "fatal") {
-      if (!(await budget().allow(errorBucket(context.fn ?? "", e.name, e.message), SAME_ERROR_PER_HOUR))) return;
-      if (!(await budget().allow("errors", ERRORS_PER_HOUR))) return;
+    const from = context.fn ?? context.job ?? "";
+    if (level !== "fatal" && !(await allowError(budget(), from, e.name, e.message))) {
+      console.error(`${from}: not sent to Sentry (limit reached): ${scrubText(e.message)}`);
+      return;
     }
     const frames = parseStack(e.stack);
     const event = {
@@ -133,8 +125,9 @@ export async function captureServerError(
  *   sms_code_sent      a real sign-in SMS went out (a sudden rise is SMS pumping)
  *   sms_budget_hit     the per-address or daily limit on sign-in codes stopped a request
  *
- * At most 12 per kind an hour are sent, counted over all server copies (sentryBudget.ts): enough for the "seen 10 times"
- * alert, not enough for an attack to use up the allowance. `amount_mismatch` is money, so every one is sent.
+ * At most 12 per kind and function an hour and 50 a day in all are sent, counted over all server copies
+ * (sentryBudget.ts): enough for the "seen 10 times" alert, without letting an attack use up the allowance.
+ * `amount_mismatch` is money: it uses the money pot and is never thinned out.
  * No phone number, name, address or token is ever included: counts only.
  */
 export type SecurityKind = "refused_login" | "app_check_failed" | "bad_signature" | "amount_mismatch" | "sms_code_sent" | "sms_budget_hit";
@@ -143,7 +136,10 @@ export async function captureSecurityEvent(kind: SecurityKind, fn: string): Prom
   try {
     const d = await dsn();
     if (!d) return;
-    if (kind !== "amount_mismatch" && !(await budget().allow(`security:${kind}`, SECURITY_PER_HOUR))) return;
+    if (!(await allowSecurity(budget(), kind, fn))) {
+      console.warn(fn + ": not sent to Sentry (limit reached): security " + kind);
+      return;
+    }
     const id = crypto.randomUUID().replace(/-/g, "");
     const event = {
       event_id: id,
