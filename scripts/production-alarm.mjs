@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The outside safety alarm for production (plan task 5.9; holes H1, H3, H15, H21, H56, H73).
- * Run every hour by .github/workflows/production-alarm.yml. It only READS.
+ * Run once a day by .github/workflows/production-alarm.yml. It only READS.
  *
  * It checks, without changing anything: dev_otp_for_all off, admin MFA on, environment 'production', no
  * ALLOW_ANY_OTP / TEST_PHONES / App Check debug token among the function secrets or in the Vault, no Razorpay test

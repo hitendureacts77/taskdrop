@@ -9,6 +9,8 @@
  *                       503, a missing one 404)
  *   money webhooks      GET 405, the same, for the two addresses Razorpay calls
  *   sign-in             Supabase Auth's own health address
+ *   production alarm    GitHub finished a run of production-alarm.yml in the last 36 hours (asked only when GH_TOKEN and
+ *                       GITHUB_REPOSITORY are set). A red run counts: the alarm ran and told the owner itself
  *
  * Needs EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY (public values). Writes a Markdown report to the
  * file named in UPTIME_REPORT when something is down, and exits 1.
@@ -17,6 +19,9 @@ import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const SLOW_MS = 5000;
+
+/** The alarm runs once a day and GitHub can start it many hours late (31 hours between two daily runs has been seen). */
+export const ALARM_MAX_AGE_H = 36;
 
 /** The checks, for one project address and its public key. */
 export function checksFor(base, key) {
@@ -46,6 +51,31 @@ async function ask(check) {
   }
 }
 
+/** Hours since the alarm last really ran (green or red; a cancelled or timed-out run checked nothing). Infinity if never. */
+export function alarmAgeHours(runs, now = Date.now()) {
+  const times = (runs ?? [])
+    .filter((r) => r.status === 'completed' && ['success', 'failure'].includes(r.conclusion))
+    .map((r) => Date.parse(r.run_started_at));
+  return times.length ? (now - Math.max(...times)) / 3_600_000 : Infinity;
+}
+
+/** Asks GitHub when the production alarm last ran. Being unable to ask counts as a failure. */
+export async function askAlarm({ repo, token, fetchImpl = fetch, now = Date.now() }) {
+  const started = Date.now();
+  const url = `https://api.github.com/repos/${repo}/actions/workflows/production-alarm.yml/runs?branch=redesigned-2.0&status=completed&per_page=30`;
+  try {
+    const res = await fetchImpl(url, {
+      headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(20_000),
+    });
+    const age = res.ok ? alarmAgeHours((await res.json()).workflow_runs, now) : null;
+    const said = age === null ? 'last run unknown' : age === Infinity ? 'no run found' : `last run ${Math.round(age)} h ago`;
+    return { name: `production alarm (${said}, limit ${ALARM_MAX_AGE_H} h)`, status: res.status, ms: Date.now() - started, ok: age !== null && age <= ALARM_MAX_AGE_H };
+  } catch {
+    return { name: 'production alarm (last run unknown)', status: 0, ms: Date.now() - started, ok: false };
+  }
+}
+
 /** A failure is asked twice more, 20 seconds apart: one blip or a deploy in progress is not an outage. */
 export async function checkWithRetries(check, run = ask, pauseMs = 20_000) {
   let result = await run(check);
@@ -67,7 +97,10 @@ async function main() {
     console.error('Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY.');
     process.exit(2);
   }
-  const results = await Promise.all(checksFor(base.replace(/\/$/, ''), key).map((c) => checkWithRetries(c)));
+  const asks = checksFor(base.replace(/\/$/, ''), key).map((c) => checkWithRetries(c));
+  const { GH_TOKEN: token, GITHUB_REPOSITORY: repo } = process.env;
+  if (token && repo) asks.push(checkWithRetries({ repo, token }, askAlarm));
+  const results = await Promise.all(asks);
   const table = report(results);
   console.log(table);
   if (results.every((r) => r.ok)) return;

@@ -1,6 +1,6 @@
 name: Production safety alarm
 
-# Plan task 5.9 (holes H1, H3, H15, H21, H56, H73): every hour, read production and alarm if a test shortcut is
+# Plan task 5.9 (holes H1, H3, H15, H21, H56, H73): once a day, read production and alarm if a test shortcut is
 # on or a door is open. On a problem it sends one fatal event to the PRODUCTION Sentry project, whose alert rule
 # emails the owner, and the run fails (red). It only reads. Rules: scripts/lib/prod-safety.mjs.
 #
@@ -8,8 +8,11 @@ name: Production safety alarm
 # this one still fires when Inngest is down, and it also checks the direct door, GraphQL, anon rights, each
 # function's login setting and the sign-up guard hook.
 #
+# Once a day (owner, 16 Dec 2026). It was set to hourly, but GitHub dropped most runs (12 in 8 days); GitHub does keep
+# daily schedules, sometimes hours late. If no run finishes for 36 hours, uptime-check.yml opens an issue.
+#
 # Scheduled workflows run from the default branch (redesigned-2.0 since 21 Nov 2026).
-# Environment `production-backup` (no reviewer, because an hourly job cannot wait for a click; only `redesigned-2.0` may use
+# Environment `production-backup` (no reviewer, because a timed job cannot wait for a click; only `redesigned-2.0` may use
 # it) holds, by name:
 #   secret   PROD_SUPABASE_DB_PASSWORD    the production database password (shared with the nightly copy)
 #   secret   PROD_SENTRY_DSN              the production Sentry project's DSN (where the alarm goes)
@@ -19,7 +22,7 @@ name: Production safety alarm
 
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '17 1 * * *' # 06:47 India time
   workflow_dispatch:
 
 permissions:

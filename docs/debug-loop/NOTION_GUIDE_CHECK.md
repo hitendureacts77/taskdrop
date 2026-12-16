@@ -4,7 +4,7 @@ Checked 16 December 2026 on `redesigned-2.0` (user repo `5e75b2f0`, admin repo `
 
 **How it was checked.** The proof column names what was read: a file and line, a migration, a test, a workflow run or a live setting. The plan's word was not used as proof. Staging was only read. "Setting" means read from GitHub or the staging database on 16 December. Paths starting `admin:` are in the admin repo.
 
-**Counts (updated 16 Dec, evening).** 16 gaps: 2 fixed (1 and 6), 1 half fixed (7), 13 still open. Four of them wait for you: 3, 4, 5 and 9.
+**Counts (updated 16 Dec, evening).** 16 gaps: 3 fixed (1, 2 and 6), 1 half fixed (7), 12 still open. Four of them wait for you: 3, 4, 5 and 9.
 
 **States.** Done · Partly · Missing · Does not apply (with the reason).
 
@@ -13,7 +13,7 @@ Checked 16 December 2026 on `redesigned-2.0` (user repo `5e75b2f0`, admin repo `
 | # | Gap | Why it matters | Smallest fix | Who |
 |---|---|---|---|---|
 | 1 | **FIXED 16 Dec (PR 1052).** The weekly scan of Git history for secrets has failed every Monday since at least 16 November, and nobody was told.** The scan on each change is green, which hides it | A real leak in the history would look the same as the four finds already known | Done: the four finds were false alarms and are now listed by fingerprint, so the next red run means something. Also a new check that the tests' public key is accepted. Still to do, small: send failed scheduled runs to the same alert as the production alarm | Claude (CI lane) |
-| 2 | **The "hourly" production alarm ran only 12 times in the last 8 days, and the "every 15 minutes" uptime check about as often.** GitHub starts scheduled runs late or drops them | A production safety switch could be wrong for most of a day before anyone hears. Uptime Robot covers the staging website and admin; its production monitors are still yours to add (5.11) | Start the alarm from a timer that keeps time (Inngest or the database's own scheduler) instead of GitHub's, and add the three production monitors in Uptime Robot | Claude for the alarm, you for the monitors |
+| 2 | **FIXED 16 Dec: both checks now run once a day (your choice).** The "hourly" production alarm ran only 12 times in 8 days, and the "every 15 minutes" uptime check about as often, because GitHub drops frequent schedules. It keeps daily ones: the nightly copy ran on all 29 of the last 29 days, sometimes hours late | A wrong production switch can still go unnoticed by this outside check for about a day. The inside half (Inngest `safety-alarm`, set to hourly, not changed here) covers the test shortcuts sooner | Done: daily schedules, and the daily staging check opens a GitHub issue if the alarm has not run for 36 hours. Still to do: the three production monitors in Uptime Robot (5.11) | You for the monitors |
 | 3 | **Both code folders are public** and they hold this list, the plan's open holes and the emergency guide (H27) | No key is in them, but they are a map for an attacker | Make both private. First check what your GitHub plan keeps for private folders: branch rules, secret scanning and free build minutes can differ | You |
 | 4 | **GitHub's alerts for vulnerable packages are off in both repos**, and so are its security updates. The plan (1 Nov) says the alerts are on | The audit gate only speaks when someone opens a change, or on Monday | Turn on "Dependabot alerts" in both repos (Settings, Advanced Security) | You, or Claude with your yes |
 | 5 | **The admin repo has no required checks.** A change can be merged there while its checks are red. The user repo has four required checks | The admin holds the service key and the money actions | Require the same CI checks on the admin's `redesigned-2.0` | You, or Claude with your yes |
@@ -63,7 +63,7 @@ Checked 16 December 2026 on `redesigned-2.0` (user repo `5e75b2f0`, admin repo `
 | Errors go to a monitoring tool, with readable stacks | architjn; debugging manual | Done | `apps/mobile/src/lib/monitoring.ts`; `supabase/functions/_shared/monitoring.ts`; `scripts/upload-web-sourcemaps.mjs` |
 | The same id on the app's call and the server's log | nmn.gl (structured logs) | Done | `supabase/functions/api/http.ts:18` (`x-request-id`) |
 | Logs with levels and no private data | nmn.gl | Done | `supabase/functions/_shared/monitoring.ts` (`LogLevel`); `supabase/functions/_shared/scrub.ts:24`; `apps/mobile/src/lib/scrub.test.ts` |
-| A health address and an outside check on it | architjn | Partly | `supabase/functions/api/index.ts:140`; `uptime-check.yml` is green but runs once or twice a day, not every 15 minutes. Gap 2 |
+| A health address and an outside check on it | architjn | Partly | `supabase/functions/api/index.ts:140`; `uptime-check.yml` is green and runs once a day since 16 Dec; Uptime Robot watches the staging website and admin more often. Gap 2 |
 | Slow pages: repeated queries, waterfalls, long lists, picture and bundle size | Debugging manual; performance subagent | Partly | Web size: `scripts/check-web-size.mjs`, run in `ci.yml:36`. Server speed: `scripts/load-test.mjs`. Long lists were not checked here |
 | Sign-in trouble: expired tokens, several devices | Debugging manual | Done | `apps/mobile/src/lib/authFetch.ts:11`; `supabase/tests/session_cutoff.test.sql` |
 | Edge Functions: CORS, settings, time limits, what is live | Debugging manual | Done | `supabase/functions/_shared/cors.ts:35`; `scripts/required-env.test.mjs`; `BUG_PROMPT.md` item 8 |
@@ -157,7 +157,7 @@ Checked 16 December 2026 on `redesigned-2.0` (user repo `5e75b2f0`, admin repo `
 | **Watching and recovering** | | | |
 | Record who did what | Debugging manual; Kiro article | Done | `supabase/migrations/20261004123000_076_audit_throttle_live_notifications.sql:13`; cannot be edited (`supabase/tests/audit_and_throttle.test.sql`) |
 | Tell the owner about attacks | Appwrite | Done | `supabase/functions/_shared/monitoring.ts` (`captureSecurityEvent`); `docs/SECURITY_ALERTS.md` |
-| Watch production's safety switches | Devops subagent | Partly | `.github/workflows/production-alarm.yml`: green since 11 Dec (red 8 to 10 Dec), but it runs once or twice a day, not hourly. Gap 2 |
+| Watch production's safety switches | Devops subagent | Partly | `.github/workflows/production-alarm.yml`: green since 11 Dec (red 8 to 10 Dec); once a day since 16 Dec, with an alert if it has not run for 36 hours. Production monitors in Uptime Robot still to add. Gap 2 |
 | Know how far one failure can spread | architjn | Done | `docs/KEY_RUNBOOK.md`; `docs/RUNBOOK.md` |
 | A public address for reporting holes | Trust page (Lovable overview) | Done | `scripts/web-env-guard.test.mjs:145`. A full trust page: not needed yet |
 | Encrypt sensitive data | Appwrite; architjn | Partly | Server keys are in the vault, the phone session is in the key store, and the backup is encrypted. Phone numbers and addresses rely on the host's disk encryption and the access rules. Accepted |

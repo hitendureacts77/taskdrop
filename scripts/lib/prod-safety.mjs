@@ -3,7 +3,7 @@
  *
  * Pure on purpose: everything here takes values already read and returns findings, so the unit test
  * (scripts/prod-safety.test.mjs) can prove each bad state is caught without any connection. The two scripts that
- * read production are scripts/production-first-day.mjs (after a deploy) and scripts/production-alarm.mjs (hourly).
+ * read production are scripts/production-first-day.mjs (after a deploy) and scripts/production-alarm.mjs (daily).
  *
  * A finding names a setting and why it is wrong, never a value. Levels:
  *   critical  a test shortcut or an open door on production. The deploy fails; the alarm sends Sentry a fatal event.
@@ -143,7 +143,7 @@ export function judgeDatabase(db) {
  * Findings from the Supabase Management API (secret NAMES, each function's login setting, the sign-in settings).
  * `platform` is null when no access token was given: that is one warning, not a pass.
  * `dashboardPending` turns the sign-in setting findings into warnings, for the deploy that runs before the owner's
- * dashboard clicks (the hourly alarm never sets it).
+ * dashboard clicks (the daily alarm never sets it).
  */
 export function judgePlatform(platform, expectedJwt, { dashboardPending = false } = {}) {
   if (!platform) {
