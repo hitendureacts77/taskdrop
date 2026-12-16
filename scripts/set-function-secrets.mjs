@@ -104,7 +104,9 @@ export function pick(file, { production = false, skip = [] } = {}) {
       skipped.push(name);
       continue;
     }
-    const value = (file[production ? `PROD_${name}` : name] ?? "").trim();
+    // Staging reports to the EU Sentry organisation (plan 2.24); the plain SENTRY_DSN in the file is still the old US one.
+    const key = production ? `PROD_${name}` : name === "SENTRY_DSN" && file.SENTRY_EU_DSN_APP ? "SENTRY_EU_DSN_APP" : name;
+    const value = (file[key] ?? "").trim();
     if (value && !/[\r\n]/.test(value)) send[name] = value;
     else missing.push(name);
   }
