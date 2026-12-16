@@ -191,8 +191,8 @@ test('a production build that was not told its address guesses none', () => {
 test('index.html script: "/" is canonical, an app screen is noindex', () => {
   const at = (pathname, search = '') => {
     const added = [];
-    const document = { createElement: (tag) => ({ tag }), head: { appendChild: (e) => added.push(e) } };
-    const body = indexingScript(SITE).replace(/^<script>|<\/script>$/g, '');
+    const [, home, body] = /^<script data-home="([^"]*)">(.*)<\/script>$/.exec(indexingScript(SITE));
+    const document = { currentScript: { getAttribute: () => home }, createElement: (tag) => ({ tag }), head: { appendChild: (e) => added.push(e) } };
     new Function('location', 'document', body)({ pathname, search }, document);
     return added;
   };
