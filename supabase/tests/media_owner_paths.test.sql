@@ -84,7 +84,7 @@ begin
   end;
   assert v_failed, 'a signed-in person cannot save someone else''s file as their avatar';
   update public.profiles set avatar_url = v_attacker || '/face.jpg' where id = v_attacker;
-  update public.profiles set avatar_url = 'https://example.test/face.png' where id = v_attacker;
+  update public.profiles set avatar_url = 'https://lh3.googleusercontent.com/a/face.png' where id = v_attacker;
   update public.profiles set avatar_url = null where id = v_attacker;
 
   perform pg_temp.as_operator();
