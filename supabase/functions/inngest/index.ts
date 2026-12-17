@@ -6,7 +6,7 @@ import { serve } from "npm:inngest@4.23.0/edge";
 import { devModeAllowed } from "../_shared/devMode.ts";
 import { configFrom as imageKitConfig } from "../_shared/imagekit.ts";
 import { guardKey, readEnvironment } from "../_shared/keyGuard.ts";
-import { makeProvider, type MoneyProvider, recordPaidBeforeExpiry, runCapture, runMoves, runPayout, type RazorpayXConfig, usesRazorpayKeys } from "../_shared/money/index.ts";
+import { checkPayout, makeProvider, type MoneyProvider, recordPaidBeforeExpiry, runCapture, runMoves, runPayout, type RazorpayXConfig, usesRazorpayKeys } from "../_shared/money/index.ts";
 import { captureServerError, logServer } from "../_shared/monitoring.ts";
 import { alarmMessage, FORBIDDEN_IN_PRODUCTION, isProductionProject, safetyFindings } from "../_shared/safetyAlarm.ts";
 import { secret } from "../_shared/secrets.ts";
@@ -615,6 +615,13 @@ const moneyPayouts = inngest.createFunction(
       const o = await runPayout(db, cfg, id);
       out[id] = o.done;
       if (o.done === "refused") await captureServerError(new Error("A RazorpayX payout was refused"), { job: "money-payouts", payout: id });
+    }
+    // Taken hours ago and no word since: ask (a webhook can be missed).
+    const waiting = typeof named === "string" ? [] : ((await call<{ id: string; provider_payout_id: string }[]>(rpc, "plan_b_payouts_to_check", { p_limit: 20 })) ?? []);
+    for (const w of waiting) {
+      const o = await checkPayout(db, cfg, w.id, w.provider_payout_id);
+      out[w.id] = o.done;
+      if (o.done === "refused") await captureServerError(new Error("A RazorpayX payout did not arrive"), { job: "money-payouts", payout: w.id });
     }
     return { sent: out };
   },

@@ -273,8 +273,14 @@ begin
     'marking sent is audited';
 
   perform pg_temp.become(v_admin);
-  v_po2 := public.admin_mark_payout_sent(v_po.id, 'OTHER99999');
-  assert v_po2.status = 'sent' and v_po2.utr = 'UTR123456', 'a second mark returns the row unchanged';
+  v_po2 := public.admin_mark_payout_sent(v_po.id, 'UTR 123456');
+  assert v_po2.status = 'sent' and v_po2.utr = 'UTR123456', 'the same reference again returns the row unchanged';
+  v_err := null;
+  begin
+    perform public.admin_mark_payout_sent(v_po.id, 'OTHER99999');
+  exception when others then v_err := sqlerrm;
+  end;
+  assert v_err like '%already marked sent with another bank reference%', format('a second reference is refused (426), got %s', v_err);
   perform pg_temp.as_operator();
   assert (select count(*) from public.money_ledger where hold_id = v_hold.id and kind = 'paid_out') = 1, 'no second paid_out row';
 

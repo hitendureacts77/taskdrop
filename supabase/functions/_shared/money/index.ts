@@ -1,7 +1,7 @@
 import { razorpayRouteProvider, type RazorpayConfig } from "./razorpayRoute.ts";
 import { simulatedProvider } from "./simulated.ts";
 import { taskdropAccountProvider } from "./taskdropAccount.ts";
-import { payoutClaimFrom, type RazorpayXConfig, sendPayout } from "./razorpayxPayouts.ts";
+import { payoutClaimFrom, type PayoutSent, type RazorpayXConfig, readSentPayout, sendPayout } from "./razorpayxPayouts.ts";
 import { devModeAllowed } from "../devMode.ts";
 import {
   type CaptureInput,
@@ -15,7 +15,7 @@ import {
 } from "./types.ts";
 
 export * from "./types.ts";
-export { payoutClaimFrom, payoutIdempotencyKey, sendPayout, type PayoutClaim, type PayoutIds, type PayoutSent, type RazorpayXConfig } from "./razorpayxPayouts.ts";
+export { payoutClaimFrom, payoutReference, sendPayout, type PayoutClaim, type PayoutIds, type PayoutSent, type RazorpayXConfig } from "./razorpayxPayouts.ts";
 
 /**
  * Plan B money: building the provider and running one money move. Shared by the `money` and
@@ -208,8 +208,9 @@ export type PayoutOutcome =
 /**
  * Send one due worker payout through RazorpayX (rail razorpayx; current Plan B). Safe to call from anywhere at any
  * time, like runMove: plan_b_claim_payout lasts 10 minutes (and refuses while the money stop is on), the payout is
- * sent with its own idempotency key, and an unknown outcome (network, 5xx) records nothing so the claim runs out and
- * the same key is sent again later. A contact and fund account made on the way are saved before the payout is sent.
+ * sent with its own idempotency key, and an unknown outcome (network, 5xx, an unclear answer) records nothing so the
+ * claim runs out and it is looked up, then sent with the same key, later. A contact and fund account made on the way are
+ * saved before the payout is sent; if they cannot be saved it is not sent.
  */
 export async function runPayout(db: Rpc, cfg: RazorpayXConfig, payoutId: string, f?: Fetch): Promise<PayoutOutcome> {
   const { data, error } = await db.rpc("plan_b_claim_payout", { p_payout_id: payoutId });
@@ -220,25 +221,50 @@ export async function runPayout(db: Rpc, cfg: RazorpayXConfig, payoutId: string,
   let sent;
   try {
     sent = await sendPayout(cfg, claim, f ?? fetch, async (ids) => {
-      const r = await db.rpc("plan_b_save_razorpayx_ids", { p_user: claim.workerId, p_contact_id: ids.contactId, p_fund_account_id: ids.fundAccountId });
-      if (r.error) throw new Error(`plan_b_save_razorpayx_ids: ${r.error.message}`);
+      const r = await db.rpc("plan_b_save_payout_ids", { p_payout_id: payoutId, p_contact_id: ids.contactId, p_fund_account_id: ids.fundAccountId });
+      if (r.error) throw new Error(`plan_b_save_payout_ids: ${r.error.message}`);
     });
   } catch (e) {
     if (e instanceof UnknownOutcome) return { payout: payoutId, done: "unknown", note: e.message };
     throw e;
   }
-  const r = await db.rpc("plan_b_record_payout", {
-    p_payout_id: payoutId,
-    p_ok: sent.ok,
-    p_ref: sent.ref,
-    p_utr: sent.ok ? sent.utr : null,
-    p_note: sent.ok ? null : sent.note,
-    p_final: sent.ok ? sent.final : true,
-  });
-  if (r.error) throw new Error(`plan_b_record_payout: ${r.error.message}`);
-  const state = String(r.data ?? "");
+  const state = await recordPayout(db, payoutId, sent);
   if (!sent.ok) return { payout: payoutId, done: "refused", note: sent.note, state };
   return { payout: payoutId, done: sent.final ? "sent" : "sending", state };
+}
+
+/** Write down what RazorpayX said about one payout. Returns the payout's status after it. */
+async function recordPayout(db: Rpc, payoutId: string, sent: PayoutSent): Promise<string> {
+  const r = !sent.ok && sent.returned
+    ? await db.rpc("plan_b_payout_returned", { p_payout_id: payoutId, p_ref: sent.ref, p_note: sent.note })
+    : await db.rpc("plan_b_record_payout", {
+      p_payout_id: payoutId,
+      p_ok: sent.ok,
+      p_ref: sent.ref,
+      p_utr: sent.ok ? sent.utr : null,
+      p_note: sent.ok ? null : sent.note,
+      p_final: sent.ok ? sent.final : true,
+    });
+  if (r.error) throw new Error(`record payout: ${r.error.message}`);
+  return String(r.data ?? "");
+}
+
+/**
+ * Ask RazorpayX about one payout it took hours ago and never told us the end of (plan_b_payouts_to_check): a webhook can
+ * be missed, and a payout cancelled in its dashboard sends none. Still in progress, or no clear answer: nothing changes.
+ */
+export async function checkPayout(db: Rpc, cfg: RazorpayXConfig, payoutId: string, ref: string, f?: Fetch): Promise<PayoutOutcome> {
+  let found: PayoutSent | null;
+  try {
+    found = await readSentPayout(cfg, ref, f ?? fetch);
+  } catch (e) {
+    if (e instanceof UnknownOutcome) return { payout: payoutId, done: "unknown", note: e.message };
+    throw e;
+  }
+  if (!found) return { payout: payoutId, done: "unknown", note: "no clear answer" };
+  if (found.ok && !found.final) return { payout: payoutId, done: "sending", state: found.state };
+  const state = await recordPayout(db, payoutId, found);
+  return found.ok ? { payout: payoutId, done: "sent", state } : { payout: payoutId, done: "refused", note: found.note, state };
 }
 
 // -------------------------------------------------------------- before an unpaid hire is ended --
