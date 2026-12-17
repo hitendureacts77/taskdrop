@@ -60,7 +60,7 @@ The progress of the whole review is in `docs/APPLICATION_ANALYSIS_AND_IMPROVEMEN
 - [ ] **T46:** when someone blocks a person, should a crew chat they share split up? Waiting for your answer.
 - [ ] **Exact address after a job:** how many days may a past worker still see the exact address after a finished job? Waiting for your answer.
 - [ ] **C30 / C52:** what should the "verified" mark mean? Waiting for your answer.
-- [ ] **Empty proof sent early:** a worker can send empty proof early, which stops the customer's cancel until the finish date (or 3 days after the start). Accept, or let the customer report a problem sooner? Waiting for your answer.
+- [ ] **Reporting a problem:** how soon after the worker sends their work may a customer report a problem? Claude explains the case in chat. Waiting for your answer.
 - [ ] **H37:** limits that Supabase itself enforces need Supabase Pro. Waiting for your answer.
 - [ ] **Claude, next native app build:** make the Google sign-in return address one that only our app can open (with a change in the redirect list).
 
@@ -147,7 +147,7 @@ Inside a task, every line is one of three kinds: **CLICK** (you do it), **SAY** 
 <div class="tl-col"><b>Lane 3: Proof</b><small>Testers and workers · 14 days that cannot be shortened</small><ul><li><strong>First:</strong> Gate 2a, the Play Console app and the store file (3.1, 3.2)</li><li><strong>Then:</strong> 12 testers for 14 days (3.3), while the debug loop (2.19) runs</li><li><strong>Beside them:</strong> 20 workers in 2 or 3 areas (4.6), then Gates 3 and 4</li></ul></div>
 </div>
 <div class="fig-sub" style="margin:14px 0 8px">When all three lanes are done:</div>
-<div class="flowline"><span class="fb">Step 5: build production<br><small>about $34 a month from the day real money starts</small></span><span class="fa">&rarr;</span><span class="fb">6.3 The ₹10 real-money test</span><span class="fa">&rarr;</span><span class="fb">6.5 You say GO</span><span class="fa">&rarr;</span><span class="fb">6.6 Google Play</span><span class="fa">&rarr;</span><span class="fb"><strong>6.7 Launch day</strong></span></div>
+<div class="flowline"><span class="fb">Step 5: build production<br><small>about $30 a month from the day real money starts</small></span><span class="fa">&rarr;</span><span class="fb">6.3 The ₹10 real-money test</span><span class="fa">&rarr;</span><span class="fb">6.5 You say GO</span><span class="fa">&rarr;</span><span class="fb">6.6 Google Play</span><span class="fa">&rarr;</span><span class="fb"><strong>6.7 Launch day</strong></span></div>
 </div>
 ```
 
@@ -332,7 +332,7 @@ You said "Yes, build it" on 22 Nov (freeze day), so D32 went in as the last feat
 | The app asks, the server decides; one front door (`api`); row rules in the database | Anyone can read app code, so no rule may live there |
 | Every payment message recorded once; money moved in one database step | Money can never be paid twice or half-moved |
 | Plan B: pay per task, the payment company holds the money | TaskDrop never holds a balance, so it needs no RBI wallet licence. RBI's payment rules of September 2025 leave the timing of the payout to the contract between the payment company and the merchant, so **"hold until the poster approves" must be written in that contract**. Ask for it in S.4 |
-| Free plans until a limit warns; a spending stop and budget alerts on every tool | The bill stays at $0 today (27 Nov: free until money day), and about $34 from the day real money starts. It cannot run away |
+| Free plans until a limit warns; a spending stop and budget alerts on every tool | The bill stays at $0 today (27 Nov: free until money day), and about $30 from the day real money starts. It cannot run away |
 | Secrets in one file and the server stores, never in the app | A leaked app cannot leak a key |
 | Workers first, in 2 or 3 areas | A task only gets an offer fast where workers are close together |
 | Daily backups, a nightly copy outside Supabase, and a practised restore | A backup that was never restored is only a hope |
@@ -712,8 +712,8 @@ More sequence drawings from the real code (task status, outbox, admin) are in [A
 <div class="fig-title">What the tools cost each month <span class="pill mut">estimates beyond launch</span></div>
 <div class="layers">
 <div class="layer"><span class="ln">Now</span><span class="lt"><b>Staging: you and the testers</b><small>Everything on free plans.</small></span><span class="st ok">$0</span></div>
-<div class="layer"><span class="ln">Launch</span><span class="lt"><b>2 or 3 areas, from the day real money starts</b><small>Supabase Pro $25, Cloudflare Workers Paid $5 (for the admin), GitHub Pro about $4. Everything else free.</small></span><span class="st ok">about $34</span></div>
-<div class="layer"><span class="ln">1,000</span><span class="lt"><b>About 1,000 users a month (estimate)</b><small>Same as launch. The first limits that may warn: Expo's 1,000 app-update users ($19), then Sentry's 5,000 errors ($26).</small></span><span class="st part">$34 to about $53</span></div>
+<div class="layer"><span class="ln">Launch</span><span class="lt"><b>2 or 3 areas, from the day real money starts</b><small>Supabase Pro $25, Cloudflare Workers Paid $5 (for the admin). GitHub stays free. Everything else free.</small></span><span class="st ok">about $30</span></div>
+<div class="layer"><span class="ln">1,000</span><span class="lt"><b>About 1,000 users a month (estimate)</b><small>Same as launch. The first limits that may warn: Expo's 1,000 app-update users ($19), then Sentry's 5,000 errors ($26).</small></span><span class="st part">$30 to about $49</span></div>
 <div class="layer"><span class="ln">10,000</span><span class="lt"><b>About 10,000 users a month (estimate)</b><small>The next database size (Small, +$15), plus the plans that warned: Expo $19, Sentry $26, ImageKit $9. This is the ladder's step 2.</small></span><span class="st part">about $60 to $130</span></div>
 </div>
 </div>
@@ -723,29 +723,29 @@ More sequence drawings from the real code (task status, outbox, admin) are in [A
 |---|---|---|---|---|
 | Supabase | Free | **Pro $25** (bought on the day real money starts) | $25 | $25, plus Small size $15 |
 | Cloudflare | Free | **$5** (admin, from money day) | $5 | $5 |
-| GitHub | Free | About $4 (Pro, when the code goes private) | About $4 | About $4 |
+| GitHub | Free | Free (the code folders stay public, 17 Dec) | Free | Free |
 | Expo (app updates) | Free | Free | Free, or $19 if 1,000 update users warn | $19 |
 | Sentry | Free | Free | Free | $26 when its 5,000 errors warn |
 | ImageKit | Free | Free | Free | $9 when 20 GB warns |
 | Inngest, PostHog, maps tiles | Free | Free | Free | Free. Inngest's next plan is $99: not expected, move a job to `pg_cron` first |
 | Google place search | Free monthly allowance | Capped at 2,000 a day, ₹1,000 budget alert | Same | Same |
 | AI helper | Free tier | About $1.30 per 10,000 short calls on a cheap paid model | About the same | About the same |
-| **Total a month** | **$0** | **about $34 (about ₹3,000)** | **$34 to about $53** | **about $60 to $130** |
+| **Total a month** | **$0** | **about $30 (about ₹2,600)** | **$30 to about $49** | **about $56 to $126** |
 
 **Every payment also has a fee:** Razorpay about 2% + GST, and Route 0.25% on each transfer (27 Nov). On a ₹150 task TaskDrop keeps about ₹12.90 after fees and GST. The tools pay for themselves at about **230 finished tasks a month, about 8 a day** (27 Nov). The full working is in [What it costs](#what-it-costs).
 
 ### g. Budget: month by month, to launch and the first 3 months
 
-**Assumptions (estimates, because the CA is not booked and launch day is not fixed):** launch comes after two more months of preparation. Real money, and so Supabase Pro, Cloudflare and GitHub Pro, start in the launch month. One dollar is about ₹88 (the plan's own rate: about ₹3,000 for $34). Marketing ads are ₹0 until most tasks get an offer within 30 minutes for 4 weeks in a row.
+**Assumptions (estimates, because the CA is not booked and launch day is not fixed):** launch comes after two more months of preparation. Real money, and so Supabase Pro and Cloudflare start in the launch month. One dollar is about ₹88 (the plan's own rate: about ₹2,600 for $30). Marketing ads are ₹0 until most tasks get an offer within 30 minutes for 4 weeks in a row.
 
 | Month | What you pay | About (USD) |
 |---|---|---|
 | **2 months before launch** (now) | Tools $0. Google Play account $25 (needed for the 14-day tester run). Trademark for the word "taskdrop", class 35, ₹4,500 (about $51) | **$76** |
 | **1 month before launch** | Tools $0 (production is built on free plans). DMCA agent $6 (once, for 3 years) | **$6** |
-| **Launch month** | Supabase Pro $25 + Cloudflare $5 + GitHub Pro about $4 | **$34** |
-| **Launch + 1** | Same tools | **$34** |
-| **Launch + 2** | Same tools | **$34** |
-| **Launch + 3** | Same tools | **$34** |
+| **Launch month** | Supabase Pro $25 + Cloudflare $5 (GitHub stays free) | **$30** |
+| **Launch + 1** | Same tools | **$30** |
+| **Launch + 2** | Same tools | **$30** |
+| **Launch + 3** | Same tools | **$30** |
 | **Total, 6 months** | | **about $218 (about ₹19,200)** |
 
 **Not in that total:** the CA's fee and the lawyer's fee (each is a fixed quote you ask for first: S.2 and S.3, no number yet), the payment fee on each task (paid from the fees you collect), printed QR posters for the launch areas (small, no quote yet), the domain renewal (about $6 a year), and, only if Expo's free Android builds run out, one month of Expo Starter at $19. **Not bought on purpose:** paid ads, a business email, a second domain, Vercel Pro, Supabase point-in-time recovery. The marketing plan has three optional budgets (₹0, about $500, about $2,000), waiting for your decision.
@@ -1023,7 +1023,7 @@ What the guide asks for and what our code does is checked line by line in [NOTIO
 | Android app | TaskDrop Staging, `com.taskdrop.app.staging` | TaskDrop, `com.taskdrop.app` on Google Play |
 | Code branch | `redesigned-2.0` (automatic on every merge) | `redesigned-2.0` too, but only when "Release to production" is run (decision 57) |
 | Sign-in code | Shown on screen | Google sign-in first; WhatsApp sign-in once S.6 is live. No SMS |
-| Cost | Free plans | $0 until money day, then about $34 a month plus fees (27 Nov) |
+| Cost | Free plans | $0 until money day, then about $30 a month plus fees (27 Nov) |
 </details>
 
 ---
@@ -5967,7 +5967,7 @@ build the email sequences
 
 ## STEP 5: Build production, a separate copy of every tool (1 to 2 weeks, after Gate 4)
 
-**In plain words:** build the real copy of every tool (production), separate from the test copy, so real money and real people never touch test data. It starts the monthly bill (about $34 from the day real money starts; $0 before that), so it waits until the paperwork and testing are done.
+**In plain words:** build the real copy of every tool (production), separate from the test copy, so real money and real people never touch test data. It starts the monthly bill (about $30 from the day real money starts; $0 before that), so it waits until the paperwork and testing are done.
 
 **Goal:** production gets its own account or project in **every** tool, exactly as drawn in **Map 2** of the accounts map. Staging keeps the one set it has today. Nothing is copied from staging, and no key is shared.
 
@@ -7710,7 +7710,7 @@ Deliberately not used: Cloudflare in front of Vercel (Vercel advises against it)
 <div class="fig-sub">Monthly cost of the tools only, without payment fees. Estimates from the prices checked on 11 November 2026.</div>
 <div class="layers">
 <div class="layer"><span class="ln">0</span><span class="lt"><b>Today: you and the testers</b><small>Staging on free plans. Climb when you say "I want to launch" (5.1).</small></span><span class="st ok">$0</span></div>
-<div class="layer"><span class="ln">1</span><span class="lt"><b>Launch: 2 or 3 areas, up to a few thousand people a month</b><small>Production on Supabase Pro (the smallest database size is included) and Cloudflare Workers Paid. Every other tool on its free plan. Climb when the database is more than 70% busy for an hour a day, connections pass 80% of the limit, or a free plan warns at 70%.</small></span><span class="st ok">about $34</span></div>
+<div class="layer"><span class="ln">1</span><span class="lt"><b>Launch: 2 or 3 areas, up to a few thousand people a month</b><small>Production on Supabase Pro (the smallest database size is included) and Cloudflare Workers Paid. Every other tool on its free plan. Climb when the database is more than 70% busy for an hour a day, connections pass 80% of the limit, or a free plan warns at 70%.</small></span><span class="st ok">about $30</span></div>
 <div class="layer"><span class="ln">2</span><span class="lt"><b>A busy area: the first limit warns</b><small>The next database size (Small adds $15, Medium adds $60; a few clicks and about two minutes offline, so do it at night), and only the one plan that warned. Climb when about 100 tasks a day are paid for.</small></span><span class="st part">about $60 to $130</span></div>
 <div class="layer"><span class="ln">3</span><span class="lt"><b>Real money every day: about 100 paid tasks a day</b><small>Add point-in-time recovery ($100): the database can be put back to any minute, not only to last night. At this size TaskDrop keeps about ₹39,000 a month, so the step pays for itself. Climb when lists or the map get slower than their targets on the bigger database.</small></span><span class="st part">about $160 to $230</span></div>
 <div class="layer"><span class="ln">4</span><span class="lt"><b>One busy city: tens of thousands of people a month</b><small>First the free fix: switch on the parked caching (3.5b). Then a read copy of the database for lists, search and the map (it costs the same as the main database size), the Large size ($110), and Inngest's paid plan when its limit warns. Climb only with real traffic numbers.</small></span><span class="st part">about $350 to $500</span></div>
@@ -8266,7 +8266,7 @@ Claude runs this before a feature is called done, and writes what it saw in the 
 | Nightly database copy outside Supabase (5.9) | free (GitHub's free minutes and storage) |
 | Domain `taskdrop.in` | about $6 a year |
 | Supabase custom domain `auth.taskdrop.in` | not at launch (decision 53: no for now, 27 Nov) |
-| **Total** | **about $34 a month (roughly ₹3,000) plus the fee on each payment. Before money day: $0** |
+| **Total** | **about $30 a month (roughly ₹2,600) plus the fee on each payment. Before money day: $0** |
 
 **Not done, on purpose: a second email to stay on free plans (decision 52, 15 Nov).** Vercel's free plan forbids business use and Supabase counts free projects across all your organizations, so a second login would break their rules and saves nothing allowed. Checked again on 27 Nov with the same answer (Expo's terms forbid a second free account outright); the table is in "The 3-day finish". Hosting moves to Cloudflare instead of paying for Vercel Pro.
 
@@ -8286,9 +8286,9 @@ Claude runs this before a feature is called done, and writes what it saw in the 
 | **TaskDrop keeps** | **about ₹12.90** |
 | Only for a house-keeping task by an unregistered worker, if section 9(5) applies (5% of ₹150) | − ₹7.50, leaving **about ₹5.40** |
 
-**When TaskDrop pays for its own tools:** about ₹3,000 a month ÷ about ₹12.90 a task ≈ **230 finished tasks a month, about 8 a day** (27 Nov; it was 310 at $45). If most tasks are house-keeping under section 9(5), it is about 740 a month, which is why the fee is set only after the CA answers. Route's 0.25% fee on each transfer is not counted in this example yet; the S.4 answer gives the exact fees.
+**When TaskDrop pays for its own tools:** about ₹2,600 a month ÷ about ₹12.90 a task ≈ **200 finished tasks a month, about 7 a day** (17 Dec; it was 230 at $34 and 310 at $45). If most tasks are house-keeping under section 9(5), it is about 650 a month, which is why the fee is set only after the CA answers. Route's 0.25% fee on each transfer is not counted in this example yet; the S.4 answer gives the exact fees.
 
-**What it costs as you grow:** the table for now, launch, 1,000 and 10,000 users a month is in [Understand your app](#understand-your-app) part f, and the budget month by month is part g. The scaling ladder (Architecture, "How it grows") gives the monthly cost at each size: about $34 at launch, about $60 to $130 when the first limit warns, about $160 to $230 at 100 paid tasks a day, and about $350 to $500 for one busy city. No step is bought before its number fires.
+**What it costs as you grow:** the table for now, launch, 1,000 and 10,000 users a month is in [Understand your app](#understand-your-app) part f, and the budget month by month is part g. The scaling ladder (Architecture, "How it grows") gives the monthly cost at each size: about $30 at launch, about $56 to $126 when the first limit warns, about $160 to $230 at 100 paid tasks a day, and about $350 to $500 for one busy city. No step is bought before its number fires.
 
 **If Expo's free Android builds run out before the store file is built (3.2):** first a free build on this PC; if that fails, one month of Expo's Starter plan (listed at $19 on 11 Nov; check the price). It is the one place where paying early is right, because Google's 14-day test cannot start without a store file.
 
@@ -8476,7 +8476,7 @@ So "the application is complete" is a fair sentence on Sunday night. "TaskDrop i
 |---|---|---|
 | Today | $0 | $0 |
 | From money day (admin moves to Cloudflare) | $5 | $0 (on a plan that forbids business use) |
-| From the day real money starts | **about $34**: Supabase Pro $25, Cloudflare $5, GitHub Pro about $4 | about $45 |
+| From the day real money starts | **about $30**: Supabase Pro $25, Cloudflare $5 (GitHub stays free) | about $45 |
 
 Not bought at launch: Vercel Pro ($20), the `auth.taskdrop.in` add-on ($10, decision 53: no for now), Inngest Pro ($99), Supabase branching and point-in-time recovery.
 
@@ -8551,7 +8551,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 | 2 | **Do the paperwork this week.** S.2 first (a sole proprietorship with GST and Udyam, and a current account), then one fixed-fee lawyer (S.3) and the trademark (S.5) | S.2 has not started, and S.6, S.8 and decisions 10 and 17 all wait for it. Paperwork, not code, now decides launch day | Start now |
 | 3 | **Settle the money flow before production.** **Decided 9 Nov: Plan B** (pay per task; the payment company holds the money until approval). **Decision 3 is decided (19 Nov): Razorpay Route.** **Locked 18 Nov (owner): Plan A wallet retired; top-ups, pay-from-wallet and withdraw-anytime go; the wallet becomes a record of each task's money.** The design is written and the build is under way on staging; real money waits for Razorpay's and the lawyer's written yes | The wallet (Plan A) needs an RBI PPI licence, which needs about ₹5 crore net worth. Building production, KYC and security tests on the wallet and then switching means doing all of it twice | Decision 29 |
 | 4 | **Give production the real name.** At launch, `taskdrop.in` moves to production and staging moves to `staging.taskdrop.in` (free, same domain) | The payment company, the WhatsApp sign-in number, Google sign-in and Google Play each want a real website. The pages Google can read (4.3) and the Business Profile (4.4) only help if they sit on the address customers use. No second domain to buy | Decision 28 |
-| 5 | **Keep the monthly bill near $34.** Only Supabase Pro ($25), Cloudflare Workers Paid ($5, from money day) and GitHub Pro (about $4) are paid, and Supabase Pro only from the day real money starts (27 Nov, decisions 56 to 60). Inngest, Sentry, PostHog, ImageKit, Loops and Expo start on free plans in their own production accounts, and one is upgraded only when its limit warns (7.5) | Task 5.4 asked for Inngest's paid plan; its free plan already gives production its own 50,000 runs a month, and 3.5c moves the database-only jobs to pg_cron, so far fewer runs are used | 5.4, What it costs |
+| 5 | **Keep the monthly bill near $30.** Only Supabase Pro ($25) and Cloudflare Workers Paid ($5, from money day) are paid (GitHub stays free, the code folders stay public, 17 Dec), and Supabase Pro only from the day real money starts (27 Nov, decisions 56 to 60). Inngest, Sentry, PostHog, ImageKit, Loops and Expo start on free plans in their own production accounts, and one is upgraded only when its limit warns (7.5) | Task 5.4 asked for Inngest's paid plan; its free plan already gives production its own 50,000 runs a month, and 3.5c moves the database-only jobs to pg_cron, so far fewer runs are used | 5.4, What it costs |
 | 6 | **Test security once, on the final code.** The automatic guards keep running on every change. The AI attacker (2.16) and any paid tester (decision 30) run after the money flow is built | Testing money code that is about to be rewritten is wasted money | 2.16, decision 30 |
 | 7 | **Launch in 2 or 3 neighbourhoods, not all of Hyderabad.** Workers first, then posters, in the same few square kilometres | A task needs an offer within 30 minutes, and that only happens where workers are close together. A whole city is too big to fill at once | 4.1, 4.6, decision 38 |
 
