@@ -44,3 +44,21 @@ export function createGuestAdult(store: GuestAdultStore) {
     },
   };
 }
+
+/**
+ * Pages a signed-out visitor can open straight from a shared link (the same list as OPEN_TO_ALL in
+ * navigation/webAddress.ts, minus the legal and help pages): a task, a person's profile and the ideas board.
+ * They get the one-tap question before the page. Terms, Privacy, Support and the other public pages, the sign-in
+ * pages, the download page and payment returns are not here, so they never ask.
+ */
+export const SHARED_LINK_SCREENS: readonly string[] = ['taskDetail', 'publicProfile', 'ideas'];
+
+/**
+ * What a shared link does for this visitor. Signed-in people and guests are never asked here; a page outside
+ * SHARED_LINK_SCREENS is never asked. Like guestDoor, the age lock wins ('refused'), then a device that has
+ * answered goes straight in.
+ */
+export function sharedLinkDoor(a: { screen: string; signedIn: boolean; guest: boolean; locked: boolean; confirmed: boolean }): GuestDoor {
+  if (a.signedIn || a.guest || !SHARED_LINK_SCREENS.includes(a.screen)) return 'in';
+  return guestDoor(a);
+}
