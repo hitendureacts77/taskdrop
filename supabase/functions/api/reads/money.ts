@@ -108,7 +108,9 @@ export const MONEY_OPS: Record<string, Op> = {
     const [posted, worked] = await Promise.all([
       ctx.db.from("tasks").select("id, locked_minor, funded_at, assignments(escrow_minor)").eq("poster_id", ctx.userId)
         .not("funded_at", "is", null).gte("funded_at", iso),
-      ctx.db.from("assignments").select("worker_id, tasks!inner(locked_minor, status, completed_at)").eq("worker_id", ctx.userId),
+      ctx.db.from("assignments").select("worker_id, tasks!inner(locked_minor, status, completed_at)").eq("worker_id", ctx.userId)
+        // Only work this person was paid for: a worker who left pays no fee, and the next worker's price is not theirs (T22).
+        .eq("status", "released"),
     ]);
     let serviceMinor = 0;
     for (const t of (posted.data ?? []) as { locked_minor: number | null; assignments: { escrow_minor: number }[] | null }[]) {

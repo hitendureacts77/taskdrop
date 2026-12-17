@@ -264,3 +264,18 @@ test('PR 606: after posting, Back goes to the screen before the form, never the 
   assert.equal(b2.at(), 0);
   assert.deepEqual(b2.urls(), ['/', '/my-work']);
 });
+
+test('R16: signed out on Support, Back never brings back a page from before', () => {
+  const b = fakeBrowser();
+  const h = new WebHistory<E>(b.host, (s) => pathForStack(s));
+  h.start([e('home')]);
+  h.push([e('home'), e('money')]);
+  const support = e('support');
+  h.push([e('home'), e('money'), support]);
+  // What NavProvider.forgetBehind does.
+  h.replace([e('splash'), support]);
+  h.forget();
+  assert.equal(b.urls()[b.at()], '/support');
+  assert.equal(h.onPop(b.browserBack()), 'unknown');
+  assert.equal(h.onPop(b.browserBack()), 'unknown');
+});

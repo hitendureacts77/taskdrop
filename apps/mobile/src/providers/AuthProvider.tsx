@@ -17,7 +17,7 @@ import { allowGuestSaves, dropGuestSaves } from '../lib/guestSaves';
 import { adoptGuestWizard, clearWizard, dropGuestWizard } from '../lib/postWizardStore';
 import { count, log, setMonitoringUser } from '../lib/monitoring';
 import { forgetEverything } from '../lib/freshness';
-import { currentPushTokenWithoutAsking, forgetPushRegistration } from '../lib/push';
+import { cancelScheduledReminders, currentPushTokenWithoutAsking, forgetPushRegistration } from '../lib/push';
 import { forgetPlacesOnDevice } from '../lib/recentPlaces';
 import { callApi } from '../lib/gateway';
 import { signOutScope, type SignOutOptions } from '../lib/signOutScope';
@@ -168,8 +168,23 @@ let guestSettling: Promise<void> = Promise.resolve();
  * A session appeared. If it is the guest's own sign-in from the pop-up (lib/guestHandoff.ts), what they made as a
  * guest becomes the account's: drafts, saved tasks (moved when Home opens) and a half-made post. Otherwise someone
  * else signed in on this phone, and the guest's things are dropped, never shown to them (hunt round 2, B31).
+ *
+ * This runs for every session event, also when the app opens already signed in or the token is renewed. The places
+ * (recent addresses, the guest's area, recent searches) are kept under one name for guest and account alike, so they
+ * go only when this device was in guest mode until now (T27): the account's own places are never wiped.
  */
 async function settleGuestThings(userId: string, live: boolean): Promise<void> {
+  const wasGuest = await loadGuestChoice();
+  try {
+    await settleGuestLeftovers(userId, live, wasGuest);
+  } finally {
+    // An account now: guest mode is over on this device (a later sign-out shows the sign-in page). Last, so the next
+    // session event sees that the guest's things are already settled.
+    await saveGuestChoice(false);
+  }
+}
+
+async function settleGuestLeftovers(userId: string, live: boolean, wasGuest: boolean): Promise<void> {
   if (await takeGuestHandoff(live)) {
     // The half-made post first: "Post my request" resumes right after this sign-in (lib/postWizardStore).
     await adoptGuestWizard(userId);
@@ -178,6 +193,7 @@ async function settleGuestThings(userId: string, live: boolean): Promise<void> {
     await allowGuestSaves(userId);
     return;
   }
+  if (wasGuest) await forgetPlacesOnDevice();
   await clearDrafts(GUEST_DRAFTS_OWNER);
   await clearBigDays(GUEST_DRAFTS_OWNER);
   await dropGuestSaves(userId);
@@ -206,9 +222,9 @@ async function forgetDraftsOnDevice(userId: string | null): Promise<void> {
 
 /**
  * Everything one account kept on this device: the half-made post, drafts, templates, big days, what a guest left,
- * and the push registration memo. Each step on its own (account sweep, 2 Dec): one failing (storage full) must never
- * stop the rest, nor the sign-out that follows. Used by sign-out and by account deletion. Returns the push token that
- * was registered, so sign-out can tell the server to stop sending to it.
+ * the reminders waiting to show, and the push registration memo. Each step on its own (account sweep, 2 Dec): one
+ * failing (storage full) must never stop the rest, nor the sign-out that follows. Used by sign-out and by account
+ * deletion. Returns the push token that was registered, so sign-out can tell the server to stop sending to it.
  */
 export async function forgetAccountOnDevice(userId: string | null): Promise<string | null> {
   const step = async (what: string, run: () => Promise<unknown>) => {
@@ -220,6 +236,7 @@ export async function forgetAccountOnDevice(userId: string | null): Promise<stri
   };
   await step('wizard', () => clearWizard());
   await step('drafts', () => forgetDraftsOnDevice(userId));
+  await step('reminders', () => within(cancelScheduledReminders(), 3000));
   try {
     return forgetPushRegistration();
   } catch (e) {
@@ -456,9 +473,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s);
       if (s) {
-        // An account now: guest mode is over on this device (a later sign-out shows the sign-in page).
+        // An account now: guest mode is over (settleGuestThings also forgets it on the device).
         setGuestChosen(false);
-        void saveGuestChoice(false);
         // Read now, while the pop-up's sign-in page may still be showing; settled one sign-in at a time.
         const live = guestHandoffLive();
         const userId = s.user.id;
@@ -470,6 +486,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // them first); a forced sign-out must not delete text they wrote and will find again after signing in.
         signedInAs = null;
         guestSettling = guestSettling.then(() => forgetGuestThingsOnDevice()).catch(() => {});
+        // A reminder names the person it is about (R14): not for whoever uses this phone next.
+        void cancelScheduledReminders().catch(() => {});
       }
       // Sentry sees the account id only, so a report can be matched to a person without naming them.
       setMonitoringUser(s?.user.id ?? null);

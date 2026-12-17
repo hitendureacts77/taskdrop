@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { GuestCeiling, GuestLocalLimit } from "../api/guest.ts";
 import {
-  ALL_GUESTS_KEY, GUEST_PLACES_ALL_PER_MINUTE, GUEST_PLACES_PER_MINUTE, GUEST_PLACE_COST, GUEST_Q_MAX,
+  ALL_GUESTS_KEY, GUEST_PLACES_ALL_PER_MINUTE, GUEST_PLACES_NET_PER_MINUTE, GUEST_PLACES_PER_MINUTE, GUEST_PLACE_COST, GUEST_Q_MAX,
   answerGuest, guestPlaceAsk, guestPlacesAllowed,
 } from "./guest.ts";
 
@@ -69,10 +69,11 @@ test("B145 a guest's answer comes from OpenStreetMap through the server, with th
 test("B100 guest limiter: counted as a heavy guest read, then per address and for all guests", async () => {
   const { db, calls } = fakeDb("ok");
   assert.equal(await allowed(db), "ok");
-  assert.deepEqual(calls.map((c) => c.rpc), ["api_guest_spend", "api_rate_hit", "api_rate_hit"]);
+  assert.deepEqual(calls.map((c) => c.rpc), ["api_guest_spend", "api_rate_hit", "api_rate_hit", "api_rate_hit"]);
   assert.equal(calls[0].args.p_cost, GUEST_PLACE_COST);
   assert.deepEqual(calls[1].args, { p_user: "k", p_bucket: "places_guest", p_limit: GUEST_PLACES_PER_MINUTE });
-  assert.deepEqual(calls[2].args, { p_user: ALL_GUESTS_KEY, p_bucket: "places_guest_all", p_limit: GUEST_PLACES_ALL_PER_MINUTE });
+  assert.deepEqual(calls[2].args, { p_user: "n", p_bucket: "places_guest_net", p_limit: GUEST_PLACES_NET_PER_MINUTE });
+  assert.deepEqual(calls[3].args, { p_user: ALL_GUESTS_KEY, p_bucket: "places_guest_all", p_limit: GUEST_PLACES_ALL_PER_MINUTE });
 });
 
 test("B100 guest limiter: over a limit is refused; a counter that is down refuses (never open)", async () => {
@@ -80,11 +81,25 @@ test("B100 guest limiter: over a limit is refused; a counter that is down refuse
   assert.equal(await allowed(fakeDb("busy").db), "busy");
   assert.equal(await allowed(fakeDb("heavy_off").db), "busy");
   assert.equal(await allowed(fakeDb("ok", { places_guest: false }).db), "limited");
+  assert.equal(await allowed(fakeDb("ok", { places_guest_net: false }).db), "limited");
+  assert.equal(await allowed(fakeDb("ok", { places_guest_net: "error" }).db), "busy");
   assert.equal(await allowed(fakeDb("ok", { places_guest_all: false }).db), "busy");
   assert.equal(await allowed(fakeDb("ok", { places_guest: "error" }).db), "busy");
   assert.equal(await allowed(fakeDb("ok", { places_guest_all: "error" }).db), "busy");
   // The whole database unreachable: the stand-in budget gives light reads only, and a place search is not light.
   assert.equal(await allowed(fakeDb("ok", {}, true).db), "busy");
+});
+
+test("R7 one network cannot use up every guest's searches: over its share, the all-guests counter is not touched", async () => {
+  const { db, calls } = fakeDb("ok", { places_guest_net: false });
+  await allowed(db);
+  assert.ok(!calls.some((c) => c.args.p_bucket === "places_guest_all"));
+  assert.ok(GUEST_PLACES_NET_PER_MINUTE > GUEST_PLACES_PER_MINUTE && GUEST_PLACES_NET_PER_MINUTE * 2 < GUEST_PLACES_ALL_PER_MINUTE);
+});
+
+test("R8 places-search: the limiter keys are keyed with the server key, as the api's are", () => {
+  const src = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+  assert.match(src, /guestRateKey\(address, serviceKey\), guestNetKey\(address, serviceKey\)/);
 });
 
 test("B100 places-search: guests are recognised as the api does and never reach Google", () => {

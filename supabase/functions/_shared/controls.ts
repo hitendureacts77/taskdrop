@@ -210,8 +210,8 @@ export type Refusal = {
   details: string | null;
 };
 
-/** The operations that need a confirmed phone while `require_phone_verified` is on. */
-const PHONE_OPS = new Set(["createTask", "placeBid", "updateBid", "huntSendFind"]);
+/** The operations that need a confirmed phone while `require_phone_verified` is on: posting, and every way to take work. */
+const PHONE_OPS = new Set(["createTask", "placeBid", "updateBid", "huntSendFind", "acceptInvite"]);
 export const PHONE_REQUIRED_MESSAGE = "Please confirm your phone number first. You can do it in Settings.";
 
 /** What the api knows about the caller, beyond the switches. */

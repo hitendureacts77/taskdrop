@@ -17,7 +17,7 @@ import { MODE_OWNER_KEY, modeBelongsToOtherPerson } from '../lib/modeOwner';
  */
 export function SessionWatch() {
   const { session, notice, clearNotice } = useAuth();
-  const { reset, screen } = useNav();
+  const { reset, screen, forgetBehind } = useNav();
   const { flash } = useActions();
   const { setMode } = useMode();
   const had = useRef(Boolean(session));
@@ -26,10 +26,14 @@ export function SessionWatch() {
 
   useEffect(() => {
     // The public Support page works signed out: someone the age check refused is sent there and then
-    // signed out (AgeGate), and must stay to read how to reach the team.
-    if (had.current && !session && screenRef.current !== 'support') reset('splash');
+    // signed out (AgeGate), and must stay to read how to reach the team. The browser's Back must still not lead the
+    // next person on this computer to the pages from before the sign-out (R16).
+    if (had.current && !session) {
+      if (screenRef.current === 'support') forgetBehind();
+      else reset('splash');
+    }
     had.current = Boolean(session);
-  }, [session, reset]);
+  }, [session, reset, forgetBehind]);
 
   // Earn needs a worker profile. An account without one starts on Post
   // (the app otherwise opens on Earn); switching over runs worker setup. Not for a guest who made

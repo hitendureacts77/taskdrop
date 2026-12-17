@@ -153,8 +153,15 @@ test('vercel.json sends exactly the link-preview robots to both preview routes',
   const routes = Object.fromEntries(vercel.rewrites.filter((r) => r.has).map((r) => [r.source, r]));
   assert.equal(routes['/task/:id'].destination, '/api/task-og?id=:id');
   assert.equal(routes['/profile/:id'].destination, '/api/profile-og?id=:id');
-  for (const r of Object.values(routes)) assert.equal(r.has[0].value, LINK_BOTS.source);
+  for (const r of Object.values(routes)) assert.equal(r.has[0].value, `.*${LINK_BOTS.source}.*`);
   assert.ok(LINK_BOTS.test('WhatsApp/2.23') && !LINK_BOTS.test('Mozilla/5.0 Chrome/130'));
+  assert.ok(LINK_BOTS.test('Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'));
+});
+
+test('R17: a very long User-Agent is checked at once', () => {
+  const started = performance.now();
+  assert.equal(LINK_BOTS.test('W'.repeat(1_000_000)), false);
+  assert.ok(performance.now() - started < 500);
 });
 
 test('a "$" pattern in a name or title stays as typed (function replacements in pageHtml)', () => {

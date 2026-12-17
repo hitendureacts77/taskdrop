@@ -26,9 +26,29 @@ export function normalizeDigits(text: string): string {
     );
 }
 
+// T38 (17 Dec): numbers split by "_" or "/" or by characters that show nothing (zero-width spaces, soft hyphens,
+// direction marks) are still one number. Dates, times, prices and a PIN code after a flat number are not phone numbers,
+// so a run that needs "/" or "_" to reach nine digits is read after dates and a trailing PIN code are taken out of it.
+// Every pattern here is bounded the same way as the others (contacts.test.ts times them on 20,000 characters).
+const INVISIBLE = /[\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g;
+const DATE = /(?<![\d/_])(?:(?:0?[1-9]|[12]\d|3[01])[/_](?:0?[1-9]|1[0-2])[/_](?:(?:19|20)\d{2}|\d{2})|(?:19|20)\d{2}[/_](?:0?[1-9]|1[0-2])[/_](?:0?[1-9]|[12]\d|3[01]))(?![\d/_])/g;
+const PIN = /(?<=\s)[1-8]\d{2}\s?\d{3}(?![\d/_])/g;
+const PLAIN_PHONE = /(?:\+?\d[\s\-.()]*){8,}\d/;
+const SPLIT_PHONE = /(?:\+?\d[\s\-.()/_]*){8,}\d/;
+
+/** Whether the text holds a phone number: nine or more digits in a run, however the run is split. Digits already normalised. */
+export function holdsPhone(text: string): boolean {
+  const t = text.replace(INVISIBLE, '');
+  if (PLAIN_PHONE.test(t)) return true;
+  if (!/[/_]/.test(t)) return false;
+  return SPLIT_PHONE.test(t.replace(DATE, ' ').replace(PIN, ' '));
+}
+
 // Every pattern below takes time in step with the length of the text, whatever the text is (contacts.test.ts times
 // them): the part before an @ is at most 64 characters, as in a real address, and no two runs of spaces may meet.
 const EMAIL = /[A-Z0-9._%+-]{1,64}@[A-Z0-9.-]+\.[A-Z]{2,}/i;
+
+const PHONE_AT = 4;
 
 export const PATTERNS: RegExp[] = [
   // Emails.
@@ -40,7 +60,7 @@ export const PATTERNS: RegExp[] = [
   /\b(?:wa\.me|t\.me|instagram\.com|facebook\.com|fb\.me|telegram\.me)\/\S*/gi,
   // Phone numbers: 8+ digits, allowing spaces, dashes, dots, brackets and a
   // leading +country code -- "+91 98765 43210", "98765-43210", "(080) 2345 6789".
-  /(?:\+?\d[\s\-.()]*){8,}\d/g,
+  /(?:\+?\d[\s\-.()/_\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]*){8,}\d/g,
   // Social handles written out: "@ravi_fixes", "insta: ravi", "whatsapp me on".
   /(?:^|\s)@[A-Za-z0-9_.]{3,}/g,
   /\b(?:whats\s?app|insta(?:gram)?|telegram|snapchat|call me on|ping me on)\b\s*[:\-]?\s*\S*/gi,
@@ -49,10 +69,12 @@ export const PATTERNS: RegExp[] = [
 export function maskContacts(text: string): { text: string; masked: boolean } {
   // Digits in another script or spelled out are read as digits when they make a phone number.
   const plain = normalizeDigits(text);
-  let out = plain !== text && /(?:\+?\d[\s\-.()]*){8,}\d/.test(plain) ? plain : text;
+  let out = plain !== text && holdsPhone(plain) ? plain : text;
   let masked = false;
   for (const re of PATTERNS) {
     out = out.replace(re, (m) => {
+      // The phone pattern also takes "/" and "_": a date or a flat number with a PIN code is left as it is.
+      if (re === PATTERNS[PHONE_AT] && !holdsPhone(m)) return m;
       masked = true;
       // Keep the leading space a handle pattern swallowed, so words don't run together.
       return (/^\s/.test(m) ? ' ' : '') + HIDDEN;
@@ -82,7 +104,7 @@ export type ContactIssue = 'phone' | 'email' | 'link' | 'handle' | 'address';
  */
 export function findContactIssue(text: string): ContactIssue | null {
   if (EMAIL.test(text) || new RegExp(PATTERNS[1].source, 'i').test(text)) return 'email';
-  if (/(?:\+?\d[\s\-.()]*){8,}\d/.test(normalizeDigits(text))) return 'phone';
+  if (holdsPhone(normalizeDigits(text))) return 'phone';
   if (/\b(?:https?:\/\/|www\.)\S+/i.test(text) || /\b(?:wa\.me|t\.me|instagram\.com|facebook\.com|fb\.me|telegram\.me)\//i.test(text)) return 'link';
   if (/(?:^|\s)@[A-Za-z0-9_.]{3,}/.test(text) || /\b(?:whats\s?app|telegram|snapchat|call me on|ping me on)\b/i.test(text)) return 'handle';
   if (ADDRESS.some((re) => re.test(text))) return 'address';
@@ -114,7 +136,7 @@ export function profileIssueMessage(issue: ContactIssue): string {
  * number out either: "@9876543210" is a phone number with an @ in front.
  */
 export function nameCarriesContact(name: string): boolean {
-  return /\d{7,}/.test(normalizeDigits(name).replace(/[\s\-.]/g, '')) || EMAIL.test(name);
+  return /\d{7,}/.test(normalizeDigits(name).replace(/[\s\-._/\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g, '')) || EMAIL.test(name);
 }
 
 /** The same rule for an offer's proposal (W2-2), worded for the worker sending it. */

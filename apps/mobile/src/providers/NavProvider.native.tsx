@@ -85,6 +85,9 @@ export function useScreenActive(): boolean {
   return scope ? scope.active : true;
 }
 
+/** Web only (the browser's history, NavProvider.tsx): on a phone the router has no history to forget. */
+const forgetBehind = () => {};
+
 export function useNav() {
   const router = useRouter();
   const pathname = usePathname();
@@ -136,7 +139,7 @@ export function useNav() {
   );
 
   return useMemo(
-    () => ({ screen, params: scope?.params ?? EMPTY, go, back, reset, replace }),
+    () => ({ screen, params: scope?.params ?? EMPTY, go, back, reset, replace, forgetBehind }),
     [screen, scope, go, back, reset, replace],
   );
 }

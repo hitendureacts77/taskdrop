@@ -162,6 +162,19 @@ export function refuseContactsInLabels(labels: (string | null)[]): void {
   }
 }
 
+/**
+ * Public notes (the ideas board, a question on a task and its answer): a phone number, an email, a link or an @handle
+ * is refused. An address or the name of an app is not ("the Instagram share button" is a real idea), so this is
+ * narrower than refuseContacts. The database checks too (migration 433), this gives the reason before the call.
+ */
+export function refuseContactsInNotes(text: unknown): void {
+  if (typeof text !== "string" || text === "") return;
+  const issue = findContactIssue(text);
+  if (issue === "phone" || issue === "email" || issue === "link" || (issue === "handle" && /(?:^|\s)@/.test(text))) {
+    throw new OpError(contactIssueMessage(issue), CONTACT_CODE);
+  }
+}
+
 /** A quote, a proof summary or a worker bio: anything the app would have hidden is refused. */
 export function refuseHiddenContacts(text: unknown): void {
   if (typeof text !== "string" || text === "") return;

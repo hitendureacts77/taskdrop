@@ -33,9 +33,9 @@ import {
  * Cost stays zero (owner rule, 30 Nov 2026):
  *   - the key is a free-plan key with no billing behind it: AI_HELPER_API_KEY, with AI_HELPER_BASE_URL and
  *     AI_HELPER_MODEL (any OpenAI-style chat endpoint; the model may be a list of up to three, tried in order). With any of the three missing the answer is "not_set";
- *   - public.take_ai_use() is asked right before every provider call: the admin switch, the people staff stopped,
+ *   - public.take_ai_use() is asked right before the first provider call: the admin switch, the people staff stopped,
  *     a daily limit per person and a daily total kept at or below the provider's free allowance. Only "ok" calls
- *     the provider. Past the total the AI is off until midnight (India time) and the owner gets an alert;
+ *     the provider. Each further model tried is counted in that total too (take_ai_extra_call, migration 434). Past the total the AI is off until midnight (India time) and the owner gets an alert;
  *   - if the counter cannot be reached, no call is made;
  *   - 20 requests a minute per person at most (the shared limiter), so refused requests cannot be used as a flood.
  * Nothing but the person's text goes to the provider, with contact details hidden and the length capped
@@ -149,7 +149,15 @@ Deno.serve(guarded("ai-helper", async (req: Request) => {
   const deadline = Date.now() + (ask.kind === "post" && ask.draft ? POST_PROVIDER_TIMEOUT_MS : PROVIDER_TIMEOUT_MS);
   let content: string | null = null;
   let lastStatus = 0; // 0 = no answer at all (too slow, or the network)
-  for (const model of p.models) {
+  for (const [i, model] of p.models.entries()) {
+    if (deadline - Date.now() < MIN_ATTEMPT_MS) break;
+    // The use counted the first call. Each further one counts in the day's total (never as another use of this
+    // person's), and with the total used up, or the counter unreachable, it is not made.
+    if (i > 0) {
+      const { data: counted, error } = await admin.rpc("take_ai_extra_call");
+      if (error) await logServer("warn", "ai-helper", "AI counter unavailable for the next model", { error: error.message });
+      if (counted !== true) break;
+    }
     const budget = deadline - Date.now();
     if (budget < MIN_ATTEMPT_MS) break;
     try {

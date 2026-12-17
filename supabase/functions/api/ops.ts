@@ -125,10 +125,11 @@ export function batchCalls(args: unknown): BatchCall[] | null {
 /**
  * Reads that do the work of several, in units of one light read. A search by words goes through every open post and a
  * catalogue check asks the language model, so each counts as 5: still 60 a minute for one person, about three times
- * what typing a search all minute long makes.
+ * what typing a search all minute long makes. The catalogue list counts every profile or task by its skills or
+ * category, so it is 5 too; the app keeps the answer for some minutes.
  */
 const READ_COST: Readonly<Record<string, number>> = {
-  searchTasks: 5, searchTasksWithPosters: 5, checkCatalogTerm: 5, searchFallbacks: 4, searchSuggest: 3,
+  searchTasks: 5, searchTasksWithPosters: 5, checkCatalogTerm: 5, listCatalog: 5, searchFallbacks: 4, searchSuggest: 3,
 };
 
 function costOf(name: unknown, args: unknown): number {

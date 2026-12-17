@@ -150,7 +150,8 @@ begin
   perform public.start_task(v_task);
   insert into public.task_proofs (task_id, worker_id, summary, files)
   values (v_task, v_worker, 'Brought all four cans upstairs',
-          jsonb_build_array(jsonb_build_object('path', v_worker || '/after.jpg', 'label', 'after'),
+          jsonb_build_array(jsonb_build_object('path', v_worker || '/before.jpg', 'kind', 'image', 'label', 'before'),
+                            jsonb_build_object('path', v_worker || '/after.jpg', 'kind', 'image', 'label', 'after'),
                             jsonb_build_object('path', v_worker || '/invoice.pdf')));
   -- Repeat can be switched while the job is under way (migration 135).
   perform pg_temp.become(v_poster);
@@ -224,7 +225,7 @@ begin
   -- Only the labelled photos are shared, never the rest of the proof (migration 135).
   -- (can_read_task_media cannot be asked here: this connection's session_user is postgres,
   -- which private.is_admin() treats as the owner, so every file reads as allowed.)
-  if (select jsonb_array_length(files) from public.worker_proof_photos(v_worker)) <> 1 then
+  if (select jsonb_array_length(files) from public.worker_proof_photos(v_worker)) <> 2 then
     raise exception 'FAIL: worker_proof_photos should return only the labelled photos';
   end if;
 

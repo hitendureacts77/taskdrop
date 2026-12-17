@@ -30,7 +30,11 @@ export const PROFILE_WRITE_OPS: Record<string, Op> = {
       patch.skills = skills;
     }
     // A saved place is public on a profile: the area only, never the door number.
-    if (a.locLabel !== undefined) patch.loc_label = splitPlace(strOrNull(a, "locLabel", 200)).label;
+    if (a.locLabel !== undefined) {
+      const label = splitPlace(strOrNull(a, "locLabel", 200)).label;
+      refuseContactsInLabels([label]);
+      patch.loc_label = label;
+    }
     if (a.locLat !== undefined) patch.loc_lat = coordOrNull(a, "locLat", 90);
     if (a.locLng !== undefined) patch.loc_lng = coordOrNull(a, "locLng", 180);
     if (a.avatarUrl !== undefined) {
