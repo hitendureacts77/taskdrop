@@ -1,4 +1,4 @@
-import { type Op, OpError, bad, coordOrNull, int, oneOf, priceMinor, rows, str, strOrNull, strings, uuid, uuidOrNull } from "../core.ts";
+import { type Args, type Op, OpError, bad, coordOrNull, int, oneOf, priceMinor, rows, str, strOrNull, strings, uuid, uuidOrNull } from "../core.ts";
 import { assertOwnImage, isMediaRef } from "../media.ts";
 import { assertChatOpen, insertChatMessage } from "../chat.ts";
 import { PRICE_LIMITS, PROOF_LIMITS, priceUnitProblem } from "../../_shared/rules.ts";

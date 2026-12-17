@@ -11,7 +11,7 @@ import { secret } from "../_shared/secrets.ts";
 import { type CatalogFn, type SessionCutoff, type Standing, StandingCache, USERNAME_OPS, callerFromClaims, cutoffOf, endedBefore, standingOf, tokenFacts } from "./core.ts";
 import { CALLER_GONE_LOG, CALLER_GONE_STATUS } from "../_shared/callerGone.ts";
 import { MAX_BODY_BYTES, REQUEST_ID_HEADER, readBody, requestIdFrom, withGatewayHeaders } from "./http.ts";
-import { type Db, RecentlyLimited, batchCalls, rateBucket, rateCost, runBatch, runOp, spendRateWithAddress } from "./ops.ts";
+import { type Db, Overlapping, RecentlyLimited, batchCalls, rateBucket, rateCost, runBatch, runOp, spendRateWithAddress } from "./ops.ts";
 import { clientAddress, signedInAddressKey } from "../_shared/clientIp.ts";
 import { dedupesItself } from "./chat.ts";
 import { guardChatMessage } from "./chatGuard.ts";
