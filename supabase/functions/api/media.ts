@@ -1,6 +1,6 @@
 import {
-  deleteFile, extensionFor, fileDetails, IMAGE_SIZES, IMAGE_TYPES, type ImageSize, MAX_IMAGE_BYTES, signedUrl, uploadAuth,
-  UPLOAD_URL, userFolder,
+  deleteFile, extensionFor, fileDetails, IMAGE_SIZES, IMAGE_TYPES, type ImageSize, MAX_IMAGE_BYTES, signedUrl, uploadAddress,
+  userFolder,
 } from "../_shared/imagekit.ts";
 import { type Ctx, type DbError, type Op, OpError, bad, oneOf, rows, str, take, toOpError, uuid } from "./core.ts";
 
@@ -11,9 +11,10 @@ import { type Ctx, type DbError, type Op, OpError, bad, oneOf, rows, str, take, 
  *
  * Two homes, and the app does not need to care which:
  *
- *   Pictures   go straight to ImageKit (when it is configured). The app gets a
- *              one-time upload token, uploads, then calls attachMedia so the
- *              server can check with ImageKit that the file really is there. A
+ *   Pictures   go to ImageKit (when it is configured) through the photo-upload
+ *              function. The app gets an address good for that one picture,
+ *              uploads, then calls attachMedia so the server can check with
+ *              ImageKit that the file really is there. A
  *              picture is referred to as "media:<id>" from then on, and shown
  *              through signMedia, which returns a signed, expiring CDN URL.
  *   Everything else (videos, documents, and pictures from an app that does not
@@ -95,9 +96,9 @@ export const MEDIA_OPS: Record<string, Op> = {
   /**
    * Where a new file goes.
    *
-   * With `kind: "image"` and a `mime` type, and ImageKit configured: an upload
-   * token for ImageKit, signed here. The app uploads to `upload.url`, then calls
-   * attachMedia. Anything else: a fresh path in the caller's Supabase folder and
+   * With `kind: "image"` and a `mime` type, and ImageKit configured: a signed
+   * address of the photo-upload function. The app uploads to `upload.url`, then
+   * calls attachMedia. Anything else: a fresh path in the caller's Supabase folder and
    * a signed URL to PUT the bytes to ({ path, url }), the original behaviour.
    */
   createUpload: async (ctx, a) => {
@@ -106,6 +107,7 @@ export const MEDIA_OPS: Record<string, Op> = {
 
     if (a.kind === "image" && ctx.imagekit) {
       const cfg = ctx.imagekit;
+      if (!ctx.functionsUrl) throw uploadFailed();
       const mime = oneOf(a, "mime", IMAGE_TYPES);
       const id = crypto.randomUUID();
       const fileName = `${id}.${extensionFor(mime)}`;
@@ -113,15 +115,18 @@ export const MEDIA_OPS: Record<string, Op> = {
       take(await db.rpc("media_begin", {
         p_id: id, p_provider: "imagekit", p_purpose: purpose, p_kind: "image", p_mime: mime, p_path: `${folder}/${fileName}`,
       }), beginRefused);
-      const auth = await uploadAuth(cfg, (ctx.now?.() ?? new Date()).getTime());
+      const to = await uploadAddress(cfg, ctx.functionsUrl, `${folder}/${fileName}`, (ctx.now?.() ?? new Date()).getTime());
       return {
         provider: "imagekit",
         id,
         ref: `media:${id}`,
         upload: {
-          url: UPLOAD_URL,
+          url: to.url,
+          // Installed versions put the rest in the form; only `url` decides where the picture goes.
           publicKey: cfg.publicKey,
-          ...auth,
+          token: id,
+          expire: to.expire,
+          signature: to.signature,
           folder,
           fileName,
           mime,
@@ -143,17 +148,14 @@ export const MEDIA_OPS: Record<string, Op> = {
     }
     const prefix = purpose === "proof" ? "proof-" : "";
     const path = `${userId}/${prefix}${Date.now()}-${random()}.${ext}`;
+    // Recorded first: the daily limits live in media_begin, and the bucket takes
+    // only a file that is on the list (migration 416).
+    const kind = a.kind === "video" || a.kind === "file" || a.kind === "image" ? a.kind : kindFromExt(ext);
+    take(await db.rpc("media_begin", {
+      p_id: crypto.randomUUID(), p_provider: "supabase", p_purpose: purpose, p_kind: kind, p_mime: null, p_path: path,
+    }), beginRefused);
     const res = await db.storage.from(BUCKET).createSignedUploadUrl(path);
     if (res.error || !res.data?.signedUrl) throw uploadFailed();
-    // Recorded for the registry. The daily limits live in media_begin, so a
-    // refusal it wrote on purpose (P0001) stops the upload; any other failure
-    // to write the registry does not (it is a ledger first, here).
-    const kind = a.kind === "video" || a.kind === "file" || a.kind === "image" ? a.kind : kindFromExt(ext);
-    const logged = await db.rpc("media_begin", {
-      p_id: crypto.randomUUID(), p_provider: "supabase", p_purpose: purpose, p_kind: kind, p_mime: null, p_path: path,
-    });
-    if (logged.error?.code === "P0001") throw toOpError(logged.error);
-    if (logged.error) console.error("api: could not record upload", logged.error.message);
     return { path, url: res.data.signedUrl as string };
   },
 

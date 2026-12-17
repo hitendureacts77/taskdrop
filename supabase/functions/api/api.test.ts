@@ -90,7 +90,7 @@ function fake(answer: (c: Call) => Reply = () => ({ data: [{ id: "row" }], error
 }
 
 const ctx = (f: ReturnType<typeof fake>, extra: Record<string, unknown> = {}) =>
-  ({ db: f.db as never, userId: UID, now: () => new Date("2026-10-05T10:00:00Z"), ...extra });
+  ({ db: f.db as never, userId: UID, now: () => new Date("2026-10-05T10:00:00Z"), functionsUrl: "https://ref.supabase.co/functions/v1", ...extra });
 const steps = (c: Call, name: string) => c.steps.filter(([n]) => n === name).map(([, a]) => a);
 const inserted = (c: Call) => steps(c, "insert")[0][0] as Record<string, unknown>;
 
@@ -1233,7 +1233,7 @@ const IK: ImageKitConfig = { publicKey: "public_testkey", privateKey: "private_t
 const MEDIA_ID = "55555555-5555-4555-8555-555555555555";
 const MEDIA_PATH = `/local/u/${UID}/${MEDIA_ID}.jpg`;
 
-await t("a picture upload gets a signed ImageKit token, a server-chosen path and a pending registry row", async () => {
+await t("a picture upload gets an address for one server-chosen path and a pending registry row", async () => {
   const f = fake();
   const r = await runOp("createUpload", { purpose: "task", kind: "image", mime: "image/jpeg", ext: "jpg" }, ctx(f, { imagekit: IK }));
   assert.ok(r.ok);
@@ -1244,7 +1244,11 @@ await t("a picture upload gets a signed ImageKit token, a server-chosen path and
   assert.equal(u.folder, `/local/u/${UID}`);
   assert.equal(u.fileName, `${out.id}.jpg`);
   assert.equal(u.publicKey, "public_testkey");
-  assert.equal(u.signature, createHmac("sha1", IK.privateKey).update(`${u.token}${u.expire}`).digest("hex"));
+  const place = `/local/u/${UID}/${out.id}.jpg`;
+  const signature = createHmac("sha256", IK.privateKey).update(`photo-upload\n${place}\n${u.expire}`).digest("hex");
+  assert.equal(u.url, `https://ref.supabase.co/functions/v1/photo-upload${place}?e=${u.expire}&s=${signature}`);
+  // Nothing ImageKit itself would take is given out.
+  assert.notEqual(u.signature, createHmac("sha1", IK.privateKey).update(`${u.token}${u.expire}`).digest("hex"));
   assert.ok(JSON.stringify(out).indexOf(IK.privateKey) < 0, "the private key must never be sent to the app");
   assert.equal(f.storageCalls.length, 0, "nothing goes to Supabase Storage");
   const begin = f.calls.find((c) => c.rpc === "media_begin")!;
@@ -1272,9 +1276,11 @@ await t("without ImageKit's keys, or for videos and documents, uploads go to Sup
   const old = fake();
   await runOp("createUpload", { purpose: "proof", ext: "pdf" }, ctx(old));
   assert.equal((old.calls.find((c) => c.rpc === "media_begin")!.args as Record<string, unknown>).p_kind, "file");
-  // A failed record must not fail the upload.
+  // No record, no upload: the bucket takes only files that are on the list (migration 416).
   const broken = fake((c) => (c.rpc === "media_begin" ? { data: null, error: { message: "no such function" } } : { data: [], error: null }));
-  assert.ok((await runOp("createUpload", { purpose: "task", ext: "jpg" }, ctx(broken))).ok);
+  const refused = await runOp("createUpload", { purpose: "task", ext: "jpg" }, ctx(broken));
+  assert.ok(!refused.ok && refused.error.code === "UPLOAD");
+  assert.equal(broken.storageCalls.length, 0, "no upload address is made");
 });
 
 await t("in production a picture never goes to Supabase Storage, however it is labelled; staging, videos and documents still do (H38)", async () => {
@@ -1460,6 +1466,8 @@ await t("a plain storage path can only be saved on a record when it is in the ca
     ["updateProfile", { avatarUrl: theirs }, "profiles"],
     ["updateProfile", { avatarUrl: `${UID}/../${OTHER}/proof-123.jpg` }, "profiles"],
     ["updateProfile", { avatarUrl: "proof-123.jpg" }, "profiles"],
+    ["updateProfile", { avatarUrl: "https://example.com/a.jpg" }, "profiles"],
+    ["updateProfile", { avatarUrl: "https://lh3.googleusercontent.com.example.com/a.jpg" }, "profiles"],
     ["sendMessage", { taskId: TASK, body: `::media::${theirs}` }, "messages"],
     ["submitProof", { taskId: TASK, summary: "Finished the work", files: [{ path: theirs, kind: "image", name: "Photo" }] }, "task_proofs"],
   ];
@@ -1469,7 +1477,7 @@ await t("a plain storage path can only be saved on a record when it is in the ca
     assert.ok(!r.ok && r.error.code === "BAD_ARGS", `${op} ${JSON.stringify(args).slice(0, 60)}`);
     assert.ok(!f.calls.some((c) => c.table === table), `${op} reached ${table}`);
   }
-  // The caller's own folder, an outside picture link and clearing the avatar still work.
+  // The caller's own folder, the photo of a Google sign-in and clearing the avatar still work.
   const allowed: [string, Record<string, unknown>][] = [
     ["updateProfile", { avatarUrl: `${UID}/avatar.jpg` }],
     ["updateProfile", { avatarUrl: "https://lh3.googleusercontent.com/a/photo.jpg" }],
@@ -1482,6 +1490,20 @@ await t("a plain storage path can only be saved on a record when it is in the ca
     const r = await runOp(op, args, ctx(f));
     assert.ok(r.ok, `${op} ${JSON.stringify(args).slice(0, 60)}`);
   }
+});
+
+await t("a proof file is stored with the fields a proof has, each of its own type", async () => {
+  const f = fake(() => ({ data: [{ id: "p1" }], error: null }));
+  const path = `${UID}/proof-1765612345678-a1b2c3d4e5.jpg`;
+  const r = await runOp("submitProof", { taskId: TASK, summary: "Finished the work", files: [
+    { path, kind: "image", name: " Photo ", label: "after", more: { a: 1 } },
+    { path, kind: "file", name: { a: 1 }, label: "other" },
+  ] }, ctx(f));
+  assert.ok(r.ok);
+  const saved = inserted(f.calls.find((c) => c.table === "task_proofs")!);
+  assert.deepEqual(saved.files, [{ path, kind: "image", name: "Photo", label: "after" }, { path, kind: "file" }]);
+  const bad = await runOp("submitProof", { taskId: TASK, summary: "Finished the work", files: [{ path, kind: "page" }] }, ctx(fake()));
+  assert.ok(!bad.ok && bad.error.code === "BAD_ARGS");
 });
 
 await t("removing a media ref asks the database to discard it; only the owner's unused pictures go", async () => {

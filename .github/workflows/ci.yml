@@ -59,7 +59,7 @@ jobs:
       # The Inngest function runs on Deno, which the Node unit tests do not cover.
       # --node-modules-dir=none keeps Deno away from the repo's npm workspace.
       - name: type-check the Inngest function
-        run: deno check --node-modules-dir=none supabase/functions/inngest/index.ts
+        run: deno check --node-modules-dir=none supabase/functions/inngest/index.ts supabase/functions/photo-upload/index.ts
 
       # Plan B money (migration 195): the money and money-webhook functions move real money once switched on.
       - name: type-check the Plan B money functions

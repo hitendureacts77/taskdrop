@@ -10,8 +10,8 @@ a row in the `media` table.
 app            api (Edge Function)                         ImageKit              Postgres
  |  createUpload {purpose, kind:image, mime}                                          |
  |------------------>|  media_begin  ---------------------------------------------->  | pending row
- |<------------------|  signed upload token (5 min), folder, file name                |
- |  POST the file ----------------------------------------------------->| stored (private)
+ |<------------------|  address of photo-upload, signed for this one place (5 min)     |
+ |  POST the file --> photo-upload (checks the address, stores it) ----->| stored (private)
  |  attachMedia {id, fileId}                                                          |
  |------------------>|  GET file details ---------------------------->|              |
  |                   |  same path? private? a picture? under 15 MB?                   |
@@ -23,7 +23,9 @@ app            api (Edge Function)                         ImageKit             
  |<------------------|  signed CDN URL, valid 1 to 2 hours
 ```
 
-* The **private key never leaves the server.** The app receives only the public key and a one-time token.
+* The **private key never leaves the server.** The app receives an address of the `photo-upload` function that is good
+  for one picture at one place for five minutes. That function stores the picture in ImageKit with the server's key and
+  never over a file that is already there. Nothing ImageKit itself would accept is given to the app.
 * The server chooses the folder and file name: `/<env>/u/<user id>/<media id>.<ext>`. The app cannot choose where a
   file goes, and `attachMedia` refuses any file that is not at exactly that path.
 * Every picture is uploaded **private**, so ImageKit refuses an unsigned URL whatever the account settings say.
@@ -44,7 +46,7 @@ storage paths always got.
 
 | Status | Meaning | Becomes |
 |---|---|---|
-| `pending` | upload token issued, file may not exist yet | `attached`, or `deleted` after 24 hours |
+| `pending` | upload address issued, file may not exist yet | `attached`, or `deleted` after 24 hours |
 | `attached` | ImageKit confirmed the file | `hidden` (moderation) or `deleted` |
 | `hidden` | nobody but an admin can open it | `attached` again, or `deleted` |
 | `deleted` | to be removed from ImageKit | `purged_at` is set when it is gone |
@@ -80,9 +82,9 @@ exactly as before, and `media-purge` waits. Old app builds keep uploading to Sup
 
 ## Limits, on purpose
 
-* ImageKit's upload token is bound to a token and an expiry, **not** to a folder or file name. A person who tampers
-  with the request can put a file anywhere in the account for 5 minutes (H41), but it can never be attached to anything
-  (the server checks the exact path), so it is only clutter. The weekly Inngest job `stray-imagekit-files` removes
+* Pictures pass through `photo-upload` on their way to ImageKit (17 Dec), because ImageKit's own client signature covers
+  a token and an expiry, not a folder or file name. The app posts the same form as before to the address `createUpload`
+  gives it, so installed versions need no update. The weekly Inngest job `stray-imagekit-files` removes
   files in this deployment's folder (`/<IMAGEKIT_ENV>/`) that have no `media` row and are over two days old, at most
   200 a run. Files uploaded to other folders are not touched (they may belong to another deployment or to the owner);
   also set the ImageKit account's own upload rules (allowed types, size, private by default).
@@ -92,6 +94,8 @@ exactly as before, and `media-purge` waits. Old app builds keep uploading to Sup
   turns every `udta` and `meta` box of an MP4, MOV or 3GP into a zeroed `free` box of the same size (no re-encode,
   chunk offsets unchanged, the video plays as before), and refuses a video it cannot read rather than upload it with
   its location. WebM carries no location box and is sent as is. Documents are still served as uploaded.
+* The `task-media` bucket takes a new file only when `createUpload` registered it first (migration 416), so the daily
+  count and size limits of `media_begin` hold for every upload. A stored file in use cannot be replaced.
 * A person can hold at most 100 unfinished uploads; uploads and attaches share the 20-a-minute upload limit.
 * The server accepts JPEG, PNG, WebP, HEIC and HEIF, up to 15 MB. SVG is refused.
 
@@ -102,7 +106,7 @@ is written it must allow pictures and uploads:
 
 ```
 img-src     'self' data: blob: https://ik.imagekit.io
-connect-src 'self' https://upload.imagekit.io   (plus the Supabase and other hosts already needed)
+connect-src 'self' https://*.supabase.co   (pictures are posted to the photo-upload function)
 ```
 
 ## Still to check by hand

@@ -11,7 +11,7 @@ import { createHmac } from "node:crypto";
 import test from "node:test";
 import {
   configFrom, deleteFile, fileDetails, findFileId, hmacSha1Hex, type ImageKitConfig, listFiles, signedUrl, transformationFor,
-  UPLOAD_TOKEN_SECONDS, uploadAuth, urlExpiry, userFolder,
+  UPLOAD_TOKEN_SECONDS, uploadAddress, uploadPlace, urlExpiry, userFolder,
 } from "./imagekit.ts";
 
 // Made-up keys for the test only; they open nothing.
@@ -29,16 +29,19 @@ test("HMAC-SHA1 matches Node's, in lowercase hex", async () => {
   assert.match(await hmacSha1Hex("k", "message"), /^[0-9a-f]{40}$/);
 });
 
-test("an upload is signed over token + expire and lasts under an hour", async () => {
+test("an upload address is for one exact place, for a few minutes", async () => {
   const now = Date.UTC(2026, 9, 19, 10, 0, 0);
-  const a = await uploadAuth(cfg, now, "tok-123");
-  assert.equal(a.token, "tok-123");
-  assert.equal(a.expire, now / 1000 + 5 * 60);
-  assert.ok(UPLOAD_TOKEN_SECONDS <= 5 * 60, "an upload token lives a few minutes at most (H41)");
-  assert.equal(a.signature, node(cfg.privateKey, `tok-123${a.expire}`));
-  assert.ok(a.expire - now / 1000 < 60 * 60, "ImageKit rejects an expiry an hour or more away");
-  const b = await uploadAuth(cfg, now);
-  assert.notEqual(b.token, a.token, "every upload gets its own token");
+  const place = `${userFolder(cfg, UID)}/55555555-5555-4555-8555-555555555555.jpg`;
+  const a = await uploadAddress(cfg, "https://ref.supabase.co/functions/v1/", place, now);
+  assert.equal(a.expire, now / 1000 + UPLOAD_TOKEN_SECONDS);
+  assert.ok(UPLOAD_TOKEN_SECONDS <= 5 * 60, "an upload address lives a few minutes at most (H41)");
+  assert.equal(a.signature, createHmac("sha256", cfg.privateKey).update(`photo-upload\n${place}\n${a.expire}`).digest("hex"));
+  assert.equal(a.url, `https://ref.supabase.co/functions/v1/photo-upload${place}?e=${a.expire}&s=${a.signature}`);
+  assert.equal(await uploadPlace(cfg, a.url, now), place);
+  // The function sees the address without /functions/v1.
+  assert.equal(await uploadPlace(cfg, a.url.replace("/functions/v1", ""), now), place);
+  assert.equal(await uploadPlace(cfg, a.url, now + UPLOAD_TOKEN_SECONDS * 1000 + 1), null);
+  assert.equal(await uploadPlace(cfg, a.url.replace("555.jpg", "556.jpg"), now), null);
 });
 
 test("a picture's URL is signed over the part after the endpoint plus the expiry", async () => {
