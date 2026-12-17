@@ -81,6 +81,20 @@ export function alertFor(eventName: string, d: Record<string, unknown>, who?: st
         body: `Our record ${rupees(Number(d.ours_minor ?? 0) / 100)}, Razorpay ${rupees(Number(d.theirs_minor ?? 0) / 100)}. Open Money to check.`,
       };
     case "money.move_failed":
+      if (d.part === "payout_twice") {
+        return {
+          kind: "money_move_failed",
+          title: "A worker payout may have been sent twice",
+          body: "RazorpayX and our team both seem to have paid one worker. Check the bank account and the RazorpayX dashboard for this payout.",
+        };
+      }
+      if (d.part === "payout_returned") {
+        return {
+          kind: "money_move_failed",
+          title: "The bank sent a worker payout back",
+          body: "One worker did not get their money. Open Payouts, then Failed. Ask the worker to check their details before you send it again.",
+        };
+      }
       if (d.part === "payout") {
         return {
           kind: "money_move_failed",

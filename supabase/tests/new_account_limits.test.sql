@@ -172,8 +172,8 @@ declare
 begin
   perform pg_temp.as_operator();
   delete from public.admin_alerts where kind = 'self_dealing';
-  insert into public.payout_destinations (user_id, kind, label, upi_id) values
-    (v_poster, 'upi', 'UPI', 'Shared.Name@okaxis'), (v_same, 'upi', 'UPI', 'shared.name@OKAXIS'), (v_clean, 'upi', 'UPI', 'honest@okaxis');
+  insert into private.payout_destinations (user_id, method, upi, holder_name) values -- 425: the table in use since 341
+    (v_poster, 'upi', 'Shared.Name@okaxis', 'One Person'), (v_same, 'upi', 'shared.name@OKAXIS', 'One Person'), (v_clean, 'upi', 'honest@okaxis', 'Honest Person');
   insert into public.app_devices (user_id, install_id, platform) values
     (v_poster, 'install-shared-0001', 'android'), (v_device, 'install-shared-0001', 'android'), (v_clean, 'install-clean-0001', 'android');
 

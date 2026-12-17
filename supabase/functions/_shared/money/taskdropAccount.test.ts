@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isProviderName, makeProvider, runPayout, type MoveInput, type Rpc, UnknownOutcome } from "./index.ts";
+import { isProviderName, checkPayout, makeProvider, runPayout, type MoveInput, type Rpc, UnknownOutcome } from "./index.ts";
 import { razorpayRouteProvider } from "./razorpayRoute.ts";
-import { payoutClaimFrom, payoutIdempotencyKey, sendPayout, type PayoutClaim } from "./razorpayxPayouts.ts";
+import { payoutClaimFrom, payoutReference, sendPayout, type PayoutClaim } from "./razorpayxPayouts.ts";
 import { taskdropAccountId, taskdropAccountProvider } from "./taskdropAccount.ts";
 import { hmacHex } from "./util.ts";
 
@@ -165,7 +165,7 @@ const XCFG = { ...KEYS, accountNumber: "7878780080316316" };
 const claim = (over: Partial<PayoutClaim> = {}): PayoutClaim => ({
   payoutId: "aaaaaaaa-0000-0000-0000-000000000001", key: "payout:release:h1", amountMinor: 90000, workerId: USER,
   method: "upi", upi: "asha@okhdfc", accountNumber: null, ifsc: null, holderName: "Asha Rao",
-  contactId: null, fundAccountId: null, ...over,
+  contactId: null, fundAccountId: null, attempts: 1, ...over,
 });
 
 test("payoutClaimFrom: reads the claim, a malformed one is nothing", () => {
@@ -191,8 +191,9 @@ test("sendPayout: makes the contact and fund account when missing, then a keyed 
   assert.deepEqual(calls.map((c) => c.path), ["/v1/contacts", "/v1/fund_accounts", "/v1/payouts"]);
   assert.deepEqual(calls[1].body, { contact_id: "cont_1", account_type: "vpa", vpa: { address: "asha@okhdfc" } });
   const payout = calls[2];
-  assert.equal(payout.headers["X-Payout-Idempotency"], payoutIdempotencyKey("payout:release:h1"));
-  assert.equal(payoutIdempotencyKey("payout:release:h1"), "payout-release-h1");
+  assert.equal(payout.headers["X-Payout-Idempotency"], claim().payoutId);
+  assert.match(payoutReference(claim()), /^[A-Za-z0-9_-]{4,36}$/, "the form RazorpayX takes");
+  assert.equal(payout.body.reference_id, claim().payoutId);
   assert.equal(payout.body.account_number, "7878780080316316");
   assert.equal(payout.body.fund_account_id, "fa_1");
   assert.equal(payout.body.mode, "UPI");
@@ -236,6 +237,7 @@ function fakePayoutDb(claimed: unknown) {
     rpc(name, args) {
       calls.push({ name, args });
       if (name === "plan_b_claim_payout") return Promise.resolve({ data: claimed, error: null });
+      if (name === "plan_b_payout_returned") return Promise.resolve({ data: "failed", error: null });
       if (name === "plan_b_record_payout") return Promise.resolve({ data: args?.p_ok ? (args.p_final ? "sent" : "sending") : "failed", error: null });
       return Promise.resolve({ data: null, error: null });
     },
@@ -259,8 +261,8 @@ test("runPayout: claims, saves the new RazorpayX ids, sends, records", async () 
   const { f } = fakeFetch({ "POST /v1/contacts": { id: "cont_1" }, "POST /v1/fund_accounts": { id: "fa_1" }, "POST /v1/payouts": { id: "pout_1", status: "processed", utr: "U1" } });
   const o = await runPayout(db, XCFG, "p1", f);
   assert.deepEqual(o, { payout: "p1", done: "sent", state: "sent" });
-  assert.deepEqual(calls.map((c) => c.name), ["plan_b_claim_payout", "plan_b_save_razorpayx_ids", "plan_b_record_payout"]);
-  assert.deepEqual(calls[1].args, { p_user: USER, p_contact_id: "cont_1", p_fund_account_id: "fa_1" });
+  assert.deepEqual(calls.map((c) => c.name), ["plan_b_claim_payout", "plan_b_save_payout_ids", "plan_b_record_payout"]);
+  assert.deepEqual(calls[1].args, { p_payout_id: "p1", p_contact_id: "cont_1", p_fund_account_id: "fa_1" });
   assert.deepEqual(calls[2].args, { p_payout_id: "p1", p_ok: true, p_ref: "pout_1", p_utr: "U1", p_note: null, p_final: true });
 });
 
@@ -284,4 +286,113 @@ test("runPayout: a payout still being sent is recorded as not final; a refusal a
   assert.equal(o.done, "refused");
   assert.equal(refused.calls[1].args?.p_ok, false);
   assert.equal(refused.calls[1].args?.p_final, true);
+});
+
+// ------------------------------------------------------- one payout is one transfer (migration 426) --
+
+type Sent = { id: string; reference_id: string; status: string; fund_account_id: string; key: string; utr?: string };
+
+/**
+ * A pretend RazorpayX that behaves like the real one: one payout per idempotency key, a repeat with another body is
+ * refused, and it can be searched by reference. `on` decides what the caller gets back for each POST /v1/payouts.
+ */
+function razorpayX(on: (attempt: number) => "answer" | "lost" | "no-id" | "refuse" | 409) {
+  const payouts: Sent[] = [];
+  let attempt = 0;
+  const answer = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status }));
+  const f = ((url: string | URL, init?: RequestInit) => {
+    const u = new URL(String(url));
+    if ((init?.method ?? "GET") === "GET") {
+      return answer({ items: payouts.filter((p) => p.reference_id === u.searchParams.get("reference_id")) });
+    }
+    if (u.pathname === "/v1/contacts") return answer({ id: "cont_1" });
+    const body = JSON.parse(String(init?.body));
+    if (u.pathname === "/v1/fund_accounts") return answer({ id: `fa_${body.vpa?.address ?? body.bank_account?.account_number}` });
+    const how = on(++attempt);
+    if (how === "refuse") return answer({ error: { description: "Fund account is not active" } }, 400);
+    if (how === 409) return answer({ error: { description: "Another request is in progress" } }, 409);
+    const key = (init?.headers as Record<string, string>)["X-Payout-Idempotency"];
+    const before = payouts.find((p) => p.key === key);
+    if (before && before.fund_account_id !== body.fund_account_id) {
+      return answer({ error: { description: "Different request body sent with the same idempotency key" } }, 400);
+    }
+    const p = before ?? { id: `pout_${payouts.length + 1}`, reference_id: body.reference_id, status: "processing", fund_account_id: body.fund_account_id, key };
+    if (!before) payouts.push(p);
+    if (how === "lost") return Promise.reject(new Error("socket hang up"));
+    return answer(how === "no-id" ? {} : p);
+  }) as typeof fetch;
+  return { f, payouts };
+}
+
+const isUnknown = (e: unknown) => e instanceof UnknownOutcome;
+const ready = (over: Partial<PayoutClaim> = {}) => claim({ contactId: "cont_1", fundAccountId: "fa_1", ...over });
+
+test("a payout whose answer was lost is found on the next attempt, not sent again", async () => {
+  const x = razorpayX(() => "lost");
+  await assert.rejects(sendPayout(XCFG, ready(), x.f), isUnknown);
+  const again = await sendPayout(XCFG, ready({ attempts: 2 }), x.f);
+  assert.ok(again.ok && again.ref === "pout_1");
+  assert.equal(x.payouts.length, 1, "one transfer");
+});
+
+test("a retry that names another account is still not a second transfer, nor a failure", async () => {
+  const x = razorpayX(() => "lost");
+  await assert.rejects(sendPayout(XCFG, ready(), x.f), isUnknown);
+  const again = await sendPayout(XCFG, ready({ attempts: 2, fundAccountId: "fa_other" }), x.f);
+  assert.ok(again.ok && again.ref === "pout_1");
+  const first = await sendPayout(XCFG, ready({ fundAccountId: "fa_other" }), x.f);
+  assert.ok(first.ok && first.ref === "pout_1", "even when the attempt count is not known");
+  assert.equal(x.payouts.length, 1);
+});
+
+test("an answer without an id is looked up; with nothing on record it stays unknown", async () => {
+  const taken = await sendPayout(XCFG, ready(), razorpayX(() => "no-id").f);
+  assert.ok(taken.ok && taken.ref === "pout_1");
+  const { f } = fakeFetch({ "POST /v1/payouts": {}, "GET /v1/payouts": { items: [] } });
+  await assert.rejects(sendPayout(XCFG, ready(), f), isUnknown);
+});
+
+test("refused and nothing on record: failed, with RazorpayX's words", async () => {
+  const x = razorpayX(() => "refuse");
+  assert.deepEqual(await sendPayout(XCFG, ready(), x.f), { ok: false, note: "Fund account is not active", ref: null, ids: null });
+  assert.equal(x.payouts.length, 0);
+});
+
+test("a clash, or a look-up that cannot be trusted, is unknown and never failed", async () => {
+  await assert.rejects(sendPayout(XCFG, ready(), razorpayX(() => 409).f), isUnknown);
+  const refusedWith = (lookup: () => Response) => ((_url: string | URL, init?: RequestInit) =>
+    Promise.resolve(init?.method === "POST" ? new Response(JSON.stringify({ error: { description: "No" } }), { status: 400 }) : lookup())) as typeof fetch;
+  const someoneElse = () => new Response(JSON.stringify({ items: [{ id: "pout_9", reference_id: "another", status: "processed" }] }));
+  for (const lookup of [someoneElse, () => new Response("{}", { status: 401 }), () => new Response("{}"), () => new Response("", { status: 503 })]) {
+    await assert.rejects(sendPayout(XCFG, ready(), refusedWith(lookup)), isUnknown);
+    await assert.rejects(sendPayout(XCFG, ready({ attempts: 2 }), refusedWith(lookup)), isUnknown);
+  }
+});
+
+test("runPayout: money sent back is recorded as returned, not as an ordinary failure", async () => {
+  const { db, calls } = fakePayoutDb({ ...dbClaim, razorpayx_contact_id: "c", razorpayx_fund_account_id: "fa", attempts: 2 });
+  const { f } = fakeFetch({ "GET /v1/payouts": { items: [{ id: "pout_1", reference_id: "p1", status: "reversed", status_details: { description: "Account closed" } }] } });
+  assert.equal((await runPayout(db, XCFG, "p1", f)).done, "refused");
+  assert.deepEqual(calls[1], { name: "plan_b_payout_returned", args: { p_payout_id: "p1", p_ref: "pout_1", p_note: "Account closed" } });
+});
+
+test("runPayout: nothing is sent when the new fund account could not be kept", async () => {
+  const { f, calls } = fakeFetch({ "POST /v1/contacts": { id: "cont_1" }, "POST /v1/fund_accounts": { id: "fa_1" } });
+  const db: Rpc = { rpc: (name) => Promise.resolve(name === "plan_b_claim_payout" ? { data: dbClaim, error: null } : { data: null, error: { message: "down" } }) };
+  await assert.rejects(runPayout(db, XCFG, "p1", f), /plan_b_save_payout_ids/);
+  assert.ok(!calls.some((c) => c.path === "/v1/payouts"));
+});
+
+test("checkPayout: records an end, leaves the rest alone", async () => {
+  const run = async (answer: unknown) => {
+    const { db, calls } = fakePayoutDb(null);
+    const { f } = fakeFetch({ "GET /v1/payouts/pout_1": answer });
+    return { out: await checkPayout(db, XCFG, "p1", "pout_1", f), calls: calls.map((c) => c.name) };
+  };
+  assert.deepEqual((await run({ id: "pout_1", status: "processed", utr: "U1" })).calls, ["plan_b_record_payout"]);
+  assert.deepEqual((await run({ id: "pout_1", status: "cancelled" })).calls, ["plan_b_record_payout"]);
+  assert.deepEqual((await run({ id: "pout_1", status: "reversed" })).calls, ["plan_b_payout_returned"]);
+  assert.deepEqual((await run({ id: "pout_1", status: "processing" })).calls, []);
+  assert.deepEqual((await run({ id: "pout_2", status: "processed" })).calls, [], "another payout's answer is not ours");
+  assert.deepEqual((await run({})).calls, []);
 });

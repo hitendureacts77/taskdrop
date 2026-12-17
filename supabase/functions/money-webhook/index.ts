@@ -133,10 +133,13 @@ async function applyPayout(admin: SupabaseClient, event: WebhookEvent): Promise<
     return json({ ok: true, result: "not_ours" });
   }
   const ok = event.payoutState === "processed";
-  const rec = await admin.rpc("plan_b_record_payout", {
-    p_payout_id: payoutId, p_ok: ok, p_ref: event.payoutRef ?? null, p_utr: ok ? event.utr ?? null : null,
-    p_note: ok ? null : event.note ?? null, p_final: true,
-  });
+  // The bank sent the money back: this can come after "processed", so it has its own record (426).
+  const rec = event.payoutState === "reversed"
+    ? await admin.rpc("plan_b_payout_returned", { p_payout_id: payoutId, p_ref: event.payoutRef ?? null, p_note: event.note ?? null })
+    : await admin.rpc("plan_b_record_payout", {
+      p_payout_id: payoutId, p_ok: ok, p_ref: event.payoutRef ?? null, p_utr: ok ? event.utr ?? null : null,
+      p_note: ok ? null : event.note ?? null, p_final: true,
+    });
   if (rec.error) {
     await Promise.all([
       logServer("error", "money-webhook", "could not record the payout", { event: event.raw, error: rec.error.message }),

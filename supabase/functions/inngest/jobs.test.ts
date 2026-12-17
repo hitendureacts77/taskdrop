@@ -32,6 +32,8 @@ test("every alerting event has an alert, and nothing else does", () => {
   const m = alertFor("taskdrop/money.mismatch", { day: "2026-11-19", ours_minor: 103000, theirs_minor: 100000 });
   assert.ok(m && m.kind === "money_mismatch" && m.body.includes("₹1,030") && m.body.includes("₹1,000"));
   assert.equal(alertFor("taskdrop/money.move_failed", { part: "release" })?.kind, "money_move_failed");
+  assert.match(alertFor("taskdrop/money.move_failed", { part: "payout_twice" })?.title ?? "", /sent twice/);
+  assert.match(alertFor("taskdrop/money.move_failed", { part: "payout_returned" })?.title ?? "", /sent a worker payout back/);
   assert.equal(alertFor("taskdrop/user.deleted", {}), null);
   assert.equal(alertFor("taskdrop/something.else", {}), null);
 });
