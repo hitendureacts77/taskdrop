@@ -41,6 +41,10 @@ exception when others then
 end;
 $$;
 
+-- psql signs in as the project owner, whom is_admin() always accepts. These are ordinary people, so it says no here.
+create or replace function private.is_admin() returns boolean
+language sql stable security definer set search_path to '' as $$ select false $$;
+
 do $$
 declare
   v_poster   uuid := gen_random_uuid();
