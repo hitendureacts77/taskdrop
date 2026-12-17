@@ -12,6 +12,42 @@ Both use the same prices and sums (`packages/rules` `planBSplit`), the same hold
 the same safety rules (Part B sections 2, 2a, 3 and 6 apply to both). Only **who holds the money** and **how the worker is
 paid** differ.
 
+**[Open the six payment diagrams in your browser](flows.html)** · [Documents](../../ULTIMATE_PLAN.html#documents)
+
+## Who holds the money?
+
+Both paths start at Razorpay Checkout. Follow each branch to see who holds the funds during the task and who sends the worker's share.
+
+```mermaid
+flowchart TD
+    pay["Customer pays for one task at Razorpay Checkout"]
+    pay -->|"Part A · TaskDrop bank account"| bank["Razorpay settles the payment into TaskDrop's bank account"]
+    pay -->|"Part B · Razorpay Route"| route["Razorpay Route holds the worker's share for their linked account"]
+    bank -->|"Task approved"| due["TaskDrop queues the worker's payout"]
+    due --> sent["TaskDrop sends the payout by UPI or bank transfer"]
+    route -->|"Task approved"| release["TaskDrop asks Razorpay to release the transfer"]
+    release --> worker["Razorpay settles the worker's share to their linked account"]
+    classDef held fill:#ddf4ee,stroke:#177965,color:#103b32,stroke-width:2px;
+    classDef outcome fill:#e8efff,stroke:#355dc4,color:#172e70;
+    class bank,route held;
+    class sent,worker outcome;
+```
+
+TaskDrop keeps its commission and service fee in both paths. With Part A, a payout marked **due** still has to be sent. Part B depends on Razorpay enabling Route for TaskDrop.
+
+### Hiring one worker
+
+The poster accepts an offer and the task locks.
+
+```mermaid
+flowchart TD
+    start["Offer accepted"]
+    start -->|"Missing payout details"| n00["Worker adds UPI or bank details"] --> n01["Checkout becomes available"]
+    start -->|"Details ready"| n01
+    n01 --> n20["Customer pays. Wait for confirmation."]
+    n20 -->|"Payment confirmed"| n10["Task is funded"] --> n11["Worker finishes and marks it done"] --> n12["Poster has three days to approve or report a problem"]
+```
+
 ## The two plans side by side
 
 | | Plan B (current) | Razorpay Plan B (kept) |
@@ -72,6 +108,17 @@ about. Money the bank sends back (`payout.reversed`, also after `processed`) mak
 
 **Closing an account (migration 425).** An account with a payout due, sending or failed cannot be deleted. When it is
 deleted, its UPI ID or bank account is removed at once; `worker_payouts` keeps the amount, dates, status and reference.
+
+### From due to sent
+
+TaskDrop bank only. Approval or a cancellation fee creates a payout marked due. The worker has yet to be paid.
+
+```mermaid
+flowchart TD
+    start["Payout due"]
+    start -->|"Manual bank · default"| n00["Staff send UPI or bank transfer"] --> n01["Record the bank reference (UTR)"] --> n02["Mark sent and notify worker"]
+    start -->|"RazorpayX · when enabled"| n10["Claim due payout and mark sending"] --> n11["Wait for the provider’s confirmation"] --> n12["Processed → sent. Failed → alert staff."]
+```
 
 ## A3. Database contract (migration 341, `20261210100000_341_taskdrop_account_hold.sql`)
 
@@ -137,6 +184,21 @@ the account at that moment. Refunds are unchanged (a real Razorpay refund).
 contact and fund account when the ids are missing (returns them to save), then `POST /v1/payouts` with header
 `X-Payout-Idempotency: <payout id>` (4 to 36 characters), mode `UPI` / `IMPS`, purpose `payout`, `queue_if_low_balance: true`.
 
+### When money needs attention
+
+Check the original transaction and reference before any manual payment.
+
+```mermaid
+flowchart TD
+    start["Which event occurred?"]
+    start -->|"Payout failed"| n00["Staff check for an existing transfer"] --> n01["If unpaid, send manually and record the UTR"]
+    start -->|"Refund requested"| n10{"Razorpay balance sufficient?"}
+    n10 -->|"Yes"| original["Refund to original payment method"]
+    n10 -->|"No"| n11["Staff review failed hold for manual refund"]
+    start -->|"Emergency pause"| n20["Stop new payments and releases"] --> n21["Refunds continue"]
+    start -->|"Nightly reconciliation"| n30["Compare ledger with settlement report"] --> n31["Flag any mismatch for review"]
+```
+
 ## A5. Risks to keep in front of the owner
 
 - Holding customers' money for someone else in a personal account is the thing RBI's payment aggregator rules
@@ -179,6 +241,29 @@ TaskDrop can have it.
 
 ## 2. How money moves (the rows every money test covers)
 
+### Approval, cancellation and dispute
+
+The worker marks the task done, and the poster has three days to approve it or report a problem. The outcome below determines whether the worker is paid, the poster is refunded, or both.
+
+```mermaid
+flowchart TD
+    funded["Customer payment confirmed"] --> event{"What happens to the task?"}
+    event -->|"Poster approves, or review window ends"| release["Release the worker's share"]
+    event -->|"Poster cancels before work starts, worker is late, or worker leaves"| refund["Refund the full charge to the original card or UPI"]
+    event -->|"Poster cancels after work starts and the worker is on time"| split["Pay the worker 5% of the offer and refund the rest of the charge"]
+    event -->|"Poster reports a dispute"| hold["Keep funds on hold while staff review"]
+    hold -->|"Staff decide for the worker"| release
+    hold -->|"Staff decide for the poster"| refund
+    classDef paid fill:#e8efff,stroke:#355dc4,color:#172e70;
+    classDef returned fill:#ddf4ee,stroke:#177965,color:#103b32;
+    classDef review fill:#fff2d8,stroke:#99701d,color:#533800;
+    class release paid;
+    class refund,split returned;
+    class hold review;
+```
+
+**Example using the rates below.** On a ₹1,000 offer, the customer pays ₹1,030. For an approved task, the worker's share is ₹900 and TaskDrop's share is ₹130. If the poster cancels after work starts and the worker is on time, the worker receives ₹50 and the customer gets ₹980 back. A full refund returns ₹1,030.
+
 Amounts, all in paise, worked out in one place (`packages/rules` `planBSplit`, and the same sums in
 `private.plan_b_amounts` in the database):
 
@@ -204,6 +289,24 @@ Amounts, all in paise, worked out in one place (`packages/rules` `planBSplit`, a
 The poster ticks up to 5 offers (setting `plan_b_max_invites`), pays once, and the first invited worker to tap
 Accept is hired. Nobody is chosen when the poster pays, and Route can only hold money for a named linked
 account, so the payment is taken in two steps and TaskDrop's own account never holds it:
+
+```mermaid
+flowchart TD
+    invite["Poster invites up to five workers"] --> authorize["Razorpay authorises the highest checkout amount"]
+    authorize --> waiting{"Does an eligible worker accept first?"}
+    waiting -->|"Yes"| capture{"Did capture succeed?"}
+    capture -->|"No"| reopen["Undo hire, reopen task and alert staff"]
+    capture -->|"Yes, but task already cancelled"| back["Refund the full charge"]
+    capture -->|"Yes · Route"| transfer["Razorpay holds the winner's share for their linked account"]
+    capture -->|"Yes · TaskDrop bank"| account["Record the hold for TaskDrop settlement"]
+    account --> funded
+    transfer --> funded["Task is funded. Refund the difference if the winner's price is lower."]
+    waiting -->|"No: invites end or are cancelled"| expire["Razorpay releases the authorisation. No payment is collected."]
+    classDef auth fill:#fff2d8,stroke:#99701d,color:#533800;
+    classDef held fill:#ddf4ee,stroke:#177965,color:#103b32;
+    class authorize auth;
+    class transfer,funded held;
+```
 
 | # | Moment | What happens | Who holds the money |
 |---|---|---|---|

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TaskDrop · Payment flows</title>
+<style>
+body{max-width:960px;margin:auto;padding:5vw 4vw;color:#162e42;font:17px/1.5 system-ui;background:#f8faf9}
+a{color:#006655;text-underline-offset:4px}nav{display:flex;gap:1em;flex-wrap:wrap}h1{font-size:clamp(36px,6vw,64px);letter-spacing:-.05em;line-height:1.1;margin-bottom:12px}
+section{padding:24px 0;border-top:1px solid #b9cdc8;margin-top:36px;break-inside:avoid}span{color:#08705d;margin-right:12px}
+h2{margin:0}p{max-width:72ch}article{display:flex;align-items:center;gap:10px;padding:12px 0}
+b,strong{flex:1;display:block;background:white;border:1px solid #ccdcd9;padding:14px;border-radius:8px;font-weight:500}
+strong{background:#133949;color:white}b:last-child{background:#def3e9;color:#104c40}i{font:24px system-ui;color:#147561}i:after{content:"→"}
+@media(max-width:740px){article{display:block}i{display:block;text-align:center}i:after{content:"↓"}}
+@media print{body{font-size:12px;padding:0}strong{color:black;background:white}nav{display:none}}
+</style>
+<nav><a href="../../ULTIMATE_PLAN.html#documents">← Documents</a><a href="DESIGN.md">Technical design</a></nav>
+<h1>Follow the payment</h1>
+<p>TaskDrop · Plan B · 14 December 2026</p>
+<p>Each row shows one path. The bank account design still needs accountant and legal approval before real payments. Route depends on Razorpay access.</p>
+<nav><a href="#flow0">1. Where does the payment go?</a>
+<a href="#flow1">2. Hiring one worker</a>
+<a href="#flow2">3. Inviting several workers</a>
+<a href="#flow3">4. Who gets the ₹1,030?</a>
+<a href="#flow4">5. From due to sent</a>
+<a href="#flow5">6. When money needs attention</a></nav>
+<section id="flow0"><h2><span>01</span>Where does the payment go?</h2><p>The customer pays ₹1,030 at Razorpay Checkout for a ₹1,000 offer.</p>
+<article><strong>TaskDrop bank · current design</strong><i aria-hidden="true"></i><b>Razorpay settles to TaskDrop’s bank</b><i aria-hidden="true"></i><b>Approval makes ₹900 due</b><i aria-hidden="true"></i><b>TaskDrop pays the worker</b></article>
+<article><strong>Razorpay Route · pending access</strong><i aria-hidden="true"></i><b>Route holds the linked transfer</b><i aria-hidden="true"></i><b>Approval releases ₹900</b><i aria-hidden="true"></i><b>Razorpay settles to the worker</b></article>
+</section>
+<section id="flow1"><h2><span>02</span>Hiring one worker</h2><p>The poster accepts an offer and the task locks.</p>
+<article><strong>Missing payout details</strong><i aria-hidden="true"></i><b>Worker adds UPI or bank details</b><i aria-hidden="true"></i><b>Checkout becomes available</b></article>
+<article><strong>Payment confirmed</strong><i aria-hidden="true"></i><b>Task is funded</b><i aria-hidden="true"></i><b>Worker finishes and marks it done</b><i aria-hidden="true"></i><b>Poster has three days to approve or report a problem</b></article>
+<article><strong>Payment still pending</strong><i aria-hidden="true"></i><b>Hold waits for confirmation</b><i aria-hidden="true"></i><b>Work has no confirmed funding yet</b></article>
+</section>
+<section id="flow2"><h2><span>03</span>Inviting several workers</h2><p>Invite up to five. Razorpay blocks the highest checkout amount before invites open.</p>
+<article><strong>First eligible worker accepts</strong><i aria-hidden="true"></i><b>Capture once and close other invites</b><i aria-hidden="true"></i><b>Refund any price difference</b><i aria-hidden="true"></i><b>Hold the payment under the selected provider</b></article>
+<article><strong>No winner within 24 hours or round cancelled</strong><i aria-hidden="true"></i><b>Authorisation expires</b><i aria-hidden="true"></i><b>Nothing collected</b></article>
+<article><strong>Capture refused</strong><i aria-hidden="true"></i><b>Undo the hire</b><i aria-hidden="true"></i><b>Reopen task and alert staff</b></article>
+<article><strong>Cancelled after acceptance but before capture</strong><i aria-hidden="true"></i><b>Capture completes</b><i aria-hidden="true"></i><b>Refund the full charge</b></article>
+</section>
+<section id="flow3"><h2><span>04</span>Who gets the ₹1,030?</h2><p>These examples use a 3% service fee and a 10% commission on the ₹1,000 offer.</p>
+<article><strong>Approved or three days pass without a dispute</strong><i aria-hidden="true"></i><b>₹900 to worker</b><i aria-hidden="true"></i><b>₹130 to TaskDrop</b></article>
+<article><strong>Poster cancels before work or worker is late</strong><i aria-hidden="true"></i><b>₹1,030 back to customer</b></article>
+<article><strong>Poster cancels after work starts and worker is on time</strong><i aria-hidden="true"></i><b>5% of offer to worker · ₹50</b><i aria-hidden="true"></i><b>Remaining ₹980 back to customer</b></article>
+<article><strong>Worker walks away</strong><i aria-hidden="true"></i><b>Full ₹1,030 refund</b><i aria-hidden="true"></i><b>Reopen task for a new hire</b></article>
+<article><strong>Dispute reported</strong><i aria-hidden="true"></i><b>Keep funds on hold during review</b><i aria-hidden="true"></i><b>Worker wins → approved split. Poster wins → full refund.</b></article>
+</section>
+<section id="flow4"><h2><span>05</span>From due to sent</h2><p>TaskDrop bank only. Approval or a cancellation fee creates a payout marked due. The worker has yet to be paid.</p>
+<article><strong>Manual bank · default</strong><i aria-hidden="true"></i><b>Staff send UPI or bank transfer</b><i aria-hidden="true"></i><b>Record the bank reference (UTR)</b><i aria-hidden="true"></i><b>Mark sent and notify worker</b></article>
+<article><strong>RazorpayX · when enabled</strong><i aria-hidden="true"></i><b>Claim due payout and mark sending</b><i aria-hidden="true"></i><b>Wait for the provider’s confirmation</b><i aria-hidden="true"></i><b>Processed → sent. Failed → alert staff.</b></article>
+</section>
+<section id="flow5"><h2><span>06</span>When money needs attention</h2><p>Check the original transaction and reference before any manual payment.</p>
+<article><strong>Payout failed</strong><i aria-hidden="true"></i><b>Staff check for an existing transfer</b><i aria-hidden="true"></i><b>If unpaid, send manually and record the UTR</b></article>
+<article><strong>Refund requested</strong><i aria-hidden="true"></i><b>Razorpay returns funds to original payment method</b><i aria-hidden="true"></i><b>Insufficient balance → staff review the failed hold for manual refund</b></article>
+<article><strong>Emergency pause</strong><i aria-hidden="true"></i><b>Stop new payments and releases</b><i aria-hidden="true"></i><b>Refunds continue</b></article>
+<article><strong>Nightly reconciliation</strong><i aria-hidden="true"></i><b>Compare ledger with settlement report</b><i aria-hidden="true"></i><b>Flag any mismatch for review</b></article>
+</section>
+<a href="#">Back to top ↑</a></html>
