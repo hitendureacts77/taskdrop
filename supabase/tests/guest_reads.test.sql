@@ -196,6 +196,11 @@ begin
   insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes, loc_lat, loc_lng)
   values (v_poster, 'services', 'Paint the gate', 80000, 120, 17.4483, 78.3915)
   returning id into v_done;
+  -- 431: shared photos are those of the worker whose work was approved.
+  with b as (insert into public.bids (task_id, worker_id, price_minor, time_limit_minutes)
+             values (v_done, v_helper, 80000, 120) returning id)
+  insert into public.assignments (task_id, bid_id, worker_id, escrow_minor, status)
+  select v_done, b.id, v_helper, 82400, 'released' from b;
   update public.tasks
      set status = 'COMPLETED', completed_at = now(), want_photos = true, photos_public = true
    where id = v_done;
