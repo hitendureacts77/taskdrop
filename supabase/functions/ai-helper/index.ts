@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2.116.0";
+import { MAX_BODY_BYTES, readBody } from "../api/http.ts";
 import { background, captureServerError, guarded, logServer } from "../_shared/monitoring.ts";
 import { checkAiSpend } from "../_shared/aiSpend.ts";
 import { withinRate } from "../_shared/rateLimit.ts";

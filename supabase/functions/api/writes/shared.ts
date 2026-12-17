@@ -1,6 +1,6 @@
 import { type Args, type Ctx, type DbError, type Op, OpError, bad, bool, isoOrNull, nowIso, num, oneOf, priceMinor, str, strOrNull, strings, take, toOpError, uuid, uuidOrNull } from "../core.ts";
 import { UPLOAD_EXTS, assertOwnImage, isMediaRef } from "../media.ts";
-import { roughPlace } from "../../_shared/place.ts";
+import { publicArea } from "../../_shared/place.ts";
 import { MEDIA, OFFER_LIMITS, PRICE_LIMITS, TOP_UP_PCTS } from "../../_shared/rules.ts";
 import { DENIED_TEXT, dbMessage } from "../../_shared/refusal.ts";
 import { contactIssueMessage, findContactIssue, maskContacts, nameCarriesContact, profileIssueMessage } from "../../_shared/contacts.ts";
@@ -213,10 +213,11 @@ export function topUpPct(a: Args): number {
  * anyone may see, and the line itself, which only the poster and the person hired may. The label that goes into
  * the public column is the area; the full line goes to the owner-only table (migration 126). Found 2026-10-24:
  * the whole line was public to every signed-in person and only the screens hid it.
+ * `mapArea` is the map's own name for the pin (args.locArea), sent apart from the typed line.
  */
-export function splitPlace(raw: string | null): { label: string | null; address: string | null } {
+export function splitPlace(raw: string | null, mapArea: string | null = null): { label: string | null; address: string | null } {
   if (raw === null) return { label: null, address: null };
-  const area = roughPlace(raw);
+  const area = /^remote$/i.test(raw.trim()) ? "Remote" : publicArea(raw, mapArea);
   return { label: area, address: area === raw ? null : raw };
 }
 

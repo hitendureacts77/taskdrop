@@ -40,8 +40,9 @@ export function roughPlace(label) {
     .filter(Boolean)
     .filter((x) => !/^india$/i.test(x))
     .filter((x) => !/^[\d\s./#-]+$/.test(x))
-    .filter((x) => !/^(flat|house|h\.?\s?no|door|plot|apt|apartment|block|shop|floor|#)\b/i.test(x))
-    .filter((x) => !/^\d+[a-z]?\s*[/-]/i.test(x))
+    .filter((x) => !/^(flat|house|h\.?\s?no|door|plot|apt|apartment|block|shop|floor|wing|room|unit)\b|^#|\bfloor\b/i.test(x))
+    .filter((x) => !/^\d+[a-z]?\s*[/-]|^[a-z]{0,3}\s*[-/]?\s*\d+\s*[-/]?\s*[a-z]?$/i.test(x))
+    .filter((x) => !/^(near|opp|opposite|behind|beside|next to|in front of)\b/i.test(x))
     .map((x) => x.replace(/^ward\s*\d+\s*/i, '').trim())
     .filter((x) => x && !/^\d+(st|nd|rd|th)?\s+(cross|main|street|lane|road)\b/i.test(x))
     .filter((x) => !/\b(residency|apartments?|towers?|enclave|society|heights|villa|nivas|complex)\b/i.test(x));

@@ -27,7 +27,7 @@ What this does **not** change: database grants and row rules. The old app still 
 | skills | public | Shown on the helper card. |
 | languages | public | Shown on the helper card. |
 | intent | public | Post, earn or both; picked at sign-up and used for the tour. Kept public out of caution (not read for other people by the app). |
-| loc_label | public | The area name, as the person chose to show it. |
+| loc_label | public | The area only, never a typed address (415). |
 | loc_lat, loc_lng | public | The rounded public area (migration 074), used by the map. The exact spot is in `profile_private`. |
 | poster_rating_avg, poster_rating_count | public | Reputation. |
 | worker_rating_avg, worker_rating_count | public | Reputation. |
@@ -53,7 +53,7 @@ A person's **own** profile read adds only `referral_code`, `weekly_goal_minor` a
 | benchmark_minor | public | The price the poster asked for. |
 | time_limit_minutes, due_at, milestones, assignment_mode | public | Terms of the post. |
 | media_kind, media_path, media_seconds | public | Photos or video the poster attached. |
-| loc_label, loc_lat, loc_lng | public | The area only; the typed address is in `task_private`, parties only. |
+| loc_label, loc_lat, loc_lng | public | The area only (the map's name for the pin, 415); the typed address is in `task_private`, parties only. |
 | flag, status | public | Whether a post is open, taken or finished. |
 | topup_pct, flash_until, live_answer, want_photos, photos_public | public | Poster options shown on the card. |
 | crew_id, crew_size, crew_slot | public | Crew jobs show their slots. |

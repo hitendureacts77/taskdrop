@@ -9,7 +9,7 @@ import { isNeedsAccount, needAccount } from '../lib/guest';
 import { pickDefaultPlace } from '../lib/homePlace';
 import { loadRecentPlaces } from '../lib/recentPlaces';
 import { readGuestArea } from '../lib/guestAreaStore';
-import { roughPlace } from '../lib/place';
+import { areaOfPlace, roughPlace } from '../lib/place';
 import { markSafetyCardSeen, needsSafetyCard } from '../lib/safetyCard';
 import { MAX_PRICE_INR } from '../lib/limits';
 import {
@@ -31,7 +31,7 @@ import { LocationSheet, type PickedPlace } from './LocationSheet';
 import { SafetyCardSheet } from './SafetyCardSheet';
 import { Pressy, tx } from './primitives';
 
-type Place = { label: string; lat: number; lng: number };
+type Place = { label: string; area?: string; lat: number; lng: number };
 
 /**
  * The Emergency sheet (docs/design/now-button/NowSheet.dc.html): "What is the emergency?". One tap on a choice,
@@ -79,7 +79,7 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
         userId ? Promise.resolve(null) : readGuestArea(),
       ]);
       const d = pickDefaultPlace(recents, profile, guestArea);
-      if (alive && d && !placeRef.current) setPlace({ label: d.label, lat: d.lat, lng: d.lng });
+      if (alive && d && !placeRef.current) setPlace({ label: d.label, area: d.area, lat: d.lat, lng: d.lng });
     })();
     return () => {
       alive = false;
@@ -144,6 +144,7 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
         assignmentMode: 'bids',
         dueAt: due.toISOString(),
         locLabel: place.label,
+        locArea: areaOfPlace(place) ?? null,
         locLat: place.lat,
         locLng: place.lng,
       });
@@ -161,7 +162,7 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
   postRef.current = () => post();
 
   const onPick = (p: PickedPlace) => {
-    if (p.lat != null && p.lng != null) setPlace({ label: p.label, lat: p.lat, lng: p.lng });
+    if (p.lat != null && p.lng != null) setPlace({ label: p.label, area: areaOfPlace(p) ?? '', lat: p.lat, lng: p.lng });
     setPickPlace(false);
   };
 

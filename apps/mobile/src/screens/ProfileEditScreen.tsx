@@ -421,7 +421,7 @@ export function ProfileEditScreen() {
         askForDetails={false}
         onCancel={() => setShowLoc(false)}
         onPick={(picked) => {
-          setPlace({ label: picked.label, lat: picked.lat, lng: picked.lng });
+          setPlace({ label: picked.area || picked.label, lat: picked.lat, lng: picked.lng });
           setShowLoc(false);
         }}
       />

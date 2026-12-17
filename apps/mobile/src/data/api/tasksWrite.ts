@@ -28,7 +28,10 @@ export type NewTask = {
   timeLimitMinutes: number;
   flag?: Enums<'task_flag'>;
   media?: { kind: 'image' | 'video'; path: string; seconds?: number } | null;
+  /** The whole line, with the door when one was typed: kept for the poster and the person hired. */
   locLabel?: string | null;
+  /** What the map calls the pin (lib/place.ts areaOfPlace): the only part of the place everyone sees. */
+  locArea?: string | null;
   locLat?: number | null;
   locLng?: number | null;
   category?: string | null;
