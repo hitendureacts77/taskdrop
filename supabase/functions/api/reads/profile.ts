@@ -27,7 +27,11 @@ export const PROFILE_OPS: Record<string, Op> = {
     const res = await ctx.db.from("profiles").select("id").eq("username", handle).maybeSingle();
     if (res.error) return false;
     const hit = res.data as { id: string } | null;
-    return !hit || hit.id === ctx.userId;
+    if (hit) return hit.id === ctx.userId;
+    // A suspended person's profile is hidden (migration 409), but their username is still taken. If this cannot be
+    // asked, the name shows as free and saving it is refused, as for any name taken in the meantime.
+    const taken = await ctx.db.rpc("username_taken", { p_username: handle });
+    return taken.error !== null || taken.data !== true;
   },
 
   /** Workers around lately, most recent first; only people who offer work; never the caller. */

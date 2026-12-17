@@ -98,6 +98,8 @@ begin
        'my_bid_task_ids', 'my_assigned_task_ids', 'my_blocked_people', 'hidden_task_ids',
        -- tasks_read (407): the open posts of suspended people, post ids only
        'paused_task_ids',
+       -- profiles and reviews read rules (409): suspended people the caller shares no work with, ids only
+       'hidden_person_ids',
        -- task-media owner delete / replace rules (306): a file in use stays
        'task_media_in_use'
      ]);

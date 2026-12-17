@@ -1162,6 +1162,19 @@ await t("B69: usernameAvailable says a reserved name is taken, as saving it woul
   assert.equal(free.data, true);
 });
 
+await t("409: a hidden person's username shows as taken; if that cannot be asked, saving decides", async () => {
+  const ask = async (answer: { data: unknown; error: unknown }) => {
+    const f = fake((c) => (c.rpc === "username_taken" ? answer : { data: null, error: null }) as never);
+    const r = await runOp("usernameAvailable", { username: "Asha_K" }, ctx(f));
+    assert.ok(r.ok);
+    assert.deepEqual(f.calls.find((c) => c.rpc === "username_taken")?.args, { p_username: "asha_k" });
+    return r.data;
+  };
+  assert.equal(await ask({ data: true, error: null }), false);
+  assert.equal(await ask({ data: false, error: null }), true);
+  assert.equal(await ask({ data: null, error: { code: "PGRST202", message: "no function" } }), true);
+});
+
 await t("a helper's services are their open listings, asked by id", async () => {
   const f = fake(() => ({ data: [{ id: "s1", poster_id: OTHER, kind: "service" }], error: null }));
   const r = await runOp("workerServices", { userId: OTHER }, ctx(f));
