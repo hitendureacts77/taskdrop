@@ -57,7 +57,7 @@ begin
   insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes, status)
   values (p_poster, 'services', 'finished', 100000, 240, 'COMPLETED') returning id into v_task;
   insert into public.bids (task_id, worker_id, price_minor, time_limit_minutes) values (v_task, p_worker, 100000, 240) returning id into v_bid;
-  insert into public.assignments (task_id, bid_id, worker_id, escrow_minor, status) values (v_task, v_bid, p_worker, 103000, 'assigned');
+  insert into public.assignments (task_id, bid_id, worker_id, escrow_minor, status) values (v_task, v_bid, p_worker, 103000, 'released');
   insert into public.reviews (task_id, author_id, subject_id, about_role, rating) values (v_task, p_poster, p_worker, 'worker', p_stars);
   return v_task;
 end;
