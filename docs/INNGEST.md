@@ -146,6 +146,7 @@ stop at once is nobody told.
 | `daily-digest`, catch-up `daily-digest-catchup` | `30 3 * * *`, `30 4 * * *` | 09:00, 10:00 | 26 h | yes | no | 200 |
 | `public-snapshots` | `3-59/10 * * * *` | every 10 min | 30 min | no | no | 200 |
 | `outbox-watchdog` | `5-59/10 * * * *` | every 10 min | 30 min | no | no | 201 |
+| `unpaid-hires` | `46 * * * *` | :16 every hour | 3 h | no | no | 408 |
 | `auto-complete-due` | `12-59/15 * * * *` | every 15 min | 45 min | no | **yes** | 202 |
 | `settle-cleared-often` | `29 * * * *` | :59 every hour | 3 h | no | **yes** | 202 |
 | `settle-finished-campaigns` | `7 * * * *` | :37 every hour | 2 h | no | **yes** | 202 |
@@ -165,6 +166,10 @@ writes the day's totals as a `digest` team alert (`private.digest_alert` holds t
 `public-snapshots` checks the age of the kept public lists (older than 30 minutes is a failure
 report, plus one `public_snapshots_stale` alert while 45 minutes or less), then calls
 `private.refresh_public_snapshots()` and writes the `public_snapshots_last_ok` settings row.
+`unpaid-hires` calls `run_unpaid_hires()`: one reminder for a hire unpaid for 24 hours, one `hire_money_stuck` team
+alert for a hire that has money but has not moved for 3 days, one notice for an ended Hunt. It ends nothing: unpaid
+hires past their 3 days are ended by `plan_b_expire_unpaid()` inside the hourly `money-moves` run, after that run has
+asked the payment company whether they were paid after all (same step, so no extra executions).
 
 **One start a minute.** No two jobs are scheduled to start in the same minute (migration 319; the SQL test
 checks it), because each start opens a database connection and pg_cron gives up after 10 s. Pick a free minute

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  captureFrom, fundSyncStatus, holdSyncStatus, makeProvider, moveFrom, payeeChangeRefusal, readPayee, runCapture, runMove, runMoves, type Rpc,
+  captureFrom, fundSyncStatus, holdSyncStatus, makeProvider, moveFrom, payeeChangeRefusal, readPayee, recordPaidBeforeExpiry, runCapture, runMove, runMoves, type Rpc,
   AmountTooBig, AMOUNT_TOO_BIG_MESSAGE, isAmountTooBigAnswer, UnknownOutcome, MONEY_PAUSED_CODE, MONEY_PAUSED_MESSAGE, refusedWhilePaused,
 } from "./index.ts";
 import { razorpayRouteProvider } from "./razorpayRoute.ts";
@@ -347,6 +347,23 @@ test("runCapture: a task cancelled meanwhile sends the hold's refund at once", a
   const { db, calls } = fakeCaptureDb(captureClaim, "refund");
   await runCapture(db, makeProvider("simulated", STAGING), "f1");
   assert.ok(calls.some((c) => c.name === "plan_b_claim_move" && c.args.p_hold_id === "h1"));
+});
+
+test("recordPaidBeforeExpiry: a paid order is recorded, an unpaid one is left, a failed read stops", async () => {
+  const calls: Record<string, unknown>[] = [];
+  const db: Rpc = { rpc: (fn, args) => { calls.push({ fn, ...args }); return Promise.resolve({ data: "held", error: null }); } };
+  const read = (id: string) => id === "o_down" ? Promise.reject(new UnknownOutcome("no answer"))
+    : Promise.resolve(id === "o_paid" ? { paid: true, paymentId: "pay_1", transferId: null, amountMinor: 10300 } : { paid: false });
+  const provider = { ...makeProvider("simulated", STAGING), readPayment: read };
+  const hold = (id: string, order: string | null) => ({ id, provider: "simulated", provider_order_id: order });
+  const out = await recordPaidBeforeExpiry(db, [hold("h0", null), hold("h1", "o_open"), hold("h2", "o_paid")], () => Promise.resolve(provider));
+  assert.deepEqual(out, { recorded: { h2: "held" } });
+  assert.deepEqual(calls, [{ fn: "plan_b_mark_paid", p_order_id: "o_paid", p_payment_id: "pay_1", p_transfer_id: null, p_amount_minor: 10300 }]);
+  const down = await recordPaidBeforeExpiry(db, [hold("h3", "o_down"), hold("h4", "o_paid")], () => Promise.resolve(provider));
+  assert.deepEqual(down.recorded, {});
+  assert.match(down.failed ?? "", /no answer/);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(await recordPaidBeforeExpiry(db, [hold("h5", "o_paid")], () => Promise.resolve(null)), { recorded: {} });
 });
 
 test("captureFrom: a malformed claim is nothing to do", () => {

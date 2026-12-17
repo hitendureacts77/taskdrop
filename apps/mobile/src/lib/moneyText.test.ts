@@ -71,6 +71,6 @@ test('M1: the off card says each fact once and never points to paying outside th
   }
   assert.equal(
     paymentsOffCard('hire').body,
-    'Paying in the app is switched off for now, so this task can’t start yet. Nothing was charged. Your hire is kept for 24 hours.',
+    'Paying in the app is switched off for now, so this task can’t start yet. Nothing was charged. Your hire is kept for 3 days.',
   );
 });
