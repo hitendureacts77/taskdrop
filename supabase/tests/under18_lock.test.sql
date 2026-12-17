@@ -27,7 +27,7 @@ begin
 end;
 $$;
 
--- A fresh account that signs in the way phone-auth makes them: p<number>@phone.taskdrop.app.
+-- A fresh account that signs in the way phone-auth makes them: p<number>@phone.taskdrop.invalid.
 create or replace function pg_temp.phone_user(p_digits text) returns uuid
 language plpgsql as $$
 declare v_id uuid := gen_random_uuid();
@@ -35,7 +35,7 @@ begin
   insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
                           created_at, updated_at, raw_user_meta_data)
   values (v_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-          'p' || p_digits || '@phone.taskdrop.app', '', now(), now(), now(), jsonb_build_object('phone', p_digits));
+          'p' || p_digits || '@phone.taskdrop.invalid', '', now(), now(), now(), jsonb_build_object('phone', p_digits));
   insert into public.profiles (id, display_name) values (v_id, 'Lock test') on conflict (id) do nothing;
   insert into public.wallets (user_id) values (v_id) on conflict (user_id) do nothing;
   return v_id;

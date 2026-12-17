@@ -16,7 +16,7 @@ declare
   v jsonb;
 begin
   v := public.hook_before_user_created(jsonb_build_object('user', jsonb_build_object(
-    'email', 'p9876500001@phone.taskdrop.app', 'app_metadata', jsonb_build_object('provider', 'email'))));
+    'email', 'p9876500001@phone.taskdrop.invalid', 'app_metadata', jsonb_build_object('provider', 'email'))));
   if (v -> 'error' ->> 'http_code')::int is distinct from 403 then
     raise exception 'H21: an unconfirmed email sign-up was not refused: %', v;
   end if;
@@ -28,7 +28,7 @@ begin
   end if;
 
   v := public.hook_before_user_created(jsonb_build_object('user', jsonb_build_object(
-    'email', 'p9876500001@phone.taskdrop.app', 'email_confirmed_at', '2026-11-02T13:00:00Z',
+    'email', 'p9876500001@phone.taskdrop.invalid', 'email_confirmed_at', '2026-11-02T13:00:00Z',
     'app_metadata', jsonb_build_object('provider', 'email'))));
   if v <> '{}'::jsonb then
     raise exception 'H21: a confirmed account made by the server was refused: %', v;

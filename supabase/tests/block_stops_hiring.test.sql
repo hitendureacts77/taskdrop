@@ -64,7 +64,7 @@ begin
                           email_confirmed_at, created_at, updated_at)
   select u.id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
          u.email, '', now(), now(), now()
-  from (values (v_poster, 'p' || v_pnum || '@phone.taskdrop.app'), (v_worker, 'p' || v_wnum || '@phone.taskdrop.app'),
+  from (values (v_poster, 'p' || v_pnum || '@phone.taskdrop.invalid'), (v_worker, 'p' || v_wnum || '@phone.taskdrop.invalid'),
                (v_other, 'hire+o' || gen_random_uuid() || '@taskdrop.test'),
                (v_susp, 'hire+s' || gen_random_uuid() || '@taskdrop.test')) as u(id, email);
   insert into public.profiles (id, display_name)

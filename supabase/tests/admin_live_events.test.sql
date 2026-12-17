@@ -124,7 +124,7 @@ begin
   insert into auth.users (id, instance_id, aud, role, email, encrypted_password,
                           email_confirmed_at, created_at, updated_at)
   values (v_phone, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
-          'p919876543210@phone.taskdrop.app', '', now(), now(), now());
+          'p919876543210@phone.taskdrop.invalid', '', now(), now(), now());
   if not exists (select 1 from public.admin_live_events
                   where id > v_since and kind = 'signup' and record_id = v_phone and coalesce(summary ->> 'who', 'New user') = 'New user') then
     raise exception 'FAIL: a phone sign-up did not come through with no name';

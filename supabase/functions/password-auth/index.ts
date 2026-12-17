@@ -9,7 +9,7 @@ import { freshNonPasswordSignIn, passwordProblem, tokenAmr } from "../_shared/pa
 /**
  * Username + password sign-in.
  *
- * TaskDrop accounts are created by phone OTP (email p<phone>@phone.taskdrop.app)
+ * TaskDrop accounts are created by phone OTP (on a placeholder address, _shared/phoneAddress.ts)
  * or Google, so a person never learns the email their account sits on. Once
  * they set a password (Settings -> Security, supabase.auth.updateUser) they can
  * sign in with their public @username instead: this function resolves the
