@@ -6,11 +6,12 @@
 begin;
 
 -- A signed-in caller. p_session is the session id inside their token (what the api's token carries as session_id).
+-- aal2: since 432 the admin's sign-out button asks for the authenticator code.
 create or replace function pg_temp.become(p_user uuid, p_session uuid default null) returns void
 language plpgsql as $$
 begin
   perform set_config('request.jwt.claims',
-    json_build_object('sub', p_user, 'role', 'authenticated', 'session_id', p_session)::text, true);
+    json_build_object('sub', p_user, 'role', 'authenticated', 'aal', 'aal2', 'session_id', p_session)::text, true);
   perform set_config('role', 'authenticated', true);
 end;
 $$;
