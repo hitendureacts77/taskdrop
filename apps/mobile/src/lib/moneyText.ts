@@ -126,9 +126,9 @@ export function payeeCard(
   }
 }
 
-/** Said before a set-up worker changes their bank or UPI: what stays with the old details, and what waits. */
+/** Said before a set-up worker changes their bank or UPI: what the server asks first, and where unsent money goes. */
 export const CHANGE_PAYEE_LINE =
-  'Money for tasks already paid for still goes to your current details. The new ones are checked first, and customers can pay you for new tasks once that is done.';
+  'Sign out and sign in again first, then change them within 15 minutes. This keeps your money safe. Money we have not sent yet goes to the new details.';
 
 /** The server's answer when the poster tries to pay before the worker has added a UPI or bank (migration 281). */
 export function isWaitingForPayee(message: string): boolean {

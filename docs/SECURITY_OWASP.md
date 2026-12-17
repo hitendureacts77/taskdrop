@@ -204,7 +204,7 @@ ASVS chapter V1 (architecture) has no level 1 lines. Chapter V6 (cryptography) h
 | CRYPTO-2 | Keys managed properly | pass | Keys only on the server (rule 8; `secret-guard`) |
 | AUTH-1 | Secure sign-in protocol | pass | Supabase Auth (one-time codes, Google, password) |
 | AUTH-2 | Local authentication | n/a | No fingerprint or PIN lock in the app |
-| AUTH-3 | Extra check for sensitive actions | pass, partly | Withdrawals and payments are checked on the server with limits; no second factor at the moment of withdrawal. Covered by 2.11 limits; **not a hole** |
+| AUTH-3 | Extra check for sensitive actions | pass | Payments are checked on the server with limits. There are no withdrawals (339): a worker's share goes to the payout details on file, and changing those needs a sign-in in the last 15 minutes and is always told to the worker (419) |
 | NETWORK-1 | Secure traffic | pass | `usesCleartextTraffic: false`; TLS only |
 | NETWORK-2 | Certificate pinning | n/a | Not required at this level; revisit with F.13 |
 | PLATFORM-1 | Safe links and inter-app calls | pass | One custom scheme `taskdrop://`; no exported components added; payment screens open only addresses the server made |

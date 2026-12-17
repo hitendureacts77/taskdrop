@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  captureFrom, fundSyncStatus, holdSyncStatus, makeProvider, moveFrom, payeeChangeRefusal, readPayee, recordPaidBeforeExpiry, runCapture, runMove, runMoves, type Rpc,
+  captureFrom, fundSyncStatus, holdSyncStatus, makeProvider, moveFrom, mustSignInAgain, payeeChangeRefusal, readPayee, recordPaidBeforeExpiry, runCapture, runMove, runMoves, type Rpc,
   AmountTooBig, AMOUNT_TOO_BIG_MESSAGE, isAmountTooBigAnswer, UnknownOutcome, MONEY_PAUSED_CODE, MONEY_PAUSED_MESSAGE, refusedWhilePaused,
 } from "./index.ts";
 import { razorpayRouteProvider } from "./razorpayRoute.ts";
@@ -17,6 +17,14 @@ test("makeProvider: the simulated provider never runs outside staging", () => {
   assert.throws(() => makeProvider("simulated", { environment: "staging" }), /only runs on staging/);
   assert.throws(() => makeProvider("razorpay_route", STAGING), /not configured/);
   assert.throws(() => makeProvider("cashfree_split", STAGING), /Unknown payment provider/);
+});
+
+test("mustSignInAgain: details that are there change only after a fresh sign-in", () => {
+  for (const status of ["active", "pending", "suspended"]) {
+    assert.equal(mustSignInAgain(status, false), true, status);
+    assert.equal(mustSignInAgain(status, true), false, status);
+  }
+  for (const status of [null, "rejected"]) assert.equal(mustSignInAgain(status, false), false, String(status));
 });
 
 test("payeeChangeRefusal: only working details wait, and only while a payment is open on them", () => {
