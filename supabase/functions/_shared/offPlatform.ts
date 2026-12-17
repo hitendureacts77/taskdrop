@@ -15,8 +15,11 @@
  * Contact details (phones, emails, links) are a separate rule (contacts.ts), refused until the work starts.
  */
 
-/** How much of a message the rules read. Payment talk fits easily; it keeps every regex fast on any input. */
+/** How much of a message one pass of the rules reads. Payment talk fits easily; it keeps every regex fast on any input. */
 export const READ_MAX = 1000;
+/** T39: a long message is read whole, in overlapping pieces of READ_MAX that start STEP apart (200 characters shared), up to this ceiling. */
+export const SCAN_MAX = 12000;
+const STEP = 800;
 const clip = (t: string): string => t.slice(0, READ_MAX).replace(/\s+/g, " ");
 
 export type OffPlatformKind = "pay_outside" | "upi" | "skip_app";
@@ -51,14 +54,19 @@ export const RULES: { kind: OffPlatformKind; re: RegExp }[] = [
  */
 export function findOffPlatform(raw: string): { kind: OffPlatformKind; match: string } | null {
   if (!raw || raw.startsWith("::media::")) return null;
-  // Only the start of a long message is read, with runs of spaces made one: bounded work for any input (security review).
-  const text = clip(raw);
-  const joined = text.replace(/\b(?:\w\s){2,}\w\b/g, (run) => run.replace(/\s/g, ""));
-  for (const candidate of joined === text ? [text] : [text, joined]) {
-    for (const rule of RULES) {
-      const m = rule.re.exec(candidate);
-      if (m) return { kind: rule.kind, match: m[0].slice(0, 60) };
+  // Runs of spaces are made one first (padding cannot push words out of reach), then the text is read in overlapping
+  // pieces up to SCAN_MAX, so the work stays bounded for any input (security review, T39).
+  const flat = raw.slice(0, SCAN_MAX).replace(/\s+/g, " ");
+  for (let from = 0; from < flat.length; from += STEP) {
+    const text = flat.slice(from, from + READ_MAX);
+    const joined = text.replace(/\b(?:\w\s){2,}\w\b/g, (run) => run.replace(/\s/g, ""));
+    for (const candidate of joined === text ? [text] : [text, joined]) {
+      for (const rule of RULES) {
+        const m = rule.re.exec(candidate);
+        if (m) return { kind: rule.kind, match: m[0].slice(0, 60) };
+      }
     }
+    if (from + READ_MAX >= flat.length) break;
   }
   return null;
 }

@@ -101,3 +101,63 @@ test("addresses are still caught however the number is written", () => {
     assert.equal(server.findContactIssue(text), null, text);
   }
 });
+
+// T38: a number split by "_", "/" or characters that show nothing is still a phone number; dates, times, prices,
+// PIN codes and measurements are not. Both lists are run against the server copy and the app copy.
+const SPLIT_NUMBERS = [
+  "98765_43210",
+  "98/76/54/32/10",
+  "98765\u200b43210",
+  "9876\u200d5\u200b43210",
+  "call 98\u00ad765\u200e43210 now",
+  "+91_98765_43210",
+  "98765/43210",
+  "9 8 7 6 5 / 4 3 2 1 0",
+  "reach me 98_76_54_32_10 anytime",
+];
+const NOT_NUMBERS = [
+  "12/10/2026",
+  "10/12/2026 - 14/12/2026",
+  "from 1/12/2026 to 31/12/2026 and 2026/12/10",
+  "at 10:30 - 12:30, 14:00",
+  "Budget 1,50,000/- or ₹ 2,00,000",
+  "PIN 560001 and 500084",
+  "a 10x12 room, 8x10 ft balcony",
+  "Flat 12/3 560034",
+  "12/3 5th cross, 560034",
+  "Scored 7/10 and 9/10, 3/4 done",
+  "order_id_12345",
+  "ref 2026_12_10",
+];
+
+for (const [name, lib] of [["server", server], ["app", app]] as const) {
+  test(`${name}: a number split by _ / or hidden characters is a phone number`, () => {
+    for (const text of SPLIT_NUMBERS) assert.equal(lib.findContactIssue(text), "phone", text);
+    for (const text of SPLIT_NUMBERS) assert.equal(lib.maskContacts(text).masked, true, text);
+  });
+  test(`${name}: dates, times, prices, PIN codes and measurements are not phone numbers`, () => {
+    for (const text of NOT_NUMBERS) assert.notEqual(lib.findContactIssue(text), "phone", text);
+    for (const text of ["12/10/2026", "10/12/2026 - 14/12/2026", "Flat 12/3 560034"]) {
+      assert.deepEqual(lib.maskContacts(text), { text, masked: false }, text);
+    }
+  });
+}
+
+test("the split-number rule answers quickly on the longest text, and both copies agree", () => {
+  const pieces = ["1/", "1_", "1\u200b", "12/10/", "1 ", "/", "_"];
+  for (const piece of pieces) {
+    const text = piece.repeat(10_000 / piece.length);
+    let best = Infinity;
+    for (let i = 0; i < 4 && best > 200; i++) {
+      const t = performance.now();
+      server.findContactIssue(text);
+      server.maskContacts(text);
+      best = Math.min(best, performance.now() - t);
+    }
+    assert.ok(best < 200, `${JSON.stringify(piece)} took ${Math.round(best)} ms`);
+    assert.equal(server.findContactIssue(text), app.findContactIssue(text));
+  }
+  for (const text of [...SPLIT_NUMBERS, ...NOT_NUMBERS]) {
+    assert.deepEqual(server.maskContacts(text), app.maskContacts(text), text);
+  }
+});
