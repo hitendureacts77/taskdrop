@@ -234,6 +234,15 @@ export async function scheduleReviewNudge(taskId: string, workerName: string | n
   }
 }
 
+/**
+ * Sign-out (R14): a reminder still waiting on this phone (scheduleReviewNudge, above, names the worker) must not
+ * show to the next person who uses it. The app schedules nothing else for later, so all of them go.
+ */
+export async function cancelScheduledReminders(): Promise<void> {
+  if (Platform.OS === 'web') return;
+  await loadNotifications()?.cancelAllScheduledNotificationsAsync();
+}
+
 export type NotificationTapData = {
   taskId?: string | null;
   ticketId?: string | null;

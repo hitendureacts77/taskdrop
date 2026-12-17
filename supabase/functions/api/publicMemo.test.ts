@@ -10,7 +10,7 @@ import { parseControls } from "../_shared/controls.ts";
 import type { Ctx, Db, DbResult } from "./core.ts";
 import { runGuestOp } from "./guest.ts";
 import { runOp } from "./ops.ts";
-import { type MemoCounts, MEMO_MAX_ENTRIES, PUBLIC_MEMO_OPS, PublicMemo, type PublicMemoOp, noKeep, sharedAnswer } from "./publicMemo.ts";
+import { type MemoCounts, MEMO_MAX_ENTRIES, MEMO_MAX_KEY, PUBLIC_MEMO_OPS, PublicMemo, type PublicMemoOp, noKeep, sharedAnswer } from "./publicMemo.ts";
 
 const UID = "11111111-1111-4111-8111-111111111111";
 const NIL = "00000000-0000-0000-0000-000000000000";
@@ -265,6 +265,32 @@ test("promotionTiers (signed in only) is shared too, through its settings read",
   assert.equal(JSON.stringify(a), JSON.stringify(b));
   assert.deepEqual(a, { ok: true, data: { budgetsMinor: null, days: [1, 3] } });
   assert.equal(f.calls.length, 1);
+});
+
+test("R13 arguments too deep or too long run by themselves: nothing thrown, nothing kept", async () => {
+  const memo = new PublicMemo();
+  let calls = 0;
+  const load = async () => ({ n: ++calls });
+  const deep = JSON.parse("[".repeat(100_000) + "]".repeat(100_000));
+  const odd = [
+    { limit: deep },
+    { limit: "x".repeat(MEMO_MAX_KEY) },
+    { limit: "\u0001".repeat(1_000) }, // short, but six times longer once written as JSON
+    { limit: Array(50_000).fill(0) },
+    { ["k".repeat(MEMO_MAX_KEY)]: 1 },
+  ];
+  for (const args of odd) {
+    const before = calls;
+    await memo.run("trendingCategories", args, load);
+    await memo.run("trendingCategories", args, load);
+    assert.equal(calls, before + 2);
+  }
+  assert.equal(memo.size, 0);
+  // A real question is still shared.
+  await memo.run("trendingCategories", { limit: 8 }, load);
+  await memo.run("trendingCategories", { limit: 8 }, load);
+  assert.equal(calls, odd.length * 2 + 1);
+  assert.equal(memo.size, 1);
 });
 
 test("the switches still come first: maintenance refuses before any shared answer", async () => {

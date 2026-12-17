@@ -2159,15 +2159,15 @@ await t("the feedback board passes clean arguments to its SQL functions and refu
   for (const op of ["postFeedbackIdea", "voteFeedbackIdea", "commentFeedbackIdea"]) assert.equal(rateBucket(op), "write", op);
 });
 
-await t("the verified-phone switch refuses only a known unverified caller, and only for posting and offers", async () => {
+await t("the verified-phone switch refuses only a known unverified caller, and only for posting, offers and taking an invite", async () => {
   const on = controlsWith({ require_phone_verified: true });
-  for (const op of ["createTask", "placeBid", "updateBid"]) {
+  for (const op of ["createTask", "placeBid", "updateBid", "huntSendFind", "acceptInvite"]) {
     const r = refusalFor(op, on, {}, { phoneVerified: false });
     assert.ok(r && r.code === "PHONE_REQUIRED", op);
     assert.equal(refusalFor(op, on, {}, { phoneVerified: true }), null, op + " verified");
     assert.equal(refusalFor(op, on, {}, {}), null, op + " unknown");
   }
-  for (const op of ["listOpenTasks", "sendMessage", "registerPushToken", "startPromotion"]) {
+  for (const op of ["listOpenTasks", "sendMessage", "registerPushToken", "startPromotion", "declineInvite"]) {
     assert.equal(refusalFor(op, on, {}, { phoneVerified: false }), null, op + " is not gated");
   }
   assert.equal(refusalFor("createTask", controlsWith(), {}, { phoneVerified: false }), null, "switch off");

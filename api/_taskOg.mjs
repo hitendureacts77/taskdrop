@@ -26,9 +26,11 @@ export const LINK_KINDS = { task: '/task/', profile: '/profile/' };
 /**
  * The link-preview robots. vercel.json sends only these to the preview routes (a test keeps the two equal), and the
  * Cloudflare Worker checks the same list, so people always get the plain app page straight from the files.
+ * No `.*` around it here: with one, a long User-Agent takes the Worker far too long to check (R17). Vercel matches the
+ * whole header, so vercel.json keeps the `.*` at both ends.
  */
 export const LINK_BOTS =
-  /.*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|Slackbot|Discordbot|LinkedInBot|SkypeUriPreview|Pinterest|redditbot|Applebot|Googlebot|bingbot).*/;
+  /(WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|Slackbot|Discordbot|LinkedInBot|SkypeUriPreview|Pinterest|redditbot|Applebot|Googlebot|bingbot)/;
 
 /** Same rules as apps/mobile/src/lib/place.ts roughPlace (a test keeps them equal). */
 export function roughPlace(label) {

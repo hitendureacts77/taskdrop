@@ -208,9 +208,11 @@ async function handleGuest(req: Request, url: string, deadline: number): Promise
   // Nothing worth looking up: the same empty answer a signed-in caller gets, and nothing is counted.
   if (!ask) return json({ configured: true, places: [] });
 
-  const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
   const address = guestAddress(req.headers);
-  const [key, net] = await Promise.all([guestRateKey(address), guestNetKey(address)]);
+  // Keyed with the server key as in api, so a stored key cannot be turned back into an address (../_shared/clientIp.ts).
+  const [key, net] = await Promise.all([guestRateKey(address, serviceKey), guestNetKey(address, serviceKey)]);
   const verdict = await guestPlacesAllowed(admin as unknown as Db, key, net, guestLocalLimit, guestCeiling, (why) => {
     void logServer("warn", "places-search", "guest limiter unavailable", { error: why });
   });

@@ -50,3 +50,17 @@ test('B147 every sign-out (chosen or forced) runs the place clean-up', () => {
   const body = auth.slice(auth.indexOf('async function forgetGuestThingsOnDevice'), auth.indexOf('/** The person chose to sign out'));
   assert.match(body, /forgetPlacesOnDevice\(\)/);
 });
+
+test('T27 a guest\'s places go when someone else signs in; the account\'s own stay when the app just opens', () => {
+  const auth = readFileSync(new URL('../providers/AuthProvider.tsx', import.meta.url), 'utf8');
+  const settle = auth.slice(auth.indexOf('async function settleGuestThings'), auth.indexOf('/** Anything a guest left'));
+  // Settling also runs for a restored session and every token renewal, so only a device in guest mode is wiped.
+  assert.match(settle, /if \(wasGuest\) await forgetPlacesOnDevice\(\);/);
+  assert.equal(settle.match(/forgetPlacesOnDevice\(/g)?.length, 1);
+  // The guest's own sign-in from the pop-up returns before it: their places become the account's.
+  assert.ok(settle.indexOf('takeGuestHandoff(live)') < settle.indexOf('forgetPlacesOnDevice('));
+  // Guest mode is read first and switched off last, or the next session event would wipe what was just handed over.
+  assert.ok(settle.indexOf('await loadGuestChoice()') < settle.indexOf('settleGuestLeftovers('));
+  assert.ok(settle.indexOf('settleGuestLeftovers(') < settle.indexOf('await saveGuestChoice(false)'));
+  assert.equal(auth.match(/saveGuestChoice\(false\)/g)?.length, 1);
+});
