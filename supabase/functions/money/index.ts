@@ -7,6 +7,7 @@ import { safeReturnUrl } from "../_shared/returnUrl.ts";
 import { jsonObject } from "../_shared/body.ts";
 import { checkCaller } from "../_shared/caller.ts";
 import { freshSignIn, tokenAmr } from "../_shared/passwordRules.ts";
+import { ownEmail } from "../_shared/phoneAddress.ts";
 import { PROVIDER_SLOW, PROVIDER_SLOW_CODE, refuse, refuseDb } from "../_shared/refusal.ts";
 import { guarded, captureSecurityEvent, captureServerError, logServer } from "../_shared/monitoring.ts";
 import { PLATFORM_HEADER, VERSION_HEADER } from "../_shared/controls.ts";
@@ -125,7 +126,7 @@ Deno.serve(guarded("money", async (req: Request) => {
     if (!(await withinRate(admin, userId, "payee", 5))) return json(refuse(TOO_FAST, "RATE_LIMITED", { retryable: true }), 429);
     const input = readPayee(userId, body as Record<string, unknown>);
     if ("error" in input) return json(refuse(input.error, "INVALID"), 400);
-    input.email = user.email ?? null;
+    input.email = ownEmail(user.email);
     input.phone = user.phone ? `+${user.phone.replace(/^\+/, "")}` : null;
 
     // Changing details that already work: not while a customer's payment is open on them (payeeChangeRefusal).
@@ -232,7 +233,7 @@ Deno.serve(guarded("money", async (req: Request) => {
           holdId: String(t.hold_id), taskId, title: ctx.title, chargedMinor: ctx.chargedMinor,
           workerShareMinor: Number(t.worker_share_minor), payeeAccountId: String(t.payee_account_id),
           posterId: userId, posterPhone: user.phone ? `+${user.phone.replace(/^\+/, "")}` : null,
-          posterEmail: user.email ?? null, returnUrl,
+          posterEmail: ownEmail(user.email), returnUrl,
         });
         // The first order kept for this hold wins, so two taps never show two orders to pay.
         const { data: kept, error: keepErr } = await admin.rpc("plan_b_set_order", {

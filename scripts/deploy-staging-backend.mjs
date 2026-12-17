@@ -89,6 +89,8 @@ if (oldAppEnv) must("old-app contract", "npm", ["run", "test:contract"], oldAppE
 must("apply new migrations", "node", ["scripts/deploy-migrations.mjs"]);
 if (oldAppEnv) must("old app still has its tables and functions", "node", ["scripts/check-old-app-db.mjs"], oldAppEnv);
 await mustRetry("deploy Edge Functions", "npx", ["--yes", "supabase@2", "functions", "deploy", "--project-ref", projectId, "--use-api"]);
+// After the functions, never before: they read both forms of a phone account's address (migration 411).
+must("move phone sign-in addresses", "node", ["scripts/move-phone-addresses.mjs"]);
 
 // Tell Inngest Cloud to re-read the function list (the request is signed on the way back, so no secret).
 // A warning, not a failure, until the Inngest keys are set (docs/INNGEST.md): the code is already deployed.

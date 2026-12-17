@@ -651,7 +651,8 @@ export async function verificationState(): Promise<{ phone: boolean; email: bool
   const email = u?.email ?? '';
   const providers = ((u?.app_metadata?.providers as string[] | undefined) ?? [u?.app_metadata?.provider])
     .filter(Boolean) as string[];
-  const phone = /@phone\.taskdrop\.app$/i.test(email);
+  // A phone account's placeholder address, in either form (supabase/functions/_shared/phoneAddress.ts).
+  const phone = /@phone\.taskdrop\.(app|invalid)$/i.test(email);
   const google = providers.includes('google');
   // Written by password-auth when the person sets a password (H30). Older passwords are found by the server.
   const hasPassword = typeof u?.app_metadata?.password_set_at === 'string';
