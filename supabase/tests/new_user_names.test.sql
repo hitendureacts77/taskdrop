@@ -15,7 +15,7 @@ begin
   values
     (v_google, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'g' || v_google || '@gmail.test', '', '{"full_name":"  Asha Rao "}', now(), now()),
     (v_relay,  '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'abc123@privaterelay.appleid.com', '', '{}', now(), now()),
-    (v_phone,  '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'p9876543210@phone.taskdrop.app', '', '{}', now(), now()),
+    (v_phone,  '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'p9876543210@phone.taskdrop.invalid', '', '{}', now(), now()),
     (v_email,  '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'ravi.k@example.test', '', '{}', now(), now());
 
   assert (select display_name from public.profiles where id = v_google) = 'Asha Rao', 'a Google name is used, trimmed';

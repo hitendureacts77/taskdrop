@@ -242,7 +242,7 @@ async function authLimits() {
 // account the person can use. Each run makes one new staging account on a random 6xxxxxxxxx number.
 async function signupGuard() {
   const phone = `6${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
-  const email = `p${phone}@phone.taskdrop.app`;
+  const email = `p${phone}@phone.taskdrop.invalid`;
   const direct = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
     method: 'POST',
     headers,

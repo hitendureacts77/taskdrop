@@ -8,6 +8,7 @@ import { accountFromMode, phoneCounterKey, smsRefusal } from "../_shared/sendCap
 import { FAILED_SEND_PAUSE_SEC, undoFailedSend } from "../_shared/smsUndo.ts";
 import { spentCodePatch } from "../_shared/spentCode.ts";
 import { codeMatches, hashCode } from "../_shared/codeHash.ts";
+import { phoneAddress, phoneAddressForms } from "../_shared/phoneAddress.ts";
 import { clientAddress, signInAddressKey } from "../_shared/clientIp.ts";
 import {
   WA_FINISH_MIN,
@@ -146,12 +147,6 @@ function addressKey(req: Request, label: "auth-send" | "wa-start"): Promise<stri
 /** Admin accounts sign in with Google or a username, never a text code (migration 078). */
 const ADMIN_NO_SMS = "This number cannot sign in with a text code. Use Google or your username.";
 
-async function isAdminAccount(admin: SupabaseClient, email: string): Promise<boolean> {
-  const { data, error } = await admin.rpc("phone_account_is_admin", { p_email: email });
-  if (error) throw new Error("Could not check that number. Try again in a moment.");
-  return data === true;
-}
-
 /** A login code is a credential, so it comes from the CSPRNG, not Math.random. */
 function sixDigits(): string {
   const buf = new Uint32Array(1);
@@ -159,23 +154,27 @@ function sixDigits(): string {
   return String(100000 + (buf[0] % 900000));
 }
 
-type FoundUser = { id: string; email?: string; email_confirmed_at?: string | null; is_admin?: boolean };
+type FoundUser = { id: string; email: string; email_confirmed_at?: string | null; is_admin?: boolean };
 
 /**
- * The account on this phone-derived email, if any, and whether it is an admin.
+ * The account of this phone number, if any: the address it signs in with today (an account made earlier may still be on
+ * the earlier form, _shared/phoneAddress.ts), and whether it is an admin.
  *
- * One indexed lookup (phone_account_lookup, migration 313, review finding F5).
- * If that function is not there yet (a deploy that ran ahead of its migration),
- * it falls back to GoTrue's admin list endpoint and the separate admin check.
+ * One indexed lookup (phone_account_find, migration 410). If that function is not there yet (a deploy that ran ahead of
+ * its migration), it falls back to GoTrue's admin list endpoint and the separate admin check.
  */
-async function findAccount(admin: SupabaseClient, email: string): Promise<FoundUser | null> {
-  const { data, error } = await admin.rpc("phone_account_lookup", { p_email: email });
+async function findAccount(admin: SupabaseClient, phone: string): Promise<FoundUser | null> {
+  const { data, error } = await admin.rpc("phone_account_find", { p_phone: phone });
   if (!error) {
     const row = Array.isArray(data) ? data[0] : data;
-    return row?.id ? { id: row.id, email, email_confirmed_at: row.email_confirmed_at, is_admin: row.is_admin === true } : null;
+    return row?.id ? { id: row.id, email: row.email, email_confirmed_at: row.email_confirmed_at, is_admin: row.is_admin === true } : null;
   }
-  const found = await findAccountOverRest(email);
-  if (found) found.is_admin = await isAdminAccount(admin, email);
+  const found = await findAccountOverRest(phone);
+  if (found) {
+    const { data: isAdmin, error: adminErr } = await admin.rpc("phone_account_is_admin", { p_email: found.email });
+    if (adminErr) throw new Error("Could not check that number. Try again in a moment.");
+    found.is_admin = isAdmin === true;
+  }
   return found;
 }
 
@@ -184,10 +183,10 @@ async function findAccount(admin: SupabaseClient, email: string): Promise<FoundU
  * does not expose, so this goes over REST. The filter is a partial match, hence
  * the exact comparison afterwards.
  */
-async function findAccountOverRest(email: string): Promise<FoundUser | null> {
+async function findAccountOverRest(phone: string): Promise<FoundUser | null> {
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const url = new URL(`${Deno.env.get("SUPABASE_URL")}/auth/v1/admin/users`);
-  url.searchParams.set("filter", email);
+  url.searchParams.set("filter", `p${phone}@`);
   url.searchParams.set("per_page", "50");
 
   const res = await fetch(url, {
@@ -198,18 +197,41 @@ async function findAccountOverRest(email: string): Promise<FoundUser | null> {
 
   const body = await res.json();
   const users: FoundUser[] = Array.isArray(body?.users) ? body.users : [];
-  return users.find((u) => (u.email ?? "").toLowerCase() === email.toLowerCase()) ?? null;
+  const own = phoneAddressForms(phone)
+    .map((form) => users.find((u) => (u.email ?? "").toLowerCase() === form))
+    .filter((u): u is FoundUser => !!u);
+  return own.find((u) => u.email_confirmed_at) ?? own[0] ?? null;
 }
 
 /**
- * Is there already an account for this phone-derived email? Only one this
- * function made counts: it always creates the email confirmed. An unconfirmed
- * one was signed up directly at Supabase by someone squatting the number
- * (hole H21); signing into it would hand the person an account whose password
- * the squatter chose, so it is treated as no account.
+ * Make the account of a number that has none, for a person who has just proved the number. `found` is what findAccount
+ * said: only a confirmed account is one this function made, so an unconfirmed one (hole H21) is removed first and the
+ * person gets a fresh account of their own. When the account was made a moment ago by another request, this signs into
+ * it (`isNew` false): the number is proved.
  */
-async function accountExists(admin: SupabaseClient, email: string): Promise<boolean> {
-  return !!(await findAccount(admin, email))?.email_confirmed_at;
+async function makeAccount(
+  admin: SupabaseClient,
+  phone: string,
+  found: FoundUser | null,
+): Promise<{ email: string; isNew: boolean } | { refused: Response }> {
+  if (found && !found.email_confirmed_at) {
+    const { error: delErr } = await admin.auth.admin.deleteUser(found.id);
+    if (delErr) return { refused: failed("remove unconfirmed account", delErr) };
+    background(logServer("warn", "phone-auth", "removed an unconfirmed account squatting a phone address"));
+    background(captureSecurityEvent("refused_login", "phone-auth"));
+  }
+  // email_confirm skips the confirmation mail that would otherwise block sign-in.
+  const email = phoneAddress(phone);
+  const created = await admin.auth.admin.createUser({
+    email,
+    email_confirm: true,
+    password: crypto.randomUUID(),
+    user_metadata: { phone },
+  });
+  if (!created.error) return { email, isNew: true };
+  const now = await findAccount(admin, phone).catch(() => null);
+  if (!now?.email_confirmed_at || now.is_admin) return { refused: failed("create user", created.error) };
+  return { email: now.email, isNew: false };
 }
 
 /**
@@ -354,7 +376,6 @@ async function whatsappAction(
   if (row.status !== "verified" || !/^[0-9]{10}$/.test(phone) || now - verifiedAt > WA_FINISH_MIN * 60_000) {
     return action === "wa_status" ? json({ status: "expired" }) : json({ error: WA_START_AGAIN }, 409);
   }
-  const email = `p${phone}@phone.taskdrop.app`;
 
   /** verified -> used in one conditional update, so two polls (or a poll and a finish) cannot both sign in. */
   const markUsed = async (): Promise<boolean> => {
@@ -368,35 +389,32 @@ async function whatsappAction(
     return Array.isArray(used) && used.length > 0;
   };
 
-  // Never a session for an admin account (migration 078), the same guard as SMS.
+  let found: FoundUser | null;
   try {
-    if (await isAdminAccount(admin, email)) {
-      await markUsed().catch(() => false);
-      return json({ error: ADMIN_NO_SMS }, 403);
-    }
+    found = await findAccount(admin, phone);
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : "Could not check that number" }, 503);
+  }
+  // Never a session for an admin account (migration 078), the same guard as SMS.
+  if (found?.is_admin) {
+    await markUsed().catch(() => false);
+    return json({ error: ADMIN_NO_SMS }, 403);
   }
 
   // ---- wa_status, verified ----
   if (action === "wa_status") {
-    let exists: boolean;
-    try {
-      exists = await accountExists(admin, email);
-    } catch (e) {
-      return failed("look up account", errText(e));
-    }
     // A new number: nothing is used yet; the app asks for the birth date, then calls wa_finish.
-    if (!exists) return json({ status: "verified", needsAccount: true, phoneLast4: phone.slice(-4) });
+    // Only a confirmed account counts (see makeAccount).
+    if (!found?.email_confirmed_at) return json({ status: "verified", needsAccount: true, phoneLast4: phone.slice(-4) });
 
     try {
       if (!(await markUsed())) return json({ error: WA_START_AGAIN }, 409);
     } catch (e) {
       return failed("use WhatsApp sign-in", errText(e));
     }
-    const link = await admin.auth.admin.generateLink({ type: "magiclink", email });
+    const link = await admin.auth.admin.generateLink({ type: "magiclink", email: found.email });
     if (link.error) return failed("mint link", link.error);
-    return json({ ok: true, isNew: false, token_hash: link.data.properties?.hashed_token, email });
+    return json({ ok: true, isNew: false, token_hash: link.data.properties?.hashed_token, email: found.email });
   }
 
   // ---- wa_finish: the new number's account, after the birth step ----
@@ -408,30 +426,15 @@ async function whatsappAction(
     return failed("use WhatsApp sign-in", errText(e));
   }
 
-  // Today's sign-up path, as verify does it: a squatter's unconfirmed account on this address (hole H21) goes first.
-  let squatter: FoundUser | null;
-  try {
-    squatter = await findAccount(admin, email);
-  } catch (e) {
-    return failed("look up account", errText(e));
+  // Today's sign-up path, as verify does it. An account made between wa_status and now is signed into: WhatsApp proved
+  // the number.
+  let email = found?.email ?? "";
+  let isNew = false;
+  if (!found?.email_confirmed_at) {
+    const made = await makeAccount(admin, phone, found);
+    if ("refused" in made) return made.refused;
+    ({ email, isNew } = made);
   }
-  if (squatter && !squatter.email_confirmed_at) {
-    const { error: delErr } = await admin.auth.admin.deleteUser(squatter.id);
-    if (delErr) return failed("remove unconfirmed account", delErr);
-    background(logServer("warn", "phone-auth", "removed an unconfirmed account squatting a phone address"));
-    background(captureSecurityEvent("refused_login", "phone-auth"));
-  }
-  const created = await admin.auth.admin.createUser({
-    email,
-    email_confirm: true,
-    password: crypto.randomUUID(),
-    user_metadata: { phone },
-  });
-  if (created.error && !/already|registered|exists/i.test(created.error.message)) {
-    return failed("create user", created.error);
-  }
-  // Someone made the account between wa_status and now: WhatsApp proved the number, so this signs into it.
-  const isNew = !created.error;
 
   const link = await admin.auth.admin.generateLink({ type: "magiclink", email });
   if (link.error) return failed("mint link", link.error);
@@ -540,11 +543,10 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
     // to be told afterwards. Creating an account for a number that already
     // has one would silently sign them into it; signing in with a number that
     // has none has nowhere to go.
-    const email = `p${phone}@phone.taskdrop.app`;
     // The account (with its admin flag) and this number's code row are read
     // together; the checks below still run in the same order (finding F5).
     const [found, priorRead] = await Promise.all([
-      findAccount(admin, email).then(
+      findAccount(admin, phone).then(
         (a) => ({ ok: true as const, a }),
         () => ({ ok: false as const, a: null }),
       ),
@@ -718,7 +720,6 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
     // should be told no such account exists, not quietly handed a new empty
     // one under the wrong number. So only the sign-up path may create.
     const wantsSignIn = body.mode === "signin";
-    const email = `p${phone}@phone.taskdrop.app`;
     let isNew = false;
 
     // This has to be an explicit lookup. generateLink("magiclink") creates the
@@ -732,7 +733,7 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
     // One lookup answers the door, the admin guard and the squatter check (finding F5).
     let found: FoundUser | null;
     try {
-      found = await findAccount(admin, email);
+      found = await findAccount(admin, phone);
     } catch (e) {
       return json({ error: e instanceof Error ? e.message : "Could not check that number" }, 503);
     }
@@ -776,29 +777,11 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
     // Good code, and we are about to act on it - burn it.
     await admin.from("auth_codes").delete().eq("phone", phone);
 
+    let email = found?.email ?? "";
     if (!wantsSignIn) {
-      // A squatter's unconfirmed account on this address (hole H21) is removed
-      // first, so the person gets a fresh account of their own.
-      const squatter = found;
-      if (squatter && !squatter.email_confirmed_at) {
-        const { error: delErr } = await admin.auth.admin.deleteUser(squatter.id);
-        if (delErr) return failed("remove unconfirmed account", delErr);
-        background(logServer("warn", "phone-auth", "removed an unconfirmed account squatting a phone address"));
-        background(captureSecurityEvent("refused_login", "phone-auth"));
-      }
-      // email_confirm skips the confirmation mail that would otherwise block
-      // sign-in. An existing user comes back as an "already registered" error,
-      // which is how we tell a new account from a returning one.
-      const created = await admin.auth.admin.createUser({
-        email,
-        email_confirm: true,
-        password: crypto.randomUUID(),
-        user_metadata: { phone },
-      });
-      if (created.error && !/already|registered|exists/i.test(created.error.message)) {
-        return failed("create user", created.error);
-      }
-      isNew = !created.error;
+      const made = await makeAccount(admin, phone, found);
+      if ("refused" in made) return made.refused;
+      ({ email, isNew } = made);
     }
 
     // Mint a one-time token the client exchanges for a session.
