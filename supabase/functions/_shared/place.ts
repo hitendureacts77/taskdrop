@@ -1,5 +1,5 @@
 /**
- * SERVER COPY of apps/mobile/src/lib/place.ts. The app hides the door-level part of an address as it draws it;
+ * roughPlace is the SERVER COPY of apps/mobile/src/lib/place.ts. The app hides the door-level part of an address as it draws it;
  * the api function keeps that part out of the public label (and stores it privately), because the server
  * decides. place.test.ts fails if the two drift apart: change both together.
  */
@@ -23,8 +23,11 @@ export function roughPlace(label: string | null | undefined): string | null {
     .filter((x) => !/^india$/i.test(x))
     .filter((x) => !/^[\d\s./#-]+$/.test(x))
     // Door-level pieces: house, flat, plot, door, block numbers, "#45", "12/3".
-    .filter((x) => !/^(flat|house|h\.?\s?no|door|plot|apt|apartment|block|shop|floor|#)\b/i.test(x))
-    .filter((x) => !/^\d+[a-z]?\s*[/-]/i.test(x))
+    .filter((x) => !/^(flat|house|h\.?\s?no|door|plot|apt|apartment|block|shop|floor|wing|room|unit)\b|^#|\bfloor\b/i.test(x))
+    // "12/3", and a bare door code: "B-402", "402A", "H 12".
+    .filter((x) => !/^\d+[a-z]?\s*[/-]|^[a-z]{0,3}\s*[-/]?\s*\d+\s*[-/]?\s*[a-z]?$/i.test(x))
+    // A landmark points at the door as well as a number does.
+    .filter((x) => !/^(near|opp|opposite|behind|beside|next to|in front of)\b/i.test(x))
     // "Ward 104 Kondapur" -> "Kondapur"; "5th Cross, ..." is a street, not an area.
     .map((x) => x.replace(/^ward\s*\d+\s*/i, '').trim())
     .filter((x) => x && !/^\d+(st|nd|rd|th)?\s+(cross|main|street|lane|road)\b/i.test(x))
@@ -32,4 +35,36 @@ export function roughPlace(label: string | null | undefined): string | null {
     .filter((x) => !/\b(residency|apartments?|towers?|enclave|society|heights|villa|nivas|complex)\b/i.test(x));
   if (parts.length === 0) return null;
   return parts.slice(-2).join(', ');
+}
+
+const STATE = new RegExp(
+  "^(andhra pradesh|arunachal pradesh|assam|bihar|chhattisgarh|goa|gujarat|haryana|himachal pradesh|jharkhand|karnataka|kerala|" +
+    "madhya pradesh|maharashtra|manipur|meghalaya|mizoram|nagaland|odisha|punjab|rajasthan|sikkim|tamil nadu|telangana|tripura|" +
+    "uttar pradesh|uttarakhand|west bengal|delhi|new delhi|chandigarh|puducherry|jammu and kashmir|ladakh)$",
+  "i",
+);
+
+/**
+ * The public label of a place: the area only.
+ *
+ * `area` is what the map called the pin, which the app sends next to the whole line; nothing typed is in it, so it
+ * is the label. An app from before that sends the line alone. When such a line starts with a door, the parts after
+ * it were typed too and cannot be told from an area by their words, so only its end is used: the last part, with the
+ * city before it when the line ends in a state (or from a map's "Ward 104 ..." on), and nothing at all when just one unknown part follows the door.
+ *
+ * private.public_area (migration 415) is the same rule for one line, used once on the rows already stored.
+ */
+export function publicArea(line: string | null | undefined, area?: string | null): string | null {
+  if (area?.trim()) return roughPlace(area);
+  if (!line) return null;
+  const parts = line.split(",").map((x) => x.trim()).filter(Boolean);
+  while (parts.length > 1 && /^(india|[\d\s-]+)$/i.test(parts[parts.length - 1])) parts.pop();
+  if (parts.length < 2 || roughPlace(parts[0]) !== null) return roughPlace(line);
+  const tail = parts.slice(1);
+  const last = tail[tail.length - 1];
+  // "Ward 104 ..." is written by maps only: from there on it is the area.
+  const ward = tail.findIndex((x) => /^ward\s*\d/i.test(x));
+  if (ward >= 0) return roughPlace(tail.slice(ward).join(", "));
+  if (STATE.test(last.replace(/[\d\s]+$/, ""))) return roughPlace(tail.slice(-2).join(", "));
+  return tail.length > 1 ? roughPlace(last) : null;
 }

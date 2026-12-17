@@ -4,7 +4,7 @@ import { ActionBar, FormPage, FormSection } from '../components/FormPage';
 import { PostPreviewCard } from '../components/PostPreviewCard';
 import { useDesktopHeaderPortal } from '../components/pageHeader';
 import { useLayout } from '../lib/layout';
-import { roughPlace } from '../lib/place';
+import { areaOfPlace, roughPlace } from '../lib/place';
 import { View, Text as RNText, Pressable, TextInput, type TextStyle } from 'react-native';
 import { Screen, cardSurface } from '../components/ui';
 import { AmountField } from '../components/AmountField';
@@ -164,6 +164,7 @@ export function PostDetailsScreen() {
   const [showDate, setShowDate] = useState(false);
   // No assumed area either; blank means the task isn't tied to one.
   const [location, setLocation] = useState('');
+  const [locArea, setLocArea] = useState('');
   const [coords, setCoords] = useState<{ lat: number | null; lng: number | null }>({ lat: null, lng: null });
   const [showLoc, setShowLoc] = useState(false);
   const [price, setPrice] = useState<number | null>(null);
@@ -240,6 +241,7 @@ export function PostDetailsScreen() {
         kind: worker ? 'service' : 'request',
         media,
         locLabel: location.trim() || null,
+        locArea,
         locLat: coords.lat,
         locLng: coords.lng,
       });
@@ -630,6 +632,7 @@ export function PostDetailsScreen() {
         onCancel={() => setShowLoc(false)}
         onPick={(place) => {
           setLocation(place.label);
+          setLocArea(areaOfPlace(place) ?? '');
           setCoords({ lat: place.lat, lng: place.lng });
           setShowLoc(false);
         }}
