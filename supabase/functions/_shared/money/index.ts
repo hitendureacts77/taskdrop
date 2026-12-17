@@ -314,10 +314,23 @@ export function fundSyncStatus(res: unknown, after: AfterRead): string {
 
 // ------------------------------------------------------------------------------- Get paid --
 
+export const SIGN_IN_AGAIN_CODE = "SIGN_IN_AGAIN";
+export const SIGN_IN_AGAIN_MESSAGE =
+  "To keep your money safe, sign out and sign in again. Then change your details within 15 minutes.";
+
 /**
- * Whether a worker whose details already work may change them now. Money already held is safe either way: a release
- * or refund uses that payment's own transfer. But a payment a customer has opened (the order names the old account),
- * or one being collected after an accept, must finish on the details it started with. Returns the refusal, or null.
+ * Whether the person must sign in again before this set-up is saved: yes when details are already there, because
+ * money not sent yet goes to the new ones. The first set-up, and details the payment company refused, need nothing.
+ */
+export function mustSignInAgain(status: string | null, signedInJustNow: boolean): boolean {
+  return status !== null && status !== "rejected" && !signedInJustNow;
+}
+
+/**
+ * Whether a worker whose details already work may change them now. A payment a customer has opened (the order names
+ * the old account), or one being collected after an accept, must finish on the details it started with. Money not
+ * sent yet goes to the details on file when it is sent (TaskDrop's own account, migration 341), which is why a
+ * change also needs a fresh sign-in (mustSignInAgain) and is always told to the worker. Returns the refusal, or null.
  */
 export function payeeChangeRefusal(now: { status: string | null; openPayments: number; collecting: number }): string | null {
   if (now.status !== "active" || (now.openPayments <= 0 && now.collecting <= 0)) return null;

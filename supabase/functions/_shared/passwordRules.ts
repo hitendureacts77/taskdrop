@@ -10,7 +10,7 @@
 export const PASSWORD_MIN = 12;
 /** Supabase stores passwords with bcrypt, which reads only the first 72 bytes. */
 export const PASSWORD_MAX_BYTES = 72;
-/** How long a sign-in by text code or Google counts as "just proved who you are" (the forgotten-password path). */
+/** How long a sign-in counts as "just proved who you are" (a forgotten password, changed payout details). */
 export const FRESH_SIGN_IN_SECONDS = 15 * 60;
 
 const COMMON = [
@@ -68,11 +68,22 @@ export function tokenAmr(jwt: string): AmrEntry[] {
  * without typing the old one: sign in with the phone number, then set a new password straight away.
  */
 export function freshNonPasswordSignIn(amr: AmrEntry[], nowSeconds: number): boolean {
-  const entries = amr
-    .filter((e) => typeof e.method === 'string' && typeof e.timestamp === 'number')
-    .sort((a, b) => (b.timestamp as number) - (a.timestamp as number));
-  const latest = entries[0];
-  if (!latest || latest.method === 'password') return false;
+  return latestSignIn(amr)?.method !== 'password' && freshSignIn(amr, nowSeconds);
+}
+
+/**
+ * True when the session's latest sign-in, of any kind, happened in the last 15 minutes. Asked before where a
+ * worker's money goes is changed. Keeping a session open (a token refresh) does not count as signing in.
+ */
+export function freshSignIn(amr: AmrEntry[], nowSeconds: number): boolean {
+  const latest = latestSignIn(amr);
+  if (!latest) return false;
   const age = nowSeconds - (latest.timestamp as number);
   return age >= -60 && age <= FRESH_SIGN_IN_SECONDS;
+}
+
+function latestSignIn(amr: AmrEntry[]): AmrEntry | undefined {
+  return amr
+    .filter((e) => typeof e.method === 'string' && typeof e.timestamp === 'number')
+    .sort((a, b) => (b.timestamp as number) - (a.timestamp as number))[0];
 }
