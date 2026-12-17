@@ -24,6 +24,11 @@ name: Release to production
 #                running, so an admin merge alone never reaches production (docs/RELEASE.md section 4a).
 #   5. check     the production server and the production website both answer.
 #   6. record    a tag production-<date>-<time> on the released commit, so "what is in production" has one answer.
+#   7. addresses a one-time data step: moves phone accounts to the current form of their sign-in address
+#                (scripts/move-phone-addresses.mjs). It comes after the functions and the admin, because both must
+#                read the new form first. It runs only if step 4 really released the admin, and waits for its own
+#                Approve on `production-database`. Everything works while it waits. Once done, set the repository
+#                variable PHONE_ADDRESSES_MOVED to "yes" and later releases leave it out.
 #
 # A failure in a step stops every step after it.
 
@@ -157,6 +162,8 @@ jobs:
     needs: [database, web]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      released: ${{ steps.deploy.outputs.released }}
     env:
       ADMIN_REPO: hitendureacts77/taskdrop-admin
       ADMIN_URL: https://taskdrop-admin-production.vercel.app
@@ -176,6 +183,7 @@ jobs:
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
       - name: deploy the production admin
+        id: deploy
         env:
           HOOK: ${{ secrets.VERCEL_ADMIN_PRODUCTION_DEPLOY_HOOK }}
           SHA: ${{ steps.commit.outputs.sha }}
@@ -202,6 +210,7 @@ jobs:
               echo "new build serving after $((i * 30)) s, /login -> $code"
               if [ "$code" = "200" ]; then
                 echo "Production admin released at $ADMIN_REPO@$SHA." >> "$GITHUB_STEP_SUMMARY"
+                echo "released=yes" >> "$GITHUB_OUTPUT"
                 exit 0
               fi
             fi
@@ -253,3 +262,34 @@ jobs:
           else
             echo "::warning::Production was released, but the tag $tag could not be written."
           fi
+
+  # Last, so an unanswered Approve holds back nothing in this release. Reject it to leave the move for the next one.
+  addresses:
+    name: move phone sign-in addresses (needs the owner's approval)
+    needs: [admin, record]
+    if: github.ref == 'refs/heads/redesigned-2.0' && needs.admin.outputs.released == 'yes' && vars.PHONE_ADDRESSES_MOVED != 'yes'
+    runs-on: ubuntu-latest
+    environment: production-database
+    timeout-minutes: 15
+    # Never beside a migration run (production-database.yml started by hand uses the same group).
+    concurrency:
+      group: production-database
+      cancel-in-progress: false
+    env:
+      PRODUCTION_DEPLOY: '1'
+      PROD_SUPABASE_POOLER_HOST: ${{ vars.PROD_SUPABASE_POOLER_HOST }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: move the rows (counts only; running it again changes nothing)
+        env:
+          PROD_SUPABASE_DB_PASSWORD: ${{ secrets.PROD_SUPABASE_DB_PASSWORD }}
+        run: |
+          node scripts/move-phone-addresses.mjs --production
+          echo "Phone sign-in addresses moved. Set the repository variable PHONE_ADDRESSES_MOVED to yes." >> "$GITHUB_STEP_SUMMARY"

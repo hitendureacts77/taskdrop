@@ -3,12 +3,12 @@
  * Moves phone accounts made earlier to the current form of their sign-in address (migration 411,
  * private.move_phone_addresses; supabase/functions/_shared/phoneAddress.ts).
  *
- * Both deploys run it straight AFTER the Edge Functions: the functions read both forms, so a phone sign-in works
- * before, during and after the move. Running it again changes nothing. Prints counts only, never an address.
+ * It runs AFTER the Edge Functions (and, in production, after the admin): they read both forms, so a phone sign-in
+ * works before, during and after the move. Staging runs it in scripts/deploy-staging-backend.mjs. Running it again changes nothing. Prints counts only, never an address.
  *
  *   DATABASE_URL=postgresql://... node scripts/move-phone-addresses.mjs                 the test project or localhost
  *   PRODUCTION_DEPLOY=1 PROD_SUPABASE_DB_PASSWORD=... node scripts/move-phone-addresses.mjs --production
- *        run only by .github/workflows/production-database.yml (the same gate as deploy-migrations.mjs)
+ *        run only by the last job of .github/workflows/release-production.yml (the same gate as deploy-migrations.mjs)
  */
 import { productionUrl, withDb } from "./lib/db.mjs";
 

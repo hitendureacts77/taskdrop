@@ -61,6 +61,8 @@ In Sentry (project `taskdrop-production`): Alerts → the rule "a new issue is c
 
 **6. Approve.** GitHub → **Actions** → "Production database and functions" → the waiting run → **Review deployments** → tick `production-database` → **Approve and deploy**. If no run started (step 5 changed nothing in `supabase/`), press **Run workflow** on branch `main` first. Read the run: every step green, and the last step ends "production's first-day checks passed". Then **Actions** → "Production safety alarm" → **Run workflow** once: it must end "all clear".
 
+A full release ("Release to production") asks for a **second Approve** at its end, for the one-time move of phone sign-in addresses, until the repository variable `PHONE_ADDRESSES_MOVED` is `yes` (`docs/RELEASE.md` section 4). The database workflow run by hand does not do that move.
+
 **7. Protect `main`.** After you say OK, Claude runs this (or paste it yourself in a terminal signed in to `gh`). It requires a pull request and the four CI checks for `main`, and blocks force-pushes and deletion:
 
 ```bash
