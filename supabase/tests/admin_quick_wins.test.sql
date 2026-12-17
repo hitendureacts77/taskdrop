@@ -57,7 +57,7 @@ begin
                (v_finance, 'aqw+' || v_finance || '@taskdrop.test'),
                (v_viewer,  'aqw+' || v_viewer || '@taskdrop.test'),
                (v_sales,   'aqw+' || v_sales || '@taskdrop.test'),
-               (v_phone,   'p9000012345@phone.taskdrop.app'),
+               (v_phone,   'p9000012345@phone.taskdrop.invalid'),
                (v_mail,    'aqw.person@taskdrop.test')) as u(id, email);
   insert into public.profiles (id, display_name)
   select x, 'AQW ' || left(x::text, 8) from unnest(array[v_admin, v_support, v_finance, v_viewer, v_sales, v_phone, v_mail]) x

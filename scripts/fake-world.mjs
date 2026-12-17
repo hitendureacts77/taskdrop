@@ -12,7 +12,7 @@
  * The plan (10 Nov 2026):
  *   People   120: 72 in Hyderabad (36 within ~4 km of Kondapur / Hitec City), 28 in other Indian
  *            cities, 20 abroad. Half workers, a quarter posters, a quarter both. Phones 98880 00001-120
- *            (p98880000NN@phone.taskdrop.app), so with dev_otp_for_all on you can sign in as any of them.
+ *            (p98880000NN@phone.taskdrop.invalid), so with dev_otp_for_all on you can sign in as any of them.
  *   Tasks    open requests (local + remote, some urgent / topped-up / photo-wanted / City Hunt),
  *            service listings from workers, in-progress jobs with chats, and finished jobs with
  *            two-way reviews (some finished today, for the nearby pulse).
@@ -669,7 +669,7 @@ set local session_replication_role = replica;  -- no triggers: no sign-up alerts
 do $$
 declare v_account uuid := '${OWNER.id}';  -- kept off the users line: gitleaks reads "auth ... = '<id>'" as a key
 begin
-  if not exists (select 1 from auth.users where id = v_account and email = 'p8074413313@phone.taskdrop.app') then
+  if not exists (select 1 from auth.users where id = v_account and private.phone_of_sign_in_address(email) = '8074413313') then
     raise exception 'The 8074413313 test account is not on this database: is this the staging project?';
   end if;
 end $$;
@@ -677,7 +677,7 @@ end $$;
 ${PURGE}
 `);
 
-const ppl = people.map((p) => `(${q(p.id)}, ${q(`p${p.phone}@phone.taskdrop.app`)}, ${q(p.name)}, ${q(p.phone)}, ${p.createdMin})`);
+const ppl = people.map((p) => `(${q(p.id)}, ${q(`p${p.phone}@phone.taskdrop.invalid`)}, ${q(p.name)}, ${q(p.phone)}, ${p.createdMin})`);
 w(`insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
   created_at, updated_at, confirmation_token, recovery_token, email_change_token_new, email_change)
 select v.id::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', v.email, now(),

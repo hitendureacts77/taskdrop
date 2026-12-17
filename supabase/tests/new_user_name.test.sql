@@ -12,7 +12,7 @@ declare
   v_name  text;
 begin
   insert into auth.users (id, email, raw_user_meta_data)
-    values (v_phone, 'p919800000077@phone.taskdrop.app', '{"phone":"919800000077"}'::jsonb);
+    values (v_phone, 'p919800000077@phone.taskdrop.invalid', '{"phone":"919800000077"}'::jsonb);
   select display_name into v_name from public.profiles where id = v_phone;
   if v_name <> 'New user' then raise exception 'phone account got the name %', v_name; end if;
 
@@ -22,7 +22,7 @@ begin
   if v_name <> 'asha.rao' then raise exception 'email account got the name %', v_name; end if;
 
   insert into auth.users (id, email, raw_user_meta_data)
-    values (v_named, 'p919800000078@phone.taskdrop.app', '{"display_name":"Ravi"}'::jsonb);
+    values (v_named, 'p919800000078@phone.taskdrop.invalid', '{"display_name":"Ravi"}'::jsonb);
   select display_name into v_name from public.profiles where id = v_named;
   if v_name <> 'Ravi' then raise exception 'chosen name lost: %', v_name; end if;
 end $$;

@@ -13,7 +13,7 @@
 -- Sign-in: while public.settings 'dev_otp_for_all' is true (it is on the test project),
 -- phone-auth hands back a code for any number and the app fills it in; once MSG91 is set up,
 -- add the three numbers to the phone-auth secret TEST_PHONES instead. The accounts use the
--- same shape phone-auth creates (p<number>@phone.taskdrop.app), so signing in as them
+-- same shape phone-auth creates (p<number>@phone.taskdrop.invalid), so signing in as them
 -- reaches these rows.
 --
 -- Tasks: one in every status (OPEN, LOCKED, TASK_STARTED, OVERDUE, WORK_DONE, REVISION_REQUESTED,
@@ -42,9 +42,9 @@ select v.id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authentic
        jsonb_build_object('display_name', v.name) || case when v.phone is null then '{}'::jsonb else jsonb_build_object('phone', v.phone) end,
        now(), now(), '', '', '', ''
 from (values
-  ('5eed0000-0000-4000-8000-000000000001'::uuid, 'Asha (seed poster)',  'p9990000001@phone.taskdrop.app', '9990000001'),
-  ('5eed0000-0000-4000-8000-000000000002'::uuid, 'Ravi (seed worker)',  'p9990000002@phone.taskdrop.app', '9990000002'),
-  ('5eed0000-0000-4000-8000-000000000003'::uuid, 'Meera (seed both)',  'p9990000003@phone.taskdrop.app', '9990000003'),
+  ('5eed0000-0000-4000-8000-000000000001'::uuid, 'Asha (seed poster)',  'p9990000001@phone.taskdrop.invalid', '9990000001'),
+  ('5eed0000-0000-4000-8000-000000000002'::uuid, 'Ravi (seed worker)',  'p9990000002@phone.taskdrop.invalid', '9990000002'),
+  ('5eed0000-0000-4000-8000-000000000003'::uuid, 'Meera (seed both)',  'p9990000003@phone.taskdrop.invalid', '9990000003'),
   ('5eed0000-0000-4000-8000-000000000009'::uuid, 'Test Admin (seed)',  'admin@seed.taskdrop.test',        null)
 ) as v(id, name, email, phone);
 
