@@ -77,7 +77,8 @@ declare v_task uuid := pg_temp.post(p_poster, 'Finished job'); v_bid uuid := pg_
 begin
   insert into public.assignments (task_id, bid_id, worker_id, escrow_minor, status) values (v_task, v_bid, p_worker, 92700, 'released');
   insert into public.task_proofs (task_id, worker_id, summary, files) values (v_task, p_worker, 'Finished the work as agreed', '[]'::jsonb);
-  update public.tasks set status = 'COMPLETED', completed_at = now(), locked_bid_id = v_bid, locked_minor = 90000, photos_public = true
+  update public.tasks set status = 'COMPLETED', completed_at = now(), locked_bid_id = v_bid, locked_minor = 90000,
+         want_photos = true, photos_public = true
    where id = v_task;
   insert into public.reviews (task_id, author_id, subject_id, about_role, rating, comment)
   values (v_task, p_poster, p_worker, 'worker', 5, 'Good work');
