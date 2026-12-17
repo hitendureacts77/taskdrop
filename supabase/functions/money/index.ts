@@ -4,15 +4,17 @@ import { secret } from "../_shared/secrets.ts";
 import { guardKey, readEnvironment } from "../_shared/keyGuard.ts";
 import { TOO_FAST, withinRate } from "../_shared/rateLimit.ts";
 import { safeReturnUrl } from "../_shared/returnUrl.ts";
+import { jsonObject } from "../_shared/body.ts";
 import { checkCaller } from "../_shared/caller.ts";
+import { freshSignIn, tokenAmr } from "../_shared/passwordRules.ts";
 import { ownEmail } from "../_shared/phoneAddress.ts";
 import { PROVIDER_SLOW, PROVIDER_SLOW_CODE, refuse, refuseDb } from "../_shared/refusal.ts";
 import { guarded, captureSecurityEvent, captureServerError, logServer } from "../_shared/monitoring.ts";
 import { PLATFORM_HEADER, VERSION_HEADER } from "../_shared/controls.ts";
 import {
   AMOUNT_TOO_BIG_CODE, AMOUNT_TOO_BIG_MESSAGE, AmountTooBig, MONEY_PAUSED_CODE, MONEY_PAUSED_MESSAGE, refusedWhilePaused,
-  type Environment, fundSyncStatus, holdSyncStatus, makeProvider, type MoneyProvider, payeeChangeRefusal, readPayee, runCapture, runMoves, UnknownOutcome,
-  usesRazorpayKeys,
+  type Environment, fundSyncStatus, holdSyncStatus, makeProvider, type MoneyProvider, mustSignInAgain, payeeChangeRefusal, readPayee, runCapture, runMoves, UnknownOutcome,
+  SIGN_IN_AGAIN_CODE, SIGN_IN_AGAIN_MESSAGE, usesRazorpayKeys,
 } from "../_shared/money/index.ts";
 
 /**
@@ -104,7 +106,7 @@ Deno.serve(guarded("money", async (req: Request) => {
   // switch reads are simply dropped. readEnvironment never throws; the body read is caught here.
   const [caller, body, cfgRead, environment] = await Promise.all([
     checkCaller(admin, req, "money", { bucket: "payments", perMinute: 30 }),
-    req.json().then((b) => (b && typeof b === "object" && !Array.isArray(b) ? (b as Body) : null)).catch(() => null),
+    jsonObject(req).then((b) => b as Body | null).catch(() => null),
     admin.rpc("plan_b_config"),
     readEnvironment(admin, "money"),
   ]);
@@ -138,6 +140,10 @@ Deno.serve(guarded("money", async (req: Request) => {
     if (unread) {
       await captureServerError(unread, { fn: "money", step: "payout-setup-check" });
       return json(refuse("Could not check your account. Nothing was changed. Please try again.", "UNAVAILABLE", { retryable: true }), 503);
+    }
+    const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    if (mustSignInAgain(acc.data?.status ?? null, freshSignIn(tokenAmr(jwt), Math.floor(Date.now() / 1000)))) {
+      return json(refuse(SIGN_IN_AGAIN_MESSAGE, SIGN_IN_AGAIN_CODE), 409);
     }
     const wait = payeeChangeRefusal({
       status: acc.data?.status ?? null, openPayments: open.data?.length ?? 0, collecting: collecting.data?.length ?? 0,

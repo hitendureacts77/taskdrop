@@ -165,6 +165,9 @@ export async function captureSecurityEvent(kind: SecurityKind, fn: string, recor
 }
 
 export type LogLevel = "info" | "warn" | "error";
+/** A log line says what happened; anything longer is cut before it is looked through and sent. */
+const MAX_TEXT = 2000;
+
 export type LogAttributes = Record<string, string | number | boolean | null | undefined>;
 
 const attr = (v: string | number | boolean) =>
@@ -188,12 +191,12 @@ export async function logServer(level: LogLevel, fn: string, message: string, at
       fn: attr(fn),
       "sentry.environment": attr(environment()),
     };
-    for (const [k, v] of Object.entries(attributes)) if (v !== null && v !== undefined) attrs[k] = attr(typeof v === "string" ? scrubText(v) : v);
+    for (const [k, v] of Object.entries(attributes)) if (v !== null && v !== undefined) attrs[k] = attr(typeof v === "string" ? scrubText(v.slice(0, MAX_TEXT)) : v);
     const item = {
       timestamp: Date.now() / 1000,
       trace_id: crypto.randomUUID().replace(/-/g, ""),
       level,
-      body: scrubText(message),
+      body: scrubText(message.slice(0, MAX_TEXT)),
       attributes: attrs,
     };
     await send(

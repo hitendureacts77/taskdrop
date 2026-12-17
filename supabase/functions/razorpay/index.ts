@@ -5,6 +5,7 @@ import { gatewayHeaders } from "../_shared/gateway.ts";
 import { guardKey } from "../_shared/keyGuard.ts";
 import { safeReturnUrl } from "../_shared/returnUrl.ts";
 import { outsideCall } from "../_shared/timeouts.ts";
+import { jsonObject } from "../_shared/body.ts";
 import { checkCaller } from "../_shared/caller.ts";
 import { inRefusalShape, refuseDb } from "../_shared/refusal.ts";
 import { isDuplicateReference, linkReference } from "../_shared/linkReference.ts";
@@ -97,6 +98,8 @@ async function taskIsFunded(
   return Boolean(data?.funded_at);
 }
 
+const isId = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
+
 Deno.serve(guarded("razorpay", async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
 
@@ -130,7 +133,7 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
   const [wrongKey, caller, parsed] = await Promise.all([
     guardKey(admin, "razorpay", RZP_ID),
     checkCaller(admin, req, "razorpay", { bucket: "payments", perMinute: 30 }),
-    req.json().then((b) => (b && typeof b === "object" && !Array.isArray(b) ? b : null)).catch(() => null),
+    jsonObject(req).catch(() => null),
   ]);
   if (wrongKey) return json(wrongKey.body, wrongKey.status);
   if ("refusal" in caller) return json(caller.refusal, caller.status);
@@ -166,7 +169,7 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
     }
 
     // A promotion is priced from the campaign row start_promotion wrote: the number the client sent is discarded.
-    if (!body.promotionId) return json({ error: "Which campaign is this for?" }, 400);
+    if (!isId(body.promotionId)) return json({ error: "Which campaign is this for?" }, 400);
     const { data: promo, error: promoErr } = await admin
       .from("task_promotions")
       .select("id, user_id, task_id, status, amount_minor")
@@ -297,15 +300,16 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
 
   // ---- sync ---------------------------------------------------------------
   if (body.action === "sync") {
+    if (!isId(body.paymentId)) return json({ error: "Payment not found" }, 404);
     const { data: row, error } = await admin
       .from("payments")
       .select("*")
-      .eq("id", body.paymentId ?? "")
+      .eq("id", body.paymentId)
       .eq("user_id", userId)
       .maybeSingle();
     if (error) {
       const errorId = crypto.randomUUID().slice(0, 8);
-      await logServer("error", "razorpay", "could not read payment for sync", { payment_id: body.paymentId ?? null, error: error.message, user_id: userId, error_id: errorId });
+      await logServer("error", "razorpay", "could not read payment for sync", { payment_id: body.paymentId, error: error.message, user_id: userId, error_id: errorId });
       return json({ error: `Something went wrong. Please try again. (ref ${errorId})` }, 500);
     }
     if (!row) return json({ error: "Payment not found" }, 404);
