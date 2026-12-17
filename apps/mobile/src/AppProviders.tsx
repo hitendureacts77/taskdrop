@@ -20,6 +20,7 @@ import { AppGate } from './components/AppGate';
 import { PushBridge } from './components/PushBridge';
 import { SessionWatch } from './components/SessionWatch';
 import { UsernameGate } from './components/UsernameGate';
+import { GuestAgeGate } from './components/GuestAgeGate';
 import { PresenceBeat } from './components/PresenceBeat';
 import { HomeWidgets } from './widgets/HomeWidgets';
 import { refreshAppConfig } from './lib/appConfig';
@@ -88,6 +89,7 @@ export function Background() {
       <PushBridge />
       <SessionWatch />
       <UsernameGate />
+      <GuestAgeGate />
       <PresenceBeat />
       {/* Android home-screen widgets: kept current while the app is open, and their taps opened. */}
       <HomeWidgets />

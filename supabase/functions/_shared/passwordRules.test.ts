@@ -66,4 +66,10 @@ test('a text-code or Google sign-in in the last 15 minutes counts as fresh; a pa
   assert.equal(server.freshNonPasswordSignIn([{ method: 'otp', timestamp: now - 100 }, { method: 'password', timestamp: now - 10 }], now), false);
   assert.equal(server.freshNonPasswordSignIn([], now), false);
   assert.equal(server.freshNonPasswordSignIn([{ method: 'otp', timestamp: 'soon' }], now), false);
+  // Any kind of sign-in, for payout details: the latest one, in the last 15 minutes.
+  assert.equal(server.freshSignIn([{ method: 'password', timestamp: now - 10 }], now), true);
+  assert.equal(server.freshSignIn([{ method: 'otp', timestamp: now - 899 }], now), true);
+  assert.equal(server.freshSignIn([{ method: 'otp', timestamp: now - 901 }, { method: 'password', timestamp: now - 9000 }], now), false);
+  assert.equal(server.freshSignIn([{ method: 'otp', timestamp: now + 3600 }], now), false);
+  assert.equal(server.freshSignIn([], now), false);
 });
