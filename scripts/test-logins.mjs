@@ -114,6 +114,7 @@ async function upsertAccount(a) {
       body: JSON.stringify({ email: a.email, password, email_confirm: true, app_metadata: { password_set_at: stamp, test_login: true }, user_metadata: { display_name: a.name } }),
     }), `create ${a.username}`);
   } else {
+    must(await call('/rest/v1/rpc/allow_password_change', { method: 'POST', body: JSON.stringify({ p_user: user.id }) }), `allow a new password for ${a.username}`); // 435
     must(await call(`/auth/v1/admin/users/${user.id}`, {
       method: 'PUT',
       body: JSON.stringify({ password, email_confirm: true, ban_duration: 'none', app_metadata: { ...(user.app_metadata ?? {}), password_set_at: stamp, test_login: true, password_form: 0 /* the typed password, until the sign-in below moves it (429) */ } }),
