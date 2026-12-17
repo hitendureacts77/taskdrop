@@ -297,6 +297,34 @@ test('production moves as one release: guard, then database, then website, then 
   }
 });
 
+test('phone sign-in addresses move last: after the functions and a released admin, with their own approval', () => {
+  const y = wf('release-production.yml');
+  const job = (name) => {
+    const at = y.indexOf(`\n  ${name}:\n`);
+    assert.ok(at > 0, `no job ${name}`);
+    const rest = y.slice(at + 1);
+    const end = rest.slice(1).search(/\n  [a-z]+:\n/);
+    return end < 0 ? rest : rest.slice(0, end + 1);
+  };
+  const move = job('addresses');
+  assert.match(move, /needs: \[admin, record\]/);
+  assert.match(move, /needs\.admin\.outputs\.released == 'yes'/);
+  assert.match(move, /github\.ref == 'refs\/heads\/redesigned-2\.0'/);
+  assert.match(move, /environment: production-database/);
+  assert.match(move, /move-phone-addresses\.mjs --production/);
+  // a status function in `if` would let it run after a failed step
+  assert.ok(!/if:.*(always|failure|cancelled)\(/.test(move));
+  // The admin still waits for the database and the website, and says "released" only once the new build answers.
+  const admin = job('admin');
+  assert.match(admin, /needs: \[database, web\]/);
+  assert.equal((admin.match(/released=yes/g) || []).length, 1);
+  assert.ok(admin.indexOf('released=yes') > admin.indexOf('new build serving after'));
+  assert.ok(admin.indexOf('released=yes') > admin.indexOf('the production admin was NOT released'));
+  // nowhere else in the production workflows
+  assert.equal((y.match(/node scripts\/move-phone-addresses/g) || []).length, 1);
+  assert.ok(!/run: .*move-phone-addresses/.test(wf('production-database.yml')));
+});
+
 test('the daily alarm and the nightly copy run from redesigned-2.0 in their own environment', () => {
   for (const name of ['production-alarm.yml', 'production-backup.yml']) {
     const y = wf(name);

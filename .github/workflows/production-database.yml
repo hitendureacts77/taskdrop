@@ -174,11 +174,7 @@ jobs:
           done
           exit 1
 
-      # After the functions, never before: they read both forms of a phone account's address (migration 411).
-      - name: 3b. move phone sign-in addresses
-        env:
-          PROD_SUPABASE_DB_PASSWORD: ${{ secrets.PROD_SUPABASE_DB_PASSWORD }}
-        run: node scripts/move-phone-addresses.mjs --production
+      # Moving phone sign-in addresses (migration 411) is not here: release-production.yml does it after the admin.
 
       - name: 4. function secrets
         env:
