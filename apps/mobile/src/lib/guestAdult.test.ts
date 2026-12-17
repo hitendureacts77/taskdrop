@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { GUEST_ADULT_KEY, createGuestAdult, guestDoor } from './guestAdult.ts';
+import { GUEST_ADULT_KEY, SHARED_LINK_SCREENS, createGuestAdult, guestDoor, sharedLinkDoor } from './guestAdult.ts';
+import { OPEN_TO_ALL, PUBLIC_PAGES } from '../navigation/webAddress.ts';
 
 const src = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -43,4 +44,27 @@ test('H68: every way into guest mode goes through the question', () => {
   assert.equal(access.match(/continueAsGuest\(\)/g)?.length, 1);
   assert.match(access, /guestDoor\(\{ locked: ageLocked, confirmed: await guestAdult\.confirmed\(\) \}\)/);
   assert.doesNotMatch(src('../screens/IntroScreen.tsx'), /continueAsGuest/);
+});
+
+test('H68: which pages ask a signed-out visitor who opened a shared link', () => {
+  const base = { signedIn: false, guest: false, locked: false, confirmed: false };
+  for (const screen of ['taskDetail', 'publicProfile', 'ideas']) {
+    assert.equal(sharedLinkDoor({ ...base, screen }), 'ask', screen);
+    assert.equal(sharedLinkDoor({ ...base, screen, confirmed: true }), 'in', `${screen} answered`);
+    assert.equal(sharedLinkDoor({ ...base, screen, locked: true, confirmed: true }), 'refused', `${screen} locked`);
+    assert.equal(sharedLinkDoor({ ...base, screen, signedIn: true }), 'in', `${screen} signed in`);
+    assert.equal(sharedLinkDoor({ ...base, screen, guest: true }), 'in', `${screen} guest`);
+  }
+  // Legal and help pages, sign-in, download, payment returns and everything else never ask.
+  for (const screen of ['terms', 'privacy', 'support', 'refunds', 'shipping', 'contact-us', 'copyright', 'welcome', 'splash', 'signup', 'home', 'escrow']) {
+    assert.equal(sharedLinkDoor({ ...base, screen }), 'in', screen);
+    assert.equal(sharedLinkDoor({ ...base, screen, locked: true }), 'in', `${screen} locked`);
+  }
+});
+
+test('H68: the shared-link pages are all open to a signed-out visitor, and no legal page is among them', () => {
+  for (const s of SHARED_LINK_SCREENS) assert.ok(OPEN_TO_ALL.includes(s), s);
+  for (const p of PUBLIC_PAGES) assert.ok(!SHARED_LINK_SCREENS.includes(p), p);
+  assert.match(src('../components/GuestAgeGate.tsx'), /sharedLinkDoor/);
+  assert.match(src('../AppProviders.tsx'), /<GuestAgeGate \/>/);
 });
