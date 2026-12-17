@@ -2318,6 +2318,7 @@ await t("a batch counts against the limiter once per call, capped at the batch s
   assert.equal(rateCost("searchTasks", { q: "plumber" }), 5);
   assert.equal(rateCost("searchTasksWithPosters", { q: "  " }), 1);
   assert.equal(rateCost("checkCatalogTerm", { kind: "skill", text: "x" }), 5);
+  assert.equal(rateCost("listCatalog", { kind: "skill" }), 5);
   assert.equal(rateCost("batch", { calls: [{ op: "searchTasks", args: { q: "a b" } }, { op: "getWallet" }, null, { op: "toString" }] }), 8);
   assert.ok(RATE_LIMITS.read / rateCost("searchTasks", { q: "x" }) >= 60, "a person typing never meets it");
   assert.equal(rateBucket("batch"), "read");
