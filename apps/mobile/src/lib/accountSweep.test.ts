@@ -30,6 +30,23 @@ test('sign-out clean-up cannot stop the sign-out, and account deletion clears th
   assert.ok(del.indexOf('await deleteMyAccount()') < del.indexOf('await forgetAccountOnDevice('));
 });
 
+test('R14: a waiting reminder is cancelled on every sign-out and on account deletion, and cannot hold it up', () => {
+  const auth = read('providers/AuthProvider.tsx');
+  const forget = auth.slice(auth.indexOf('export async function forgetAccountOnDevice'), auth.indexOf('function within'));
+  assert.match(forget, /step\('reminders', \(\) => within\(cancelScheduledReminders\(\), 3000\)\)/);
+  const forced = auth.slice(auth.indexOf("event === 'SIGNED_OUT'"), auth.indexOf('// Sentry sees the account id only'));
+  assert.match(forced, /void cancelScheduledReminders\(\)\.catch/);
+  assert.match(read('lib/push.ts'), /cancelAllScheduledNotificationsAsync\(\)/);
+  assert.match(read('lib/push.web.ts'), /export async function cancelScheduledReminders/);
+});
+
+test('R16: a session that ends on the Support page forgets what is behind it', () => {
+  assert.match(read('components/SessionWatch.tsx'), /if \(screenRef\.current === 'support'\) forgetBehind\(\);\s+else reset\('splash'\);/);
+  const nav = read('providers/NavProvider.tsx');
+  const forget = nav.slice(nav.indexOf('const forgetBehind'), nav.indexOf('const top = '));
+  assert.ok(forget.indexOf("'replace')") > 0 && forget.indexOf("'replace')") < forget.indexOf('hist.current?.forget()'));
+});
+
 test('the code, birth date and password steps send once per tap', () => {
   // The code and birth-date steps live in lib/useSignInFlow (shared by the sign-in page and the guest's post sheet).
   const flow = read('lib/useSignInFlow.ts');

@@ -9,8 +9,9 @@
  *   - a "what is here" point rounded to two decimals (about a kilometre) before it leaves for OpenStreetMap;
  *   - the api's own guest limiter (api_guest_spend: per address, per network, all guests together), at a heavy
  *     cost, so it fails bounded (GuestLocalLimit gives light reads only, and a place search is never light);
- *   - and two counters of its own (api_rate_hit, no new table): per address, and for all guests together, which
- *     keeps the whole of guest traffic inside OpenStreetMap's "about one request a second". Both fail closed.
+ *   - and three counters of its own (api_rate_hit, no new table): per address, per network (so a few addresses of one
+ *     network cannot use up everyone's share, R7), and for all guests together, which keeps the whole of guest traffic
+ *     inside OpenStreetMap's "about one request a second". All fail closed.
  *
  * No Deno imports on purpose, so the tests run from Node.
  */
@@ -24,6 +25,8 @@ export const GUEST_Q_MAX = 80;
 export const GUEST_PLACE_COST = 10;
 /** Guest place searches per address per minute (bucket places_guest). */
 export const GUEST_PLACES_PER_MINUTE = 10;
+/** Guest place searches per network (IPv4 /24, IPv6 /48) per minute (bucket places_guest_net): under half of everyone's. */
+export const GUEST_PLACES_NET_PER_MINUTE = 20;
 /** Guest place searches per minute for all guests together (bucket places_guest_all): under one a second. */
 export const GUEST_PLACES_ALL_PER_MINUTE = 50;
 /** The counter key every guest shares for the all-guests bucket. */
@@ -70,7 +73,7 @@ export type GuestPlacesVerdict = "ok" | "limited" | "busy";
 
 /**
  * May this guest search now? The api's guest limiter first (a place search is heavy: refused unless it says "ok"),
- * then this function's own two counters. A counter that errors or cannot be reached refuses (busy): an outage of a
+ * then this function's own three counters. A counter that errors or cannot be reached refuses (busy): an outage of a
  * limiter never opens the service key, or OpenStreetMap, to everyone.
  */
 export async function guestPlacesAllowed(
@@ -100,6 +103,10 @@ export async function guestPlacesAllowed(
   const mine = await hit(key, "places_guest", GUEST_PLACES_PER_MINUTE);
   if (mine === null) return "busy";
   if (!mine) return "limited";
+  // Before the shared counter: a network over its share must not spend everyone else's.
+  const network = await hit(net, "places_guest_net", GUEST_PLACES_NET_PER_MINUTE);
+  if (network === null) return "busy";
+  if (!network) return "limited";
   const all = await hit(ALL_GUESTS_KEY, "places_guest_all", GUEST_PLACES_ALL_PER_MINUTE);
   if (all === null || !all) return "busy";
   return "ok";

@@ -52,6 +52,9 @@ export async function scheduleReviewNudge(_taskId: string, _workerName: string |
   return false;
 }
 
+/** Sign-out: a tab has no reminders waiting (push.ts has the native one). */
+export async function cancelScheduledReminders(): Promise<void> {}
+
 /** Taps on a browser notification just focus the tab; nothing to route. */
 export function onNotificationTap(_cb: (data: { taskId?: string | null; kind?: string | null; notificationId?: string | null }) => void): () => void {
   return () => {};

@@ -27,6 +27,10 @@ export const MEMO_MAX_TTL_MS = 60_000;
 /** Most answers one server copy keeps at once. */
 export const MEMO_MAX_ENTRIES = 500;
 
+/** Arguments nested deeper than this, or a key longer than this, are not shared (R13): no op on the list needs either. */
+export const MEMO_MAX_DEPTH = 8;
+export const MEMO_MAX_KEY = 2_048;
+
 /** Op name -> how long its answer may be shared, in milliseconds. */
 export const PUBLIC_MEMO_OPS = Object.freeze({
   trendingCategories: 60_000,
@@ -65,6 +69,33 @@ function stable(v: unknown): string {
  */
 export function memoKey(op: PublicMemoOp, args: Record<string, unknown> | null | undefined): string {
   return `${op}:${stable(args ?? {})}`;
+}
+
+/** True while `v` is at most `depth` levels deep and holds about `left.n` characters or fewer. Stops as soon as it is not. */
+function small(v: unknown, depth: number, left: { n: number }): boolean {
+  left.n -= typeof v === "string" ? v.length + 2 : 2;
+  if (left.n < 0) return false;
+  if (!v || typeof v !== "object") return true;
+  if (depth <= 0) return false;
+  if (Array.isArray(v)) {
+    for (const x of v) if (!small(x, depth - 1, left)) return false;
+    return true;
+  }
+  for (const k in v) {
+    left.n -= k.length;
+    if (!small((v as Record<string, unknown>)[k], depth - 1, left)) return false;
+  }
+  return true;
+}
+
+/**
+ * The key to share an answer under, or null when the arguments are too deep or too long to be a real question. Checked
+ * before the key is built, so made-up arguments can neither overflow the stack nor fill this copy's memory.
+ */
+export function sharedKey(op: PublicMemoOp, args: Record<string, unknown> | null | undefined): string | null {
+  if (!small(args ?? {}, MEMO_MAX_DEPTH, { n: MEMO_MAX_KEY })) return null;
+  const key = memoKey(op, args);
+  return key.length <= MEMO_MAX_KEY ? key : null;
 }
 
 // ------------------------------------------------------------ the memo ----
@@ -121,6 +152,7 @@ function ttlOf(op: PublicMemoOp): number {
  *   - Callers who arrive while the same answer is being fetched wait for that one call. If it
  *     fails or gives nothing worth keeping, each of them asks for itself, as without the memo,
  *     so one failed call never reaches anyone but its own caller and is gone straight away.
+ *   - Arguments too deep or too long (`sharedKey`) are never shared: that call runs by itself.
  *   - At most `maxEntries` answers: expired ones go first, then the oldest.
  */
 export class PublicMemo {
@@ -149,7 +181,8 @@ export class PublicMemo {
   async run<T>(op: PublicMemoOp, args: Record<string, unknown> | null | undefined, load: () => Promise<T>): Promise<T> {
     // Belt and braces: an op off the list is never kept, whoever calls this.
     if (!isPublicMemoOp(op)) return load();
-    const key = memoKey(op, args);
+    const key = sharedKey(op, args);
+    if (key === null) return load();
     const hit = this.entries.get(key);
     if (hit) {
       if (hit.until > this.now()) {

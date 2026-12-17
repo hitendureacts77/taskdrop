@@ -4,6 +4,7 @@ import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
 import { log } from '../lib/monitoring';
 import { WIDGET_NAMES, isWidgetName } from './palette';
 import { SIGNED_OUT, isStale, type WidgetSnapshot } from './snapshot';
+import { snapshotToDraw } from './snapshotToDraw';
 import { loadSnapshot, saveSnapshot } from './store';
 
 /**
@@ -59,11 +60,16 @@ async function readFresh(prev: WidgetSnapshot | null): Promise<WidgetSnapshot> {
   return withinBudget(readWidgetSnapshot(prev));
 }
 
-async function drawAll(snap: WidgetSnapshot): Promise<void> {
+// Goes up on every sign-out, so a read that started before it never puts the last person back on the home screen.
+let generation = 0;
+
+/** Redraws every widget; stops as soon as `current` says a sign-out has come in between. */
+async function drawAll(snap: WidgetSnapshot, current: () => boolean): Promise<void> {
   if (!HAS_NATIVE) return;
   const sch = scheme();
   const { requestWidgetUpdate } = lib();
   for (const name of WIDGET_NAMES) {
+    if (!current()) return;
     await requestWidgetUpdate({ widgetName: name, renderWidget: (info) => widgetFor(name, snap, sch, info.width) }).catch(() => {});
   }
 }
@@ -74,17 +80,15 @@ async function widgetTaskHandler(props: WidgetTaskHandlerProps): Promise<void> {
   switch (props.widgetAction) {
     case 'WIDGET_ADDED':
     case 'WIDGET_UPDATE': {
-      let snap = await loadSnapshot();
-      if (isStale(snap)) {
-        try {
-          const fresh = await readFresh(snap);
-          await saveSnapshot(fresh);
-          snap = fresh;
-        } catch {
-          // Offline or slow: keep the last snapshot on screen.
-          log.warn('Widget refresh failed', { step: 'snapshot' });
-        }
-      }
+      const snap = await snapshotToDraw({
+        load: loadSnapshot,
+        save: saveSnapshot,
+        isStale,
+        read: readFresh,
+        signOuts: () => generation,
+        // Offline or slow: keep the last snapshot on screen.
+        onFail: () => log.warn('Widget refresh failed', { step: 'snapshot' }),
+      });
       props.renderWidget(widgetFor(name, snap ?? SIGNED_OUT, scheme(), props.widgetInfo.width));
       return;
     }
@@ -105,8 +109,6 @@ export function registerWidgets(): void {
 const MIN_GAP_MS = 60_000;
 let lastSync = 0;
 let running: Promise<void> | null = null;
-// Goes up on every sign-out, so a read that started before it never puts the last person back on the home screen.
-let generation = 0;
 
 export function syncWidgets({ force = false }: { force?: boolean } = {}): Promise<void> {
   if (!HAS_NATIVE) return Promise.resolve();
@@ -119,7 +121,7 @@ export function syncWidgets({ force = false }: { force?: boolean } = {}): Promis
       const fresh = await readFresh(await loadSnapshot());
       if (started !== generation) return;
       await saveSnapshot(fresh);
-      await drawAll(fresh);
+      await drawAll(fresh, () => started === generation);
     } catch {
       log.warn('Widget refresh failed', { step: 'refresh' });
     } finally {
@@ -132,8 +134,9 @@ export function syncWidgets({ force = false }: { force?: boolean } = {}): Promis
 export async function clearWidgets(): Promise<void> {
   if (!HAS_NATIVE) return;
   generation += 1;
+  const mine = generation;
   lastSync = 0;
   const out = { ...SIGNED_OUT, at: Date.now() };
   await saveSnapshot(out);
-  await drawAll(out);
+  await drawAll(out, () => mine === generation);
 }

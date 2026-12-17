@@ -32,6 +32,8 @@ type NavCtx = {
   reset: (screen: ScreenName, params?: NavParams, opts?: NavOptions) => void;
   /** Swap the screen on top for another: Back skips the one that was replaced (a step that is over, like swipe-to-start). */
   replace: (screen: ScreenName, params?: NavParams) => void;
+  /** The session ended on a page that stays open (Support): Back no longer leads to what was open before it. */
+  forgetBehind: () => void;
 };
 
 type Entry = { screen: ScreenName; params: NavParams };
@@ -221,10 +223,18 @@ export function NavProvider({
     [commit],
   );
 
+  const forgetBehind = useCallback(() => {
+    const s = stackRef.current;
+    // The page in front stays the same entry, so nothing typed on it is lost; behind it, only the start.
+    gone.current.clear();
+    commit([{ screen: 'splash', params: {} }, s[s.length - 1]!], 'replace');
+    hist.current?.forget();
+  }, [commit]);
+
   const top = stack[stack.length - 1]!;
   const value = useMemo<NavCtx>(
-    () => ({ screen: top.screen, params: top.params, go, back, reset, replace }),
-    [top, go, back, reset, replace],
+    () => ({ screen: top.screen, params: top.params, go, back, reset, replace, forgetBehind }),
+    [top, go, back, reset, replace, forgetBehind],
   );
 
   // Android hardware/gesture back button: pop our own stack like any native
