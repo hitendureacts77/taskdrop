@@ -9,7 +9,7 @@ import { FAILED_SEND_PAUSE_SEC, undoFailedSend } from "../_shared/smsUndo.ts";
 import { spentCodePatch } from "../_shared/spentCode.ts";
 import { codeMatches, hashCode } from "../_shared/codeHash.ts";
 import { phoneAddress, phoneAddressForms } from "../_shared/phoneAddress.ts";
-import { clientAddress, signInAddressKey } from "../_shared/clientIp.ts";
+import { clientAddress, hashedKey, signInAddressKey } from "../_shared/clientIp.ts";
 import {
   WA_FINISH_MIN,
   WA_TTL_MIN,
@@ -89,6 +89,10 @@ const SENDS_PER_PHONE_PER_WINDOW = 5;
 const SENDS_PER_IP_PER_WINDOW = 30;
 const SENDS_PER_DEVICE_PER_WINDOW = 8;
 const WINDOW_MIN = 60;
+/** Sends from one address that end in "no account", "already has one" or "staff", in the same window. */
+const WRONG_DOORS_PER_IP_PER_WINDOW = 12;
+/** Codes tried from one address, over all numbers, in the same window. */
+const TRIES_PER_IP_PER_WINDOW = 60;
 
 const MSG91_AUTHKEY = Deno.env.get("MSG91_AUTHKEY") ?? "";
 const MSG91_TEMPLATE_ID = Deno.env.get("MSG91_TEMPLATE_ID") ?? "";
@@ -140,8 +144,19 @@ const TEST_PHONES = new Set(
  * counted by its /64 for IPv6, and stored only as a hash keyed with the server key (migration 373): the database never
  * holds the address itself.
  */
-function addressKey(req: Request, label: "auth-send" | "wa-start"): Promise<string> {
+function addressKey(req: Request, label: "auth-send" | "wa-start" | "auth-door" | "auth-try" | "auth-asker"): Promise<string> {
   return signInAddressKey(label, clientAddress(req.headers), Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+}
+
+/**
+ * Who is asking, for the tries of one code (migration 412): the app install where the app names one, so a change of
+ * network changes nothing; else the address. Keyed, like every stored address.
+ */
+function askerKey(req: Request): Promise<string> {
+  const install = (req.headers.get("x-taskdrop-install") ?? "").trim();
+  return /^[A-Za-z0-9_-]{8,64}$/.test(install)
+    ? hashedKey(`auth-asker-device|${install}`, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!)
+    : addressKey(req, "auth-asker");
 }
 
 /** Admin accounts sign in with Google or a username, never a text code (migration 078). */
@@ -519,6 +534,23 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
         return json({ error: "Too many codes requested. Try again later." }, 429);
       }
 
+      // Sends that met the wrong door (below) have a smaller budget. Read before the lookup, so once it is used up
+      // every number gets the same answer.
+      const { data: doors, error: doorErr } = await admin
+        .from("auth_send_log")
+        .select("sends, window_started_at")
+        .eq("ip", await addressKey(req, "auth-door"))
+        .maybeSingle();
+      if (doorErr) {
+        background(logServer("error", "phone-auth", "door budget unavailable", { error: doorErr.message }));
+        return json({ error: "Could not send a code right now. Try again in a minute." }, 503);
+      }
+      if (doors && doors.sends >= WRONG_DOORS_PER_IP_PER_WINDOW &&
+        Date.now() - new Date(doors.window_started_at).getTime() < WINDOW_MIN * 60_000) {
+        background(logServer("warn", "phone-auth", "wrong-door budget used up"));
+        return json({ error: "Too many codes requested. Try again later." }, 429);
+      }
+
       // The same budget per install of the app (a header the app sends; a script that leaves it out still meets the
       // per-IP, per-number and daily limits).
       const install = (req.headers.get("x-taskdrop-install") ?? "").trim();
@@ -552,12 +584,20 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
       ),
       admin
         .from("auth_codes")
-        .select("attempts, sends_in_window, window_started_at, last_sent_at, code, expires_at")
+        .select("attempts, other_attempts, asked_from, sends_in_window, window_started_at, last_sent_at, code, expires_at")
         .eq("phone", phone)
         .maybeSingle(),
     ]);
     if (!found.ok) return json({ error: "Could not check that number. Try again in a moment." }, 503);
     const exists = !!found.a?.email_confirmed_at;
+    if (!skipSms && ((body.mode === "signup" && exists) || (body.mode === "signin" && !exists) || found.a?.is_admin)) {
+      const { error: countErr } = await admin.rpc("hit_auth_send_ip", {
+        p_ip: await addressKey(req, "auth-door"),
+        p_max: WRONG_DOORS_PER_IP_PER_WINDOW,
+        p_window_min: WINDOW_MIN,
+      });
+      if (countErr) return json({ error: "Could not check that number. Try again in a moment." }, 503);
+    }
     if (body.mode === "signup" && exists) {
       return json(
         { error: "An account with this number already exists. Sign in instead.", accountExists: true },
@@ -620,13 +660,17 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
     // Only the hash is written down (H48); the digits go to the phone and nowhere else.
     const codeHash = await hashCode(phone, code, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
+    const askedFrom = await askerKey(req);
     const { error } = await admin.from("auth_codes").upsert(
       {
         phone,
         code: codeHash,
-        // The guess budget carries across a resend. Resetting it here is what
-        // made MAX_ATTEMPTS bypassable by alternating resend and guess.
-        attempts: fresh ? prior!.attempts : 0,
+        // The guess budget carries across a resend to the same asker. Resetting it here is what made MAX_ATTEMPTS
+        // bypassable by alternating resend and guess. Used up, a new code gives new tries (the sends are capped).
+        attempts: fresh && prior!.asked_from === askedFrom && prior!.attempts < MAX_ATTEMPTS ? prior!.attempts : 0,
+        // Tries from anywhere else carry across every resend in the window.
+        other_attempts: fresh ? prior!.other_attempts : 0,
+        asked_from: askedFrom,
         expires_at: new Date(now + CODE_TTL_MIN * 60_000).toISOString(),
         sends_in_window: fresh ? prior!.sends_in_window + 1 : 1,
         window_started_at: fresh ? prior!.window_started_at : new Date(now).toISOString(),
@@ -661,7 +705,8 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
       const undo = undoFailedSend(prior ?? null, fresh, now, SEND_COOLDOWN_SEC);
       const { error: undoErr } = await admin
         .from("auth_codes")
-        .update(undo)
+        // The earlier code comes back with whoever asked for it, and their tries.
+        .update(undo.code && prior ? { ...undo, asked_from: prior.asked_from, attempts: prior.attempts } : undo)
         .eq("phone", phone)
         .eq("code", codeHash)
         .eq("last_sent_at", sentAt);
@@ -677,16 +722,32 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
   if (body.action === "verify") {
     const code = String(body.code ?? "").replace(/[^0-9]/g, "");
 
-    // Count this guess and enforce the cap in ONE statement (migration 077).
+    // Tries from one address over all numbers. Not counted where codes are not sent by SMS (test numbers, staging).
+    if (!(TEST_PHONES.has(phone) || DEV_BYPASS || (await devCodesForAll(admin)))) {
+      const { data: allowed, error: budgetErr } = await admin.rpc("hit_auth_send_ip", {
+        p_ip: await addressKey(req, "auth-try"),
+        p_max: TRIES_PER_IP_PER_WINDOW,
+        p_window_min: WINDOW_MIN,
+      });
+      if (budgetErr) return failed("count tries", budgetErr);
+      if (allowed !== true) {
+        background(logServer("warn", "phone-auth", "per-address tries used up"));
+        return json({ error: "Too many attempts. Try again later." }, 429);
+      }
+    }
+
+    // Count this guess and enforce the cap in ONE statement (migration 077). Whoever asked for the code has their own
+    // tries; everyone else shares separate ones, so nobody can use up another person's (migration 412).
     // Reading the counter, comparing, then writing it back let concurrent guesses
     // all see the same low number and run past MAX_ATTEMPTS.
-    const { data: taken, error: takeErr } = await admin.rpc("consume_auth_attempt", {
+    const { data: taken, error: takeErr } = await admin.rpc("take_code_guess", {
       p_phone: phone,
+      p_from: await askerKey(req),
       p_max: MAX_ATTEMPTS,
     });
     if (takeErr) return failed("count guess", takeErr);
     const row = (Array.isArray(taken) ? taken[0] : taken) as
-      | { out_code: string; out_expires: string; out_attempts: number }
+      | { out_code: string; out_expires: string }
       | undefined;
 
     if (!row) {
@@ -697,8 +758,7 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
         .eq("phone", phone)
         .maybeSingle();
       if (!existing) return json({ error: "Request a code first" }, 400);
-      // The code dies, the send limits stay (_shared/spentCode.ts): deleting the row gave them back.
-      await admin.from("auth_codes").update(spentCodePatch()).eq("phone", phone);
+      // The code stays as it is for the other side; this side is done until a new code is sent.
       background(logServer("warn", "phone-auth", "code guess limit reached"));
       return json({ error: "Too many attempts. Request a new code." }, 429);
     }

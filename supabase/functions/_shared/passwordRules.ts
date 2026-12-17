@@ -85,5 +85,7 @@ export function freshSignIn(amr: AmrEntry[], nowSeconds: number): boolean {
 function latestSignIn(amr: AmrEntry[]): AmrEntry | undefined {
   return amr
     .filter((e) => typeof e.method === 'string' && typeof e.timestamp === 'number')
+    // A second factor on an older sign-in, or keeping one open, is not signing in (the same list as migration 413).
+    .filter((e) => !/^(totp|mfa.*|token_refresh|anonymous)$/.test(e.method as string))
     .sort((a, b) => (b.timestamp as number) - (a.timestamp as number))[0];
 }

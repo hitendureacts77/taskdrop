@@ -103,7 +103,9 @@ begin
        -- task-media owner delete / replace rules (306): a file in use stays
        'task_media_in_use',
        -- task-media upload rule (416): did the caller register this file, true or false, their own files only
-       'upload_is_registered'
+       'upload_is_registered',
+       -- task-media and live-update rules (413): whether the caller's own sign-in is still there
+       'session_is_open'
      ]);
   if cardinality(leaked) > 0 then
     raise exception 'T7: private SECURITY DEFINER functions the app roles can execute: %', leaked;
