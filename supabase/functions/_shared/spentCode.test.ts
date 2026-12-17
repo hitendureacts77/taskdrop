@@ -6,6 +6,8 @@ import { spentCodePatch } from "./spentCode.ts";
 test("a spent code is expired and keeps the send limits", () => {
   const patch = spentCodePatch();
   assert.ok(new Date(patch.expires_at).getTime() < Date.now());
+  // Housekeeping deletes rows a day past their time; this one must outlive the hourly count.
+  assert.ok(new Date(patch.expires_at).getTime() > Date.now() - 60_000);
   assert.equal(patch.attempts, 0);
   // Only these two fields: the send count, the window and the last send time stay as they were.
   assert.deepEqual(Object.keys(patch).sort(), ["attempts", "expires_at"]);

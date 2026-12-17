@@ -195,13 +195,15 @@ async function settleAttempt(admin: SupabaseClient, id: number | null, result: "
 }
 
 /**
- * A client that signs in as the person's own app would, so GoTrue applies its own checks (banned users, unconfirmed
+ * Signs in as the person's own app would, so GoTrue applies its own checks (banned users, unconfirmed
  * emails) exactly as for any sign-in. With the secret key and the person's address in Sb-Forwarded-For, GoTrue's
  * per-address limit counts this person, not this server (task 2.8b); without a secret key it is the anon key.
+ * Gives back the sign-in part only, so nothing reads data through it.
  */
-function signer(ip: string | null): SupabaseClient {
+function signer(ip: string | null): SupabaseClient["auth"] {
   const { key, headers } = signerKey(ip);
-  return createClient(Deno.env.get("SUPABASE_URL")!, key, { auth: { persistSession: false }, global: { headers } });
+  const client = createClient(Deno.env.get("SUPABASE_URL")!, key, { auth: { persistSession: false }, global: { headers } });
+  return client.auth;
 }
 
 function signerKey(ip: string | null) {
@@ -224,7 +226,7 @@ async function openDoor(admin: SupabaseClient, userId: string): Promise<Door | n
 /** Is this the account's password? Asks GoTrue; an account that still holds the typed one moves to the code when it is right. */
 async function checkPassword(admin: SupabaseClient, ip: string | null, user: { id: string; email: string }, door: Door, password: string) {
   const code = await passwordCode(door.key, password);
-  const answer = await signer(ip).auth.signInWithPassword({ email: user.email, password: door.moved ? code : password });
+  const answer = await signer(ip).signInWithPassword({ email: user.email, password: door.moved ? code : password });
   // Two sign-ins at once: the other one has just moved the account, so ask again with the code.
   if (!door.moved && answer.error?.code === "invalid_credentials") {
     const now = await openDoor(admin, user.id);
@@ -288,7 +290,10 @@ async function changePassword(req: Request, body: Record<string, unknown>): Prom
 
   const ip = callerIp(req);
   const ipKey = await callerIpKey(ip);
-  const fresh = freshNonPasswordSignIn(tokenAmr(jwt), Math.floor(Date.now() / 1000));
+  // An account with an authenticator app types its current password even after a fresh sign-in: that sign-in was only
+  // the first of its two steps.
+  const twoStep = (user.factors ?? []).some((f) => f.status === "verified");
+  const fresh = freshNonPasswordSignIn(tokenAmr(jwt), Math.floor(Date.now() / 1000)) && !(twoStep && hasOwn);
   if (!hasOwn && !fresh) {
     // Nothing to type that proves who this is, so it takes a sign-in from the last 15 minutes.
     return json({
@@ -329,6 +334,12 @@ async function changePassword(req: Request, body: Record<string, unknown>): Prom
   }
 
   const nextCode = await passwordCode(door.key, next);
+  // The database lets Auth change a password only when told so first (migration 435).
+  const { error: allowErr } = await admin.rpc("allow_password_change", { p_user: user.id });
+  if (allowErr) {
+    background(captureServerError(new Error(allowErr.message), { fn: "password-auth", step: "allow_password_change" }));
+    return json({ error: "Busy. Try again in a minute." }, 503);
+  }
   const { error: updErr } = await admin.auth.admin.updateUserById(user.id, {
     password: nextCode,
     app_metadata: { ...meta, ...MOVED, password_set_at: new Date().toISOString() },
@@ -353,7 +364,7 @@ async function changePassword(req: Request, body: Record<string, unknown>): Prom
   // Sign this device straight back in with the new password and hand it the session, so only the
   // other devices are signed out (as before H30). If that fails the password is still set: the app
   // then asks the person to sign in again.
-  const { data: back, error: backErr } = await signer(ip).auth.signInWithPassword({ email: user.email, password: nextCode });
+  const { data: back, error: backErr } = await signer(ip).signInWithPassword({ email: user.email, password: nextCode });
   await keepPushOnlyHere(admin, user.id, tokenSession(jwt), back?.session ? tokenSession(back.session.access_token) : null);
   if (backErr || !back.session) {
     background(logServer("warn", "password-auth", "could not sign the device back in after a change", { error: backErr?.message ?? "no session" }));

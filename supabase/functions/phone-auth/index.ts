@@ -258,6 +258,30 @@ async function makeAccount(
 /** MSG91 answered and said no. Only then is it certain no SMS went out (a timeout may still have delivered one). */
 class SmsRefused extends Error {}
 
+/** For the log: the provider may repeat the request, so every digit run long enough to be a number or a code goes. */
+function providerError(e: unknown): string {
+  if (!(e instanceof SmsRefused)) return e instanceof Error ? e.name : "unknown";
+  return e.message.slice(0, 200).replace(/\d{4,}/g, "#");
+}
+
+/**
+ * Writes the new code over the row that was read (`readSentAt` is its last_sent_at; undefined when there was none).
+ * True when it was written, false when another request wrote first.
+ */
+async function storeCode(
+  admin: SupabaseClient,
+  row: { phone: string } & Record<string, unknown>,
+  readSentAt: string | null | undefined,
+): Promise<{ data: boolean; error: { message: string; code?: string } | null }> {
+  if (readSentAt === undefined) {
+    const { error } = await admin.from("auth_codes").insert(row);
+    return error?.code === "23505" ? { data: false, error: null } : { data: !error, error };
+  }
+  const same = admin.from("auth_codes").update(row).eq("phone", row.phone);
+  const { data, error } = await (readSentAt === null ? same.is("last_sent_at", null) : same.eq("last_sent_at", readSentAt)).select("phone");
+  return { data: Boolean(data?.length), error };
+}
+
 async function sendSms(phone: string, code: string): Promise<void> {
   // v5/otp takes its parameters on the query string; the JSON body is only for
   // extra template variables, which our template does not have.
@@ -492,7 +516,8 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
   // The admin panel's sign-in and sign-up switches (migration 092). A code
   // already sent can still be used; a new one is not sent while its door is shut.
   if (body.action === "send" || body.action === "verify") {
-    const refused = await signInRefusal(admin, req.headers, body.action === "send" && body.mode === "signup" ? "signup" : "phone");
+    const refused = (await signInRefusal(admin, req.headers, "phone")) ??
+      (body.action === "send" && body.mode === "signup" ? await signInRefusal(admin, req.headers, "signup") : null);
     if (refused) return json({ error: refused, switchedOff: true }, 403);
   }
 
@@ -664,23 +689,23 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
     const codeHash = await hashCode(phone, code, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
     const askedFrom = await askerKey(req);
-    const { error } = await admin.from("auth_codes").upsert(
-      {
-        phone,
-        code: codeHash,
-        // The guess budget carries across a resend to the same asker. Resetting it here is what made MAX_ATTEMPTS
-        // bypassable by alternating resend and guess. Used up, a new code gives new tries (the sends are capped).
-        attempts: fresh && prior!.asked_from === askedFrom && prior!.attempts < MAX_ATTEMPTS ? prior!.attempts : 0,
-        // Tries from anywhere else carry across every resend in the window.
-        other_attempts: fresh ? prior!.other_attempts : 0,
-        asked_from: askedFrom,
-        expires_at: new Date(now + CODE_TTL_MIN * 60_000).toISOString(),
-        sends_in_window: fresh ? prior!.sends_in_window + 1 : 1,
-        window_started_at: fresh ? prior!.window_started_at : new Date(now).toISOString(),
-        last_sent_at: sentAt,
-      },
-      { onConflict: "phone" },
-    );
+    const row = {
+      phone,
+      code: codeHash,
+      // The guess budget carries across a resend to the same asker. Resetting it here is what made MAX_ATTEMPTS
+      // bypassable by alternating resend and guess. Used up, a new code gives new tries (the sends are capped).
+      attempts: fresh && prior!.asked_from === askedFrom && prior!.attempts < MAX_ATTEMPTS ? prior!.attempts : 0,
+      // Tries from anywhere else carry across every resend in the window.
+      other_attempts: fresh ? prior!.other_attempts : 0,
+      asked_from: askedFrom,
+      expires_at: new Date(now + CODE_TTL_MIN * 60_000).toISOString(),
+      sends_in_window: fresh ? prior!.sends_in_window + 1 : 1,
+      window_started_at: fresh ? prior!.window_started_at : new Date(now).toISOString(),
+      last_sent_at: sentAt,
+    };
+    // Written only over the row read above. Of several requests that arrive together one wins; the others are told to
+    // wait, so they cannot all pass the wait and the hourly count.
+    const { data: stored, error } = await storeCode(admin, row, prior?.last_sent_at);
     // A code that was counted but never sent is taken back, so only real sends use up the allowance.
     const releaseCount = () => {
       if (counted) background(Promise.resolve(admin.rpc("release_sms_send", { p_phone_key: counted })).catch(() => {}));
@@ -688,6 +713,10 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
     if (error) {
       releaseCount();
       return failed("store code", error);
+    }
+    if (!stored) {
+      releaseCount();
+      return json({ error: `Wait ${SEND_COOLDOWN_SEC}s before asking for another code` }, 429);
     }
 
     if (skipSms) return json({ ok: true, devCode: code });
@@ -699,7 +728,7 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
       background(captureSecurityEvent("sms_code_sent", "phone-auth"));
     } catch (e) {
       releaseCount();
-      background(logServer("error", "phone-auth", "SMS provider failed", { error: e instanceof Error ? e.message : String(e) }));
+      background(logServer("error", "phone-auth", "SMS provider failed", { error: providerError(e) }));
       // A timeout or dropped connection may still have delivered the SMS, so only a clear refusal from MSG91 gives the
       // count and the wait back; otherwise both stay, and a slow MSG91 cannot be used to flood a number every 10 s.
       if (!(e instanceof SmsRefused)) return json({ error: "We could not send the code. Try again in a minute." }, 502);
