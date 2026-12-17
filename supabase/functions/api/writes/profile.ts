@@ -32,8 +32,8 @@ export const PROFILE_WRITE_OPS: Record<string, Op> = {
     if (a.avatarUrl !== undefined) {
       patch.avatar_url = strOrNull(a, "avatarUrl", 500);
       if (isMediaRef(patch.avatar_url)) await assertOwnImage(ctx, patch.avatar_url, ["avatar"]);
-      // An outside picture link (http/https) stays as it was; a storage path must be the caller's own (B59).
-      else if (typeof patch.avatar_url === "string" && !/^https?:\/\//i.test(patch.avatar_url)) {
+      // The photo of a Google sign-in is the one outside link taken (migration 417); a storage path must be the caller's own (B59).
+      else if (typeof patch.avatar_url === "string" && !/^https:\/\/lh[0-9]\.googleusercontent\.com\//.test(patch.avatar_url)) {
         assertOwnFolder(ctx, patch.avatar_url, "avatarUrl");
       }
     }

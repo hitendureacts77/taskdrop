@@ -49,6 +49,8 @@ export type Ctx = {
    * pictures keep going to Supabase Storage exactly as before.
    */
   imagekit?: ImageKitConfig | null;
+  /** The functions' public address (https://<project>/functions/v1): where a picture is sent. */
+  functionsUrl?: string;
   /** The fetch used to ask ImageKit about a file. Tests replace it. */
   fetcher?: ImageKitFetch;
   /** Which app is asking (platform and version from the request headers). */

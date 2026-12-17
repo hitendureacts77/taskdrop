@@ -49,7 +49,9 @@ const anon = createClient(URL, KEY, { auth: { persistSession: false, autoRefresh
 // Asha puts a small private file in her own folder, so there is something to attack.
 const path = `${asha.userId}/security-round1-probe.txt`;
 const up = await asha.client.storage.from(BUCKET).upload(path, new Blob(['probe'], { type: 'text/plain' }), { upsert: true, contentType: 'text/plain' });
+// Since migration 416 the bucket takes only files createUpload registered, so this is refused and the fallback below is used.
 const ownUploadWorked = !up.error;
+refused('a file createUpload did not register goes into the bucket', !ownUploadWorked, 'uploaded');
 // Asha's own file type may be limited by the bucket's mime list; fall back to any real file she owns.
 let target = ownUploadWorked ? path : null;
 if (!target) {

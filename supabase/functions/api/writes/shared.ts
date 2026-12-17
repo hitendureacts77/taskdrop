@@ -125,6 +125,16 @@ export function assertOwnMediaPath(ctx: Ctx, path: unknown, field: string): void
   if (!UPLOAD_EXTS.includes(name.slice(name.lastIndexOf(".") + 1))) throw bad(field);
 }
 
+/** One proof file, as it is stored: the fields a proof has and nothing else. The caller checks whose file it is. */
+export function proofFile(item: Args): { path: string; kind?: "image" | "video" | "file"; name?: string; label?: "before" | "after" } {
+  const f: ReturnType<typeof proofFile> = { path: str(item, "path", 300) };
+  if (item.kind != null) f.kind = oneOf(item, "kind", ["image", "video", "file"] as const);
+  // Shown on the file's row. A long file name is cut, not refused.
+  if (typeof item.name === "string") f.name = item.name.trim().slice(0, 200);
+  if (item.label === "before" || item.label === "after") f.label = item.label;
+  return f;
+}
+
 /** A find's photo: the finder's own finished picture ("media:<id>", uploaded for proof) or a file in their own folder. */
 export async function huntPhoto(ctx: Ctx, a: Args): Promise<string | null> {
   const path = strOrNull(a, "photoPath", 300);
