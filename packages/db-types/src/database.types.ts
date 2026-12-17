@@ -2047,6 +2047,7 @@ export type Database = {
           days: number
           ends_at: string | null
           id: string
+          paused_by_staff_at: string | null
           payment_id: string | null
           settled_at: string | null
           starts_at: string | null
@@ -2062,6 +2063,7 @@ export type Database = {
           days: number
           ends_at?: string | null
           id?: string
+          paused_by_staff_at?: string | null
           payment_id?: string | null
           settled_at?: string | null
           starts_at?: string | null
@@ -2077,6 +2079,7 @@ export type Database = {
           days?: number
           ends_at?: string | null
           id?: string
+          paused_by_staff_at?: string | null
           payment_id?: string | null
           settled_at?: string | null
           starts_at?: string | null
@@ -3154,6 +3157,54 @@ export type Database = {
           at_risk: boolean
           stage: string
           user_id: string
+        }[]
+      }
+      admin_worker_payout_queue: {
+        Args: { p_status?: string }
+        Returns: {
+          account_number: string
+          amount_minor: number
+          created_at: string
+          holder_name: string
+          id: string
+          ifsc: string
+          kind: string
+          method: string
+          note: string
+          rail: string
+          sent_at: string
+          status: string
+          suspended: boolean
+          task_id: string
+          task_title: string
+          upi: string
+          utr: string
+          worker_id: string
+          worker_name: string
+        }[]
+      }
+      admin_worker_payout_queue_masked: {
+        Args: { p_status?: string }
+        Returns: {
+          account_number: string
+          amount_minor: number
+          created_at: string
+          holder_name: string
+          id: string
+          ifsc: string
+          kind: string
+          method: string
+          note: string
+          rail: string
+          sent_at: string
+          status: string
+          suspended: boolean
+          task_id: string
+          task_title: string
+          upi: string
+          utr: string
+          worker_id: string
+          worker_name: string
         }[]
       }
       api_rate_hit: {

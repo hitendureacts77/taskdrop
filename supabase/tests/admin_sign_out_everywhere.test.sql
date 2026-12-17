@@ -7,7 +7,7 @@ begin;
 create or replace function pg_temp.become(p_user uuid) returns void
 language plpgsql as $$
 begin
-  perform set_config('request.jwt.claims', json_build_object('sub', p_user)::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', p_user, 'aal', 'aal2')::text, true);
   perform set_config('role', 'authenticated', true);
 end;
 $$;
