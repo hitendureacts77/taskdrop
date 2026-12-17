@@ -101,7 +101,9 @@ begin
        -- profiles and reviews read rules (409): suspended people the caller shares no work with, ids only
        'hidden_person_ids',
        -- task-media owner delete / replace rules (306): a file in use stays
-       'task_media_in_use'
+       'task_media_in_use',
+       -- task-media and live-update rules (413): whether the caller's own sign-in is still there
+       'session_is_open'
      ]);
   if cardinality(leaked) > 0 then
     raise exception 'T7: private SECURITY DEFINER functions the app roles can execute: %', leaked;

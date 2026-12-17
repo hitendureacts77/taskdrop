@@ -90,12 +90,12 @@ export async function signInAddressKey(label: string, ip: string, secret: string
 }
 
 /**
- * The key password-auth stores for the caller's address in password_attempts (migration 373): the exact address,
- * keyed with `secret`, so the per-address lockout counts exactly as before. Null when there is no address, as before
- * (the gate then counts by username only).
+ * The key password-auth stores for the caller's address in password_attempts (migrations 373, 412): what one address
+ * budget stands for (IPv6 by /64, like every other limit), keyed with `secret`. An IPv4 address keeps the key it had.
+ * Null when there is no address (the gate then counts by username only).
  */
-export async function exactAddressKey(label: string, ip: string | null, secret: string): Promise<string | null> {
-  const s = (ip ?? "").trim();
+export async function passwordAddressKey(label: string, ip: string | null, secret: string): Promise<string | null> {
+  const s = addressScope(ip ?? "");
   return s ? hashedKey(`${label}|${s}`, secret) : null;
 }
 

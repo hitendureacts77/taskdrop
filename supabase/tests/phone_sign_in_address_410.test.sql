@@ -81,7 +81,10 @@ begin
          = any (private.age_subject_hashes(c_new, null));
   assert private.age_proved_hashes(v_old) @> private.age_subject_hashes(null, '9000041001');
 
-  -- 4
+  -- 4 (a sign-in a moment ago, so that only the address decides: 413)
+  insert into auth.sessions (id, user_id, created_at, updated_at) values (gen_random_uuid(), v_old, now(), now());
+  insert into auth.mfa_amr_claims (id, session_id, created_at, updated_at, authentication_method)
+  select gen_random_uuid(), s.id, now(), now(), 'otp' from auth.sessions s where s.user_id = v_old;
   v_gmail := pg_temp.person('someone.410@gmail.test');
   foreach v_addr in array array[c_old, c_new, upper(c_old), 'x@taskdrop.app'] loop
     assert pg_temp.refused(format($q$insert into auth.identities (id, user_id, provider_id, provider, identity_data)

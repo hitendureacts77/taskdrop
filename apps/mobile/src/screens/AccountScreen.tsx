@@ -41,6 +41,7 @@ import {
   verificationState,
 } from '../data/extras';
 import { PASSWORD_MIN, passwordProblem, passwordStrength } from '../lib/passwordRules';
+import { setupPush } from '../lib/push';
 
 // Fees live on their own page (Help & support → How fees work), not in settings.
 const TABS = ['You', 'Sign-in', 'App'];
@@ -285,6 +286,8 @@ export function AccountScreen() {
       // A new password should end every other sign-in: a phone that was lost or borrowed stops working.
       // This device stays signed in. If the server cannot be reached the password is still set; say so.
       const others = await endMySessions(false).then(() => true, () => false);
+      // This phone's alerts belong to a sign-in too, and the change made a new one.
+      void setupPush();
       celebrate(others ? 'Password set. Other devices were signed out' : 'Password set');
       if (!others) flash('Your other devices could not be signed out just now. Use “Sign out of all devices” below to do it.');
     } catch (e) {
