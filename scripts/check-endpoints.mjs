@@ -12,7 +12,7 @@
  *               guest operation a read are still there (hunt round 2, H66); signed-in calls are also limited per
  *               network address (api_rate_spend_ip, migration 370), so many accounts from one machine share a budget
  *   own-limits  public because it is how people sign in; limits by phone number and network address
- *   signature   public because a provider calls it; checks the provider's signature or signing key
+ *   signature   public because a provider calls it (or the app, without a session); checks the signature or signing key
  *   public      open on purpose, with the reason written below
  *
  * Every function, whatever its kind: never read the caller's address from a header the caller can set freely
@@ -37,6 +37,7 @@ export const FUNCTIONS = {
   'money-webhook': { kind: 'signature' },
   inngest: { kind: 'signature' },
   'whatsapp-webhook': { kind: 'signature' },
+  'photo-upload': { kind: 'signature' },
   'app-config': { kind: 'public', why: 'tells the app what the admin switched (maintenance, minimum version, banner); read before sign-in and holds nothing secret' },
   'app-media': { kind: 'public', why: 'the onboarding demo videos, played before sign-in; only redirects to a signed link (at most an hour) for a fixed list of file names in the private app-media bucket, holds no secret' },
   'app-download': { kind: 'public', why: 'the website Download button (and QR) for visitors with no account; only redirects to the newest build under https://expo.dev/artifacts/, caches 60 s, holds no secret' },
@@ -47,7 +48,7 @@ export const FUNCTIONS = {
 const LOGIN = /\bauth\s*\.\s*(getUser|getClaims)\s*\(|\bcheckCaller\s*\(/;
 const LIMIT = /_shared\/rateLimit|\bcheckCaller\s*\(|\bapi_rate_(hit|spend)\b|\btake_places_(quota|search)\b/;
 const OWN_LIMIT = /\bhit_auth_send_ip\b|\bpassword_sign_in_gate\b/;
-const SIGNATURE = /x-razorpay-signature|INNGEST_SIGNING_KEY|handleWebhook\s*\(|x-hub-signature-256/;
+const SIGNATURE = /x-razorpay-signature|INNGEST_SIGNING_KEY|handleWebhook\s*\(|x-hub-signature-256|\buploadPlace\s*\(/;
 
 /** What the no-account door must keep (supabase/functions/api/guest.ts, migration 154). */
 export const GUEST_DOOR = [

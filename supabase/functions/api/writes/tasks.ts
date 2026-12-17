@@ -4,7 +4,7 @@ import { assertChatOpen, insertChatMessage } from "../chat.ts";
 import { PRICE_LIMITS, PROOF_LIMITS, priceUnitProblem } from "../../_shared/rules.ts";
 import { findContactIssue } from "../../_shared/contacts.ts";
 import { BID_SELECT, PROOF_SELECT, TASK_PARTY_SELECT } from "../columns.ts";
-import { quoteRefusal, CONTACT_CODE, refuseContacts, posterOptions, IDEA_KINDS, uniqueIsNotAFlag, assertOwnFolder, assertOwnMediaPath, refuseHiddenContacts, CONTACTS_OPEN, dueAtOrNull, topUpPct, splitPlace, keepAddress, videoSeconds, cleanMilestones, offerTerms, description } from "./shared.ts";
+import { quoteRefusal, CONTACT_CODE, refuseContacts, posterOptions, IDEA_KINDS, uniqueIsNotAFlag, assertOwnFolder, assertOwnMediaPath, refuseHiddenContacts, CONTACTS_OPEN, dueAtOrNull, topUpPct, splitPlace, keepAddress, videoSeconds, cleanMilestones, offerTerms, description, proofFile } from "./shared.ts";
 
 /** Posting and editing tasks, offers, proofs and messages. */
 export const TASK_OPS: Record<string, Op> = {
@@ -182,7 +182,8 @@ export const TASK_OPS: Record<string, Op> = {
     ) {
       throw bad("files");
     }
-    for (const f of files as { path: string }[]) {
+    const kept = files.map((f) => proofFile(f as Args));
+    for (const f of kept) {
       if (isMediaRef(f.path)) await assertOwnImage(ctx, f.path, ["proof"]);
       else assertOwnFolder(ctx, f.path, "files");
     }
@@ -194,7 +195,7 @@ export const TASK_OPS: Record<string, Op> = {
     return rows(
       await db
         .from("task_proofs")
-        .insert({ task_id: uuid(a, "taskId"), worker_id: userId, summary: str(a, "summary", PROOF_LIMITS.SUMMARY_MAX, 0), files })
+        .insert({ task_id: uuid(a, "taskId"), worker_id: userId, summary: str(a, "summary", PROOF_LIMITS.SUMMARY_MAX, 0), files: kept })
         .select(PROOF_SELECT),
     )[0] ?? null;
   },

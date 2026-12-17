@@ -1,11 +1,11 @@
 /**
  * ImageKit, the small part of it TaskDrop uses.
  *
- * Images are uploaded straight from the phone or browser to ImageKit and shown
- * through ImageKit's CDN. The private key never leaves the server, so the three
- * things that need it are done here:
+ * Images are sent to the photo-upload function, which stores them in ImageKit, and
+ * shown through ImageKit's CDN. The private key never leaves the server, so the
+ * three things that need it are done here:
  *
- *   * signing an upload (a one-time token the app hands to ImageKit),
+ *   * signing an upload address (one picture, one place) and storing what arrives,
  *   * signing a picture's URL, so only someone TaskDrop approved can open it,
  *   * asking ImageKit about, or deleting, a file.
  *
@@ -29,16 +29,15 @@ export type ImageKitConfig = {
 
 export type Fetch = (
   url: string,
-  init?: { method?: string; headers?: Record<string, string> },
+  init?: { method?: string; headers?: Record<string, string>; body?: FormData },
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 export const UPLOAD_URL = "https://upload.imagekit.io/api/v1/files/upload";
 export const API_URL = "https://api.imagekit.io/v1";
 
 /**
- * How long an upload token may be used. ImageKit allows at most an hour. The token is only checked when an upload
- * starts, so a few minutes is plenty; a short life stops a token that leaks or is hoarded from being used later
- * (hunt 2, H41).
+ * How long an upload address may be used. It is only checked when an upload starts, so a few minutes is plenty; a
+ * short life stops an address that leaks or is hoarded from being used later (hunt 2, H41).
  */
 export const UPLOAD_TOKEN_SECONDS = 5 * 60;
 
@@ -84,12 +83,60 @@ export function extensionFor(mime: string): string {
   }
 }
 
-export type UploadAuth = { token: string; expire: number; signature: string };
+// ----------------------------------------------------------------- uploads --
+//
+// ImageKit's own client upload signature covers a token and an expiry, not the folder or the name. So it is never
+// given out: the app gets an address of the photo-upload function that is good for one place only, and that function
+// stores the picture with the server's key, never over a file that is already there. The app posts the same form as
+// before to whatever address createUpload names, so every installed version works.
 
-/** A one-time token, its expiry and the signature ImageKit checks (HMAC-SHA1 of token + expire). */
-export async function uploadAuth(cfg: ImageKitConfig, nowMs: number, token = crypto.randomUUID()): Promise<UploadAuth> {
+/** HMAC-SHA256 on purpose: not a signature ImageKit itself would take for anything. */
+async function placeSignature(cfg: ImageKitConfig, filePath: string, expire: number): Promise<string> {
+  const k = await crypto.subtle.importKey("raw", enc.encode(cfg.privateKey), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", k, enc.encode(`photo-upload\n${filePath}\n${expire}`)));
+  return Array.from(sig, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export type UploadAddress = { url: string; expire: number; signature: string };
+
+/** The address one picture may be sent to: its exact place, until `expire`. `base` is the functions' address. */
+export async function uploadAddress(cfg: ImageKitConfig, base: string, filePath: string, nowMs: number): Promise<UploadAddress> {
   const expire = Math.floor(nowMs / 1000) + UPLOAD_TOKEN_SECONDS;
-  return { token, expire, signature: await hmacSha1Hex(cfg.privateKey, `${token}${expire}`) };
+  const signature = await placeSignature(cfg, filePath, expire);
+  return { url: `${base.replace(/\/+$/, "")}/photo-upload${encodePath(filePath)}?e=${expire}&s=${signature}`, expire, signature };
+}
+
+/** The place an upload address names, or null when it is not one we made, or is too old. */
+export async function uploadPlace(cfg: ImageKitConfig, address: string, nowMs: number): Promise<string | null> {
+  const url = new URL(address);
+  const at = url.pathname.indexOf("/photo-upload/");
+  const expire = Number(url.searchParams.get("e"));
+  const sent = url.searchParams.get("s") ?? "";
+  if (at < 0 || !Number.isInteger(expire) || expire * 1000 < nowMs) return null;
+  // Only names createUpload makes; nothing to decode.
+  const filePath = url.pathname.slice(at + "/photo-upload".length);
+  if (!/^\/[a-z0-9_-]+\/u\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.[a-z]{3,4}$/.test(filePath)) return null;
+  const good = await placeSignature(cfg, filePath, expire);
+  let diff = sent.length ^ good.length;
+  for (let i = 0; i < good.length; i++) diff |= good.charCodeAt(i) ^ (sent.charCodeAt(i) || 0);
+  return diff === 0 ? filePath : null;
+}
+
+/** Stores one picture at exactly `filePath`, private, and never over a file that is there. Null when ImageKit refuses. */
+export async function storePicture(cfg: ImageKitConfig, fetcher: Fetch, filePath: string, file: Blob): Promise<string | null> {
+  const slash = filePath.lastIndexOf("/");
+  const name = filePath.slice(slash + 1);
+  const form = new FormData();
+  form.append("file", file, name);
+  form.append("fileName", name);
+  form.append("folder", filePath.slice(0, slash));
+  form.append("useUniqueFileName", "false");
+  form.append("overwriteFile", "false");
+  form.append("isPrivateFile", "true");
+  const res = await fetcher(UPLOAD_URL, { method: "POST", headers: basic(cfg), body: form });
+  if (!res.ok) return null;
+  const stored = (await res.json().catch(() => null)) as { fileId?: unknown } | null;
+  return typeof stored?.fileId === "string" && stored.fileId ? stored.fileId : null;
 }
 
 /**

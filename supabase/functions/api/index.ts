@@ -479,6 +479,8 @@ async function handle(req: Request, requestId: string): Promise<Response> {
   const isBatch = body.op === "batch";
   const needsImageKit = isBatch ? (batchCalls(body.args) ?? []).some((c) => IMAGE_OPS.has(c.op)) : IMAGE_OPS.has(String(body.op));
   const imagekit = needsImageKit ? await imageKitConfig(secret) : null;
+  // On a local stack SUPABASE_URL is the name the containers use; a browser needs the one on this computer.
+  const functionsUrl = `${url.replace("http://kong:8000", "http://127.0.0.1:54321")}/functions/v1`;
   // Payment-dodge check on a saved chat message (F.19): rules, then the AI, after the answer is sent.
   const chatGuard = admin
     ? (messageId: string, text: string) => {
@@ -499,7 +501,7 @@ async function handle(req: Request, requestId: string): Promise<Response> {
         (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime?.waitUntil?.(job);
       }
     : undefined;
-  const ctx = { db: db as unknown as Db, userId, removeOwnFiles, catalogEmbeddings, catalogRpc, client, controls, phoneVerified, usernameSet, ageChecked, imagekit, memo: publicMemo, searchFill: admin ? searchFiller(admin) : undefined, chatGuard };
+  const ctx = { db: db as unknown as Db, userId, removeOwnFiles, catalogEmbeddings, catalogRpc, client, controls, phoneVerified, usernameSet, ageChecked, imagekit, functionsUrl, memo: publicMemo, searchFill: admin ? searchFiller(admin) : undefined, chatGuard };
   const onUnexpected = (e: unknown) => {
     // Both finish in the background after the response is sent.
     background(log("error", "op failed", { op: String(body.op), user_id: userId, error: e instanceof Error ? e.message : String(e) }));
