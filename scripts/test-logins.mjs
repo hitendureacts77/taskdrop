@@ -116,7 +116,7 @@ async function upsertAccount(a) {
   } else {
     must(await call(`/auth/v1/admin/users/${user.id}`, {
       method: 'PUT',
-      body: JSON.stringify({ password, email_confirm: true, ban_duration: 'none', app_metadata: { ...(user.app_metadata ?? {}), password_set_at: stamp, test_login: true } }),
+      body: JSON.stringify({ password, email_confirm: true, ban_duration: 'none', app_metadata: { ...(user.app_metadata ?? {}), password_set_at: stamp, test_login: true, password_form: 0 /* the typed password, until the sign-in below moves it (429) */ } }),
     }), `update ${a.username}`);
   }
   const id = user.id;

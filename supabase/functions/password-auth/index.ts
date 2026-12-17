@@ -5,6 +5,7 @@ import { background, captureSecurityEvent, captureServerError, guarded, logServe
 import { signInRefusal } from "../_shared/signInSwitches.ts";
 import { secretKey, signInKey } from "../_shared/forwardedFor.ts";
 import { clientAddress, passwordAddressKey } from "../_shared/clientIp.ts";
+import { MOVED, passwordCode } from "../_shared/passwordDoor.ts";
 import { freshNonPasswordSignIn, passwordProblem, tokenAmr } from "../_shared/passwordRules.ts";
 
 /**
@@ -24,6 +25,10 @@ import { freshNonPasswordSignIn, passwordProblem, tokenAmr } from "../_shared/pa
  * and over a day (take_password_attempt, migration 412); when that cannot be
  * reached the attempt is refused, never waved through. The owner is told when
  * wrong passwords pile up (settle_password_attempt).
+ *
+ * Supabase Auth has a public password door of its own, where these counts are not kept. So Auth never holds the
+ * password a person types, only a code this function makes from it with the account's key (_shared/passwordDoor.ts,
+ * migration 429). An account from before that moves to the code here, the next time its password is right.
  *
  * Public endpoint (verify_jwt = false): signing in cannot require a session.
  *
@@ -126,22 +131,15 @@ Deno.serve(guarded("password-auth", async (req: Request) => {
     return json({ error: WRONG }, 401);
   }
 
-  // Sign in as the client would, so GoTrue applies its own checks (banned users,
-  // unconfirmed emails) exactly as for any sign-in. With the secret key and the
-  // person's address in Sb-Forwarded-For, GoTrue's per-address limit counts this
-  // person, not this server (task 2.8b); without a secret key it is the anon key.
-  const { key, headers } = signInKey(ip, secretKey(Deno.env.get("SUPABASE_SECRET_KEYS")), Deno.env.get("SUPABASE_ANON_KEY")!);
-  const signer = createClient(url, key, {
-    auth: { persistSession: false },
-    global: { headers },
-  });
-  const { data: signedIn, error: signInErr } = await signer.auth.signInWithPassword({
-    email,
-    password,
-  });
+  const door = await openDoor(admin, profile.id);
+  if (!door) {
+    await settleAttempt(admin, gate.id, "void");
+    return json({ error: "Sign-in is busy. Try again in a minute." }, 503);
+  }
+  const { data: signedIn, error: signInErr } = await checkPassword(admin, ip, { id: profile.id, email }, door, password);
   if (signInErr?.status === 429) {
     // GoTrue's own limit, not a wrong password: say so, and do not count it as a failed try.
-    background(logServer("warn", "password-auth", "auth rate limit reached", { forwarded: "sb-forwarded-for" in headers }));
+    background(logServer("warn", "password-auth", "auth rate limit reached", { forwarded: "sb-forwarded-for" in signerKey(ip).headers }));
     await settleAttempt(admin, gate.id, "void");
     return json({ error: "Too many tries. Please wait a minute and try again." }, 429);
   }
@@ -196,6 +194,50 @@ async function settleAttempt(admin: SupabaseClient, id: number | null, result: "
   if (error) background(logServer("error", "password-auth", "could not record attempt", { error: error.message }));
 }
 
+/**
+ * A client that signs in as the person's own app would, so GoTrue applies its own checks (banned users, unconfirmed
+ * emails) exactly as for any sign-in. With the secret key and the person's address in Sb-Forwarded-For, GoTrue's
+ * per-address limit counts this person, not this server (task 2.8b); without a secret key it is the anon key.
+ */
+function signer(ip: string | null): SupabaseClient {
+  const { key, headers } = signerKey(ip);
+  return createClient(Deno.env.get("SUPABASE_URL")!, key, { auth: { persistSession: false }, global: { headers } });
+}
+
+function signerKey(ip: string | null) {
+  return signInKey(ip, secretKey(Deno.env.get("SUPABASE_SECRET_KEYS")), Deno.env.get("SUPABASE_ANON_KEY")!);
+}
+
+type Door = { key: string; moved: boolean };
+
+/** The account's key, and whether Auth already holds the code (migration 429). Null when it cannot be read: no try is made. */
+async function openDoor(admin: SupabaseClient, userId: string): Promise<Door | null> {
+  const { data, error } = await admin.rpc("password_door", { p_user: userId });
+  const row = (Array.isArray(data) ? data[0] : data) as { user_key?: unknown; moved?: unknown } | null | undefined;
+  if (!error && typeof row?.user_key === "string" && typeof row.moved === "boolean") return { key: row.user_key, moved: row.moved };
+  const why = error?.message ?? "no answer";
+  background(logServer("error", "password-auth", "password door unavailable", { error: why }));
+  background(captureServerError(new Error(why), { fn: "password-auth", step: "password_door" }));
+  return null;
+}
+
+/** Is this the account's password? Asks GoTrue; an account that still holds the typed one moves to the code when it is right. */
+async function checkPassword(admin: SupabaseClient, ip: string | null, user: { id: string; email: string }, door: Door, password: string) {
+  const code = await passwordCode(door.key, password);
+  const answer = await signer(ip).auth.signInWithPassword({ email: user.email, password: door.moved ? code : password });
+  // Two sign-ins at once: the other one has just moved the account, so ask again with the code.
+  if (!door.moved && answer.error?.code === "invalid_credentials") {
+    const now = await openDoor(admin, user.id);
+    if (now?.moved) return await checkPassword(admin, ip, user, now, password);
+  }
+  if (!door.moved && !answer.error && answer.data.session) {
+    const { error } = await admin.rpc("move_password_behind_door", { p_user: user.id, p_code: code });
+    // The person is signed in either way; the account moves at the next sign-in instead.
+    if (error) background(captureServerError(new Error(error.message), { fn: "password-auth", step: "move_password" }));
+  }
+  return answer;
+}
+
 /** Set or change the signed-in person's password (H30). See the header comment for the rules. */
 async function changePassword(req: Request, body: Record<string, unknown>): Promise<Response> {
   const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
@@ -241,6 +283,9 @@ async function changePassword(req: Request, body: Record<string, unknown>): Prom
     hasOwn = Boolean(ok?.length);
   }
 
+  const door = await openDoor(admin, user.id);
+  if (!door) return json({ error: "Busy. Try again in a minute." }, 503);
+
   const ip = callerIp(req);
   const ipKey = await callerIpKey(ip);
   const fresh = freshNonPasswordSignIn(tokenAmr(jwt), Math.floor(Date.now() / 1000));
@@ -267,9 +312,7 @@ async function changePassword(req: Request, body: Record<string, unknown>): Prom
         needCurrent: true,
       }, 429);
     }
-    const { key, headers } = signInKey(ip, secretKey(Deno.env.get("SUPABASE_SECRET_KEYS")), Deno.env.get("SUPABASE_ANON_KEY")!);
-    const signer = createClient(url, key, { auth: { persistSession: false }, global: { headers } });
-    const { data: proof, error: proofErr } = await signer.auth.signInWithPassword({ email: user.email, password: current });
+    const { data: proof, error: proofErr } = await checkPassword(admin, ip, { id: user.id, email: user.email }, door, current);
     if (proofErr?.status === 429) {
       await settleAttempt(admin, gate.id, "void");
       return json({ error: "Too many tries. Please wait a minute and try again." }, 429);
@@ -285,9 +328,10 @@ async function changePassword(req: Request, body: Record<string, unknown>): Prom
     if (current === next) return json({ error: "Choose a password different from the current one." }, 400);
   }
 
+  const nextCode = await passwordCode(door.key, next);
   const { error: updErr } = await admin.auth.admin.updateUserById(user.id, {
-    password: next,
-    app_metadata: { ...meta, password_set_at: new Date().toISOString() },
+    password: nextCode,
+    app_metadata: { ...meta, ...MOVED, password_set_at: new Date().toISOString() },
   });
   if (updErr) {
     if (updErr.code === "weak_password") return json({ error: "Choose a stronger password." }, 400);
@@ -309,9 +353,7 @@ async function changePassword(req: Request, body: Record<string, unknown>): Prom
   // Sign this device straight back in with the new password and hand it the session, so only the
   // other devices are signed out (as before H30). If that fails the password is still set: the app
   // then asks the person to sign in again.
-  const { key: k2, headers: h2 } = signInKey(ip, secretKey(Deno.env.get("SUPABASE_SECRET_KEYS")), Deno.env.get("SUPABASE_ANON_KEY")!);
-  const again = createClient(url, k2, { auth: { persistSession: false }, global: { headers: h2 } });
-  const { data: back, error: backErr } = await again.auth.signInWithPassword({ email: user.email, password: next });
+  const { data: back, error: backErr } = await signer(ip).auth.signInWithPassword({ email: user.email, password: nextCode });
   await keepPushOnlyHere(admin, user.id, tokenSession(jwt), back?.session ? tokenSession(back.session.access_token) : null);
   if (backErr || !back.session) {
     background(logServer("warn", "password-auth", "could not sign the device back in after a change", { error: backErr?.message ?? "no session" }));
