@@ -1188,6 +1188,26 @@ await t("B69: usernameAvailable says a reserved name is taken, as saving it woul
   assert.equal(free.data, true);
 });
 
+await t("a review goes through the contact check of posts and bios; ordinary praise passes", async () => {
+  const send = async (comment: string | null) => {
+    const f = fake(() => ({ data: { id: "r1" }, error: null }));
+    return { r: await runOp("submitReview", { taskId: TASK, rating: 5, comment }, ctx(f)), calls: f.calls };
+  };
+  for (const comment of ["Call him on 98765 43210", "Write to asha@example.com", "See www.example.com", "Lives at flat 302, 2nd floor"]) {
+    const { r, calls } = await send(comment);
+    assert.ok(!r.ok, comment);
+    assert.equal(r.error.code, "CONTACT_DETAILS", comment);
+    assert.match(r.error.message, /^A review is public\./);
+    assert.equal(calls.length, 0, comment);
+  }
+  for (const comment of [null, "Came on time and fixed 2 taps in 30 minutes. Paid 500.",
+    "On time · Great communication · Fair price · Went the extra mile · Careful work"]) {
+    const { r, calls } = await send(comment);
+    assert.ok(r.ok, String(comment));
+    assert.deepEqual(calls[0]?.args, { p_task_id: TASK, p_rating: 5, p_comment: comment });
+  }
+});
+
 await t("409: a hidden person's username shows as taken; if that cannot be asked, saving decides", async () => {
   const ask = async (answer: { data: unknown; error: unknown }) => {
     const f = fake((c) => (c.rpc === "username_taken" ? answer : { data: null, error: null }) as never);

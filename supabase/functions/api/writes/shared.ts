@@ -170,6 +170,12 @@ export function refuseHiddenContacts(text: unknown): void {
   }
 }
 
+/** A review is public, and the two people know each other's number and address: the same check as a post or a bio. */
+export function refuseContactsInReview(text: unknown): void {
+  if (typeof text !== "string" || !findContactIssue(text)) return;
+  throw new OpError("A review is public. Take out the phone number, email, link, chat handle or address.", CONTACT_CODE);
+}
+
 /** A name or username is shown to strangers, so it must not smuggle a number or an email out. */
 export function refuseContactInName(name: unknown): void {
   if (typeof name === "string" && nameCarriesContact(name)) {

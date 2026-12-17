@@ -1,6 +1,6 @@
 import { type Op, MONEY_MAX, OpError, bool, int, isoOrNull, oneOf, rpcOp, str, strOrNull, take, toOpError, uuid, uuidOrNull } from "../core.ts";
 import { catalogArgs, catalogCall, catalogContactRefusal, catalogKind, catalogRefusal } from "../reads.ts";
-import { offerChangedRefusal, taskOnly, walletClosed, invitePicks } from "./shared.ts";
+import { offerChangedRefusal, refuseContactsInReview, taskOnly, walletClosed, invitePicks } from "./shared.ts";
 
 /** Catalog terms, hiring, offers, the work itself, reviews and the closed wallet. */
 export const HIRE_OPS: Record<string, Op> = {
@@ -56,11 +56,11 @@ export const HIRE_OPS: Record<string, Op> = {
   requestRevision: rpcOp("request_revision", (a) => ({ ...taskOnly(a), p_note: strOrNull(a, "note", 2000) })),
   cancelTask: rpcOp("cancel_task", (a) => ({ ...taskOnly(a), p_reason: strOrNull(a, "reason", 2000) })),
   openDispute: rpcOp("open_dispute", (a) => ({ ...taskOnly(a), p_reason: strOrNull(a, "reason", 2000) })),
-  submitReview: rpcOp("submit_review", (a) => ({
-    ...taskOnly(a),
-    p_rating: int(a, "rating", 1, 5),
-    p_comment: strOrNull(a, "comment", 2000),
-  })),
+  submitReview: rpcOp("submit_review", (a) => {
+    const comment = strOrNull(a, "comment", 2000);
+    refuseContactsInReview(comment);
+    return { ...taskOnly(a), p_rating: int(a, "rating", 1, 5), p_comment: comment };
+  }),
   removeListing: async ({ db }, a) => {
     take(await db.rpc("remove_listing", taskOnly(a)));
     return null;

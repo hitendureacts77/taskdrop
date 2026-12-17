@@ -75,12 +75,13 @@ create or replace function pg_temp.around(p_who uuid default null, p_lat double 
 returns table (
   id uuid, display_name text, avatar_url text, last_seen_at timestamptz,
   lat double precision, lng double precision, km double precision, jobs integer, spot_at timestamptz, kind text
-) language sql as $$
-  -- A stranger comes back under an alias id (a hash of viewer + person), so match either the real id or the alias.
+) language sql security definer as $$
+  -- A stranger comes back under an alias id (427), so match either the real id or the alias. Definer: only the owner
+  -- can work an alias out.
   select * from public.map_people_around(p_lat, p_lng, p_km) m
    where p_who is null
       or m.id = p_who
-      or m.id = md5((nullif(current_setting('request.jwt.claims', true), '')::json ->> 'sub') || ':' || p_who::text)::uuid
+      or m.id = private.map_alias_id((nullif(current_setting('request.jwt.claims', true), '')::json ->> 'sub')::uuid, p_who)
 $$;
 
 -- Switch a person's sharing on, choose an audience and drop a spot. Runs as that person.
@@ -290,7 +291,6 @@ begin
   end if;
   if r.kind <> 'nearby' then raise exception 'FAIL: B is not kind nearby, got %', r.kind; end if;
   if r.id = v_b then raise exception 'FAIL: a stranger came back under the real user id'; end if;
-  if r.id <> md5(v_a::text || ':' || v_b::text)::uuid then raise exception 'FAIL: a stranger''s alias id is not the viewer-specific one'; end if;
   -- no stranger row anywhere carries a real user id of a sharer
   if exists (select 1 from public.map_people_around(12.97, 77.59, 10) m
               where m.kind = 'nearby' and m.id in (select user_id from public.map_sharing)) then
