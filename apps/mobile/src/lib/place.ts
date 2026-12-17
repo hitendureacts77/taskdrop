@@ -20,8 +20,11 @@ export function roughPlace(label: string | null | undefined): string | null {
     .filter((x) => !/^(the|a|an)$/i.test(x))
     .filter((x) => !/^[\d\s./#-]+$/.test(x))
     // Door-level pieces: house, flat, plot, door, block numbers, "#45", "12/3".
-    .filter((x) => !/^(flat|house|h\.?\s?no|door|plot|apt|apartment|block|shop|floor|#)\b/i.test(x))
-    .filter((x) => !/^\d+[a-z]?\s*[/-]/i.test(x))
+    .filter((x) => !/^(flat|house|h\.?\s?no|door|plot|apt|apartment|block|shop|floor|wing|room|unit)\b|^#|\bfloor\b/i.test(x))
+    // "12/3", and a bare door code: "B-402", "402A", "H 12".
+    .filter((x) => !/^\d+[a-z]?\s*[/-]|^[a-z]{0,3}\s*[-/]?\s*\d+\s*[-/]?\s*[a-z]?$/i.test(x))
+    // A landmark points at the door as well as a number does.
+    .filter((x) => !/^(near|opp|opposite|behind|beside|next to|in front of)\b/i.test(x))
     // "Ward 104 Kondapur" -> "Kondapur"; "5th Cross, ..." is a street, not an area.
     .map((x) => x.replace(/^ward\s*\d+\s*/i, '').trim())
     .filter((x) => x && !/^\d+(st|nd|rd|th)?\s+(cross|main|street|lane|road)\b/i.test(x))
@@ -77,4 +80,12 @@ export function deviceGeocodeLabel(p: {
     .map((x) => (x ?? '').trim())
     .filter(Boolean)
     .join(', ');
+}
+
+/**
+ * The map's own name for a picked place, sent beside its label so the server never has to guess which part of a
+ * typed address is the area. Undefined when only the typed line is known (an address saved by an older app).
+ */
+export function areaOfPlace(place: { label: string; area?: string; details?: unknown } | null | undefined): string | undefined {
+  return place ? (place.area ?? (place.details ? undefined : place.label)) : undefined;
 }

@@ -8,7 +8,7 @@ const profile = { loc_label: 'Indiranagar', loc_lat: 12.97, loc_lng: 77.64 };
 
 test('a saved home beats the profile location', () => {
   const r = pickDefaultPlace([work('Office'), home('Flat 4')], profile);
-  assert.deepEqual(r, { label: 'Flat 4', lat: 12.9, lng: 77.6, source: 'home' });
+  assert.deepEqual(r, { label: 'Flat 4', area: '', lat: 12.9, lng: 77.6, source: 'home' });
 });
 
 test('the most recent home wins', () => {

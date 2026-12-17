@@ -25,7 +25,7 @@ export const TASK_OPS: Record<string, Op> = {
     const seconds = videoSeconds(media);
     refuseContacts(a.title);
     refuseContacts(description(a));
-    const place = splitPlace(strOrNull(a, "locLabel", 200));
+    const place = splitPlace(strOrNull(a, "locLabel", 200), strOrNull(a, "locArea", 200));
     const row = {
       poster_id: userId,
       pillar: str(a, "pillar", 40),
@@ -96,7 +96,7 @@ export const TASK_OPS: Record<string, Op> = {
 
   updateListing: async (ctx, a) => {
     const { db } = ctx;
-    const place = splitPlace(strOrNull(a, "locLabel", 200));
+    const place = splitPlace(strOrNull(a, "locLabel", 200), strOrNull(a, "locArea", 200));
     refuseContacts(a.title);
     refuseContacts(description(a));
     const row = rows(

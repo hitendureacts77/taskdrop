@@ -243,7 +243,7 @@ export function useAiPostKeep(s: CtxA) {
       ]);
       const d = pickDefaultPlace(recents, profile, guestArea);
       if (!alive || !d || placeRef.current) return;
-      setPlace({ label: d.label, lat: d.lat, lng: d.lng });
+      setPlace({ label: d.label, area: d.area, lat: d.lat, lng: d.lng });
       setPlaceSource(d.source);
     })();
     return () => {

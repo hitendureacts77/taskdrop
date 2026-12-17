@@ -26,6 +26,8 @@ type ProfileLike = {
 
 export type DefaultPlace = {
   label: string;
+  /** The map's name for it, without the door (see lib/place.ts areaOfPlace). */
+  area?: string;
   lat: number;
   lng: number;
   /** Where it came from, so the screen can word it honestly. */
@@ -43,7 +45,8 @@ export function pickDefaultPlace(
 ): DefaultPlace | null {
   for (const p of recents ?? []) {
     if (p?.details?.tag !== 'home' || !p.label || !hasCoords(p.lat, p.lng)) continue;
-    return { label: p.label, lat: p.lat, lng: p.lng as number, source: 'home' };
+    // '' when only the typed line is known: the server then works the area out.
+    return { label: p.label, area: p.area ?? '', lat: p.lat, lng: p.lng as number, source: 'home' };
   }
   // The pin dropped at sign-up saves coordinates only, with no name: still a usable default.
   if (hasCoords(profile?.loc_lat, profile?.loc_lng)) {

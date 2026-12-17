@@ -28,13 +28,14 @@ export async function createListing(
     timeLimitMinutes: input.deliveryDays * 1440,
     category: input.category,
     locLabel: input.locLabel,
+    locArea: input.locLabel,
     locLat: input.locLat,
     locLng: input.locLng,
     kind: 'service',
   });
 }
 
-export const updateListing = (id: string, input: ListingInput) => act<Task>('updateListing', { id, ...input });
+export const updateListing = (id: string, input: ListingInput) => act<Task>('updateListing', { id, ...input, locArea: input.locLabel });
 
 export async function removeListing(id: string): Promise<void> {
   await act<void>('removeListing', { taskId: id });
