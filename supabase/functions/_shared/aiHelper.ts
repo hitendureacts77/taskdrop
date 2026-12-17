@@ -43,7 +43,8 @@ export type ChatMessage = { role: "system" | "user"; content: string };
 /** One line of plain text: control characters out, contact details hidden, spaces squeezed, length capped. */
 export function cleanForAi(raw: unknown, max: number): string {
   // Hidden characters out first, so they cannot split a word past the contact mask or carry text nobody sees.
-  const text = typeof raw === "string" ? stripInvisible(raw) : "";
+  // Only a few times what is kept is read (spaces are squeezed below), as chatCheckText does.
+  const text = typeof raw === "string" ? stripInvisible(raw.slice(0, 4 * max)) : "";
   // deno-lint-ignore no-control-regex
   const flat = text.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/[<>]/g, " ");
   return maskContacts(flat).text.replace(/\s+/g, " ").trim().slice(0, max);

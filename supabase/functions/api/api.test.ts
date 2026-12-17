@@ -19,7 +19,7 @@ import { type Db, MAX_BATCH, OPS, RATE_LIMITS, RecentlyLimited, batchCalls, rate
 import {
   ControlsCache, featureOffMessage, OPEN_CONFIG, parseControls, publicConfig, readClient, refusalFor, type Controls,
 } from "../_shared/controls.ts";
-import { StandingCache, callerFromClaims, cutoffOf, endedBefore, standingOf, tokenFacts } from "./core.ts";
+import { StandingCache, TEXT_MAX, callerFromClaims, cutoffOf, endedBefore, standingOf, tokenFacts } from "./core.ts";
 import { dedupesItself } from "./chat.ts";
 import { MAX_BODY_BYTES, REQUEST_ID_HEADER, readBody, requestIdFrom, withGatewayHeaders } from "./http.ts";
 import {
@@ -216,6 +216,12 @@ await t("contact details are refused on the server, whatever the app does (Phase
   await refused("updateProfileExtras", { bio: PHONE });
   await refused("updateProfileExtras", { workerBio: PHONE });
   await refused("updateProfileExtras", { username: "a@b.com" });
+  // Labels shown to everyone follow the same rule.
+  await refused("createTask", { pillar: "services", title: "Fix tap", benchmarkMinor: 5000, timeLimitMinutes: 30, category: PHONE });
+  await refused("createTask", { pillar: "services", title: "Fix tap", benchmarkMinor: 5000, timeLimitMinutes: 30, skills: ["Plumbing", "a@b.com"] });
+  await refused("updateListing", { id: TASK, title: "Tap repair", description: "", priceMinor: 100, deliveryDays: 1, category: "www.example.com" });
+  await refused("updateProfile", { skills: ["Plumbing", PHONE] });
+  await refused("updateProfileExtras", { languages: ["Telugu", "@ravi_fixes"] });
   // The round-7 walk texts (W2-2, W2-21).
   await refused("placeBid", { taskId: TASK, priceMinor: 5000, timeLimitMinutes: 60, message: "I can do it. Call me 9876543210 or mail a@b.com <script>x</script>" });
   await refused("updateProfileExtras", { workerBio: "I fix things. WhatsApp me on 98765 43210 <script>alert(1)</script> emoji" });
@@ -223,6 +229,26 @@ await t("contact details are refused on the server, whatever the app does (Phase
   const f = fake(() => ({ data: [{ id: "row" }], error: null }));
   const ok = await runOp("placeBid", { taskId: TASK, priceMinor: 5000, timeLimitMinutes: 60, message: "Can do it tomorrow, ••• for details" }, ctx(f));
   assert.equal(ok.ok, true);
+  const skills = await runOp("updateProfile", { skills: ["WhatsApp marketing", "Flat 3D design", "Block printing"] }, ctx(f));
+  assert.equal(skills.ok, true, "the name of an app or a craft is not a contact detail");
+});
+
+await t("a text longer than any field takes is refused before the operation reads it; a description is cut as before", async () => {
+  const long = "a".repeat(TEXT_MAX + 1);
+  for (const [op, args] of [
+    ["updateProfileExtras", { bio: long }], ["placeBid", { taskId: TASK, message: long }], ["searchTasks", { query: long }],
+    ["updateProfile", { skills: [long] }], ["createTask", { title: long }], ["lockBid", { bidId: BID, expectedDueAt: long }],
+  ] as const) {
+    const f = fake();
+    const r = await runOp(op, args as Record<string, unknown>, ctx(f));
+    assert.equal(r.ok, false, op);
+    if (!r.ok) assert.equal(r.error.code, "BAD_ARGS", op);
+    assert.equal(f.calls.length, 0, op);
+  }
+  const f = fake(() => ({ data: [{ id: TASK }], error: null }));
+  const made = await runOp("createTask", { pillar: "services", title: "Fix tap", benchmarkMinor: 5000, timeLimitMinutes: 30, description: long }, ctx(f));
+  assert.equal(made.ok, true);
+  assert.equal((steps(f.calls[0], "insert")[0][0] as { description: string }).description.length, TEXT_MAX);
 });
 
 await t("chat: contact details are refused until the work starts, and allowed after", async () => {
