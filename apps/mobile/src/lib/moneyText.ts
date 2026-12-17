@@ -151,7 +151,7 @@ export function paymentsOffCard(kind: 'hire' | 'invites' | 'payee'): { title: st
   const title = 'Payments aren’t open yet';
   switch (kind) {
     case 'hire':
-      return { title, body: 'Paying in the app is switched off for now, so this task can’t start yet. Nothing was charged. Your hire is kept for 24 hours.' };
+      return { title, body: 'Paying in the app is switched off for now, so this task can’t start yet. Nothing was charged. Your hire is kept for 3 days.' };
     case 'invites':
       return { title, body: 'Paying in the app is switched off for now, so these invites can’t be sent yet. Nothing was charged.' };
     case 'payee':

@@ -241,6 +241,42 @@ export async function runPayout(db: Rpc, cfg: RazorpayXConfig, payoutId: string,
   return { payout: payoutId, done: sent.final ? "sent" : "sending", state };
 }
 
+// -------------------------------------------------------------- before an unpaid hire is ended --
+
+export type UnpaidHold = { id: string; provider: string; provider_order_id: string | null };
+
+/**
+ * Hires about to end unpaid (migration 408): ask the payment company once more whether their order was paid, and
+ * record it if it was, so a payment whose message never reached us keeps the hire instead of ending it. Stops at the
+ * first call that fails: ending the hire is still safe then, because plan_b_mark_paid sends a payment for an ended
+ * hire straight back. Returns what was recorded, by hold.
+ */
+export async function recordPaidBeforeExpiry(
+  db: Rpc,
+  holds: UnpaidHold[],
+  providerFor: (name: string) => Promise<MoneyProvider | null>,
+): Promise<{ recorded: Record<string, string>; failed?: string }> {
+  const recorded: Record<string, string> = {};
+  for (const h of holds) {
+    if (!h.provider_order_id) continue;
+    try {
+      const provider = await providerFor(h.provider);
+      if (!provider) continue;
+      const p = await provider.readPayment(h.provider_order_id);
+      if (!p.paid) continue;
+      const { data, error } = await db.rpc("plan_b_mark_paid", {
+        p_order_id: h.provider_order_id, p_payment_id: p.paymentId ?? null,
+        p_transfer_id: p.transferId ?? null, p_amount_minor: p.amountMinor ?? null,
+      });
+      if (error) throw new Error(`plan_b_mark_paid: ${error.message}`);
+      recorded[h.id] = String(data);
+    } catch (e) {
+      return { recorded, failed: e instanceof Error ? e.message : String(e) };
+    }
+  }
+  return { recorded };
+}
+
 // ----------------------------------------------------------------- what a payment check says --
 
 /** A hold or round as read again after the database answered 'already'. */

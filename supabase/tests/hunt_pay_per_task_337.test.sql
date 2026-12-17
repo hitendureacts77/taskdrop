@@ -250,6 +250,10 @@ begin
   v_err := pg_temp.err_as(v_cust, pg_temp.accept_sql(v_a));
   assert v_err is null, format('5: the same find can be accepted again, got %s', v_err);
   update public.task_holds set expires_at = now() - interval '1 minute' where task_id = v_task and status = 'awaiting_payment';
+  -- 408: the late payment above is still on its way back, and no timer touches a task with money on it.
+  perform public.plan_b_expire_unpaid();
+  assert (select status from public.tasks where id = v_task) = 'LOCKED', '5: not reopened while a refund is on its way';
+  assert public.plan_b_record_move(v_hold.id, 'refund', true, 'ref_late', 'test') = 'refunded', '5: the late payment is back';
   perform public.plan_b_expire_unpaid();
   assert (select status from public.tasks where id = v_task) = 'OPEN', '5: expired, open again';
   assert pg_temp.note(v_cust, v_task, 'hire_expired') like 'The find was not paid for / %'

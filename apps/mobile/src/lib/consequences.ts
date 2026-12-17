@@ -196,7 +196,7 @@ export function postPoints(x: { auto: boolean; hunt: boolean; repeats: boolean; 
     out.push({ icon: 'close', text: 'You can delete it for free until you pay for a find.' });
     return out;
   }
-  if (x.auto) out.push({ icon: 'bolt', text: 'Auto-hire: the first offer that fits your budget and date is hired without asking you. You then have 24 hours to pay.' });
+  if (x.auto) out.push({ icon: 'bolt', text: 'Auto-hire: the first offer that fits your budget and date is hired without asking you. You then have 3 days to pay.' });
   if (x.repeats) out.push({ icon: 'repeat', text: 'Each time it is done, the next one is posted by itself.' });
   out.push({ icon: 'close', text: cancelCostLine(x.cancelRate) });
   return out;
@@ -207,8 +207,8 @@ export function cancelCostLine(cancelRate: number): string {
   return `You can delete it for free until the worker starts. After that it costs ${pct(cancelRate)} of the price, unless they are late.`;
 }
 
-/** Under the steps in the hire question (an unpaid hire ends after 24 hours). */
-export const UNPAID_HIRE_LINE = 'If you do not pay within 24 hours, the hire ends and your task takes offers again.';
+/** Under the steps in the hire question (an unpaid hire ends after 3 days: settings.plan_b_unpaid_hours, migration 408). */
+export const UNPAID_HIRE_LINE = 'If you do not pay within 3 days, the hire ends and your task takes offers again.';
 
 /** decline_offer deletes the offer and blocks a new one from that worker on this task (migration 328). */
 export function declineOfferWords(name: string): AlertWords {

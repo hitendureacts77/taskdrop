@@ -427,8 +427,8 @@ export function EscrowScreen() {
       <RNText style={tx('700', 15, t.colors.accentDeep)}>Waiting for {who ?? (hunt ? 'the finder' : 'the worker')} to add their UPI</RNText>
       <RNText style={tx('400', 13, t.colors.accentDeep, { marginTop: 6, lineHeight: 19.5 })}>
         {hunt
-          ? "We've told them. You'll get a notice the moment you can pay. Nothing is charged until then. If they don't add it within 24 hours, you can accept another find."
-          : "We've told them. You'll get a notice the moment you can pay. Nothing is charged until then. If they don't add it within 24 hours, the hire ends and your task takes offers again. Or pick someone else now."}
+          ? "We've told them. You'll get a notice the moment you can pay. Nothing is charged until then. If they don't add it within 3 days, you can accept another find."
+          : "We've told them. You'll get a notice the moment you can pay. Nothing is charged until then. If they don't add it within 3 days, the hire ends and your task takes offers again. Or pick someone else now."}
       </RNText>
       <Pressy
         onPress={() => setDropAsk(true)}

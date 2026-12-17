@@ -6,7 +6,7 @@ import { serve } from "npm:inngest@4.23.0/edge";
 import { devModeAllowed } from "../_shared/devMode.ts";
 import { configFrom as imageKitConfig } from "../_shared/imagekit.ts";
 import { guardKey, readEnvironment } from "../_shared/keyGuard.ts";
-import { makeProvider, type MoneyProvider, runCapture, runMoves, runPayout, type RazorpayXConfig, usesRazorpayKeys } from "../_shared/money/index.ts";
+import { makeProvider, type MoneyProvider, recordPaidBeforeExpiry, runCapture, runMoves, runPayout, type RazorpayXConfig, usesRazorpayKeys } from "../_shared/money/index.ts";
 import { captureServerError, logServer } from "../_shared/monitoring.ts";
 import { alarmMessage, FORBIDDEN_IN_PRODUCTION, isProductionProject, safetyFindings } from "../_shared/safetyAlarm.ts";
 import { secret } from "../_shared/secrets.ts";
@@ -514,6 +514,20 @@ async function settleCaptures(ids: string[]): Promise<Record<string, string>> {
   return out;
 }
 
+/** 408: hires whose time to pay is over are checked with the payment company before plan_b_expire_unpaid ends them. */
+async function checkBeforeExpiry(): Promise<void> {
+  const { data, error } = await db.from("task_holds").select("id, provider, provider_order_id")
+    .eq("status", "awaiting_payment").lt("expires_at", new Date().toISOString())
+    .not("provider_order_id", "is", null).is("provider_payment_id", null)
+    .order("expires_at").limit(20);
+  if (error) throw new Error(`task_holds: ${error.message}`);
+  if (!data?.length) return;
+  const out = await recordPaidBeforeExpiry(db, data, moneyProvider);
+  if (out.failed) await logServer("warn", "inngest", "could not check an unpaid hire before ending it", { error: out.failed });
+  const n = Object.keys(out.recorded).length;
+  if (n) await logServer("warn", "inngest", "a payment was recorded only when its hire was about to end", { holds: n });
+}
+
 /**
  * Plan B: every waiting release or refund is sent (approval, auto-complete, cancel, dispute and a
  * staff retry all write a money.move event, which runs this at once); unpaid hires past their time
@@ -537,11 +551,14 @@ const moneyMoves = inngest.createFunction(
     if (typeof fundId === "string") return { captured: await settleCaptures([fundId]) };
     if (typeof holdId === "string") return { moved: await settleHolds([holdId]) };
     // The hourly safety net: one step to look, and more only when something waits (review H10).
-    const waiting = await step.run("what waits", async () => ({
-      expired: await call<number>(rpc, "plan_b_expire_unpaid"),
-      due: (await call<string[]>(rpc, "plan_b_moves_due", { p_limit: 50 })) ?? [],
-      captures: (await call<string[]>(rpc, "plan_b_captures_due", { p_limit: 50 })) ?? [],
-    }));
+    const waiting = await step.run("what waits", async () => {
+      await checkBeforeExpiry();
+      return {
+        expired: await call<number>(rpc, "plan_b_expire_unpaid"),
+        due: (await call<string[]>(rpc, "plan_b_moves_due", { p_limit: 50 })) ?? [],
+        captures: (await call<string[]>(rpc, "plan_b_captures_due", { p_limit: 50 })) ?? [],
+      };
+    });
     const moved = waiting.due.length ? await step.run("send moves", () => settleHolds(waiting.due)) : {};
     const captured = waiting.captures.length ? await step.run("send captures", () => settleCaptures(waiting.captures)) : {};
     return { expired: waiting.expired, moved, captured };
