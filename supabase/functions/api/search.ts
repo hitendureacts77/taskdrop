@@ -319,10 +319,13 @@ export function conceptById(id: string): Concept | undefined {
 
 const wordIn = (text: string, w: string) => new RegExp(`(^|[^a-z0-9])${w.replace(/[^a-z0-9 ]/g, "")}(s|es|ing|ed)?([^a-z0-9]|$)`).test(text);
 
+/** How much of a description the line below reads. */
+export const WHY_READS = 2_000;
+
 /** The short grey line on a result card: why it came up. */
 export function whyLine(row: { title?: unknown; description?: unknown; category?: unknown }, u: Understanding): string | null {
   if (!u.query) return null;
-  const text = normalize(`${row.title ?? ""} ${row.category ?? ""} ${row.description ?? ""}`);
+  const text = normalize(`${row.title ?? ""} ${row.category ?? ""} ${String(row.description ?? "").slice(0, WHY_READS)}`);
   const own = u.words.filter((w) => wordIn(text, w));
   const same = u.expanded.filter((w) => wordIn(text, w));
   if (same.length) return `Same need: ${same.slice(0, 2).join(", ")}`;

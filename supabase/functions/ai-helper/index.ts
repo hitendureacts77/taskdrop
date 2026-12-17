@@ -109,7 +109,9 @@ Deno.serve(guarded("ai-helper", async (req: Request) => {
 
   let body: unknown;
   try {
-    body = await req.json();
+    const raw = await readBody(req, MAX_BODY_BYTES);
+    if (!raw.ok) return json({ error: "Bad request" }, raw.reason === "too_large" ? 413 : 400);
+    body = JSON.parse(raw.text);
   } catch {
     return json({ error: "Bad request" }, 400);
   }

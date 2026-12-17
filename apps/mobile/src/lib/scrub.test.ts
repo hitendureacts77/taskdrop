@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { scrubEvent, scrubText } from './scrub.ts';
+import { SCRUB_MAX, scrubEvent, scrubText } from './scrub.ts';
 
 // Built at run time so this file holds no secret-shaped text.
 const jwt = ['{"alg":"HS256"}', '{"role":"anon"}'].map((p) => Buffer.from(p).toString('base64url')).join('.') + '.c2lnbmF0dXJl';
@@ -39,4 +39,17 @@ test('the Edge Function copy is identical to the app copy', () => {
   const a = readFileSync(new URL('./scrub.ts', import.meta.url), 'utf8');
   const b = readFileSync(new URL('../../../../supabase/functions/_shared/scrub.ts', import.meta.url), 'utf8');
   assert.equal(b, a);
+});
+
+test('a long text is cut and scrubbed quickly', () => {
+  for (const piece of ['a', 'eyJ', 'eyJaaaaaaaa.', 'a.', 'a@', '9 ', 'f', 'Bearer ', ' ']) {
+    const text = piece.repeat(250_000 / piece.length);
+    let best = Infinity;
+    for (let i = 0; i < 4 && best > 200; i++) {
+      const t = performance.now();
+      assert.ok(scrubText(text).length <= SCRUB_MAX + 6);
+      best = Math.min(best, performance.now() - t);
+    }
+    assert.ok(best < 200, `${JSON.stringify(piece)} took ${Math.round(best)} ms`);
+  }
 });

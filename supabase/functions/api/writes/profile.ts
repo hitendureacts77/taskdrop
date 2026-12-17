@@ -2,7 +2,7 @@ import { type Op, OpError, RESERVED_USERNAMES, bad, bool, coordOrNull, int, nowI
 import { assertOwnImage, isMediaRef } from "../media.ts";
 import { PROFILE_LIMITS } from "../../_shared/rules.ts";
 import { PROFILE_OWNER_SELECT } from "../columns.ts";
-import { profileRefusal, refuseContacts, assertOwnFolder, refuseHiddenContacts, refuseContactInName, splitPlace, spotOf } from "./shared.ts";
+import { profileRefusal, refuseContacts, refuseContactsInLabels, assertOwnFolder, refuseHiddenContacts, refuseContactInName, splitPlace, spotOf } from "./shared.ts";
 
 /** Profile, presence, map sharing and age. */
 export const PROFILE_WRITE_OPS: Record<string, Op> = {
@@ -24,7 +24,11 @@ export const PROFILE_WRITE_OPS: Record<string, Op> = {
       refuseContactInName(a.displayName);
       patch.display_name = str(a, "displayName", 80);
     }
-    if (a.skills !== undefined) patch.skills = strings(a, "skills", PROFILE_LIMITS.MAX_SKILLS);
+    if (a.skills !== undefined) {
+      const skills = strings(a, "skills", PROFILE_LIMITS.MAX_SKILLS);
+      refuseContactsInLabels(skills);
+      patch.skills = skills;
+    }
     // A saved place is public on a profile: the area only, never the door number.
     if (a.locLabel !== undefined) patch.loc_label = splitPlace(strOrNull(a, "locLabel", 200)).label;
     if (a.locLat !== undefined) patch.loc_lat = coordOrNull(a, "locLat", 90);
@@ -67,7 +71,11 @@ export const PROFILE_WRITE_OPS: Record<string, Op> = {
       patch.worker_bio = workerBio;
     }
     if (bool(a, "workerOnboarded")) patch.worker_onboarded_at = nowIso(ctx);
-    if (a.languages !== undefined) patch.languages = strings(a, "languages", PROFILE_LIMITS.MAX_LANGUAGES, 40);
+    if (a.languages !== undefined) {
+      const languages = strings(a, "languages", PROFILE_LIMITS.MAX_LANGUAGES, 40);
+      refuseContactsInLabels(languages);
+      patch.languages = languages;
+    }
     if (a.intent !== undefined) patch.intent = a.intent == null ? null : oneOf(a, "intent", ["post", "earn", "both"]);
     // Why they earn (migration 179), asked in worker onboarding.
     if (a.earnGoal !== undefined) patch.earn_goal = a.earnGoal == null ? null : oneOf(a, "earnGoal", ["business", "gig", "other"]);

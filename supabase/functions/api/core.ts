@@ -183,6 +183,26 @@ const FIELD_WORDS: Record<string, string> = {
 export const bad = (field: string) =>
   new OpError(FIELD_WORDS[field] ?? "Something in that is not valid. Check it and try again.", "BAD_ARGS");
 
+/** The longest text any field takes: a description. Every other field has its own, smaller, limit. */
+export const TEXT_MAX = 20_000;
+
+/**
+ * Refuses a request carrying a text longer than any field takes, anywhere in its arguments, before an operation reads
+ * one. `description` is left alone: the operations have always kept its first TEXT_MAX characters instead.
+ */
+export function refuseLongText(args: Args): void {
+  const todo: unknown[] = [];
+  for (const [k, v] of Object.entries(args)) if (k !== "description") todo.push(v);
+  while (todo.length > 0) {
+    const v = todo.pop();
+    if (typeof v === "string") {
+      if (v.length > TEXT_MAX) throw new OpError("That text is too long. Make it shorter and try again.", "BAD_ARGS");
+    } else if (v && typeof v === "object") {
+      for (const x of Object.values(v)) todo.push(x);
+    }
+  }
+}
+
 export function uuid(a: Args, k: string): string {
   const v = a[k];
   if (typeof v !== "string" || !UUID.test(v)) throw bad(k);
@@ -265,11 +285,11 @@ export function strings(a: Args, k: string, maxItems = 50, maxLen = 100): string
   return v as string[];
 }
 
-/** An ISO timestamp, or null. */
+/** An ISO timestamp, or null. The longest way a date is written is well under 64 characters. */
 export function isoOrNull(a: Args, k: string): string | null {
   const v = a[k];
   if (v == null) return null;
-  if (typeof v !== "string" || Number.isNaN(Date.parse(v))) throw bad(k);
+  if (typeof v !== "string" || v.length > 64 || Number.isNaN(Date.parse(v))) throw bad(k);
   return v;
 }
 

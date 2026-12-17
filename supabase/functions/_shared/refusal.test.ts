@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { inRefusalShape, refuse, refuseDb, refusalCode, refusalMessage } from "./refusal.ts";
+import { MESSAGE_MAX, dbMessage, inRefusalShape, refuse, refuseDb, refusalCode, refusalMessage } from "./refusal.ts";
 import { isDuplicateReference, linkReference } from "./linkReference.ts";
 import { subOf } from "./tokenSub.ts";
 
@@ -67,4 +67,19 @@ test("subOf: the person id from a token, or null", () => {
   assert.equal(subOf(`${enc({})}.${enc({ sub: "not-a-uuid" })}.sig`), null);
   assert.equal(subOf("garbage"), null);
   assert.equal(subOf(""), null);
+});
+
+test("only the start of a database message is read", () => {
+  const message = "violates ".repeat(30_000);
+  assert.equal(dbMessage({ message }).length, MESSAGE_MAX);
+  let best = Infinity;
+  for (let i = 0; i < 4 && best > 100; i++) {
+    const t = performance.now();
+    assert.equal(refusalCode({ code: "22007", message }), "DB_ERROR");
+    refusalMessage({ code: "22007", message });
+    best = Math.min(best, performance.now() - t);
+  }
+  assert.ok(best < 100, `took ${Math.round(best)} ms`);
+  assert.equal(refusalCode({ message: 'new row violates row-level security policy for table "bids"' }), "FORBIDDEN");
+  assert.equal(refusalCode({ message: "new row violates the insert policy" }), "FORBIDDEN");
 });

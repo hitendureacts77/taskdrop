@@ -8,21 +8,24 @@
 
 const RULES: [RegExp, string][] = [
   // JSON web tokens (Supabase sessions, the anon and service-role keys)
-  [/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g, '[token]'],
+  [/eyJ[A-Za-z0-9_-]{8,}(?:\.[A-Za-z0-9_-]+){0,2}/g, '[token]'],
   // Keys by their well-known prefixes
   [/\b(?:rzp_(?:live|test)_|sb_secret_|sbp_|gh[pousr]_|github_pat_|sntr[yu]s?_|xox[abprs]-|AKIA|ASIA)[A-Za-z0-9_+/=-]{6,}/g, '[key]'],
   [/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, 'Bearer [token]'],
   [/\bprivate_[A-Za-z0-9+/=]{20,}/g, '[key]'],
   // Emails
-  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g, '[email]'],
+  [/[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g, '[email]'],
   // Indian mobile numbers: +91 98765 43210, 098765-43210, 9876543210
   [/(?<![\d.])(?:\+?91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/g, '[phone]'],
   // Any other long run of hex or base64 that looks like a secret (not a dashed id)
   [/(?<![A-Za-z0-9_-])[A-Fa-f0-9]{40,}(?![A-Za-z0-9_-])/g, '[secret]'],
 ];
 
+/** The most of one string that is sent. A log line or a stack trace is far shorter; the rest is cut before the rules run. */
+export const SCRUB_MAX = 20_000;
+
 export function scrubText(text: string): string {
-  let out = text;
+  let out = text.length > SCRUB_MAX ? text.slice(0, SCRUB_MAX) + ' [cut]' : text;
   for (const [re, to] of RULES) out = out.replace(re, to);
   return out;
 }
