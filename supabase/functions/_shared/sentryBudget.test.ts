@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   allowError,
+  allowLog,
   allowSecurity,
   errorBucket,
   harmlessToken,
@@ -12,10 +13,13 @@ import {
   MONTHLY_ALLOWANCE,
   potsFor,
   PRODUCTION_PER_DAY,
+  PRODUCTION_SHARES,
   type Rpc,
+  SAME_LINE_PER_HOUR,
   sentryTrouble,
   tellTeamOnce,
   TESTING_PER_DAY,
+  TESTING_SHARES,
 } from "./sentryBudget.ts";
 
 /** The database's counter, shared by every server copy. */
@@ -103,10 +107,31 @@ test("an attack uses up its own pot only: money errors and other errors still go
   const rpc = sharedCounter();
   let sent = 0;
   for (let i = 0; i < 500; i++) if (await allowSecurity(makeBudget(rpc), pots, "bad_signature", `fn${i % 20}`)) sent++;
-  assert.equal(sent, pots.security);
+  assert.equal(sent, PRODUCTION_SHARES.bad_signature);
   assert.equal(await allowError(makeBudget(rpc), pots, { fn: "money", kind: "Error", message: "x" }), true);
   assert.equal(await allowError(makeBudget(rpc), pots, { fn: "api", kind: "Error", message: "x" }), true);
   assert.equal(await allowSecurity(makeBudget(rpc), pots, "amount_mismatch", "money", "t1"), true);
+});
+
+test("one kind of security event never holds back another, and the shares add up to the pot", async () => {
+  for (const [p, shares] of [[PRODUCTION_PER_DAY, PRODUCTION_SHARES], [TESTING_PER_DAY, TESTING_SHARES]] as const) {
+    assert.equal(Object.values(shares).reduce((a, b) => a + b, 0), p.security);
+    const rpc = sharedCounter();
+    for (const kind of ["refused_login", "app_check_failed", "bad_signature"]) {
+      for (let i = 0; i < 200; i++) await allowSecurity(makeBudget(rpc), p, kind, `fn${i % 20}`);
+    }
+    assert.equal(await allowSecurity(makeBudget(rpc), p, "sms_budget_hit", "phone-auth"), true);
+    assert.equal(await allowSecurity(makeBudget(rpc), p, "sms_code_sent", "phone-auth"), true);
+  }
+});
+
+test("a repeated log line is sent up to its limit over all copies; other lines are not affected", async () => {
+  const rpc = sharedCounter();
+  let sent = 0;
+  for (let i = 0; i < SAME_LINE_PER_HOUR + 50; i++) if (await allowLog(makeBudget(rpc), "warn", "api", "guest rate limited")) sent++;
+  assert.equal(sent, SAME_LINE_PER_HOUR);
+  assert.equal(await allowLog(makeBudget(rpc), "warn", "api", "caller refused"), true);
+  assert.equal(await allowLog(makeBudget(rpc), "error", "api", "guest rate limited"), true);
 });
 
 test("the same problem on many payments is reported for each of them", async () => {
@@ -196,5 +221,6 @@ test("monitoring.ts uses the shared cap, and never holds back a fatal error", ()
   const src = readFileSync(new URL("./monitoring.ts", import.meta.url), "utf8");
   assert.match(src, /if \(level !== "fatal" && !\(await allowError\(/);
   assert.match(src, /if \(!\(await allowSecurity\(/);
+  assert.match(src, /if \(!\(await allowLog\(/);
   assert.match(src, /sentryTrouble\(res\.status/);
 });

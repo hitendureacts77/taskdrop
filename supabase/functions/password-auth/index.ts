@@ -1,9 +1,10 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "jsr:@supabase/supabase-js@2.116.0";
+import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2.116.0";
+import { jsonObject } from "../_shared/body.ts";
 import { background, captureSecurityEvent, captureServerError, guarded, logServer } from "../_shared/monitoring.ts";
 import { signInRefusal } from "../_shared/signInSwitches.ts";
 import { secretKey, signInKey } from "../_shared/forwardedFor.ts";
-import { clientAddress, exactAddressKey } from "../_shared/clientIp.ts";
+import { clientAddress, passwordAddressKey } from "../_shared/clientIp.ts";
 import { freshNonPasswordSignIn, passwordProblem, tokenAmr } from "../_shared/passwordRules.ts";
 
 /**
@@ -18,10 +19,11 @@ import { freshNonPasswordSignIn, passwordProblem, tokenAmr } from "../_shared/pa
  * for supabase.auth.setSession().
  *
  * The account email is never returned, so a username cannot be turned into a
- * phone number. Failed attempts are throttled per username and per IP, over
- * 15 minutes and over a day, by password_sign_in_gate() (migration 088); when
- * the gate cannot be reached the attempt is refused, never waved through. The
- * owner is notified when their username locks (record_password_attempt).
+ * phone number. Tries are counted before the password is looked at, per username
+ * and address together, per address, and (wider) per username, over 15 minutes
+ * and over a day (take_password_attempt, migration 412); when that cannot be
+ * reached the attempt is refused, never waved through. The owner is told when
+ * wrong passwords pile up (settle_password_attempt).
  *
  * Public endpoint (verify_jwt = false): signing in cannot require a session.
  *
@@ -29,7 +31,8 @@ import { freshNonPasswordSignIn, passwordProblem, tokenAmr } from "../_shared/pa
  * `{ action: "change", new_password, current_password? }` with the person's session in
  * Authorization. The new password must pass passwordRules.ts (12 characters and more). Once
  * the person has a password of their own, the current one is needed, unless they signed in
- * by text code or Google in the last 15 minutes: that is the forgotten-password path. Wrong
+ * by text code or Google in the last 15 minutes: that is the forgotten-password path. A first
+ * password always needs such a sign-in. Wrong
  * current passwords count towards the same lock as sign-in. After a change the person gets a
  * security notice. Supabase's own "require current password" setting is on as well, so the
  * app cannot skip this door by calling updateUser itself (accounts made by phone code hold a
@@ -59,7 +62,9 @@ Deno.serve(guarded("password-auth", async (req: Request) => {
 
   let body: Record<string, unknown>;
   try {
-    body = await req.json();
+    const sent = await jsonObject(req);
+    if (!sent) return json({ error: "Bad request" }, 400);
+    body = sent;
   } catch {
     return json({ error: "Bad request" }, 400);
   }
@@ -84,17 +89,15 @@ Deno.serve(guarded("password-auth", async (req: Request) => {
   const ip = callerIp(req);
   const ipKey = await callerIpKey(ip);
 
-  // Fail closed: if the counter cannot be read, no password is tried.
-  const { data: waitMin, error: gateErr } = await admin.rpc("password_sign_in_gate", {
-    p_username: username,
-    p_ip: ipKey,
-  });
-  if (gateErr) {
-    background(logServer("error", "password-auth", "sign-in gate unavailable", { error: gateErr.message }));
-    background(captureServerError(new Error(gateErr.message), { fn: "password-auth", step: "sign_in_gate" }));
+  // The try is counted before the password is looked at (migration 412). Fail closed: not counted, not tried.
+  const gate = await takeAttempt(admin, username, ipKey);
+  if (gate.error !== null) {
+    background(logServer("error", "password-auth", "sign-in gate unavailable", { error: gate.error }));
+    background(captureServerError(new Error(gate.error), { fn: "password-auth", step: "sign_in_gate" }));
     return json({ error: "Sign-in is busy. Try again in a minute." }, 503);
   }
-  if (typeof waitMin === "number" && waitMin > 0) {
+  if (gate.wait > 0) {
+    const waitMin = gate.wait;
     // Someone is guessing passwords; the username stays out of the log.
     background(logServer("warn", "password-auth", "locked out after too many attempts", { wait_minutes: waitMin }));
     const wait = waitMin >= 60 ? `${Math.round(waitMin / 60)} hours` : `${waitMin} minutes`;
@@ -103,13 +106,8 @@ Deno.serve(guarded("password-auth", async (req: Request) => {
 
   const record = (ok: boolean) => {
     if (!ok) background(captureSecurityEvent("refused_login", "password-auth"));
-    return recordAttempt(ok);
+    return settleAttempt(admin, gate.id, ok ? "ok" : "wrong");
   };
-  const recordAttempt = (ok: boolean) =>
-    admin.rpc("record_password_attempt", { p_username: username, p_ip: ipKey, p_ok: ok }).then(
-      ({ error }) => { if (error) background(logServer("error", "password-auth", "could not record attempt", { error: error.message })); },
-      () => {},
-    );
 
   const { data: profile } = await admin
     .from("profiles")
@@ -144,12 +142,14 @@ Deno.serve(guarded("password-auth", async (req: Request) => {
   if (signInErr?.status === 429) {
     // GoTrue's own limit, not a wrong password: say so, and do not count it as a failed try.
     background(logServer("warn", "password-auth", "auth rate limit reached", { forwarded: "sb-forwarded-for" in headers }));
+    await settleAttempt(admin, gate.id, "void");
     return json({ error: "Too many tries. Please wait a minute and try again." }, 429);
   }
   if (signInErr || !signedIn.session) {
-    // A closed account is refused by GoTrue only once the password is right, so saying so
-    // gives nothing away about who has an account.
+    // GoTrue answers this for a closed account before it looks at the password, so it says nothing about the
+    // password. It counts as a try like any other.
     if (signInErr?.code === "user_banned") {
+      await record(false);
       return json({ error: "This account is closed. Contact support." }, 403);
     }
     await record(false);
@@ -172,11 +172,28 @@ function callerIp(req: Request): string | null {
 }
 
 /**
- * What password_attempts stores for the address (migration 373): a hash of the exact address keyed with the server
- * key, so the per-address lockout counts as before but the table never holds the address itself.
+ * What password_attempts stores for the address (migration 373): a hash of the address (IPv6 by /64) keyed with
+ * the server key, so the table never holds the address itself.
  */
 function callerIpKey(ip: string | null): Promise<string | null> {
-  return exactAddressKey("pw-ip", ip, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  return passwordAddressKey("pw-ip", ip, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+}
+
+type Gate = { error: string } | { error: null; wait: number; id: number | null };
+
+/** May a password be tried for this name from this address? Counts the try as it answers (migration 412). */
+async function takeAttempt(admin: SupabaseClient, username: string, ipKey: string | null): Promise<Gate> {
+  const { data, error } = await admin.rpc("take_password_attempt", { p_username: username, p_ip: ipKey });
+  const row = (Array.isArray(data) ? data[0] : data) as { wait_minutes?: unknown; attempt_id?: unknown } | null | undefined;
+  if (error || typeof row?.wait_minutes !== "number") return { error: error?.message ?? "no answer" };
+  return { error: null, wait: row.wait_minutes, id: typeof row.attempt_id === "number" ? row.attempt_id : null };
+}
+
+/** How a counted try went. If this cannot be written the try stays counted as a wrong one. */
+async function settleAttempt(admin: SupabaseClient, id: number | null, result: "ok" | "wrong" | "void"): Promise<void> {
+  if (id === null) return;
+  const { error } = await admin.rpc("settle_password_attempt", { p_id: id, p_result: result });
+  if (error) background(logServer("error", "password-auth", "could not record attempt", { error: error.message }));
 }
 
 /** Set or change the signed-in person's password (H30). See the header comment for the rules. */
@@ -227,17 +244,24 @@ async function changePassword(req: Request, body: Record<string, unknown>): Prom
   const ip = callerIp(req);
   const ipKey = await callerIpKey(ip);
   const fresh = freshNonPasswordSignIn(tokenAmr(jwt), Math.floor(Date.now() / 1000));
+  if (!hasOwn && !fresh) {
+    // Nothing to type that proves who this is, so it takes a sign-in from the last 15 minutes.
+    return json({
+      error: "To set a password, sign out, sign in again with your mobile number or Google, then set it within 15 minutes.",
+      needSignIn: true,
+    }, 403);
+  }
   if (hasOwn && !fresh) {
     if (!current) {
       return json({ error: "Enter your current password.", needCurrent: true }, 400);
     }
     // The same lock as sign-in: someone with an open session cannot guess the old password for ever.
-    const { data: waitMin, error: gateErr } = await admin.rpc("password_sign_in_gate", { p_username: username, p_ip: ipKey });
-    if (gateErr) {
-      background(captureServerError(new Error(gateErr.message), { fn: "password-auth", step: "change_gate" }));
+    const gate = await takeAttempt(admin, username, ipKey);
+    if (gate.error !== null) {
+      background(captureServerError(new Error(gate.error), { fn: "password-auth", step: "change_gate" }));
       return json({ error: "Busy. Try again in a minute." }, 503);
     }
-    if (typeof waitMin === "number" && waitMin > 0) {
+    if (gate.wait > 0) {
       return json({
         error: "Too many wrong passwords. Sign in again with your mobile number, then set a new password within 15 minutes.",
         needCurrent: true,
@@ -246,12 +270,16 @@ async function changePassword(req: Request, body: Record<string, unknown>): Prom
     const { key, headers } = signInKey(ip, secretKey(Deno.env.get("SUPABASE_SECRET_KEYS")), Deno.env.get("SUPABASE_ANON_KEY")!);
     const signer = createClient(url, key, { auth: { persistSession: false }, global: { headers } });
     const { data: proof, error: proofErr } = await signer.auth.signInWithPassword({ email: user.email, password: current });
-    if (proofErr?.status === 429) return json({ error: "Too many tries. Please wait a minute and try again." }, 429);
+    if (proofErr?.status === 429) {
+      await settleAttempt(admin, gate.id, "void");
+      return json({ error: "Too many tries. Please wait a minute and try again." }, 429);
+    }
     if (proofErr || !proof.session) {
       background(captureSecurityEvent("refused_login", "password-auth"));
-      await admin.rpc("record_password_attempt", { p_username: username, p_ip: ipKey, p_ok: false }).then(() => {}, () => {});
+      await settleAttempt(admin, gate.id, "wrong");
       return json({ error: "That is not your current password.", needCurrent: true }, 401);
     }
+    await settleAttempt(admin, gate.id, "void");
     // The check made a session of its own; end it so it is not left signed in somewhere.
     background(admin.auth.admin.signOut(proof.session.access_token, "local").then(() => {}, () => {}));
     if (current === next) return json({ error: "Choose a password different from the current one." }, 400);
@@ -284,9 +312,34 @@ async function changePassword(req: Request, body: Record<string, unknown>): Prom
   const { key: k2, headers: h2 } = signInKey(ip, secretKey(Deno.env.get("SUPABASE_SECRET_KEYS")), Deno.env.get("SUPABASE_ANON_KEY")!);
   const again = createClient(url, k2, { auth: { persistSession: false }, global: { headers: h2 } });
   const { data: back, error: backErr } = await again.auth.signInWithPassword({ email: user.email, password: next });
+  await keepPushOnlyHere(admin, user.id, tokenSession(jwt), back?.session ? tokenSession(back.session.access_token) : null);
   if (backErr || !back.session) {
     background(logServer("warn", "password-auth", "could not sign the device back in after a change", { error: backErr?.message ?? "no session" }));
     return json({ ok: true, signedOut: true });
   }
   return json({ ok: true, access_token: back.session.access_token, refresh_token: back.session.refresh_token });
+}
+
+/** The session a Supabase access token belongs to (the caller has already checked the token). */
+function tokenSession(jwt: string): string | null {
+  try {
+    const part = (jwt.split(".")[1] ?? "").replace(/-/g, "+").replace(/_/g, "/");
+    const sid = (JSON.parse(atob(part.padEnd(Math.ceil(part.length / 4) * 4, "="))) as { session_id?: unknown }).session_id;
+    return typeof sid === "string" ? sid : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The change ended every session, so notifications stop on every phone but this one (migration 413): this device's
+ * token moves to its new session, the rest go. With no new session, all go; the app registers again at sign-in.
+ */
+async function keepPushOnlyHere(admin: SupabaseClient, userId: string, before: string | null, now: string | null): Promise<void> {
+  if (before && now) {
+    await admin.from("push_tokens").update({ session_id: now }).eq("user_id", userId).eq("session_id", before);
+  }
+  const rest = admin.from("push_tokens").delete().eq("user_id", userId);
+  const { error } = await (now ? rest.or(`session_id.is.null,session_id.neq.${now}`) : rest);
+  if (error) background(logServer("error", "password-auth", "could not stop notifications elsewhere", { error: error.message }));
 }

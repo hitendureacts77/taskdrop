@@ -24,6 +24,16 @@
 /** The supabase-js / PostgREST error fields this reads. */
 export type DbRefusal = { message?: string | null; code?: string | null; details?: string | null; hint?: string | null };
 
+/**
+ * The start of a database message, which is all any rule here needs: the database may quote the value it refused,
+ * however long that is.
+ */
+export const MESSAGE_MAX = 1_000;
+export const dbMessage = (err: DbRefusal): string => (err.message ?? "").slice(0, MESSAGE_MAX);
+
+/** A row-level security, grant or policy failure. Never shown as it is. */
+export const DENIED_TEXT = /row-level security|permission denied|violates[^\n]{0,200}policy/i;
+
 export const GENERIC = "Something went wrong. Please try again.";
 const DENIED = "You do not have permission to do that.";
 const DUPLICATE = "That already exists.";
@@ -40,12 +50,12 @@ export function refusalCode(err: DbRefusal): string {
   const hint = (err.hint ?? "").trim();
   if (WORD.test(hint)) return hint;
   const state = err.code ?? "";
-  const raw = err.message ?? "";
+  const raw = dbMessage(err);
   if (state === "P0001") {
     const detail = (err.details ?? "").trim();
     return WORD.test(detail) ? detail : "REFUSED";
   }
-  if (state === "42501" || /row-level security|permission denied|violates.*policy/i.test(raw)) return "FORBIDDEN";
+  if (state === "42501" || DENIED_TEXT.test(raw)) return "FORBIDDEN";
   if (state === "23505" || /duplicate key|already exists/i.test(raw)) return "DUPLICATE";
   if (state === "23503") return "GONE";
   if (INVALID_STATES.has(state)) return "INVALID";
@@ -54,11 +64,11 @@ export function refusalCode(err: DbRefusal): string {
 
 /** The plain-words message for a database error. Never a table, column or policy name. */
 export function refusalMessage(err: DbRefusal): string {
-  const raw = err.message ?? "";
+  const raw = dbMessage(err);
   if ((err.code ?? "") === "P0001" && raw) return raw.replace(/^.*?ERROR:\s*/, "");
   // A refusal a SQL function raised on purpose with 42501 (e.g. "You cannot send an offer on this task." when one of
   // the two has blocked the other) is written for people: show it. A row-level security or grant failure is not.
-  if ((err.code ?? "") === "42501" && raw && !/row-level security|permission denied|violates.*policy|relation|table|column/i.test(raw)) {
+  if ((err.code ?? "") === "42501" && raw && !DENIED_TEXT.test(raw) && !/relation|table|column/i.test(raw)) {
     return raw.replace(/^.*?ERROR:\s*/, "");
   }
   switch (refusalCode({ ...err, hint: null, details: null })) {

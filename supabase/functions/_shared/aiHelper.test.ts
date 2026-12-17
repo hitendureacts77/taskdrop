@@ -184,3 +184,9 @@ test("without a draft the post is still written, and every answer must appear", 
   assert.doesNotMatch(user!.content, /<draft/);
   assert.match(user!.content, /<request>\nFix my tap\n<\/request>/);
 });
+
+test("only a few times the kept length is read", () => {
+  const t = performance.now();
+  assert.equal(cleanForAi("a".repeat(250_000), PROMPT_MAX).length, PROMPT_MAX);
+  assert.ok(performance.now() - t < 500);
+});

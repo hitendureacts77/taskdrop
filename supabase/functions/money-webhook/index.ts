@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2.116.0";
-import { CALLER_GONE_LOG, CALLER_GONE_STATUS, unlessGone } from "../_shared/callerGone.ts";
+import { readBody } from "../_shared/body.ts";
+import { CALLER_GONE_LOG, CALLER_GONE_STATUS } from "../_shared/callerGone.ts";
 import { background, guarded, captureSecurityEvent, captureServerError, logServer } from "../_shared/monitoring.ts";
 import { secret } from "../_shared/secrets.ts";
 import { type MoneyProvider, runMoves, type WebhookEvent } from "../_shared/money/index.ts";
@@ -56,12 +57,14 @@ Deno.serve(guarded("money-webhook", async (req: Request) => {
 
   // Razorpay needs no environment to read a signature or send a refund (only the simulated provider does).
   const keys: RazorpayConfig = { keyId, keySecret, webhookSecret };
-  const raw = await unlessGone(() => req.text());
-  if (raw === null) {
+  const read = await readBody(req);
+  if (!read.ok) {
+    if (read.reason === "too_large") return json({ ok: false, error: "The request is too large", code: "TOO_LARGE" }, 413);
     // Razorpay hung up mid-request; it sends the event again.
     background(logServer("info", "money-webhook", CALLER_GONE_LOG));
     return json({ ok: false, error: "The request did not arrive in full", code: "CALLER_GONE" }, CALLER_GONE_STATUS);
   }
+  const raw = read.text;
   let event = await taskdropAccountProvider(keys).verifyWebhook(raw, req.headers);
   if (!event && payoutsSecret && payoutsSecret !== webhookSecret) {
     event = await taskdropAccountProvider({ ...keys, webhookSecret: payoutsSecret }).verifyWebhook(raw, req.headers);
@@ -133,10 +136,13 @@ async function applyPayout(admin: SupabaseClient, event: WebhookEvent): Promise<
     return json({ ok: true, result: "not_ours" });
   }
   const ok = event.payoutState === "processed";
-  const rec = await admin.rpc("plan_b_record_payout", {
-    p_payout_id: payoutId, p_ok: ok, p_ref: event.payoutRef ?? null, p_utr: ok ? event.utr ?? null : null,
-    p_note: ok ? null : event.note ?? null, p_final: true,
-  });
+  // The bank sent the money back: this can come after "processed", so it has its own record (426).
+  const rec = event.payoutState === "reversed"
+    ? await admin.rpc("plan_b_payout_returned", { p_payout_id: payoutId, p_ref: event.payoutRef ?? null, p_note: event.note ?? null })
+    : await admin.rpc("plan_b_record_payout", {
+      p_payout_id: payoutId, p_ok: ok, p_ref: event.payoutRef ?? null, p_utr: ok ? event.utr ?? null : null,
+      p_note: ok ? null : event.note ?? null, p_final: true,
+    });
   if (rec.error) {
     await Promise.all([
       logServer("error", "money-webhook", "could not record the payout", { event: event.raw, error: rec.error.message }),

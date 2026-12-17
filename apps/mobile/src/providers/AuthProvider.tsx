@@ -637,6 +637,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const linkGoogle = useCallback(async () => {
+    // The server accepts a new sign-in way only within 15 minutes of signing in (migration 413). Said here first, so
+    // nobody goes through Google to be refused at the end; if it cannot be read, the server still decides.
+    const { data: level } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    const signedInAt = Math.max(
+      0,
+      ...(level?.currentAuthenticationMethods ?? []).flatMap((m) =>
+        typeof m === 'string' || /^(totp|mfa.*|token_refresh|anonymous)$/.test(m.method) ? [] : [m.timestamp]),
+    );
+    if (signedInAt > 0 && Date.now() / 1000 - signedInAt > 15 * 60) {
+      throw new Error('To link Google, sign out, sign in again, then link it within 15 minutes.');
+    }
     const isWeb = Platform.OS === 'web' && typeof window !== 'undefined';
     const redirectTo = isWeb ? window.location.origin : Linking.createURL('auth-callback');
     // Linking is a Supabase Auth setting ("Allow manual linking"); when it is

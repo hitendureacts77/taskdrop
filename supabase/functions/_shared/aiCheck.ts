@@ -114,7 +114,7 @@ export function parseBriefNote(raw: string | null, numbers: BriefNumbers, attent
 
 function parseJson(raw: string | null): Record<string, unknown> | null {
   if (!raw) return null;
-  const text = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+  const text = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/```$/, "");
   try {
     const v = JSON.parse(text);
     return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;

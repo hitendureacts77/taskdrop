@@ -57,11 +57,21 @@ Under current Plan B a second setting picks how the worker is paid:
 | `money_payout_rail` | What happens on approval | Needs |
 |---|---|---|
 | `manual_bank` (default) | A payout row "due" appears in admin **Payouts**. Staff pay from the bank app and type the UTR. | nothing |
-| `razorpayx` | Inngest job sends it with RazorpayX `POST /v1/payouts` (idempotency key = payout key); webhook marks it sent. | RazorpayX current account, secret `RAZORPAYX_ACCOUNT_NUMBER` |
+| `razorpayx` | Inngest job sends it with RazorpayX `POST /v1/payouts` (idempotency key = the payout row's id); webhook marks it sent. | RazorpayX current account, secret `RAZORPAYX_ACCOUNT_NUMBER` |
 
 Each hold keeps the provider it was paid with (`task_holds.provider`) and each payout row keeps its rail, so a
 switch never breaks money already in flight. Switching rails needs no worker action: payout details are kept
 (see below) and a RazorpayX contact + fund account is made on the first RazorpayX payout.
+
+**One payout is one transfer (migration 426).** A RazorpayX payout is `failed` only when RazorpayX says so, or refused
+it and has nothing under our reference. Every other answer leaves it `sending`: after 10 minutes the job looks it up by
+reference, then repeats the same request. Its destination is fixed from the first attempt (`private.payout_sends`,
+removed when there is an answer), staff cannot mark it failed meanwhile, and one still `sending` after 3 hours is asked
+about. Money the bank sends back (`payout.reversed`, also after `processed`) makes it `failed` again with
+`returned_at` set and a `payout_returned` ledger line; staff then pay it by hand.
+
+**Closing an account (migration 425).** An account with a payout due, sending or failed cannot be deleted. When it is
+deleted, its UPI ID or bank account is removed at once; `worker_payouts` keeps the amount, dates, status and reference.
 
 ## A3. Database contract (migration 341, `20261210100000_341_taskdrop_account_hold.sql`)
 
@@ -82,8 +92,10 @@ switch never breaks money already in flight. Switching rails needs no worker act
 |---|---|---|
 | `plan_b_save_destination` | `p_user uuid, p_method text, p_upi text, p_account_number text, p_ifsc text, p_name text` | void |
 | `plan_b_payouts_to_send` | `p_limit int default 20` | `setof uuid` (due rows with rail razorpayx; none while `money_paused`) |
-| `plan_b_claim_payout` | `p_payout_id uuid` | jsonb `{payout_id, key, amount_minor, worker_id, method, upi, account_number, ifsc, holder_name, razorpayx_contact_id, razorpayx_fund_account_id}` or null. Claim lasts 10 min, status -> 'sending'. Refused (null) while `money_paused`. |
-| `plan_b_save_razorpayx_ids` | `p_user uuid, p_contact_id text, p_fund_account_id text` | void |
+| `plan_b_claim_payout` | `p_payout_id uuid` | jsonb `{payout_id, key, amount_minor, worker_id, method, upi, account_number, ifsc, holder_name, razorpayx_contact_id, razorpayx_fund_account_id, attempts}` or null. Claim lasts 10 min, status -> 'sending'. Refused (null) while `money_paused`. |
+| `plan_b_save_payout_ids` (426, replaces `plan_b_save_razorpayx_ids`) | `p_payout_id uuid, p_contact_id text, p_fund_account_id text` | void |
+| `plan_b_payout_returned` (426) | `p_payout_id uuid, p_ref text, p_note text` | text status. The bank sent the money back; repeats and late messages change nothing. |
+| `plan_b_payouts_to_check` (426) | `p_limit int default 20` | `id, provider_payout_id` of payouts `sending` for 3 hours |
 | `plan_b_record_payout` | `p_payout_id uuid, p_ok boolean, p_ref text, p_utr text, p_note text, p_final boolean` | text status. `p_ok and p_final` -> 'sent' (+ ledger `paid_out`, worker told). `p_ok and not p_final` -> stays 'sending' with ref (RazorpayX "processing"; the webhook finishes it). `not p_ok` -> 'failed' (staff told). |
 | `plan_b_payout_by_ref` | `p_ref text` | uuid (for the webhook) |
 
@@ -123,7 +135,7 @@ the account at that moment. Refunds are unchanged (a real Razorpay refund).
 
 `supabase/functions/_shared/money/razorpayxPayouts.ts`: `sendPayout(cfg & { accountNumber }, claim, f)` makes the
 contact and fund account when the ids are missing (returns them to save), then `POST /v1/payouts` with header
-`X-Payout-Idempotency: <key>`, mode `UPI` / `IMPS`, purpose `payout`, `queue_if_low_balance: true`.
+`X-Payout-Idempotency: <payout id>` (4 to 36 characters), mode `UPI` / `IMPS`, purpose `payout`, `queue_if_low_balance: true`.
 
 ## A5. Risks to keep in front of the owner
 

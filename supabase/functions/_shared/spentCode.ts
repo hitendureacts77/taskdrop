@@ -1,5 +1,6 @@
 /**
- * A code that may no longer be used: too many wrong guesses, or past its time (account sweep, 2 Dec 2026).
+ * A code that may no longer be used because it is past its time (account sweep, 2 Dec 2026). A code whose tries are used
+ * up stays as it is since migration 412: the tries of one side end, the other side's do not.
  *
  * These paths used to delete the person's auth_codes row. That row also holds this number's send count and the
  * 60-second wait, so deleting it gave both back: five wrong guesses, then a new code at once, as often as the

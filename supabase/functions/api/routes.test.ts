@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { OPS } from "./ops.ts";
-import { API_GROUPS, GROUP_OF, endpointOf, requestFor, routeOf } from "./routes.ts";
+import { API_GROUPS, GROUP_OF, OP_NAME_MAX, endpointOf, requestFor, routeOf } from "./routes.ts";
 
 test("every operation has exactly one endpoint, and every endpoint is a real operation", () => {
   const filed = Object.values(API_GROUPS).flat();
@@ -71,4 +71,12 @@ test("requestFor: the endpoint's op wins; a body naming another op is refused", 
   // The old single address: the body is the request, exactly as before.
   const legacy = routeOf("/api");
   assert.deepEqual(requestFor(legacy, { op: "placeBid", args: { a: 1 } }), { op: "placeBid", args: { a: 1 } });
+});
+
+test("requestFor: an op that could not be a name is refused", () => {
+  const legacy = routeOf("/api");
+  assert.equal(requestFor(legacy, { op: "x".repeat(OP_NAME_MAX + 1), args: {} }), null);
+  assert.equal(requestFor(legacy, { op: ["getTask"], args: {} }), null);
+  assert.deepEqual(requestFor(legacy, { args: {} }), { args: {} });
+  assert.ok(Object.keys(GROUP_OF).every((op) => op.length <= OP_NAME_MAX));
 });

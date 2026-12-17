@@ -1,10 +1,10 @@
-import { type Op, OpError, bad, coordOrNull, int, oneOf, priceMinor, rows, str, strOrNull, strings, uuid, uuidOrNull } from "../core.ts";
+import { type Args, type Op, OpError, bad, coordOrNull, int, oneOf, priceMinor, rows, str, strOrNull, strings, uuid, uuidOrNull } from "../core.ts";
 import { assertOwnImage, isMediaRef } from "../media.ts";
 import { assertChatOpen, insertChatMessage } from "../chat.ts";
 import { PRICE_LIMITS, PROOF_LIMITS, priceUnitProblem } from "../../_shared/rules.ts";
 import { findContactIssue } from "../../_shared/contacts.ts";
 import { BID_SELECT, PROOF_SELECT, TASK_PARTY_SELECT } from "../columns.ts";
-import { quoteRefusal, CONTACT_CODE, refuseContacts, posterOptions, IDEA_KINDS, uniqueIsNotAFlag, assertOwnFolder, assertOwnMediaPath, refuseHiddenContacts, CONTACTS_OPEN, dueAtOrNull, topUpPct, splitPlace, keepAddress, videoSeconds, cleanMilestones, offerTerms, description, proofFile } from "./shared.ts";
+import { quoteRefusal, CONTACT_CODE, refuseContacts, refuseContactsInLabels, posterOptions, IDEA_KINDS, uniqueIsNotAFlag, assertOwnFolder, assertOwnMediaPath, refuseHiddenContacts, CONTACTS_OPEN, dueAtOrNull, topUpPct, splitPlace, keepAddress, videoSeconds, cleanMilestones, offerTerms, description, proofFile } from "./shared.ts";
 
 /** Posting and editing tasks, offers, proofs and messages. */
 export const TASK_OPS: Record<string, Op> = {
@@ -23,13 +23,17 @@ export const TASK_OPS: Record<string, Op> = {
     if (media != null && isMediaRef(media.path)) await assertOwnImage(ctx, media.path, ["task"]);
     const milestones = cleanMilestones(a.milestones ?? []);
     const seconds = videoSeconds(media);
-    refuseContacts(a.title);
+    const title = str(a, "title", 300);
+    refuseContacts(title);
     refuseContacts(description(a));
+    const category = strOrNull(a, "category", 100);
+    const skills = strings(a, "skills");
+    refuseContactsInLabels([category, ...skills]);
     const place = splitPlace(strOrNull(a, "locLabel", 200), strOrNull(a, "locArea", 200));
     const row = {
       poster_id: userId,
       pillar: str(a, "pillar", 40),
-      title: str(a, "title", 300),
+      title,
       description: description(a),
       // A request needs at least the smallest amount; a service listing may say "from 0" while it is being set up.
       benchmark_minor: a.kind === "service"
@@ -45,8 +49,8 @@ export const TASK_OPS: Record<string, Op> = {
       loc_label: place.label,
       loc_lat: coordOrNull(a, "locLat", 90),
       loc_lng: coordOrNull(a, "locLng", 180),
-      category: strOrNull(a, "category", 100),
-      skills: strings(a, "skills"),
+      category,
+      skills,
       difficulty: a.difficulty == null ? null : oneOf(a, "difficulty", ["easy", "medium", "hard"]),
       assignment_mode: oneOf(a, "assignmentMode", ["bids", "auto"], "bids"),
       due_at: dueAtOrNull(a),
@@ -97,19 +101,22 @@ export const TASK_OPS: Record<string, Op> = {
   updateListing: async (ctx, a) => {
     const { db } = ctx;
     const place = splitPlace(strOrNull(a, "locLabel", 200), strOrNull(a, "locArea", 200));
-    refuseContacts(a.title);
+    const title = str(a, "title", 300);
+    refuseContacts(title);
     refuseContacts(description(a));
+    const category = strOrNull(a, "category", 100);
+    refuseContactsInLabels([category]);
     const row = rows(
       await db
         .from("tasks")
         .update({
-          title: str(a, "title", 300),
+          title,
           description: description(a),
           // A service's price is optional (owner, 1 Dec 2026): 0 is "no price, ask me for a quote" (the tasks
           // check allows it for services, migration 148); any other price is at least the smallest amount.
           benchmark_minor: a.priceMinor === 0 ? 0 : priceMinor(a, "priceMinor", PRICE_LIMITS.MIN_MINOR, PRICE_LIMITS.MAX_MINOR),
           time_limit_minutes: int(a, "deliveryDays", 0, 3650) * 1440,
-          category: strOrNull(a, "category", 100),
+          category,
           loc_label: place.label,
           loc_lat: coordOrNull(a, "locLat", 90),
           loc_lng: coordOrNull(a, "locLng", 180),

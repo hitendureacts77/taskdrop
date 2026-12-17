@@ -40,7 +40,8 @@ export const NEEDS_ACCOUNT_CODE = "NEEDS_ACCOUNT";
  *   * per network (an IPv6 /48, an IPv4 /24, migration 157): one caller with many addresses of its own network cannot
  *     use up the budget of everyone else; checked before the shared row;
  *   * all guests over the soft ceiling: only light reads run, heavy ones answer BUSY;
- *   * over the hard ceiling: nothing runs (503).
+ *   * over the hard ceiling: only light reads, and only for networks that have asked for little this minute (an eighth
+ *     of their own limit), out of a reserve of half the hard ceiling (migration 422); everyone else gets 503.
  * If the counter cannot be reached, a much smaller budget kept by this instance applies (GuestLocalLimit), with
  * light reads only: an outage of the limiter never opens the service key to everyone.
  */
@@ -144,25 +145,33 @@ export class GuestLocalLimit {
 }
 
 /**
- * Remembers, for the rest of the current minute, that the counter said "busy" (all guests over the hard ceiling), so
- * this instance stops asking: a flood of refused requests then costs no database call and no write on the shared row.
- * Fixed one-minute windows like the counter's own. Only the counter's own answer sets it, never the stand-in budget.
+ * Remembers, for the rest of the current minute, which networks the counter answered "busy" (all guests over the hard
+ * ceiling), so this instance stops asking for them: their refused requests then cost no database call and no write.
+ * Other networks are still asked about, because a quiet one may use the reserve. Fixed one-minute windows like the
+ * counter's own. Only the counter's own answer sets it, never the stand-in budget. Past `max` networks in one minute
+ * everyone is refused without asking.
  */
 export class GuestCeiling {
   private window = -1;
-  constructor(private now: () => number = Date.now) {}
-  /** True while the current minute is known to be over the hard ceiling. */
-  over(): boolean {
-    return this.window === Math.floor(this.now() / 60_000);
+  private nets = new Set<string>();
+  constructor(private now: () => number = Date.now, private max = 2_000) {}
+  /** True while this network is known to be refused for the current minute. */
+  over(net: string): boolean {
+    return this.window === Math.floor(this.now() / 60_000) && (this.nets.size >= this.max || this.nets.has(net));
   }
-  mark(): void {
-    this.window = Math.floor(this.now() / 60_000);
+  mark(net: string): void {
+    const w = Math.floor(this.now() / 60_000);
+    if (w !== this.window) {
+      this.window = w;
+      this.nets.clear();
+    }
+    if (this.nets.size < this.max) this.nets.add(net);
   }
 }
 
 /**
  * Count one guest request (migration 157): against the address (`key`), the wider network (`net`) and all guests
- * together. A minute already known to be over the hard ceiling answers "busy" at once, without asking. If the counter
+ * together. A network already answered "busy" this minute gets it again at once, without asking. If the counter
  * errors, answers something unexpected or cannot be reached, the instance's own small budget decides instead:
  * bounded, never open. `onDown` hears why, for the log.
  */
@@ -175,14 +184,14 @@ export async function guestSpend(
   onDown: (why: string) => void = () => {},
   ceiling: GuestCeiling = new GuestCeiling(),
 ): Promise<GuestVerdict> {
-  if (ceiling.over()) return "busy";
+  if (ceiling.over(net)) return "busy";
   try {
     const r = await db.rpc("api_guest_spend", {
       p_key: key, p_net: net, p_cost: cost, p_limit: GUEST_READS_PER_MINUTE, p_net_limit: GUEST_NET_PER_MINUTE,
       p_soft: GUEST_ALL_SOFT_PER_MINUTE, p_hard: GUEST_ALL_HARD_PER_MINUTE,
     });
     if (!r.error && (r.data === "ok" || r.data === "heavy_off" || r.data === "limited" || r.data === "busy")) {
-      if (r.data === "busy") ceiling.mark();
+      if (r.data === "busy") ceiling.mark(net);
       return r.data;
     }
     onDown(r.error ? r.error.message : "unexpected answer");

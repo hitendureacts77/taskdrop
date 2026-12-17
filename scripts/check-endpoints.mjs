@@ -47,7 +47,7 @@ export const FUNCTIONS = {
 // per-person limit (its rate argument is required), so it counts as both.
 const LOGIN = /\bauth\s*\.\s*(getUser|getClaims)\s*\(|\bcheckCaller\s*\(/;
 const LIMIT = /_shared\/rateLimit|\bcheckCaller\s*\(|\bapi_rate_(hit|spend)\b|\btake_places_(quota|search)\b/;
-const OWN_LIMIT = /\bhit_auth_send_ip\b|\bpassword_sign_in_gate\b/;
+const OWN_LIMIT = /\bhit_auth_send_ip\b|\btake_password_attempt\b/;
 const SIGNATURE = /x-razorpay-signature|INNGEST_SIGNING_KEY|handleWebhook\s*\(|x-hub-signature-256|\buploadPlace\s*\(/;
 
 /** What the no-account door must keep (supabase/functions/api/guest.ts, migration 154). */

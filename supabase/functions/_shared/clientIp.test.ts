@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { addressScope, clientAddress, exactAddressKey, hashedKey, networkScope, signInAddressKey, signedInAddressKey } from './clientIp.ts';
+import { addressScope, clientAddress, passwordAddressKey, hashedKey, networkScope, signInAddressKey, signedInAddressKey } from './clientIp.ts';
 import { IP_RATE_LIMITS, RATE_LIMITS, spendRateWithAddress } from '../api/ops.ts';
 import type { Db } from '../api/core.ts';
 
@@ -137,12 +137,14 @@ test('sign-in address keys: hashed, IPv6 by /64, labels kept apart, never the ad
   assert.equal(await signInAddressKey('auth-send', '', 's'), await hashedKey('auth-send|unknown', 's'));
 });
 
-test('password lockout key: the exact address, hashed; null without one', async () => {
-  const k = await exactAddressKey('pw-ip', ' 203.0.113.5 ', 's');
+test('password lockout key: an IPv4 address or an IPv6 /64, hashed; null without one', async () => {
+  const k = await passwordAddressKey('pw-ip', ' 203.0.113.5 ', 's');
   assert.match(k ?? '', UUID);
-  assert.equal(k, await exactAddressKey('pw-ip', '203.0.113.5', 's'));
-  // Exact address: two addresses in one /64 stay two lockout counters, as before.
-  assert.notEqual(await exactAddressKey('pw-ip', '2001:db8::1', 's'), await exactAddressKey('pw-ip', '2001:db8::2', 's'));
-  assert.equal(await exactAddressKey('pw-ip', null, 's'), null);
-  assert.equal(await exactAddressKey('pw-ip', '  ', 's'), null);
+  assert.equal(k, await passwordAddressKey('pw-ip', '203.0.113.5', 's'));
+  // An IPv4 address keeps the key it had before 412, so its counts carry on.
+  assert.equal(k, await hashedKey('pw-ip|203.0.113.5', 's'));
+  assert.equal(await passwordAddressKey('pw-ip', '2001:db8::1', 's'), await passwordAddressKey('pw-ip', '2001:db8::2', 's'));
+  assert.notEqual(await passwordAddressKey('pw-ip', '2001:db8::1', 's'), await passwordAddressKey('pw-ip', '2001:db8:0:1::1', 's'));
+  assert.equal(await passwordAddressKey('pw-ip', null, 's'), null);
+  assert.equal(await passwordAddressKey('pw-ip', '  ', 's'), null);
 });

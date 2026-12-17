@@ -2,6 +2,7 @@ import { type Args, type Ctx, type DbError, type Op, OpError, bad, bool, isoOrNu
 import { UPLOAD_EXTS, assertOwnImage, isMediaRef } from "../media.ts";
 import { publicArea } from "../../_shared/place.ts";
 import { MEDIA, OFFER_LIMITS, PRICE_LIMITS, TOP_UP_PCTS } from "../../_shared/rules.ts";
+import { DENIED_TEXT, dbMessage } from "../../_shared/refusal.ts";
 import { contactIssueMessage, findContactIssue, maskContacts, nameCarriesContact, profileIssueMessage } from "../../_shared/contacts.ts";
 
 /**
@@ -11,12 +12,12 @@ import { contactIssueMessage, findContactIssue, maskContacts, nameCarriesContact
 
 /** A refused quote, in words a worker can act on. */
 export function quoteRefusal(err: DbError): OpError {
-  const raw = err.message ?? "";
+  const raw = dbMessage(err);
   const alreadySent = "You have already sent an offer for this task. You can edit it, but not send a second one.";
   if (/already sent an offer|cannot be taken back/i.test(raw)) return new OpError(alreadySent, "DUPLICATE");
   if (/no longer taking offers/i.test(raw)) return new OpError(raw, "CLOSED");
   if (/duplicate|unique/i.test(raw)) return new OpError(alreadySent, "DUPLICATE");
-  if (/row-level security|violates.*policy/i.test(raw)) {
+  if (DENIED_TEXT.test(raw)) {
     return new OpError(
       "You cannot send an offer for this one — it is either your own request, or it is no longer open.",
       "DENIED",
@@ -147,12 +148,32 @@ export async function huntPhoto(ctx: Ctx, a: Args): Promise<string | null> {
   return path;
 }
 
+/**
+ * A category, a skill or a language: a word or two, shown as a label to everyone. A phone number, an email, a link or
+ * an @handle is refused; the name of an app is not ("WhatsApp marketing" is a real skill).
+ */
+export function refuseContactsInLabels(labels: (string | null)[]): void {
+  for (const label of labels) {
+    if (!label) continue;
+    const issue = findContactIssue(label);
+    if (issue === "phone" || issue === "email" || issue === "link" || (issue === "handle" && /(?:^|\s)@/.test(label))) {
+      throw new OpError("A category, skill or language can’t have a phone number, email, link or handle in it.", CONTACT_CODE);
+    }
+  }
+}
+
 /** A quote, a proof summary or a worker bio: anything the app would have hidden is refused. */
 export function refuseHiddenContacts(text: unknown): void {
   if (typeof text !== "string" || text === "") return;
   if (maskContacts(text).masked) {
     throw new OpError("Phone numbers, emails, links and chat handles can’t be shared here. They are shared automatically once a task starts.", CONTACT_CODE);
   }
+}
+
+/** A review is public, and the two people know each other's number and address: the same check as a post or a bio. */
+export function refuseContactsInReview(text: unknown): void {
+  if (typeof text !== "string" || !findContactIssue(text)) return;
+  throw new OpError("A review is public. Take out the phone number, email, link, chat handle or address.", CONTACT_CODE);
 }
 
 /** A name or username is shown to strangers, so it must not smuggle a number or an email out. */

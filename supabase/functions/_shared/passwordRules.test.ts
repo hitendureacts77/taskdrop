@@ -64,6 +64,12 @@ test('a text-code or Google sign-in in the last 15 minutes counts as fresh; a pa
   assert.equal(server.freshNonPasswordSignIn([{ method: 'password', timestamp: now - 10 }], now), false);
   // The latest entry decides: a password sign-in after a text code is not fresh.
   assert.equal(server.freshNonPasswordSignIn([{ method: 'otp', timestamp: now - 100 }, { method: 'password', timestamp: now - 10 }], now), false);
+  // A second factor, or keeping a session open, is not signing in: the sign-in before it decides.
+  for (const method of ['totp', 'mfa/webauthn', 'token_refresh']) {
+    assert.equal(server.freshSignIn([{ method: 'otp', timestamp: now - 5000 }, { method, timestamp: now - 10 }], now), false);
+    assert.equal(server.freshNonPasswordSignIn([{ method: 'password', timestamp: now - 20 }, { method, timestamp: now - 10 }], now), false);
+    assert.equal(server.freshNonPasswordSignIn([{ method: 'otp', timestamp: now - 20 }, { method, timestamp: now - 10 }], now), true);
+  }
   assert.equal(server.freshNonPasswordSignIn([], now), false);
   assert.equal(server.freshNonPasswordSignIn([{ method: 'otp', timestamp: 'soon' }], now), false);
   // Any kind of sign-in, for payout details: the latest one, in the last 15 minutes.

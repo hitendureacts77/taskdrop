@@ -71,3 +71,33 @@ test("a phone number written in other digits, emoji or words is caught; counting
   }
   assert.equal(server.nameCarriesContact("९८७६५४३२१०"), true);
 });
+
+test("the rules answer quickly on the longest text a field takes, whatever it is made of", () => {
+  const size = 20_000;
+  const starts = ["", "flat", "1", "my", "a (at) b", "x at y"];
+  const pieces = [" ", "a", "1", ".", "a.", "a ", "1 ", "@", "a@", "a@b.", "+", "(", "flat ", "#1 ", "1-1 ", "at ", "nine ", "www."];
+  for (const start of starts) {
+    for (const piece of pieces) {
+      const text = (start + piece.repeat(size / piece.length)).slice(0, size - 1) + "!";
+      // The best of a few runs, so a busy machine does not fail the test.
+      let best = Infinity;
+      for (let i = 0; i < 4 && best > 200; i++) {
+        const t = performance.now();
+        server.findContactIssue(text);
+        server.maskContacts(text);
+        server.nameCarriesContact(text);
+        best = Math.min(best, performance.now() - t);
+      }
+      assert.ok(best < 200, `${JSON.stringify(start + piece)} took ${Math.round(best)} ms`);
+    }
+  }
+});
+
+test("addresses are still caught however the number is written", () => {
+  for (const text of ["flat 12", "Flat no. 12B", "house number: 4", "flat  #  12", "plot - 7", "door no 3", "shop12", "12 th cross", "12th  main", "4 street"]) {
+    assert.equal(server.findContactIssue(text), "address", text);
+  }
+  for (const text of ["flat screen TV, 2 people", "house cleaning for 3 hours", "3 people at the main gate"]) {
+    assert.equal(server.findContactIssue(text), null, text);
+  }
+});

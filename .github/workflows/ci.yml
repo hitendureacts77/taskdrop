@@ -73,6 +73,10 @@ jobs:
       - name: type-check phone sign-in and the WhatsApp webhook
         run: deno check --node-modules-dir=none supabase/functions/phone-auth/index.ts supabase/functions/whatsapp-webhook/index.ts
 
+      # A forgotten import in `api` passed every check above and would have answered 500 to every call.
+      - name: every function can start (no missing names)
+        run: node scripts/check-functions-load.mjs
+
   # Ground rule 4 (docs/UPGRADE_PLAN.md): until Phase 9 the old app (`main`) shares the database
   # and the `api` function with the upgrade. This runs the operations the old app calls through
   # both versions of `api` and fails if the new one refuses what the old accepted or answers with

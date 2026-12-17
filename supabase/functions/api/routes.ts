@@ -120,6 +120,9 @@ export function routeOf(pathname: string): Route {
   return { kind: "op", op, group: group as ApiGroup };
 }
 
+/** The longest name an operation may have; the longest real one is far shorter. */
+export const OP_NAME_MAX = 64;
+
 /**
  * The `{ op, args }` the rest of the function works with, from the endpoint and the body.
  * An endpoint's own op wins; a body that names a different op is a mistake and is refused (null).
@@ -128,6 +131,8 @@ export function routeOf(pathname: string): Route {
 export function requestFor(route: Route, body: unknown): { op?: unknown; args?: unknown } | null {
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
   const b = body as { op?: unknown; args?: unknown };
+  // Only something that could be a name goes further: the op is written to the logs.
+  if (b.op !== undefined && (typeof b.op !== "string" || b.op.length > OP_NAME_MAX)) return null;
   if (route.kind === "legacy") return b;
   const op = route.kind === "op" ? route.op : route.kind;
   if (b.op !== undefined && b.op !== op) return null;

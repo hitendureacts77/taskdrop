@@ -11,7 +11,7 @@
  */
 
 import { refusalFor } from "../_shared/controls.ts";
-import { type Ctx, type Db, type DbResult, GENERIC, OpError, type Op, AGE_REQUIRED_MESSAGE, USERNAME_OPS, USERNAME_REQUIRED_MESSAGE } from "./core.ts";
+import { type Ctx, type Db, type DbResult, GENERIC, OpError, type Op, AGE_REQUIRED_MESSAGE, USERNAME_OPS, USERNAME_REQUIRED_MESSAGE, refuseLongText } from "./core.ts";
 import { hideExactSeen } from "./lastSeen.ts";
 import { MEDIA_OPS } from "./media.ts";
 import { sharedAnswer } from "./publicMemo.ts";
@@ -65,6 +65,33 @@ export class RecentlyLimited {
   }
 }
 
+/** How many reads one person may have running ahead of the limiter's answer, per instance: three full batches. */
+export const OVERLAP_MAX = 60;
+
+/**
+ * The reads running ahead of the limiter's answer, per person. Up to OVERLAP_MAX may; the next ones wait for the
+ * limiter first, so a burst costs no more than the limit allows. Nobody is refused here.
+ */
+export class Overlapping {
+  private running = new Map<string, number>();
+
+  constructor(private max = OVERLAP_MAX) {}
+
+  /** True when these reads may start now. Call `done` with the same cost once the limiter has answered. */
+  take(userId: string, cost: number): boolean {
+    const now = this.running.get(userId) ?? 0;
+    if (now + cost > this.max) return false;
+    this.running.set(userId, now + cost);
+    return true;
+  }
+
+  done(userId: string, cost: number): void {
+    const left = (this.running.get(userId) ?? 0) - cost;
+    if (left > 0) this.running.set(userId, left);
+    else this.running.delete(userId);
+  }
+}
+
 /** Which limit an operation counts against. Unknown names count as reads (they are refused anyway). */
 export function rateBucket(name: unknown): RateBucket {
   if (name === "createUpload" || name === "attachMedia") return "upload";
@@ -95,11 +122,30 @@ export function batchCalls(args: unknown): BatchCall[] | null {
   return calls;
 }
 
-/** How many requests a call counts against the limiter: one, or one per call inside a batch. */
+/**
+ * Reads that do the work of several, in units of one light read. A search by words goes through every open post and a
+ * catalogue check asks the language model, so each counts as 5: still 60 a minute for one person, about three times
+ * what typing a search all minute long makes.
+ */
+const READ_COST: Readonly<Record<string, number>> = {
+  searchTasks: 5, searchTasksWithPosters: 5, checkCatalogTerm: 5, searchFallbacks: 4, searchSuggest: 3,
+};
+
+function costOf(name: unknown, args: unknown): number {
+  if (typeof name !== "string" || !Object.hasOwn(READ_COST, name)) return 1;
+  // Without words it is the plain list, like any other read.
+  const q = args && typeof args === "object" ? (args as { q?: unknown }).q : undefined;
+  if (name.startsWith("searchTasks") && !(typeof q === "string" && q.trim())) return 1;
+  return READ_COST[name];
+}
+
+/** What a call counts against the limiter: its own weight, or the sum over a batch's calls (never over 100). */
 export function rateCost(name: unknown, args: unknown): number {
-  if (name !== "batch") return 1;
+  if (name !== "batch") return costOf(name, args);
   const raw = args && typeof args === "object" ? (args as { calls?: unknown }).calls : undefined;
-  return Array.isArray(raw) ? Math.max(1, Math.min(raw.length, MAX_BATCH)) : 1;
+  if (!Array.isArray(raw)) return 1;
+  const sum = raw.slice(0, MAX_BATCH).reduce<number>((n, c) => n + costOf(c?.op, c?.args), 0);
+  return Math.max(1, Math.min(sum, 100));
 }
 
 /**
@@ -201,6 +247,7 @@ export async function runOp(name: unknown, args: unknown, ctx: Ctx, onUnexpected
   }
   const started = performance.now();
   try {
+    refuseLongText(a);
     // Only the same-for-everyone reads, and only while the admin switch is on, may share one answer (3.5b layer D).
     const data = (await sharedAnswer(name, a, ctx, () => op(ctx, a))) ?? null;
     // Nobody's exact last-seen time leaves the server except their own (H65).
