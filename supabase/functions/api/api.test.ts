@@ -2385,6 +2385,12 @@ await t("a typed door address stays private: only the area is published (P2-21, 
   const keep = f.calls.find((c) => c.rpc === "set_task_address");
   assert.ok(keep, "the full line went to the owner-only table");
   assert.deepEqual((keep!.args as Record<string, unknown>).p_address, full);
+  // The map's own name for the pin is the label when the app sends it: nothing typed is in it.
+  const m = fake();
+  await runOp("createTask", { pillar: "services", title: "Move a sofa", benchmarkMinor: 5000, timeLimitMinutes: 60, locLabel: "A-402, Casa Rouge, Kondapur", locArea: "Kondapur" }, ctx(m));
+  const named = m.calls.find((c) => c.table === "tasks")!.steps.find(([n]) => n === "insert")![1][0] as { loc_label: string };
+  assert.equal(named.loc_label, "Kondapur");
+  assert.equal((m.calls.find((c) => c.rpc === "set_task_address")!.args as Record<string, unknown>).p_address, "A-402, Casa Rouge, Kondapur");
   // A plain area, or no place, stores nothing private.
   const g = fake();
   await runOp("createTask", { pillar: "services", title: "Move a sofa", benchmarkMinor: 5000, timeLimitMinutes: 60, locLabel: "Madhapur, Hyderabad" }, ctx(g));

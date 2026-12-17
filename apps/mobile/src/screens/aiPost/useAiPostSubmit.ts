@@ -8,13 +8,14 @@ import { ideaKindOf } from '../../lib/onlyOnTaskDrop';
 import { isNeedsAccount } from '../../lib/guest';
 import { createTask  } from '../../data/api';
 import { needsFor } from '../../lib/hunt';
+import { areaOfPlace } from '../../lib/place';
 import { needsSafetyCard } from '../../lib/safetyCard';
 import { pickedHasPassed, postingDue, pillarFor, type Brief } from '../../lib/taskBrief';
 import { dropEnhanceAfterSignIn, saveWizard } from '../../lib/postWizardStore';
 import type { CtxD } from './useAiPostPrice';
 
 export function useAiPostSubmit(s: CtxD) {
-  const { params, back, reset, go, flash, celebrate, userId, guest, draftOwner, postRef, enhanceRef, setMode, similar, draftId, phase, prompt, brief, aiUsed, title, description, category, media, whenKey, customDue, priceUnit, priceQty, mode, place, remote, posting, setPosting, postingRef, setSafetyOpen, setGuestSheet, setGuestFor, postedFromGuest, opts, resumeArmed, snapshot, cancelSave, forget, enhance, cancelEnhance, topUpPct, postedRate, price, milestones } = s;
+  const { params, back, reset, go, flash, celebrate, userId, guest, draftOwner, postRef, enhanceRef, setMode, similar, draftId, phase, prompt, brief, aiUsed, title, description, category, media, whenKey, customDue, priceUnit, priceQty, mode, place, placeSource, remote, posting, setPosting, postingRef, setSafetyOpen, setGuestSheet, setGuestFor, postedFromGuest, opts, resumeArmed, snapshot, cancelSave, forget, enhance, cancelEnhance, topUpPct, postedRate, price, milestones } = s;
   const post = async (safetySeen = false) => {
     if (guest) {
       // Kept with "post when back" before the sign-in page opens: on the web that page replaces this
@@ -65,6 +66,8 @@ export function useAiPostSubmit(s: CtxD) {
         flag: whenKey === 'now' && !opts.hunt ? 'urgent' : 'none',
         media,
         locLabel: remote ? 'Remote' : (place?.label ?? null),
+        // A post kept from before carried the Home address without its area: '' lets the server work it out.
+        locArea: remote ? null : placeSource === 'home' ? (place?.area ?? '') : (areaOfPlace(place) ?? null),
         locLat: remote ? null : (place?.lat ?? null),
         locLng: remote ? null : (place?.lng ?? null),
         category,
