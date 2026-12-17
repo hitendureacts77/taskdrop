@@ -1,5 +1,5 @@
 import { type Op, OpError, bool, int, oneOf, rpcOp, str, strOrNull, take, uuid, uuidOrNull } from "../core.ts";
-import { supportPhotos, feedbackFiles } from "./shared.ts";
+import { supportPhotos, feedbackFiles, refuseContactsInNotes } from "./shared.ts";
 
 /** Feedback, task questions, support tickets and referrals. */
 export const SUPPORT_OPS: Record<string, Op> = {
@@ -21,20 +21,37 @@ export const SUPPORT_OPS: Record<string, Op> = {
   // ---- the public feedback board (migration 136) ----
   postFeedbackIdea: rpcOp("feedback_board_post", (a) => {
     const attachments = feedbackFiles(a);
+    // The board is public: the shared contact check first (T38), the database keeps its own as a second layer.
+    const title = str(a, "title", 120, 3);
+    const body = str(a, "body", 2000, 0);
+    refuseContactsInNotes(title);
+    refuseContactsInNotes(body);
     return {
-      p_title: str(a, "title", 120, 3),
-      p_body: str(a, "body", 2000, 0),
+      p_title: title,
+      p_body: body,
       p_category: oneOf(a, "category", ["feature", "improvement", "bug", "other"], "feature"),
       // The four-argument form (migration 206) only when there are files; the older one otherwise.
       ...(attachments.length ? { p_attachments: attachments } : {}),
     };
   }),
   voteFeedbackIdea: rpcOp("feedback_board_vote", (a) => ({ p_post: uuid(a, "postId"), p_on: bool(a, "on", true) })),
-  commentFeedbackIdea: rpcOp("feedback_board_comment", (a) => ({ p_post: uuid(a, "postId"), p_body: str(a, "body", 1000) })),
+  commentFeedbackIdea: rpcOp("feedback_board_comment", (a) => {
+    const body = str(a, "body", 1000);
+    refuseContactsInNotes(body);
+    return { p_post: uuid(a, "postId"), p_body: body };
+  }),
 
   // ---- questions on a task (migration 140) ----
-  askTaskQuestion: rpcOp("task_question_ask", (a) => ({ p_task: uuid(a, "taskId"), p_body: str(a, "body", 300, 3) })),
-  answerTaskQuestion: rpcOp("task_question_answer", (a) => ({ p_question: uuid(a, "questionId"), p_answer: str(a, "answer", 500) })),
+  askTaskQuestion: rpcOp("task_question_ask", (a) => {
+    const body = str(a, "body", 300, 3);
+    refuseContactsInNotes(body);
+    return { p_task: uuid(a, "taskId"), p_body: body };
+  }),
+  answerTaskQuestion: rpcOp("task_question_answer", (a) => {
+    const answer = str(a, "answer", 500);
+    refuseContactsInNotes(answer);
+    return { p_question: uuid(a, "questionId"), p_answer: answer };
+  }),
 
   // Help requests. taskId and attachments (migration 280) are optional, so older apps send what they always did; the
   // database checks the task is the caller's (poster or hired worker) and the photos are the caller's own.

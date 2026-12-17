@@ -5,7 +5,7 @@
 --      ai_chat_daily_cap uses; total_cap when the day total is used up (and the kind counter is given back); an unknown
 --      kind raises 22023. take_ai_check('brief') stops at 3 a day.
 --   2. flag_chat_message: a rules flag files a report (no reporter, source rules, target message, open); a second rules
---      flag by the same sender in the same task within 24 h files nothing but still counts chat_flags; an ai flag on a
+--      flag by the same sender in the same task within 24 h files no new report (433: it is added to the open one) and counts chat_flags; an ai flag on a
 --      rules-flagged message appends " · AI ..." to that report and returns its id, a second AI note is not appended;
 --      an ai flag on an unflagged message from another sender files a new report with source ai; a missing message
 --      returns null; a bad source raises.
@@ -201,9 +201,12 @@ begin
     raise exception 'FAIL: the rules report has the wrong shape: %', to_jsonb(rep);
   end if;
 
-  -- Second rules flag, same sender and task: nothing filed, still counted.
+  -- Second rules flag, same sender and task: no new report (433: it is added to the open one), still counted.
   v_r2 := public.flag_chat_message(m2, 'rules', 'asks for cash');
-  if v_r2 is not null then raise exception 'FAIL: a second rules flag from the same sender filed a report'; end if;
+  if v_r2 is distinct from v_r1 then raise exception 'FAIL: a second rules flag from the same sender filed a report'; end if;
+  if (select count(*) from public.reports where target_type = 'message' and target_id in (m1, m2)) <> 1 then
+    raise exception 'FAIL: a second rules flag from the same sender filed a report';
+  end if;
   if private.day_count('chat_flags', private.sms_today(), '') <> 2 then
     raise exception 'FAIL: chat_flags should be 2, got %', private.day_count('chat_flags', private.sms_today(), '');
   end if;

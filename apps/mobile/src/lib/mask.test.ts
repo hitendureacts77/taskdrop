@@ -36,3 +36,14 @@ test('phone numbers and emails are still hidden', () => {
   assert.equal(maskContacts('call 98765 43210 now').masked, true);
   assert.equal(maskContacts('write to a@b.com').masked, true);
 });
+
+test('T38: a number split by _ / or hidden characters is caught; dates, times and PIN codes are not', () => {
+  for (const text of ['98765_43210', '98/76/54/32/10', '98765\u200b43210', '+91_98765_43210']) {
+    assert.equal(findContactIssue(text), 'phone', text);
+    assert.equal(maskContacts(text).masked, true, text);
+  }
+  for (const text of ['12/10/2026', '10/12/2026 - 14/12/2026', 'at 10:30 - 12:30', '₹ 2,00,000', 'a 10x12 room', 'Flat 12/3 560034']) {
+    assert.notEqual(findContactIssue(text), 'phone', text);
+    assert.equal(maskContacts(text).masked, false, text);
+  }
+});

@@ -1,5 +1,6 @@
 import { type Op, MONEY_MAX, OpError, bool, int, isoOrNull, oneOf, rpcOp, str, strOrNull, take, toOpError, uuid, uuidOrNull } from "../core.ts";
 import { catalogArgs, catalogCall, catalogContactRefusal, catalogKind, catalogRefusal } from "../reads.ts";
+import { findOffPlatform } from "../../_shared/offPlatform.ts";
 import { offerChangedRefusal, refuseContactsInReview, taskOnly, walletClosed, invitePicks } from "./shared.ts";
 
 /** Catalog terms, hiring, offers, the work itself, reviews and the closed wallet. */
@@ -53,7 +54,27 @@ export const HIRE_OPS: Record<string, Op> = {
   startTask: rpcOp("start_task", taskOnly),
   markWorkDone: rpcOp("mark_work_done", taskOnly),
   confirmRelease: rpcOp("confirm_release", taskOnly),
-  requestRevision: rpcOp("request_revision", (a) => ({ ...taskOnly(a), p_note: strOrNull(a, "note", 2000) })),
+  // The change note is saved as a chat message ("Changes asked: ...", migration 337), so the payment-dodge rules read it
+  // too (T39): a hit looks up that message and files it for staff like any other chat message. Nothing is refused.
+  requestRevision: async (ctx, a) => {
+    const note = strOrNull(a, "note", 2000);
+    const out = take(await ctx.db.rpc("request_revision", { ...taskOnly(a), p_note: note }));
+    if (note && ctx.chatGuard && findOffPlatform(note)) {
+      try {
+        const sent = await ctx.db
+          .from("messages")
+          .select("id, body")
+          .eq("task_id", uuid(a, "taskId"))
+          .eq("sender_id", ctx.userId)
+          .like("body", "Changes asked: %")
+          .order("created_at", { ascending: false })
+          .limit(1);
+        const row = (sent.data as { id?: unknown; body?: unknown }[] | null)?.[0];
+        if (row && typeof row.id === "string" && typeof row.body === "string") ctx.chatGuard(row.id, row.body);
+      } catch { /* the revision is already saved; the check is a bonus */ }
+    }
+    return out;
+  },
   cancelTask: rpcOp("cancel_task", (a) => ({ ...taskOnly(a), p_reason: strOrNull(a, "reason", 2000) })),
   openDispute: rpcOp("open_dispute", (a) => ({ ...taskOnly(a), p_reason: strOrNull(a, "reason", 2000) })),
   submitReview: rpcOp("submit_review", (a) => {

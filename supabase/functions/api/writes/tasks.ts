@@ -30,6 +30,8 @@ export const TASK_OPS: Record<string, Op> = {
     const skills = strings(a, "skills");
     refuseContactsInLabels([category, ...skills]);
     const place = splitPlace(strOrNull(a, "locLabel", 200), strOrNull(a, "locArea", 200));
+    // N1: the label is public, so a phone number typed into the place is refused (the street address stays private).
+    refuseContactsInLabels([place.label]);
     const row = {
       poster_id: userId,
       pillar: str(a, "pillar", 40),
@@ -101,6 +103,7 @@ export const TASK_OPS: Record<string, Op> = {
   updateListing: async (ctx, a) => {
     const { db } = ctx;
     const place = splitPlace(strOrNull(a, "locLabel", 200), strOrNull(a, "locArea", 200));
+    refuseContactsInLabels([place.label]);
     const title = str(a, "title", 300);
     refuseContacts(title);
     refuseContacts(description(a));
@@ -236,7 +239,11 @@ export const TASK_OPS: Record<string, Op> = {
     const saved = await insertChatMessage(ctx, taskId, body, clientId);
     // Payment-dodge check (F.19): never blocks; files the message for staff in the background.
     const savedId = (saved as { id?: unknown } | null)?.id;
-    if (ctx.chatGuard && typeof savedId === "string" && !body.startsWith("::media::")) ctx.chatGuard(savedId, body);
+    // The guard reads the saved text, not the sent text: a resend with the same client id returns the first row, and
+    // it is that row's words that count (T39).
+    const savedBody = (saved as { body?: unknown } | null)?.body;
+    const guarded = typeof savedBody === "string" ? savedBody : body;
+    if (ctx.chatGuard && typeof savedId === "string" && !guarded.startsWith("::media::")) ctx.chatGuard(savedId, guarded);
     return saved;
   },
 };
