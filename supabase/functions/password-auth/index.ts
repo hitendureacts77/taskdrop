@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2.116.0";
+import { jsonObject } from "../_shared/body.ts";
 import { background, captureSecurityEvent, captureServerError, guarded, logServer } from "../_shared/monitoring.ts";
 import { signInRefusal } from "../_shared/signInSwitches.ts";
 import { secretKey, signInKey } from "../_shared/forwardedFor.ts";
@@ -61,7 +62,9 @@ Deno.serve(guarded("password-auth", async (req: Request) => {
 
   let body: Record<string, unknown>;
   try {
-    body = await req.json();
+    const sent = await jsonObject(req);
+    if (!sent) return json({ error: "Bad request" }, 400);
+    body = sent;
   } catch {
     return json({ error: "Bad request" }, 400);
   }

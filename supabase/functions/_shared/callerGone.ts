@@ -26,13 +26,3 @@ export function callerGone(e: unknown): boolean {
   if (DROPPED.has(e.name)) return true;
   return e.name === "Http" && /^error reading a body from connection\b/i.test(e.message);
 }
-
-/** What `read` gives, or null when the caller hung up meanwhile. Any other error is thrown on. */
-export async function unlessGone<T>(read: () => Promise<T>): Promise<T | null> {
-  try {
-    return await read();
-  } catch (e) {
-    if (callerGone(e)) return null;
-    throw e;
-  }
-}

@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2.116.0";
-import { CALLER_GONE_LOG, CALLER_GONE_STATUS, unlessGone } from "../_shared/callerGone.ts";
+import { readBody } from "../_shared/body.ts";
+import { CALLER_GONE_LOG, CALLER_GONE_STATUS } from "../_shared/callerGone.ts";
 import { background, guarded, captureSecurityEvent, captureServerError, logServer } from "../_shared/monitoring.ts";
 import { paidAmountMatches } from "../_shared/paymentAmount.ts";
 import { secret } from "../_shared/secrets.ts";
@@ -87,12 +88,14 @@ Deno.serve(guarded("razorpay-webhook", async (req: Request) => {
 
   // The signature is over the exact bytes Razorpay sent, so read the body as
   // text and parse it afterwards — re-serialising JSON would change it.
-  const raw = await unlessGone(() => req.text());
-  if (raw === null) {
+  const read = await readBody(req);
+  if (!read.ok) {
+    if (read.reason === "too_large") return json({ error: "The request is too large" }, 413);
     // Razorpay hung up mid-request; it sends the event again.
     background(logServer("info", "razorpay-webhook", CALLER_GONE_LOG));
     return json({ error: "The request did not arrive in full" }, CALLER_GONE_STATUS);
   }
+  const raw = read.text;
   const sent = req.headers.get("x-razorpay-signature") ?? "";
   const expected = await signatureFor(raw, SECRET);
   if (!sent || !safeEqual(sent, expected)) {

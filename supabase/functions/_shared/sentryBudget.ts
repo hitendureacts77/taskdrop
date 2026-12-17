@@ -24,8 +24,16 @@ export const SAME_RECORD_PER_DAY = 3;
  * Staging and production count in their own databases but use one Sentry allowance, so staging gets the smaller share.
  * Both together fit a 31-day month of Sentry's free 5,000 (a test holds that). `fatal` errors come on top.
  */
-export const PRODUCTION_PER_DAY = { security: 35, errors: 50, money: 35 } as const;
+export const PRODUCTION_PER_DAY = { security: 36, errors: 50, money: 35 } as const;
 export const TESTING_PER_DAY = { security: 12, errors: 16, money: 12 } as const;
+/**
+ * The security pot, split: every kind has a share of its own for the day, so many events of one kind never hold back
+ * another kind. The shares add up to the pot (a test holds that). `sms_code_sent` is judged in the database.
+ */
+export const PRODUCTION_SHARES = { refused_login: 10, app_check_failed: 10, bad_signature: 10, sms_budget_hit: 4, sms_code_sent: 2 } as const;
+export const TESTING_SHARES = { refused_login: 3, app_check_failed: 3, bad_signature: 3, sms_budget_hit: 2, sms_code_sent: 1 } as const;
+/** The same log line from the same function: enough to see how much of it there is, whoever keeps causing it. */
+export const SAME_LINE_PER_HOUR = 200;
 export const MONTHLY_ALLOWANCE = 5000;
 export type Pots = { security: number; errors: number; money: number };
 export const potsFor = (production: boolean): Pots => production ? PRODUCTION_PER_DAY : TESTING_PER_DAY;
@@ -143,9 +151,14 @@ export const allowError = (budget: Budget, pots: Pots, r: Report): Promise<boole
 /** Whether a security event may go out. A wrong amount is money, so it counts per payment and uses the money pot. */
 export async function allowSecurity(budget: Budget, pots: Pots, kind: string, fn: string, record?: string): Promise<boolean> {
   if (kind === "amount_mismatch") return await allowOne(budget, pots, "money", { fn, kind, message: kind, record });
+  const shares: Readonly<Record<string, number>> = pots === PRODUCTION_PER_DAY ? PRODUCTION_SHARES : TESTING_SHARES;
   return await budget.allow(`security:${kind}:${fn}`, SECURITY_PER_HOUR) &&
-    await budget.allow("day:security", pots.security, DAY);
+    await budget.allow(`day:security:${kind}`, shares[kind] ?? 1, DAY);
 }
+
+/** Whether a log line may go to Sentry. It is printed to the function's own log either way. */
+export const allowLog = (budget: Budget, level: string, fn: string, message: string): Promise<boolean> =>
+  budget.allow(`log:${errorBucket(fn, level, message)}`, SAME_LINE_PER_HOUR);
 
 /**
  * A short name for "the same error from the same place": the numbers and ids in the message are left out, so

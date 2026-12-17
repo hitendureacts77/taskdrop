@@ -5,9 +5,9 @@
  */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { readBody } from "../api/http.ts";
-import { callerGone, unlessGone } from "./callerGone.ts";
+import { readdirSync, readFileSync } from "node:fs";
+import { readBody } from "./body.ts";
+import { callerGone } from "./callerGone.ts";
 
 let passed = 0;
 const test = async (name: string, fn: () => unknown) => {
@@ -58,20 +58,37 @@ await test("readBody says the caller is gone, and still throws anything else", a
   assert.deepEqual(await readBody(new Request("http://x/api", { method: "POST", body: '{"op":"x"}' })), { ok: true, text: '{"op":"x"}' });
 });
 
-await test("unlessGone passes the value, gives null for a hang-up and throws the rest", async () => {
-  assert.equal(await unlessGone(() => Promise.resolve("raw")), "raw");
-  assert.equal(await unlessGone(() => Promise.resolve("")), "", "an empty body is still a body");
-  assert.equal(await unlessGone(() => Promise.reject(named("Http", HANGUP))), null);
-  await assert.rejects(unlessGone(() => Promise.reject(new Error("a bug of ours"))), /a bug of ours/);
-});
-
-await test("every function that reads its request body without a catch goes through it", () => {
+await test("every function reads its request body through body.ts, which has a size limit", () => {
+  const root = new URL("../", import.meta.url);
+  for (const d of readdirSync(root, { withFileTypes: true })) {
+    if (!d.isDirectory() || d.name.startsWith("_")) continue;
+    for (const f of readdirSync(new URL(`${d.name}/`, root)).filter((n) => n.endsWith(".ts") && !n.endsWith(".test.ts"))) {
+      assert.doesNotMatch(readFileSync(new URL(`${d.name}/${f}`, root), "utf8"), /\breq\.(text|json|arrayBuffer|blob|formData)\(/, `${d.name}/${f}`);
+    }
+  }
   for (const fn of ["money-webhook", "razorpay-webhook", "whatsapp-webhook"]) {
     const src = readFileSync(new URL(`../${fn}/index.ts`, import.meta.url), "utf8");
-    assert.match(src, /unlessGone\(\(\) => req\.(text|arrayBuffer)\(\)\)/, fn);
-    assert.doesNotMatch(src, /await req\.(text|json|arrayBuffer)\(\)/, `${fn} reads the body outside unlessGone`);
+    assert.match(src, /read\.reason === "too_large"/, fn);
+    assert.match(src, /CALLER_GONE_STATUS\)/, fn);
   }
   assert.match(readFileSync(new URL("../api/index.ts", import.meta.url), "utf8"), /raw\.reason === "gone"/);
+});
+
+await test("a body over the limit is refused, declared or not, and a smaller one comes out exactly as sent", async () => {
+  const post = (body: BodyInit, headers: Record<string, string> = {}) =>
+    new Request("http://x/", { method: "POST", body, headers, duplex: "half" } as RequestInit);
+  let asked = 0;
+  const endless = () => new ReadableStream<Uint8Array>({ pull: (c) => (asked += 1000, c.enqueue(new Uint8Array(1000))) });
+  assert.deepEqual(await readBody(post(endless()), 10_000), { ok: false, reason: "too_large" });
+  assert.ok(asked <= 13_000, String(asked));
+  asked = 0;
+  assert.deepEqual(await readBody(post(endless(), { "content-length": "99999999" }), 10_000), { ok: false, reason: "too_large" });
+  assert.ok(asked <= 1000, String(asked));
+  // A webhook's signature is over the bytes: read as text and turned back, they are the same ones.
+  const sent = new TextEncoder().encode('{"a": 1,  "b":"\u20b9 \u0928\u092e \ud83d\ude00"}\n');
+  const read = await readBody(post(sent));
+  assert.ok(read.ok);
+  assert.deepEqual(new TextEncoder().encode(read.text), sent);
 });
 
 console.log(`callerGone: ${passed} passed`);

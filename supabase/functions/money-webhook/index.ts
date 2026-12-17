@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2.116.0";
-import { CALLER_GONE_LOG, CALLER_GONE_STATUS, unlessGone } from "../_shared/callerGone.ts";
+import { readBody } from "../_shared/body.ts";
+import { CALLER_GONE_LOG, CALLER_GONE_STATUS } from "../_shared/callerGone.ts";
 import { background, guarded, captureSecurityEvent, captureServerError, logServer } from "../_shared/monitoring.ts";
 import { secret } from "../_shared/secrets.ts";
 import { type MoneyProvider, runMoves, type WebhookEvent } from "../_shared/money/index.ts";
@@ -56,12 +57,14 @@ Deno.serve(guarded("money-webhook", async (req: Request) => {
 
   // Razorpay needs no environment to read a signature or send a refund (only the simulated provider does).
   const keys: RazorpayConfig = { keyId, keySecret, webhookSecret };
-  const raw = await unlessGone(() => req.text());
-  if (raw === null) {
+  const read = await readBody(req);
+  if (!read.ok) {
+    if (read.reason === "too_large") return json({ ok: false, error: "The request is too large", code: "TOO_LARGE" }, 413);
     // Razorpay hung up mid-request; it sends the event again.
     background(logServer("info", "money-webhook", CALLER_GONE_LOG));
     return json({ ok: false, error: "The request did not arrive in full", code: "CALLER_GONE" }, CALLER_GONE_STATUS);
   }
+  const raw = read.text;
   let event = await taskdropAccountProvider(keys).verifyWebhook(raw, req.headers);
   if (!event && payoutsSecret && payoutsSecret !== webhookSecret) {
     event = await taskdropAccountProvider({ ...keys, webhookSecret: payoutsSecret }).verifyWebhook(raw, req.headers);
