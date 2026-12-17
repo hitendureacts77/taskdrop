@@ -1,7 +1,7 @@
 import { type Op, countBy, limit, rows, rpcOp, take, uuid, uuids } from "../core.ts";
 import { LIST_CAP, LIVE_HIRE, PAST_HIRE, PAST_TASK, myPastCounts, pageRange, partOf, wholeCrews } from "../lists.ts";
 import { ASSIGNMENT_SELECT, BID_SELECT, TASKS_PARTY_EMBED, TASK_PARTY_SELECT, redactTask } from "../columns.ts";
-import { MY_LIST_MAX, type Row, type Task, taskMoney, withMoney, profilesById, openTasksQuery, kindArg, liveInvites } from "./shared.ts";
+import { LIVE_HOLDS, MY_LIST_MAX, type Row, type Task, taskMoney, withMoney, profilesById, openTasksQuery, kindArg, liveInvites } from "./shared.ts";
 
 /** The caller's own task, offer and job lists. */
 export const TASK_LIST_OPS: Record<string, Op> = {
@@ -62,9 +62,15 @@ export const TASK_LIST_OPS: Record<string, Op> = {
     if (part === "active") query = query.in("status", [...LIVE_HIRE]);
     if (part === "past") query = query.in("status", [...PAST_HIRE]);
     const ordered = query.order("created_at", { ascending: false });
-    const jobs = rows<Row & { tasks: Task | null }>(
+    const hires = rows<Row & { status: string; bid_id: string; tasks: Task | null }>(
       await (part === "past" ? ordered.order("id", { ascending: false }).range(...pageRange(a)) : ordered.limit(MY_LIST_MAX)),
     );
+    // A hire that ended is not on the next worker's deal (T22): the price and payment fields go, unless the deal on the
+    // task is still this worker's own (a cancelled job), the rule listMyBids has.
+    const jobs = hires.map((j) =>
+      j.tasks && !LIVE_HOLDS.includes(j.status) && j.tasks.locked_bid_id !== j.bid_id ? { ...j, tasks: redactTask(j.tasks) } : j
+    );
+    // my_task_money gives a worker only the hold made for them, so an ended hire keeps its own "₹X is yours".
     const money = await taskMoney(ctx, jobs.flatMap((j) => (j.tasks ? [j.tasks.id] : [])));
     return jobs.map((j) => (j.tasks && money[j.tasks.id] ? { ...j, tasks: { ...j.tasks, money: money[j.tasks.id] } } : j));
   },

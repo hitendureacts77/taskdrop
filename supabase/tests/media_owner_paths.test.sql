@@ -116,6 +116,11 @@ begin
   -- B64: shared before/after photos skip hidden tasks, deleted workers and files that are not the worker's.
   insert into public.tasks (poster_id, pillar, title, benchmark_minor, time_limit_minutes)
   values (v_victim, 'services', 'shared photos', 100000, 240) returning id into v_done;
+  -- 431: shared photos are those of the worker whose work was approved.
+  with b as (insert into public.bids (task_id, worker_id, price_minor, time_limit_minutes)
+             values (v_done, v_attacker, 80000, 120) returning id)
+  insert into public.assignments (task_id, bid_id, worker_id, escrow_minor, status)
+  select v_done, b.id, v_attacker, 82400, 'released' from b;
   update public.tasks set status = 'COMPLETED', completed_at = now(), want_photos = true, photos_public = true where id = v_done;
   insert into public.task_proofs (task_id, worker_id, summary, files)
   values (v_done, v_attacker, 'Painted the gate in two coats',

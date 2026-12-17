@@ -3321,6 +3321,44 @@ await t("listMyBids keeps a task's money fields only where the caller's own offe
   assert.deepEqual(SECRET_TASK.filter((k) => k in lost.tasks), []);
 });
 
+await t("T22: a hire that ended does not carry the next worker's price and payment fields", async () => {
+  const own = { status: "refunded", refund_minor: 100 };
+  const f = fake((c) => c.rpc === "my_task_money" ? { data: { [TASK2]: own }, error: null } : {
+    data: [
+      { id: "h1", bid_id: BID, status: "started", tasks: MONEYED_TASK({ locked_bid_id: BID }) },
+      { id: "h2", bid_id: "mine", status: "refunded", tasks: MONEYED_TASK({ locked_bid_id: "someone-else" }), bids: { price_minor: 70 } },
+      { id: "h3", bid_id: "mine", status: "refunded", tasks: MONEYED_TASK({ id: TASK2, status: "CANCELLED", locked_bid_id: "mine" }) },
+      { id: "h4", bid_id: "mine", status: "refunded", tasks: null },
+      { id: "h5", bid_id: "mine", status: "released", tasks: MONEYED_TASK({ status: "COMPLETED", locked_bid_id: "mine" }) },
+    ],
+    error: null,
+  });
+  for (const args of [{}, { part: "past" }]) {
+    const r = await runOp("listMyAssignments", args, ctx(f));
+    assert.ok(r.ok);
+    const [live, ended, cancelled, gone, done] = r.data as { tasks: Record<string, unknown>; bids?: unknown }[];
+    assert.equal(live.tasks.locked_minor, 100, "the hired worker keeps the agreed price");
+    assert.deepEqual(SECRET_TASK.filter((k) => k in ended.tasks), [], "nothing of the next hire");
+    assert.equal(ended.tasks.title, "t", "the job itself stays in the history");
+    assert.deepEqual(ended.bids, { price_minor: 70 }, "and so does the worker's own offer");
+    assert.equal(cancelled.tasks.locked_minor, 100, "a cancelled job is still this worker's own deal");
+    assert.deepEqual(cancelled.tasks.money, own, "with what happened to its money");
+    assert.equal(gone.tasks, null);
+    assert.equal(done.tasks.locked_minor, 100, "a finished job keeps its price");
+  }
+});
+
+await t("T22: fees paid as a worker count only jobs this person was paid for", async () => {
+  const f = fake((c) => ({
+    data: c.table === "assignments" ? [{ worker_id: UID, tasks: { locked_minor: 10000, status: "COMPLETED", completed_at: null } }] : [],
+    error: null,
+  }));
+  const r = await runOp("feesSince", {}, ctx(f));
+  assert.ok(r.ok && (r.data as { commissionMinor: number }).commissionMinor > 0);
+  const read = f.calls.find((c) => c.table === "assignments")!;
+  assert.deepEqual(steps(read, "eq"), [["worker_id", UID], ["status", "released"]]);
+});
+
 await t("1.40 B: my live invites come from the server, for me only, and only onto my own active offers", async () => {
   const bidRows = [{ id: BID, task_id: TASK, worker_id: UID, tasks: null }, { id: "b2", task_id: TASK2, worker_id: UID, tasks: null }];
   const answer = (c: Call) =>
