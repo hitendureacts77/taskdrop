@@ -220,7 +220,11 @@ export async function runPayout(db: Rpc, cfg: RazorpayXConfig, payoutId: string,
   let sent;
   try {
     sent = await sendPayout(cfg, claim, f ?? fetch, async (ids) => {
-      const r = await db.rpc("plan_b_save_razorpayx_ids", { p_user: claim.workerId, p_contact_id: ids.contactId, p_fund_account_id: ids.fundAccountId });
+      const r = await db.rpc("plan_b_save_razorpayx_ids", {
+        p_user: claim.workerId, p_contact_id: ids.contactId, p_fund_account_id: ids.fundAccountId,
+        // The details this fund account was made for: it is kept only while they are still the worker's (migration 424).
+        p_method: claim.method, p_upi: claim.upi, p_account_number: claim.accountNumber, p_ifsc: claim.ifsc,
+      });
       if (r.error) throw new Error(`plan_b_save_razorpayx_ids: ${r.error.message}`);
     });
   } catch (e) {

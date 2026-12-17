@@ -78,11 +78,13 @@ const publicMemo = new PublicMemo({
 
 /** The guests' stand-in limiter while api_guest_spend cannot be reached (per instance, light reads only). */
 const guestLocalLimit = new GuestLocalLimit();
-/** Set for the rest of the minute once the counter says all guests are over the hard ceiling: no more asking, no more writes. */
+/** The networks the counter answered "busy" this minute: no more asking, no more writes for them. */
 const guestCeiling = new GuestCeiling();
 
 /** People the limiter refused lately: their reads wait for the limiter instead of running beside it. */
 const limitedLately = new RecentlyLimited();
+/** How many reads each person has running ahead of the limiter. */
+const overlapping = new Overlapping();
 
 /** Whether a person is suspended or deleted, kept for 5 seconds per instance so a ban still bites quickly. */
 const standingCache = new StandingCache(5_000);
@@ -185,7 +187,7 @@ async function handleGuest(
   // The admin's switches, asked beside the limiter (they are cached for half a minute and the same for everyone).
   const client = readClient(req.headers);
   const switches = controlsCache.get(client, async () => {
-    const { data, error } = await admin.rpc("get_app_controls", { p_platform: client.platform, p_version: client.appVersion });
+    const { data, error } = await admin.rpc("get_app_controls", { p_platform: client.platform, p_version: null });
     if (error) {
       background(log("warn", "app controls unavailable", { error: error.message }));
       return null;
@@ -341,10 +343,13 @@ async function handle(req: Request, requestId: string): Promise<Response> {
   };
   // Only a read runs while the counter is still being written: it changes
   // nothing, and a refusal drops its answer. A write waits for the counter.
-  const overlap = bucket === "read" && !limitedLately.has(userId);
+  // At most OVERLAP_MAX of a person's reads at a time; more than that wait for the counter too.
+  const cost = rateCost(body.op, body.args);
+  const overlap = bucket === "read" && !limitedLately.has(userId) && overlapping.take(userId, cost);
   // Started now, so its round trip overlaps the switches' below (when this
   // instance has to read them) and, for a read, the operation's own.
   const rate = checkRate();
+  if (overlap) void rate.finally(() => overlapping.done(userId, cost));
   // Plan 1.18: read only when the operation needs it (USERNAME_OPS). A failed read is "unknown", never a refusal.
   // Asked once per request at most, and remembered per instance once it is "yes" (usernameSeen).
   let usernameAsk: Promise<boolean | undefined> | null = null;
@@ -408,7 +413,7 @@ async function handle(req: Request, requestId: string): Promise<Response> {
     }
   })().catch(() => {}));
   const controls = await controlsCache.get(client, async () => {
-    const { data, error } = await db.rpc("get_app_controls", { p_platform: client.platform, p_version: client.appVersion });
+    const { data, error } = await db.rpc("get_app_controls", { p_platform: client.platform, p_version: null });
     if (error) {
       background(log("warn", "app controls unavailable", { error: error.message }));
       return null;

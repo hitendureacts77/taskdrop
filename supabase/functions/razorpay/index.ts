@@ -5,6 +5,7 @@ import { gatewayHeaders } from "../_shared/gateway.ts";
 import { guardKey } from "../_shared/keyGuard.ts";
 import { safeReturnUrl } from "../_shared/returnUrl.ts";
 import { outsideCall } from "../_shared/timeouts.ts";
+import { jsonObject } from "../_shared/body.ts";
 import { checkCaller } from "../_shared/caller.ts";
 import { inRefusalShape, refuseDb } from "../_shared/refusal.ts";
 import { isDuplicateReference, linkReference } from "../_shared/linkReference.ts";
@@ -130,7 +131,7 @@ Deno.serve(guarded("razorpay", async (req: Request) => {
   const [wrongKey, caller, parsed] = await Promise.all([
     guardKey(admin, "razorpay", RZP_ID),
     checkCaller(admin, req, "razorpay", { bucket: "payments", perMinute: 30 }),
-    req.json().then((b) => (b && typeof b === "object" && !Array.isArray(b) ? b : null)).catch(() => null),
+    jsonObject(req).catch(() => null),
   ]);
   if (wrongKey) return json(wrongKey.body, wrongKey.status);
   if ("refusal" in caller) return json(caller.refusal, caller.status);

@@ -31,6 +31,20 @@ export function readClient(headers: { get(name: string): string | null }): Clien
   };
 }
 
+/**
+ * Is this app version below the lowest one allowed? The same rule as private.version_lt (migration 092): part by part,
+ * a missing part counts as 0. No version, or no minimum, never needs an update.
+ */
+export function needsUpdate(version: string | null, min: string | null): boolean {
+  if (!version || !min || !VERSION.test(version) || !VERSION.test(min)) return false;
+  const [a, b] = [version.split("."), min.split(".")];
+  for (let i = 0; i < 3; i++) {
+    const d = Number(a[i] ?? 0) - Number(b[i] ?? 0);
+    if (d !== 0) return d < 0;
+  }
+  return false;
+}
+
 /** The merged controls for one caller, exactly as `get_app_controls` returns them. */
 export type Controls = {
   platform: Platform | null;
@@ -379,10 +393,13 @@ export function publicConfig(c: Controls, client: Client): AppConfig {
 export const OPEN_CONFIG: AppConfig = publicConfig(parseControls({})!, { platform: null, appVersion: null });
 
 /**
- * A short-lived memo of controls per (platform, version), kept in the function
+ * A short-lived memo of controls per platform, kept in the function
  * instance. Every api call needs the controls; one lookup per half minute per
  * instance keeps that from becoming a database round trip per call. If a
  * refresh fails, the last good answer is used rather than failing the request.
+ *
+ * The caller's version decides one thing only, `update_required`, so `load` asks without a version and it is worked
+ * out here for each caller: there are never more than four entries, however many versions are out there.
  */
 export class ControlsCache {
   private entries = new Map<string, { at: number; value: Controls }>();
@@ -390,8 +407,13 @@ export class ControlsCache {
 
   constructor(private ttlMs: number, private now: () => number = Date.now) {}
 
-  get(client: Client, load: () => Promise<Controls | null>): Promise<Controls | null> {
-    const key = `${client.platform ?? "-"}|${client.appVersion ?? "-"}`;
+  async get(client: Client, load: () => Promise<Controls | null>): Promise<Controls | null> {
+    const value = await this.forPlatform(client.platform, load);
+    return value && { ...value, update_required: needsUpdate(client.appVersion, value.min_version) };
+  }
+
+  private forPlatform(platform: Platform | null, load: () => Promise<Controls | null>): Promise<Controls | null> {
+    const key = platform ?? "-";
     const hit = this.entries.get(key);
     if (hit && this.now() - hit.at < this.ttlMs) return Promise.resolve(hit.value);
     const pending = this.inflight.get(key);
@@ -401,8 +423,6 @@ export class ControlsCache {
       .then((value) => {
         this.inflight.delete(key);
         if (value) {
-          // A stray caller sending a different version every time must not grow this without bound.
-          if (this.entries.size >= 200) this.entries.clear();
           this.entries.set(key, { at: this.now(), value });
           return value;
         }

@@ -100,7 +100,7 @@ Deno.serve(withCors(async (req: Request) => {
         global: { headers: await gatewayHeaders() },
         auth: { persistSession: false, autoRefreshToken: false },
       });
-    const { data, error } = await db.rpc("get_app_controls", { p_platform: client.platform, p_version: client.appVersion });
+    const { data, error } = await db.rpc("get_app_controls", { p_platform: client.platform, p_version: null });
     if (error) {
       console.error("app-config: controls unavailable", error.message);
       const report = captureServerError(new Error(error.message), { fn: "app-config" });

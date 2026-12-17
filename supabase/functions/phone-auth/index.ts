@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2.116.0";
+import { jsonObject } from "../_shared/body.ts";
 import { background, captureSecurityEvent, captureServerError, guarded, logServer } from "../_shared/monitoring.ts";
 import { outsideCall } from "../_shared/timeouts.ts";
 import { signInRefusal } from "../_shared/signInSwitches.ts";
@@ -452,7 +453,9 @@ Deno.serve(guarded("phone-auth", async (req: Request) => {
 
   let body: { action?: string; phone?: string; code?: string; mode?: "signin" | "signup"; ref?: string; secret?: string };
   try {
-    body = await req.json();
+    const sent = await jsonObject(req);
+    if (!sent) return json({ error: "Expected a JSON body" }, 400);
+    body = sent;
   } catch {
     return json({ error: "Expected a JSON body" }, 400);
   }

@@ -15,9 +15,9 @@ import {
 import { WRITE_OPS } from "./writes.ts";
 import { nearBox } from "./reads.ts";
 import { MEDIA_OPS } from "./media.ts";
-import { type Db, MAX_BATCH, OPS, RATE_LIMITS, RecentlyLimited, batchCalls, rateBucket, rateCost, runBatch, runOp, spendRate } from "./ops.ts";
+import { type Db, MAX_BATCH, OPS, Overlapping, RATE_LIMITS, RecentlyLimited, batchCalls, rateBucket, rateCost, runBatch, runOp, spendRate } from "./ops.ts";
 import {
-  ControlsCache, featureOffMessage, OPEN_CONFIG, parseControls, publicConfig, readClient, refusalFor, type Controls,
+  ControlsCache, featureOffMessage, OPEN_CONFIG, needsUpdate, parseControls, publicConfig, readClient, refusalFor, type Controls,
 } from "../_shared/controls.ts";
 import { StandingCache, callerFromClaims, cutoffOf, endedBefore, standingOf, tokenFacts } from "./core.ts";
 import { dedupesItself } from "./chat.ts";
@@ -1696,6 +1696,30 @@ await t("the public config carries the environment, and staging whenever it is m
   assert.deepEqual(Object.keys(cfg).sort(), ["appVersion", "banner", "environment", "features", "launchAreas", "maintenance", "platform", "requirePhoneVerified", "ttlSeconds", "update", "walkthroughUrl"]);
 });
 
+await t("every version shares its platform's lookup, and each is told for itself whether it must update", async () => {
+  let loads = 0;
+  const cache = new ControlsCache(30_000);
+  const load = async () => {
+    loads++;
+    return controlsWith({ min_version: "1.2" });
+  };
+  const must = async (appVersion: string | null) => (await cache.get({ platform: "android", appVersion }, load))!.update_required;
+  assert.deepEqual(await Promise.all(["1.1.9", "1.2.0", "1.2", "1.10", "0.9", "2", null].map(must)), [true, false, false, false, true, false, false]);
+  for (let i = 0; i < 300; i++) await must(`9.${i}`);
+  assert.equal(loads, 1);
+  assert.equal(needsUpdate("1.0.0", null), false);
+});
+
+await t("overlapping reads: a person's share, given back when the limiter has answered", () => {
+  const o = new Overlapping(40);
+  assert.equal(o.take("a", 20), true);
+  assert.equal(o.take("a", 20), true);
+  assert.equal(o.take("a", 1), false);
+  assert.equal(o.take("b", 20), true, "one person's reads never hold up another's");
+  o.done("a", 20);
+  assert.equal(o.take("a", 1), true);
+});
+
 await t("controls are looked up once per half minute per kind of caller, and a failed refresh keeps the last answer", async () => {
   let clock = 1_000_000, loads = 0, fail = false;
   const cache = new ControlsCache(30_000, () => clock);
@@ -1713,7 +1737,7 @@ await t("controls are looked up once per half minute per kind of caller, and a f
   clock += 31_000;
   fail = true;
   const stale = await cache.get(android, load);
-  assert.equal(stale, first, "a failed refresh falls back to the last good answer");
+  assert.deepEqual(stale, first, "a failed refresh falls back to the last good answer");
   assert.equal(await new ControlsCache(30_000).get(android, load), null, "no answer at all is null, which never refuses");
 });
 
@@ -2222,6 +2246,12 @@ await t("a batch counts against the limiter once per call, capped at the batch s
   assert.equal(rateCost("batch", { calls: [{}, {}, {}] }), 3);
   assert.equal(rateCost("batch", { calls: Array.from({ length: 99 }, () => ({})) }), MAX_BATCH);
   for (const args of [undefined, {}, { calls: "x" }, { calls: [] }]) assert.equal(rateCost("batch", args), 1);
+  // A search by words weighs more than a plain list; a batch is the sum of its calls.
+  assert.equal(rateCost("searchTasks", { q: "plumber" }), 5);
+  assert.equal(rateCost("searchTasksWithPosters", { q: "  " }), 1);
+  assert.equal(rateCost("checkCatalogTerm", { kind: "skill", text: "x" }), 5);
+  assert.equal(rateCost("batch", { calls: [{ op: "searchTasks", args: { q: "a b" } }, { op: "getWallet" }, null, { op: "toString" }] }), 8);
+  assert.ok(RATE_LIMITS.read / rateCost("searchTasks", { q: "x" }) >= 60, "a person typing never meets it");
   assert.equal(rateBucket("batch"), "read");
   assert.deepEqual(batchCalls({ calls: [{ op: "getWallet", args: [1] }] }), [{ op: "getWallet", args: {} }]);
 });
@@ -2984,10 +3014,10 @@ await t("guest: the limiter's answer is followed, and a down limiter falls back 
   assert.equal(l2.spend("a", 1), "heavy_off");
 });
 
-await t("guest: once the counter says busy, this instance answers busy for the rest of the minute without asking or writing", async () => {
+await t("guest: once the counter says busy for a network, it gets busy for the rest of the minute without asking or writing", async () => {
   let now = 120_000;
   const calls: string[] = [];
-  const answers = ["busy", "ok"];
+  const answers = ["busy", "heavy_off", "ok"];
   const d = {
     rpc: (fn: string) => {
       calls.push(fn);
@@ -2996,29 +3026,36 @@ await t("guest: once the counter says busy, this instance answers busy for the r
   } as unknown as Db;
   const ceiling = new GuestCeiling(() => now);
   const local = new GuestLocalLimit(3, 5, () => now);
-  assert.equal(ceiling.over(), false);
+  assert.equal(ceiling.over("n"), false);
   assert.equal(await guestSpend(d, "k", "n", 1, local, () => {}, ceiling), "busy");
   assert.equal(calls.length, 1);
-  assert.equal(ceiling.over(), true);
-  // The rest of the minute: no database call at all, for any address.
+  assert.equal(ceiling.over("n"), true);
+  // The rest of the minute: no database call at all for that network, whatever the address.
   now += 30_000;
   assert.equal(await guestSpend(d, "k", "n", 1, local, () => {}, ceiling), "busy");
-  assert.equal(await guestSpend(d, "other", "n2", 5, local, () => {}, ceiling), "busy");
-  assert.equal(calls.length, 1, "no further query while the minute is over the ceiling");
+  assert.equal(await guestSpend(d, "other", "n", 5, local, () => {}, ceiling), "busy");
+  assert.equal(calls.length, 1, "no further query for that network this minute");
+  // Another network is still asked about: a quiet one may have the reserve.
+  assert.equal(await guestSpend(d, "other", "n2", 5, local, () => {}, ceiling), "heavy_off");
+  assert.equal(calls.length, 2);
+  // Too many refused networks: everyone is refused without asking, so the memory stays small.
+  const small = new GuestCeiling(() => now, 1);
+  small.mark("n");
+  assert.equal(small.over("n3"), true);
   // A new minute asks again.
   now = 180_000;
-  assert.equal(ceiling.over(), false);
+  assert.equal(ceiling.over("n"), false);
   assert.equal(await guestSpend(d, "k", "n", 1, local, () => {}, ceiling), "ok");
-  assert.equal(calls.length, 2);
-  assert.equal(ceiling.over(), false, "an ok answer does not set it");
+  assert.equal(calls.length, 3);
+  assert.equal(ceiling.over("n"), false, "an ok answer does not set it");
   // The stand-in budget's own "busy" and refusals by address or network never set it.
   const c2 = new GuestCeiling(() => now);
   const down = { rpc: () => Promise.reject(new Error("down")) } as unknown as Db;
   assert.equal(await guestSpend(down, "x", "n", 6, new GuestLocalLimit(10, 5, () => now), () => {}, c2), "busy");
-  assert.equal(c2.over(), false);
+  assert.equal(c2.over("n"), false);
   const lim = { rpc: () => Promise.resolve({ data: "limited", error: null }) } as unknown as Db;
   assert.equal(await guestSpend(lim, "x", "n", 1, local, () => {}, c2), "limited");
-  assert.equal(c2.over(), false);
+  assert.equal(c2.over("n"), false);
 });
 
 await t("guest: over the soft ceiling heavy reads answer BUSY without a query, light ones still run", async () => {

@@ -4,6 +4,7 @@ import { secret } from "../_shared/secrets.ts";
 import { guardKey, readEnvironment } from "../_shared/keyGuard.ts";
 import { TOO_FAST, withinRate } from "../_shared/rateLimit.ts";
 import { safeReturnUrl } from "../_shared/returnUrl.ts";
+import { jsonObject } from "../_shared/body.ts";
 import { checkCaller } from "../_shared/caller.ts";
 import { ownEmail } from "../_shared/phoneAddress.ts";
 import { PROVIDER_SLOW, PROVIDER_SLOW_CODE, refuse, refuseDb } from "../_shared/refusal.ts";
@@ -104,7 +105,7 @@ Deno.serve(guarded("money", async (req: Request) => {
   // switch reads are simply dropped. readEnvironment never throws; the body read is caught here.
   const [caller, body, cfgRead, environment] = await Promise.all([
     checkCaller(admin, req, "money", { bucket: "payments", perMinute: 30 }),
-    req.json().then((b) => (b && typeof b === "object" && !Array.isArray(b) ? (b as Body) : null)).catch(() => null),
+    jsonObject(req).then((b) => b as Body | null).catch(() => null),
     admin.rpc("plan_b_config"),
     readEnvironment(admin, "money"),
   ]);

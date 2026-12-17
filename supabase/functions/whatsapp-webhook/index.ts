@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2.116.0";
-import { CALLER_GONE_LOG, CALLER_GONE_STATUS, unlessGone } from "../_shared/callerGone.ts";
+import { readBody } from "../_shared/body.ts";
+import { CALLER_GONE_LOG, CALLER_GONE_STATUS } from "../_shared/callerGone.ts";
 import { background, captureSecurityEvent, captureServerError, guarded, logServer } from "../_shared/monitoring.ts";
 import { outsideCall } from "../_shared/timeouts.ts";
 import { phoneCounterKey } from "../_shared/sendCaps.ts";
@@ -283,13 +284,16 @@ Deno.serve(guarded(FN, async (req: Request) => {
   }
 
   // The signature is over the exact bytes, so read them before anything parses them.
-  const sent = await unlessGone(() => req.arrayBuffer());
-  if (sent === null) {
+  // Meta sends up to 3 MB in one call.
+  const read = await readBody(req, 3 * 1024 * 1024);
+  if (!read.ok) {
+    if (read.reason === "too_large") return text("The request is too large", 413);
     // Meta hung up mid-request; it sends the message again.
     background(logServer("info", FN, CALLER_GONE_LOG));
     return text("The request did not arrive in full", CALLER_GONE_STATUS);
   }
-  const raw = new Uint8Array(sent);
+  // The same bytes again: JSON is UTF-8, and a body that is not fails the signature check.
+  const raw = new TextEncoder().encode(read.text);
   if (!(await checkSignature(raw, req.headers.get("x-hub-signature-256"), appSecret))) {
     await logServer("warn", FN, "bad signature", { signed: Boolean(req.headers.get("x-hub-signature-256")) });
     await captureSecurityEvent("bad_signature", FN);

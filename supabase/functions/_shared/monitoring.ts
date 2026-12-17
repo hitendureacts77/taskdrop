@@ -3,7 +3,7 @@ import { isProductionProject } from "./safetyAlarm.ts";
 import { parseStack } from "./stack.ts";
 import { scrubText } from "./scrub.ts";
 import { withCors } from "./cors.ts";
-import { allowError, allowSecurity, type Budget, type Db, makeBudget, makeDb, potsFor, sentryTrouble, tellTeamOnce } from "./sentryBudget.ts";
+import { allowError, allowLog, allowSecurity, type Budget, type Db, makeBudget, makeDb, potsFor, sentryTrouble, tellTeamOnce } from "./sentryBudget.ts";
 
 /**
  * Sentry for the Edge Functions, if SENTRY_DSN is configured (as an Edge
@@ -173,7 +173,7 @@ const attr = (v: string | number | boolean) =>
     : { value: v, type: typeof v === "boolean" ? "boolean" : "string" };
 
 /**
- * Write one log line to Sentry. `fn` names the Edge Function it came from, so
+ * Write one log line to Sentry (the same line at most 200 times an hour, sentryBudget.ts). `fn` names the Edge Function it came from, so
  * the logs can be filtered by it. Also printed to the function logs.
  *
  * Returns a promise so a caller can hand it to `waitUntil` (see `background`);
@@ -184,6 +184,7 @@ export async function logServer(level: LogLevel, fn: string, message: string, at
   try {
     const d = await dsn();
     if (!d) return;
+    if (!(await allowLog(budget(), level, fn, message))) return;
     const attrs: Record<string, { value: string | number | boolean; type: string }> = {
       fn: attr(fn),
       "sentry.environment": attr(environment()),

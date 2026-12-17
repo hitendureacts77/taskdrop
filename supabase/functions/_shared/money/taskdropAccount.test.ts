@@ -260,7 +260,7 @@ test("runPayout: claims, saves the new RazorpayX ids, sends, records", async () 
   const o = await runPayout(db, XCFG, "p1", f);
   assert.deepEqual(o, { payout: "p1", done: "sent", state: "sent" });
   assert.deepEqual(calls.map((c) => c.name), ["plan_b_claim_payout", "plan_b_save_razorpayx_ids", "plan_b_record_payout"]);
-  assert.deepEqual(calls[1].args, { p_user: USER, p_contact_id: "cont_1", p_fund_account_id: "fa_1" });
+  assert.deepEqual(calls[1].args, { p_user: USER, p_contact_id: "cont_1", p_fund_account_id: "fa_1", p_method: "upi", p_upi: "asha@okhdfc", p_account_number: null, p_ifsc: null });
   assert.deepEqual(calls[2].args, { p_payout_id: "p1", p_ok: true, p_ref: "pout_1", p_utr: "U1", p_note: null, p_final: true });
 });
 
