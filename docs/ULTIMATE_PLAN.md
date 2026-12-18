@@ -1802,9 +1802,8 @@ Add the cancellations-and-refunds page and the contact-us page with the business
 ```
 
 2. CLICK: https://dashboard.razorpay.com → **Activate account** → enter the business type, PAN, GST (if any), your current account and the website → upload the documents it asks for → **Submit**. The website is the address Razorpay will open and review: use the production web address from 5.10 if it is ready, and ask Razorpay first whether a `.vercel.app` address is accepted (decision 28).
-3. CLICK: https://x.razorpay.com → activate RazorpayX (for paying workers) with the same business.
-4. Wait for the approval emails.
-5. TELL Claude: "done S.8, Razorpay is approved". **Do not create or copy live keys yet.** That is task 6.1.
+3. Wait for the approval email.
+4. TELL Claude: "done S.8, Razorpay is approved". **Do not create or copy live keys yet.** That is task 6.1.
 
 **Done when:** both approval emails have arrived.
 </details>
