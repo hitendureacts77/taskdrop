@@ -4722,7 +4722,7 @@ start 2.20
 
 **Waiting for your:** a separate bank account for TaskDrop money only; the CA's and lawyer's yes before real money (S.3).
 
-**Payouts (18 Dec):** RazorpayX dropped (not eligible without turnover). Pay by hand from admin Payouts; when there are too many, use your bank's bulk payment upload with the admin's Download due payouts file (admin PR in progress). The RazorpayX code stays in the codebase, switched off.
+**Payouts (18 Dec):** RazorpayX dropped (not eligible without turnover). Pay by hand from admin Payouts; when there are too many, use your bank's bulk payment upload with the admin's Download due payouts file ([admin PR 159](https://github.com/hitendureacts77/taskdrop-admin/pull/159), Done 18 Dec: one file of every due payout, Admin and Finance only, each download logged). 18 Dec: emailed ICICI customer care asking whether a sole proprietorship current account gets bulk payment upload, its file format, limits, charges, UPI support and API banking; **waiting for your** forward of their reply to Claude. The RazorpayX code stays in the codebase, switched off.
 
 **Done when:** on staging an approved task makes a due payout, staff mark it sent with a UTR, the worker sees "Sent · UTR ...", a refund still goes back through Razorpay, and switching `money_provider` back to `razorpay_route` leaves open holds untouched.
 </details>
