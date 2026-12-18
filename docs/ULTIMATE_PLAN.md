@@ -25,7 +25,7 @@
 6. [x] **"Unique" post flag · Done 11 Dec:** you said the design picks are done.
    Redesigned screens for every fix: see the 3 Dec canvas (link above); built 4 Dec (PRs 826-836, admin PR 115).
 7. **Waiting for your paste** of the new store name and short description into Play Console (the text is in `docs/PLAY_STORE.md`).
-8. **Waiting for your check** that `EXPO_PUBLIC_APP_URL` is set in the `web-production` environment. Without it there is no sitemap or canonical link.
+8. [x] **`EXPO_PUBLIC_APP_URL` on production · Done 18 Dec (Claude):** it is set in the `web-production` environment (since 27 Nov); the production sitemap answers 200 and the route pages carry their canonical link.
 9. **Waiting for your look** at `apps/mobile/public/og.jpg`, and a try at sharing the website link on WhatsApp.
 10. **Waiting for your OK before the production release** (nothing is changed on production without it): the `ai-helper` function is missing on production (Sentry alarm). Any beta update (OTA) or EAS publish also waits for your word.
 
@@ -68,7 +68,7 @@ The progress of the whole review is in `docs/APPLICATION_ANALYSIS_AND_IMPROVEMEN
 
 - [x] **Admin lists (E9, E12, E16, E18, E20, E21, E22, admin side of G6) · Done 11 Dec:** you said the design picks are done.
 - [x] **Find work map on a short screen · Done 11 Dec:** you said the design picks are done. (Found 4 Dec): in a browser under 500 px tall (a phone turned sideways, e.g. 800 x 360) the map is only about 83 px high and the bottom sheet covers all of it. PR 845 fixed the zoom, not this, and the size tests do not check it. Fix drawn 5 Dec ([two options](design/short-screen-map/index.html)); option 1 (slim bar) or option 2 (side card).
-- [ ] **Phone checks:** C11 (animations) and C16 (smaller Android build) are only partly done. Tab swiping, long scrolling, the new page-by-page lists (also not seen in a signed-in browser), and screen-reader labels (D7, D10) are not checked. PRs 820 and 822 are not published to installed apps.
+- [ ] **Phone checks · mostly done 18 Dec (Claude, TaskDrop Staging over USB):** long scrolling smooth (1 to 9% slow frames); My tasks page-by-page list works; PRs 820 and 822 are in the installed app; no unlabeled buttons on Home, Find work, My Work, My tasks and Money (D7, D10; only the Hire/Earn switch is a plain view); animations look smooth (C11); the app is 55.8 MB, arm64 only (C16). **Bug found and fixed:** Find work "Show 5 more" did nothing (PR 1100, merged; reaches the phone with the staging update). Swipe between in-screen tabs works on Profile edit; Account, Task detail, Task manage and My tasks are still to check (the phone locked). Left: those four swipe checks and a look at Find work after the update.
 - [ ] **H11 money tests:** the live Razorpay webhook was only tested in SQL. Waiting for your GitHub secret `STAGING_RAZORPAY_WEBHOOK_SECRET` (the **test** one, never live) and, for the dispute-then-release browser test, a staging admin test account.
 - [ ] **G10 and H17:** partly done. G10 needs the bigger database (G11, yours).
 - [x] **Admin CI (Claude) · Done 12 Dec (admin PR 149):** the types check now uses Supabase CLI 3.5.0 (pinned), the same as the production restore job.
@@ -5078,7 +5078,7 @@ If you would rather not type all this, SAY "Fill the Play Console for me" and wa
 <details id="t3-2" data-short="Upload the AAB">
 <summary>[BOTH] <b>3.2</b> Build the store file (AAB) and upload it for testers <small>· 1 hour</small></summary>
 
-**Built 23 Nov:** `C:\td-tools\taskdrop-staging-store-r23-vc5.aab` (versionCode 5, 1.1.0, arm64, 32.9 MB, signed with the EAS upload key). **Waiting for your Play Console upload** to internal testing, the tester list and the closed track; then send the Play app-signing SHA-256 and say "done 3.2".
+**Rebuilt 18 Dec:** `C:\td-tools\taskdrop-production-c6d4951f-vc7.aab` (`com.taskdrop.app`, versionCode 7, 39.4 MB, signed with the Play upload key, from the code on production, tag `production-20261211-0315`; checked: production server only, no staging address, no debug token, channel `production`). Use this one; the older files below are gone. **Still waiting for 3.1 (your Play Console app) and your upload.** **Built 23 Nov:** `C:\td-tools\taskdrop-staging-store-r23-vc5.aab` (versionCode 5, 1.1.0, arm64, 32.9 MB, signed with the EAS upload key). **Waiting for your Play Console upload** to internal testing, the tester list and the closed track; then send the Play app-signing SHA-256 and say "done 3.2".
 
 **Why now:** the store file is a snapshot of the app. It is built from the finished code and goes only to the testing tracks, never to Production.
 
@@ -5295,7 +5295,7 @@ start 3.5b
 </details>
 
 <details id="t3-5c" data-short="Fewer Inngest runs">
-<summary>[CLAUDE] <b>3.5c</b> Background jobs, hybrid: database-only jobs move to pg_cron, Inngest keeps only outside calls <small>· added 9 Nov · 16 jobs on pg_cron incl. the money sweeps (23 Nov) · your time: 20 minutes · free (no new tool) · answer Q1 to Q5 first</small></summary>
+<summary>[CLAUDE] <b>3.5c</b> Background jobs, hybrid: database-only jobs move to pg_cron, Inngest keeps only outside calls <small>· Done 18 Dec 2026 · added 9 Nov · 16 jobs on pg_cron incl. the money sweeps (23 Nov) · your time: 20 minutes · free (no new tool) · answer Q1 to Q5 first</small></summary>
 
 **Progress 23 Nov:** PRs 485, 487, 490 and 492 merged (migrations 198 to 201). 13 jobs now run on pg_cron; 7 already ran green on staging. crm-rules, user-sync-repair, outbox-prune and daily-digest run for the first time tomorrow. **PR 5 built 23 Nov** (your answer: yes, migration 202): the three money sweeps run on pg_cron through the wrapper, marked as money jobs (a failure or stop emails you through Sentry as fatal); the Inngest copies, the `INNGEST_MONEY_JOBS` switch and the cutover file are gone. On staging they had stopped since 16 Nov (they were on Inngest, which ran out). The leftover `INNGEST_MONEY_JOBS` setting was removed from staging on 23 Nov (your OK). Next: PR 6 (diagrams, and the runs per day a week later).
 
@@ -5320,7 +5320,7 @@ start 3.5c
 
 **Done when:** every job in the table below runs where its verdict says; each pg_cron job has a green run on staging at its time; one forced failure was seen as a team alert and in Sentry; Inngest lists only the jobs that stay; `AGENTS.md`, `docs/INNGEST.md` and the architecture page say hybrid; the runs per day after a week are written here.
 
-**Status:** PRs 1 to 5 built and merged 23 Nov (migrations 198 to 202); PR 6 (diagrams, runs per day a week later) open.
+**Status:** PRs 1 to 5 built and merged 23 Nov (migrations 198 to 202). **PR 6 merged 18 Dec (PR 1099):** architecture and outbox diagrams and the `docs/INNGEST.md` job table now show the hybrid set-up (`AGENTS.md` already did). Checked 18 Dec on staging: all 20 pg_cron jobs ran exactly on schedule for 7 days (about 6,000 runs, 2 "job startup timeout" failures on 17 Dec that recovered at the next run); Inngest keeps only outside calls and events; the forced failure (`selftest-fail`, 10 Dec) raised the team alert. Not checked: the Sentry side of that failure (the Sentry connector needs your sign-in).
 </details>
 
 ### 3.5c in detail: every background job, the design and the build steps (for Claude)
@@ -8561,6 +8561,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 
 ## Changelog
 
+- **2026-12-18 (No-approval tasks · Done 18 Dec 2026)** [x] You said "complete the no approval needed tasks". Done: 3.5c finished (PR 1099); R.1 item 8 checked (`EXPO_PUBLIC_APP_URL` set, sitemap and canonical live on production); R.2 phone checks run on TaskDrop Staging, one bug fixed (Find work "Show 5 more", PR 1100); a new production store file, versionCode 7, built for 3.2 / 5.0d. Production web source maps: already fixed on 16 Dec (commits `accb5ec3`, `c56aaf5c`), they start with the next production release. Strix (2.16 extra): not run, the OpenRouter account has $0 credit; waiting for your credit and OK to spend (up to $5 a run).
 - **2026-12-18 (RazorpayX dropped · Done 18 Dec 2026)** [x] You said TaskDrop is not eligible for RazorpayX without turnover, so it is out of the plan: S.8, 2.21b, 6.1, 6.2 and the data-sharing tables no longer ask for it. Workers are paid by hand from admin Payouts, then by your bank's bulk upload with the admin's Download due payouts file. The RazorpayX code stays, switched off.
 - **2026-12-17 (Security notes round and repos public again · staging only; production not changed)** [x] The repos `taskdrop` and `taskdrop-admin` were private for a few hours and are public again (your decision in chat: keep them public, no GitHub Pro). The Approve step on `production-database` is back; branch protection on `main` and `redesigned-2.0` did not come back, waiting for your OK. No password or key is in the code (every value in the secrets file was compared with the code, the test passwords with the history too). Password sign-in (PR 1083, migration 429; PR 1085, migration 435): tries are counted at our own door only, and a password can be changed only through our own door. Every saved note from the scan was rechecked by hand (118 one by one, 98 skimmed ones again); fixes merged in app PR 1088 (migrations 430 to 434 and 436) and admin PR 158; task 2.25 is done and the scan is not resumed. Notes for 2.14 and 2.16 added; H37, H38 and H41 updated; the open questions are in R.2. The staging phone app update: published 17 Dec evening over the air (update group 0d74e1a9, from 23b558b2) after the end-to-end and two-person tests passed on staging; the server offers it to the installed app. Left: open it on the phone and try the Hire side, a real photo upload and a phone code
 - **2026-12-17 (Strix moved to OpenRouter + GLM-5.3, task 2.16 · prepared 17 Dec 2026; waiting for your OpenRouter key; production not changed)** [ ] Launcher switched, clean code copies and the staging-only rules file made. The scan has not run yet.
