@@ -4724,6 +4724,8 @@ start 2.20
 
 **Payouts (18 Dec):** RazorpayX dropped (not eligible without turnover). Pay by hand from admin Payouts; when there are too many, use your bank's bulk payment upload with the admin's Download due payouts file ([admin PR 159](https://github.com/hitendureacts77/taskdrop-admin/pull/159), Done 18 Dec: one file of every due payout, Admin and Finance only, each download logged). 18 Dec: emailed ICICI customer care asking whether a sole proprietorship current account gets bulk payment upload, its file format, limits, charges, UPI support and API banking; **waiting for your** forward of their reply to Claude. The RazorpayX code stays in the codebase, switched off.
 
+**UPI payouts without RazorpayX (18 Dec):** you want bulk or automatic payouts to UPI IDs too, not only bank accounts. Enquiries sent 18 Dec: Decentro (email), Open (email), Easebuzz (contact form), each asking whether a new sole proprietorship with no turnover can use payouts to UPI IDs and bank accounts, bulk upload with one OTP, an API, UPI ID checks and the fees; ICICI was asked the same for its bank bulk upload and API banking. PayU has no public contact for payouts (sign-up only), so it was not contacted. The payout code takes a new provider through `money_payout_rail`. **Waiting for your** forward of the replies (they reply to your personal Gmail, your choice 18 Dec) to Claude to compare.
+
 **Done when:** on staging an approved task makes a due payout, staff mark it sent with a UTR, the worker sees "Sent · UTR ...", a refund still goes back through Razorpay, and switching `money_provider` back to `razorpay_route` leaves open holds untouched.
 </details>
 
