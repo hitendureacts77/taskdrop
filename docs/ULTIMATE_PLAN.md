@@ -1179,7 +1179,7 @@ Everything here is **new and separate** and is made in Step 5. Nothing is copied
 <div class="am-card new"><div class="am-tool">Sentry <span>task 5.6</span></div><dl><dt>Workspace</dt><dd>same organization <code>hitendu</code></dd><dt>Projects</dt><dd><code>taskdrop-production</code>, <code>taskdrop-admin-production</code></dd></dl></div>
 <div class="am-card new"><div class="am-tool">PostHog <span>task 5.6b</span></div><dl><dt>Account</dt><dd>same login, organization "TaskDrop" (free)</dd><dt>Project</dt><dd><code>taskdrop-production</code>, ID 351004, EU cloud, its own Project API key</dd></dl></div>
 <div class="am-card new"><div class="am-tool">Inngest <span>task 5.4</span></div><dl><dt>Workspace</dt><dd>organization "TaskDrop Production" (slug <code>taskdrop-production</code>), <b>free plan</b>, same login</dd><dt>Not</dt><dd>not paid, and no second account</dd></dl></div>
-<div class="am-card shared"><div class="am-tool">Razorpay + RazorpayX <span>task 6.1</span></div><dl><dt>Account</dt><dd>the same business account</dd><dt>Mode</dt><dd><b>Live mode</b>. Razorpay keeps test and live data apart</dd></dl></div>
+<div class="am-card shared"><div class="am-tool">Razorpay <span>task 6.1</span></div><dl><dt>Account</dt><dd>the same business account</dd><dt>Mode</dt><dd><b>Live mode</b>. Razorpay keeps test and live data apart</dd></dl></div>
 <div class="am-card new"><div class="am-tool">MSG91 <span>task S.6</span></div><dl><dt>Account</dt><dd>new, made in S.6</dd><dt>Sender</dt><dd>DLT header such as <code>TSKDRP</code>; production only</dd></dl></div>
 <div class="am-card new"><div class="am-tool">Uptime Robot <span>task 5.11</span></div><dl><dt>Monitors</dt><dd>"production website", "production admin", "production server"</dd></dl></div>
 <div class="am-card shared"><div class="am-tool">Spaceship <span>task 5.10</span></div><dl><dt>Domain</dt><dd><code>taskdrop.in</code> moves to production at launch (decision 28, decided 11 Nov)</dd><dt>DNS</dt><dd>moves to Cloudflare in 5.12 step 9</dd></dl></div>
@@ -1789,7 +1789,7 @@ DMCA agent registered: name ___, email ___, address ___, phone ___. Grievance of
 </details>
 
 <details id="tS-8" data-short="Payment approval">
-<summary>[YOU] <b>S.8</b> Payment approval (Razorpay and RazorpayX KYC) <small>· days to weeks · fee per payment</small></summary>
+<summary>[YOU] <b>S.8</b> Payment approval (Razorpay KYC) <small>· days to weeks · fee per payment</small></summary>
 
 **Why:** live payment keys exist only after the payment company has checked your business. Do this after S.2, and best after the lawyer (S.3) and your gateway choice (S.4).
 
@@ -1804,7 +1804,7 @@ Add the cancellations-and-refunds page and the contact-us page with the business
 2. CLICK: https://dashboard.razorpay.com → **Activate account** → enter the business type, PAN, GST (if any), your current account and the website → upload the documents it asks for → **Submit**. The website is the address Razorpay will open and review: use the production web address from 5.10 if it is ready, and ask Razorpay first whether a `.vercel.app` address is accepted (decision 28).
 3. CLICK: https://x.razorpay.com → activate RazorpayX (for paying workers) with the same business.
 4. Wait for the approval emails.
-5. TELL Claude: "done S.8, Razorpay and RazorpayX are approved". **Do not create or copy live keys yet.** That is task 6.1.
+5. TELL Claude: "done S.8, Razorpay is approved". **Do not create or copy live keys yet.** That is task 6.1.
 
 **Done when:** both approval emails have arrived.
 </details>
@@ -4706,11 +4706,11 @@ start 2.20
 </details>
 
 <details>
-<summary>[BOTH] <b>2.21b</b> Plan B via TaskDrop's own account, switchable to RazorpayX or Razorpay Plan B <small>· Done 9 Dec 2026 (code, live on staging) · waiting for your separate bank account, RazorpayX account and CA + lawyer yes · both plans in one doc: docs/design/plan-b-money/DESIGN.md (Part A current, Part B Razorpay)</small></summary>
+<summary>[BOTH] <b>2.21b</b> Plan B via TaskDrop's own account, switchable to Razorpay Plan B <small>· Done 9 Dec 2026 (code, live on staging) · waiting for your separate bank account and CA + lawyer yes · both plans in one doc: docs/design/plan-b-money/DESIGN.md (Part A current, Part B Razorpay)</small></summary>
 
 **Start with the [payment flow diagrams](design/plan-b-money/flows.html).** Follow a payment from checkout to approval and worker payout, or see what happens when the customer needs a refund. The [payment design](design/plan-b-money/DESIGN.md) covers the current TaskDrop bank account flow in Part A and the alternative Razorpay Route flow in Part B. Both guides are in the Documents page of the Ultimate Plan.
 
-**Why:** Razorpay will not hold the money for us yet (Route needs ₹40 lakh turnover, Escrow ₹5 crore; S.4). The current Plan B: the customer pays by Razorpay, the money settles into TaskDrop's own bank account, and on approval TaskDrop sends the worker's share by UPI or bank (by hand now, by RazorpayX later); the commission stays with TaskDrop. The old Route flow is now called **Razorpay Plan B** (2.21) and stays built, switchable by `money_provider`.
+**Why:** Razorpay will not hold the money for us yet (Route needs ₹40 lakh turnover, Escrow ₹5 crore; S.4). The current Plan B: the customer pays by Razorpay, the money settles into TaskDrop's own bank account, and on approval TaskDrop sends the worker's share by UPI or bank (by hand now, by the bank's bulk upload later); the commission stays with TaskDrop. The old Route flow is now called **Razorpay Plan B** (2.21) and stays built, switchable by `money_provider`.
 
 **Steps**
 
@@ -4721,7 +4721,9 @@ start 2.20
 5. [x] [sonnet] Checks and merge. **Done 9 Dec:** [PR 958](https://github.com/hitendureacts77/taskdrop/pull/958) + [admin PR 120](https://github.com/hitendureacts77/taskdrop-admin/pull/120) merged, all CI green incl. the new SQL test `taskdrop_account_341.test.sql`; security review no findings at confidence 8+ (one lower gap fixed: staff cannot mark failed a payout RazorpayX already took); migration 341 applied on staging (checked by SQL); api op `getMyPayouts` added. Staging still runs `money_provider = simulated`; say "switch staging to Plan B" to try it with Razorpay test keys.
 6. [x] [sonnet] Walk the whole job on staging with Razorpay test keys (pay, approve, Payouts, mark sent, worker sees Sent · UTR, refund). **Done 9 Dec:** new test key generated (owner yes) and stored in .env.all-secrets, apps/mobile/.env and staging Vault (digests match). Staging on `taskdrop_account`, rail `manual_bank`. Job 1: ₹103 paid by test UPI, approved, released ₹90, payout row due → marked sent with UTR by a money admin (aal2) → worker my_payouts shows sent + UTR. Job 2: paid, cancelled before start, full ₹103 Razorpay test refund (rfnd_U9xLOZqj2a3lVz), no payout row. Note: CI End-to-end uses the same seed accounts and cancels their open tasks, so do not walk while it runs.
 
-**Waiting for your:** a separate bank account for TaskDrop money only; a RazorpayX current account when ready; the CA's and lawyer's yes before real money (S.3).
+**Waiting for your:** a separate bank account for TaskDrop money only; the CA's and lawyer's yes before real money (S.3).
+
+**Payouts (18 Dec):** RazorpayX dropped (not eligible without turnover). Pay by hand from admin Payouts; when there are too many, use your bank's bulk payment upload with the admin's Download due payouts file (admin PR in progress). The RazorpayX code stays in the codebase, switched off.
 
 **Done when:** on staging an approved task makes a due payout, staff mark it sent with a UTR, the worker sees "Sent · UTR ...", a refund still goes back through Razorpay, and switching `money_provider` back to `razorpay_route` leaves open holds untouched.
 </details>
@@ -4783,7 +4785,7 @@ start 2.20
 | Supabase (database, sign-in, files) | Mumbai | Mumbai (staging and production) | Everything the app stores |
 | ImageKit (photos) | India, Mumbai (checked 20 Nov in the dashboard: Profile, Processing region) | India, Mumbai | Photos |
 | Vercel (website) | Served near the visitor | Website: near the visitor. Server code: Mumbai (`"regions": ["bom1"]` in `vercel.json`) | Page requests, IP address |
-| Razorpay and RazorpayX | India | India | Payment and payout details |
+| Razorpay | India | India | Payment and payout details |
 | MSG91 | India | India | Phone number, sign-in code |
 | Sentry (crash reports) | United States (old organisation) | EU, Frankfurt (new organisation, step a) | Error details only: no name, phone or address |
 | PostHog (when built) | Not built | EU (it has only US or EU) | Anonymous usage counts |
@@ -5013,8 +5015,8 @@ Sign in with phone number 9990000001 on the "Sign in" screen. The 6-digit code i
 | Phone number | Yes | Only with the other person once work starts | Account management, app functionality |
 | User IDs (username) | Yes | Yes | Account management |
 | Other info: date of birth | Yes | No | Account management (the 18+ check) |
-| Financial info: payment info | Yes | Yes, with Razorpay and RazorpayX | App functionality |
-| Financial info: other (legal name and PAN before the first withdrawal) | Yes | Yes, with RazorpayX | Compliance |
+| Financial info: payment info | Yes | Yes, with Razorpay | App functionality |
+| Financial info: other (legal name and PAN before the first withdrawal) | Yes | Yes, with the bank that sends the payout | Compliance |
 | Messages: other in-app messages | Yes | Yes (to the other person in the chat) | App functionality |
 | Photos and videos | Yes | Yes (to people who can see the task) | App functionality |
 | Files and docs (proof of work) | Yes | Yes, to the other person | App functionality |
@@ -6577,7 +6579,7 @@ Add a Vercel firewall rule on taskdrop-admin-production that rate-limits POST /a
 | Longest video | **60 seconds** | 60 seconds |
 | Promotion budgets per day | **₹50, ₹80, ₹150, ₹300** | the same |
 | Promotion lengths | **1, 3 or 7 days** | the same |
-| How workers are paid | **By hand** until task 6.2, then **RazorpayX** | by hand |
+| How workers are paid | **By hand** from admin Payouts, then your bank's bulk upload | by hand |
 | Push messages through Inngest | **On** | on |
 | Any number signs in with an on-screen code (`dev_otp_for_all`) | **Off** | on |
 | Admin extra sign-in check (`admin_require_mfa`) | **On** | off |
@@ -6694,7 +6696,7 @@ Set up the production web addresses.
 3. CLICK: open each production address in Chrome. The app opens with no ribbon and asks for sign-in (Google, or the SMS code once S.6 is live). The admin opens its sign-in page, and only hitendureacts@gmail.com can sign in.
 4. **Where the production address must be written by hand** (do these in the tasks named, using the production address and not `taskdrop.in`):
    - Google Play listing: privacy policy, website and account-deletion addresses (3.1 wrote `taskdrop.in` for the testing stage; 6.6 changes them to production)
-   - Razorpay activation and RazorpayX (S.8, 6.1) and the SMS registration (S.6): they ask for a website. Ask Razorpay in the quote email (S.4) whether a `.vercel.app` address is accepted; see decision 28
+   - Razorpay activation (S.8, 6.1) and the SMS registration (S.6): they ask for a website. Ask Razorpay in the quote email (S.4) whether a `.vercel.app` address is accepted; see decision 28
    - Google Search Console (6.4): a `vercel.app` address cannot be a **Domain** property, so use **URL prefix** with the HTML-tag check
    - Google Business Profile (4.4, 6.4) and the launch posts (4.8)
    - The website's own files: Claude checks that `/.well-known/security.txt` (2.13) and the public pages (4.3) answer on the production address too, with the production address inside them
@@ -6839,8 +6841,6 @@ Spend caps for launch day are listed in task 2.28.
 |---|---|---|
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Razorpay Live Mode → API Keys | Production Supabase → **Integrations** → **Vault** |
 | `RAZORPAY_WEBHOOK_SECRET` | A new random value you make (step 3) | Vault |
-| `RAZORPAYX_KEY_ID`, `RAZORPAYX_KEY_SECRET`, `RAZORPAYX_ACCOUNT_NUMBER` | RazorpayX Live → API Keys and account details | Vault |
-| `RAZORPAYX_WEBHOOK_SECRET` | A new random value you make (step 4) | Vault |
 | `MSG91_AUTHKEY`, `MSG91_TEMPLATE_ID` | MSG91 (S.6) | Vercel `taskdrop-production`, **Sensitive** (the build copies it to the server) |
 | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | Production Inngest (5.4) | Vercel `taskdrop-production`, **Sensitive** |
 | `IMAGEKIT_PRIVATE_KEY`, `IMAGEKIT_PUBLIC_KEY`, `IMAGEKIT_URL_ENDPOINT` | Production ImageKit (5.5) | Vercel `taskdrop-production`, **Sensitive** |
@@ -6856,32 +6856,24 @@ Spend caps for launch day are listed in task 2.28.
      - Active event: **`payment_link.paid`**
      - **Create**
    - Put the same value into Vault as `RAZORPAY_WEBHOOK_SECRET`.
-4. **Payouts.** CLICK: https://x.razorpay.com (Live) → **Settings** → **API Keys** → generate them, and copy the account number. Add `RAZORPAYX_KEY_ID`, `RAZORPAYX_KEY_SECRET` and `RAZORPAYX_ACCOUNT_NUMBER` to Vault.
-   - Make a second 64-character secret the same way and save it as `PROD_RAZORPAYX_WEBHOOK_SECRET`.
-   - **Webhooks** → **Add**:
-     - URL: `https://<your production project>.supabase.co/functions/v1/razorpayx-webhook`
-     - Events: `payout.processed`, `payout.failed`, `payout.reversed`, `payout.rejected`, `payout.updated`, `payout.queued`, `payout.pending`, `payout.initiated`
-   - Put the same secret into Vault as `RAZORPAYX_WEBHOOK_SECRET`.
-5. CLICK: Vercel → `taskdrop-production` → **Settings** → **Environment Variables** → add the MSG91, Inngest, ImageKit, Google and Sentry names from the table, each **Sensitive** → **Save** → **Deployments** → **Redeploy** the latest.
-6. Save every key in the `PROD_` section of `.env.all-secrets` (one-file rule, 2.1), then refresh the encrypted backup (2.1, step 7). Then delete any downloaded key file from your Downloads folder.
-7. TELL Claude: "done 6.1, the live keys are in". Do not send the keys themselves.
+4. CLICK: Vercel → `taskdrop-production` → **Settings** → **Environment Variables** → add the MSG91, Inngest, ImageKit, Google and Sentry names from the table, each **Sensitive** → **Save** → **Deployments** → **Redeploy** the latest.
+5. Save every key in the `PROD_` section of `.env.all-secrets` (one-file rule, 2.1), then refresh the encrypted backup (2.1, step 7). Then delete any downloaded key file from your Downloads folder.
+6. TELL Claude: "done 6.1, the live keys are in". Do not send the keys themselves.
 
-**Done when:** Claude confirms each production function sees its key (without ever seeing the key), and a test webhook from Razorpay and one from RazorpayX are each accepted.
+**Done when:** Claude confirms each production function sees its key (without ever seeing the key), and a test webhook from Razorpay is accepted.
 </details>
 
 <details id="t6-2" data-short="Real money on">
 <summary>[CLAUDE] <b>6.2</b> Switch on real money, one part at a time <small>· your time: 15 minutes</small></summary>
 
-**Order:** live payments in, then RazorpayX payouts (after you add money to its balance), then the money jobs (automatic refunds and payouts), each tested before the next.
-
-1. CLICK: add the starting balance to RazorpayX that the lawyer's answer and Claude say is needed. This is working money you hold, to pay workers.
-2. SAY:
+**Order:** live payments in, then the money jobs (automatic refunds and payouts), each tested before the next.
+1. SAY:
 
 ```say
 Switch on real money, one part at a time.
 ```
 
-3. Claude asks before each part. Reply **yes** after reading each one.
+2. Claude asks before each part. Reply **yes** after reading each one.
 
 **Done when:** all money parts are on, and the safety check refuses any test key in production.
 </details>
@@ -8568,6 +8560,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 
 ## Changelog
 
+- **2026-12-18 (RazorpayX dropped · Done 18 Dec 2026)** [x] You said TaskDrop is not eligible for RazorpayX without turnover, so it is out of the plan: S.8, 2.21b, 6.1, 6.2 and the data-sharing tables no longer ask for it. Workers are paid by hand from admin Payouts, then by your bank's bulk upload with the admin's Download due payouts file. The RazorpayX code stays, switched off.
 - **2026-12-17 (Security notes round and repos public again · staging only; production not changed)** [x] The repos `taskdrop` and `taskdrop-admin` were private for a few hours and are public again (your decision in chat: keep them public, no GitHub Pro). The Approve step on `production-database` is back; branch protection on `main` and `redesigned-2.0` did not come back, waiting for your OK. No password or key is in the code (every value in the secrets file was compared with the code, the test passwords with the history too). Password sign-in (PR 1083, migration 429; PR 1085, migration 435): tries are counted at our own door only, and a password can be changed only through our own door. Every saved note from the scan was rechecked by hand (118 one by one, 98 skimmed ones again); fixes merged in app PR 1088 (migrations 430 to 434 and 436) and admin PR 158; task 2.25 is done and the scan is not resumed. Notes for 2.14 and 2.16 added; H37, H38 and H41 updated; the open questions are in R.2. The staging phone app update: published 17 Dec evening over the air (update group 0d74e1a9, from 23b558b2) after the end-to-end and two-person tests passed on staging; the server offers it to the installed app. Left: open it on the phone and try the Hire side, a real photo upload and a phone code
 - **2026-12-17 (Strix moved to OpenRouter + GLM-5.3, task 2.16 · prepared 17 Dec 2026; waiting for your OpenRouter key; production not changed)** [ ] Launcher switched, clean code copies and the staging-only rules file made. The scan has not run yet.
 - **2026-12-17 (Owner-approved account items: Sentry EU token, repos private, Verified badge, Google/ImageKit steps · account/settings + docs; no app code changed; production not changed)** [x] Done by the account-items session on your approval. (1) **Sentry EU token:** `SENTRY_AUTH_TOKEN_TASKDROP_EU` set (sensitive, production+preview) on both staging Vercel projects `taskdrop` and `taskdrop-admin` (2.24); the user site uploads source maps to Sentry EU on its next deploy; the admin's source maps already go to Sentry EU (`next.config.mjs`, 16 Dec, admin commit ebd80e5); still to confirm that a `taskdrop-admin` project exists in the taskdrop-eu org. (2) **Repos (H27):** `taskdrop` and `taskdrop-admin` were set private for a few hours, then public again on the afternoon of 17 Dec (your decision: keep them public, no GitHub Pro). No password or key is in the code, only the test usernames, so the exposure of the test logins never existed. See the 17 Dec entry above. (3) **Verified badge (I8):** verified — the rule is already live and tested (server-decided: an active payout account, not a deleted account; migration 296, carried into 340; `public_profile_verified.test.sql`; shown on the public profile). Left as approved; no rule change (the ID-based badge you rejected 28 Nov was not added). Optional polish flagged: three code comments say "gold means verified only" but the Verified badge still renders in the accent tone while Level badges use gold — a small UI fix pending your design OK. (4) **Google identity verification** (due 19 Feb 2027) and (5) **ImageKit production sign-in** now have written owner steps in `docs/owner-setup/`; both still need your sign-in. (6) **Spaceship auto-renew:** left OFF, as you decided. Diffs are docs only; `/security-review` not needed (no code).
