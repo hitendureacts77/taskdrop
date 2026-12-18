@@ -11,7 +11,7 @@ with back-off, or must run one person at a time runs on **Inngest**.
 |---|---|---|
 | The rules and the money: prices, fees, who gets paid, balances | Timed database-only jobs: the money sweeps, prunes, reminders, watchdogs (through `private.run_cron_job`) | Calls to the outside world: push, ImageKit and file clean-up, Razorpay checks and Plan B money moves |
 | What happened, written in the same transaction as the change | One run at a time, every run written to `private.job_runs`, failures to the team and Sentry | Retries with back-off, one person at a time, and the outbox bridge |
-| The sweeps themselves (`auto_complete_due`, `settle_cleared_earnings`, ...) | Ringing the bell on those sweeps | Telling Sentry when a pg_cron job fails (`job-failure-report`) |
+| The sweeps themselves (`auto_complete_due`, `settle_finished_campaigns`, ...) | Ringing the bell on those sweeps | Telling Sentry when a pg_cron job fails (`job-failure-report`) |
 
 Inngest never decides an amount. A mistake in an Inngest function can send a late
 or duplicate message; it cannot move money on its own.
@@ -104,7 +104,7 @@ It is an estimate (retries are not counted): the account's **Billing → Usage**
 when the alert appears and before a release. When the timers or the events that run a function change, update the
 numbers in `private.inngest_month_estimate()` (migration 319) and here.
 
-The three money sweeps run on pg_cron through the wrapper (migration 202, see "Why the money sweeps
+The two money sweeps run on pg_cron through the wrapper (migration 202, see "Why the money sweeps
 stay on pg_cron"). Every function reports its final failure to Sentry.
 
 Push, `account-files`, `overdue-tasks` and `housekeeping` need migration 101; the live-feed clean-up inside `housekeeping` needs 104; `outbox-watchdog` and `task-reminders` need 105; `media-purge` and the picture step in `account-files` need 109. Push also has a
@@ -148,7 +148,9 @@ stop at once is nobody told.
 | `outbox-watchdog` | `5-59/10 * * * *` | every 10 min | 30 min | no | no | 201 |
 | `unpaid-hires` | `46 * * * *` | :16 every hour | 3 h | no | no | 408 |
 | `auto-complete-due` | `12-59/15 * * * *` | every 15 min | 45 min | no | **yes** | 202 |
-| `settle-cleared-often` | `29 * * * *` | :59 every hour | 3 h | no | **yes** | 202 |
+| `chat-purge` | `37 * * * *` | :07 every hour | 3 h | no | no | 215 |
+| `task-alerts-morning` | `52 2 * * *` | 08:22 | 26 h | yes | no | 322 |
+| `dispute-late-alert` | `20 * * * *` | :50 every hour | 3 h | no | no | 382 |
 | `settle-finished-campaigns` | `7 * * * *` | :37 every hour | 2 h | no | **yes** | 202 |
 
 What they run: `housekeeping` calls `run_housekeeping()` (expired sign-in codes, send and search
@@ -270,7 +272,9 @@ Event Key is set on the function. After step 5 they also go out instantly.
 
 ## Why the money sweeps stay on pg_cron
 
-`auto-complete-due` (`private.auto_complete_due()`), `settle-cleared-often` (`settle_cleared_earnings()`) and
+(`settle-cleared-often` was retired by migration 339 when the wallet went; two money sweeps remain.)
+
+`auto-complete-due` (`private.auto_complete_due()`) and
 `settle-finished-campaigns` (`settle_finished_campaigns()`) only change rows inside the database, so they
 run where the money is (owner, 23 Nov 2026; plan 3.5c PR 5, migration 202):
 

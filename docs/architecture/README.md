@@ -8,7 +8,7 @@ Six pages drawn from the real code with [Archify](https://github.com/tt-a1i/arch
 | [taskdrop-task-lifecycle.html](taskdrop-task-lifecycle.html) | Which statuses can a task be in, and what moves it from one to the next? |
 | [taskdrop-money-sequence.html](taskdrop-money-sequence.html) | In what order do the app, the `api` function, the database and RazorpayX talk, from an offer to a withdrawal? |
 | [taskdrop-database-erd.html](taskdrop-database-erd.html) | Which core tables exist, with their key columns and how they link? |
-| [taskdrop-outbox-dataflow.html](taskdrop-outbox-dataflow.html) | How does a database change (a payout, a dispute, a notification) reach Inngest without being lost? |
+| [taskdrop-outbox-dataflow.html](taskdrop-outbox-dataflow.html) | How does a database change (a payout, a dispute, a notification) reach Inngest without being lost? (Timed database-only jobs skip Inngest and run on pg_cron; see the architecture page.) |
 | [taskdrop-admin-architecture.html](taskdrop-admin-architecture.html) | How is the separate admin panel built: sign-in, limits, role and authenticator gates, and what it shares with the app? |
 
 The drawings are generated from the small files in `src/` (one per page). Do not edit the `.html` files by hand.
