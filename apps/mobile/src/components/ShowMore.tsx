@@ -1,8 +1,11 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Pressable, Text as RNText, View } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { Icon } from './Icon';
 import { tx } from './primitives';
+import { useShowMore } from '../lib/useShowMore';
+
+export { useShowMore };
 
 /**
  * The one "Show more" for long lists (task 1.29): a full-width outlined button, "Show N more · M left", and a small
@@ -84,10 +87,4 @@ export function ShowMore({
       <RNText style={tx('500', 12, t.colors.muted, { marginTop: 8, textAlign: 'center' })}>{`Showing ${shown} of ${total}`}</RNText>
     </View>
   );
-}
-
-/** How many rows of a list are open: starts at `first`, grows by `step` on each "Show more". */
-export function useShowMore(first: number, step: number = first) {
-  const [count, setCount] = useState(first);
-  return { count, more: () => setCount((c) => c + step), reset: () => setCount(first), less: () => setCount(first) };
 }
