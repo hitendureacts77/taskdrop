@@ -11,7 +11,8 @@
  *               their reads have their own cost-weighted limit that fails bounded, and the tests that keep every
  *               guest operation a read are still there (hunt round 2, H66); signed-in calls are also limited per
  *               network address (api_rate_spend_ip, migration 370), so many accounts from one machine share a budget
- *   own-limits  public because it is how people sign in; limits by phone number and network address
+ *   own-limits  public because it is how people sign in, or a form for visitors (area-request); limits by phone
+ *               number and network address, or by network address alone
  *   signature   public because a provider calls it (or the app, without a session); checks the signature or signing key
  *   public      open on purpose, with the reason written below
  *
@@ -38,6 +39,7 @@ export const FUNCTIONS = {
   inngest: { kind: 'signature' },
   'whatsapp-webhook': { kind: 'signature' },
   'photo-upload': { kind: 'signature' },
+  'area-request': { kind: 'own-limits' },
   'app-config': { kind: 'public', why: 'tells the app what the admin switched (maintenance, minimum version, banner); read before sign-in and holds nothing secret' },
   'app-media': { kind: 'public', why: 'the onboarding demo videos, played before sign-in; only redirects to a signed link (at most an hour) for a fixed list of file names in the private app-media bucket, holds no secret' },
   'app-download': { kind: 'public', why: 'the website Download button (and QR) for visitors with no account; only redirects to the newest build under https://expo.dev/artifacts/, caches 60 s, holds no secret' },
@@ -47,7 +49,7 @@ export const FUNCTIONS = {
 // per-person limit (its rate argument is required), so it counts as both.
 const LOGIN = /\bauth\s*\.\s*(getUser|getClaims)\s*\(|\bcheckCaller\s*\(/;
 const LIMIT = /_shared\/rateLimit|\bcheckCaller\s*\(|\bapi_rate_(hit|spend)\b|\btake_places_(quota|search)\b/;
-const OWN_LIMIT = /\bhit_auth_send_ip\b|\btake_password_attempt\b/;
+const OWN_LIMIT = /\bhit_auth_send_ip\b|\btake_password_attempt\b|\bawait allowed\(admin\b/;
 const SIGNATURE = /x-razorpay-signature|INNGEST_SIGNING_KEY|handleWebhook\s*\(|x-hub-signature-256|\buploadPlace\s*\(/;
 
 /** What the no-account door must keep (supabase/functions/api/guest.ts, migration 154). */

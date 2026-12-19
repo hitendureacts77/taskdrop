@@ -90,6 +90,8 @@ export function routesFor(config) {
   let spaFallback = false;
   for (const r of config.rewrites ?? []) {
     if (r.source === '/(.*)' && r.destination === '/index.html' && !r.has) spaFallback = true;
+    // Vercel needs /earn -> /earn.html spelled out (plan 4.3); Cloudflare answers /earn from earn.html by itself.
+    else if (r.destination === `${r.source}.html` && !r.has) continue;
     else untranslated.push(`rewrite ${r.source} -> ${r.destination}`);
   }
   for (const r of config.redirects ?? []) {

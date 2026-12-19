@@ -236,7 +236,16 @@ export function titleForScreen(screen: string, mode: 'poster' | 'worker' = 'post
  * found": the app shows NotFound, and Cloudflare sends dist/404.html with status 404.
  */
 /** The static inner pages (plan 4.3, scripts/public-pages.mjs). Plain HTML files, no app screen; web-route-pages.test.mjs keeps the lists equal. */
-export const STATIC_PAGE_PATHS: readonly string[] = ['/how-it-works', '/earn', '/pricing', '/safety', '/help-centre'];
+export const STATIC_PAGE_PATHS: readonly string[] = [
+  '/how-it-works',
+  '/earn',
+  '/categories',
+  '/pricing',
+  '/safety',
+  '/help-centre',
+  '/about',
+  '/request-your-area',
+];
 
 export const KNOWN_PATHS: readonly string[] = ['/', '/get', ...FILE_APP_PATHS, ...STATIC_PAGE_PATHS, ...PUBLIC_PAGES.map((p) => `/${p}`)];
 
