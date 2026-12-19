@@ -166,7 +166,7 @@ Go through 5.2 to 5.12 and tick each against the live tool, not against the plan
 2. **Google Cloud and Firebase production:** the three keys restricted to our addresses and app, the budget alert, Google sign-in client addresses, push key, App Check state as the plan says.
 3. **Inngest, ImageKit, Sentry, PostHog, Expo production:** each exists, has its own keys in place, and receives one real test signal today (a run, an upload, an error, an event, an update check).
 4. **Cloudflare:** both production Workers healthy, their variables set, the build guard refuses a mixed build.
-5. **Production content:** upload the three final onboarding videos (`C:\complete taskdrop\onboarding-videos-final`) and the v3 Hire and Earn demo videos; check launch areas, app switches, fees and wording controls in the production admin match what I want on day one. Show me that list before the release.
+5. **Production content** — Upload `demo-hire-v4.mp4`, `demo-earn-v4.mp4` and `demo-map-v3.mp4` from `C:\complete taskdrop\onboarding-videos-final` to the `onboarding/` folder in the production `app-media` bucket. Check that launch areas, app switches, fees and wording controls in the production admin match what I want on day one. Show me that list before the release.
 6. **Monitors (5.11):** three uptime checks, the money, spike and security alerts in Sentry, and where each alert reaches me. Send one test alert of each kind.
 
 ### Phase 7. Release to production `[opus]`
