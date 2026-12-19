@@ -1534,7 +1534,7 @@ Here is the lawyer's answer:
 </details>
 
 <details id="tS-4" data-short="Payment quotes">
-<summary>[YOU] <b>S.4</b> Ask Razorpay in writing about Route <small>· Decision 3 decided 19 Nov: Razorpay · free</small></summary>
+<summary>[YOU] <b>S.4</b> Ask Razorpay in writing about Route <small>· Decision 3 decided 19 Nov: Razorpay · free · asked 8 companies by 19 Dec, waiting for their replies</small></summary>
 
 **Why:** you decided on 19 Nov to use Razorpay for Plan B (Cashfree is dropped). Razorpay's documented rule for Route needs more than ₹40 lakh of domestic turnover, which a new TaskDrop will not have. So this task asks Razorpay alone, in writing, whether TaskDrop can get Route anyway (an exception, or a path for a new business) and approves TaskDrop's way of handling money.
 
@@ -1597,7 +1597,20 @@ If Razorpay says no to 1, the direct-pay pilot stays the way to start.
 
 **Razorpay phone call (18 Dec 2026).** Razorpay support confirmed on the phone: no escrow for startups. The only two ways are Route (₹40 lakh turnover, or ₹5 lakh income from abroad) and RazorpayX Escrow (₹5 crore). Nothing changes in the plan: TaskDrop Guarantee (way 3, already built as Plan B on staging) stays the launch-day hold, waiting for your CA and lawyer yes; Route stays the end state. Next, waiting for you: ask two escrow companies for a written quote, Castler (castler.com) and your bank (ICICI), with these questions: any turnover or age minimum; set-up and per-payment fee for ₹150 to ₹1,000 tasks; can the customer pay by UPI straight into the escrow; can individual workers with only PAN and UPI be paid; release by API on approval; refund to the customer's source. Castler enquiry sent 18 Dec through its contact form (product: Escrow Banking; replies go to admin@taskdrop.in). Escrowpay: you sent the enquiry yourself, 18 Dec. ICICI: emailed 18 Dec to customer.care@icicibank.com, asking them to answer or forward to business banking and reply to admin@taskdrop.in (cmsindirect@icicibank.com blocked the first copy). Next, waiting for you: watch admin@taskdrop.in for the three replies, then paste them to Claude to compare.
 
-**Escrow follow-ups (19 Dec 2026).** You asked Claude to contact every company again with its own message. Escrow emails sent: Castler (money@castler.com), Decentro (its InstaEscrow page names marketplaces, so it is now asked about escrow as well as payouts), ICICI (customer.care@icici.bank.in, the bank's new address; it had acknowledged the 18 Dec emails and promised an answer in 1 working day) and Escrowpay (address from its company profile, not confirmed: its website did not open, so send it no documents or money until it is verified). Razorpay Route answered in writing on 16 Dec: ₹40 lakh domestic or ₹5 lakh export turnover, with GST-3B or a bank FIRC as proof; a follow-up asks about workers' own accounts, capture after approval and UPI One-Time Mandate. Replies go to your personal Gmail. **Waiting for your** forward of the replies to Claude to compare.
+**Escrow follow-ups (19 Dec 2026).** You asked Claude to contact every company again with its own message. Escrow emails sent: Castler (money@castler.com), Decentro (its InstaEscrow page names marketplaces, so it is now asked about escrow as well as payouts), ICICI (customer.care@icici.bank.in, the bank's new address; it had acknowledged the 18 Dec emails and promised an answer in 1 working day) and Escrowpay (address from its company profile, not confirmed: its website did not open, so send it no documents or money until it is verified). Razorpay Route answered in writing on 16 Dec: ₹40 lakh domestic or ₹5 lakh export turnover, with GST-3B or a bank FIRC as proof; a follow-up asks about workers' own accounts, capture after approval and UPI One-Time Mandate. Replies go to your personal Gmail.
+
+**Waiting for replies from these companies (checked 19 Dec: no real answers yet, only automatic ones).**
+
+- **Castler** (escrow): emailed 19 Dec; contact form 18 Dec. No reply yet.
+- **Decentro** (escrow and UPI payouts): emailed 18 and 19 Dec. No reply yet.
+- **ICICI Bank** (escrow and bulk payouts): emailed 18 and 19 Dec. Received the 18 Dec emails and promised a reply within 1 working day.
+- **Escrowpay** (escrow): emailed 19 Dec. No reply yet; the company is not verified.
+- **Open** (UPI payouts): emailed 18 and 19 Dec. Tickets 1056553, 1056554 and 1056608 received.
+- **Easebuzz** (UPI payouts): contact form sent 18 and 19 Dec. The form was accepted; no reply yet.
+- **PayU** (UPI payouts): help ticket submitted 18 Dec. No reply yet. A second ticket was filled in on 19 Dec; whether it was submitted is not confirmed.
+- **Razorpay** (options below the Route limit): emailed 19 Dec, ticket 22380045. Automatic reply only.
+
+When a reply comes, Claude notes it here and compares turnover limit, fees, UPI support and whether a sole proprietorship is accepted. Until then nothing changes: TaskDrop Guarantee stays the launch plan and payouts are made by hand.
 
 **How TaskDrop uses a payment company (ready to copy).** Use this when a form, a sales call or a person asks "How will you use our payments for your business?". It was written for a payment company's sign-up form on 4 Nov and now names Razorpay. If the form allows only 300 characters, use the short version below it.
 
@@ -4733,7 +4746,7 @@ start 2.20
 
 **UPI payouts without RazorpayX (18 Dec):** you want bulk or automatic payouts to UPI IDs too, not only bank accounts. Enquiries sent 18 Dec: Decentro (email), Open (email), Easebuzz (contact form), each asking whether a new sole proprietorship with no turnover can use payouts to UPI IDs and bank accounts, bulk upload with one OTP, an API, UPI ID checks and the fees; ICICI was asked the same for its bank bulk upload and API banking. PayU: its site has no payouts email and its chat is a bot, so the same questions went in a PayU help ticket (Prospective Merchant → Payouts related), which you submitted 18 Dec. The payout code takes a new provider through `money_payout_rail`. **Waiting for your** forward of the replies (they reply to your personal Gmail, your choice 18 Dec) to Claude to compare.
 
-**Payout follow-ups (19 Dec):** Open emailed again (one request for its earlier tickets, new ticket received), Easebuzz form sent again (accepted), Decentro asked about payouts with escrow. The PayU ticket is filled in, **waiting for your** "I'm not a robot" tick and Submit.
+**Payout follow-ups (19 Dec):** Open emailed again (one request for its earlier tickets, new ticket received), Easebuzz form sent again (accepted), Decentro asked about payouts with escrow. A second PayU ticket was filled in; whether it was submitted is not confirmed (the first went in on 18 Dec). Waiting for replies: the full list is in S.4.
 
 **Done when:** on staging an approved task makes a due payout, staff mark it sent with a UTR, the worker sees "Sent · UTR ...", a refund still goes back through Razorpay, and switching `money_provider` back to `razorpay_route` leaves open holds untouched.
 </details>
@@ -8572,7 +8585,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 
 ## Changelog
 
-- **2026-12-19 (Escrow and payout companies contacted · Done 19 Dec 2026; waiting for your PayU tick and the replies)** [x] Own message to each: Castler, Decentro, ICICI and Escrowpay for escrow, Open and Easebuzz for payouts, Razorpay for Route. Details in S.4 and 2.21b.
+- **2026-12-19 (Escrow and payout companies contacted · Done 19 Dec 2026; waiting for their replies)** [x] Own message to each: Castler, Decentro, ICICI and Escrowpay for escrow, Open and Easebuzz for payouts, Razorpay for Route. You asked to keep the waiting list in the plan: it is in S.4, one line per company.
 - **2026-12-19 (Block option kept, private chat closes · Done 19 Dec 2026; migration 439, staging)** [x] You first asked to remove the block option, then kept it because Google Play requires it. A block now closes the private chat for both people and takes it out of Messages; a group chat stays as it is. Opened from a shared task, the chat says messages are off, and the old messages stay readable there. Also fixed: a note asking for changes used to be lost after a block; it now reaches the worker. PR 1117 (removing the option) was closed, not merged.
 - **2026-12-19 (Launch preparation · branch protection and public pages Done 19 Dec 2026; production not changed yet)** [x] You said "do these". Branch protection is on again for `main` and `redesigned-2.0`. Five public pages built (4.3, PR 1114). The browser test failure on PR 1105 was the staging database timing out on small statements, not a bug in the bell. The daily production alarm is red since 18 Dec because `photo-upload` is not on production yet; the next release adds it.
 - **2026-12-19 (Your answers and short jobs · Done 19 Dec 2026; PR 1113, migration 438, staging)** [x] Built from your answers: the exact address closes once the task is finished and paid; no verified mark, people see the rating and tasks finished instead; a problem can be reported only until the last payment is released. Short jobs done by Claude: real Google sign-in on taskdrop.in, Google branding contact, Spaceship transfer lock checked (ON), one test task posted on the production website (it is still open, titled "Test only, please ignore"). The 4.3 and 4.5 designs were shown to you; 4.5 was already built on 4 Dec. **Waiting for you:** the production ImageKit sign-in, Spaceship two-step sign-in, the production admin sign-in, the 5-person tests, the walkthrough video upload, the new SIM, your approval of 4.3, and H37 above. (T46 answered later the same day.)
