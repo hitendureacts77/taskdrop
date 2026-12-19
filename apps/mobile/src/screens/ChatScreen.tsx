@@ -29,8 +29,10 @@ import {
   chatState,
   subscribeToMessages,
   getTaskDetail,
+  getTaskHold,
   taskContactPhone,
   type Message as DbMessage,
+  type TaskHoldStatus,
   type Profile,
 } from '../data/api';
 import { markChatRead } from '../data/extras';
@@ -46,6 +48,7 @@ import { KeyboardSafe } from '../components/KeyboardSafe';
 import { closingLine, type ChatState } from '../lib/chatWindow';
 import { ApiError } from '../lib/errors';
 import { workerEarnsMinor } from '../lib/heldWords';
+import { chatMoneyLine } from '../lib/chatMoney';
 import { useFees } from '../lib/useFees';
 import { useLayout } from '../lib/layout';
 
@@ -163,11 +166,17 @@ export function ChatScreen() {
   // The message being reported (long-press on one from the other person).
   const [reporting, setReporting] = useState<string | null>(null);
   const [escrowMinor, setEscrowMinor] = useState<number | null>(null);
+  const [holdStatus, setHoldStatus] = useState<TaskHoldStatus | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   // Whether I posted this task, from the task itself (null until it loads). Chat opens from
   // notifications and Messages in either mode, so the Hire/Earn switch cannot say who the
   // other person is.
   const [iAmPoster, setIAmPoster] = useState<boolean | null>(null);
+  const moneyLine = chatMoneyLine(
+    holdStatus,
+    iAmPoster,
+    escrowMinor === null ? null : formatINR(iAmPoster === false ? workerEarnsMinor(escrowMinor, fees) : escrowMinor),
+  );
   // The loader below, so a new message or coming back to the chat can refresh the task's status.
   const refreshDetail = useRef<(() => Promise<void>) | null>(null);
   const [attachOpen, setAttachOpen] = useState(false);
@@ -226,12 +235,14 @@ export function ChatScreen() {
     let loaded = false;
     const loadThread = async () => {
       try {
-        const [rows, detail, cs] = await Promise.all([
+        const [rows, detail, cs, hold] = await Promise.all([
           listMessages(taskId),
           getTaskDetail(taskId),
           chatState(taskId).catch(() => null), // a nicety here; the server still refuses a late send
+          getTaskHold(taskId).catch(() => null), // decides "held safely": only a real hold may say it
         ]);
         if (!alive) return;
+        setHoldStatus(hold?.status ?? null);
         if (cs) setChat(cs);
         // Merge, not replace: a message that arrived live, or one I am sending, while this was loading stays.
         setMessages((prev) => settle(prev, rows.map(toBubble)));
@@ -245,8 +256,9 @@ export function ChatScreen() {
     // The task alone, to pick up a status change (work started) while the chat stays open.
     refreshDetail.current = async () => {
       if (!loaded) return loadThread();
-      const [detail, cs] = await Promise.all([getTaskDetail(taskId), chatState(taskId).catch(() => null)]);
+      const [detail, cs, hold] = await Promise.all([getTaskDetail(taskId), chatState(taskId).catch(() => null), getTaskHold(taskId).catch(() => null)]);
       if (!alive) return;
+      setHoldStatus(hold?.status ?? null);
       applyDetail(detail);
       if (cs) setChat(cs);
     };
@@ -612,13 +624,9 @@ export function ChatScreen() {
             <RNText style={tx('700', 13, t.colors.ink)} numberOfLines={1}>
               {title}
             </RNText>
-            <RNText style={tx('400', 11, t.colors.muted, { marginTop: 2, fontVariant: ['tabular-nums'] })}>
-              {escrowMinor !== null
-                ? iAmPoster === false
-                  ? `You earn ${formatINR(workerEarnsMinor(escrowMinor, fees))} · held safely`
-                  : `${formatINR(escrowMinor)} · held safely`
-                : 'Your payment is held safely'}
-            </RNText>
+            {moneyLine ? (
+              <RNText style={tx('400', 11, t.colors.muted, { marginTop: 2, fontVariant: ['tabular-nums'] })}>{moneyLine}</RNText>
+            ) : null}
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
             <RNText style={tx('700', 12, t.colors.accentDeep)}>View task</RNText>
