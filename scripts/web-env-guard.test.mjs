@@ -151,7 +151,7 @@ test('build: production with a fingerprint writes assetlinks.json; staging and p
 
 test('security.txt names the support address and page, an expiry and the canonical address', () => {
   const withMail = securityTxt('Help@TaskDrop.in', new Date('2026-11-03'));
-  assert.ok(withMail.split(NL).includes('Contact: mailto:help@taskdrop.in'));
+  assert.ok(withMail.split(NL).includes('Contact: mailto:hitendureacts@gmail.com'));
   assert.ok(withMail.split(NL).includes(`Contact: ${SUPPORT_URL}`));
   assert.ok(withMail.split(NL).includes(`Expires: ${SECURITY_TXT_EXPIRES}`));
   assert.ok(withMail.split(NL).includes('Canonical: https://taskdrop.in/.well-known/security.txt'));
@@ -160,13 +160,13 @@ test('security.txt names the support address and page, an expiry and the canonic
   assert.ok(noMail.split(NL).includes(`Contact: ${SUPPORT_URL}`));
 });
 
-test('a personal inbox is never published: anything not at taskdrop.in becomes admin@taskdrop.in', () => {
-  assert.equal(PUBLIC_EMAIL, 'admin@taskdrop.in');
-  for (const v of ['someone@gmail.com', 'x@taskdrop.in.evil.com', 'x@sub.taskdrop.in', 'not an address', '', null, undefined]) {
-    assert.equal(publicEmail(v), PUBLIC_EMAIL, String(v));
-    assert.ok(!securityTxt(v, new Date('2026-11-03')).includes('gmail'), String(v));
+test('one fixed public address: any input gives hitendureacts@gmail.com', () => {
+  assert.equal(PUBLIC_EMAIL, 'hitendureacts@gmail.com');
+  for (const v of ['Support@taskdrop.in', 'admin@taskdrop.in', 'someone@gmail.com', 'not an address', '', null, undefined]) {
+    assert.equal(publicEmail(v), 'hitendureacts@gmail.com', String(v));
+    assert.ok(securityTxt(v, new Date('2026-11-03')).includes('Contact: mailto:hitendureacts@gmail.com'), String(v));
+    assert.ok(!securityTxt(v, new Date('2026-11-03')).includes('admin@taskdrop.in'), String(v));
   }
-  assert.equal(publicEmail(' Support@taskdrop.in '), 'support@taskdrop.in');
 });
 
 test('security.txt names the address the build is served from (production has its own)', () => {
@@ -192,7 +192,7 @@ test('run() writes .well-known/security.txt for both staging and production', ()
     writeFileSync(join(dist, 'index.html'), HTML);
     for (const env of [undefined, 'production']) {
       run(dist, env, 'help@taskdrop.in');
-      assert.ok(readFileSync(join(dist, '.well-known', 'security.txt'), 'utf8').includes('mailto:help@taskdrop.in'));
+      assert.ok(readFileSync(join(dist, '.well-known', 'security.txt'), 'utf8').includes('mailto:hitendureacts@gmail.com'));
     }
   } finally {
     rmSync(dist, { recursive: true, force: true });

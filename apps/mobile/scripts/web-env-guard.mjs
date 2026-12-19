@@ -52,16 +52,16 @@ export function namedOrigin(raw = process.env.EXPO_PUBLIC_APP_URL) {
 }
 
 /**
- * The public address when no taskdrop.in address is set. A personal inbox (gmail.com, say) is never
- * published (owner, 17 Nov 2026). Same rule as `publicEmail` in src/legal/company.ts.
+ * The one public address TaskDrop shows anywhere (app, legal pages, security.txt). The owner chose
+ * this Gmail on 19 Dec 2026, replacing admin@taskdrop.in. Same rule as `publicEmail` in src/legal/company.ts.
  */
-export const PUBLIC_EMAIL = 'admin@taskdrop.in';
-export function publicEmail(raw) {
-  const v = String(raw ?? '').trim().toLowerCase();
-  return /^[a-z0-9._%+-]+@taskdrop\.in$/.test(v) ? v : PUBLIC_EMAIL;
+export const PUBLIC_EMAIL = 'hitendureacts@gmail.com';
+/** Always PUBLIC_EMAIL: the input (an env value, even a stale admin@taskdrop.in) never changes it. */
+export function publicEmail(_raw) {
+  return PUBLIC_EMAIL;
 }
 
-/** The text of /.well-known/security.txt. `email` is the Support address; anything not at taskdrop.in becomes PUBLIC_EMAIL. */
+/** The text of /.well-known/security.txt. the contact is always PUBLIC_EMAIL, whatever `email` is. */
 export function securityTxt(email, now = new Date(), origin = DEFAULT_ORIGIN) {
   if (now.getTime() >= Date.parse(SECURITY_TXT_EXPIRES)) {
     throw new Error('security.txt has expired: move SECURITY_TXT_EXPIRES in apps/mobile/scripts/web-env-guard.mjs one year on');
