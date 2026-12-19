@@ -10,7 +10,7 @@ import { useSwitchMode } from '../lib/useSwitchMode';
 import { useAuth } from '../providers/AuthProvider';
 import { visibleForRole, type RoleList } from '../lib/reviewsByRole';
 import { getProfile, listReviewsAbout, myRegulars, type Profile, type Regular, type Review } from '../data/api';
-import { publicProfileStats, verificationState } from '../data/extras';
+import { publicProfileStats } from '../data/extras';
 import { leftTasksLine } from '../lib/leftTasks';
 import { imageSource, signedMediaUrl } from '../lib/media';
 import { HitArea, tx } from '../components/primitives';
@@ -150,7 +150,6 @@ export function ProfileScreen() {
   const share = useShare(flashMsg);
   // Times you left a task after starting it, as customers see it (migration 340).
   const [leftCount, setLeftCount] = useState<number | null>(null);
-  const [verified, setVerified] = useState<{ phone: boolean; email: boolean } | null>(null);
 
   // A worker sees their earnings here. A customer's spending is deliberately
   // not on the profile, where it would be in front of them every visit: it
@@ -205,15 +204,12 @@ export function ProfileScreen() {
     };
   }, [userId, worker, focusTick]);
 
-  // The regulars row is the poster's; the check chips say what is verified today.
+  // The regulars row is the poster's.
   useEffect(() => {
     if (!userId || guest) return;
     let alive = true;
     void myRegulars()
       .then((r) => alive && setRegulars(r))
-      .catch(() => {});
-    void verificationState()
-      .then((v) => alive && setVerified(v))
       .catch(() => {});
     return () => {
       alive = false;
@@ -254,7 +250,6 @@ export function ProfileScreen() {
 
   const chips: string[] = [];
   if (!guest) {
-    if (verified?.phone) chips.push('Phone checked');
     if (profile?.loc_label) chips.push(profile.loc_label);
   }
 

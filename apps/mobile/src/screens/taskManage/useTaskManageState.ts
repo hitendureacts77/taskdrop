@@ -9,7 +9,7 @@ import { workersNear, listDisputeReasons } from '../../data/extras';
 import { useShare } from '../../components/ShareSheet';
 import { countToldHelpers, TOLD_LIMIT, TOLD_RADIUS_KM, type ToldHelpers } from '../../lib/toldHelpers';
 import { useApp } from '../../providers/AppStateProvider';
-import { getTaskDetail, listBidsForTask, getTaskInvites, type TaskInvites, myTaskPeople, type Bid, type Profile, type TaskDetail, declineOffer, listProofs, type Proof } from '../../data/api';
+import { getTaskDetail, listBidsForTask, type BidWithWorker, getTaskInvites, type TaskInvites, myTaskPeople, type TaskDetail, declineOffer, listProofs, type Proof } from '../../data/api';
 import { useLayout } from '../../lib/layout';
 import { useFees } from '../../lib/useFees';
 import { reportError } from '../../lib/errors';
@@ -34,7 +34,7 @@ export function useTaskManageState() {
   // Read again when the page comes back into view, so "Rate the worker" turns into "You rated" after a review.
   const focusTick = useFocusTick();
   useDocumentTitle(detail?.task.title);
-  const [bids, setBids] = useState<(Bid & { profiles: Profile | null })[]>([]);
+  const [bids, setBids] = useState<BidWithWorker[]>([]);
   // Decline with an Undo (migration 328): rows folded to one grey line for 5 s, then the decline is sent.
   const [folded, setFolded] = useState<string[]>([]);
   const declineQ = useRef<DeclineQueue | null>(null);

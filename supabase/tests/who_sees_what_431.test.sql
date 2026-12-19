@@ -105,14 +105,11 @@ begin
   update public.tasks set status = 'WORK_DONE' where id = v_job;
   update public.assignments set status = 'released' where task_id = v_job and worker_id = v_worker;
   update public.tasks set status = 'COMPLETED', completed_at = now() where id = v_job;
-  assert pg_temp.addresses(v_worker, v_job) = 1, 'after the job it stays as before';
-  insert into public.blocks (blocker_id, blocked_id) values (v_poster, v_worker);
-  assert pg_temp.addresses(v_worker, v_job) = 0, 'the customer blocked the worker: closed';
-  delete from public.blocks where blocker_id = v_poster;
-  insert into public.blocks (blocker_id, blocked_id) values (v_worker, v_poster);
-  assert pg_temp.addresses(v_worker, v_job) = 0, 'the worker blocked the customer: closed too';
+  assert pg_temp.addresses(v_worker, v_job) = 0, 'finished and paid: closed for the worker (438)';
+  update public.tasks set status = 'AUTO_COMPLETED' where id = v_job;
+  assert pg_temp.addresses(v_worker, v_job) = 0, 'paid by the clock: closed too';
+  update public.tasks set status = 'COMPLETED' where id = v_job;
   assert pg_temp.addresses(v_poster, v_job) = 1, 'the customer always reads their own address';
-  delete from public.blocks where blocker_id = v_worker;
   assert pg_temp.addresses(v_stranger, v_job) = 0, 'a stranger never does';
 
   -- ---- 4. public photos ----

@@ -103,7 +103,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     title: 'How do I post a task?',
     body: [
       'Tap Post a task and describe what you need in your own words. Set a price, then post. Posting is free and the task is open to everyone, local or remote.',
-      'A task can carry a price from ₹20 up to ₹1,00,00,000. Only the area name shows until you pick a worker; your exact address and contact details are shared when work starts.',
+      'A task can carry a price from ₹20 up to ₹1,00,00,000. Only the area name shows until you pick a worker; your exact address and contact details are shared when work starts, and the worker stops seeing the address once the task is finished and paid.',
     ],
     keywords: 'create new request price minimum maximum address',
   },
@@ -200,7 +200,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     topic: 'problems',
     title: 'The work is not what I asked for',
     body: [
-      'Ask for changes on the task first. If you and the worker cannot agree, tap Report a problem on the task.',
+      'Ask for changes on the task first. If you and the worker cannot agree, tap Report a problem on the task. Do it before you release the payment: once the task is finished and paid, it is closed.',
       'The payment stays held while the team reads the chat and the proof of work, then decides who receives the held money.',
     ],
     keywords: 'wrong bad quality unhappy changes revision',

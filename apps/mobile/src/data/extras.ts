@@ -405,12 +405,11 @@ export type Earner = {
 
 export const topEarners = (kind: EarnerKind, limit = 10) => actPublic<Earner[]>('topEarners', { kind, limit });
 
-/** `verified`: an active payout account, so the payment company checked their bank or UPI (migration 296). */
+/** A person's public numbers. No "verified" mark since migration 438: people choose by rating and finished tasks. */
 export type PublicStats = {
   jobsDone: number;
   tasksPosted: number;
   tasksCompletedAsPoster: number;
-  verified?: boolean;
   /** Times they left a task after starting it (migration 340). */
   leftAfterStart?: number;
 };

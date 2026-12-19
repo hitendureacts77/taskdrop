@@ -195,7 +195,6 @@ export function ProfileEditScreen() {
       <RNText style={tx('800', 18, t.colors.ink, { marginTop: 10 })}>{p?.display_name ?? ''}</RNText>
       {p?.username ? <RNText style={tx('500', 13, t.colors.muted, { marginTop: 2 })}>@{p.username}</RNText> : null}
       <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
-        {verify.phone || verify.email ? <Badge label="Verified" /> : null}
         <Badge label={`Lvl ${level.index} · ${level.name}`} tone="gold" />
       </View>
       {!p?.username ? (
