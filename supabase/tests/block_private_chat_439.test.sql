@@ -42,6 +42,7 @@ declare
   v_t2     uuid;
   v_b1     uuid;
   v_b2     uuid;
+  v_sent   boolean;
 begin
   insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at)
   select u.id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
@@ -91,6 +92,21 @@ begin
   -- 4. A stranger learns nothing about the block.
   assert pg_temp.chat(v_t1, v_ben) = 'closed/not_participant/false', '4: someone outside the chat';
 
+  -- 4b. The task goes on: a note asking for changes still arrives, and only that. A plain message is refused after it.
+  update public.tasks set status = 'WORK_DONE', work_done_at = now() where id = v_t1;
+  perform pg_temp.become(v_poster);
+  perform public.request_revision(v_t1, 'Please sweep the floor');
+  perform pg_temp.as_operator();
+  assert (select count(*) from public.messages where task_id = v_t1 and body = 'Changes asked: Please sweep the floor') = 1,
+    '4b: the note asking for changes was lost';
+  perform pg_temp.become(v_poster);
+  begin
+    insert into public.messages (task_id, sender_id, body) values (v_t1, v_poster, 'and another thing');
+    v_sent := true;
+  exception when others then v_sent := false; end;
+  perform pg_temp.as_operator();
+  assert not v_sent, '4b: a plain message went through a block';
+
   -- 5. A finished task's chat is closed by the block too, inside its 48 hours.
   update public.assignments set status = 'released' where task_id = v_t1;
   update public.tasks set status = 'COMPLETED', completed_at = now() - interval '1 hour' where id = v_t1;
@@ -101,6 +117,15 @@ begin
   perform public.unblock_user(v_ann);
   perform pg_temp.as_operator();
   assert pg_temp.chat(v_t1, v_ann) = 'closing/-/true', '6: after unblocking: ' || pg_temp.chat(v_t1, v_ann);
+
+  -- 7. Ben leaves, the task is open again, and the poster blocks Ben: the old chat closes as blocked too.
+  update public.assignments set status = 'refunded' where task_id = v_t2;
+  update public.tasks set status = 'OPEN', locked_bid_id = null where id = v_t2;
+  assert pg_temp.chat(v_t2, v_poster) = 'closed/not_locked/false', '7: before the block: ' || pg_temp.chat(v_t2, v_poster);
+  perform pg_temp.become(v_poster);
+  perform public.block_user(v_ben);
+  perform pg_temp.as_operator();
+  assert pg_temp.chat(v_t2, v_poster) = 'closed/blocked/false', '7: after the block: ' || pg_temp.chat(v_t2, v_poster);
 
   raise notice 'block_private_chat_439: ok';
 end;

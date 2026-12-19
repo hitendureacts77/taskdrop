@@ -52,4 +52,85 @@ $$;
 revoke all on function private.task_chat_state(uuid, uuid) from public, anon, authenticated;
 grant execute on function private.task_chat_state(uuid, uuid) to service_role;
 
+create or replace function private.refuse_message_when_blocked()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_poster uuid;
+  v_worker uuid;
+  v_other  uuid;
+begin
+  select poster_id into v_poster from public.tasks where id = new.task_id;
+  select a.worker_id into v_worker from public.assignments a
+   where a.task_id = new.task_id and a.status in ('assigned', 'started', 'released')
+   order by a.created_at desc limit 1;
+  v_other := case when new.sender_id = v_poster then v_worker else v_poster end;
+  if private.blocked_between(new.sender_id, v_other) then
+    raise exception 'You cannot message this person.' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.refuse_message_when_blocked() from public, anon, authenticated;
+
+create or replace function public.request_revision(
+  p_task_id uuid,
+  p_note    text default null
+)
+returns public.tasks
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_me   uuid := auth.uid();
+  v_task public.tasks;
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+begin
+  if v_me is null then
+    raise exception 'Not signed in';
+  end if;
+
+  select * into v_task from public.tasks where id = p_task_id for update;
+  if not found then
+    raise exception 'Task not found';
+  end if;
+  if v_task.poster_id <> v_me then
+    raise exception 'Only the poster can ask for changes';
+  end if;
+  if v_task.hunt_window is not null then  -- 337: the find is all there is to send
+    raise exception 'A find cannot be sent back. Approve it, or report a problem.';
+  end if;
+  if v_task.status <> 'WORK_DONE' then
+    raise exception 'There is no submitted work to send back';
+  end if;
+
+  update public.tasks
+     set status = 'REVISION_REQUESTED',
+         -- The worker gets the review window back; the clock restarts from now.
+         work_done_at = null,
+         auto_complete_at = null,
+         -- Mark done now needs proof written after this moment (310).
+         revision_requested_at = now()
+   where id = p_task_id
+  returning * into v_task;
+
+  if v_note is not null then
+    begin
+      insert into public.messages (task_id, sender_id, body)
+      values (p_task_id, v_me, left('Changes asked: ' || v_note, 4000));
+    exception when others then
+      null;
+    end;
+  end if;
+
+  return v_task;
+end;
+$$;
+revoke all on function public.request_revision(uuid, text) from public, anon;
+grant execute on function public.request_revision(uuid, text) to authenticated, service_role;
+
 commit;
