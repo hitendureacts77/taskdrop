@@ -58,7 +58,7 @@ The progress of the whole review is in `docs/APPLICATION_ANALYSIS_AND_IMPROVEMEN
 
 **Security notes round, 17 Dec (staging only; production not changed)**
 
-- [ ] **Branch protection:** switch it on again for `main` and `redesigned-2.0` (it did not come back after the private switch). Waiting for your OK.
+- [x] **Branch protection · Done 19 Dec:** on again for `main` and `redesigned-2.0` in `taskdrop` (your OK in chat): a pull request, the four CI checks, admins included, no force push, no deletion. Read back from GitHub after the change. `taskdrop-admin` has none.
 - [ ] **T46:** a crew chat is the group chat of one task with several workers. If two people in it block each other, should it split up? Claude advises: keep it together until the task ends, because everyone needs the same messages to finish. Today it stays together. Waiting for your answer (explained in chat 19 Dec).
 - [x] **Exact address after a job** · Done 19 Dec 2026 (your answer): the worker sees it until the task is finished and paid, then it closes (PR 1113, migration 438).
 - [x] **C30 / C52, the "verified" mark** · Done 19 Dec 2026 (your answer): no verified mark. Offers, Compare and profiles show experience: the rating and the tasks finished (PR 1113, migration 438).
@@ -5661,9 +5661,9 @@ write my marketing plan and the first 30 days of posts
 </details>
 
 <details id="t4-3" data-short="Public pages">
-<summary>[CLAUDE] <b>4.3</b> Build the public pages that Google can read <small>· your time: 30 minutes · design shown 19 Dec · waiting for your approval</small></summary>
+<summary>[CLAUDE] <b>4.3</b> Build the public pages that Google can read <small>· your time: 30 minutes · five pages built · Done 19 Dec 2026 (PR 1114) · on production with the next release · waiting for your answers on the area form, Categories and the app's address</small></summary>
 
-**Design drafted 23 Nov (PR 482, `docs/design/public-pages/DESIGN.md` + `mockup.html`).** Waiting for your approval and your answers to the open questions in the DESIGN.md. Nothing built.
+**Design drafted 23 Nov (PR 482, `docs/design/public-pages/DESIGN.md` + `mockup.html`).** **Built 19 Dec (PR 1114, your "do these" in chat):** `/how-it-works`, `/earn`, `/pricing` (fees), `/safety` and `/help-centre`, plain static pages with their own title, description, share tags and search data. Fees come from `packages/rules`; a test fails if they differ. Seen at 375 and 1280 wide, no sideways scroll; security review found nothing. `/` is still the app. They show on the Cloudflare sites; `taskdrop.in` (Vercel) opens the app on these addresses. **Not done:** a phone speed test (Lighthouse) and a real WhatsApp and LinkedIn share check. **Waiting for your answers:** the "Request your area" form, the Categories page, and moving the app to its own address so Home can be a readable page.
 
 **Why:** Google cannot properly read the app's screens. Plain, fast pages can be found on Google. They go live on the production web address (5.10), next to the production app, on launch day.
 
@@ -8567,6 +8567,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 
 ## Changelog
 
+- **2026-12-19 (Launch preparation · branch protection and public pages Done 19 Dec 2026; production not changed yet)** [x] You said "do these". Branch protection is on again for `main` and `redesigned-2.0`. Five public pages built (4.3, PR 1114). The browser test failure on PR 1105 was the staging database timing out on small statements, not a bug in the bell. The daily production alarm is red since 18 Dec because `photo-upload` is not on production yet; the next release adds it.
 - **2026-12-19 (Your answers and short jobs · Done 19 Dec 2026; PR 1113, migration 438, staging)** [x] Built from your answers: the exact address closes once the task is finished and paid; no verified mark, people see the rating and tasks finished instead; a problem can be reported only until the last payment is released. Short jobs done by Claude: real Google sign-in on taskdrop.in, Google branding contact, Spaceship transfer lock checked (ON), one test task posted on the production website (it is still open, titled "Test only, please ignore"). The 4.3 and 4.5 designs were shown to you; 4.5 was already built on 4 Dec. **Waiting for you:** the production ImageKit sign-in, Spaceship two-step sign-in, the production admin sign-in, the 5-person tests, the walkthrough video upload, the new SIM, your approval of 4.3, and T46 and H37 above.
 - **2026-12-19 (Walkthrough videos, 1.33 and 1.38 · Done 19 Dec 2026)** [x] Hire (v4, 40s), Earn (v4, 34s) and Map (v3, 30s) now open with photos and use close-ups and captions to show each step. All 18 chapters have still images for offline viewing and reduced motion.
 - **2026-12-19 (Public email · Done 19 Dec 2026)** [x] Public email is now `taskdropsupport@gmail.com` (`admin@taskdrop.in` removed from app, legal docs, Play Store notes). Plan 2.22 updated: forwarding (b) dropped, branding (d) uses the Gmail. History lines from 17 Nov to 18 Dec still say `admin@taskdrop.in` because that is what was true then.
