@@ -34,7 +34,7 @@ async function getJson(path, token) {
 export async function readPlatform(token) {
   if (!token) return null;
   const [secrets, functions, auth] = await Promise.all([getJson("/secrets", token), getJson("/functions", token), getJson("/config/auth", token)]);
-  const pickAuth = ["hook_before_user_created_enabled", "hook_before_user_created_uri", "external_anonymous_users_enabled", "external_phone_enabled"];
+  const pickAuth = ["hook_before_user_created_enabled", "hook_before_user_created_uri", "hook_custom_access_token_enabled", "hook_custom_access_token_uri", "external_anonymous_users_enabled", "external_phone_enabled"];
   return {
     secretNames: (Array.isArray(secrets) ? secrets : []).map((s) => String(s?.name ?? "")).filter(Boolean),
     functions: (Array.isArray(functions) ? functions : []).map((f) => ({ slug: f?.slug, verify_jwt: f?.verify_jwt })),

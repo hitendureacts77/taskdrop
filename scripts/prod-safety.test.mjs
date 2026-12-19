@@ -167,6 +167,8 @@ const cleanPlatform = {
   auth: {
     hook_before_user_created_enabled: true,
     hook_before_user_created_uri: 'pg-functions://postgres/public/hook_before_user_created',
+    hook_custom_access_token_enabled: true,
+    hook_custom_access_token_uri: 'pg-functions://postgres/public/hook_custom_access_token',
     external_anonymous_users_enabled: false,
     external_phone_enabled: false,
   },
@@ -193,6 +195,15 @@ test('before the owner\'s dashboard clicks, the deploy reports sign-in settings 
   const p = { auth: { ...cleanPlatform.auth, hook_before_user_created_enabled: false } };
   assert.deepEqual(codesP(p, { dashboardPending: true }), []);
   assert.deepEqual(codesP({ ...p, secretNames: ['ALLOW_ANY_OTP'] }, { dashboardPending: true }), ['ALLOW_ANY_OTP_SET']); // never downgraded
+});
+
+test('the token guard hook (H107) off is a warning, and an older answer without it says nothing', () => {
+  const off = judgePlatform({ ...cleanPlatform, auth: { ...cleanPlatform.auth, hook_custom_access_token_enabled: false } }, expected);
+  assert.deepEqual(off.map((f) => [f.level, f.code]), [['warning', 'TOKEN_GUARD_HOOK_OFF']]);
+  const other = judgePlatform({ ...cleanPlatform, auth: { ...cleanPlatform.auth, hook_custom_access_token_uri: 'pg-functions://postgres/public/other' } }, expected);
+  assert.deepEqual(other.map((f) => f.code), ['TOKEN_GUARD_HOOK_OFF']);
+  const { hook_custom_access_token_enabled: _e, hook_custom_access_token_uri: _u, ...older } = cleanPlatform.auth;
+  assert.deepEqual(judgePlatform({ ...cleanPlatform, auth: older }, expected), []);
 });
 
 test('no token is a warning, never a pass in silence', () => {
