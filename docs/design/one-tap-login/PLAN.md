@@ -94,7 +94,7 @@ Each step is tagged for who builds it (root CLAUDE.md model split). Each phase i
 
 ### Phase S: the security check first
 
-- [x] **S1 [opus] · Done 19 Dec** (PR #S1PR#, migration 437, hole H107; waiting for the owner's yes to apply it on staging and switch the hook on). Confirm with the owner who owns `taskdrop.app`. If unknown or not ours, design the guard: refuse sessions for a Google identity on `@phone.taskdrop.app`, as a Custom Access Token hook or an equivalent check. Write a SQL test (`npm run test:db`) that a user whose `identities` include google with such an email gets no token. Migration: **ask the owner before applying.** Add it as a hole (H-number) in `docs/ULTIMATE_PLAN.md`.
+- [x] **S1 [opus] · Done 19 Dec** (PR 1105, migration 437, hole H107; waiting for the owner's yes to apply it on staging and switch the hook on). Confirm with the owner who owns `taskdrop.app`. If unknown or not ours, design the guard: refuse sessions for a Google identity on `@phone.taskdrop.app`, as a Custom Access Token hook or an equivalent check. Write a SQL test (`npm run test:db`) that a user whose `identities` include google with such an email gets no token. Migration: **ask the owner before applying.** Add it as a hole (H-number) in `docs/ULTIMATE_PLAN.md`.
 
 ### Phase 1: quick wins (website + OTA, no native build)
 
