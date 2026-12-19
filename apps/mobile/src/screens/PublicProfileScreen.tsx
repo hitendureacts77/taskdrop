@@ -208,8 +208,6 @@ function PublicProfileBody() {
           onClose={() => setReporting(false)}
           targetType="user"
           targetId={p.id}
-          personId={p.id}
-          personName={p.display_name}
         />
       ) : null}
       {!self ? (
@@ -218,8 +216,6 @@ function PublicProfileBody() {
           onClose={() => setReportingReview(null)}
           targetType="review"
           targetId={reportingReview?.id ?? null}
-          personId={reportingReview?.author_id ?? null}
-          personName={reportingReview?.author?.display_name}
         />
       ) : null}
       {/* Wide desktop: who they are on the left, what they do and their reviews on the right. */}

@@ -68,8 +68,6 @@ export function buildTaskSheets(s: ReturnType<typeof buildTaskOfferPanel>) {
         onClose={() => setReporting(false)}
         targetType="task"
         targetId={realId}
-        personId={otherId && otherId !== userId ? otherId : null}
-        personName={other?.name}
       />
       <ShareSheet visible={share.open} item={share.item} onClose={share.close} flash={flash} />
 

@@ -303,8 +303,6 @@ function TaskManageBody() {
         onClose={() => setReportingOffer(null)}
         targetType="user"
         targetId={reportingOffer?.workerId ?? null}
-        personId={reportingOffer?.workerId ?? null}
-        personName={reportingOffer?.name}
       />
     </Screen>
   );

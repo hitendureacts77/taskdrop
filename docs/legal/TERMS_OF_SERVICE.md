@@ -41,7 +41,7 @@ You must also not use TaskDrop to:
 
 To protect both sides, a job’s exact address is shared only with the worker who is hired, from the start of the work until the job is finished and the payment is released, and phone numbers stay hidden until work starts. For jobs done in person, take the same care you would with anyone you have just met.
 
-You can report a person or a post from the app, and block a person. Our team reviews reports, and may hide a post, remove content, or suspend an account.
+You can report a person or a post from the app. Our team reviews reports, and may hide a post, remove content, or suspend an account.
 
 ## 4. Paying and getting paid
 

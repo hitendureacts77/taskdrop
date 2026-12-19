@@ -263,12 +263,11 @@ export const HELP_ARTICLES: HelpArticle[] = [
   {
     id: 'report-block',
     topic: 'safety',
-    title: 'How do I report or block someone?',
+    title: 'How do I report someone?',
     body: [
-      'Open their profile or the post and choose Report. You can block them from the same sheet. People you have blocked are listed in Account & settings, where you can unblock them. The team reviews reports.',
+      'Open their profile or the post and choose Report. In a chat, you can report a message. The TaskDrop team reads every report and can suspend the account. The other person is not told who reported.',
     ],
-    keywords: 'abuse unblock spam fake',
-    link: { label: 'Account & settings', to: 'account', signedIn: true },
+    keywords: 'abuse block spam fake',
   },
 
   // ---- Account and sign-in

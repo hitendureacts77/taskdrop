@@ -15,7 +15,6 @@ import {
 import { Screen, cardSurface } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { ConsentSetting } from '../components/ConsentBanner';
-import { BlockedPeopleCard } from '../components/BlockedPeopleCard';
 import { Badge, ConfirmDialog, Field, PrimaryButton, SwipeTabs, TopBar, UnderlineTabs } from '../components/kit';
 import { nameCarriesContact } from '../lib/mask';
 import { tx } from '../components/primitives';
@@ -605,7 +604,6 @@ export function AccountScreen() {
                 ))}
               </View>
             ) : null}
-            <BlockedPeopleCard style={card} />
           </>
         ) : null}
       </>

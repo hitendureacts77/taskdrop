@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated 7 December 2026._
+_Last updated 19 December 2026._
 
 [LEGAL ENTITY NAME] runs TaskDrop, an app where people post jobs they need done and others offer to do them, in person nearby or online from anywhere. This policy explains what we collect, why, who it goes to, and the choices you have. It covers the TaskDrop apps and the TaskDrop website.
 
@@ -13,7 +13,7 @@ _Last updated 7 December 2026._
 - What you post and send: job posts, the photos, videos and files you attach, offers, chat messages and chat photos, proof of finished work, reviews, disputes, reports, help requests and feedback. The camera, microphone and photo library are used only when you choose to attach something.
 - Payments: Razorpay processes card, UPI and net-banking payments on its own page; we never see or store your card number. We keep the amounts, dates, status and Razorpay reference of payments, refunds and payouts.
 - Getting paid: to earn, you give your full name as on your PAN card, your PAN, and the UPI ID, or bank account number and IFSC, you choose to be paid to. We keep them privately, in a store only our servers can read, so that TaskDrop can send you your money when a task is approved. We do not show them to other users. Draft wording, pending legal review.
-- Activity: when you were last active (shown to others as “Active now” or “Away”), tasks you saved, views and taps on promoted posts, who referred you, and people you blocked or reported.
+- Activity: when you were last active (shown to others as “Active now” or “Away”), tasks you saved, views and taps on promoted posts, who referred you, and people you reported.
 - Device and connection: the kind of device (web, Android or iPhone), the app version, the operating system version, and a random install ID that tells one installation of the app from another. A push-notification token if you allow notifications. Your IP address, when you ask for a sign-in code or try a password, so we can stop abuse. Like any online service, the companies that host TaskDrop see your IP address when your phone or browser connects.
 - Crash reports: if crash reporting is on, a report holds the error, the part of the app it happened in, your platform and the app version, and nothing about your account. On phones it can also record how you move through the app, with all text, pictures and icons hidden, so a name, address, amount or message is never in it.
 - On the web, the TaskDrop site keeps your sign-in in your browser’s storage so you stay signed in. On phones it is kept in the phone’s secure storage. We do not use advertising cookies or trackers. On the website we ask before turning on crash reports; you can change this any time in Settings.

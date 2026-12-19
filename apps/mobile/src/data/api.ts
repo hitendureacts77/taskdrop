@@ -37,8 +37,8 @@ export { createPaymentLink, moneyCheckout, moneyFundCheckout, moneyFundSync, mon
 export type { PaymentLink, PaymentCheck, MoneyCheckout, InviteCheckout, PayoutSetupInput } from './api/payments';
 export { createListing, updateListing, removeListing } from './api/listings';
 export type { ListingInput } from './api/listings';
-export { submitProof, reportContent, blockUser, listBlockedUsers, unblockUser, getProof, listProofs } from './api/proof';
-export type { Proof, BlockedUser } from './api/proof';
+export { submitProof, reportContent, getProof, listProofs } from './api/proof';
+export type { Proof } from './api/proof';
 export { crewOverview, listCrewMessages, sendCrewMessage, myRegulars, loadMyRegulars, notifyHelperAboutTask, notifyRegularsAboutTask, removeRegular, setRepeat, setTaskDue, setTaskClosed, raiseTopUp, workerProofPhotos, myStreaks, setWeeklyGoal } from './api/crewRegulars';
 export type { CrewSlot, CrewMessage, Regular, RegularsNotified, ProofPhotos, Streaks } from './api/crewRegulars';
 export { huntFinds, huntCounts, huntLook, huntSendFind, huntAcceptFind, huntDeclineFind, huntAskPart } from './api/hunt';

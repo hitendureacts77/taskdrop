@@ -707,9 +707,6 @@ export function ChatScreen() {
           onClose={() => setReporting(null)}
           targetType="message"
           targetId={reporting}
-          personId={other?.id ?? null}
-          personName={counterpartyName}
-          taskStatus={status}
         />
 
         {warning ? (
