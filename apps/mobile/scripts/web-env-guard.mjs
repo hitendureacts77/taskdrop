@@ -55,7 +55,7 @@ export function namedOrigin(raw = process.env.EXPO_PUBLIC_APP_URL) {
  * The one public address TaskDrop shows anywhere (app, legal pages, security.txt). The owner chose
  * this Gmail on 19 Dec 2026, replacing admin@taskdrop.in. Same rule as `publicEmail` in src/legal/company.ts.
  */
-export const PUBLIC_EMAIL = 'hitendureacts@gmail.com';
+export const PUBLIC_EMAIL = 'taskdrop@gmail.com';
 /** Always PUBLIC_EMAIL: the input (an env value, even a stale admin@taskdrop.in) never changes it. */
 export function publicEmail(_raw) {
   return PUBLIC_EMAIL;

@@ -49,7 +49,7 @@ Prepared 10 Dec 2026 (launch day, lane 6, Phase 8 prep). **Nothing here has been
 | DNS `admin` CNAME | `4403c77db35f4d7c.vercel-dns-017.com` (project `taskdrop-admin`) | CNAME value that Vercel shows for project `taskdrop-admin-production` once the domain is added there (read it with the Vercel domain config; do not guess) |
 | DNS `staging` | none | Worker custom domain `staging.taskdrop.in` on `taskdrop-staging` |
 | DNS `admin.staging` | none | CNAME to the value Vercel shows for project `taskdrop-admin` |
-| Keep unchanged | MX `mx1/mx2.efwd.spaceship.net`, TXT SPF `include:spf.efwd.spaceship.net`, `_dmarc` TXT, 11 CAA records (cover Cloudflare's certificate CAs) | same; do not touch (the old `admin@taskdrop.in` forwarding used them; the public address is now `hitendureacts@gmail.com`, so leave them as they are) |
+| Keep unchanged | MX `mx1/mx2.efwd.spaceship.net`, TXT SPF `include:spf.efwd.spaceship.net`, `_dmarc` TXT, 11 CAA records (cover Cloudflare's certificate CAs) | same; do not touch (the old `admin@taskdrop.in` forwarding used them; the public address is now `taskdrop@gmail.com`, so leave them as they are) |
 | Worker workers.dev addresses | `taskdrop-production.hitendureacts.workers.dev`, `taskdrop-staging...` (both enabled, HTTP 200) | leave enabled as a fallback for 7 quiet days |
 | Worker variables (names only) | both Workers hold `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` (checked: production holds the production project, staging the staging project) | no change |
 | Admin Workers | do not exist | not needed until money day |
@@ -104,13 +104,13 @@ Prepared 10 Dec 2026 (launch day, lane 6, Phase 8 prep). **Nothing here has been
 | Google Play listing: privacy policy, website, account-deletion addresses | production names on `taskdrop.in` (3.1 wrote `taskdrop.in` while it was staging; 6.6 sets them again) |
 | Android links: `taskdrop://` and `taskdrop-staging://` schemes only, no web app-link intent filters; `/.well-known/assetlinks.json` is 404 on the production Worker | nothing breaks. If web app links are wanted later, add the file and an `autoVerify` filter (not for launch day: feature freeze) |
 | `security.txt`, `robots.txt`, `sitemap.xml`, canonical links | generated from `EXPO_PUBLIC_APP_URL` at build time: rebuild and release production after the secret changes, then check `https://taskdrop.in/sitemap.xml`, `/robots.txt`, `/.well-known/security.txt` show `taskdrop.in`. Staging must keep `Disallow: /` and the `noindex` header/tag at `staging.taskdrop.in` |
-| Share links and emails | built from `EXPO_PUBLIC_APP_URL`; public contact is `hitendureacts@gmail.com` (the apex MX is untouched) |
+| Share links and emails | built from `EXPO_PUBLIC_APP_URL`; public contact is `taskdrop@gmail.com` (the apex MX is untouched) |
 | Uptime Robot (owner sign-in) | "production website" to `https://taskdrop.in`; "production admin" to `https://admin.taskdrop.in`; "production server" unchanged (Supabase `app-config` URL); "staging website" to `https://staging.taskdrop.in`; "staging admin" to `https://admin.staging.taskdrop.in` |
 | GitHub `uptime-check.yml` | watches the staging Supabase URL only: no change |
 | `production-alarm.yml`, `production-backup.yml`, `production-restore-test.yml` | address-free: no change |
 | Google Search Console | new Domain property `taskdrop.in` (the zone is on Cloudflare, so DNS TXT works), submit `sitemap.xml`; none for staging |
 | Sentry, PostHog, ImageKit | PostHog "authorized URLs" and ImageKit "allowed origins" if set: add `taskdrop.in` (owner check). Sentry needs no address |
-| Wording on screen | staging ribbon text and `STAGING_REPORT_EMAIL` stay (`hitendureacts@gmail.com`) |
+| Wording on screen | staging ribbon text and `STAGING_REPORT_EMAIL` stay (`taskdrop@gmail.com`) |
 
 ## (b) The exact switch order
 

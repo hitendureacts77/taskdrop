@@ -42,7 +42,7 @@ export function shouldShowStagingCard(a: {
 }
 
 /** Where testers send problems: the public TaskDrop address (owner chose this Gmail on 19 Dec 2026, replacing admin@taskdrop.in). */
-export const STAGING_REPORT_EMAIL = 'hitendureacts@gmail.com';
+export const STAGING_REPORT_EMAIL = 'taskdrop@gmail.com';
 
 /** "How staging works": shown once after sign-in, on each device. */
 export const STAGING_CARD = {

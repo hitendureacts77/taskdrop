@@ -84,10 +84,10 @@ If something you post or do in breach of these terms leads to a claim against Ta
 
 ## 10. Complaints, contact and disputes with us
 
-For any complaint about TaskDrop, including about content on it, contact our Grievance Officer. We acknowledge complaints within 24 hours and aim to resolve them within 15 days. For anything else, email hitendureacts@gmail.com or write to us through Help & support in the app.
+For any complaint about TaskDrop, including about content on it, contact our Grievance Officer. We acknowledge complaints within 24 hours and aim to resolve them within 15 days. For anything else, email taskdrop@gmail.com or write to us through Help & support in the app.
 
 - Grievance Officer: [GRIEVANCE OFFICER NAME]
-- Email: hitendureacts@gmail.com
+- Email: taskdrop@gmail.com
 - Post: [REGISTERED ADDRESS]
 
 These terms are governed by the laws of India, and the courts at [CITY OF JURISDICTION] have jurisdiction over any dispute about them.

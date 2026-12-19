@@ -20,7 +20,7 @@ const env = {
  * The one public address TaskDrop shows in the app, the legal pages and security.txt. The owner chose
  * this Gmail on 19 Dec 2026, replacing admin@taskdrop.in.
  */
-export const PUBLIC_EMAIL = 'hitendureacts@gmail.com';
+export const PUBLIC_EMAIL = 'taskdrop@gmail.com';
 
 /** Always PUBLIC_EMAIL: the input (an env value, even a stale admin@taskdrop.in) never changes it. scripts/web-env-guard.mjs keeps the same rule. */
 export function publicEmail(_raw: string | null | undefined): string {
