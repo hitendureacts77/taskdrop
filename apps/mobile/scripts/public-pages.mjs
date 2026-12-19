@@ -181,7 +181,7 @@ export const PUBLIC_PAGES = [
     lead: 'Here is what TaskDrop takes, and when.',
     ctas: [],
     sections: () => [
-      { kind: 'feeCards', cards: feeCards() },
+      { kind: 'feeCards', heading: 'The three fees', cards: feeCards() },
       { kind: 'example', heading: 'A worked example', example: feeExample() },
       { kind: 'faq', id: 'questions', heading: 'Questions', band: true, items: FEE_QUESTIONS, schema: true },
     ],
@@ -376,7 +376,7 @@ function renderSection(s, ctx) {
     case 'cards':
       return `${open()}${head}<div class="grid ${s.tone}">${s.cards.map((c) => `<div class="card tone-card"><h3>${esc(c.title)}</h3><p>${esc(c.text)}</p></div>`).join('')}</div>${close}`;
     case 'feeCards':
-      return `${open()}<div class="grid">${s.cards
+      return `${open()}${head}<div class="grid">${s.cards
         .map((c) => `<div class="card ${c.tone === 'plain' ? 'hire' : c.tone} tone-card"><div class="fig">${esc(c.figure)}</div><h3>${esc(c.title)}</h3><p>${esc(c.body)}</p></div>`)
         .join('')}</div>${close}`;
     case 'example': {

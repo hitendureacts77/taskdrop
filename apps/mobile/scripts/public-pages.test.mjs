@@ -55,6 +55,16 @@ test('each page: one h1, a unique title about 60 characters, a description about
   assert.equal(descs.size, PUBLIC_PAGES.length);
 });
 
+test('headings never skip a level, so a screen reader can follow the page', () => {
+  for (const p of PUBLIC_PAGES) {
+    let last = 0;
+    for (const [, n] of renderPublicPage(p).matchAll(/<h([1-6])[ >]/g)) {
+      assert.ok(Number(n) <= last + 1, `${p.path}: h${n} after h${last}`);
+      last = Number(n);
+    }
+  }
+});
+
 test('production: canonical on the configured address, share tags, in the sitemap', () => {
   const b = build(true);
   try {
