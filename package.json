@@ -29,6 +29,7 @@
     "check": "npm run typecheck && npm run lint && npm test",
     "check:payments": "node scripts/check-payments.mjs",
     "test:e2e": "playwright test",
+    "test:e2e:live": "playwright test -c e2e/live",
     "e2e:clear-notifications": "node scripts/clear-e2e-notifications.mjs",
     "e2e:close-tasks": "node scripts/close-e2e-tasks.mjs",
     "prepare": "node scripts/install-git-hooks.mjs",

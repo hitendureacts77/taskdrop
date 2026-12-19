@@ -14,7 +14,8 @@ import { ANON_KEY, ASHA, RAVI, SUPABASE_URL, accessToken, apiAs, closeStagingCar
  * Driven through the screens: the worker's "Get paid" set-up, hiring, the test payment, the hold line, the
  * poster's approval, and the Money screen. Set-up steps (post, offer, start, proof) use the api; cancels and the
  * dispute use the api too, and the screens are asked what they show afterwards.
- * Admin resolution of a dispute is not covered here (no seed admin).
+ * Admin resolution of a dispute, and a real Razorpay test checkout with its own webhooks and refund, are in
+ * e2e/live/h11Money.live.ts (run by hand: npm run test:e2e:live).
  *
  * With STAGING_RAZORPAY_WEBHOOK_SECRET (the TEST account's webhook secret, a repository secret in CI) test d pays
  * through the `money-webhook` function with a signed message, the way Razorpay would; without it, d uses the
@@ -36,6 +37,7 @@ type Hold = {
 const PRICE = 10_000; // ₹100
 const FINE_PCT = 0.05;
 const WEBHOOK_SECRET = process.env.STAGING_RAZORPAY_WEBHOOK_SECRET ?? "";
+const SENT_AT = Math.floor(Date.now() / 1000);
 
 let request: APIRequestContext;
 let poster: Call;
@@ -166,7 +168,14 @@ async function payHold(taskId: string) {
 
 /** A "payment captured" message to the money webhook, signed the way Razorpay signs it (or wrongly, with `key`). */
 async function webhookPaid(orderId: string, paymentId: string, amountMinor: number, key = WEBHOOK_SECRET) {
-  const raw = JSON.stringify({ event: "payment.captured", payload: { payment: { entity: { id: paymentId, order_id: orderId, amount: amountMinor, status: "captured" } } } });
+  // Razorpay's own envelope (event, contains, created_at around the payment entity), as the real messages have it.
+  const raw = JSON.stringify({
+    entity: "event",
+    event: "payment.captured",
+    contains: ["payment"],
+    payload: { payment: { entity: { id: paymentId, entity: "payment", amount: amountMinor, currency: "INR", status: "captured", order_id: orderId, method: "netbanking", captured: true } } },
+    created_at: SENT_AT, // one value, so a replay is byte for byte the same message
+  });
   const res = await request.post(`${SUPABASE_URL}/functions/v1/money-webhook`, {
     headers: { "Content-Type": "application/json", "x-razorpay-signature": createHmac("sha256", key).update(raw).digest("hex"), "x-razorpay-event-id": `evt_e2e_${paymentId}` },
     data: raw,
@@ -419,7 +428,7 @@ test("f. a dispute keeps the money held; approving over it is refused", async ()
   expect((await poster("confirmRelease", { taskId: job.taskId })).ok).toBe(false);
   const detail = must(await poster<{ task: { status: string } }>("getTaskDetail", { taskId: job.taskId }), "getTaskDetail");
   expect(detail.task.status).toBe("DISPUTED");
-  // Only an admin resolves it (admin_resolve_dispute): there is no seed admin, so that half is not covered here.
+  // Only an admin resolves it (admin_resolve_dispute): e2e/live/h11Money.live.ts decides it in the staging admin.
 });
 
 // Poster flow sweep (2 Dec 2026, migration 290): who hears what, through the real api.
