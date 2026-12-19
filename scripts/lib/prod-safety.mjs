@@ -178,6 +178,12 @@ export function judgePlatform(platform, expectedJwt, { dashboardPending = false 
     else if (auth.hook_before_user_created_enabled !== true || !String(auth.hook_before_user_created_uri ?? "").endsWith("/public/hook_before_user_created")) {
       authLevel("SIGNUP_GUARD_HOOK_OFF", "The sign-up guard hook (Before User Created -> hook_before_user_created) is not on: anyone can create an email account directly (H21).");
     }
+    // H107 (migration 437): the second layer against a Google sign-in on a phone placeholder address. A warning, not
+    // a stop, until the owner says yes to switching it on in production (it is on in staging first).
+    if (!unknown("hook_custom_access_token_enabled")
+        && (auth.hook_custom_access_token_enabled !== true || !String(auth.hook_custom_access_token_uri ?? "").endsWith("/public/hook_custom_access_token"))) {
+      warn("TOKEN_GUARD_HOOK_OFF", "The token guard hook (Custom Access Token -> hook_custom_access_token) is not on: a Google sign-in on a phone placeholder address is stopped only by the identity trigger (H107).");
+    }
     if (auth.external_anonymous_users_enabled === true) authLevel("ANONYMOUS_SIGN_IN_ON", "Supabase's anonymous sign-in is on; production keeps it off.");
     if (auth.external_phone_enabled === true) authLevel("SUPABASE_PHONE_SIGN_IN_ON", "Supabase's own phone sign-in is on; TaskDrop signs in phones through phone-auth only.");
   }

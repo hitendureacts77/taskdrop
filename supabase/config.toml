@@ -111,3 +111,9 @@ minimum_password_length = 12
 [auth.hook.before_user_created]
 enabled = true
 uri = "pg-functions://postgres/public/hook_before_user_created"
+
+# Hole H107 (migration 437, one-tap login plan S1): no token for an account holding a Google (or other outside)
+# sign-in on a phone placeholder address. Turned on in Auth settings after the owner's yes, staging first.
+[auth.hook.custom_access_token]
+enabled = true
+uri = "pg-functions://postgres/public/hook_custom_access_token"
