@@ -155,6 +155,15 @@ Staging is Google Cloud project **Taskdrop** (`/u/2`). Production is project `ta
 
 ## Decisions for the owner
 
+**Answered by the owner, 19 Dec 2026:**
+- **taskdrop.app:** not owned by TaskDrop. S1 (the guard against Google identities on `@phone.taskdrop.app`) is needed; the migration is still asked first.
+- **D1:** One Tap only on the sign-in page and the "Make your account" pop-up.
+- **D2 (changed from the recommendation):** a phone account and a Google account can be **linked**, from either side, and then sign in both ways to the same account. Two separate accounts (one by phone, one by Gmail) that are not linked keep working as two accounts. When someone tries to link a Gmail or a number that already belongs to another account, show an alert: "There is already an account with this Gmail" (or "with this phone number"). This needs linking switched on (it was off).
+- **D3:** keep today's TaskDrop-styled Google button. **D4:** Truecaller later. **D5:** phone first.
+- **Reminder from the owner:** "phone" sign-in today is **Continue with WhatsApp**, not an SMS code (SMS is too costly). Read Phase 1's SMS steps (WebOTP, Phone Hint) with that in mind.
+
+The questions below are kept for the record.
+
 - **D1** Where One Tap appears on the web: **only** the sign-in page and the "Make your account" pop-up (recommended), or also as an automatic prompt for guests on Home.
 - **D2** A new Google account made by someone who has a phone account: show the "New here, or use your phone number?" sheet (recommended), or say nothing.
 - **D3** Web Google button: keep today's TaskDrop-styled button with the redirect (recommended at first), or Google's own rendered button.

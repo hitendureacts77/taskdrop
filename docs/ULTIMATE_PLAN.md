@@ -45,7 +45,7 @@ The progress of the whole review is in `docs/APPLICATION_ANALYSIS_AND_IMPROVEMEN
 
 - [x] **Production release · Done 11 Dec:** run 48597768662, tag `production-20261211-0315`, commit `c6d4951f`.
 - [ ] **WhatsApp sign-in on production (S.6):** 11 Dec: you decided not to use your personal number. WhatsApp sign-in stays on staging only for now (switched on there); production keeps WhatsApp sign-in off until you get the new SIM. Waiting for your new SIM, then say "new SIM ready".
-- [ ] **Google sign-in showing taskdrop.in (2.22 (e)):** switched on in the live `taskdrop.in` code (checked 5 Dec). Waiting for your one Google sign-in there to check it.
+- [ ] **Google sign-in showing taskdrop.in (2.22 (e)):** switched on in the live `taskdrop.in` code (checked 5 Dec). **19 Dec (Claude):** Google's screen for the live web client now says "Choose an account to continue to taskdrop.in" with taskdrop.in's Privacy Policy and Terms of Service links; no supabase.co address. Claude stopped at the account list. Waiting for your one real Google sign-in on taskdrop.in (pick your account once) to confirm the round trip.
 
 **Screens you approved (design board)**
 
@@ -69,7 +69,7 @@ The progress of the whole review is in `docs/APPLICATION_ANALYSIS_AND_IMPROVEMEN
 - [x] **Admin lists (E9, E12, E16, E18, E20, E21, E22, admin side of G6) · Done 11 Dec:** you said the design picks are done.
 - [x] **Find work map on a short screen · Done 11 Dec:** you said the design picks are done. (Found 4 Dec): in a browser under 500 px tall (a phone turned sideways, e.g. 800 x 360) the map is only about 83 px high and the bottom sheet covers all of it. PR 845 fixed the zoom, not this, and the size tests do not check it. Fix drawn 5 Dec ([two options](design/short-screen-map/index.html)); option 1 (slim bar) or option 2 (side card).
 - [ ] **Phone checks · mostly done 18 Dec (Claude, TaskDrop Staging over USB):** long scrolling smooth (1 to 9% slow frames); My tasks page-by-page list works; PRs 820 and 822 are in the installed app; no unlabeled buttons on Home, Find work, My Work, My tasks and Money (D7, D10; only the Hire/Earn switch is a plain view); animations look smooth (C11); the app is 55.8 MB, arm64 only (C16). **Bug found and fixed:** Find work "Show 5 more" did nothing (PR 1100, merged; reaches the phone with the staging update). Swipe between in-screen tabs works on Profile edit; Account, Task detail, Task manage and My tasks are still to check (the phone locked). Left: those four swipe checks and a look at Find work after the update.
-- [ ] **H11 money tests:** the live Razorpay webhook was only tested in SQL. Waiting for your GitHub secret `STAGING_RAZORPAY_WEBHOOK_SECRET` (the **test** one, never live) and, for the dispute-then-release browser test, a staging admin test account.
+- [ ] **H11 money tests:** **webhook part Done 19 Dec (Claude checked):** `STAGING_RAZORPAY_WEBHOOK_SECRET` is set (since 9 Dec) and the e2e test "d. paid through the Razorpay webhook" passed on the 18 Dec run 50336894175 (all Plan B tests a to h green). Left: the dispute-then-release browser test with an admin. The staging admin test account now exists (`test_admin`, 9 Dec), so this is Claude's to build; it needs the admin test password added to CI as a GitHub secret (waiting for your yes).
 - [ ] **G10 and H17:** partly done. G10 needs the bigger database (G11, yours).
 - [x] **Admin CI (Claude) · Done 12 Dec (admin PR 149):** the types check now uses Supabase CLI 3.5.0 (pinned), the same as the production restore job.
 
@@ -197,10 +197,10 @@ Launch day is about **two weeks after the last of these three clocks finishes** 
 
 **Still to do: yours**
 
-- [ ] **2.22 (b)** Spaceship email forwarding: `admin@taskdrop.in` to your inbox (5 minutes). Until then, mail and DMARC reports sent there do not reach you
+- [ ] **2.22 (b)** Spaceship email forwarding: `admin@taskdrop.in` to your inbox (5 minutes). Until then, mail and DMARC reports sent there do not reach you. **19 Dec:** Spaceship's session had expired again (it asks for your password). Waiting for your Spaceship sign-in in Chrome, then SAY "Spaceship signed in" with the inbox to forward to, and Claude adds the forwarding and turns the transfer lock on
 - [x] **2.22 (c)** Set the three `EXPO_PUBLIC_..._EMAIL` settings on Vercel to `admin@taskdrop.in` (5 minutes) · Done 13 Dec (Claude: Vercel `taskdrop`, the GitHub `web-staging` and `web-production` settings and `.env.all-secrets`)
 - [ ] **2.22 (d)** Google sign-in screen branding, with `admin@taskdrop.in` as the support email (15 minutes, needs (b) first)
-- [ ] **2.23 step 3** Spaceship: transfer lock ON, two-step sign-in ON (5 minutes)
+- [ ] **2.23 step 3** Spaceship: transfer lock ON, two-step sign-in ON (5 minutes). Waiting for your Spaceship sign-in (19 Dec); two-step sign-in is yours (your phone's authenticator scans the code)
 - [x] **Decision 53** (custom domain for production) · Closed: answered 27 Nov, no for now, look again in Step 7
 - [ ] **2.22 (e), checked 3 Dec:** the question was how Google's screen can say TaskDrop instead of `...supabase.co`. Google shows the name only after brand verification, and every domain in the app must be proven yours, which `supabase.co` cannot be (our reading of Google's rules, not tried). Free way chosen 3 Dec and built (PR 816). Both redirect addresses are saved on the Google client and `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` is set on Vercel. **On in the live site (checked 5 Dec):** the `taskdrop.in` code now carries the Google web client ID; waiting for your one Google sign-in there to check it. Saying "TaskDrop" needs Google brand verification (may be refused while Android and admin still use `supabase.co`). The Android app (needs a new build) and the admin are not changed
 
@@ -237,7 +237,7 @@ You asked (17 Nov) for "OWASP fix, cookie banner, and all the third parties in a
 
 - [ ] When you say "Sentry EU is ready": swap the DSN in `apps/mobile/eas.json`, the content policy's report and connect addresses in `vercel.json` to `ingest.de.sentry.io`, the Vercel and Supabase settings, and the Privacy Policy's Sentry line
 - [x] **The picomatch warning** · Done: checked 4 Dec, its exception is no longer in `audit-exceptions.json`
-- [ ] **Production ImageKit region:** check that the account is in Mumbai (5.5 is closed, but no region was written down)
+- [ ] **Production ImageKit region:** check that the account is in Mumbai (5.5 is closed, but no region was written down). **19 Dec:** ImageKit asked for a log-in; waiting for your sign-in to the production ImageKit account in Chrome, then Claude reads the region
 - [ ] **Production password settings:** check the two are on (5.9 closed on 17 Nov, before they were added). Migration 192 is on production (databases level, 28 Nov)
 
 </details>
@@ -289,13 +289,13 @@ You said "Yes, build it" on 22 Nov (freeze day), so D32 went in as the last feat
 **Still to do: yours**
 
 - [x] **Look at the D32 Home screens** · Closed 4 Dec: Home was redesigned after this (1.19, simpler Home)
-- [ ] **One-tap login:** answer whether you own `taskdrop.app` (phone accounts use `p<phone>@phone.taskdrop.app`), decisions D1 to D5, and the Google console steps in `docs/design/one-tap-login/PLAN.md`
+- [x] **One-tap login answers · Done 19 Dec:** you do **not** own `taskdrop.app`, so the S1 guard is needed (Claude's, migration asked first). D1 sign-in page and pop-up only; D2 accounts can be linked (Google to a phone/WhatsApp account or the other way), and if that Gmail or number already has another account, an alert says so; D3 TaskDrop button; D4 Truecaller later; D5 phone first, which today means "Continue with WhatsApp" (no SMS code, too costly). Recorded in `docs/design/one-tap-login/PLAN.md`. Still yours: the Google console steps there
 
 **Still to do: Claude's**
 
 - [ ] The Hire card "Full map" opens the full-screen map, not Explore's People layer (as drawn earlier; ask if you want it changed)
 - [x] "Add to my skills" opens the About tab of the worker profile, not Skills · Done 3 Dec (PR 788: opens the Skills tab; "Edit skills" too)
-- [ ] A test draft task is left on the phone's test account (My tasks, Drafts): delete it
+- [ ] A test draft task is left on the phone's test account (My tasks, Drafts): delete it. **19 Dec:** drafts are kept only on the phone (not on the server) and the phone was not plugged in. Waiting for your phone on USB (Claude deletes it), or delete it yourself in My tasks → Drafts
 
 </details>
 
