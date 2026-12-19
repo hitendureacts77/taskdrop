@@ -17,15 +17,14 @@ const env = {
 };
 
 /**
- * The one address people see when no TaskDrop address is set (owner, 17 Nov 2026): a personal
- * inbox (a gmail.com address, say) must never show in the app, the legal pages or security.txt.
+ * The one public address TaskDrop shows in the app, the legal pages and security.txt. The owner chose
+ * this Gmail on 19 Dec 2026, replacing admin@taskdrop.in.
  */
-export const PUBLIC_EMAIL = 'admin@taskdrop.in';
+export const PUBLIC_EMAIL = 'taskdropsupport@gmail.com';
 
-/** `raw` when it is a taskdrop.in address, otherwise PUBLIC_EMAIL. scripts/web-env-guard.mjs keeps the same rule. */
-export function publicEmail(raw: string | null | undefined): string {
-  const v = String(raw ?? '').trim().toLowerCase();
-  return /^[a-z0-9._%+-]+@taskdrop\.in$/.test(v) ? v : PUBLIC_EMAIL;
+/** Always PUBLIC_EMAIL: the input (an env value, even a stale admin@taskdrop.in) never changes it. scripts/web-env-guard.mjs keeps the same rule. */
+export function publicEmail(_raw: string | null | undefined): string {
+  return PUBLIC_EMAIL;
 }
 
 export const company = {

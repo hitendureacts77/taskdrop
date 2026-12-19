@@ -41,8 +41,8 @@ export function shouldShowStagingCard(a: {
   return showStagingUi(a.environment) && a.signedIn && a.seen === false && !NO_CARD_SCREENS.includes(a.screen);
 }
 
-/** Where testers send problems: the public TaskDrop address, never a personal inbox (owner, 17 Nov 2026). */
-export const STAGING_REPORT_EMAIL = 'admin@taskdrop.in';
+/** Where testers send problems: the public TaskDrop address (owner chose this Gmail on 19 Dec 2026, replacing admin@taskdrop.in). */
+export const STAGING_REPORT_EMAIL = 'taskdropsupport@gmail.com';
 
 /** "How staging works": shown once after sign-in, on each device. */
 export const STAGING_CARD = {

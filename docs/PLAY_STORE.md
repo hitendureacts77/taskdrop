@@ -12,7 +12,7 @@ Drafted 2026-10-24 from the code, for task 8.3 of `docs/OWNER_MANUAL.md`. Every 
 | Free or paid | Free |
 | Package | `com.taskdrop.app` |
 | Category | Business (alternative: Lifestyle) |
-| Contact email | `admin@taskdrop.in` (the app's public address; set up its forwarding first, task 2.22 b, or mail sent there does not reach you) |
+| Contact email | `taskdropsupport@gmail.com` (the app's public address since 19 Dec 2026; no forwarding to set up) |
 | Website | https://taskdrop.in |
 | Privacy policy URL | https://taskdrop.in/?page=privacy |
 | Account deletion URL (Play asks for one) | https://taskdrop.in/?page=support (the in-app route is Account → Delete account; the support page says how to ask from outside the app) |

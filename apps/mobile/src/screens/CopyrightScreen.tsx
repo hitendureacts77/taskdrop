@@ -24,7 +24,7 @@ import { publicEmail } from '../legal/company';
  */
 const AGENT = {
   name: process.env.EXPO_PUBLIC_COPYRIGHT_AGENT_NAME?.trim() ?? '',
-  // Only a taskdrop.in address is ever shown (publicEmail); unset still means "agent not named yet".
+  // The one public address is always shown (publicEmail); unset still means "agent not named yet".
   email: process.env.EXPO_PUBLIC_COPYRIGHT_AGENT_EMAIL?.trim() ? publicEmail(process.env.EXPO_PUBLIC_COPYRIGHT_AGENT_EMAIL) : '',
   address: process.env.EXPO_PUBLIC_COPYRIGHT_AGENT_ADDRESS?.trim() ?? '',
   phone: process.env.EXPO_PUBLIC_COPYRIGHT_AGENT_PHONE?.trim() ?? '',
