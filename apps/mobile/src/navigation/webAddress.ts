@@ -235,7 +235,10 @@ export function titleForScreen(screen: string, mode: 'poster' | 'worker' = 'post
  * screens (APP_ROUTE_PATTERNS) get index.html through a Cloudflare _redirects rule. Anything else is "Page not
  * found": the app shows NotFound, and Cloudflare sends dist/404.html with status 404.
  */
-export const KNOWN_PATHS: readonly string[] = ['/', '/get', ...FILE_APP_PATHS, ...PUBLIC_PAGES.map((p) => `/${p}`)];
+/** The static inner pages (plan 4.3, scripts/public-pages.mjs). Plain HTML files, no app screen; web-route-pages.test.mjs keeps the lists equal. */
+export const STATIC_PAGE_PATHS: readonly string[] = ['/how-it-works', '/earn', '/pricing', '/safety', '/help-centre'];
+
+export const KNOWN_PATHS: readonly string[] = ['/', '/get', ...FILE_APP_PATHS, ...STATIC_PAGE_PATHS, ...PUBLIC_PAGES.map((p) => `/${p}`)];
 
 /**
  * True for an address the website answers: the files above (with or without a trailing slash, or /index.html) and

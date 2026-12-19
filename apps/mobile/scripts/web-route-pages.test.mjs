@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { existsSync } from 'node:fs';
 import { APP_ROUTES, indexingScript, NOT_FOUND_PAGE, pageHtml, preloadList, ROUTE_PAGES, run, SHARE_IMAGE, withFirstFrame, withPreloads } from './web-route-pages.mjs';
+import { PUBLIC_PAGES } from './public-pages.mjs';
 import { namedOrigin, run as guard } from './web-env-guard.mjs';
 import { APP_ROUTE_PATTERNS, isKnownPath, KNOWN_PATHS, NOT_FOUND_TITLE, SITE_TITLE, titleForScreen } from '../src/navigation/webAddress.ts';
 
@@ -20,7 +21,7 @@ test('the app screen addresses served on Cloudflare match the app, and the app a
 });
 
 test('the pages cover exactly the addresses the app knows', () => {
-  assert.deepEqual(ROUTE_PAGES.map((p) => p.path).sort(), [...KNOWN_PATHS].sort());
+  assert.deepEqual([...ROUTE_PAGES, ...PUBLIC_PAGES].map((p) => p.path).sort(), [...KNOWN_PATHS].sort());
 });
 
 test('each page title matches the tab title the app sets once it loads', () => {
@@ -72,7 +73,7 @@ test('run writes every page next to index.html', () => {
     writeFileSync(join(dir, 'index.html'), INDEX);
     writeFileSync(join(dir, 'offline.html'), OFFLINE);
     const files = run(dir, { production: false, origin: null });
-    assert.deepEqual(files.sort(), ['404.html', 'contact-us.html', 'copyright.html', 'get.html', 'ideas.html', 'index.html', 'privacy.html', 'refunds.html', 'shipping.html', 'support.html', 'sw.js', 'terms.html']);
+    assert.deepEqual(files.sort(), ['404.html', 'contact-us.html', 'copyright.html', 'earn.html', 'get.html', 'help-centre.html', 'how-it-works.html', 'ideas.html', 'index.html', 'pricing.html', 'privacy.html', 'refunds.html', 'safety.html', 'shipping.html', 'support.html', 'sw.js', 'terms.html']);
     assert.match(readFileSync(join(dir, 'index.html'), 'utf8'), new RegExp(`<title>${SITE_TITLE}</title>`));
     assert.match(readFileSync(join(dir, 'privacy.html'), 'utf8'), /<title>Privacy Policy · TaskDrop<\/title>/);
     // Running twice (the build re-run) changes nothing.
@@ -162,7 +163,7 @@ test('production: robots.txt, a sitemap of the public pages, canonical links and
   try {
     assert.equal(b.read('robots.txt'), `# TaskDrop\nUser-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
     const map = b.read('sitemap.xml');
-    assert.deepEqual([...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]), ROUTE_PAGES.map((p) => `${SITE}${p.path}`));
+    assert.deepEqual([...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]), [...ROUTE_PAGES, ...PUBLIC_PAGES].map((p) => `${SITE}${p.path}`));
     assert.doesNotMatch(b.read('index.html'), /<meta name="robots"/);
     assert.match(b.read('terms.html'), new RegExp(`<link rel="canonical" href="${SITE}/terms">`));
     assert.equal(count(b.read('index.html'), 'application/ld+json'), 1);
