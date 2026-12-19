@@ -3918,6 +3918,14 @@ await t("438: an offer carries its worker's finished tasks, and null (not 0) whe
   assert.deepEqual(await done({ data: null, error: { message: "no such function", code: "PGRST202" } }), [null, null]);
 });
 
+await t("438: a task with more than 100 offers counts every worker, in groups of 100", async () => {
+  const bids = Array.from({ length: 101 }, (_, i) => ({ id: `b${i}`, worker_id: `w${i}` }));
+  const f = fake((c) => c.rpc === "workers_jobs_done" ? { data: [{ worker_id: "w100", jobs_done: 7 }], error: null } : { data: c.table === "bids" ? bids : [], error: null });
+  const r = await runOp("listBidsForTask", { taskId: TASK }, ctx(f));
+  assert.equal(f.calls.filter((c) => c.rpc === "workers_jobs_done").length, 2);
+  assert.equal(r.ok && (r.data as { worker_jobs_done: number | null }[])[100].worker_jobs_done, 7);
+});
+
 await t("334: My complaints lists a report only for a worker who did the work", async () => {
   const f = fake(() => ({ data: [], error: null }));
   await runOp("listMyDisputes", {}, ctx(f));

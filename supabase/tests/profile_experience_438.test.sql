@@ -57,8 +57,8 @@ begin
     insert into public.bids (task_id, worker_id, price_minor, time_limit_minutes)
     values (v_task, v_helper, 100000, 240) returning id into v_bid;
     insert into public.assignments (task_id, bid_id, worker_id, escrow_minor, status)
-    values (v_task, v_bid, v_helper, 103000, case when v_status = 'WORK_DONE' then 'started' else 'released' end);
-    update public.tasks set status = v_status where id = v_task;
+    values (v_task, v_bid, v_helper, 103000, (case when v_status = 'WORK_DONE' then 'started' else 'released' end)::public.assignment_status);
+    update public.tasks set status = v_status::public.task_status where id = v_task;
   end loop;
 
   perform pg_temp.become(v_poster);
