@@ -66,7 +66,7 @@ You can delete your account once nothing is still in progress: no money on its w
 
 ## 5. Your rights
 
-Under India’s Digital Personal Data Protection Act, 2023, you can ask us for a summary of the personal data we hold about you, have it corrected or completed, have it erased, withdraw your consent, and nominate someone to act for you if you die or cannot act yourself. You can delete your account yourself in the app (see above) and change your profile details under Account & settings. To do any of the others, email taskdrop@gmail.com or write to us through Help & support in the app. We will delete what we are not required by law to keep.
+Under India’s Digital Personal Data Protection Act, 2023, you can ask us for a summary of the personal data we hold about you, have it corrected or completed, have it erased, withdraw your consent, and nominate someone to act for you if you die or cannot act yourself. You can delete your account yourself in the app (see above) and change your profile details under Account & settings. To do any of the others, email taskdropsupport@gmail.com or write to us through Help & support in the app. We will delete what we are not required by law to keep.
 
 You can also turn off location, camera, photos and notifications at any time in your phone’s settings.
 
@@ -83,7 +83,7 @@ Your data travels encrypted. Photos and videos are stored privately and shown th
 If you have a concern about how we handle your data, contact our Grievance Officer. We acknowledge complaints within 24 hours and aim to resolve them within 15 days.
 
 - Grievance Officer: [GRIEVANCE OFFICER NAME]
-- Email: taskdrop@gmail.com
+- Email: taskdropsupport@gmail.com
 - Post: [REGISTERED ADDRESS]
 
 If you are not satisfied with our answer, you can complain to the Data Protection Board of India.

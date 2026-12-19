@@ -211,7 +211,7 @@ Prepare all of it in any case; switch only when my answer 2 allows it **and** I 
 
 ## 6. My part: one batch
 
-Give me this list at the end of Phase 0, filled in with what is really still open. Expected items: the Approve click for each release; two-step sign-in and the domain lock (2.2 to 2.4, 2.23 step 3); Google's sign-in screen branding (2.22 c to d; the public address is now `taskdrop@gmail.com`, no forwarding needed); Search Console and Bing sign-in; Play Console sign-in and the tester message; my phone on USB; connector sign-ins if you want them; my look at the production controls list (Phase 6 step 5); "swap now"; GO. For `M3` also: the live keys, the bank account. Each with the exact page, the exact clicks and the minutes it takes.
+Give me this list at the end of Phase 0, filled in with what is really still open. Expected items: the Approve click for each release; two-step sign-in and the domain lock (2.2 to 2.4, 2.23 step 3); Google's sign-in screen branding (2.22 c to d; the public address is now `taskdropsupport@gmail.com`, no forwarding needed); Search Console and Bing sign-in; Play Console sign-in and the tester message; my phone on USB; connector sign-ins if you want them; my look at the production controls list (Phase 6 step 5); "swap now"; GO. For `M3` also: the live keys, the bank account. Each with the exact page, the exact clicks and the minutes it takes.
 
 ## 7. How to report
 
