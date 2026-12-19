@@ -46,7 +46,7 @@ The progress of the whole review is in `docs/APPLICATION_ANALYSIS_AND_IMPROVEMEN
 **Production and sign-in**
 
 - [x] **Production release · Done 11 Dec:** run 48597768662, tag `production-20261211-0315`, commit `c6d4951f`.
-- [ ] **WhatsApp sign-in on production (S.6):** 11 Dec: you decided not to use your personal number. WhatsApp sign-in stays on staging only for now (switched on there); production keeps WhatsApp sign-in off until you get the new SIM. Waiting for your new SIM, then say "new SIM ready".
+- [ ] **WhatsApp sign-in on production (S.6):** 11 Dec: you decided not to use your personal number. WhatsApp sign-in stays on staging only for now (switched on there); production keeps WhatsApp sign-in off until you get the new SIM. Options kept 19 Dec: Vi or Airtel; ask your dad first (see [S.6](#tS-6)). Waiting for your new SIM, then say "new SIM ready".
 - [x] **Google sign-in showing taskdrop.in (2.22 (e))** · Done 19 Dec 2026 (Claude, on your word): a real Google sign-in on `www.taskdrop.in` with your `hitendu7` account came back signed in to the existing account. Google's screen says "Sign in to taskdrop.in", with no supabase.co address.
 
 **Screens you approved (design board)**
@@ -171,7 +171,7 @@ Launch day is about **two weeks after the last of these three clocks finishes** 
 | 1 | **Book the CA** (S.2). It is the most important task in the plan: S.8 and decisions 10 and 17 wait for it | Release to production once the tests on the newest code are green (R.2) |
 | 2 | Send the Plan B questions to Razorpay (S.4) and the brief to two lawyers (S.3). Decision 59 if Razorpay says no | Run the release when the tests are green and send you the Approve link (R.2) |
 | 3 | **Name your 2 or 3 launch areas** (decision 38) · **Done 9 Dec: Hyderabad** | Finish the design picks already made: ask box first, the tucking Post button, the guest sign-in sheet (R.2) |
-| 4 | Get the new SIM for production WhatsApp sign-in, then say "new SIM ready" (S.6) | Set up WhatsApp sign-in on production (S.6) |
+| 4 | Ask your dad which SIM to take (Vi or Airtel), get the new SIM for production WhatsApp sign-in, then say "new SIM ready" (S.6) | Set up WhatsApp sign-in on production (S.6) |
 | 5 | Message **20** people for the Google Play test (3.3). Finding them takes days | Admin list fixes, once you trust the admin folder (R.2) |
 | 6 | Your clicks (Claude did the rest on 13 Dec): sign in to the production ImageKit account for its 2-step scan and usage alerts (2.1c, 2.2); keep or remove the Moesif Chrome extension (2.3); read the guide (2.4, 2.10 proof 6); turn on Spaceship's two-step sign-in (2.23 step 3; the transfer lock, Google branding and one production test task were done 19 Dec); sign in to the production admin once (5.12) | |
 | 7 | Your looks: the phone and laptop checks in Step 1, the 5-person test (1.13, 1.16) and the admin (1.22) | |
@@ -1713,7 +1713,19 @@ This usually takes 1 to 3 weeks. One thing to check with a CA: GST law has speci
 </details>
 
 <details id="tS-6" data-short="WhatsApp sign-in">
-<summary>[YOU] <b>S.6</b> WhatsApp sign-in, no SMS <small>· You said no SMS at all, 3 Dec · staging works (Meta test number: only numbers added there, up to 5, can use it) · the sign-in screen now hides the number box and "Text me a code" when phone sign-in is switched off · 11 Dec: personal number dropped; staging only for now, production waits for your new SIM · production webhook token made and stored, production Meta app "TaskDrop" created 3 Dec (you agreed to Meta's terms) · production release waiting for the browser tests to pass</small></summary>
+<summary>[YOU] <b>S.6</b> WhatsApp sign-in, no SMS <small>· You said no SMS at all, 3 Dec · staging works (Meta test number: only numbers added there, up to 5, can use it) · the sign-in screen now hides the number box and "Text me a code" when phone sign-in is switched off · 11 Dec: personal number dropped; staging only for now, production waits for your new SIM (Vi or Airtel, ask your dad first) · production webhook token made and stored, production Meta app "TaskDrop" created 3 Dec (you agreed to Meta's terms) · production release waiting for the browser tests to pass</small></summary>
+
+**Which SIM to buy, 19 Dec (waiting for your pick: Vi or Airtel):** the number runs on Meta's servers, so it needs no monthly plan. It must stay yours, though: a prepaid number can be deactivated after 90 days without use, and then sign-in stops and the number can go to someone else. One small recharge plus one call about every 80 days (5 a year) keeps it.
+
+- [ ] **Ask your dad** what he says from his experience: which SIM stays active with small recharges, Vi or Airtel, and how often he recharges.
+- [ ] Pick Vi or Airtel, buy the SIM, do not install WhatsApp on it, then say "new SIM ready".
+
+| Option | Smallest recharge | 5 recharges a year | Rule for keeping the number |
+|---|---|---|---|
+| **Vi** (cheapest) | ₹99 for 28 days, only 15 in some areas | about ₹495 | Not confirmed on Vi's own site; ask the shop: "If I recharge ₹99 every 80 days and make one call each time, will my number stay active?" |
+| **Airtel** (Claude's suggestion, safer) | ₹128 for 30 days | about ₹640 | On Airtel's site: after 90 unused days it takes ₹20 from the main balance and keeps the number 30 more days, while there is balance |
+
+Either way, keep about ₹100 as main balance (a talktime top-up, not a plan) and set a phone reminder every 80 days. Prices are from October and November 2026 listings; check them in the shop.
 
 **Update, 3 Dec (you: "I don't want SMS, just WhatsApp sign-in, for staging and production"):** SMS is dropped: no Message Central, MSG91 or DLT, and the older SMS notes below are history only. **Done:** the sign-in screen follows the admin switch for phone sign-in (off: no number box, no "Text me a code"; WhatsApp, Google and username stay). Staging keeps phone sign-in on, because its code is shown on screen (no SMS is sent) and the tests use it. **Left:** (1) your number; (2) a production release, which carries the WhatsApp server code and everything else merged since 2 Dec; (3) Claude makes the production Meta app, webhook and `PROD_WHATSAPP_*` keys; (4) in production, WhatsApp on and phone sign-in off.
 
@@ -8680,6 +8692,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 - **2026-12-03 (F.19 and F.20 merged and live · Done 3 Dec, PRs 796, admin 113, migration 314, OTA f25b09be):** [x] you said "take your own decision and merge them". Both PRs merged after green checks; migration 314 is on staging; a live test on staging filed a chat report with the AI agreeing. Decided: phones get the update now (sent, staging channel); production stays rules-only until the chat check moves to Groq and the privacy line goes through the lawyer brief; the chat clean-up pause while a report is open is accepted.
 - **2026-12-03 (WhatsApp production prep · S.6):** [x] production webhook token stored and Meta app "TaskDrop" created. You are getting a new SIM. The release waits for green browser tests.
 - **2026-12-03 (AI ideas: chat payment check F.19 and morning brief F.20 · Done 3 Dec, migration 314):** [x] you asked for AI ideas, picked the payment-dodge check in chat and the morning brief, and said "handle it in code first, then add AI as an extra layer". **Built:** F.19: rules in the app and the server warn the sender, put a note under the message for the other person and file it in admin Reports; the AI then agrees or doubts on each one and catches money messages the rules missed (staff only, 200 a day, 20 per person). F.20: the 09:00 digest is now the Morning brief with a "Needs a look" list by rules, and an AI note (3 sentences, numbers checked) at 09:10. Free key, cost zero, admin switches for both. Waiting for your look, the privacy choice before production, and "send to phones".
+- **2026-12-19 (SIM for WhatsApp sign-in · S.6):** SIM costs compared. You keep two options, Vi (about ₹495 a year) and Airtel (about ₹640 a year), and will ask your dad from his experience before buying.
 - **2026-12-11 (WhatsApp number · S.6):** you said keep WhatsApp sign-in on staging only; production gets it after your new SIM. Your personal number is not used.
 - **2026-12-03 (WhatsApp number · S.6):** you picked your personal number; keeping WhatsApp on it needs Tech Provider approval from Meta. Waiting for your final pick.
 - **2026-12-03 (WhatsApp only, no SMS · S.6):** [x] you chose WhatsApp sign-in with no SMS. The sign-in screen hides the number box when phone sign-in is switched off. Production setup is waiting for your WhatsApp number and your yes to a release.
