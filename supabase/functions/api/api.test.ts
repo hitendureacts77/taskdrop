@@ -510,6 +510,21 @@ await t("chat window: every listThreads row carries its chat state, and a failed
   assert.equal((failed.ok ? (failed.data as Record<string, unknown>[]) : [])[0].chat, null);
 });
 
+const BLOCK_TASK_B = "7b1d2c30-5a4e-4c1b-9f0a-2d3e4f5a6b7c";
+await t("chat window: a private chat with a blocked person leaves the list, and says so when opened (439)", async () => {
+  const blocked = fake((c) =>
+    c.rpc === "my_thread_latest"
+      ? { data: [TASK, BLOCK_TASK_B].map((id) => ({ task_id: id, body: "see you", created_at: "2026-10-05T08:00:00Z", sender_id: OTHER })), error: null }
+      : c.rpc === "task_chat_states"
+        ? { data: [chatRow("closed", false, "blocked"), { ...chatRow("open", true, null), task_id: BLOCK_TASK_B }], error: null }
+        : { data: [], error: null });
+  const list = await runOp("listThreads", {}, ctx(blocked));
+  assert.deepEqual(list.ok && (list.data as { taskId: string }[]).map((x) => x.taskId), [BLOCK_TASK_B]);
+  const one = await runOp("chatState", { taskId: TASK }, ctx(chatDb(chatRow("closed", false, "blocked"))));
+  assert.equal(one.ok && (one.data as { reason: string }).reason, "blocked");
+  assert.match(one.ok ? String((one.data as { message: string }).message) : "", /Messages are off between the two of you/);
+});
+
 await t("chat window: the migration closes writing outside the window and schedules the purge", () => {
   const dir = join(import.meta.dirname, "../../migrations");
   const file = readdirSync(dir).find((f) => /_215_chat_window\.sql$/.test(f));

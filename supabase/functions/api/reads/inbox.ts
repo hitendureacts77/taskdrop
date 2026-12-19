@@ -63,6 +63,8 @@ export const INBOX_OPS: Record<string, Op> = {
     ]);
     if (restRes) for (const t of rows<Thread>(restRes)) byId.set(t.id, t);
     return [...ids]
+      // A private chat with someone blocked, by either side, is not listed (owner, 19 Dec; migration 439).
+      .filter((id) => chats.get(id)?.reason !== "blocked")
       .map((id) => {
         const m = latest.get(id);
         const t = byId.get(id);

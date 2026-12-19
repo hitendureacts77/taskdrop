@@ -695,7 +695,7 @@ export function ChatScreen() {
                 <RNText style={tx('500', 13, t.colors.muted, { textAlign: 'center', lineHeight: 19, marginTop: 32, paddingHorizontal: 24 })}>
                   {chat.reason === 'not_locked' || chat.reason === 'not_participant'
                     ? (chat.message ?? 'Chat opens once this task is locked with a worker.')
-                    : 'No messages.\nChats are deleted 2 days after a task ends.'}
+                    : chat.reason === 'blocked' ? 'No messages.' : 'No messages.\nChats are deleted 2 days after a task ends.'}
                 </RNText>
               ) : null}
             </View>
@@ -704,7 +704,11 @@ export function ChatScreen() {
 
         <ReportSheet
           visible={reporting !== null}
-          onClose={() => setReporting(null)}
+          onClose={() => {
+            setReporting(null);
+            // They may have been blocked from the sheet: the chat then closes at once.
+            void refreshDetail.current?.().catch(() => {});
+          }}
           targetType="message"
           targetId={reporting}
           personId={other?.id ?? null}

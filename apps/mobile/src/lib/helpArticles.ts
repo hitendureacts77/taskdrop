@@ -265,7 +265,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     topic: 'safety',
     title: 'How do I report or block someone?',
     body: [
-      'Open their profile or the post and choose Report. You can block them from the same sheet. People you have blocked are listed in Account & settings, where you can unblock them. The team reviews reports.',
+      'Open their profile or the post and choose Report. You can block them from the same sheet. Your private chat with them leaves Messages; a group chat you share stays. People you have blocked are listed in Account & settings, where you can unblock them. The team reviews reports.',
     ],
     keywords: 'abuse unblock spam fake',
     link: { label: 'Account & settings', to: 'account', signedIn: true },
