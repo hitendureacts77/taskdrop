@@ -305,14 +305,17 @@ header.top{background:var(--surface);border-bottom:1px solid var(--line)}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:12px 0}
 .logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:20px;letter-spacing:-.04em;color:var(--ink);text-decoration:none}
 .logo svg{flex:none}
+.logo b{font-weight:800}
 .logo span{color:var(--accent,#0E8F72)}
 nav.main{display:flex;flex-wrap:wrap;gap:4px 16px;margin-left:auto;font-weight:600;font-size:15px}
+@media (max-width:719px){.bar .btn{margin-left:auto;padding:10px 14px}nav.main{order:1;width:100%;margin-left:0}}
 nav.main a{color:var(--text);text-decoration:none;padding:6px 0}
 nav.main a[aria-current="page"]{color:var(--ink);box-shadow:inset 0 -2px 0 var(--t)}
 .btn{display:inline-block;border-radius:12px;padding:12px 18px;font-weight:800;font-size:15px;text-decoration:none;background:var(--btn);color:var(--onbtn);min-height:44px}
 .btn.ghost{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.7)}
 .crumb{font-size:13px;color:var(--muted);padding:12px 0 0}
-.crumb a{color:var(--muted)}
+.crumb a{color:inherit}
+.hero .crumb{color:#fff;padding:0 0 12px}
 .hero{background:linear-gradient(135deg,var(--h1),var(--h2));color:#fff;padding:36px 0 40px}
 .hero h1{color:#fff;font-size:clamp(28px,6vw,40px);max-width:680px}
 .hero p{color:#fff;font-size:17px;max-width:600px;margin:12px 0 0}
@@ -452,12 +455,12 @@ ${data}
 </head>
 <body class="${page.tone}">
 <a class="skip" href="#main">Skip to the page</a>
-<header class="top"><div class="wrap"><div class="bar"><a class="logo" href="/" aria-label="TaskDrop home">${LOGO}taskdrop<span>.</span></a><nav class="main" aria-label="Main">${nav}</nav><a class="btn hire" href="/">Open the app</a></div></div></header>
+<header class="top"><div class="wrap"><div class="bar"><a class="logo" href="/" aria-label="TaskDrop home">${LOGO}<b>taskdrop<span>.</span></b></a><nav class="main" aria-label="Main">${nav}</nav><a class="btn hire" href="/">Open the app</a></div></div></header>
 <main id="main">
-<div class="hero"><div class="wrap"><nav class="crumb" aria-label="Breadcrumb" style="padding:0 0 12px"><a href="/" style="color:#fff">Home</a> / ${esc(page.nav)}</nav><h1>${esc(page.h1)}</h1><p>${esc(page.lead)}</p>${ctas ? `<div class="row">${ctas}</div>` : ''}</div></div>
+<div class="hero"><div class="wrap"><nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a> / ${esc(page.nav)}</nav><h1>${esc(page.h1)}</h1><p>${esc(page.lead)}</p>${ctas ? `<div class="row">${ctas}</div>` : ''}</div></div>
 ${body}
 </main>
-<footer class="foot"><div class="wrap"><div class="cols"><div><div class="logo" style="font-size:17px">${LOGO}taskdrop<span>.</span></div><p>${esc(TAGLINE)}</p><p>Email ${a(`mailto:${PUBLIC_EMAIL}`, PUBLIC_EMAIL)}</p></div><div>${PUBLIC_PAGES.map((p) => a(p.path, p.nav === 'Fees' ? 'Fees' : p.nav === 'Help' ? 'Help centre' : p.nav)).join('')}</div><div>${FOOTER_LINKS.map((l) => a(l.href, l.label)).join('')}</div></div></div></footer>
+<footer class="foot"><div class="wrap"><div class="cols"><div><div class="logo" style="font-size:17px">${LOGO}<b>taskdrop<span>.</span></b></div><p>${esc(TAGLINE)}</p><p>Email ${a(`mailto:${PUBLIC_EMAIL}`, PUBLIC_EMAIL)}</p></div><div>${PUBLIC_PAGES.map((p) => a(p.path, p.nav === 'Fees' ? 'Fees' : p.nav === 'Help' ? 'Help centre' : p.nav)).join('')}</div><div>${FOOTER_LINKS.map((l) => a(l.href, l.label)).join('')}</div></div></div></footer>
 </body>
 </html>
 `;
