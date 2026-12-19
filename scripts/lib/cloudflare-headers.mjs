@@ -6,6 +6,7 @@
 // `_headers` line, 2,000 static `_redirects` rules. A rule over a limit throws here, so a bad file is never published.
 
 import { APP_ROUTES, ROUTE_PAGES } from '../../apps/mobile/scripts/web-route-pages.mjs';
+import { PUBLIC_PAGES } from '../../apps/mobile/scripts/public-pages.mjs';
 
 export const TARGETS = ['staging', 'production'];
 
@@ -121,6 +122,8 @@ export function renderHeadersFile(config, target, preload = []) {
   block('/index.html', page);
   // The other pages (terms.html, ... and 404.html; plan 3.6) are copies of index.html, so they are never cached either.
   for (const p of ROUTE_PAGES) if (p.path !== '/') block(p.path, page);
+  // The inner public pages (plan 4.3) are plain HTML: no app preload, never cached for long.
+  for (const p of PUBLIC_PAGES) block(p.path, { 'Cache-Control': NO_CACHE });
   // The app's screens (/task/*, /wallet, ...) are answered with index.html, so they are never cached either.
   // On production they also say noindex (full app review D12): they all carry Home's title, so search engines must not
   // list them. Staging already says noindex on every address (the global block).

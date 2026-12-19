@@ -27,7 +27,8 @@
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_ORIGIN, isProductionBuild, namedOrigin } from './web-env-guard.mjs';
+import { DEFAULT_ORIGIN, NOINDEX_META, isProductionBuild, namedOrigin } from './web-env-guard.mjs';
+import { PUBLIC_PAGES, renderPublicPage } from './public-pages.mjs';
 import { OFFLINE_PAGE, buildVersion, serviceWorkerSource } from './service-worker.mjs';
 
 /** Every address with a page of its own. `file` is under dist/. Titles match titleForScreen in webAddress.ts. */
@@ -233,7 +234,7 @@ export function productionRobots(origin) {
 
 /** The public pages, for search engines. */
 export function sitemapXml(origin) {
-  const urls = ROUTE_PAGES.map((p) => `  <url><loc>${escapeHtml(`${origin}${p.path}`)}</loc></url>`).join('\n');
+  const urls = [...ROUTE_PAGES, ...PUBLIC_PAGES].map((p) => `  <url><loc>${escapeHtml(`${origin}${p.path}`)}</loc></url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
 
@@ -351,6 +352,11 @@ export function run(dist, { production = isProductionBuild(), origin = namedOrig
     written.push(file);
   };
   for (const p of ROUTE_PAGES) write(p.file, pageHtml(base, p, { site }));
+  // The inner public pages (plan 4.3, scripts/public-pages.mjs): plain HTML of their own, not copies of the app page.
+  const icon = /<link\s+rel="icon"[^>]*>/i.exec(index)?.[0] ?? '';
+  for (const p of PUBLIC_PAGES) {
+    write(p.file, renderPublicPage(p, { head: headTags(p, site), noindex: !production, canonical: site.canonical, icon }));
+  }
   write(NOT_FOUND_PAGE.file, pageHtml(base, NOT_FOUND_PAGE, { noindex: true, site }));
   write('sw.js', serviceWorkerSource(swVersion(dist, index)));
   if (production) write('robots.txt', productionRobots(site.canonical));
