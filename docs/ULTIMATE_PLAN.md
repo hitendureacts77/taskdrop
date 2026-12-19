@@ -47,7 +47,7 @@ The progress of the whole review is in `docs/APPLICATION_ANALYSIS_AND_IMPROVEMEN
 
 - [x] **Production release · Done 11 Dec:** run 48597768662, tag `production-20261211-0315`, commit `c6d4951f`.
 - [ ] **WhatsApp sign-in on production (S.6):** 11 Dec: you decided not to use your personal number. WhatsApp sign-in stays on staging only for now (switched on there); production keeps WhatsApp sign-in off until you get the new SIM. Waiting for your new SIM, then say "new SIM ready".
-- [ ] **Google sign-in showing taskdrop.in (2.22 (e)):** switched on in the live `taskdrop.in` code (checked 5 Dec). **19 Dec (Claude):** Google's screen for the live web client now says "Choose an account to continue to taskdrop.in" with taskdrop.in's Privacy Policy and Terms of Service links; no supabase.co address. Claude stopped at the account list. Waiting for your one real Google sign-in on taskdrop.in (pick your account once) to confirm the round trip.
+- [x] **Google sign-in showing taskdrop.in (2.22 (e))** · Done 19 Dec 2026 (Claude, on your word): a real Google sign-in on `www.taskdrop.in` with your `hitendu7` account came back signed in to the existing account. Google's screen says "Sign in to taskdrop.in", with no supabase.co address.
 
 **Screens you approved (design board)**
 
@@ -59,11 +59,11 @@ The progress of the whole review is in `docs/APPLICATION_ANALYSIS_AND_IMPROVEMEN
 **Security notes round, 17 Dec (staging only; production not changed)**
 
 - [ ] **Branch protection:** switch it on again for `main` and `redesigned-2.0` (it did not come back after the private switch). Waiting for your OK.
-- [ ] **T46:** when someone blocks a person, should a crew chat they share split up? Waiting for your answer.
-- [ ] **Exact address after a job:** how many days may a past worker still see the exact address after a finished job? Waiting for your answer.
-- [ ] **C30 / C52:** what should the "verified" mark mean? Waiting for your answer.
-- [ ] **Reporting a problem:** how soon after the worker sends their work may a customer report a problem? Claude explains the case in chat. Waiting for your answer.
-- [ ] **H37:** limits that Supabase itself enforces need Supabase Pro. Waiting for your answer.
+- [ ] **T46:** a crew chat is the group chat of one task with several workers. If two people in it block each other, should it split up? Claude advises: keep it together until the task ends, because everyone needs the same messages to finish. Today it stays together. Waiting for your answer (explained in chat 19 Dec).
+- [x] **Exact address after a job** · Done 19 Dec 2026 (your answer): the worker sees it until the task is finished and paid, then it closes (PR 1113, migration 438).
+- [x] **C30 / C52, the "verified" mark** · Done 19 Dec 2026 (your answer): no verified mark. Offers, Compare and profiles show experience: the rating and the tasks finished (PR 1113, migration 438).
+- [x] **Reporting a problem** · Done 19 Dec 2026 (your answer): a customer can report until the last payment is released, not after. The server already worked this way; help and legal text now say so (PR 1113).
+- [ ] **H37:** limits that Supabase itself enforces need Supabase Pro. Not needed while testing; Claude advises buying it for production at task 5.2, just before launch. Explained in chat 19 Dec. Waiting for your answer.
 - [ ] **Claude, next native app build:** make the Google sign-in return address one that only our app can open (with a change in the redirect list).
 
 **Review fixes still open**
@@ -172,7 +172,7 @@ Launch day is about **two weeks after the last of these three clocks finishes** 
 | 3 | **Name your 2 or 3 launch areas** (decision 38) · **Done 9 Dec: Hyderabad** | Finish the design picks already made: ask box first, the tucking Post button, the guest sign-in sheet (R.2) |
 | 4 | Get the new SIM for production WhatsApp sign-in, then say "new SIM ready" (S.6) | Set up WhatsApp sign-in on production (S.6) |
 | 5 | Message **20** people for the Google Play test (3.3). Finding them takes days | Admin list fixes, once you trust the admin folder (R.2) |
-| 6 | Your clicks (Claude did the rest on 13 Dec): sign in to the production ImageKit account for its 2-step scan and usage alerts (2.1c, 2.2); keep or remove the Moesif Chrome extension (2.3); read the guide (2.4, 2.10 proof 6); sign in to Spaceship (2.22 b transfer lock, 2.23 step 3); Google's sign-in screen branding (2.22 d); your production sign-in (5.12) | |
+| 6 | Your clicks (Claude did the rest on 13 Dec): sign in to the production ImageKit account for its 2-step scan and usage alerts (2.1c, 2.2); keep or remove the Moesif Chrome extension (2.3); read the guide (2.4, 2.10 proof 6); turn on Spaceship's two-step sign-in (2.23 step 3; the transfer lock, Google branding and one production test task were done 19 Dec); sign in to the production admin once (5.12) | |
 | 7 | Your looks: the phone and laptop checks in Step 1, the 5-person test (1.13, 1.16) and the admin (1.22) | |
 
 <details id="c-17-nov">
@@ -199,10 +199,10 @@ Launch day is about **two weeks after the last of these three clocks finishes** 
 
 **Still to do: yours**
 
-- [ ] **2.22 (b)** Spaceship: the `admin@taskdrop.in` forwarding is dropped (19 Dec 2026: the public address is now `taskdropsupport@gmail.com`, no forwarding needed for it). Leave the old forwarding on until the three 18 Dec escrow replies (Castler, Escrowpay, ICICI) arrive. Only the transfer lock is left (5 minutes). **19 Dec:** Spaceship's session had expired again (it asks for your password). Waiting for your Spaceship sign-in in Chrome, then SAY "Spaceship signed in" with the inbox to forward to, and Claude adds the forwarding and turns the transfer lock on
+- [x] **2.22 (b)** Spaceship · Done 19 Dec 2026: the transfer lock is ON (public domain record says "client transfer prohibited"). The `admin@taskdrop.in` forwarding is dropped (the public address is `taskdropsupport@gmail.com`). Leave the old forwarding on until the three 18 Dec escrow replies (Castler, Escrowpay, ICICI) arrive.
 - [x] **2.22 (c)** Set the three `EXPO_PUBLIC_..._EMAIL` settings on Vercel to `admin@taskdrop.in` (5 minutes; since 19 Dec 2026 the app ignores them and always shows `taskdropsupport@gmail.com`) · Done 13 Dec (Claude: Vercel `taskdrop`, the GitHub `web-staging` and `web-production` settings and `.env.all-secrets`)
-- [ ] **2.22 (d)** Google sign-in screen branding, with `taskdropsupport@gmail.com` as the support email (15 minutes, no longer needs (b))
-- [ ] **2.23 step 3** Spaceship: transfer lock ON, two-step sign-in ON (5 minutes). Waiting for your Spaceship sign-in (19 Dec); two-step sign-in is yours (your phone's authenticator scans the code)
+- [x] **2.22 (d)** Google sign-in screen branding · Done 19 Dec 2026 (Claude): name, home page, privacy, terms and domains were already right; `taskdropsupport@gmail.com` added as a developer contact. The support email is still `hitendureacts@gmail.com`, because Google offers only accounts that belong to the project. No logo uploaded (it starts Google's verification).
+- [ ] **2.23 step 3** Spaceship: transfer lock is ON (checked 19 Dec in the public domain record). Waiting for your two-step sign-in (your phone's authenticator scans the code)
 - [x] **Decision 53** (custom domain for production) · Closed: answered 27 Nov, no for now, look again in Step 7
 - [ ] **2.22 (e), checked 3 Dec:** the question was how Google's screen can say TaskDrop instead of `...supabase.co`. Google shows the name only after brand verification, and every domain in the app must be proven yours, which `supabase.co` cannot be (our reading of Google's rules, not tried). Free way chosen 3 Dec and built (PR 816). Both redirect addresses are saved on the Google client and `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` is set on Vercel. **On in the live site (checked 5 Dec):** the `taskdrop.in` code now carries the Google web client ID; waiting for your one Google sign-in there to check it. Saying "TaskDrop" needs Google brand verification (may be refused while Android and admin still use `supabase.co`). The Android app (needs a new build) and the admin are not changed
 
@@ -4734,7 +4734,7 @@ start 2.20
 </details>
 
 <details id="t2-22" data-short="Hide backend and personal email">
-<summary>[BOTH] <b>2.22</b> Hide the backend address and your personal email from users <small>· your time: about 30 minutes · added 17 Nov · part (a) done and live on the website · (c) Done 13 Dec · waiting for your Spaceship sign-in (b, transfer lock only) and the Google branding page (d) · (e) waits for 5.2 · urgent-fix lane</small></summary>
+<summary>[BOTH] <b>2.22</b> Hide the backend address and your personal email from users <small>· your time: about 30 minutes · added 17 Nov · part (a) done and live on the website · (c) Done 13 Dec · (b) and (d) Done 19 Dec · (e) website done, waits for 5.2 for the rest · urgent-fix lane</small></summary>
 
 **Why:** on the Google sign-in screen people see "to continue to wjxvingpfbfvkfqhrguj.supabase.co" and that address's Privacy Policy link. Your personal Gmail also showed in the website's `security.txt` (`https://taskdrop.in/.well-known/security.txt`), on the app's Support page and on the staging tester card, because the Vercel setting `EXPO_PUBLIC_LEGAL_EMAIL` holds your Gmail. You want only a TaskDrop address such as `admin@taskdrop.in` shown. Note: the Supabase address and its public key being visible is normal and not a hole by itself (the database rules protect the data). Hiding it is about trust, and about making fake look-alike pages easier to spot.
 
@@ -5661,7 +5661,7 @@ write my marketing plan and the first 30 days of posts
 </details>
 
 <details id="t4-3" data-short="Public pages">
-<summary>[CLAUDE] <b>4.3</b> Build the public pages that Google can read <small>· your time: 30 minutes</small></summary>
+<summary>[CLAUDE] <b>4.3</b> Build the public pages that Google can read <small>· your time: 30 minutes · design shown 19 Dec · waiting for your approval</small></summary>
 
 **Design drafted 23 Nov (PR 482, `docs/design/public-pages/DESIGN.md` + `mockup.html`).** Waiting for your approval and your answers to the open questions in the DESIGN.md. Nothing built.
 
@@ -5710,9 +5710,9 @@ build the public pages
 </details>
 
 <details id="t4-5" data-short="Smart alerts">
-<summary>[CLAUDE] <b>4.5</b> Smart alerts: tell the right workers about a new task (your idea) <small>· your time: 20 minutes</small></summary>
+<summary>[CLAUDE] <b>4.5</b> Smart alerts: tell the right workers about a new task (your idea) <small>· your time: 20 minutes · built 4 Dec · design shown 19 Dec · waiting for your testers to try it</small></summary>
 
-**Design drafted 23 Nov (PR 482, `docs/design/smart-alerts/DESIGN.md` + `mockup.html`).** Waiting for your approval and your answers to the open questions in the DESIGN.md. Nothing built.
+**Built 4 Dec 2026** (migration 322, the `task-alerts-push` job, a switch in Notification settings and a Task alerts card in the admin; `docs/design/smart-alerts/DESIGN.md`). This page wrongly said "Nothing built" until 19 Dec. Left: try it with your testers (step 4 below).
 
 **What it is:** when a task is posted, the app notifies workers who have done that kind of task before, are near the task's area (remote tasks: by category only), and were active recently. There is a daily limit so nobody is spammed, and every worker can switch the alerts off. It starts simple, without AI, and is measured by how fast tasks get their first offer.
 
@@ -6770,7 +6770,7 @@ Prove that staging and production are separate.
 </details>
 
 <details id="t5-12" data-short="Cloudflare hosting">
-<summary>[BOTH] <b>5.12</b> Move web hosting from Vercel to Cloudflare (start now, owner 22 Nov) <small>· your time: about 45 minutes in total · user web free, admin $5 a month from money day · steps 1 to 5, 7 and 8 done 27 Nov · both user websites live on Cloudflare · admin test passed, DNSSEC off · free until money day · waiting for your production sign-in check (13 Dec: Claude cannot do it for you: production sends real text messages, and posting the test task writes production data)</small></summary>
+<summary>[BOTH] <b>5.12</b> Move web hosting from Vercel to Cloudflare (start now, owner 22 Nov) <small>· your time: about 45 minutes in total · user web free, admin $5 a month from money day · steps 1 to 5, 7 and 8 done 27 Nov · both user websites live on Cloudflare · admin test passed, DNSSEC off · free until money day · production website checked with one test task 19 Dec · waiting for your production admin sign-in</small></summary>
 
 **Who:** [BOTH]. **Your time:** about 45 minutes in total. **Cost:** $0 a month now (free until money day); from money day the admin is $5/month (Cloudflare Workers Paid), instead of Vercel Pro at $20 per member a month. **Start word:** "start 5.12".
 
@@ -8567,6 +8567,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 
 ## Changelog
 
+- **2026-12-19 (Your answers and short jobs · Done 19 Dec 2026; PR 1113, migration 438, staging)** [x] Built from your answers: the exact address closes once the task is finished and paid; no verified mark, people see the rating and tasks finished instead; a problem can be reported only until the last payment is released. Short jobs done by Claude: real Google sign-in on taskdrop.in, Google branding contact, Spaceship transfer lock checked (ON), one test task posted on the production website (it is still open, titled "Test only, please ignore"). The 4.3 and 4.5 designs were shown to you; 4.5 was already built on 4 Dec. **Waiting for you:** the production ImageKit sign-in, Spaceship two-step sign-in, the production admin sign-in, the 5-person tests, the walkthrough video upload, the new SIM, your approval of 4.3, and T46 and H37 above.
 - **2026-12-19 (Walkthrough videos, 1.33 and 1.38 · Done 19 Dec 2026)** [x] Hire (v4, 40s), Earn (v4, 34s) and Map (v3, 30s) now open with photos and use close-ups and captions to show each step. All 18 chapters have still images for offline viewing and reduced motion.
 - **2026-12-19 (Public email · Done 19 Dec 2026)** [x] Public email is now `taskdropsupport@gmail.com` (`admin@taskdrop.in` removed from app, legal docs, Play Store notes). Plan 2.22 updated: forwarding (b) dropped, branding (d) uses the Gmail. History lines from 17 Nov to 18 Dec still say `admin@taskdrop.in` because that is what was true then.
 - **2026-12-19 (One-tap login S1 guard, hole H107 · Done 19 Dec 2026 in code; waiting for your yes to apply it on staging)** [x] You confirmed you do not own `taskdrop.app`. Built the second layer against a Google sign-in on a phone placeholder address: migration 437 `hook_custom_access_token` (Supabase's Custom Access Token hook) refuses every token while such an identity is on the account; normal phone/WhatsApp, Gmail and D2-linked accounts are untouched. SQL test `supabase/tests/token_guard_437.test.sql`; the production safety check warns while the hook is off (`TOKEN_GUARD_HOOK_OFF`). PR 1105. First layer (410/411, 17 Dec) already live on staging. Not yet done: migration 437 on staging and the hook switched on, **waiting for your yes**.

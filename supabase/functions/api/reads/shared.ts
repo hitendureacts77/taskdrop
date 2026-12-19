@@ -79,6 +79,24 @@ export async function peopleOfTasks(ctx: Ctx, taskIds: string[], workers = false
   }
 }
 
+/**
+ * How many tasks each of these workers finished and was paid for (workers_jobs_done, migration 438), the number their
+ * public profile shows. Null when it could not be read, so the app leaves it out instead of saying 0. Never throws.
+ */
+export async function jobsDoneBy(ctx: Ctx, workerIds: string[]): Promise<Map<string, number> | null> {
+  const ids = [...new Set(workerIds)];
+  // The function answers for 100 people at a time.
+  const groups = Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) => ids.slice(i * 100, (i + 1) * 100));
+  try {
+    const answers = await Promise.all(groups.map((g) => ctx.db.rpc("workers_jobs_done", { p_ids: g })));
+    if (answers.some((res) => res.error || !Array.isArray(res.data))) return null;
+    const rows = answers.flatMap((res) => res.data as { worker_id: string; jobs_done: number }[]);
+    return new Map(rows.map((r) => [r.worker_id, Number(r.jobs_done)]));
+  } catch {
+    return null;
+  }
+}
+
 /** `known` plus a profiles read for any of `ids` it does not have. */
 export async function withProfiles(ctx: Ctx, known: Map<string, Row>, ids: (string | null | undefined)[]): Promise<Map<string, Row>> {
   const missing = ids.filter((id) => id && !known.has(id));

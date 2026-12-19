@@ -27,8 +27,11 @@ export const listMyAssignments = (_userId: string, page?: ListPart) => act<MyAss
 export const myPastCounts = <S extends 'poster' | 'worker'>(side: S) =>
   act<S extends 'poster' ? { completed: number; closed: number } : { closed: number; saved: number | null }>('myPastCounts', { side });
 
+/** An offer with its worker; `worker_jobs_done` is their finished, paid tasks (null when the count did not load). */
+export type BidWithWorker = Bid & { profiles: Profile | null; worker_jobs_done?: number | null };
+
 export const listBidsForTask = (taskId: string) =>
-  act<(Bid & { profiles: Profile | null })[]>('listBidsForTask', { taskId });
+  act<BidWithWorker[]>('listBidsForTask', { taskId });
 
 /**
  * One offer on an open task, as any signed-in worker may see it (migration 324, V08b): no message, no ids, no

@@ -30,6 +30,7 @@ import { TaskMediaThumb } from '../components/TaskMediaThumb';
 import { AvatarPresence, PresenceLabel } from '../components/PresenceDot';
 import { KeyboardSafe } from '../components/KeyboardSafe';
 import { hoursLabel } from '../lib/hoursLabel';
+import { countOf } from '../lib/plural';
 import { offerKey, pickOffer } from '../lib/pickOffer';
 import { claimCheckoutWindow, dropCheckoutWindow, handOffCheckoutWindow, newAutoPayToken } from '../lib/checkoutWindow';
 import { listView, OFFER_CHOSEN_TOAST } from '../lib/payStep';
@@ -53,10 +54,10 @@ type Quote = {
   chosen?: boolean;
 };
 
-/** "no jobs yet" / "1 job" / "12 jobs" - never "1 jobs". */
-function jobsLabel(n: number): string {
-  if (n === 0) return "no tasks yet";
-  return n + (n === 1 ? " task" : " tasks");
+/** "No tasks done yet" / "1 task done" / "12 tasks done"; nothing when the count did not load. */
+function jobsLabel(n: number | null | undefined): string {
+  if (n == null) return '';
+  return n === 0 ? 'No tasks done yet' : `${countOf(n, 'task')} done`;
 }
 
 /** The pillar as a poster would name it, not as the column spells it. */
@@ -143,7 +144,7 @@ export function CompareScreen() {
             who: b.profiles?.display_name ?? 'Worker',
             rating: Number(b.profiles?.worker_rating_avg ?? 0) || 0,
             pro: false,
-            meta: jobsLabel(b.profiles?.worker_rating_count ?? 0),
+            meta: jobsLabel(b.worker_jobs_done),
             priceMinor: b.price_minor,
             eta: hoursLabel(b.time_limit_minutes),
             canFinishBy: (b as { proposed_due_at?: string | null }).proposed_due_at ?? null,
@@ -367,7 +368,7 @@ export function CompareScreen() {
                         </View>
                       )}
                     </View>
-                    <RNText style={tx('400', 12, t.colors.muted, { marginTop: 3 })}>{row.meta}</RNText>
+                    {row.meta ? <RNText style={tx('400', 12, t.colors.muted, { marginTop: 3 })}>{row.meta}</RNText> : null}
                     {(() => {
                       // A date, hours, or more time than the customer's own date (plan 1.19 J, 26 Nov).
                       const due = task?.status === 'OPEN' && task.due_at && Date.parse(task.due_at) > Date.now() ? task.due_at : null;

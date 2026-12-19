@@ -3907,6 +3907,25 @@ await t("334: an offer says whether its worker was hired on the task before", as
   assert.equal(none.ok && none.data, null);
 });
 
+await t("438: an offer carries its worker's finished tasks, and null (not 0) when they could not be read", async () => {
+  const bids = [{ id: BID, worker_id: OTHER }, { id: "b2", worker_id: UID }];
+  const done = async (answer: { data: unknown; error: unknown }) => {
+    const f = fake((c) => c.rpc === "workers_jobs_done" ? answer : { data: c.table === "bids" ? bids : [], error: null });
+    const r = await runOp("listBidsForTask", { taskId: TASK }, ctx(f));
+    return r.ok && (r.data as { worker_jobs_done: number | null }[]).map((b) => b.worker_jobs_done);
+  };
+  assert.deepEqual(await done({ data: [{ worker_id: OTHER, jobs_done: 14 }], error: null }), [14, 0]);
+  assert.deepEqual(await done({ data: null, error: { message: "no such function", code: "PGRST202" } }), [null, null]);
+});
+
+await t("438: a task with more than 100 offers counts every worker, in groups of 100", async () => {
+  const bids = Array.from({ length: 101 }, (_, i) => ({ id: `b${i}`, worker_id: `w${i}` }));
+  const f = fake((c) => c.rpc === "workers_jobs_done" ? { data: [{ worker_id: "w100", jobs_done: 7 }], error: null } : { data: c.table === "bids" ? bids : [], error: null });
+  const r = await runOp("listBidsForTask", { taskId: TASK }, ctx(f));
+  assert.equal(f.calls.filter((c) => c.rpc === "workers_jobs_done").length, 2);
+  assert.equal(r.ok && (r.data as { worker_jobs_done: number | null }[])[100].worker_jobs_done, 7);
+});
+
 await t("334: My complaints lists a report only for a worker who did the work", async () => {
   const f = fake(() => ({ data: [], error: null }));
   await runOp("listMyDisputes", {}, ctx(f));

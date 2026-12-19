@@ -17,7 +17,7 @@ The web app draws itself in the browser, so Google reads it poorly. Plain static
 | Earn | `/earn` | Earn with taskdrop. | `PricingScreen.tsx`, `HowEarnExtras.tsx` |
 | Fees | `/fees` | Fees, shown plainly | `PricingScreen.tsx`, `packages/rules` FEES |
 | Safety | `/safety` | How taskdrop. keeps you safe | `HowEarnExtras.tsx` tips, `PricingScreen.tsx` |
-| Help / Contact | `/help` | Help and contact | `HelpScreen.tsx`, public email only (`hello@taskdrop.in`, plan 2.22) |
+| Help / Contact | `/help` | Help and contact | `HelpScreen.tsx`, public email only (`taskdropsupport@gmail.com`, plan 2.22) |
 | Request your area | `/request-your-area` | Request taskdrop. in your area | IDEA (new form) |
 
 Plan 4.3 also lists **Categories** and the **legal pages**. Same template, later: legal text is rendered from `apps/mobile/src/legal/documents.ts` so there is one copy of the words; Categories needs the owner's list (open question 4). Not mocked here.
@@ -86,4 +86,4 @@ New table `area_requests(id, created_at, name, area, contact, interest)`, insert
 2. Fees/Earn/Help payout words: wallet wording (today) or Plan B wording at launch? Which money flow will be live on launch day?
 3. Request-your-area: where do submissions go (admin table, recommended) and who reads them?
 4. Categories page: the owner's list of categories to show, and are real public task examples allowed on Home (IDEA), or fixed examples only?
-5. Public email: only `hello@taskdrop.in` on Help, correct?
+5. Public email: only `taskdropsupport@gmail.com` on Help, correct?

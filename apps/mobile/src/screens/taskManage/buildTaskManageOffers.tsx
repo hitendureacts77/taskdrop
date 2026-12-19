@@ -6,6 +6,7 @@ import { AvatarPresence, PresenceLabel } from '../../components/PresenceDot';
 import { MAX_INVITES, inviteButtonLabel, togglePick } from '../../lib/inviteText';
 import { formatDeadline } from '../../components/DateTimeSheet';
 import { messageWithoutTiming, offerTimingLine } from '../../lib/offerTiming';
+import { experienceLine } from '../../lib/experience';
 import { countOf } from '../../lib/plural';
 import { QUOTE_FILTERS } from './shared';
 import { buildTaskManageCards } from './buildTaskManageCards';
@@ -187,7 +188,7 @@ export function buildTaskManageOffers(s: ReturnType<typeof buildTaskManageCards>
                         {/* Wraps: a long "Last seen 2 days ago" must drop to the next line, not run under the price. */}
                         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 6, marginTop: 2 }}>
                           <RNText style={tx('600', 11, who && who.worker_rating_count > 0 ? t.colors.goldInk : t.colors.muted)}>
-                            {who && who.worker_rating_count > 0 ? `★ ${Number(who.worker_rating_avg).toFixed(1)} (${who.worker_rating_count})` : 'New worker'}
+                            {experienceLine(who?.worker_rating_avg, who?.worker_rating_count, b.worker_jobs_done)}
                           </RNText>
                           <PresenceLabel lastSeen={who?.last_seen_at} />
                         </View>

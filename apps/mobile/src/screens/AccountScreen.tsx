@@ -370,14 +370,13 @@ export function AccountScreen() {
               </Pressable>
             </View>
             <View style={card}>
-              <RNText style={tx('800', 15, t.colors.ink)}>Identity verification</RNText>
+              <RNText style={tx('800', 15, t.colors.ink)}>Phone and email</RNText>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
                 <Badge label={verify?.phone ? 'Phone ✓' : 'Phone'} tone={verify?.phone ? 'accent' : 'neutral'} />
                 <Badge label={verify?.email ? 'Email ✓' : 'Email'} tone={verify?.email ? 'accent' : 'neutral'} />
-                <Badge label="ID · coming soon" tone="neutral" />
               </View>
               <RNText style={tx('400', 12, t.colors.muted, { marginTop: 10, lineHeight: 18 })}>
-                Level {(verify?.phone ? 1 : 0) + (verify?.email ? 1 : 0)}/3 · Verified accounts get more replies.
+                These are for signing in. People choose you by your rating and the tasks you finished.
               </RNText>
             </View>
           </>
