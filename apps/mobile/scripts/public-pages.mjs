@@ -203,7 +203,7 @@ export const PUBLIC_PAGES = [
         tone: 'hire',
         cards: [
           { title: 'Your money is held', text: 'TaskDrop holds the customer’s money until they approve the work, then the worker’s share is released. Nobody is paid before the work is done.' },
-          { title: 'Private until work starts', text: 'Only the area name shows until you pick a worker; your exact address and contact details are shared when work starts.' },
+          { title: 'Private until work starts', text: 'Only the area name shows until you pick a worker; your exact address and contact details are shared when work starts, and the worker stops seeing the address once the task is finished and paid.' },
           { title: 'People 18 and over', text: article('age').body[0] },
         ],
       },
@@ -213,7 +213,7 @@ export const PUBLIC_PAGES = [
         heading: 'If something goes wrong',
         tone: 'hire',
         paragraphs: [
-          'Tap Report a problem on the task. The payment stays held while the team looks: nobody is paid and nobody is refunded until we decide.',
+          'Tap Report a problem on the task. You can do this until the payment is released; after that the task is closed. The payment stays held while the team looks: nobody is paid and nobody is refunded until we decide.',
           `We aim to acknowledge your report within ${DISPUTE_ACK_HOURS} hours and decide within ${DISPUTE_DECIDE_WORKING_DAYS} working days.`,
           'The decision is that the worker is paid, or the customer is refunded what they paid for the task including the service fee, or the money is split between them.',
         ],
