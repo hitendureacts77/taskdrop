@@ -340,7 +340,7 @@ export function swVersion(dist, indexHtml) {
  * Writes every page into `dist` from its index.html, and production's robots.txt and sitemap.xml. Returns the
  * files written.
  */
-export function run(dist, { production = isProductionBuild(), origin = namedOrigin() } = {}) {
+export function run(dist, { production = isProductionBuild(), origin = namedOrigin(), supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL } = {}) {
   const indexFile = join(dist, 'index.html');
   if (!existsSync(indexFile)) throw new Error(`${indexFile} not found; run expo export first`);
   const index = readFileSync(indexFile, 'utf8');
@@ -353,9 +353,10 @@ export function run(dist, { production = isProductionBuild(), origin = namedOrig
   };
   for (const p of ROUTE_PAGES) write(p.file, pageHtml(base, p, { site }));
   // The inner public pages (plan 4.3, scripts/public-pages.mjs): plain HTML of their own, not copies of the app page.
+  const areaEndpoint = supabaseUrl ? `${supabaseUrl.trim().replace(/\/+$/, '')}/functions/v1/area-request` : null;
   const icon = /<link\s+rel="icon"[^>]*>/i.exec(index)?.[0] ?? '';
   for (const p of PUBLIC_PAGES) {
-    write(p.file, renderPublicPage(p, { head: headTags(p, site), noindex: !production, canonical: site.canonical, icon }));
+    write(p.file, renderPublicPage(p, { head: headTags(p, site), noindex: !production, canonical: site.canonical, icon, areaEndpoint }));
   }
   write(NOT_FOUND_PAGE.file, pageHtml(base, NOT_FOUND_PAGE, { noindex: true, site }));
   write('sw.js', serviceWorkerSource(swVersion(dist, index)));

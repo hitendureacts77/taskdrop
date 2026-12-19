@@ -8,7 +8,8 @@ import test from 'node:test';
 import { FEES } from '../../../packages/rules/src/index.ts';
 import { PUBLIC_EMAIL, run as guard } from './web-env-guard.mjs';
 import { APP_ROUTES, ROUTE_PAGES, run } from './web-route-pages.mjs';
-import { PUBLIC_PAGES, TONES, feeCards, feeExample, pct, renderPublicPage } from './public-pages.mjs';
+import { CATEGORIES } from '../src/lib/taskBrief/categories.ts';
+import { CATEGORY_EXAMPLES, PUBLIC_PAGES, TONES, categoryCards, feeCards, feeExample, pct, renderPublicPage } from './public-pages.mjs';
 import { STATIC_PAGE_PATHS, isKnownPath } from '../src/navigation/webAddress.ts';
 
 const SITE = 'https://example.test';
@@ -29,7 +30,7 @@ const text = (html) =>
 
 test('the page list, the app address list and the files agree', () => {
   assert.deepEqual(PUBLIC_PAGES.map((p) => p.path), STATIC_PAGE_PATHS);
-  assert.deepEqual(PUBLIC_PAGES.map((p) => p.path), ['/how-it-works', '/earn', '/pricing', '/safety', '/help-centre']);
+  assert.deepEqual(PUBLIC_PAGES.map((p) => p.path), ['/how-it-works', '/earn', '/categories', '/pricing', '/safety', '/help-centre', '/about', '/request-your-area']);
   // none of them shadows an address the app itself answers
   for (const p of PUBLIC_PAGES) {
     assert.ok(!APP_ROUTES.includes(p.path), `${p.path} is an app route`);
@@ -189,6 +190,34 @@ test('words: task, offer, worker, customer (no job, quote, helper, poster) and n
   for (const p of PUBLIC_PAGES) {
     const t = text(renderPublicPage(p));
     assert.doesNotMatch(t, /\b(jobs?|quotes?|helpers?|posters?|taskers?|hirers?|wallet|withdraw\w*|insur\w+|guarantee\w*)\b/i, p.path);
+  }
+});
+
+test('categories: every one the app offers when posting, in its order, with an example', () => {
+  const names = CATEGORIES.filter((c) => c !== 'Other');
+  assert.deepEqual(categoryCards().map((c) => c.title), names);
+  assert.deepEqual(Object.keys(CATEGORY_EXAMPLES).sort(), [...names].sort());
+});
+
+test('the area form: one script file, every field labelled, no contact asked for; the email address when there is no server', () => {
+  const page = PUBLIC_PAGES.find((p) => p.path === '/request-your-area');
+  const html = renderPublicPage(page, { areaEndpoint: 'https://x.supabase.co/functions/v1/area-request' });
+  assert.ok(html.includes('data-endpoint="https://x.supabase.co/functions/v1/area-request"'));
+  assert.deepEqual([...html.matchAll(/<script[^>]*>/g)].map((m) => m[0]), ['<script src="/area-form.js" defer>']);
+  assert.ok(existsSync(new URL('../public/area-form.js', import.meta.url)));
+  assert.deepEqual([...html.matchAll(/<(?:input|select)[^>]* name="([^"]+)"/g)].map((m) => m[1]), ['area', 'interest', 'website']);
+  for (const [, id] of html.matchAll(/<(?:input|select) id="([^"]+)"/g)) assert.ok(html.includes(`<label for="${id}">`), id);
+  const without = renderPublicPage(page);
+  assert.doesNotMatch(without, /<form|<script/);
+  assert.ok(without.includes(`mailto:${PUBLIC_EMAIL}`));
+});
+
+test('vercel.json sends each page address to its file, before the app catch-all (taskdrop.in)', () => {
+  const { rewrites } = JSON.parse(readFileSync(new URL('../../../vercel.json', import.meta.url), 'utf8'));
+  const all = rewrites.findIndex((r) => r.source === '/(.*)');
+  for (const p of PUBLIC_PAGES) {
+    const i = rewrites.findIndex((r) => r.source === p.path && r.destination === `/${p.file}` && !r.has);
+    assert.ok(i >= 0 && i < all, p.path);
   }
 });
 

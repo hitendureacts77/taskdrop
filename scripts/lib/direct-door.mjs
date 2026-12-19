@@ -77,7 +77,7 @@ export const NEVER_FOR_A_PERSON = new Set([
   'cancellations_log', 'crm_broadcasts', 'crm_leads', 'crm_notes', 'crm_owners', 'crm_rules', 'crm_segments', 'crm_tags',
   'crm_tasks', 'crm_user_tags', 'content_hidden', 'dispute_decisions', 'password_attempts', 'places_quota',
   'platform_ledger', 'reconciliation_runs', 'support_saved_replies', 'task_questions',
-  'user_suspensions', 'user_sync', 'user_warnings', 'account_deletions', 'copyright_notices',
+  'user_suspensions', 'user_sync', 'user_warnings', 'account_deletions', 'copyright_notices', 'area_requests',
 ]);
 
 /** The one read the test is allowed to make: GET, under /rest/v1/, no body. Anything else throws. */

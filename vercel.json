@@ -13,6 +13,14 @@
       "has": [{ "type": "header", "key": "user-agent", "value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|Slackbot|Discordbot|LinkedInBot|SkypeUriPreview|Pinterest|redditbot|Applebot|Googlebot|bingbot).*" }],
       "destination": "/api/profile-og?id=:id"
     },
+    { "source": "/how-it-works", "destination": "/how-it-works.html" },
+    { "source": "/earn", "destination": "/earn.html" },
+    { "source": "/categories", "destination": "/categories.html" },
+    { "source": "/pricing", "destination": "/pricing.html" },
+    { "source": "/safety", "destination": "/safety.html" },
+    { "source": "/help-centre", "destination": "/help-centre.html" },
+    { "source": "/about", "destination": "/about.html" },
+    { "source": "/request-your-area", "destination": "/request-your-area.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [

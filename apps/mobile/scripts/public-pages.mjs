@@ -1,6 +1,8 @@
 /**
- * The public inner pages (plan task 4.3): how it works, earn, fees, safety and the help centre. Plain static HTML and
- * CSS, no app JavaScript, so Google and link previews read real words and the pages open fast.
+ * The public inner pages (plan task 4.3): how it works, earn, categories, fees, safety, the help centre, about and the
+ * area form. Plain static HTML and CSS, no app JavaScript (the form has one small file, public/area-form.js), so Google
+ * and link previews read real words and the pages open fast. "/" stays the app, so no sign-in address or shared link
+ * has to change; /about says in plain words what TaskDrop is.
  *
  * It extends web-route-pages.mjs (the one place that writes the website's pages): run() there calls
  * `renderPublicPage` for each entry of PUBLIC_PAGES and writes dist/<file>, lists them in sitemap.xml and the
@@ -8,6 +10,7 @@
  *   - fees and days: FEES and TIMING from packages/rules (public-pages.test.mjs fails if page text and FEES disagree)
  *   - steps: lib/walkthrough.ts (the app's own "How TaskDrop works")
  *   - answers: lib/helpArticles.ts; safety words and the not-allowed list: legal/disputePolicy.ts
+ *   - categories: lib/taskBrief/categories.ts, the list people pick from when they post
  *   - colours: theme.ts (Hire jade, Earn royal blue); the public email: web-env-guard.mjs
  * Payment words are the Terms and Help words: the customer's money is held by TaskDrop until the work is approved,
  * then TaskDrop sends the worker's share to their UPI or bank, usually within one working day. No wallet, no
@@ -19,6 +22,7 @@
 import { FEES, TIMING, indianDigits } from '../../../packages/rules/src/index.ts';
 import { dark, light } from '../src/theme.ts';
 import { WALK_STEPS } from '../src/lib/walkthrough.ts';
+import { CATEGORIES } from '../src/lib/taskBrief/categories.ts';
 import { HELP_ARTICLES, HELP_TOPICS } from '../src/lib/helpArticles.ts';
 import { DISPUTE_ACK_HOURS, DISPUTE_DECIDE_WORKING_DAYS, NOT_ALLOWED, SAFETY_CARD, SAFETY_CARD_TITLE } from '../src/legal/disputePolicy.ts';
 import { PUBLIC_EMAIL } from './web-env-guard.mjs';
@@ -108,6 +112,31 @@ const FEE_QUESTIONS = [
   },
 ];
 
+/** Examples for each category people can post in ("Other" is the line under the list). */
+export const CATEGORY_EXAMPLES = {
+  'Home Services': { where: 'Nearby', examples: 'A deep clean, a kitchen tap fitted, curtains put up' },
+  'Repairs & Maintenance': { where: 'Nearby', examples: 'A scooter that will not start, a fan that wobbles, a door lock' },
+  'Errands & Delivery': { where: 'Nearby', examples: 'Collect a parcel, stand in a queue, drop off documents' },
+  'Shopping & Sourcing': { where: 'Nearby or online', examples: 'Find a spare part, compare prices at three shops' },
+  'Local Checks & Info': { where: 'Nearby', examples: 'Visit a flat before you rent it and send photos and a video' },
+  'Tech & Websites': { where: 'Online', examples: 'Fix a website problem, build a one-page portfolio' },
+  'Design & Creative': { where: 'Online', examples: 'A logo, a wedding invite, a shop banner' },
+  'Writing & Content': { where: 'Online', examples: 'Product descriptions, a translation from English to Hindi' },
+  'Photo & Video': { where: 'Nearby or online', examples: 'Film a small event, edit footage into a 30-second reel' },
+  'Tutoring & Education': { where: 'Nearby or online', examples: 'Maths help before an exam, a revision plan' },
+  'Career & Resume': { where: 'Online', examples: 'A resume review, a practice interview' },
+  'Business & Consulting': { where: 'Online', examples: 'Advice from someone who has already done it' },
+  'Events & Planning': { where: 'Nearby', examples: 'Someone to manage vendors on your wedding day' },
+  'Admin & Data Entry': { where: 'Online', examples: 'Type up a list, sort an inbox, fill a spreadsheet' },
+};
+/** The page's cards, in the order of the app's own list. */
+export const categoryCards = () =>
+  CATEGORIES.filter((c) => c !== 'Other').map((c) => {
+    const e = CATEGORY_EXAMPLES[c];
+    if (!e) throw new Error(`category "${c}" has no example in public-pages.mjs`);
+    return { title: c, text: `${e.where}. ${e.examples}.` };
+  });
+
 // ---------------------------------------------------------------- the pages
 
 /**
@@ -132,6 +161,7 @@ export const PUBLIC_PAGES = [
         kind: 'links',
         heading: 'More',
         links: [
+          { label: 'What people ask for', text: 'See the categories.', href: '/categories' },
           { label: 'What it costs', text: 'See the fees.', href: '/pricing' },
           { label: 'Staying safe', text: 'See how money and people are protected.', href: '/safety' },
         ],
@@ -167,6 +197,28 @@ export const PUBLIC_PAGES = [
         tone: 'earn',
         paragraphs: ['Taken from the task’s price when the customer releases payment. Joining and making offers is free.', article('setup-get-paid').body[0]],
         links: [{ label: 'See the fees', href: '/pricing' }],
+      },
+    ],
+  },
+  {
+    path: '/categories',
+    file: 'categories.html',
+    nav: 'Categories',
+    tone: 'hire',
+    title: 'TaskDrop categories: what you can ask for, nearby or online',
+    description: 'Repairs, errands, design, tutoring and more: the kinds of tasks people post on TaskDrop, with examples, nearby or online from anywhere.',
+    h1: 'What you can ask for',
+    lead: 'Pick the closest one when you post, or just say what you need in your own words.',
+    ctas: [{ label: 'Post a task', href: '/post' }, { label: 'Find tasks', href: '/find-work', earn: true }],
+    sections: () => [
+      { kind: 'cards', heading: 'Categories', tone: 'hire', cards: categoryCards() },
+      {
+        kind: 'text',
+        heading: 'Something else?',
+        tone: 'hire',
+        band: true,
+        paragraphs: ['Ask anyway. If it is legal and safe, you can post it under “Other”.'],
+        links: [{ label: 'What tasks are not allowed', href: '/safety' }],
       },
     ],
   },
@@ -253,6 +305,59 @@ export const PUBLIC_PAGES = [
         ],
       },
     ],
+  },
+  {
+    path: '/about',
+    file: 'about.html',
+    nav: 'About',
+    footerOnly: true,
+    tone: 'hire',
+    title: 'About TaskDrop: ask for anything, nearby or online',
+    description: 'TaskDrop is an app and website where you ask for anything in plain words, people send offers, and your money is held until you approve the work.',
+    h1: 'What TaskDrop is',
+    lead: TAGLINE,
+    ctas: [{ label: 'Post a task', href: '/post' }, { label: 'Find tasks', href: '/find-work', earn: true }],
+    sections: () => [
+      {
+        kind: 'cards',
+        heading: 'In short',
+        tone: 'hire',
+        cards: [
+          { title: 'Say what you need', text: 'Post a task in plain words. It can be nearby, like fixing a tap, or online, like designing a logo.' },
+          { title: 'Pick the person', text: 'People send offers with their own price. Choose by their rating and the tasks they have finished.' },
+          { title: 'Pay when it is right', text: 'TaskDrop holds your money until you approve the work, then the worker’s share is released.' },
+        ],
+      },
+      {
+        kind: 'text',
+        heading: 'One account does both',
+        tone: 'hire',
+        band: true,
+        paragraphs: ['Ask for help today and earn tomorrow with the same account. TaskDrop is for people aged 18 and over, and it starts in India.'],
+      },
+      {
+        kind: 'links',
+        heading: 'Read more',
+        links: [
+          { label: 'How it works', text: 'Each step, for customers and workers.', href: '/how-it-works' },
+          { label: 'Categories', text: 'The kinds of tasks people post.', href: '/categories' },
+          { label: 'Request your area', text: 'Tell us where you want TaskDrop.', href: '/request-your-area' },
+        ],
+      },
+    ],
+  },
+  {
+    path: '/request-your-area',
+    file: 'request-your-area.html',
+    nav: 'Request your area',
+    footerOnly: true,
+    tone: 'hire',
+    title: 'Request TaskDrop in your area: tell us your city',
+    description: 'Want TaskDrop near you? Tell us your city or area and whether you want to hire or earn. Online tasks already work from anywhere.',
+    h1: 'Request TaskDrop in your area',
+    lead: 'Nearby tasks start city by city. Online tasks work from anywhere today.',
+    ctas: [],
+    sections: () => [{ kind: 'areaForm', heading: 'Where do you want TaskDrop?' }],
   },
 ];
 
@@ -351,6 +456,16 @@ footer.foot{background:var(--surface2);padding:28px 0;font-size:14px;color:var(-
 .foot .cols{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
 .foot a{display:block;color:var(--text);text-decoration:none;padding:3px 0}
 .foot p{margin:0 0 6px}
+.form{display:grid;gap:16px;max-width:480px}
+.form label{display:block;font-weight:700;color:var(--ink);margin-bottom:6px}
+.form input,.form select{width:100%;min-height:48px;padding:10px 12px;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--muted);border-radius:12px}
+.form :focus-visible{outline:3px solid var(--t);outline-offset:2px}
+.form button{border:0;font-family:inherit;cursor:pointer;justify-self:start}
+.form button:disabled{opacity:.6;cursor:default}
+.form .hp{position:absolute;left:-9999px}
+.form .note{font-size:14px;color:var(--muted);margin:0}
+.status{min-height:24px;margin:0;font-weight:700;color:var(--t)}
+.status.bad{color:var(--signal)}
 @media (prefers-reduced-motion:no-preference){a,.btn{transition:opacity .15s}a:hover{opacity:.8}}`;
 
 // ---------------------------------------------------------------- the HTML
@@ -396,6 +511,21 @@ function renderSection(s, ctx) {
       return `<section class="sec"><div class="wrap"><div class="alert" role="note"><h2>${esc(s.heading)}</h2><p>${esc(s.text)}</p><p>${a(s.link.href, s.link.label)}</p></div></div></section>`;
     case 'contact':
       return `${open(' band')}${head}<p>Email ${a(`mailto:${s.email}`, s.email)}</p><p>${esc(s.text)}</p>${s.links.map((l) => `<p>${a(l.href, l.label)}</p>`).join('')}${close}`;
+    case 'areaForm': {
+      const write = `Email ${a(`mailto:${PUBLIC_EMAIL}`, PUBLIC_EMAIL)} with your city or area.`;
+      if (!ctx.areaEndpoint) return `${open()}${head}<p>${write}</p>${close}`;
+      ctx.script = '/area-form.js';
+      // Switched on by area-form.js. The "website" field is hidden from people and catches robots.
+      return [
+        `${open()}${head}<form id="area-form" class="form hire" method="post" data-endpoint="${esc(ctx.areaEndpoint)}">`,
+        '<div><label for="area">City or area</label><input id="area" name="area" maxlength="80" required autocomplete="address-level2" placeholder="Kondapur, Hyderabad"></div>',
+        '<div><label for="interest">I want to</label><select id="interest" name="interest"><option value="hire">Get things done</option><option value="earn">Earn</option><option value="both">Both</option></select></div>',
+        '<div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>',
+        '<button class="btn" type="submit" disabled>Request my area</button>',
+        '<p id="area-status" class="status" role="status"></p><p class="note">We do not ask for your name, phone or email.</p></form>',
+        `<noscript><p>${write}</p></noscript>${close}`,
+      ].join('');
+    }
     case 'links':
       return `${open()}${head}<div class="grid">${s.links.map((l) => `<div class="card"><h3>${a(l.href, l.label)}</h3><p>${esc(l.text)}</p></div>`).join('')}</div>${close}`;
     default:
@@ -435,11 +565,12 @@ export function pageData(page, ctx, canonical) {
 /**
  * One finished page. `head` is the share tags (headTags in web-route-pages.mjs); `noindex` is true on staging;
  * `canonical` is the production address or null (no data then, like the app's own pages); `icon` is the favicon link.
+ * `areaEndpoint` is where the area form is sent (null: the page gives the email address instead).
  */
-export function renderPublicPage(page, { head = '', noindex = false, canonical = null, icon = '' } = {}) {
-  const ctx = { faq: [], steps: null };
+export function renderPublicPage(page, { head = '', noindex = false, canonical = null, icon = '', areaEndpoint = null } = {}) {
+  const ctx = { faq: [], steps: null, areaEndpoint, script: null };
   const body = page.sections().map((s) => renderSection(s, ctx)).join('');
-  const nav = [...PUBLIC_PAGES].map((p) => a(p.path, p.nav, p.path === page.path ? ' aria-current="page"' : '')).join('');
+  const nav = PUBLIC_PAGES.filter((p) => !p.footerOnly).map((p) => a(p.path, p.nav, p.path === page.path ? ' aria-current="page"' : '')).join('');
   const ctas = (page.ctas ?? []).map((c) => `<a class="btn${c.earn && page.tone === 'hire' ? ' ghost' : ''}" href="${esc(c.href)}">${esc(c.label)}</a>`).join('');
   const data = canonical ? `<script type="application/ld+json">${scriptJson(pageData(page, ctx, canonical))}</script>` : '';
   return `<!DOCTYPE html>
@@ -451,7 +582,7 @@ export function renderPublicPage(page, { head = '', noindex = false, canonical =
 <meta name="description" content="${esc(page.description)}">
 ${noindex ? '<meta name="robots" content="noindex, nofollow">\n' : ''}${icon}${head}
 <style>${CSS}</style>
-${data}
+${data}${ctx.script ? `<script src="${esc(ctx.script)}" defer></script>` : ''}
 </head>
 <body class="${page.tone}">
 <a class="skip" href="#main">Skip to the page</a>

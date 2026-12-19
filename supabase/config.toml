@@ -57,6 +57,11 @@ verify_jwt = false
 [functions.app-media]
 verify_jwt = false
 
+# area-request saves the website's "Request TaskDrop in your area" form (plan 4.3). A visitor has no account; it takes an
+# area name and hire, earn or both, with limits per address, per network and for everyone together.
+[functions.area-request]
+verify_jwt = false
+
 # photo-upload takes one picture at an address the api signed (one place, a few minutes). Installed versions post the
 # form without a session, so the signature in the address is the check.
 [functions.photo-upload]

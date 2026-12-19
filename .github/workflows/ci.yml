@@ -73,6 +73,10 @@ jobs:
       - name: type-check phone sign-in and the WhatsApp webhook
         run: deno check --node-modules-dir=none supabase/functions/phone-auth/index.ts supabase/functions/whatsapp-webhook/index.ts
 
+      # The website's area form (plan 4.3, migration 440): open to visitors with no account.
+      - name: type-check the area form function
+        run: deno check --node-modules-dir=none supabase/functions/area-request/index.ts
+
       # A forgotten import in `api` passed every check above and would have answered 500 to every call.
       - name: every function can start (no missing names)
         run: node scripts/check-functions-load.mjs
