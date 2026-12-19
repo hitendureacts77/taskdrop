@@ -10,7 +10,7 @@ import { MESSAGE_SELECT } from "./columns.ts";
 
 export const CHAT_CLOSED = "CHAT_CLOSED";
 
-export type ChatReason = "not_participant" | "not_locked" | "cancelled" | "window_ended";
+export type ChatReason = "not_participant" | "not_locked" | "cancelled" | "window_ended" | "blocked";
 
 /** What the app gets for one task: `chatState`, and `chat` on every listThreads row. */
 export type ChatState = {
@@ -34,6 +34,8 @@ export const CHAT_REASON_TEXT: Record<ChatReason, string> = {
   not_locked: "Chat opens once this task is locked with a helper.",
   cancelled: "This task was cancelled, so the chat is closed.",
   window_ended: "This chat closed 2 days after the task was completed. Its messages are deleted soon after.",
+  // Said to both people, so it does not say who blocked whom (migration 439).
+  blocked: "Messages are off between the two of you. If you have a task together, it goes on as normal.",
 };
 
 export const CHAT_CLOSING_TEXT = "Task completed. You can keep chatting for 2 days after completion, then the chat closes and its messages are deleted.";

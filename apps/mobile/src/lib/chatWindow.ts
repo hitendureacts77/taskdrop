@@ -3,7 +3,7 @@ export type ChatState = {
   taskId: string;
   open: boolean;
   state: 'open' | 'closing' | 'closed';
-  reason: null | 'not_participant' | 'not_locked' | 'cancelled' | 'window_ended';
+  reason: null | 'not_participant' | 'not_locked' | 'cancelled' | 'window_ended' | 'blocked';
   message: string | null;
   closesAt: string | null;
   deleteAfter: string | null;
