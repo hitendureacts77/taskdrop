@@ -10,7 +10,7 @@
 
 export { guestGate } from './api/core';
 export type { Task, Bid, Assignment, Profile } from './api/core';
-export { kindFor, listOpenTasks, listMyTasks, listMyBids, listMyAssignments, myPastCounts, listBidsForTask, listTaskOffers, countBidsByTask } from './api/taskLists';
+export { kindFor, listOpenTasks, listMyTasks, listMyBids, listMyAssignments, myPastCounts, listBidsForTask, type BidWithWorker, listTaskOffers, countBidsByTask } from './api/taskLists';
 export type { TaskKind, MyBid, MyAssignment, TaskOfferPeek, TaskOfferBoard } from './api/taskLists';
 export { searchTasks, searchSuggest, searchFallbacks, attachPosters, searchTasksWithPosters, homeFeed, listWithPosters } from './api/search';
 export type { TaskSearch, TaskWithPoster, SearchChip, SearchSuggestion, SearchSuggestResult, SearchSuggestInput, SearchFallbacks, SearchFallbacksInput, HomeFeed, PosterList } from './api/search';

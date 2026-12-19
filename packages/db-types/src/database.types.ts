@@ -4589,6 +4589,13 @@ export type Database = {
         Args: { p_note: string; p_payout_id: string }
         Returns: undefined
       }
+      workers_jobs_done: {
+        Args: { p_ids: string[] }
+        Returns: {
+          jobs_done: number
+          worker_id: string
+        }[]
+      }
     }
     Enums: {
       app_role: "admin" | "poster" | "worker"

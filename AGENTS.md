@@ -52,14 +52,14 @@ Run `npm run check` before calling anything done. Run `npm run test:db` for any 
 - **No "go live" switch.** Presence is automatic: "Active now" (heartbeat every minute), "Active today", or time since last seen.
 - One account does both. A mode switch flips Hire and Earn; "My Tasks" becomes "My Work", "Explore" becomes "Find work".
 - Money (constants live in `packages/rules`, never hard-code): poster pays the offer + 3% service fee, held until approval; worker pays admin-set commission (currently 10%); cancelling after work starts costs the poster a 5% fine, unless the worker is late (the agreed date has passed; migration 335), then everything comes back; poster has 3 days to approve or report, otherwise auto-complete; under Plan B the worker's share is released to their bank or UPI on approval; there is no stored balance, no top-up and no withdraw.
-- Privacy: only the area name shows until a worker is chosen; exact address and contacts unlock when work starts. Users must be 18+.
+- Privacy: only the area name shows until a worker is chosen; exact address and contacts unlock when work starts, and the address closes for the worker once the task is finished and paid (owner, 19 Dec 2026). No "verified" mark: people choose by rating and finished tasks. Users must be 18+.
 - Media: photos, videos up to 60 s, proof of work files up to 50 MB.
 - Legal open items: DMCA agent, legal env vars and lawyer review are still open. Do not claim compliance in copy.
 
 ## Design and UI
 
 - Brand: water drop with a check; lowercase wordmark `taskdrop.` with a jade dot. Never a map pin.
-- Colours: jade `#0E8F72` (deep `#0A6F58`) = hiring and protected money; royal blue `#2F5BEA` = earning; violet `#7F77DD` = AI writer; gold `#E0A85A` = verified; coral `#E0724A` = warnings. White text only on the deep shades (4.5:1 minimum).
+- Colours: jade `#0E8F72` (deep `#0A6F58`) = hiring and protected money; royal blue `#2F5BEA` = earning; violet `#7F77DD` = AI writer; gold `#E0A85A` = ratings and levels; coral `#E0724A` = warnings. White text only on the deep shades (4.5:1 minimum).
 - Type: Plus Jakarta Sans; money uses tabular figures. Use tokens from `apps/mobile/src/theme.ts`, never raw hex in screens.
 - Light, dark and System themes. Dark must be first-class.
 - One component set for all three platforms. Phone: 390x844 with the bottom tab bar. Web desktop: left side menu (`SideNav`).

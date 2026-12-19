@@ -1,7 +1,7 @@
 import { type Op, countBy, limit, rows, rpcOp, take, uuid, uuids } from "../core.ts";
 import { LIST_CAP, LIVE_HIRE, PAST_HIRE, PAST_TASK, myPastCounts, pageRange, partOf, wholeCrews } from "../lists.ts";
 import { ASSIGNMENT_SELECT, BID_SELECT, TASKS_PARTY_EMBED, TASK_PARTY_SELECT, redactTask } from "../columns.ts";
-import { LIVE_HOLDS, MY_LIST_MAX, type Row, type Task, taskMoney, withMoney, profilesById, openTasksQuery, kindArg, liveInvites } from "./shared.ts";
+import { LIVE_HOLDS, MY_LIST_MAX, type Row, type Task, taskMoney, withMoney, jobsDoneBy, profilesById, openTasksQuery, kindArg, liveInvites } from "./shared.ts";
 
 /** The caller's own task, offer and job lists. */
 export const TASK_LIST_OPS: Record<string, Op> = {
@@ -89,8 +89,14 @@ export const TASK_LIST_OPS: Record<string, Op> = {
     ]);
     const bids = rows<Row & { worker_id: string }>(bidsRes);
     const hired = new Set(rows<{ worker_id: string }>(hiredRes).map((h) => h.worker_id));
-    const people = await profilesById(ctx, bids.map((b) => b.worker_id));
-    return bids.map((b) => ({ ...b, once_hired: hired.has(b.worker_id), profiles: people.get(b.worker_id) ?? null }));
+    const ids = bids.map((b) => b.worker_id);
+    const [people, done] = await Promise.all([profilesById(ctx, ids), jobsDoneBy(ctx, ids)]);
+    return bids.map((b) => ({
+      ...b,
+      once_hired: hired.has(b.worker_id),
+      worker_jobs_done: done ? (done.get(b.worker_id) ?? 0) : null,
+      profiles: people.get(b.worker_id) ?? null,
+    }));
   },
 
   /**

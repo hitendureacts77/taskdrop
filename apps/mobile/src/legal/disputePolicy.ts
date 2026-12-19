@@ -21,7 +21,7 @@ export const DISPUTE_POLICY_TITLE = 'If something goes wrong on a job';
 export const DISPUTE_POLICY: { heading: string; text: string }[] = [
   {
     heading: 'Report it',
-    text: 'Tap Report a problem on the job. Tell us what went wrong in a sentence or two. The payment stays held while we look: nobody is paid and nobody is refunded until we decide.',
+    text: 'Tap Report a problem on the job. Tell us what went wrong in a sentence or two. You can do this until the payment is released; after that the job is closed. The payment stays held while we look: nobody is paid and nobody is refunded until we decide.',
   },
   {
     heading: 'What we look at',

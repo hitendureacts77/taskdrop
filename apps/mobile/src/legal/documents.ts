@@ -22,7 +22,7 @@ export type LegalDoc = { title: string; updated: string; intro: string; sections
 
 const UPDATED = '7 December 2026';
 // Both documents changed together on 25 November 2026 (chat window: chats are deleted 2 days after a job ends).
-const TERMS_UPDATED = '7 December 2026';
+const TERMS_UPDATED = '19 December 2026';
 const who = company.entity;
 // "Acme Pvt Ltd runs TaskDrop", or just "TaskDrop" until the entity is set.
 const named = who !== 'TaskDrop';
@@ -167,7 +167,7 @@ export const TERMS: LegalDoc = {
       heading: 'What TaskDrop is',
       body: [
         'TaskDrop is a marketplace. Customers describe jobs, to be done in person or online; workers send offers. When a customer accepts an offer, the agreement to do that job is between the customer and the worker. TaskDrop is not the employer or agent of either side and is not a party to that agreement.',
-        'Workers are independent. They decide how to do the work and are responsible for their own skills, tools, any licences the job needs, and their own taxes. We do not run background checks. A “Phone” or “Email” mark on a profile means that number or address was confirmed; it does not confirm who the person is.',
+        'Workers are independent. They decide how to do the work and are responsible for their own skills, tools, any licences the job needs, and their own taxes. We do not run background checks. A profile shows a person’s rating, reviews and finished tasks; it does not confirm who the person is.',
       ],
     },
     {
@@ -184,7 +184,7 @@ export const TERMS: LegalDoc = {
             'interfere with TaskDrop, its security, or other people’s accounts.',
           ],
         },
-        'To protect both sides, a job’s exact address is shared only with the worker who is hired, and phone numbers stay hidden until work starts. For jobs done in person, take the same care you would with anyone you have just met.',
+        'To protect both sides, a job’s exact address is shared only with the worker who is hired, from the start of the work until the job is finished and the payment is released, and phone numbers stay hidden until work starts. For jobs done in person, take the same care you would with anyone you have just met.',
         'You can report a person or a post from the app, and block a person. Our team reviews reports, and may hide a post, remove content, or suspend an account.',
       ],
     },

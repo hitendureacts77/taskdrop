@@ -51,6 +51,15 @@ begin
   assert not private.user_working_task(v_task, v_stranger), 'a stranger never reads it';
   assert not private.user_working_task(v_task, null), 'nobody signed out reads it';
 
+  -- Finished and paid: it closes (438). A problem being looked at keeps it: the money has not moved.
+  update public.tasks set status = 'DISPUTED' where id = v_task;
+  assert private.user_working_task(v_task, v_worker), 'open while a problem is looked at';
+  update public.assignments set status = 'released' where task_id = v_task;
+  update public.tasks set status = 'COMPLETED' where id = v_task;
+  assert not private.user_working_task(v_task, v_worker), 'closed once the job is finished and paid';
+  update public.assignments set status = 'started' where task_id = v_task;
+  update public.tasks set status = 'WORK_DONE' where id = v_task;
+
   -- Refunded off the job: the worker loses it.
   update public.assignments set status = 'refunded' where task_id = v_task;
   assert not private.user_working_task(v_task, v_worker), 'a refunded worker loses the exact pin';

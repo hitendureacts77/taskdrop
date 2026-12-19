@@ -1,6 +1,6 @@
 # Terms of Service
 
-_Last updated 7 December 2026._
+_Last updated 19 December 2026._
 
 These terms are an agreement between you and [LEGAL ENTITY NAME], which runs TaskDrop. By creating an account or using TaskDrop you agree to them, to the Privacy Policy, and to the copyright rules on the Copyright page.
 
@@ -14,7 +14,7 @@ These terms are an agreement between you and [LEGAL ENTITY NAME], which runs Tas
 
 TaskDrop is a marketplace. Customers describe jobs, to be done in person or online; workers send offers. When a customer accepts an offer, the agreement to do that job is between the customer and the worker. TaskDrop is not the employer or agent of either side and is not a party to that agreement.
 
-Workers are independent. They decide how to do the work and are responsible for their own skills, tools, any licences the job needs, and their own taxes. We do not run background checks. A “Phone” or “Email” mark on a profile means that number or address was confirmed; it does not confirm who the person is.
+Workers are independent. They decide how to do the work and are responsible for their own skills, tools, any licences the job needs, and their own taxes. We do not run background checks. A profile shows a person’s rating, reviews and finished tasks; it does not confirm who the person is.
 
 ## 3. Posts, offers and conduct
 
@@ -39,7 +39,7 @@ You must also not use TaskDrop to:
 - post spam, or someone else’s content without permission;
 - interfere with TaskDrop, its security, or other people’s accounts.
 
-To protect both sides, a job’s exact address is shared only with the worker who is hired, and phone numbers stay hidden until work starts. For jobs done in person, take the same care you would with anyone you have just met.
+To protect both sides, a job’s exact address is shared only with the worker who is hired, from the start of the work until the job is finished and the payment is released, and phone numbers stay hidden until work starts. For jobs done in person, take the same care you would with anyone you have just met.
 
 You can report a person or a post from the app, and block a person. Our team reviews reports, and may hide a post, remove content, or suspend an account.
 
