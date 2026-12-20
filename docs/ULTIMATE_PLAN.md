@@ -173,7 +173,7 @@ Launch day is about **two weeks after the last of these three clocks finishes** 
 | 3 | **Name your 2 or 3 launch areas** (decision 38) · **Done 9 Dec: Hyderabad** | Finish the design picks already made: ask box first, the tucking Post button, the guest sign-in sheet (R.2) |
 | 4 | Ask your dad which SIM to take (Vi or Airtel), get the new SIM for production WhatsApp sign-in, then say "new SIM ready" (S.6) | Set up WhatsApp sign-in on production (S.6) |
 | 5 | Message **20** people for the Google Play test (3.3). Finding them takes days | Admin list fixes, once you trust the admin folder (R.2) |
-| 6 | Your clicks (Claude did the rest on 13 Dec): sign in to the production ImageKit account for its 2-step scan and usage alerts (2.1c, 2.2); keep or remove the Moesif Chrome extension (2.3); read the guide (2.4, 2.10 proof 6); ~~turn on Spaceship's two-step sign-in (2.23 step 3)~~ **done 20 Dec** (the transfer lock, Google branding and one production test task were done 19 Dec); ~~sign in to the production admin once (5.12)~~ **done 20 Dec** (Claude, with Google as the admin account, on your word) | |
+| 6 | Your clicks (Claude did the rest on 13 Dec): ~~sign in to the production ImageKit account~~ **done 20 Dec** (region Mumbai; no usage alerts exist on the free plan), only its 2-step switch waits for your yes (2.1c); keep or remove the Moesif Chrome extension (2.3); read the guide (2.4, 2.10 proof 6); ~~turn on Spaceship's two-step sign-in (2.23 step 3)~~ **done 20 Dec** (the transfer lock, Google branding and one production test task were done 19 Dec); ~~sign in to the production admin once (5.12)~~ **done 20 Dec** (Claude, with Google as the admin account, on your word) | |
 | 7 | Your looks: the phone and laptop checks in Step 1, the 5-person test (1.13, 1.16) and the admin (1.22) | |
 
 <details id="c-17-nov">
@@ -240,7 +240,7 @@ You asked (17 Nov) for "OWASP fix, cookie banner, and all the third parties in a
 
 - [ ] When you say "Sentry EU is ready": swap the DSN in `apps/mobile/eas.json`, the content policy's report and connect addresses in `vercel.json` to `ingest.de.sentry.io`, the Vercel and Supabase settings, and the Privacy Policy's Sentry line
 - [x] **The picomatch warning** · Done: checked 4 Dec, its exception is no longer in `audit-exceptions.json`
-- [ ] **Production ImageKit region:** check that the account is in Mumbai (5.5 is closed, but no region was written down). 19 Dec: Claude could not prove it from outside (the API and the image address show no region); **waiting for your ImageKit sign-in** with hitendure.acts@gmail.com (email and password; the password is not in `.env.all-secrets`, so use "Forgot password" if needed). Chrome opened a different, empty ImageKit account on 19 Dec; sign out of that one first. Then Claude reads the region
+- [x] **Production ImageKit region: Mumbai (India)** · Done 20 Dec. You signed in as hitendure.acts@gmail.com (ID `taskdropproduction`) and Claude read "Processing region: Mumbai (India)" on the Profile page
 - [x] **Production password settings · Done 19 Dec (Claude, read-only):** production matches staging: minimum length 12 and "require current password" on; every other sign-in setting is the same except the Google client and site address. Leaked-password protection is off on both: it needs Supabase Pro, so it is switched on with Pro on money day (6.1, hole H11). Earlier text: check the two are on (5.9 closed on 17 Nov, before they were added). Migration 192 is on production (databases level, 28 Nov)
 
 </details>
@@ -989,7 +989,7 @@ What the guide asks for and what our code does is checked line by line in [NOTIO
 5.2 | Supabase: organization "TaskDrop Production", project taskdrop-production | Free plan now, Pro ($25 a month) on the day real money starts (6.1), Mumbai, sign-in settings, production-only redirect addresses, daily backups.
 5.3 | Google Cloud and Firebase: project taskdrop-production | ₹1,000 budget alert, seven Google services, three restricted keys, Google sign-in, reCAPTCHA, the Android and web apps, push key, App Check (left off).
 5.4 | Inngest: organization "TaskDrop Production" | The free plan to start (its own 50,000 runs a month); upgrade only when the limit warns. Staging's account ran out on 16 Nov 2026 at the old schedules (about 2,500 a day); PRs 463 and 465 cut every account to about 37,000 a month, with the budget in `docs/INNGEST.md`. The Event key and Signing key go into the PROD_ section.
-5.5 | ImageKit: a second account, taskdropproduction | Done 15 Nov with the dotted Gmail form hitendure.acts@gmail.com (ImageKit rejected the +prod address); ImageKit ID taskdropproduction. Processing region Mumbai (India), as staging has; turn on usage alerts.
+5.5 | ImageKit: a second account, taskdropproduction | Done 15 Nov with the dotted Gmail form hitendure.acts@gmail.com (ImageKit rejected the +prod address); ImageKit ID taskdropproduction. Processing region Mumbai (India), as staging has (read in the dashboard 20 Dec); the free plan has no usage alerts.
 5.6 | Sentry: taskdrop-production and taskdrop-admin-production | Money, spike and security alerts; give Claude the two DSNs.
 5.6b | PostHog: organization "TaskDrop Production", project taskdrop-production | Same login, its own free organization (the free plan allows one project per organization). EU region; give Claude the project key.
 5.7 | Expo: project taskdrop-production | Production variables, the push key and the upload keystore; update channel "production".
@@ -3477,7 +3477,7 @@ Every finding from 2.13 to 2.16 reaches you in one short form: a level, what hap
 | Task | State | What is left |
 |---|---|---|
 | 2.1 Secrets file | Done by you | Device encryption, the encrypted backup, the trusted person and the blank Google, GitHub and Expo passwords are not confirmed |
-| 2.2 Limits and alerts | Part done | Google budget alert and Places cap (Google identity check due 19 Feb 2027), ImageKit alerts, Razorpay notifications |
+| 2.2 Limits and alerts | Part done | Google budget alert and Places cap (Google identity check due 19 Feb 2027), Razorpay notifications; ImageKit checked 20 Dec, no alerts on the free plan |
 | 2.3 Lock down key storage | Yours | All four clicks |
 | 2.4 Read the emergency guide | Yours | Read `docs/KEY_RUNBOOK.md` once (this is also proof 6 of 2.10) |
 | 2.5 Key protection | Done | Nothing |
@@ -3501,7 +3501,7 @@ Every finding from 2.13 to 2.16 reaches you in one short form: a level, what hap
 | 2.25 The Claude Security scanner (added 23 Nov, from a YouTube video; docs checked) | Admin side done: F6 fixed 16 Dec (admin PR 154). **Done 17 Dec:** every saved note from the scan was rechecked by hand (118 checked one by one, 98 skimmed ones read again) and fixed in app PR 1088 and admin PR 158. The scan itself is not resumed (your word, 17 Dec) | Nothing. Does not block Gate 2b unless it finds a Critical or High |
 | 2.26 Prompt-injection guard for the AI features (added 9 Dec) | **Done 9 Dec** (PR 967, staging) | Nothing |
 | 2.27 A limit per network address on the api (added 9 Dec) | **Done 9 Dec** (PR 967, migration 370, staging) | Nothing |
-| 2.28 Spend caps and alerts for every provider (added 9 Dec) | Table done 9 Dec (PR 967) | Google identity verification and ImageKit production sign-in now have written owner steps (`docs/owner-setup/`); both still need your click/sign-in (Google due 19 Feb 2027). Spaceship auto-renew: you declined 17 Dec — staying OFF. |
+| 2.28 Spend caps and alerts for every provider (added 9 Dec) | Table done 9 Dec (PR 967) | Google identity verification still needs you (steps in `docs/owner-setup/`, due 19 Feb 2027). ImageKit production signed in and checked 20 Dec. Spaceship auto-renew: you declined 17 Dec — staying OFF. |
 | 2.29 Tidy and speed up the code first (added 11 Dec, your rule) | **Done 11 Dec** (user PRs 1005-1015, admin PRs 146-148, migration 384 on staging) | Nothing blocks. Later ideas are listed in `docs/REFACTOR_2_29.md` |
 
 **On hold:** `ADMIN_SESSION_SECRET` is too short, but lengthening it is a key change. Razorpay says the account cannot be activated (you said "Later"). 2.1b is deferred by your choice. Gate 2a passed 27 Nov; Gate 2b is not ticked yet.
@@ -3560,25 +3560,27 @@ Do them in this order. Google and GitHub come first, because other sites let you
 </details>
 
 <details id="t2-1c" data-short="2-step on production">
-<summary>[YOU] <b>2.1c</b> Turn on 2-step sign-in on the production Inngest and ImageKit logins <small>· added 2 Dec · 5 minutes · free · production only (your decision 2 Dec, staging does not need it) · Inngest Done 13 Dec · waiting for your ImageKit production sign-in and scan</small></summary>
+<summary>[YOU] <b>2.1c</b> Turn on 2-step sign-in on the production Inngest and ImageKit logins <small>· added 2 Dec · 5 minutes · free · production only (your decision 2 Dec, staging does not need it) · Inngest Done 13 Dec · ImageKit signed in 20 Dec, 2-step still OFF: waiting for your yes to switch it on</small></summary>
 
 **Why:** your decision on 2 Dec: 2-step sign-in only where production lives. Staging accounts stay as they are.
 
 **13 Dec:** Inngest 2-step is on (you scanned the code; the Security page shows "Authenticator application, Default"). Inngest offers no recovery codes, so there is nothing to save; if the phone is lost, Inngest support restores the login. Inngest has one login for both organisations, so its 2-step also covers staging: it cannot be switched on for production only. ImageKit production is still open: it signs in with email and password, which Claude does not type. **Waiting for your** sign-in at https://imagekit.io/login with hitendure.acts@gmail.com, then Claude opens Settings, Security, multi-factor authentication for your scan and saves the recovery codes.
 
+**20 Dec:** you signed in. 2-step is still OFF. ImageKit has no QR code: its 2-step emails a one-time code to the login address (hitendure.acts@gmail.com) at each sign-in, so there is nothing to scan. **Waiting for your** yes to switch it on.
+
 **You need:** your phone with **Google Authenticator** or **Microsoft Authenticator**, and `.env.all-secrets` open for the recovery codes.
 
 1. **Inngest** (one login holds both organizations, `taskdrop` for staging and **TaskDrop Production**, so this one switch protects production and covers staging by itself). CLICK: https://app.inngest.com → your photo → **Profile** → **Security** → **Add two-step verification** → **Authenticator application**. Claude opened it to this point on 2 Dec; if the QR code has gone, start again from here. In the app: **+** → **Scan a QR code** → scan → **Continue** → type the 6-digit code. Save the recovery codes as `RECOVERY_INNGEST_1`, `RECOVERY_INNGEST_2` and so on.
-2. **ImageKit, production account only:** **hitendure.acts@gmail.com** (with the dot), ID `taskdropproduction`. CLICK: https://imagekit.io/login → type that email and its password (saved in `.env.all-secrets` as `PROD_IMAGEKIT_LOGIN_PASSWORD`; the Google button offers a different Gmail, and would not open this account) → **Settings** → **Security** → **multi-factor authentication** → scan the QR → type the code. Save the recovery codes as `RECOVERY_IMAGEKIT_PROD_1` and so on. Leave the staging ImageKit account (`hitendureacts@gmail.com`) as it is.
+2. **ImageKit, production account only:** **hitendure.acts@gmail.com** (with the dot), ID `taskdropproduction`. CLICK: https://imagekit.io/login → type that email and its password (saved in `.env.all-secrets` as `PROD_IMAGEKIT_LOGIN_PASSWORD`; the Google button offers a different Gmail, and would not open this account) → **Settings** → **Multi-factor authentication** → ON → **Save**. No QR code: from then on ImageKit emails a code at each sign-in. Leave the staging ImageKit account (`hitendureacts@gmail.com`) as it is.
 3. TELL Claude: "done 2.1c".
 
 **Claude cannot do these:** scanning the QR code and typing the one-time code must happen on your phone; Claude is not allowed to type one-time codes or handle the set-up key.
 
-**Done when:** signing in to Inngest and to the production ImageKit account asks for a code from your phone, and both sets of recovery codes are in `.env.all-secrets`.
+**Done when:** signing in to Inngest and to the production ImageKit account asks for a code: from your phone for Inngest, by email for ImageKit.
 </details>
 
 <details id="t2-2" data-short="Limits and alert emails">
-<summary>[YOU] <b>2.2</b> Set spending limits and alert emails <small>· 45 minutes · free · Done 13 Dec except ImageKit usage alerts: waiting for your ImageKit sign-in</small></summary>
+<summary>[YOU] <b>2.2</b> Set spending limits and alert emails <small>· 45 minutes · free · Done 13 Dec; ImageKit Done 20 Dec (its free plan has no usage alert emails)</small></summary>
 
 **Why:** if a key ever leaks, a limit means you lose a little money, not a lot, and an alert email means you hear about it in minutes.
 
@@ -3593,7 +3595,7 @@ Do them in this order. Google and GitHub come first, because other sites let you
 
 1. CLICK: https://console.cloud.google.com/?authuser=2 → choose project **Taskdrop** (top bar) → **Billing** → **Budgets & alerts**. The budget `taskdrop-monthly-100` (₹100 a month, alerts at ₹50, ₹90 and ₹100) already exists. Open it and check that the alert emails go to **hitendureacts@gmail.com**.
 2. CLICK: **APIs & Services** → **Enabled APIs & services** → **Places API (New)** → **Quotas & System Limits**. Check that "SearchText requests per day" shows **1,000**.
-3. CLICK: https://imagekit.io/dashboard → **Usage** or **Billing** → turn on usage alert emails if they are offered.
+3. CLICK: https://imagekit.io/dashboard → **Usage** or **Billing** → turn on usage alert emails if they are offered. **Checked 20 Dec:** not offered on the free plan (looked in Profile, Settings, Usage analytics and Performance center).
 4. **GitHub leaked-key emails.** CLICK: https://github.com → your photo → **Settings** → **Notifications** → make sure **Email** is on for security alerts. Then open https://github.com/hitendureacts77/taskdrop and https://github.com/hitendureacts77/taskdrop-admin → **Watch** (top right) → **Custom** → tick **Security alerts** → **Apply**.
 5. **Supabase.** CLICK: https://supabase.com/dashboard → organization "hitendureacts@gmail.com's Org" → **Settings** or **Billing** → check that the billing email is **hitendureacts@gmail.com**.
 6. **Vercel.** CLICK: https://vercel.com → team **hitenduteam** → **Settings** → **Notifications** → turn on email for usage warnings and failed deployments.
@@ -4959,14 +4961,14 @@ It is counted in the same database call as the per-person limit, so there is no 
 </details>
 
 <details id="t2-28" data-short="Spend caps and alerts">
-<summary>[BOTH] <b>2.28</b> Spend caps and alerts for every provider <small>· your time: about 10 minutes · added 9 Dec from the security video check · table Done 9 Dec 2026 (PR 967); ₹500 Google alert Done 20 Dec; waiting for your ImageKit sign-in</small></summary>
+<summary>[BOTH] <b>2.28</b> Spend caps and alerts for every provider <small>· your time: about 10 minutes · added 9 Dec from the security video check · table Done 9 Dec 2026 (PR 967); ₹500 Google alert Done 20 Dec; ImageKit checked 20 Dec · left: your Google identity check, due 19 Feb 2027</small></summary>
 
 **The table** is in `docs/USAGE_LIMITS.md` ("Spend caps and alerts"). Nothing bills today: every provider is on a free plan that stops at its limit, and the AI key is free tier with no billing.
 
 **Waiting for you now:**
 
 1. CLICK: add a second Google Cloud budget alert at ₹500. Tried by Claude 16 Dec: Google first asks for your identity verification (due 19 Feb 2027) or your own tick on "I understand the risk". **Done 20 Dec:** budget `taskdrop-monthly-500` (₹500 a month, whole billing account, emails at 50, 90 and 100%) is on, next to the ₹100 and the production ₹1,000 alerts. Google's identity verification is still due by 19 Feb 2027; waiting for you.
-2. CLICK: check the ImageKit production usage emails are on. Tried 16 Dec: signed out, needs your sign-in. **Tried again 20 Dec:** Chrome is signed in to a different, empty ImageKit account, so this still waits for your sign-in to the production one.
+2. CLICK: check the ImageKit production usage emails are on. Tried 16 Dec: signed out, needs your sign-in. **Tried again 20 Dec:** Chrome is signed in to a different, empty ImageKit account, so this still waits for your sign-in to the production one. **Done 20 Dec:** you signed in; the free plan offers no usage emails. ImageKit's pricing page says a function stops when the free amount is used up, so there is no surprise bill, but photos could stop. Used 1 to 20 Dec: 1.42 KB and 2 requests.
 3. Spaceship auto-renew: **you decided 17 Dec to leave this OFF** (declined). No action — skip this step. Still OFF on 20 Dec.
 
 **On launch day (task 6.1):** Supabase Pro with Spend Cap ON; Cloudflare Workers Paid with a $10 alert and a $15 limit; WhatsApp on prepaid credits (about ₹1,000) so it has a hard stop; recheck the Inngest and Sentry plans; if the AI key ever goes paid, set an AI Studio spend cap of $5 first.
@@ -8599,6 +8601,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 
 ## Changelog
 
+- **2026-12-20 (Production ImageKit signed in and checked · Done 20 Dec 2026; its 2-step waits for your yes)** [x] 2.2, 2.24, 2.28: region is Mumbai (India); the free plan has no usage alert emails and stops at its limit. 2.1c: 2-step is still OFF and works by emailed codes, not a QR code. Claude changed nothing in the account.
 - **2026-12-20 (Spaceship two-step sign-in ON · Done 20 Dec 2026)** [x] 2.23 step 3: you confirmed Spaceship two-step sign-in is ON. With the transfer lock already on, task 2.23 is finished.
 - **2026-12-20 (Spaceship backup codes saved · Done 20 Dec 2026)** 2.23 step 3: the 12 Spaceship backup codes are in `.env.all-secrets` as `RECOVERY_SPACESHIP_1` to `_12`, by name only here because this repository is public. Each works once. Waiting for your word that two-step sign-in shows ON.
 - **2026-12-20 (PayU replies read)** [x] S.4: all four PayU tickets are on PayU's tracking page. Payouts (HR0160171885): nothing confirmed, needs a specialist. Split Settlements (HR8147086169, CL0336281492, XN1234516279): only a standard sales message so far. Still waiting for a real written answer.
