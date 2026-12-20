@@ -1,17 +1,17 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { View, Text as RNText, Pressable, Image, ScrollView, Animated, Easing, Platform, useWindowDimensions, type ImageSourcePropType, type LayoutChangeEvent } from 'react-native';
+import { View, Text as RNText, Pressable, Image, Animated, Easing, Platform, useWindowDimensions, type ImageSourcePropType, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
 import { tx } from './primitives';
-import { onHero } from '../theme';
 import { TopInsetUsedCtx } from './topInsetUsed';
 import { useReducedMotion } from '../lib/motion';
 import {
   DEMO_QUEUE,
   DEMO_TINTS,
   DEMO_VIDEOS,
+  STAGE_SPOTS,
   chapterIndexAt,
   continueTarget,
   demoUrl,
@@ -23,32 +23,11 @@ import {
 } from '../lib/demoVideos';
 import { WALK_COPY } from '../lib/walkthrough';
 
-/** Metro needs a literal source for every chapter. Show these while buffering, offline and for reduced motion. */
-const POSTERS: Record<DemoKey, ImageSourcePropType[]> = {
-  hire: [
-    require('../../assets/demo/hire-1.jpg'),
-    require('../../assets/demo/hire-2.jpg'),
-    require('../../assets/demo/hire-3.jpg'),
-    require('../../assets/demo/hire-4.jpg'),
-    require('../../assets/demo/hire-5.jpg'),
-    require('../../assets/demo/hire-6.jpg'),
-    require('../../assets/demo/hire-7.jpg'),
-  ],
-  earn: [
-    require('../../assets/demo/earn-1.jpg'),
-    require('../../assets/demo/earn-2.jpg'),
-    require('../../assets/demo/earn-3.jpg'),
-    require('../../assets/demo/earn-4.jpg'),
-    require('../../assets/demo/earn-5.jpg'),
-    require('../../assets/demo/earn-6.jpg'),
-  ],
-  map: [
-    require('../../assets/demo/map-1.jpg'),
-    require('../../assets/demo/map-2.jpg'),
-    require('../../assets/demo/map-3.jpg'),
-    require('../../assets/demo/map-4.jpg'),
-    require('../../assets/demo/map-5.jpg'),
-  ],
+/** Bundled: the first frame shows at once, and with no internet the poster and the lines are the demo. */
+const POSTERS: Record<DemoKey, ImageSourcePropType> = {
+  hire: require('../../assets/demo/demo-hire.jpg'),
+  earn: require('../../assets/demo/demo-earn.jpg'),
+  map: require('../../assets/demo/demo-map.jpg'),
 };
 
 /** No first frame after this long (no internet, or the file is not there yet): show the poster and the lines instead. */
@@ -75,8 +54,8 @@ export type DemoIntroProps = {
  * "How TaskDrop works": the title, Skip, and the demo videos (plan task 1.33) one after another with a named bar each
  * (owner, 7 Dec 2026: "three different bars: hire, earn, map"), always in that order.
  * A tap on a bar plays that video. It plays at once; the end and Skip both leave to where the person was.
- * The picture comes from the video, with accessible captions and controls drawn here. The videos
- * stream and are kept on the phone (expo-video caching); with no video the chapter stills play instead.
+ * Only the phone is shown out of each video; the bars, the text, Continue and the colours are drawn here. The videos
+ * stream and are kept on the phone (expo-video caching); with no video the bundled poster and the lines play instead.
  */
 export function DemoIntro({ side: startSide, onSkip, onDone }: DemoIntroProps) {
   const safe = useSafeAreaInsets();
@@ -145,7 +124,7 @@ export function DemoIntro({ side: startSide, onSkip, onDone }: DemoIntroProps) {
       </Svg>
       <View style={{ paddingTop: topUsed ? 0 : safe.top }}>
         <View style={{ height: 48, paddingLeft: 20, paddingRight: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <RNText accessibilityRole="header" numberOfLines={1} style={[tx('800', 16, onHero.text), { flexShrink: 1 }]}>{WALK_COPY.header}</RNText>
+          <RNText accessibilityRole="header" numberOfLines={1} style={[tx('800', 16, '#FFFFFF'), { flexShrink: 1 }]}>{WALK_COPY.header}</RNText>
           <Pressable
             onPress={() => {
               players[key].pause();
@@ -155,7 +134,7 @@ export function DemoIntro({ side: startSide, onSkip, onDone }: DemoIntroProps) {
             accessibilityLabel="Skip"
             style={({ pressed }) => ({ minHeight: 44, minWidth: 56, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}
           >
-            <RNText style={tx('700', 15, onHero.text)}>Skip</RNText>
+            <RNText style={tx('700', 15, '#FFFFFF')}>Skip</RNText>
           </Pressable>
         </View>
         <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 20 }}>
@@ -171,9 +150,9 @@ export function DemoIntro({ side: startSide, onSkip, onDone }: DemoIntroProps) {
                 accessibilityLabel={k === 'hire' ? 'Hire side' : k === 'earn' ? 'Earn side' : 'Map'}
                 style={{ flex: 1, minHeight: 44, justifyContent: 'center', gap: 6 }}
               >
-                <RNText numberOfLines={1} style={tx(on ? '800' : '600', 14, onHero.text, { textAlign: 'center' })}>{DEMO_VIDEOS[k].name}</RNText>
-                <View style={{ height: 5, borderRadius: 3, backgroundColor: onHero.line, overflow: 'hidden' }}>
-                  <View style={{ width: `${Math.max(0, Math.min(1, fill)) * 100}%`, height: '100%', borderRadius: 3, backgroundColor: onHero.text }} />
+                <RNText numberOfLines={1} style={tx(on ? '800' : '600', 14, '#FFFFFF', { textAlign: 'center' })}>{DEMO_VIDEOS[k].name}</RNText>
+                <View style={{ height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.34)', overflow: 'hidden' }}>
+                  <View style={{ width: `${Math.max(0, Math.min(1, fill)) * 100}%`, height: '100%', borderRadius: 3, backgroundColor: '#FFFFFF' }} />
                 </View>
               </Pressable>
             );
@@ -199,7 +178,7 @@ export function DemoIntro({ side: startSide, onSkip, onDone }: DemoIntroProps) {
   );
 }
 
-/** Show one film or its stills, using the same chapter position for both. */
+/** One video: the phone cut out of it, with the label, the lines and Continue around it. */
 function DemoStage({
   demo,
   player,
@@ -226,12 +205,6 @@ function DemoStage({
   const box = { w: size.w, h: Math.max(1, size.h - bottom) };
   const r = stageRect(box.w, box.h);
   const [t, setT] = useState(0);
-  // Expo web retains the first onFirstFrameRender callback. Keep the latest Continue target available to it.
-  const position = useRef(0);
-  const setTime = useCallback((time: number) => {
-    position.current = time;
-    setT(time);
-  }, []);
   const [shown, setShown] = useState(false);
   const [failed, setFailed] = useState(false);
   const fade = useRef(new Animated.Value(0)).current;
@@ -249,24 +222,10 @@ function DemoStage({
   }, []);
   const seek = useRef<{ to: number; at: number } | null>(null);
 
-  const playing = useRef(false);
-  const broken = useRef(false);
-  const jump = useCallback((to: number) => {
-    seek.current = { to, at: Date.now() };
-    player.currentTime = to;
-  }, [player]);
-
-  // Start this video from the top. A Continue tap before the first frame is applied when the film arrives.
+  // Start this video from the top; the next one starts loading once this one plays.
   useEffect(() => {
-    if (reduced) {
-      player.pause();
-      playing.current = false;
-      setShown(false);
-      fade.setValue(0);
-      return;
-    }
     load(demo);
-    const gate = endGate(v.total);
+    const gate = endGate(v.end);
     try {
       player.currentTime = 0;
       // Expo web discards the play promise. A Skip or a change of tab during loading would
@@ -277,72 +236,89 @@ function DemoStage({
     }
     const subs = [
       player.addListener('timeUpdate', ({ currentTime }) => {
-        if (!playing.current || staleAfterSeek(seek.current, currentTime, Date.now())) return;
+        if (staleAfterSeek(seek.current, currentTime, Date.now())) return;
         seek.current = null;
-        setTime(currentTime);
+        setT(currentTime);
         if (gate.time(currentTime)) finish();
       }),
       player.addListener('playToEnd', () => {
-        if (playing.current && gate.ended()) finish();
+        if (gate.ended()) finish();
       }),
       player.addListener('statusChange', ({ status }) => {
         if (status === 'error') {
           broken.current = true;
-          playing.current = false;
           setFailed(true);
         }
         // Native players may need a second play request after replacing their source.
-        if (Platform.OS !== 'web' && status === 'readyToPlay' && !done.current && !broken.current) player.play();
+        if (Platform.OS !== 'web' && status === 'readyToPlay' && !done.current && !failedRef.current) player.play();
       }),
     ];
     return () => subs.forEach((s) => s.remove());
-  }, [demo, player, load, v.total, finish, reduced, fade, setTime]);
+  }, [demo, player, load, v.end, finish]);
   useEffect(() => {
-    if (!reduced && shown && next) load(next);
-  }, [shown, next, load, reduced]);
+    if (shown && next) load(next);
+  }, [shown, next, load]);
   useEffect(() => {
-    if (shown || failed || reduced) return;
+    if (shown || failed) return;
     const id = setTimeout(() => setFailed(true), LOAD_TIMEOUT_MS);
     return () => clearTimeout(id);
-  }, [shown, failed, reduced]);
+  }, [shown, failed]);
+  const failedRef = useRef(false);
+  // The player itself gave up (a late video has not): the lines play to the end.
+  const broken = useRef(false);
   useEffect(() => {
+    failedRef.current = failed;
     if (!failed) return;
     player.pause();
     fade.setValue(0);
     setShown(false);
   }, [failed, player, fade]);
 
-  const onContinue = useCallback(() => {
-    const to = continueTarget(demo, position.current);
-    if (to === 'end') finish();
-    else {
-      setTime(to);
-      if (playing.current) {
-        jump(to);
-        player.play();
-      }
-    }
-  }, [demo, finish, setTime, jump, player]);
-
-  // With reduced motion, each still stays until Continue. Offline, advance automatically as well.
-  const ci = chapterIndexAt(demo, t);
+  // With no video, the lines step on by themselves; Continue steps at once.
+  const [fi, setFi] = useState(0);
   useEffect(() => {
-    if (!failed || reduced) return;
-    const id = setTimeout(onContinue, FALLBACK_STEP_MS);
+    if (!failed) return;
+    const id = setTimeout(() => (fi + 1 < v.chapters.length ? setFi(fi + 1) : finish()), FALLBACK_STEP_MS);
     return () => clearTimeout(id);
-  }, [failed, reduced, ci, onContinue]);
+  }, [failed, fi, v.chapters.length, finish]);
 
   const onFirstFrame = () => {
-    if (reduced || broken.current || done.current || playing.current) return;
-    playing.current = true;
-    setFailed(false);
-    if (position.current > 0) jump(position.current);
-    player.play();
+    if (broken.current || done.current) return;
+    // It came after the wait was over (weak mobile data): it takes over from the part the lines have reached.
+    if (failedRef.current) {
+      const at = v.chapters[fi].start;
+      failedRef.current = false;
+      setFailed(false);
+      setT(at);
+      player.currentTime = at;
+      player.play();
+    } else if (Platform.OS === 'web') {
+      player.play();
+    }
     setShown(true);
-    Animated.timing(fade, { toValue: 1, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' }).start();
+    if (reduced) fade.setValue(1);
+    else Animated.timing(fade, { toValue: 1, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' }).start();
   };
 
-  const progress = Math.min(1, t / v.total);
+  const onContinue = () => {
+    if (failed || !shown) {
+      if (fi + 1 < v.chapters.length) setFi(fi + 1);
+      else finish();
+      return;
+    }
+    const to = continueTarget(demo, t);
+    if (to === 'end') finish();
+    else {
+      seek.current = { to, at: Date.now() };
+      setT(to);
+      player.currentTime = to;
+      player.play();
+    }
+  };
+
+  const lines = failed || !shown;
+  const ci = lines ? fi : chapterIndexAt(demo, t);
+  const progress = lines ? (failed ? (fi + 1) / v.chapters.length : 0) : t / v.end;
   useEffect(() => onProgress(progress), [onProgress, progress]);
 
   // Each part's label and lines fade in.
@@ -358,44 +334,48 @@ function DemoStage({
     };
   }, [ci, reduced, words]);
 
+  const s = r.s;
   const c = v.chapters[ci];
-  const tint = DEMO_TINTS[v.tint];
+  const d = STAGE_SPOTS.device;
+  const k = STAGE_SPOTS.cont;
   return (
-    <View style={{ flex: 1, paddingBottom: bottom }} onLayout={onLayout}>
-      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ width: r.width }}>
-          {/* Display the top 900 px of the film. Android needs a texture view for clipping and opacity. */}
-          <View pointerEvents="none" style={{ alignSelf: 'center', width: r.frame, height: r.height, borderRadius: 22, overflow: 'hidden', backgroundColor: onHero.chip }}>
-            <Image source={POSTERS[demo][ci]} resizeMode="cover" style={{ width: '100%', height: '100%' }} accessibilityIgnoresInvertColors />
-            {!reduced && (
-              <Animated.View style={{ position: 'absolute', left: 0, top: 0, width: r.frame, height: r.videoHeight, opacity: fade }}>
-                <VideoView player={player} nativeControls={false} contentFit="contain" surfaceType="textureView" style={{ width: '100%', height: '100%' }} onFirstFrameRender={onFirstFrame} />
-              </Animated.View>
-            )}
-          </View>
-          <Animated.View accessible accessibilityLiveRegion="polite" style={{ marginTop: 12, minHeight: r.width < 350 ? 124 : 102, opacity: words }}>
-            <RNText style={tx('700', 13, tint.label, { lineHeight: 18 })}>{ci + 1} of {v.chapters.length}   ·   {c.lab}</RNText>
-            <RNText style={tx('800', 25, onHero.text, { marginTop: 3, lineHeight: 31, letterSpacing: -0.4 })}>{c.head}</RNText>
-            <RNText style={tx('500', 16, onHero.text, { marginTop: 5, lineHeight: 22 })}>{c.sub}</RNText>
+    <View style={{ flex: 1 }} onLayout={onLayout}>
+      <View style={{ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h }} pointerEvents="box-none">
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', top: STAGE_SPOTS.lab.y * s, left: STAGE_SPOTS.lab.x * s, right: STAGE_SPOTS.lab.x * s, opacity: words }}>
+          <RNText maxFontSizeMultiplier={1} style={tx('800', 14 * s, '#FFFFFF')}>{c.lab}</RNText>
+        </Animated.View>
+        {/* The poster picture is under the video, and in its place with no internet. The video is kept while the lines
+            play, so a late one can still arrive. A texture view, so Android cuts the round corners and fades it. */}
+        <View pointerEvents="none" style={{ position: 'absolute', left: d.x * s, top: d.y * s, width: d.w * s, height: d.h * s, borderRadius: d.r * s, overflow: 'hidden', backgroundColor: '#0B0D0F' }}>
+          <Image source={POSTERS[demo]} resizeMode="cover" style={{ width: '100%', height: '100%' }} accessibilityIgnoresInvertColors />
+          <Animated.View style={{ position: 'absolute', left: -d.x * s, top: -d.y * s, width: r.w, height: r.h, opacity: fade }}>
+            <VideoView player={player} nativeControls={false} contentFit="contain" surfaceType="textureView" style={{ width: '100%', height: '100%' }} onFirstFrameRender={onFirstFrame} />
           </Animated.View>
-          <Pressable
-            onPress={onContinue}
-            accessibilityRole="button"
-            accessibilityLabel="Continue"
-            style={({ pressed }) => ({
-              minHeight: 52,
-              marginTop: 14,
-              borderRadius: 999,
-              backgroundColor: onHero.text,
-              alignItems: 'center',
-              justifyContent: 'center',
-              opacity: pressed ? 0.85 : 1,
-            })}
-          >
-            <RNText style={tx('800', 17, tint.button)}>Continue ›</RNText>
-          </Pressable>
         </View>
-      </ScrollView>
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 24 * s, right: 24 * s, bottom: STAGE_SPOTS.capBottom * s, opacity: words }}>
+          <RNText maxFontSizeMultiplier={1} style={tx('800', 25 * s, '#FFFFFF', { lineHeight: 28 * s, letterSpacing: -0.4 * s })}>{c.head}</RNText>
+          <RNText maxFontSizeMultiplier={1} style={tx('500', 14.5 * s, '#FFFFFF', { marginTop: 6 * s, lineHeight: 20.6 * s })}>{c.sub}</RNText>
+        </Animated.View>
+        <Pressable
+          onPress={onContinue}
+          accessibilityRole="button"
+          accessibilityLabel="Continue"
+          style={({ pressed }) => ({
+            position: 'absolute',
+            left: k.x * s,
+            top: k.y * s,
+            width: k.w * s,
+            height: k.h * s,
+            borderRadius: 999,
+            backgroundColor: '#FFFFFF',
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: pressed ? 0.85 : 1,
+          })}
+        >
+          <RNText maxFontSizeMultiplier={1} style={tx('800', 17 * s, DEMO_TINTS[v.tint].button)}>Continue ›</RNText>
+        </Pressable>
+      </View>
     </View>
   );
 }
