@@ -4827,7 +4827,7 @@ start 2.20
 
 **20 Dec 2026 (staging phones):** the staging OTA was published (update group 259ebf0d-0330-472f-9fda-4aebb187b0cb, from commit 7b923a77, channel staging, runtime 3419b38f; the update server returns it). Phones' JavaScript error reports move to the EU with this update, and the source map was uploaded to taskdrop-eu. Production is not changed. Not yet seen on a phone (none was connected).
 
-- [ ] **Claude, open:** the Expo `preview` environment variable `EXPO_PUBLIC_SENTRY_DSN` still holds the old US address. Change it to the EU one, or every staging update needs it set by hand.
+- [x] **Expo `preview` variable `EXPO_PUBLIC_SENTRY_DSN` · Done 20 Dec 2026 (Claude):** it held the old US address; it now holds the EU one and was read back (same as the staging profiles in `eas.json`). Every next staging update uses the EU by itself. Production not changed
 
 **Why:** you asked to keep third-party services in India where possible. Claude checked first (17 Nov 2026): India's DPDP Act 2023 and the DPDP Rules 2025 do **not** require data to stay in India for a normal company (section 16 allows transfer to any country the government has not blacklisted, and none is). Only payment data must stay in India (RBI), and Razorpay already complies. So this task moves what can move and tells people honestly about the rest (decision 55).
 
@@ -8583,6 +8583,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 
 ## Changelog
 
+- **2026-12-20 (Expo staging setting moved to Sentry EU · Done 20 Dec 2026)** [x] 2.24: the Expo `preview` variable `EXPO_PUBLIC_SENTRY_DSN` now holds the EU address, read back after the change. Production not changed.
 - **2026-12-20 (Your answers: guide read, five task types removed, release on hold · Done 20 Dec 2026)** [x] 2.4 and proof 6 of 2.10: you said "done 2.4". [x] 4.1: "delete this 5 tasks concept", so the first-five-task-types list is gone from 4.1, the launch post and `docs/MARKETING.md`; 4.1 now waits only for your 2 or 3 areas. [x] Production release: on hold until staging is complete, then one final release.
 - **2026-12-20 (Production ImageKit signed in and checked · Done 20 Dec 2026; its 2-step waits for your yes)** [x] 2.2, 2.24, 2.28: region is Mumbai (India); the free plan has no usage alert emails and stops at its limit. 2.1c: 2-step is still OFF and works by emailed codes, not a QR code. Claude changed nothing in the account.
 - **2026-12-20 (Spaceship two-step sign-in ON · Done 20 Dec 2026)** [x] 2.23 step 3: you confirmed Spaceship two-step sign-in is ON. With the transfer lock already on, task 2.23 is finished.
