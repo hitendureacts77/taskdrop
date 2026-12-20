@@ -147,7 +147,7 @@ Inside a task, every line is one of three kinds: **CLICK** (you do it), **SAY** 
 <div class="tl">
 <div class="tl-col c3"><b>Lane 1: Paperwork</b><small>You · the slowest lane, 3 to 6 weeks</small><ul><li><strong>First:</strong> S.2 business, GST and the bank account</li><li><strong>Then:</strong> S.6 WhatsApp number and S.8 the payment company's approval (both need S.2)</li><li><strong>Beside them:</strong> S.4 Razorpay's written answer on Route (decision 3 is Razorpay), and S.3 the lawyer's written yes</li></ul></div>
 <div class="tl-col c2"><b>Lane 2: Product</b><small>Claude · waits for lane 1 in the middle</small><ul><li><strong>First:</strong> finish 1.13 and 1.14, then freeze (Gate 1, 22 November)</li><li><strong>Then:</strong> build the Plan B money flow (2.21). It needs Razorpay's answer and the lawyer's yes from lane 1</li><li><strong>Then:</strong> one security round on the final code (2.16, decision 30), and Gate 2b</li></ul></div>
-<div class="tl-col"><b>Lane 3: Proof</b><small>Testers and workers · 14 days that cannot be shortened</small><ul><li><strong>First:</strong> Gate 2a, the Play Console app and the store file (3.1, 3.2)</li><li><strong>Then:</strong> 12 testers for 14 days (3.3), while the debug loop (2.19) runs</li><li><strong>Beside them:</strong> 20 workers in 2 or 3 areas (4.6), then Gates 3 and 4</li></ul></div>
+<div class="tl-col"><b>Lane 3: Proof</b><small>Testers and workers · 14 days that cannot be shortened</small><ul><li><strong>First:</strong> Gate 2a, the Play Console app and the store file (3.1, 3.2)</li><li><strong>Then:</strong> 12 testers for 14 days (3.3), while the debug loop (2.19) runs</li><li><strong>After that:</strong> Gates 3 and 4</li></ul></div>
 </div>
 <div class="fig-sub" style="margin:14px 0 8px">When all three lanes are done:</div>
 <div class="flowline"><span class="fb">Step 5: build production<br><small>about $30 a month from the day real money starts</small></span><span class="fa">&rarr;</span><span class="fb">6.3 The ₹10 real-money test</span><span class="fa">&rarr;</span><span class="fb">6.5 You say GO</span><span class="fa">&rarr;</span><span class="fb">6.6 Google Play</span><span class="fa">&rarr;</span><span class="fb"><strong>6.7 Launch day</strong></span></div>
@@ -779,7 +779,7 @@ More sequence drawings from the real code (task status, outbox, admin) are in [A
 |---|---|
 | Tasks that get an offer within 30 minutes | 6 of 10, for 4 weeks in a row, before opening the next area |
 | Customers who post again within 30 days | 3 of 10 |
-| Helpers in a launch area | 20 or more before you tell customers |
+| Helpers in a launch area | Counted each Monday; no fixed number to reach first |
 | Finished tasks a month | About 230 to pay for the tools |
 | Sign-ups by channel | See which channel to do more of |
 
@@ -4003,7 +4003,7 @@ sequenceDiagram
 | If the app calls AI services: a monthly spend limit, a cap per user, alerts | **TaskDrop calls no AI service** (checked in the code 3 Nov). The same three things apply to every paid service: SMS, maps, servers | Part F, plus a rule for any AI feature added later |
 | Use the advisor's own product (Tolvyn) for AI cost limits | Not needed: it only meters AI calls, and TaskDrop makes none | Listed in **Skipped on purpose** |
 | Launch in communities like that group, and Reddit | **Already planned:** the city subreddit and WhatsApp groups by hand at launch (4.8, 6.7), r/IndianStartups for building in public (Marketing playbook) | Nothing |
-| Find people who have the problem and reach out to them | **Already planned:** 2 or 3 helpful replies a day to real "need help" and "looking for work" posts (7.3), 20+ workers lined up one by one (4.6), the 9-to-1 help-first rule | Nothing |
+| Find people who have the problem and reach out to them | **Already planned:** 2 or 3 helpful replies a day to real "need help" and "looking for work" posts (7.3), the 9-to-1 help-first rule | Nothing |
 
 ```html
 <div class="fig">
@@ -5225,7 +5225,7 @@ Tester problems:
 ```
 
 3. Claude records them, fixes them and publishes an app update. Ask testers to **open the app twice**: the first open downloads the update, the second runs it.
-4. Once a week, open the admin dashboard and look at the two numbers from 3.3b. Write down the categories where tasks waited longest. They tell you which workers to look for first in 4.6.
+4. Once a week, open the admin dashboard and look at the two numbers from 3.3b. Write down the categories where tasks waited longest. They tell you which helpers to look for first.
 5. After the second round with no serious problem, TELL Claude: "done 3.4".
 
 **Done when:** two rounds have passed with no serious open problem.
@@ -5759,31 +5759,6 @@ build smart alerts
 **Done when:** merged, tested on staging, with a switch in the admin to turn it off.
 </details>
 
-<details id="t4-6" data-short="20+ workers">
-<summary>[YOU] <b>4.6</b> Line up 20+ workers in the launch areas <small>· 2 to 3 weeks, an hour a day</small></summary>
-
-**Why:** posters leave if nobody offers. Workers first, then posters.
-
-1. Copy this message (change the city and the task types if yours are different):
-
-```say
-Hi! I'm launching taskdrop. in Hyderabad: an app where people post small jobs (fix a tap, help with moving, cleaning, tutoring, design or writing work) and people nearby, or online, send offers to do them.
-
-You set your own price for each job. The person who posts pays up front, and the app holds the money until they approve your work, so you always get paid for finished work. You can withdraw to UPI or your bank.
-
-It's free to join. I'm looking for the first 20 reliable people before launch, and I'll personally help you get your first job.
-
-Interested? Reply with your name, area and the kind of work you do.
-```
-
-2. Share it where people already look for work or help: local WhatsApp and Telegram groups, resident associations, colleges, coworking spaces, and the city's subreddit. Read each group's rules first, and never paste the same post into many groups.
-3. Keep a **private** Google Sheet of interested workers: name, phone, skills, area. Never put it in the code folder.
-4. Tell them the launch date. They sign up on the real app on launch day; nothing from staging carries over. On launch day you personally help the first **10 workers** and the first **10 posters** to finish one task. Write down what confused each of them.
-5. TELL Claude: "done 4.6, ___ workers lined up".
-
-**Done when:** at least 20 real workers have said yes.
-</details>
-
 <details id="t4-7" data-short="Real-people video tests">
 <summary>[BOTH] <b>4.7</b> Test 10 short videos with real people, and record 4 explainers <small>· 2 weeks, 1 to 2 hours a week · free</small></summary>
 
@@ -5996,7 +5971,6 @@ build the email sequences
 - [ ] Gate 2b has passed (all of Step 2, including 2.8 to 2.11)
 - [ ] The dispute policy and safety rules (4.9) are live on staging
 - [ ] The whole Start now track (S.1 to S.8) is finished
-- [ ] At least 20 workers are lined up in the launch areas (decision 38)
 - [ ] The public pages and the marketing plan are approved
 - [ ] The pages a link lands on load fast on a phone: Lighthouse performance 70 or more on the phone-sized test (3.6, F1), or you have written "F1: accept"
 - [ ] You know your 2 best video hooks, and explainers 1 to 4 are posted
@@ -6992,7 +6966,7 @@ Sign in with the "Username" option on the sign-in screen. Username: playreviewer
 <details id="t6-7" data-short="Launch day">
 <summary>[YOU] <b>6.7</b> Launch day <small>· 1 day</small></summary>
 
-1. Check: the store listing is live, the production web address (5.10) is live, 20+ workers are ready, and the posts from 4.8 are ready.
+1. Check: the store listing is live, the production web address (5.10) is live, and the posts from 4.8 are ready.
 2. Post the launch posts (city subreddit and WhatsApp groups by hand, LinkedIn, then Product Hunt and Show HN on a Tuesday to Thursday).
 3. Personally help the first 10 posters and 10 workers. Write down what confused them.
 4. Reply to every comment the same day.
@@ -7124,7 +7098,7 @@ Do not pay for bigger servers in advance. Claude watches these signals in **prod
 
 **The budget (CEO review, 9 Nov): ₹0 on ads** until most tasks get an offer within 30 minutes for 4 weeks in a row. Before that, the only costs are your time and printed QR posters for resident associations, colleges and shops in the launch areas.
 
-**The first 50 tasks are yours.** Watch every new task in the admin. If one has no offer after 15 minutes, call or message the workers you recruited (4.6) yourself. It does not scale, and it is meant not to: it is how the first posters learn that TaskDrop works, and it tells you which task types and areas need more workers. Online (remote) tasks can be offered across India from day one, because they do not need workers nearby.
+**The first 50 tasks are yours.** Watch every new task in the admin. If one has no offer after 15 minutes, call or message nearby workers you know yourself. It does not scale, and it is meant not to: it is how the first posters learn that TaskDrop works, and it tells you which task types and areas need more workers. Online (remote) tasks can be offered across India from day one, because they do not need workers nearby.
 
 **What TaskDrop says** (the same everywhere)
 
@@ -7139,7 +7113,7 @@ Do not pay for bigger servers in advance. Claude watches these signals in **prod
 <div class="fig">
 <div class="fig-title">From now to three months after launch</div>
 <div class="tl">
-<div class="tl-col"><b>Before launch</b><small>Steps 3 and 4, about 6 weeks</small><ul><li>Claim the handles (S.5)</li><li>Google Business Profile (4.4)</li><li>Public pages and the "request your area" form (4.3)</li><li>Recruit 20+ workers (4.6)</li><li>Test 10 video hooks (4.7)</li><li>Record explainers 1 to 4 (4.7 B)</li><li>Write the launch posts (4.8)</li></ul></div>
+<div class="tl-col"><b>Before launch</b><small>Steps 3 and 4, about 6 weeks</small><ul><li>Claim the handles (S.5)</li><li>Google Business Profile (4.4)</li><li>Public pages and the "request your area" form (4.3)</li><li>Test 10 video hooks (4.7)</li><li>Record explainers 1 to 4 (4.7 B)</li><li>Write the launch posts (4.8)</li></ul></div>
 <div class="tl-col c2"><b>Launch week</b><small>Step 6</small><ul><li>City subreddit and WhatsApp groups, by hand</li><li>LinkedIn founder story</li><li>Product Hunt and Show HN, Tuesday to Thursday</li><li>Personally help the first 10 posters and 10 workers</li><li>Reply to every comment the same day</li></ul></div>
 <div class="tl-col c3"><b>Days 1 to 30</b><small>Find what works</small><ul><li>The weekly rhythm (7.3)</li><li>Answer real "need help" posts with real offers</li><li>Ask every finished poster for an honest review</li><li>Watch: offers within 30 minutes</li></ul></div>
 <div class="tl-col c4"><b>Days 31 to 90</b><small>Do more of what works</small><ul><li>Helpful pages with real price data</li><li>City and category pages only where real workers exist</li><li>Longer YouTube videos ("earn on weekends in Hyderabad")</li><li>More workers where tasks got no offer</li></ul></div>
@@ -7759,7 +7733,7 @@ Deliberately not used: Cloudflare in front of Vercel (Vercel advises against it)
 
 | Step | Open it when | What you do |
 |---|---|---|
-| **Area 1 to 3** (launch) | You have 20 or more workers there (4.6) | Help the first 10 posters and 10 helpers yourself |
+| **Area 1 to 3** (launch) | You have chosen the areas (decision 38) | Help the first 10 posters and 10 helpers yourself |
 | **The next area** | In the current areas, 6 of 10 tasks get an offer within 30 minutes, for 4 weeks in a row, and 3 of 10 posters post again within 30 days | Recruit workers there first (two weeks), then tell posters |
 | **The whole city** | Five areas pass that test | Smart alerts (4.5) and the Google Business Profile do more of the work |
 | **A second city** (F.4) | The first city pays for its own tools (about 310 finished tasks a month) and its numbers held for 3 months | Repeat the playbook from Step 4. Then, and only then, think about paid ads (F.8) and the outside security review (F.13) |
@@ -7816,7 +7790,7 @@ For each one, SAY the sentence to record your answer, or write your own.
 | 34 | **Help Swap at all** (1.11)? It earns nothing and needs the lawyer | **Answered 7 Nov: drop Help Swap.** | "Decision 34: yes, after the lawyer." or "Decision 34: drop Help Swap." |
 | 36 | **Map feel (D21, task 1.12).** 36a web map engine: MapLibre GL with OpenFreeMap (free, no key), our own tile map improved, or Google Maps on the web; 36b refresh by itself instead of "Search this area"; 36c keep small + / − buttons; 36d one List / Map switch, the in-list map removed; 36e clean the staging test data | **Answered 8 Nov ("I am approving the existing design"): the recommended answers, built 9 Nov.** Recommended were: 36a MapLibre + OpenFreeMap, 36b yes, 36c keep small, 36d yes, 36e yes (Claude asks before touching data) | "Decision 36: use the recommended answers." |
 | 37 | **Feature freeze** (CEO review, 9 Nov). Once 1.12 (D21) and the D20 map tab are finished, build nothing new before launch, and put every new idea in Future scope? 1.9, 3.5b and 4.10 are parked until after launch | **Decided by you, 2026-11-09: freeze.** Once 1.12 and the D20 map tab are finished, only fixes go in until launch; every new idea goes to Future scope. Done | Nothing to say |
-| 38 | **Launch areas** (CEO review, 9 Nov; tasks 4.1 and 4.6). Start in 2 or 3 neighbouring areas of Hyderabad instead of the whole city? | **Answered 11 Nov 2026: yes, 2 or 3 neighbouring areas** ("Use the CEO defaults"). **9 Dec 2026: Hyderabad.** The neighbourhoods inside it are chosen in 4.1 from where your first workers and testers live | Answered |
+| 38 | **Launch areas** (CEO review, 9 Nov; task 4.1). Start in 2 or 3 neighbouring areas of Hyderabad instead of the whole city? | **Answered 11 Nov 2026: yes, 2 or 3 neighbouring areas** ("Use the CEO defaults"). **9 Dec 2026: Hyderabad.** The neighbourhoods inside it are chosen in 4.1 from where your first workers and testers live | Answered |
 | 39 | **Useful in the first minute (D22, task 1.13).** Testers did not find the app useful on opening it. Count D22 order 1 and 2 as a fix inside the feature freeze (decision 37), so it is built before launch? | **Decided 9 Nov: yes.** You approved the D22 design (v4) and said to start building, so D22 order 1 and 2 are built inside the freeze, before launch. Order 3 and 4 still wait for Step 7 | "Decision 39: yes, D22 order 1 and 2 before launch." or "Decision 39: after launch." |
 | 40 | **Android tablets and foldables at launch** (CEO rewrite, 11 Nov; task 1.14). Android now turns and resizes the app on screens 600 and wider, whatever the app asks. Make the app "never broken" there before launch by reusing today's layouts (level 1), design a full tablet app before launch (adds 1 to 2 weeks and reopens the freeze), or use Android's temporary switch that keeps the phone screen in a box (stops working with Android 17)? | **Decided by you, 2026-11-11** ("Use the CEO defaults"). **Level 1, "never broken"** (task 1.14), by reusing today's layouts. A full tablet design waits until PostHog shows tablets matter. Done | Nothing to say |
 | 41 | **The freeze day** (CEO rewrite, 11 Nov). Decision 37 froze features "once the map work is finished", with no date, and 1.13 and the map bar arrived after it. Set a day after which only fixes go in, whatever is finished? | **Decided by you, 2026-11-11** ("Use the CEO defaults"). **Sunday 22 November 2026.** What is not built by then moves to after launch (1.13 order 3 and 4 already do). Fixes, 1.14 level 1 and the Plan B money flow are not features and carry on. Done | Nothing to say |
@@ -8331,7 +8305,7 @@ Prices were checked between 26 October and 15 November 2026. Check again when yo
 | The way money is held is not allowed | Plan B (decision 29): TaskDrop never holds a balance. The lawyer (S.3) and the payment company (S.4) confirm in writing. Money jobs stay off until the answer |
 | Tax takes most of the margin | The CA's written answers in S.2, including GST section 9(5) on house-keeping tasks. The fees are set after that, before Gate 6 |
 | Launch keeps slipping because new features keep arriving | The feature freeze (Gate 1, decision 37). New ideas go to Future scope |
-| Posted tasks get no offers | One city, workers first (4.6), smart alerts (4.5), helping the first 20 users yourself |
+| Posted tasks get no offers | One city, workers first, smart alerts (4.5), helping the first 20 users yourself |
 | A security hole moves money or leaks data | Tests 2.7 and 2.9; the gateway lockdown refuses direct database access (on staging since 4 Dec (migration 312); production starts with it on (5.9)); the daily money match and the emergency stop for money (2.21) |
 | Bots run up bills (maps, AI, photos) | Limits and alerts (2.2) |
 | Growth tricks backfire | Real people only. No fake reviews, no AI "customers", no copy-paste spam |
@@ -8472,7 +8446,7 @@ Removed 9 Dec (backup in ~/.claude/skills-removed-2026-12-09): the gstack bundle
 | Production level with staging, and proven separate (5.11) | S.3: the lawyer's written answer |
 | The staging Android app and a production rehearsal app (5.0c, 5.0d) | S.6: WhatsApp sign-in in production (needs a phone number for WhatsApp) |
 | The last security finds closed and one AI scan on the final code (2.14, 2.25). 2.14 leftovers done 27 Nov; 2.25 is waiting for your yes to start the scan (you answered No on 27 Nov) | 3.3: Google's 12 testers for 14 days in a row |
-| Task 1.21 merged or parked, then the freeze really holds. **Done 28 Nov:** rows A to F and X merged or done (PRs 566 to 570, 594); row W approved by you, built and merged (PR 600); the freeze holds | 4.6: 20 workers lined up in your launch areas |
+| Task 1.21 merged or parked, then the freeze really holds. **Done 28 Nov:** rows A to F and X merged or done (PRs 566 to 570, 594); row W approved by you, built and merged (PR 600); the freeze holds | (Was 4.6, removed 20 Dec 2026) |
 | This plan true again: stale lines ticked, the Vercel tasks replaced | 5.12 step 10: 7 quiet days before Vercel is switched off |
 
 So "the application is complete" is a fair sentence on Sunday night. "TaskDrop is launched" is not: launch day is about 3 weeks after the CA is booked, if the money path is settled (decision 59).
@@ -8592,6 +8566,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 
 ## Changelog
 
+- **2026-12-20 (Task 4.6 removed on your word · Done 20 Dec 2026)** [x] You said "Remove workers 4.6". Task 4.6 (line up 20+ workers in the launch areas) is gone from Step 4, and so is its Gate 4 line "At least 20 workers are lined up"; no other gate changed and no task was renumbered. Lines that pointed at 4.6 or at "20 workers ready" were reworded (Lane 3, the launch-day check, the Monday numbers, the next-area table, decision 38, the risk table). Known effect: launch no longer waits for workers, so the "Posted tasks get no offers" risk rests on the smart alerts (4.5) and on you helping the first users yourself.
 - **2026-12-20 (Sign-in guard switched on for staging, hole H107 · Done 20 Dec 2026; production not changed)** [x] You said "apply on staging". Migration 437 was already there (the deploy applied it when PR 1105 merged); the "Custom Access Token" hook is now on. Checked: the SQL test passes on staging, no existing account is refused, and a seed phone account signed in and refreshed normally before and 6 times after. Production: switch the hook on after the next release.
 - **2026-12-19 (Public pages finished):** task 4.3: the area form, the Categories page and an About page are built, and the app keeps its address. WhatsApp sign-in on production (S.6) was looked at again: everything that can be done without the number is done; it needs the new SIM for one code from Meta.
 - **2026-12-19 (Escrow research: PayU Split Settlements · Done 19 Dec 2026; waiting for your PayU sign-up and question)** [x] Found a documented hold-and-release flow that may be open to a new business, and corrected the plan's reading of RBI's ₹40 lakh rule. Brief, questions and build steps: `docs/integrations/payu-split.md`; S.4 updated. No code changed.
