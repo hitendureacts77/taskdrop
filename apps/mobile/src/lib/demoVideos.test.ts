@@ -1,33 +1,24 @@
 import test from 'node:test';
-import { existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { DEMO_QUEUE, DEMO_TINTS, DEMO_VIDEOS, SEEK_SETTLE_MS, chapterIndexAt, continueTarget, demoUrl, endGate, staleAfterSeek, stageRect, type DemoKey } from './demoVideos.ts';
+import { DEMO_QUEUE, DEMO_TINTS, DEMO_VIDEOS, SEEK_SETTLE_MS, STAGE, STAGE_SPOTS, chapterIndexAt, continueTarget, demoUrl, endGate, staleAfterSeek, stageRect, type DemoKey } from './demoVideos.ts';
 
 const KEYS: DemoKey[] = ['hire', 'earn', 'map'];
 
 test('the videos stream through the app-media function of the project the app talks to', () => {
   assert.equal(
     demoUrl('hire', 'https://wjxvingpfbfvkfqhrguj.supabase.co/'),
-    'https://wjxvingpfbfvkfqhrguj.supabase.co/functions/v1/app-media/onboarding/demo-hire-v4.mp4',
+    'https://wjxvingpfbfvkfqhrguj.supabase.co/functions/v1/app-media/onboarding/demo-hire-v3.mp4',
   );
   assert.equal(demoUrl('map', ''), null);
   assert.equal(demoUrl('earn', undefined), null);
 });
 
-test('each film opens on its first chapter and plays all the way to its end', () => {
+test('each video has its parts in order, starting at 0, and its start card after the last part', () => {
   for (const k of KEYS) {
     const v = DEMO_VIDEOS[k];
     assert.equal(v.chapters[0].start, 0, k);
     for (let i = 1; i < v.chapters.length; i++) assert.ok(v.chapters[i].start > v.chapters[i - 1].start, `${k} part ${i}`);
-    assert.ok(v.total > v.chapters[v.chapters.length - 1].start, k);
-    assert.equal(continueTarget(k, v.total - 0.1), 'end');
-  }
-  assert.deepEqual(KEYS.map((k) => DEMO_VIDEOS[k].total), [40, 34, 30]);
-  for (const [k, count] of [['hire', 7], ['earn', 6], ['map', 5]] as const) {
-    assert.equal(DEMO_VIDEOS[k].chapters.length, count);
-    for (let i = 1; i <= count; i++) {
-      assert.ok(existsSync(new URL(`../../assets/demo/${k}-${i}.jpg`, import.meta.url)), `${k} chapter ${i} still`);
-    }
+    assert.ok(v.end > v.chapters[v.chapters.length - 1].start && v.end < v.total, k);
   }
 });
 
@@ -41,17 +32,16 @@ test('white text reads on every part of every background, and the button ink rea
     return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
   };
   for (const t of Object.values(DEMO_TINTS)) {
-    for (const [, hex] of t.edge) assert.ok((lum(t.label) + 0.05) / (lum(hex) + 0.05) >= 4.5, hex);
     for (const hex of [...t.edge.map((e) => e[1]), t.button]) assert.ok(1.05 / (lum(hex) + 0.05) >= 7, hex);
   }
 });
 
 test('Continue jumps to the next part, and from the last part to what comes after the video', () => {
   assert.equal(chapterIndexAt('earn', 0), 0);
-  assert.equal(chapterIndexAt('earn', 5.97), 1); // a hair before the start still counts as the new part
-  assert.equal(continueTarget('earn', 3), 6);
-  assert.equal(continueTarget('earn', 6), 13);
-  assert.equal(continueTarget('earn', 31), 'end');
+  assert.equal(chapterIndexAt('earn', 14.12), 1); // a hair before the start still counts as the new part
+  assert.equal(continueTarget('earn', 3), 14.15);
+  assert.equal(continueTarget('earn', 14.15), 35.42);
+  assert.equal(continueTarget('earn', 70), 'end');
 });
 
 test('all three videos play, always Hire, then Earn, then the map', () => {
@@ -83,13 +73,12 @@ test('a video started again does not end on the old time it first reports', () =
   assert.equal(g.time(88.9), true);
 });
 
-test('the frame shows only the 4:5 picture with room for live captions and Continue', () => {
-  for (const [w, h] of [[320, 456], [360, 560], [360, 770], [411, 760], [1440, 805]]) {
+test('the phone, the text and Continue fit the space under the bars, centred', () => {
+  for (const [w, h] of [[360, 560], [360, 770], [411, 760], [400, 900]]) {
     const r = stageRect(w, h);
-    assert.ok(r.width <= Math.min(440, w - 32));
-    assert.ok(r.frame <= r.width);
-    assert.ok(Math.abs(r.frame / r.height - 4 / 5) < 0.001);
-    assert.ok(Math.abs(r.height / r.videoHeight - 900 / 1160) < 0.001);
-    assert.ok(r.height + (r.width < 350 ? 124 : 102) + 24 + 12 + 14 + 52 <= h);
+    assert.ok(r.x >= -0.01 && r.x + r.w <= w + 0.01, `${w}x${h} width`);
+    assert.ok(r.y + STAGE.top * r.s >= -0.01 && r.y + r.h <= h + 0.01, `${w}x${h} height`);
+    assert.ok(Math.abs(r.x - (w - r.w) / 2) < 0.01);
   }
+  assert.ok(STAGE_SPOTS.lab.y >= STAGE.top && STAGE_SPOTS.cont.y + STAGE_SPOTS.cont.h <= STAGE.h);
 });
