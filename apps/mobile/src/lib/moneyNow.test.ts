@@ -59,6 +59,6 @@ test('lines under the figures', () => {
   assert.equal(posterHeldLine({ posterHeld: 100, posterHeldCount: null }), 'Released only when you approve the work');
   assert.equal(workerHeldLine({ workerHeld: 100, workerHeldCount: 2 }), 'In 2 tasks you are doing');
   assert.equal(workerHeldLine({ workerHeld: 0, workerHeldCount: 0 }), 'Nothing held for you right now');
-  assert.match(onWayLine({ onWay: 5, onWayCount: 1 }), /usually 2 working days/);
+  assert.match(onWayLine({ onWay: 5, onWayCount: 1 }), /usually within one working day/);
   assert.match(onWayLine({ onWay: 0, onWayCount: 0 }), /approved/);
 });
