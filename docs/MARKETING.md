@@ -35,10 +35,6 @@ task, offer, worker, customer. Plain, short English. No jargon.
 6. LinkedIn: one founder post a week.
 7. Product Hunt and Show HN in launch week only (they bring founders, not Hyderabad customers).
 
-## The five task types to lead with (suggestion)
-See task 4.1 in the plan. Staging data is fake and full of automatic test tasks, so the list is a suggestion for you to approve or change:
-Writing and content; repairs and maintenance (home repair, home services); errands and delivery; video and photo; tech help. Also near the top: cleaning, design, local checks.
-
 ## Numbers to watch (set targets after the first month; none invented)
 Share of tasks with an offer within 30 minutes (the main one) · active workers in the launch areas · tasks posted and finished · customers who come back · sign-ups by channel · money problems (must stay at zero).
 
