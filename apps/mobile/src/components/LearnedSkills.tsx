@@ -111,7 +111,7 @@ export function LearnedSkills({ desk, refreshKey }: { desk: boolean; refreshKey?
         <Pressable
           onPress={() => setOpen((o) => !o)}
           accessibilityRole="button"
-          accessibilityLabel={open ? 'Show less skills' : 'Show more skills'}
+          accessibilityLabel={open ? 'Show fewer skills' : 'Show more skills'}
           style={({ pressed }) => ({
             alignSelf: 'flex-start',
             flexDirection: 'row',

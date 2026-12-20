@@ -118,7 +118,7 @@ export function IdeasScreen() {
   const open = (idea: Idea) => go('ideaDetail', { ideaId: idea.id });
   const filtering = status !== null || search !== '';
 
-  const heading = <RNText style={tx('800', 24, t.colors.ink, { letterSpacing: -0.6 })}>Help shape taskdrop.</RNText>;
+  const heading = <RNText style={tx('800', 24, t.colors.ink, { letterSpacing: -0.6 })}>Help shape TaskDrop.</RNText>;
   const intro = (
     <RNText style={tx('400', 14, t.colors.muted, { marginTop: 6, lineHeight: 21 })}>
       Suggest what we should build next, and vote for what you want. We read every idea, and tell you when one is planned or live.

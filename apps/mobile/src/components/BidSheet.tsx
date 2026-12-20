@@ -187,7 +187,7 @@ export function BidSheet({
   const submit = async (safetySeen = false) => {
     if (guest) {
       if (!price.trim()) return flash('Enter your price');
-      if (pitch.trim().length < 10) return flash('Tell the customer a little about why you');
+      if (pitch.trim().length < 10) return flash('Tell the customer a little about why you are a good fit');
       keepFields.current = true;
       return needAccount('offer', () =>
         alive.current ? submitRef.current() : flash('Your account is ready. Open the task again to send your offer.'),
@@ -195,7 +195,7 @@ export function BidSheet({
     }
     if (!userId) return flash('Sign in to send an offer');
     if (!price.trim()) return flash('Enter your price');
-    if (pitch.trim().length < 10) return flash('Tell the customer a little about why you');
+    if (pitch.trim().length < 10) return flash('Tell the customer a little about why you are a good fit');
     const timed = timingFields(timing, noDate ? null : task.due_at, Date.now(), existing?.proposed_due_at);
     if ('error' in timed) return flash(timed.error);
     // A job with a place is in person; one without is remote.

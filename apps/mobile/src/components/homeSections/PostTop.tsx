@@ -499,7 +499,7 @@ export function PostTop({ footer }: { footer?: React.ReactNode }) {
             line={areaName ? `near ${areaName}` : 'on TaskDrop'}
             value={shownPulse ? String(shownPulse.doneToday) : '–'}
             onPress={openLive}
-            a11y={`${shownPulse ? shownPulse.doneToday : 'No'} tasks done today. Opens what is live near you`}
+            a11y={`${shownPulse ? shownPulse.doneToday : 'No'} ${shownPulse?.doneToday === 1 ? 'task' : 'tasks'} done today. Opens what is live near you`}
           />
           <StatTile
             label="Busy on TaskDrop"

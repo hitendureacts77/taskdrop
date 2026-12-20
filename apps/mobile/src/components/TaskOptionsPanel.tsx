@@ -185,7 +185,7 @@ function FlashCountdown({ msLeft }: { msLeft: number }) {
         gap: 16,
         overflow: 'hidden',
       }}
-      accessibilityLabel={`Flash Drop, ${mins} minutes ${secs} seconds left`}
+      accessibilityLabel={`Flash Drop, ${mins} ${mins === 1 ? 'minute' : 'minutes'} ${secs} ${secs === 1 ? 'second' : 'seconds'} left`}
     >
       <View style={{ width: 96, height: 96, alignItems: 'center', justifyContent: 'center' }}>
         {ring(0)}

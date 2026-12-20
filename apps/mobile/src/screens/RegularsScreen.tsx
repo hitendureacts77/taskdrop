@@ -113,7 +113,7 @@ export function RegularsScreen() {
     <Pressable
       onPress={() => setNotifyAll(true)}
       accessibilityRole="button"
-      accessibilityLabel={`Notify all ${count} regulars about a task`}
+      accessibilityLabel={`Notify all ${count} ${count === 1 ? 'regular' : 'regulars'} about a task`}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
