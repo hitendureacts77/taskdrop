@@ -29,7 +29,7 @@
 7. **Waiting for your paste** of the new store name and short description into Play Console (the text is in `docs/PLAY_STORE.md`).
 8. [x] **`EXPO_PUBLIC_APP_URL` on production · Done 18 Dec (Claude):** it is set in the `web-production` environment (since 27 Nov); the production sitemap answers 200 and the route pages carry their canonical link.
 9. **Waiting for your look** at `apps/mobile/public/og.jpg`, and a try at sharing the website link on WhatsApp.
-10. **Waiting for your OK before the production release** (nothing is changed on production without it): the `ai-helper` function is missing on production (Sentry alarm). Any beta update (OTA) or EAS publish also waits for your word.
+10. **Waiting for your Approve before the production release** (nothing is changed on production without it). **20 Dec:** the release waiting since 19 Dec (run 50503016324) was cancelled and replaced by run 50620659988 on commit `7b923a77`, waiting for your Approve; production is not changed. After it runs: switch on the Custom Access Token hook on production (H107). Also: the `ai-helper` function is missing on production (Sentry alarm). Any beta update (OTA) or EAS publish also waits for your word.
 
 **Pending on Claude's side (kept open, 2 Dec):**
 - Look once at the browser tests ("End-to-end" and "Two-person test") on the last merges; they were still queued. Fix at once if red. · 3 Dec: the 4 red tests were out of date after recent screen changes (fixed in PR 790, now passing). The next full run found 10 more out of date or broken (the guest map tab, the sign-up walkthrough, the under-18 wording); being fixed now.
@@ -46,7 +46,7 @@ The progress of the whole review is in `docs/APPLICATION_ANALYSIS_AND_IMPROVEMEN
 **Production and sign-in**
 
 - [x] **Production release · Done 11 Dec:** run 48597768662, tag `production-20261211-0315`, commit `c6d4951f`.
-- [ ] **WhatsApp sign-in on production (S.6):** 11 Dec: you decided not to use your personal number. WhatsApp sign-in stays on staging only for now (switched on there); production keeps WhatsApp sign-in off until you get the new SIM. Waiting for your new SIM, then say "new SIM ready".
+- [ ] **WhatsApp sign-in on production (S.6):** 11 Dec: you decided not to use your personal number. WhatsApp sign-in stays on staging only for now (switched on there); production keeps WhatsApp sign-in off until you get the new SIM. Options kept 19 Dec: Vi or Airtel; ask your dad first (see [S.6](#tS-6)). Waiting for your new SIM, then say "new SIM ready".
 - [x] **Google sign-in showing taskdrop.in (2.22 (e))** · Done 19 Dec 2026 (Claude, on your word): a real Google sign-in on `www.taskdrop.in` with your `hitendu7` account came back signed in to the existing account. Google's screen says "Sign in to taskdrop.in", with no supabase.co address.
 
 **Screens you approved (design board)**
@@ -71,7 +71,7 @@ The progress of the whole review is in `docs/APPLICATION_ANALYSIS_AND_IMPROVEMEN
 
 - [x] **Admin lists (E9, E12, E16, E18, E20, E21, E22, admin side of G6) · Done 11 Dec:** you said the design picks are done.
 - [x] **Find work map on a short screen · Done 11 Dec:** you said the design picks are done. (Found 4 Dec): in a browser under 500 px tall (a phone turned sideways, e.g. 800 x 360) the map is only about 83 px high and the bottom sheet covers all of it. PR 845 fixed the zoom, not this, and the size tests do not check it. Fix drawn 5 Dec ([two options](design/short-screen-map/index.html)); option 1 (slim bar) or option 2 (side card).
-- [ ] **Phone checks · mostly done 18 Dec (Claude, TaskDrop Staging over USB):** long scrolling smooth (1 to 9% slow frames); My tasks page-by-page list works; PRs 820 and 822 are in the installed app; no unlabeled buttons on Home, Find work, My Work, My tasks and Money (D7, D10; only the Hire/Earn switch is a plain view); animations look smooth (C11); the app is 55.8 MB, arm64 only (C16). **Bug found and fixed:** Find work "Show 5 more" did nothing (PR 1100, merged; reaches the phone with the staging update). Swipe between in-screen tabs works on Profile edit; Account, Task detail, Task manage and My tasks are still to check (the phone locked). **19 Dec: the last four swipe checks pass** (Account, Task detail, Task manage and My tasks: one swipe moves one tab and back). Left: Find work "Show 5 more" still does nothing on the phone, because the installed update is from 17 Dec and the fix (PR 1100) was merged on 18 Dec; look again after the next staging update.
+- [ ] **Phone checks · mostly done 18 Dec (Claude, TaskDrop Staging over USB):** long scrolling smooth (1 to 9% slow frames); My tasks page-by-page list works; PRs 820 and 822 are in the installed app; no unlabeled buttons on Home, Find work, My Work, My tasks and Money (D7, D10; only the Hire/Earn switch is a plain view); animations look smooth (C11); the app is 55.8 MB, arm64 only (C16). **Bug found and fixed:** Find work "Show 5 more" did nothing (PR 1100, merged; reaches the phone with the staging update). Swipe between in-screen tabs works on Profile edit; Account, Task detail, Task manage and My tasks are still to check (the phone locked). **19 Dec: the last four swipe checks pass** (Account, Task detail, Task manage and My tasks: one swipe moves one tab and back). Left: Find work "Show 5 more" still does nothing on the phone, because the installed update is from 17 Dec and the fix (PR 1100) was merged on 18 Dec; look again after the next staging update. **20 Dec:** that staging update is published (group 259ebf0d-0330-472f-9fda-4aebb187b0cb, commit 7b923a77, channel staging) and carries the "Show 5 more" fix (PR 1100) and the Sentry EU reports, but no phone was connected, so it is not seen on a phone yet. Open: plug in the phone, open the app twice, check "Show 5 more".
 - [x] **H11 money tests · Done 19 Dec 2026:** the real Razorpay TEST webhook is proven on staging (a real test checkout, the money held only by Razorpay's own signed messages, a repeat changes nothing, a bad signature is refused in CI test d), and the dispute-then-decide test runs as test_admin in the staging admin, both release and refund, with the money right for both sides (PR 1106, `npm run test:e2e:live`, run by hand). **`refund.processed` settled 19 Dec:** the test webhook is not subscribed to it, and nothing needs it: the server marks a refund from Razorpay's own reply and acts only on `refund.failed`, which is subscribed; all 13 test refunds show "processed" at Razorpay. Open: the admin's dispute decision timed out once on the slow staging database (G11); two test payouts "due 9000" sit in staging admin Payouts.
 - [ ] **G10 and H17:** partly done. G10 needs the bigger database (G11, yours).
 - [x] **Admin CI (Claude) · Done 12 Dec (admin PR 149):** the types check now uses Supabase CLI 3.5.0 (pinned), the same as the production restore job.
@@ -171,9 +171,9 @@ Launch day is about **two weeks after the last of these three clocks finishes** 
 | 1 | **Book the CA** (S.2). It is the most important task in the plan: S.8 and decisions 10 and 17 wait for it | Release to production once the tests on the newest code are green (R.2) |
 | 2 | Send the Plan B questions to Razorpay (S.4) and the brief to two lawyers (S.3). Decision 59 if Razorpay says no | Run the release when the tests are green and send you the Approve link (R.2) |
 | 3 | **Name your 2 or 3 launch areas** (decision 38) · **Done 9 Dec: Hyderabad** | Finish the design picks already made: ask box first, the tucking Post button, the guest sign-in sheet (R.2) |
-| 4 | Get the new SIM for production WhatsApp sign-in, then say "new SIM ready" (S.6) | Set up WhatsApp sign-in on production (S.6) |
+| 4 | Ask your dad which SIM to take (Vi or Airtel), get the new SIM for production WhatsApp sign-in, then say "new SIM ready" (S.6) | Set up WhatsApp sign-in on production (S.6) |
 | 5 | Message **20** people for the Google Play test (3.3). Finding them takes days | Admin list fixes, once you trust the admin folder (R.2) |
-| 6 | Your clicks (Claude did the rest on 13 Dec): sign in to the production ImageKit account for its 2-step scan and usage alerts (2.1c, 2.2); keep or remove the Moesif Chrome extension (2.3); read the guide (2.4, 2.10 proof 6); turn on Spaceship's two-step sign-in (2.23 step 3; the transfer lock, Google branding and one production test task were done 19 Dec); sign in to the production admin once (5.12) | |
+| 6 | Your clicks (Claude did the rest on 13 Dec): sign in to the production ImageKit account for its 2-step scan and usage alerts (2.1c, 2.2); keep or remove the Moesif Chrome extension (2.3); read the guide (2.4, 2.10 proof 6); turn on Spaceship's two-step sign-in (2.23 step 3; the transfer lock, Google branding and one production test task were done 19 Dec); ~~sign in to the production admin once (5.12)~~ **done 20 Dec** (Claude, with Google as the admin account, on your word) | |
 | 7 | Your looks: the phone and laptop checks in Step 1, the 5-person test (1.13, 1.16) and the admin (1.22) | |
 
 <details id="c-17-nov">
@@ -203,7 +203,7 @@ Launch day is about **two weeks after the last of these three clocks finishes** 
 - [x] **2.22 (b)** Spaceship · Done 19 Dec 2026: the transfer lock is ON (public domain record says "client transfer prohibited"). The `admin@taskdrop.in` forwarding is dropped (the public address is `taskdropsupport@gmail.com`). Leave the old forwarding on until the three 18 Dec escrow replies (Castler, Escrowpay, ICICI) arrive.
 - [x] **2.22 (c)** Set the three `EXPO_PUBLIC_..._EMAIL` settings on Vercel to `admin@taskdrop.in` (5 minutes; since 19 Dec 2026 the app ignores them and always shows `taskdropsupport@gmail.com`) · Done 13 Dec (Claude: Vercel `taskdrop`, the GitHub `web-staging` and `web-production` settings and `.env.all-secrets`)
 - [x] **2.22 (d)** Google sign-in screen branding · Done 19 Dec 2026 (Claude): name, home page, privacy, terms and domains were already right; `taskdropsupport@gmail.com` added as a developer contact. The support email is still `hitendureacts@gmail.com`, because Google offers only accounts that belong to the project. No logo uploaded (it starts Google's verification).
-- [ ] **2.23 step 3** Spaceship: transfer lock is ON (checked 19 Dec in the public domain record). Waiting for your two-step sign-in (your phone's authenticator scans the code)
+- [ ] **2.23 step 3** Spaceship: transfer lock is ON (checked 19 Dec in the public domain record). Waiting for your two-step sign-in (your phone's authenticator scans the code). 20 Dec: waiting for your Spaceship password and phone
 - [x] **Decision 53** (custom domain for production) · Closed: answered 27 Nov, no for now, look again in Step 7
 - [ ] **2.22 (e), checked 3 Dec:** the question was how Google's screen can say TaskDrop instead of `...supabase.co`. Google shows the name only after brand verification, and every domain in the app must be proven yours, which `supabase.co` cannot be (our reading of Google's rules, not tried). Free way chosen 3 Dec and built (PR 816). Both redirect addresses are saved on the Google client and `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` is set on Vercel. **On in the live site (checked 5 Dec):** the `taskdrop.in` code now carries the Google web client ID; waiting for your one Google sign-in there to check it. Saying "TaskDrop" needs Google brand verification (may be refused while Android and admin still use `supabase.co`). The Android app (needs a new build) and the admin are not changed
 
@@ -1601,6 +1601,7 @@ If Razorpay says no to 1, the direct-pay pilot stays the way to start.
 
 **A way the plan had missed: PayU Split Settlements (found 19 Dec 2026, not confirmed by PayU).** PayU's documents describe the flow you want: the poster pays, PayU holds the worker's share until TaskDrop calls "release", then PayU pays the worker's bank account and TaskDrop's commission settles to TaskDrop. Workers can join as individuals with a PAN. RBI's ₹40 lakh rule covers paying a **third party**; it sets no turnover limit for paying a merchant the payment company onboarded itself. No turnover rule was found on the PayU pages read, but only PayU can confirm it.
 
+- **20 Dec (waiting for you):** the Split Settlements question is typed into PayU's query form (help.payu.in/raise-ticket: Prospective Merchant, New Product Inquiry, Split settlement) and **not sent yet**. The PayU sign-up form has your email and website filled in and is **not submitted**. Both wait for you: the robot check, your mobile number, a password and the OTP.
 - **Waiting for your PayU sign-up and question:** the 18 Dec ticket asked about **Payouts**, a different product. Ask about **Split Settlements** with the ready text in [docs/integrations/payu-split.md](integrations/payu-split.md), section 5.
 - **Milestones:** each step would be its own payment and its own hold. Not built; today the money is released once.
 - **If PayU says yes:** decision 3 (Razorpay) needs your change, then Claude adds PayU beside Razorpay. Nothing is built before that.
@@ -1713,7 +1714,19 @@ This usually takes 1 to 3 weeks. One thing to check with a CA: GST law has speci
 </details>
 
 <details id="tS-6" data-short="WhatsApp sign-in">
-<summary>[YOU] <b>S.6</b> WhatsApp sign-in, no SMS <small>· You said no SMS at all, 3 Dec · staging works (Meta test number: only numbers added there, up to 5, can use it) · the sign-in screen now hides the number box and "Text me a code" when phone sign-in is switched off · 11 Dec: personal number dropped; staging only for now, production waits for your new SIM · production webhook token made and stored, production Meta app "TaskDrop" created 3 Dec (you agreed to Meta's terms) · production release waiting for the browser tests to pass</small></summary>
+<summary>[YOU] <b>S.6</b> WhatsApp sign-in, no SMS <small>· You said no SMS at all, 3 Dec · staging works (Meta test number: only numbers added there, up to 5, can use it) · the sign-in screen now hides the number box and "Text me a code" when phone sign-in is switched off · 11 Dec: personal number dropped; staging only for now, production waits for your new SIM (Vi or Airtel, ask your dad first) · production webhook token made and stored, production Meta app "TaskDrop" created 3 Dec (you agreed to Meta's terms) · production release waiting for the browser tests to pass</small></summary>
+
+**Which SIM to buy, 19 Dec (waiting for your pick: Vi or Airtel):** the number runs on Meta's servers, so it needs no monthly plan. It must stay yours, though: a prepaid number can be deactivated after 90 days without use, and then sign-in stops and the number can go to someone else. One small recharge plus one call about every 80 days (5 a year) keeps it.
+
+- [ ] **Ask your dad** what he says from his experience: which SIM stays active with small recharges, Vi or Airtel, and how often he recharges.
+- [ ] Pick Vi or Airtel, buy the SIM, do not install WhatsApp on it, then say "new SIM ready".
+
+| Option | Smallest recharge | 5 recharges a year | Rule for keeping the number |
+|---|---|---|---|
+| **Vi** (cheapest) | ₹99 for 28 days, only 15 in some areas | about ₹495 | Not confirmed on Vi's own site; ask the shop: "If I recharge ₹99 every 80 days and make one call each time, will my number stay active?" |
+| **Airtel** (Claude's suggestion, safer) | ₹128 for 30 days | about ₹640 | On Airtel's site: after 90 unused days it takes ₹20 from the main balance and keeps the number 30 more days, while there is balance |
+
+Either way, keep about ₹100 as main balance (a talktime top-up, not a plan) and set a phone reminder every 80 days. Prices are from October and November 2026 listings; check them in the shop.
 
 **Update, 3 Dec (you: "I don't want SMS, just WhatsApp sign-in, for staging and production"):** SMS is dropped: no Message Central, MSG91 or DLT, and the older SMS notes below are history only. **Done:** the sign-in screen follows the admin switch for phone sign-in (off: no number box, no "Text me a code"; WhatsApp, Google and username stay). Staging keeps phone sign-in on, because its code is shown on screen (no SMS is sent) and the tests use it. **Left:** (1) your number; (2) a production release, which carries the WhatsApp server code and everything else merged since 2 Dec; (3) Claude makes the production Meta app, webhook and `PROD_WHATSAPP_*` keys; (4) in production, WhatsApp on and phone sign-in off.
 
@@ -4806,9 +4819,13 @@ start 2.20
 </details>
 
 <details id="t2-24" data-short="Data in India">
-<summary>[BOTH] <b>2.24</b> Data in India where possible (DPDP) <small>· Code merged 18 Nov (PR 417, migration 192 live on staging); ImageKit Mumbai (20 Nov); Sentry EU org created 20 Nov; DSNs and upload token saved 13 Dec (Claude, with your yes); staging's server, website and admin moved to the EU 16 Dec (PR 1057, admin 155), phones with the next APK, production not changed · Sentry EU token Done 17 Dec in both staging Vercel projects · 19 Dec: `eas.json` staging profiles on the EU DSN (PR 1103); the admin's EU DSN points at its own project (id differs from the app's) · `taskdrop-admin` confirmed in the taskdrop-eu org 19 Dec (seen in your Chrome) · left: the phones by the next staging OTA once the `EXPO_PUBLIC_SENTRY_DSN` CI secret is the EU one; the Privacy Policy line changes with the production release</small></summary>
+<summary>[BOTH] <b>2.24</b> Data in India where possible (DPDP) <small>· Code merged 18 Nov (PR 417, migration 192 live on staging); ImageKit Mumbai (20 Nov); Sentry EU org created 20 Nov; DSNs and upload token saved 13 Dec (Claude, with your yes); staging's server, website and admin moved to the EU 16 Dec (PR 1057, admin 155), phones with the next APK, production not changed · Sentry EU token Done 17 Dec in both staging Vercel projects · 19 Dec: `eas.json` staging profiles on the EU DSN (PR 1103); the admin's EU DSN points at its own project (id differs from the app's) · `taskdrop-admin` confirmed in the taskdrop-eu org 19 Dec (seen in your Chrome) · left: the phones by the next staging OTA once the `EXPO_PUBLIC_SENTRY_DSN` CI secret is the EU one; the Privacy Policy line changes with the production release · 20 Dec: the staging update that moves phones to the EU is published</small></summary>
 
 **16 Dec:** staging's server, website and admin now report to the EU Sentry account (PR 1057, admin 155); production is not changed. Phones stay on the US account until the next APK: the change waits on the branch `wait/sentry-eu-phones-next-apk`, because it would stop over-the-air updates for installed apps. Done 17 Dec: `SENTRY_AUTH_TOKEN_TASKDROP_EU` was set (sensitive; production + preview) on both staging Vercel projects `taskdrop` and `taskdrop-admin`, so the user site's source maps upload to the EU account on its next deploy. Admin source maps go to Sentry EU: code done 16 Dec (`next.config.mjs`, admin commit ebd80e5), token set 17 Dec; still to confirm that a `taskdrop-admin` project exists in the taskdrop-eu org. All four alerts now exist in the EU account. The US account stopped taking errors about 5 Dec (last alert fired 5 Dec) and its allowance returns about 22 Dec. PR 1049 added Sentry budgets and a daily "monitoring_down" admin alert.
+
+**20 Dec 2026 (staging phones):** the staging OTA was published (update group 259ebf0d-0330-472f-9fda-4aebb187b0cb, from commit 7b923a77, channel staging, runtime 3419b38f; the update server returns it). Phones' JavaScript error reports move to the EU with this update, and the source map was uploaded to taskdrop-eu. Production is not changed. Not yet seen on a phone (none was connected).
+
+- [ ] **Claude, open:** the Expo `preview` environment variable `EXPO_PUBLIC_SENTRY_DSN` still holds the old US address. Change it to the EU one, or every staging update needs it set by hand.
 
 **Why:** you asked to keep third-party services in India where possible. Claude checked first (17 Nov 2026): India's DPDP Act 2023 and the DPDP Rules 2025 do **not** require data to stay in India for a normal company (section 16 allows transfer to any country the government has not blacklisted, and none is). Only payment data must stay in India (RBI), and Razorpay already complies. So this task moves what can move and tells people honestly about the rest (decision 55).
 
@@ -4948,9 +4965,9 @@ It is counted in the same database call as the per-person limit, so there is no 
 
 **Waiting for you now:**
 
-1. CLICK: add a second Google Cloud budget alert at ₹500. Tried by Claude 16 Dec: Google first asks for your identity verification (due 19 Feb 2027) or your own tick on "I understand the risk". The ₹100 alert for the whole billing account already works.
-2. CLICK: check the ImageKit production usage emails are on. Tried 16 Dec: signed out, needs your sign-in.
-3. Spaceship auto-renew: **you decided 17 Dec to leave this OFF** (declined). No action — skip this step.
+1. CLICK: add a second Google Cloud budget alert at ₹500. Tried by Claude 16 Dec: Google first asks for your identity verification (due 19 Feb 2027) or your own tick on "I understand the risk". **Tried again 20 Dec: still blocked by Google's identity-verification notice (due 19 Feb 2027); waiting for you.** The ₹100 alert for the whole billing account and the taskdrop-production-monthly alert are there.
+2. CLICK: check the ImageKit production usage emails are on. Tried 16 Dec: signed out, needs your sign-in. **Tried again 20 Dec:** Chrome is signed in to a different, empty ImageKit account, so this still waits for your sign-in to the production one.
+3. Spaceship auto-renew: **you decided 17 Dec to leave this OFF** (declined). No action — skip this step. Still OFF on 20 Dec.
 
 **On launch day (task 6.1):** Supabase Pro with Spend Cap ON; Cloudflare Workers Paid with a $10 alert and a $15 limit; WhatsApp on prepaid credits (about ₹1,000) so it has a hard stop; recheck the Inngest and Sentry plans; if the AI key ever goes paid, set an AI Studio spend cap of $5 first.
 
@@ -5642,7 +5659,7 @@ Do the switch-over, one step at a time.
 **Goal:** on launch day, the launch city already has workers waiting, the public pages can be found on Google, and you know which messages work. The full strategy is in the **Marketing playbook** section below; these are the tasks.
 
 <details id="t4-1" data-short="City and task types">
-<summary>[BOTH] <b>4.1</b> Confirm the launch city and find the first task types <small>· 30 minutes</small></summary>
+<summary>[BOTH] <b>4.1</b> Confirm the launch city and find the first task types <small>· 30 minutes · Drafted 20 Dec 2026, waiting for your approval</small></summary>
 
 **Why:** a marketplace dies when a posted task gets no offer. One city that is full of workers beats ten empty ones.
 
@@ -5658,11 +5675,23 @@ Show me the first five task types, from what posters and workers post.
 
 4. Reply "approved" or change the list.
 
+**Draft, 20 Dec 2026 (a suggestion, waiting for your approval).** Claude read staging only (read-only counts by category, no names or personal data; production not touched). **Staging data is fake and full of automatic test tasks, so these counts show what the test data holds, not what Hyderabad will ask for.** Workers = different workers who sent an offer on tasks of that type.
+
+| # | Task type (as named in the app) | Tasks on staging | Workers who sent offers |
+|---|---|---|---|
+| 1 | Writing & Content | 375 | 56 |
+| 2 | Repairs & Maintenance (close to Home repair: 82 tasks, 63 workers; and Home Services: 92 tasks, 55 workers) | 146 | 55 |
+| 3 | Errands & Delivery (close to Errands: 41 tasks, 38 workers) | 66 | 48 |
+| 4 | Video & Photo | 41 | 38 |
+| 5 | Tech help | 41 | 38 |
+
+Next in line: Design (40), Cleaning (40), Local Checks & Info (37). About 2,900 staging tasks have no category and are left out. Claude's suggestion for Hyderabad: lead with home repairs and cleaning, errands and delivery, tech help, and the online types (writing, video and photo), because the plan's launch posts and wedges already name them. You decide.
+
 **Done when:** Claude has recorded the city and the five task types you approved.
 </details>
 
 <details id="t4-2" data-short="Marketing plan + 30 days">
-<summary>[BOTH] <b>4.2</b> Your one-page marketing plan and the first 30 days of posts <small>· your time: 45 minutes</small></summary>
+<summary>[BOTH] <b>4.2</b> Your one-page marketing plan and the first 30 days of posts <small>· your time: 45 minutes · Drafted 20 Dec 2026 (`docs/MARKETING.md`, `docs/MARKETING_30_DAYS.md`), waiting for your approval</small></summary>
 
 **Why:** a plan written down once saves you deciding every day what to post.
 
@@ -5681,6 +5710,8 @@ write my marketing plan and the first 30 days of posts
 
 3. Read both. Change anything that does not sound like you. Reply "approved".
 4. TELL Claude: "done 4.2".
+
+**Draft, 20 Dec 2026:** both files are written and waiting for your approval. No third-party skills were installed (Claude wrote them from this plan, decision 43 and `docs/marketing/`). The line-up-20-workers task (4.6) was removed on 20 Dec and is not in the plan.
 
 **Done when:** `docs/MARKETING.md` and the 30-day calendar are approved.
 </details>
@@ -5809,18 +5840,20 @@ write the explainer script for episode 1
 </details>
 
 <details id="t4-8" data-short="Launch posts">
-<summary>[BOTH] <b>4.8</b> Prepare the launch posts <small>· 1 hour</small></summary>
+<summary>[BOTH] <b>4.8</b> Prepare the launch posts <small>· 1 hour · Checked against the app and plan 20 Dec 2026, drafts ready, waiting for your approval</small></summary>
 
 These are first drafts. Change anything that does not sound like you. The rules: real people only, no fake reviews, no AI "customers", one post per community, follow each community's self-promotion rules, and post on Reddit by hand.
+
+**Checked against the plan on 20 Dec 2026 (waiting for your approval; nothing is posted).** Fixed: "live in Hyderabad today" now names the launch areas (decision 38); the task types are no longer promised before 4.1; "pay only when the work is done" in the WhatsApp text is now the same hold wording as the others. The lines about the payment being held are true only once the money flow is live (CA S.2, lawyer S.3); delete them if they are not true on launch day. There is no "verified" mark in any draft (dropped 19 Dec), fees are shown in the app before anyone pays, and payouts go to UPI or bank. The 30-day posts are in `docs/MARKETING_30_DAYS.md`.
 
 **LinkedIn (founder story):**
 
 ```say
 I built taskdrop. because asking for help is still harder than it should be. Finding someone to fix a tap, carry a sofa or design a logo usually means ten phone calls and a guess about the price.
 
-On taskdrop. you describe the job in plain words, people nearby (or online) send offers with their own price, and you choose. Your money is held until you approve the work, so both sides are protected.
+On taskdrop. you describe the job in plain words, people nearby (or online) send offers with their own price, and you choose. [Keep only if true on launch day:] Your payment is held until you approve the work, so both sides are protected.
 
-We are live in Hyderabad today, starting with home repairs, cleaning, moving help, tutoring and online work. If you need something done, or want to earn on your own time, try it: [the production web address from 5.10]
+We are live in [your 2 or 3 launch areas] of Hyderabad, starting with the task types you approved in 4.1, plus online work. If you need something done, or want to earn on your own time, try it: [the production web address from 5.10]
 
 I'd love your honest feedback.
 ```
@@ -5830,7 +5863,7 @@ I'd love your honest feedback.
 ```say
 Title: I built a local app for getting small jobs done in Hyderabad; looking for honest feedback
 
-Hi all, I'm a Hyderabad-based founder. I made taskdrop.: you post a job (fix a tap, help moving, cleaning, tutoring, online work), people nearby send offers with their price, and you pick one. The payment is held until you approve the work.
+Hi all, I'm a Hyderabad-based founder. I made taskdrop.: you post a job (fix a tap, help moving, cleaning, tutoring, online work), people nearby send offers with their price, and you pick one. [Keep only if true on launch day:] The payment is held until you approve the work.
 
 It launched today and I personally answer every message. What would make you trust an app like this for jobs at home? Link in the comments if the rules allow it.
 ```
@@ -5838,7 +5871,7 @@ It launched today and I personally answer every message. What would make you tru
 **WhatsApp (friends and groups):**
 
 ```say
-taskdrop. is live in Hyderabad 🎉 Post any small job in plain words, get offers from people nearby or online, and pay only when the work is done. Need something done, or want to earn on your own time? [the production web address from 5.10]
+taskdrop. is live in [your launch areas] in Hyderabad 🎉 Post any small job in plain words and get offers from people nearby or online. [Keep only if true on launch day: your payment is held until you approve the work.] Need something done, or want to earn on your own time? [the production web address from 5.10]
 ```
 
 **Product Hunt tagline (60 characters at most) and first comment:**
@@ -5846,7 +5879,7 @@ taskdrop. is live in Hyderabad 🎉 Post any small job in plain words, get offer
 ```say
 Tagline: Ask for anything. Someone gets it done for you.
 
-First comment: Hi Product Hunt! taskdrop. is a task marketplace for India: post a job in plain words, people nearby or online send offers, and the money is held until you approve the work. Local and remote tasks, UPI payments, one account to hire and earn. We started in Hyderabad and I'd love your feedback on the posting flow.
+First comment: Hi Product Hunt! taskdrop. is a task marketplace for India: post a job in plain words, people nearby or online send offers, [Keep only if true on launch day:] and the money is held until you approve the work. Local and remote tasks, UPI payments, one account to hire and earn. We started in Hyderabad and I'd love your feedback on the posting flow.
 ```
 
 **Show HN:**
@@ -6769,7 +6802,7 @@ Prove that staging and production are separate.
 </details>
 
 <details id="t5-12" data-short="Cloudflare hosting">
-<summary>[BOTH] <b>5.12</b> Move web hosting from Vercel to Cloudflare (start now, owner 22 Nov) <small>· your time: about 45 minutes in total · user web free, admin $5 a month from money day · steps 1 to 5, 7 and 8 done 27 Nov · both user websites live on Cloudflare · admin test passed, DNSSEC off · free until money day · production website checked with one test task 19 Dec · waiting for your production admin sign-in</small></summary>
+<summary>[BOTH] <b>5.12</b> Move web hosting from Vercel to Cloudflare (start now, owner 22 Nov) <small>· your time: about 45 minutes in total · user web free, admin $5 a month from money day · steps 1 to 5, 7 and 8 done 27 Nov · both user websites live on Cloudflare · admin test passed, DNSSEC off · free until money day · production website checked with one test task 19 Dec · production admin sign-in Done 20 Dec (Claude, Google as the admin account, on your word: the dashboard loaded with live numbers; no authenticator code was asked at sign-in; money actions sit behind a separate "Unlock money actions" button)</small></summary>
 
 **Who:** [BOTH]. **Your time:** about 45 minutes in total. **Cost:** $0 a month now (free until money day); from money day the admin is $5/month (Cloudflare Workers Paid), instead of Vercel Pro at $20 per member a month. **Start word:** "start 5.12".
 
@@ -8566,6 +8599,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 
 ## Changelog
 
+- **2026-12-20 (marketing drafts, production admin, waiting items, release, staging phone update)** Drafts ready, **waiting for your approval** (not done): 4.1 (five task types, a suggestion from fake staging data), 4.2 (`docs/MARKETING.md` and `docs/MARKETING_30_DAYS.md`) and 4.8 (launch posts checked against the app and plan). Done 20 Dec: production admin sign-in (Claude, Google as the admin account, on your word; dashboard loaded with live numbers; no authenticator code asked at sign-in; money actions behind "Unlock money actions"). Still waiting for you: the Google Cloud ₹500 alert (blocked by identity verification, due 19 Feb 2027), ImageKit production usage emails (Chrome is in a different, empty ImageKit account), Spaceship two-step sign-in (password and phone; auto-renew stays OFF), PayU (Split Settlements question typed but not sent; sign-up not submitted), S.6 (the SIM). Release: the 19 Dec release 50503016324 was cancelled and replaced by 50620659988 on commit 7b923a77, waiting for your Approve; production not changed; after it, switch on the Custom Access Token hook on production (H107). Staging phone update published 20 Dec (group 259ebf0d-0330-472f-9fda-4aebb187b0cb, commit 7b923a77, channel staging, runtime 3419b38f): Find work "Show 5 more" fix (PR 1100) and Sentry EU reports; not yet seen on a phone (R.2 phone check stays open); open Claude line under 2.24: Expo `preview` variable `EXPO_PUBLIC_SENTRY_DSN` still has the old US address. PR 1122's SIM lines (Vi or Airtel, ask your dad) were carried in here.
 - **2026-12-20 (Task 4.6 removed on your word · Done 20 Dec 2026)** [x] You said "Remove workers 4.6". Task 4.6 (line up 20+ workers in the launch areas) is gone from Step 4, and so is its Gate 4 line "At least 20 workers are lined up"; no other gate changed and no task was renumbered. Lines that pointed at 4.6 or at "20 workers ready" were reworded (Lane 3, the launch-day check, the Monday numbers, the next-area table, decision 38, the risk table). Known effect: launch no longer waits for workers, so the "Posted tasks get no offers" risk rests on the smart alerts (4.5) and on you helping the first users yourself.
 - **2026-12-20 (Sign-in guard switched on for staging, hole H107 · Done 20 Dec 2026; production not changed)** [x] You said "apply on staging". Migration 437 was already there (the deploy applied it when PR 1105 merged); the "Custom Access Token" hook is now on. Checked: the SQL test passes on staging, no existing account is refused, and a seed phone account signed in and refreshed normally before and 6 times after. Production: switch the hook on after the next release.
 - **2026-12-19 (Public pages finished):** task 4.3: the area form, the Categories page and an About page are built, and the app keeps its address. WhatsApp sign-in on production (S.6) was looked at again: everything that can be done without the number is done; it needs the new SIM for one code from Meta.
@@ -8657,6 +8691,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 - **2026-12-03 (F.19 and F.20 merged and live · Done 3 Dec, PRs 796, admin 113, migration 314, OTA f25b09be):** [x] you said "take your own decision and merge them". Both PRs merged after green checks; migration 314 is on staging; a live test on staging filed a chat report with the AI agreeing. Decided: phones get the update now (sent, staging channel); production stays rules-only until the chat check moves to Groq and the privacy line goes through the lawyer brief; the chat clean-up pause while a report is open is accepted.
 - **2026-12-03 (WhatsApp production prep · S.6):** [x] production webhook token stored and Meta app "TaskDrop" created. You are getting a new SIM. The release waits for green browser tests.
 - **2026-12-03 (AI ideas: chat payment check F.19 and morning brief F.20 · Done 3 Dec, migration 314):** [x] you asked for AI ideas, picked the payment-dodge check in chat and the morning brief, and said "handle it in code first, then add AI as an extra layer". **Built:** F.19: rules in the app and the server warn the sender, put a note under the message for the other person and file it in admin Reports; the AI then agrees or doubts on each one and catches money messages the rules missed (staff only, 200 a day, 20 per person). F.20: the 09:00 digest is now the Morning brief with a "Needs a look" list by rules, and an AI note (3 sentences, numbers checked) at 09:10. Free key, cost zero, admin switches for both. Waiting for your look, the privacy choice before production, and "send to phones".
+- **2026-12-19 (SIM for WhatsApp sign-in · S.6):** SIM costs compared. You keep two options, Vi (about ₹495 a year) and Airtel (about ₹640 a year), and will ask your dad from his experience before buying.
 - **2026-12-11 (WhatsApp number · S.6):** you said keep WhatsApp sign-in on staging only; production gets it after your new SIM. Your personal number is not used.
 - **2026-12-03 (WhatsApp number · S.6):** you picked your personal number; keeping WhatsApp on it needs Tech Provider approval from Meta. Waiting for your final pick.
 - **2026-12-03 (WhatsApp only, no SMS · S.6):** [x] you chose WhatsApp sign-in with no SMS. The sign-in screen hides the number box when phone sign-in is switched off. Production setup is waiting for your WhatsApp number and your yes to a release.
