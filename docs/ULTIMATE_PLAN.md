@@ -173,7 +173,7 @@ Launch day is about **two weeks after the last of these three clocks finishes** 
 | 3 | **Name your 2 or 3 launch areas** (decision 38) · **Done 9 Dec: Hyderabad** | Finish the design picks already made: ask box first, the tucking Post button, the guest sign-in sheet (R.2) |
 | 4 | Ask your dad which SIM to take (Vi or Airtel), get the new SIM for production WhatsApp sign-in, then say "new SIM ready" (S.6) | Set up WhatsApp sign-in on production (S.6) |
 | 5 | Message **20** people for the Google Play test (3.3). Finding them takes days | Admin list fixes, once you trust the admin folder (R.2) |
-| 6 | Your clicks (Claude did the rest on 13 Dec): sign in to the production ImageKit account for its 2-step scan and usage alerts (2.1c, 2.2); keep or remove the Moesif Chrome extension (2.3); read the guide (2.4, 2.10 proof 6); turn on Spaceship's two-step sign-in (2.23 step 3; the transfer lock, Google branding and one production test task were done 19 Dec); ~~sign in to the production admin once (5.12)~~ **done 20 Dec** (Claude, with Google as the admin account, on your word) | |
+| 6 | Your clicks (Claude did the rest on 13 Dec): sign in to the production ImageKit account for its 2-step scan and usage alerts (2.1c, 2.2); keep or remove the Moesif Chrome extension (2.3); read the guide (2.4, 2.10 proof 6); ~~turn on Spaceship's two-step sign-in (2.23 step 3)~~ **done 20 Dec** (the transfer lock, Google branding and one production test task were done 19 Dec); ~~sign in to the production admin once (5.12)~~ **done 20 Dec** (Claude, with Google as the admin account, on your word) | |
 | 7 | Your looks: the phone and laptop checks in Step 1, the 5-person test (1.13, 1.16) and the admin (1.22) | |
 
 <details id="c-17-nov">
@@ -203,7 +203,7 @@ Launch day is about **two weeks after the last of these three clocks finishes** 
 - [x] **2.22 (b)** Spaceship · Done 19 Dec 2026: the transfer lock is ON (public domain record says "client transfer prohibited"). The `admin@taskdrop.in` forwarding is dropped (the public address is `taskdropsupport@gmail.com`). Leave the old forwarding on until the three 18 Dec escrow replies (Castler, Escrowpay, ICICI) arrive.
 - [x] **2.22 (c)** Set the three `EXPO_PUBLIC_..._EMAIL` settings on Vercel to `admin@taskdrop.in` (5 minutes; since 19 Dec 2026 the app ignores them and always shows `taskdropsupport@gmail.com`) · Done 13 Dec (Claude: Vercel `taskdrop`, the GitHub `web-staging` and `web-production` settings and `.env.all-secrets`)
 - [x] **2.22 (d)** Google sign-in screen branding · Done 19 Dec 2026 (Claude): name, home page, privacy, terms and domains were already right; `taskdropsupport@gmail.com` added as a developer contact. The support email is still `hitendureacts@gmail.com`, because Google offers only accounts that belong to the project. No logo uploaded (it starts Google's verification).
-- [ ] **2.23 step 3** Spaceship: transfer lock is ON (checked 19 Dec in the public domain record). Waiting for your two-step sign-in (your phone's authenticator scans the code). 20 Dec: you are logged in and the authenticator-app setup was opened, and you sent the 12 backup codes. Claude saved them in `.env.all-secrets` as `RECOVERY_SPACESHIP_1` to `_12` (not here: this repository is public) · backup codes Done 20 Dec. Waiting for your word that two-step sign-in now shows ON
+- [x] **2.23 step 3** Spaceship: transfer lock is ON (checked 19 Dec in the public domain record) and two-step sign-in is ON (you confirmed, 20 Dec). The 12 backup codes are in `.env.all-secrets` as `RECOVERY_SPACESHIP_1` to `_12` (not here: this repository is public) · Done 20 Dec
 - [x] **Decision 53** (custom domain for production) · Closed: answered 27 Nov, no for now, look again in Step 7
 - [ ] **2.22 (e), checked 3 Dec:** the question was how Google's screen can say TaskDrop instead of `...supabase.co`. Google shows the name only after brand verification, and every domain in the app must be proven yours, which `supabase.co` cannot be (our reading of Google's rules, not tried). Free way chosen 3 Dec and built (PR 816). Both redirect addresses are saved on the Google client and `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` is set on Vercel. **On in the live site (checked 5 Dec):** the `taskdrop.in` code now carries the Google web client ID; waiting for your one Google sign-in there to check it. Saying "TaskDrop" needs Google brand verification (may be refused while Android and admin still use `supabase.co`). The Android app (needs a new build) and the admin are not changed
 
@@ -3464,7 +3464,7 @@ A new idea for a check becomes one round ("charter") of the debug loop. It does 
 | 7 | **The money flow, Plan B** (2.21): locked 18 Nov, design written, build under way; real money after Razorpay's written answer and the lawyer's yes | Claude, then you | see 2.21 | Gate 2b, then Step 5 |
 | 8 | **The AI attacker** (2.16), on the finished Plan B code, then one small paid tester (decision 30) | Both | 45 minutes of yours | Gate 2b |
 | 9 | **Tick Gate 2b.** Then Step 5 (production) may start once Gates 3 and 4 also pass | Claude | | Step 5 |
-| + | **Added 17 Nov, any time before Gate 2b:** hide your Gmail and the backend address (2.22 parts b, c, d) and the Spaceship lock and two-step check (2.23 step 3). The code part and the DNS records are done | You | about 30 minutes | Gate 2b, and before any real user sees the sign-in screen |
+| + | **Added 17 Nov, any time before Gate 2b:** hide your Gmail and the backend address (2.22 parts b, c, d) and the Spaceship lock and two-step check (2.23 step 3, **done 20 Dec**). The code part and the DNS records are done | You | about 30 minutes | Gate 2b, and before any real user sees the sign-in screen |
 
 **Beside these, during the 14 tester days:** the debug loop (2.19), one round at a time. Gate 3 waits for it to settle; Gate 2b does not.
 
@@ -3550,7 +3550,7 @@ Do them in this order. Google and GitHub come first, because other sites let you
 3. **Razorpay.** CLICK: https://dashboard.razorpay.com → **Account & Settings** → look for **Security** or **Two-factor authentication** → turn it on.
 4. **Vercel.** CLICK: https://vercel.com → your photo → **Account Settings** → **Authentication** → turn on two-factor.
 5. **Supabase.** CLICK: https://supabase.com/dashboard → your photo → **Account preferences** → **Security** → add an authenticator app.
-6. **Spaceship** (it controls where `taskdrop.in` points). CLICK: https://www.spaceship.com → your account → **Security** → turn on two-factor. Backup codes saved 20 Dec in `.env.all-secrets` as `RECOVERY_SPACESHIP_1` to `_12`.
+6. **Spaceship** (it controls where `taskdrop.in` points). CLICK: https://www.spaceship.com → your account → **Security** → turn on two-factor. **Done 20 Dec** (you confirmed it is ON). Backup codes are in `.env.all-secrets` as `RECOVERY_SPACESHIP_1` to `_12`.
 7. **Expo.** CLICK: https://expo.dev → your photo → **Account settings** → **Two-factor authentication**.
 8. Each site shows **recovery codes** when you turn this on. Save each set in `.env.all-secrets`, named `RECOVERY_` plus the site (for example `RECOVERY_GITHUB_1`), and refresh the backup (2.1). Without them, a lost phone locks you out.
 9. Later, as you make each new account (Sentry, Inngest, ImageKit, MSG91, and every production account in Step 5), turn on 2-step sign-in the same day. (Your decision 2 Dec: production accounts only; Inngest and production ImageKit are task 2.1c.) If a site only offers SMS codes, use SMS: it is better than nothing.
@@ -4790,7 +4790,7 @@ start 2.20
 </details>
 
 <details id="t2-23" data-short="DNS check">
-<summary>[BOTH] <b>2.23</b> taskdrop.in's DNS: checked, stay on Spaceship, add two records <small>· Done 17 Nov (Claude added the records in your Chrome; step 3 is still yours)</small></summary>
+<summary>[BOTH] <b>2.23</b> taskdrop.in's DNS: checked, stay on Spaceship, add two records <small>· Done 17 Nov (Claude added the records in your Chrome) · step 3 Done 20 Dec</small></summary>
 
 **Why:** you heard the domain's DNS should be on Cloudflare for security. Claude checked taskdrop.in's live DNS on 17 Nov 2026:
 
@@ -4810,7 +4810,7 @@ start 2.20
 
 1. **Done 17 Nov.** CLICK Add record: TXT, host `_dmarc`, value `v=DMARC1; p=none; rua=mailto:admin@taskdrop.in; adkim=s; aspf=s`. This only watches. After 4.10 sends real mail and the reports look clean, change `p=none` to `p=quarantine`.
 2. **Done 17 Nov.** CLICK Add record: CAA, host `@`, value `0 issue "letsencrypt.org"` (Vercel's certificates), and a second CAA record `0 iodef "mailto:admin@taskdrop.in"`. Before turning on the Supabase custom domain (2.22 part e), check which certificate company Supabase uses and add it too, or that certificate will fail.
-3. CLICK In Spaceship, check the domain's transfer lock is ON and your Spaceship login has two-step sign-in on.
+3. **Done 20 Dec.** CLICK In Spaceship, check the domain's transfer lock is ON and your Spaceship login has two-step sign-in on.
 4. TELL Claude: "done 2.23" once step 3 is checked.
 
 **Checked 17 Nov:** Spaceship's own nameserver returns the DMARC record and both CAA records (public resolvers catch up within 30 minutes, the records' lifetime). taskdrop.in, www.taskdrop.in and admin.taskdrop.in still load over HTTPS with valid Let's Encrypt certificates, and `security.txt` now shows `admin@taskdrop.in` (2.22 part a is live on the website).
@@ -8599,6 +8599,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 
 ## Changelog
 
+- **2026-12-20 (Spaceship two-step sign-in ON · Done 20 Dec 2026)** [x] 2.23 step 3: you confirmed Spaceship two-step sign-in is ON. With the transfer lock already on, task 2.23 is finished.
 - **2026-12-20 (Spaceship backup codes saved · Done 20 Dec 2026)** 2.23 step 3: the 12 Spaceship backup codes are in `.env.all-secrets` as `RECOVERY_SPACESHIP_1` to `_12`, by name only here because this repository is public. Each works once. Waiting for your word that two-step sign-in shows ON.
 - **2026-12-20 (PayU replies read)** [x] S.4: all four PayU tickets are on PayU's tracking page. Payouts (HR0160171885): nothing confirmed, needs a specialist. Split Settlements (HR8147086169, CL0336281492, XN1234516279): only a standard sales message so far. Still waiting for a real written answer.
 - **2026-12-20 (second PayU ticket)** [x] S.4: the Split Settlements question was also raised from the PayU merchant account, ticket HR8147086169 (follow-up to CL0336281492). Waiting for PayU's written reply, and for you to finish PayU's business details.
