@@ -462,7 +462,7 @@ footer { margin-top: 48px; color: var(--muted); font-size: .85rem; }
 <li><strong>Waiting for your paste</strong> of the new store name and short description into Play Console (the text is in <code>docs/PLAY_STORE.md</code>).</li>
 <li class="gate-item"><label><input type="checkbox" checked> <span><strong><code>EXPO_PUBLIC_APP_URL</code> on production · Done 18 Dec (Claude):</strong> it is set in the <code>web-production</code> environment (since 27 Nov); the production sitemap answers 200 and the route pages carry their canonical link.</span></label></li>
 <li><strong>Waiting for your look</strong> at <code>apps/mobile/public/og.jpg</code>, and a try at sharing the website link on WhatsApp.</li>
-<li><strong>Waiting for your Approve before the production release</strong> (nothing is changed on production without it). <strong>20 Dec:</strong> the release waiting since 19 Dec (run 50503016324) was cancelled and replaced by run 50620659988 on commit <code>7b923a77</code>, waiting for your Approve; production is not changed. After it runs: switch on the Custom Access Token hook on production (H107). Also: the <code>ai-helper</code> function is missing on production (Sentry alarm). Any beta update (OTA) or EAS publish also waits for your word.</li>
+<li><strong>Waiting for your Approve before the production release</strong> (nothing is changed on production without it). <strong>20 Dec:</strong> the release waiting since 19 Dec (run 50503016324) was cancelled and replaced by run 50620659988 on commit <code>7b923a77</code>, not approved; production is not changed. <strong>Your decision, 20 Dec: hold it.</strong> Finish everything on staging first, then push the final version to production in one go. Claude starts a fresh release from the final commit then; you already said yes to that release's follow-up work (watch it, check production, re-run the safety alarm, the hook below). After it runs: switch on the Custom Access Token hook on production (H107). Also: the <code>ai-helper</code> function is missing on production (Sentry alarm). Any beta update (OTA) or EAS publish also waits for your word.</li>
 </ol>
 <p><strong>Pending on Claude's side (kept open, 2 Dec):</strong></p>
 <ul>
@@ -596,7 +596,7 @@ footer { margin-top: 48px; color: var(--muted); font-size: .85rem; }
 <tr><td>3</td><td><strong>Name your 2 or 3 launch areas</strong> (decision 38) · <strong>Done 9 Dec: Hyderabad</strong></td><td>Finish the design picks already made: ask box first, the tucking Post button, the guest sign-in sheet (R.2)</td></tr>
 <tr><td>4</td><td>Ask your dad which SIM to take (Vi or Airtel), get the new SIM for production WhatsApp sign-in, then say "new SIM ready" (S.6)</td><td>Set up WhatsApp sign-in on production (S.6)</td></tr>
 <tr><td>5</td><td>Message <strong>20</strong> people for the Google Play test (3.3). Finding them takes days</td><td>Admin list fixes, once you trust the admin folder (R.2)</td></tr>
-<tr><td>6</td><td>Your clicks (Claude did the rest on 13 Dec): ~~sign in to the production ImageKit account~~ <strong>done 20 Dec</strong> (region Mumbai; no usage alerts exist on the free plan), only its 2-step switch waits for your yes (2.1c); keep or remove the Moesif Chrome extension (2.3); read the guide (2.4, 2.10 proof 6); ~~turn on Spaceship's two-step sign-in (2.23 step 3)~~ <strong>done 20 Dec</strong> (the transfer lock, Google branding and one production test task were done 19 Dec); ~~sign in to the production admin once (5.12)~~ <strong>done 20 Dec</strong> (Claude, with Google as the admin account, on your word)</td><td></td></tr>
+<tr><td>6</td><td>Your clicks (Claude did the rest on 13 Dec): ~~sign in to the production ImageKit account~~ <strong>done 20 Dec</strong> (region Mumbai; no usage alerts exist on the free plan), only its 2-step switch waits for your yes (2.1c); keep or remove the Moesif Chrome extension (2.3); ~~read the guide (2.4, 2.10 proof 6)~~ <strong>done 20 Dec</strong>; ~~turn on Spaceship's two-step sign-in (2.23 step 3)~~ <strong>done 20 Dec</strong> (the transfer lock, Google branding and one production test task were done 19 Dec); ~~sign in to the production admin once (5.12)~~ <strong>done 20 Dec</strong> (Claude, with Google as the admin account, on your word)</td><td></td></tr>
 <tr><td>7</td><td>Your looks: the phone and laptop checks in Step 1, the 5-person test (1.13, 1.16) and the admin (1.22)</td><td></td></tr>
 </tbody>
 </table></div>
@@ -3459,7 +3459,7 @@ Typical tickets are small, around ₹150 to ₹1,000 per task. All users are 18+
 <tr><td>0</td><td><strong>Tidy and speed up the code first</strong> (2.29): <strong>Done 11 Dec</strong> (13 PRs, report <code>docs/REFACTOR_2_29.md</code>). Rows 1, 2, 5 and 8 may start</td><td>Claude</td><td>look at the report when you like</td><td>Every security row below</td></tr>
 <tr><td>1</td><td><strong>The audit prompt</strong> (2.20): SAY "start 2.20". Read-only</td><td>Claude</td><td>5 minutes of yours</td><td>Gate 2b, only if it finds a Critical or High</td></tr>
 <tr><td>2</td><td><strong>The six holes from the outside testers</strong> (2.18, H71 to H76): SAY "start 2.18". Decision 30 is decided</td><td>Claude</td><td>30 minutes of yours</td><td>Gate 2b</td></tr>
-<tr><td>3</td><td><strong>Your clicks:</strong> spending alerts (2.2), lock the key stores (2.3), read the emergency guide (2.4, also proof 6 of 2.10)</td><td>You</td><td>about 1.5 hours</td><td>Gate 2b</td></tr>
+<tr><td>3</td><td><strong>Your clicks:</strong> spending alerts (2.2), lock the key stores (2.3), ~~read the emergency guide (2.4, also proof 6 of 2.10)~~ done 20 Dec</td><td>You</td><td>about 1.5 hours</td><td>Gate 2b</td></tr>
 <tr><td>4</td><td><strong>The rest of 2.13:</strong> make both code folders private (part H), invite 2 or 3 free testers (part E), the spend-stop clicks (part F)</td><td>You</td><td>30 minutes</td><td>Gate 2b (part E may follow, before 6.5)</td></tr>
 <tr><td>5</td><td><strong>The rest of the hunt</strong> (2.14): <strong>Done 27 Nov</strong> (PRs 588 and admin 77): H34, H37, H38, H77, H78, H80. Left: your "fix" or "accept" on the Low finds, part G on the phone</td><td>Both</td><td>45 minutes of yours</td><td>Gate 2b</td></tr>
 <tr><td>6</td><td><strong>Your OK on the Google-first sign-in screen</strong> (2.8)</td><td>You</td><td>2 minutes</td><td>Gate 2b</td></tr>
@@ -3479,14 +3479,14 @@ Typical tickets are small, around ₹150 to ₹1,000 per task. All users are 18+
 <tr><td>2.1 Secrets file</td><td>Done by you</td><td>Device encryption, the encrypted backup, the trusted person and the blank Google, GitHub and Expo passwords are not confirmed</td></tr>
 <tr><td>2.2 Limits and alerts</td><td>Part done</td><td>Google budget alert and Places cap (Google identity check due 19 Feb 2027), Razorpay notifications; ImageKit checked 20 Dec, no alerts on the free plan</td></tr>
 <tr><td>2.3 Lock down key storage</td><td>Yours</td><td>All four clicks</td></tr>
-<tr><td>2.4 Read the emergency guide</td><td>Yours</td><td>Read <code>docs/KEY_RUNBOOK.md</code> once (this is also proof 6 of 2.10)</td></tr>
+<tr><td>2.4 Read the emergency guide</td><td>Done 20 Dec</td><td>Nothing left</td></tr>
 <tr><td>2.5 Key protection</td><td>Done</td><td>Nothing</td></tr>
 <tr><td>2.6 Close the holes</td><td>Done 4 Nov</td><td>H9 closed (PR 233). The accepted warnings wait for review by 13 Dec</td></tr>
 <tr><td>2.7 Stop-ship tests</td><td>Done</td><td>Nothing</td></tr>
 <tr><td>2.8 SMS safety</td><td>Done (limits, 1 Nov)</td><td>Nothing. SMS was dropped on 3 Dec</td></tr>
 <tr><td>2.8b Supabase sign-in limits</td><td>Done (2 Nov)</td><td>Nothing. H21, found on the way, is closed on staging too</td></tr>
 <tr><td>2.9 Security tests, round 2</td><td>Done 4 Nov; account-existence messages accepted 13 Dec (H49)</td><td>Nothing</td></tr>
-<tr><td>2.10 Alarms and emergency guide</td><td>Part done</td><td>Proof 6 (you read the guide); optional second Sentry rule for <code>fatal</code> issues</td></tr>
+<tr><td>2.10 Alarms and emergency guide</td><td>Done 20 Dec (all six proofs)</td><td>Optional second Sentry rule for <code>fatal</code> issues</td></tr>
 <tr><td>2.11 Money safety limits</td><td>Done</td><td>Nothing</td></tr>
 <tr><td>2.13 The WhatsApp advice (added 3 Nov)</td><td>Built 4 Nov</td><td>H30 waits for the CA (decision 17); H31 was built 6 Nov (decision 18). Yours: invite the testers (part E), the spend-stop clicks in the part F table (part H's Make-private click dropped 17 Dec: the repos stay public)</td></tr>
 <tr><td>2.14 The bug and security hunt (added 3 Nov)</td><td>Rounds 1 and 2 done 4 Nov; Medium finds fixed 5 and 6 Nov (staging); round 12 16 Dec: H45, H48, H64, H65 closed on staging</td><td>H52 (direct database access) is shut: on staging since 4 Dec (migration 312); production starts with it on (5.9). <strong>Done 27 Nov (PRs 588, admin 77):</strong> H34, H37, H38, H77, H78, H80; one Google sign-in on the staging admin to see H37 work. Your "fix" or "accept" on the Low finds (H45, H48, H49, H55, H56, H64, H65, H68, B18, B21, B30, B32); part G (needs the phone). Decisions 17 and 25 were decided 11 Nov (CEO defaults) <strong>17 Dec, security notes round (staging only; production not changed):</strong> every saved note from the scan was rechecked by hand and the fixes are merged (app PR 1088, admin PR 158). Your part is still open (see R.2).</td></tr>
@@ -3609,10 +3609,10 @@ Typical tickets are small, around ₹150 to ₹1,000 per task. All users are 18+
 <p><strong>Done 13 Dec (Claude):</strong> (2) Windows Security virus and live protection are on, definitions from today; Windows Update has only an optional Apple USB driver left. (3) Two key files were in Downloads: <code>google-services.json</code> (already saved in <code>.env.all-secrets</code>) and an old Google sign-in client file from 21 Sep (project 666142005225; saved first as <code>LEGACY_GOOGLE_OAUTH_CLIENT_666142005225_JSON_B64</code>). Both are now in the Recycle Bin. The Desktop had none, and no other file there holds a key. (4) Chrome has one profile with six extensions: Claude, McAfee WebAdvisor, Google Docs Offline, Unhook, Chrome Web Store Payments and <strong>Moesif Origin/CORS Changer &amp; API Logger</strong>. Moesif can read and change every page and request, including your Vercel, Supabase and Google Cloud tabs. <strong>Waiting for your</strong> choice: remove it at <code>chrome://extensions</code> if you do not use it. (1) is a habit, nothing to click.</p>
 </details>
 <details id="t2-4" data-short="Read the emergency guide">
-<summary>[YOU] <b>2.4</b> Read the emergency guide once <small>· 20 minutes</small></summary>
+<summary>[YOU] <b>2.4</b> Read the emergency guide once <small>· 20 minutes · Done 20 Dec 2026</small></summary>
 <p><strong>Why:</strong> if something breaks at night, you need to know the first steps already.</p>
 <ol start="1">
-<li>CLICK: open <code>docs/RUNBOOK.md</code> in the <code>Taskdrop user</code> folder (VS Code or GitHub) and read it once.</li>
+<li>CLICK: open <code>docs/KEY_RUNBOOK.md</code> in the <code>Taskdrop user</code> folder (VS Code or GitHub) and read it once. <strong>Done 20 Dec:</strong> you said "done 2.4". (<code>docs/RUNBOOK.md</code> is the wider guide for when the app itself breaks; keep it at hand.)</li>
 <li>TELL Claude anything that is wrong, or different from how you would really handle it.</li>
 <li>TELL Claude: "done 2.4".</li>
 </ol>
@@ -3790,7 +3790,7 @@ Typical tickets are small, around ₹150 to ₹1,000 per task. All users are 18+
 <p><strong>Part done 1 Nov:</strong> T4 hostile input: <code>node scripts/security-round2.mjs fuzz</code> sent 1,011 hostile calls to 105 operations; 869 were handled by the app and 151 were stopped by the firewall before the app (an HTML block page); none caused a server error or leaked a database message. <strong>T6 sign-in tricks also done:</strong> 15 of 15 probes held (malformed numbers refused, guessing and resending give no extra tries, a code works once, bad tokens read nothing). <strong>T13 privacy done 1 Nov:</strong> the break-it run sent 285 probes (284 held); the one that got through was an email spelled out as "a (at) b (dot) com", fixed in PR 170 (server and app filters, with a test). The address-hidden and account-deletion checks are SQL tests that run in CI. <strong>T11 done 4 Nov (Android app, build 1.1.0, over USB):</strong> no server keys inside the app file (the counts of key patterns were all zero; only the public Google Maps key and the public Supabase key are present, on purpose); the phone's log held no token, phone number or code; the sign-in session is kept in the phone's secure storage; and Android backup is off. <strong>For your decision:</strong> the sign-in screen says whether a number has an account ("No account found" or "already exists"), which is needed to send people to the right door; the per-address limit slows anyone trying numbers. Fix or accept?</p>
 </details>
 <details id="t2-10" data-short="Alarms + key emergency guide">
-<summary>[BOTH] <b>2.10</b> Alarms and the key emergency guide <small>· your time: 30 minutes · proofs 1 to 5 done 1 Nov; proof 6 is yours (checked 13 Dec: waiting for your reading of `docs/KEY_RUNBOOK.md`, the same reading as 2.4)</small></summary>
+<summary>[BOTH] <b>2.10</b> Alarms and the key emergency guide <small>· your time: 30 minutes · proofs 1 to 5 done 1 Nov; proof 6 (you read `docs/KEY_RUNBOOK.md`) Done 20 Dec 2026</small></summary>
 <p><strong>Why:</strong> if someone does get a key, you want to know within the hour, and you want written steps ready.</p>
 <ol start="1">
 <li><strong>A decoy key.</strong> CLICK: <a href="https://canarytokens.org" target="_blank" rel="noopener">https://canarytokens.org</a> → choose the token type <strong>AWS API key</strong> → enter your email and the note "TaskDrop decoy file" → <strong>Create</strong>. Copy the lines it shows.</li>
@@ -5379,32 +5379,16 @@ Reply with the Gmail address you use on your Android phone, and your phone model
 <h2 id="step-4-get-ready-to-market-weeks-4-to-8-beside-step-3">STEP 4: Get ready to market (weeks 4 to 8, beside Step 3)</h2>
 <p class="plain">get ready to find your first helpers and posters: pick 2 or 3 neighbourhoods, sign up 20 helpers there, build the public pages Google and WhatsApp can show, and write the launch posts. No paid ads.</p>
 <p><strong>Goal:</strong> on launch day, the launch city already has workers waiting, the public pages can be found on Google, and you know which messages work. The full strategy is in the <strong>Marketing playbook</strong> section below; these are the tasks.</p>
-<details id="t4-1" data-short="City and task types">
-<summary>[BOTH] <b>4.1</b> Confirm the launch city and find the first task types <small>· 30 minutes · Drafted 20 Dec 2026, waiting for your approval</small></summary>
+<details id="t4-1" data-short="Launch city and areas">
+<summary>[BOTH] <b>4.1</b> Confirm the launch city and areas <small>· 5 minutes · City Done (Hyderabad) · "first five task types" removed 20 Dec on your word · waiting for your 2 or 3 launch areas</small></summary>
 <p><strong>Why:</strong> a marketplace dies when a posted task gets no offer. One city that is full of workers beats ten empty ones.</p>
 <p><strong>CEO review (9 Nov), decision 38:</strong> start in 2 or 3 neighbouring areas of Hyderabad, not the whole city. Pick them from where the testers and the first workers live, and where people already ask for help in local groups. Add the next area only when most tasks in the first ones get an offer within 30 minutes.</p>
 <ol start="1">
 <li>The city is <strong>Hyderabad</strong> (decided 2026-10-31, the city in your Terms).</li>
-<li>You do not pick the task types in advance. They follow what posters and workers actually post. Online (remote) tasks can be offered all over India from day one.</li>
-<li>SAY the text below. Claude reads the tasks and worker profiles in the app (fake data now, real data after launch) and lists the five most common task types, with how many workers there are for each:</li>
+<li>Name the 2 or 3 neighbouring areas to start in. <strong>Waiting for your</strong> answer.</li>
+<li>There is no list of task types to lead with: <strong>you removed that idea on 20 Dec 2026.</strong> People can post anything, and online (remote) tasks can be offered all over India from day one.</li>
 </ol>
-<div class="say"><pre>Show me the first five task types, from what posters and workers post.</pre><button type="button" class="copy">Copy</button></div>
-<ol start="4">
-<li>Reply "approved" or change the list.</li>
-</ol>
-<p><strong>Draft, 20 Dec 2026 (a suggestion, waiting for your approval).</strong> Claude read staging only (read-only counts by category, no names or personal data; production not touched). <strong>Staging data is fake and full of automatic test tasks, so these counts show what the test data holds, not what Hyderabad will ask for.</strong> Workers = different workers who sent an offer on tasks of that type.</p>
-<div class="tablewrap"><table>
-<thead><tr><th>#</th><th>Task type (as named in the app)</th><th>Tasks on staging</th><th>Workers who sent offers</th></tr></thead>
-<tbody>
-<tr><td>1</td><td>Writing &amp; Content</td><td>375</td><td>56</td></tr>
-<tr><td>2</td><td>Repairs &amp; Maintenance (close to Home repair: 82 tasks, 63 workers; and Home Services: 92 tasks, 55 workers)</td><td>146</td><td>55</td></tr>
-<tr><td>3</td><td>Errands &amp; Delivery (close to Errands: 41 tasks, 38 workers)</td><td>66</td><td>48</td></tr>
-<tr><td>4</td><td>Video &amp; Photo</td><td>41</td><td>38</td></tr>
-<tr><td>5</td><td>Tech help</td><td>41</td><td>38</td></tr>
-</tbody>
-</table></div>
-<p>Next in line: Design (40), Cleaning (40), Local Checks &amp; Info (37). About 2,900 staging tasks have no category and are left out. Claude's suggestion for Hyderabad: lead with home repairs and cleaning, errands and delivery, tech help, and the online types (writing, video and photo), because the plan's launch posts and wedges already name them. You decide.</p>
-<p><strong>Done when:</strong> Claude has recorded the city and the five task types you approved.</p>
+<p><strong>Done when:</strong> Claude has recorded the city and your 2 or 3 areas.</p>
 </details>
 <details id="t4-2" data-short="Marketing plan + 30 days">
 <summary>[BOTH] <b>4.2</b> Your one-page marketing plan and the first 30 days of posts <small>· your time: 45 minutes · Drafted 20 Dec 2026 (`docs/MARKETING.md`, `docs/MARKETING_30_DAYS.md`), waiting for your approval</small></summary>
@@ -5416,7 +5400,7 @@ Reply with the Gmail address you use on your Android phone, and your phone model
 <li>Writes a 30-day calendar: what to post, where, on which day, with every post drafted in your voice for you to edit.</li>
 </ul>
 <ol start="1">
-<li>Do task 4.1 first (city and task types).</li>
+<li>Do task 4.1 first (city and areas).</li>
 <li>SAY:</li>
 </ol>
 <div class="say"><pre>write my marketing plan and the first 30 days of posts</pre><button type="button" class="copy">Copy</button></div>
@@ -5528,13 +5512,13 @@ Reply with the Gmail address you use on your Android phone, and your phone model
 <details id="t4-8" data-short="Launch posts">
 <summary>[BOTH] <b>4.8</b> Prepare the launch posts <small>· 1 hour · Checked against the app and plan 20 Dec 2026, drafts ready, waiting for your approval</small></summary>
 <p>These are first drafts. Change anything that does not sound like you. The rules: real people only, no fake reviews, no AI "customers", one post per community, follow each community's self-promotion rules, and post on Reddit by hand.</p>
-<p><strong>Checked against the plan on 20 Dec 2026 (waiting for your approval; nothing is posted).</strong> Fixed: "live in Hyderabad today" now names the launch areas (decision 38); the task types are no longer promised before 4.1; "pay only when the work is done" in the WhatsApp text is now the same hold wording as the others. The lines about the payment being held are true only once the money flow is live (CA S.2, lawyer S.3); delete them if they are not true on launch day. There is no "verified" mark in any draft (dropped 19 Dec), fees are shown in the app before anyone pays, and payouts go to UPI or bank. The 30-day posts are in <code>docs/MARKETING_30_DAYS.md</code>.</p>
+<p><strong>Checked against the plan on 20 Dec 2026 (waiting for your approval; nothing is posted).</strong> Fixed: "live in Hyderabad today" now names the launch areas (decision 38); no list of task types is promised (idea removed 20 Dec); "pay only when the work is done" in the WhatsApp text is now the same hold wording as the others. The lines about the payment being held are true only once the money flow is live (CA S.2, lawyer S.3); delete them if they are not true on launch day. There is no "verified" mark in any draft (dropped 19 Dec), fees are shown in the app before anyone pays, and payouts go to UPI or bank. The 30-day posts are in <code>docs/MARKETING_30_DAYS.md</code>.</p>
 <p><strong>LinkedIn (founder story):</strong></p>
 <div class="say"><pre>I built taskdrop. because asking for help is still harder than it should be. Finding someone to fix a tap, carry a sofa or design a logo usually means ten phone calls and a guess about the price.
 
 On taskdrop. you describe the job in plain words, people nearby (or online) send offers with their own price, and you choose. [Keep only if true on launch day:] Your payment is held until you approve the work, so both sides are protected.
 
-We are live in [your 2 or 3 launch areas] of Hyderabad, starting with the task types you approved in 4.1, plus online work. If you need something done, or want to earn on your own time, try it: [the production web address from 5.10]
+We are live in [your 2 or 3 launch areas] of Hyderabad, plus online work. If you need something done, or want to earn on your own time, try it: [the production web address from 5.10]
 
 I'd love your honest feedback.</pre><button type="button" class="copy">Copy</button></div>
 <p><strong>City subreddit (check the subreddit's rules first; some only allow this in a weekly thread):</strong></p>
@@ -6684,7 +6668,7 @@ Text: I built a two-sided marketplace where a person posts a task, others send p
 <hr>
 <h2 id="marketing-playbook-how-taskdrop-gets-its-first-users">Marketing playbook: how TaskDrop gets its first users</h2>
 <p class="plain">how TaskDrop gets its first users without paid ads: helpers first, then posters, in a few neighbourhoods, through helpful posts, local groups, short videos and word of mouth. The daily routine is task 7.3.</p>
-<p><strong>The big idea.</strong> A marketplace grows by being <strong>full in one place</strong>, not visible everywhere. One city where every task gets an offer fast beats ten cities where nothing happens. So: <strong>workers first, then posters</strong>, in <strong>one city, area by area</strong> (2 or 3 neighbourhoods first, decision 38), starting with a handful of task types.</p>
+<p><strong>The big idea.</strong> A marketplace grows by being <strong>full in one place</strong>, not visible everywhere. One city where every task gets an offer fast beats ten cities where nothing happens. So: <strong>workers first, then posters</strong>, in <strong>one city, area by area</strong> (2 or 3 neighbourhoods first, decision 38).</p>
 <p><strong>The budget (CEO review, 9 Nov): ₹0 on ads</strong> until most tasks get an offer within 30 minutes for 4 weeks in a row. Before that, the only costs are your time and printed QR posters for resident associations, colleges and shops in the launch areas.</p>
 <p><strong>The first 50 tasks are yours.</strong> Watch every new task in the admin. If one has no offer after 15 minutes, call or message nearby workers you know yourself. It does not scale, and it is meant not to: it is how the first posters learn that TaskDrop works, and it tells you which task types and areas need more workers. Online (remote) tasks can be offered across India from day one, because they do not need workers nearby.</p>
 <p><strong>What TaskDrop says</strong> (the same everywhere)</p>
@@ -7247,7 +7231,7 @@ Thanks for reading!</pre><button type="button" class="copy">Copy</button></div>
 <thead><tr><th>#</th><th>Question</th><th>Recommended</th><th>Say</th></tr></thead>
 <tbody>
 <tr><td>1</td><td><strong>Addresses.</strong> <code>taskdrop.in</code> is staging (the app plus the public pages) and production uses the addresses Vercel makes. The admin follows the same rule</td><td><strong>Decided by you, 2026-11-05</strong> (it reverses your 2026-10-31 answer, which made <code>taskdrop.in</code> production). Staging: <code>taskdrop.in</code>, <code>www.taskdrop.in</code>, and optionally <code>admin.taskdrop.in</code>. Production: the Vercel addresses, expected <code>taskdrop-production.vercel.app</code> and <code>taskdrop-admin-production.vercel.app</code> (task 5.10). Read decision 28 before launch. Done</td><td>Nothing to say</td></tr>
-<tr><td>2</td><td><strong>Launch city and first 5 task types</strong></td><td><strong>Decided by you, 2026-10-31.</strong> City: Hyderabad. The task types are not picked up front: they follow what posters and workers actually post (task 4.1). Done</td><td>Nothing to say</td></tr>
+<tr><td>2</td><td><strong>Launch city</strong></td><td><strong>Decided by you, 2026-10-31.</strong> City: Hyderabad. The "first 5 task types" part was removed by you on 20 Dec 2026. Done</td><td>Nothing to say</td></tr>
 <tr><td>3</td><td><strong>Payment company</strong></td><td><strong>Decided 19 Nov: Razorpay</strong> (Route, settlements on hold). You said not to take Cashfree. Honest risk: Razorpay's documented Route rule needs more than ₹40 lakh domestic turnover, which a new TaskDrop will not have, so S.4 asks Razorpay alone, in writing, whether TaskDrop can get Route (an exception or a path for a new business). Also ask about the fee per payment and per split, how long the money can be held, the refund fee, and the KYC each helper must do</td><td>Decided. Nothing to say</td></tr>
 <tr><td>4</td><td><strong>Key replacement.</strong> Your rule is "never replace keys". Allow one exception: replace a key only if it is confirmed leaked?</td><td><strong>Decided by you, 2026-10-31.</strong> Yes. Replace a key only when it is confirmed leaked. Done</td><td>Nothing to say</td></tr>
 <tr><td>5</td><td><strong>Fewer requests.</strong> Accept that some screens can take up to 30 seconds longer to show other people's changes when you return to them?</td><td><strong>Decided by you, 2026-10-31.</strong> Yes. Done</td><td>Nothing to say</td></tr>
@@ -7994,6 +7978,7 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
 <hr>
 <h2 id="changelog">Changelog</h2>
 <ul>
+<li><strong>2026-12-20 (Your answers: guide read, five task types removed, release on hold · Done 20 Dec 2026)</strong> [x] 2.4 and proof 6 of 2.10: you said "done 2.4". [x] 4.1: "delete this 5 tasks concept", so the first-five-task-types list is gone from 4.1, the launch post and <code>docs/MARKETING.md</code>; 4.1 now waits only for your 2 or 3 areas. [x] Production release: on hold until staging is complete, then one final release.</li>
 <li><strong>2026-12-20 (Production ImageKit signed in and checked · Done 20 Dec 2026; its 2-step waits for your yes)</strong> [x] 2.2, 2.24, 2.28: region is Mumbai (India); the free plan has no usage alert emails and stops at its limit. 2.1c: 2-step is still OFF and works by emailed codes, not a QR code. Claude changed nothing in the account.</li>
 <li><strong>2026-12-20 (Spaceship two-step sign-in ON · Done 20 Dec 2026)</strong> [x] 2.23 step 3: you confirmed Spaceship two-step sign-in is ON. With the transfer lock already on, task 2.23 is finished.</li>
 <li><strong>2026-12-20 (Spaceship backup codes saved · Done 20 Dec 2026)</strong> 2.23 step 3: the 12 Spaceship backup codes are in <code>.env.all-secrets</code> as <code>RECOVERY_SPACESHIP_1</code> to <code>_12</code>, by name only here because this repository is public. Each works once. Waiting for your word that two-step sign-in shows ON.</li>
