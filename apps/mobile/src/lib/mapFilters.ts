@@ -28,7 +28,8 @@ export function taskKm(
 }
 
 export type WorkType = 'all' | 'local' | 'remote';
-export type JobSort = 'pay' | 'near' | 'new';
+/** 'best' = Best match: with words searched, the order the server ranked them; with none, newest first. */
+export type JobSort = 'best' | 'pay' | 'near' | 'new';
 
 export type MapFilters = {
   /** How far from the place, in whole km (1 to 100). */
@@ -47,7 +48,7 @@ export type MapFilters = {
   sort: JobSort;
 };
 
-export const DEFAULT_FILTERS: MapFilters = { km: 10, minPay: 0, maxPay: 0, work: 'all', auto: false, offers: false, dueSoon: false, sort: 'new' };
+export const DEFAULT_FILTERS: MapFilters = { km: 10, minPay: 0, maxPay: 0, work: 'all', auto: false, offers: false, dueSoon: false, sort: 'best' };
 
 /** The one-tap distances in the Filters sheet; the slider reaches every whole km between. */
 export const KM_STEPS = [2, 5, 10, 25, 50, 100];
@@ -66,7 +67,7 @@ const isPresetRange = (f: { minPay: number; maxPay: number }) =>
   PRICE_PRESETS.some((p) => p.max > 0 && p.min === f.minPay && p.max === f.maxPay);
 
 export const WORK_LABELS: Record<WorkType, string> = { all: 'All', local: 'Nearby', remote: 'Remote' };
-export const SORT_LABELS: Record<JobSort, string> = { pay: 'Best pay', near: 'Nearest', new: 'Newest' };
+export const SORT_LABELS: Record<JobSort, string> = { best: 'Best match', pay: 'Best pay', near: 'Nearest', new: 'Newest' };
 export const DUE_SOON_MS = 24 * 3600 * 1000;
 
 /** Where the filters are stored on this device. */
@@ -96,11 +97,12 @@ export function cleanPrice(minPay: number, maxPay: number): { minPay: number; ma
 export function parseSavedFilters(raw: string | null | undefined): MapFilters {
   if (!raw) return DEFAULT_FILTERS;
   try {
-    const v = JSON.parse(raw) as Partial<Record<keyof MapFilters, unknown>>;
+    const v = JSON.parse(raw) as Partial<Record<keyof MapFilters | 'v', unknown>>;
     if (!v || typeof v !== 'object') return DEFAULT_FILTERS;
     const km = typeof v.km === 'number' && Number.isFinite(v.km) ? Math.min(100, Math.max(1, Math.round(v.km))) : DEFAULT_FILTERS.km;
     const work = v.work === 'local' || v.work === 'remote' || v.work === 'all' ? v.work : DEFAULT_FILTERS.work;
-    const sort = v.sort === 'near' || v.sort === 'new' || v.sort === 'pay' ? v.sort : DEFAULT_FILTERS.sort;
+    // Saves before the Best match option (no `v`) kept the old default 'new' without the person choosing it.
+    const sort = v.sort === 'near' || v.sort === 'pay' || v.sort === 'best' || (v.sort === 'new' && v.v === 2) ? v.sort : DEFAULT_FILTERS.sort;
     return { km, ...cleanPrice(price(v.minPay), price(v.maxPay)), work, auto: v.auto === true, offers: v.offers === true, dueSoon: v.dueSoon === true, sort };
   } catch {
     return DEFAULT_FILTERS;
@@ -156,7 +158,10 @@ export function matchesJob(j: FilterableJob, f: MapFilters, now: number = Date.n
   return true;
 }
 
-function sortJobs<T extends FilterableJob>(jobs: T[], at: { lat: number; lng: number } | null, sort: JobSort): T[] {
+function sortJobs<T extends FilterableJob>(jobs: T[], at: { lat: number; lng: number } | null, sort: JobSort, ranked = false): T[] {
+  // Best match with a search keeps the server's order; without one it is newest first.
+  if (sort === 'best' && ranked) return [...jobs];
+  if (sort === 'best') sort = 'new';
   const dist = (j: T) => (at && j.loc_lat != null && j.loc_lng != null ? distanceKm(at, { lat: j.loc_lat, lng: j.loc_lng }) : Infinity);
   const out = [...jobs];
   if (sort === 'near') out.sort((a, b) => dist(a) - dist(b) || b.benchmark_minor - a.benchmark_minor);
@@ -170,23 +175,23 @@ function sortJobs<T extends FilterableJob>(jobs: T[], at: { lat: number; lng: nu
  * dragged to), plus the remote ones, each kind only when Nearby / Remote allows it; then the price range,
  * the hire type, due in 24 hours, and the order. A remote job has no distance, so "Nearest" puts it last.
  */
-export function filterJobs<T extends FilterableJob>(pinned: T[], remote: T[], at: { lat: number; lng: number } | null, f: MapFilters, now: number = Date.now()): T[] {
+export function filterJobs<T extends FilterableJob>(pinned: T[], remote: T[], at: { lat: number; lng: number } | null, f: MapFilters, now: number = Date.now(), ranked = false): T[] {
   const near = f.work === 'remote' || !at ? [] : pinned.filter((j) => j.loc_lat != null && j.loc_lng != null && distanceKm(at, { lat: j.loc_lat, lng: j.loc_lng }) <= f.km);
   const home = f.work === 'local' ? [] : remote.filter((j) => j.loc_lat == null);
-  return sortJobs([...near, ...home].filter((j) => matchesJob(j, f, now)), at, f.sort);
+  return sortJobs([...near, ...home].filter((j) => matchesJob(j, f, now)), at, f.sort, ranked);
 }
 
 /**
  * The Find work list: one mixed list of jobs. With a place it shows the same jobs as the map; with no place
  * yet a pinned job cannot be measured, so the distance is not used (Nearby still needs a pin).
  */
-export function filterList<T extends FilterableJob>(rows: T[], at: { lat: number; lng: number } | null, f: MapFilters, now: number = Date.now()): T[] {
+export function filterList<T extends FilterableJob>(rows: T[], at: { lat: number; lng: number } | null, f: MapFilters, now: number = Date.now(), ranked = false): T[] {
   const pinned = rows.filter((j) => j.loc_lat != null && j.loc_lng != null);
   const remote = rows.filter((j) => j.loc_lat == null);
-  if (at) return filterJobs(pinned, remote, at, f, now);
+  if (at) return filterJobs(pinned, remote, at, f, now, ranked);
   const near = f.work === 'remote' ? [] : pinned;
   const home = f.work === 'local' ? [] : remote;
-  return sortJobs([...near, ...home].filter((j) => matchesJob(j, f, now)), null, f.sort);
+  return sortJobs([...near, ...home].filter((j) => matchesJob(j, f, now)), null, f.sort, ranked);
 }
 
 /** The filters one tap could loosen when nothing (or little) matches: each says what it drops, with the filters it would leave. */

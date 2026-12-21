@@ -390,9 +390,9 @@ export function FindWork({
   const shown = useMemo(
     () => {
       const base = forYouNow ? forYou : rows;
-      return base ? filterList(base, atLat != null && atLng != null ? { lat: atLat, lng: atLng } : null, filters) : null;
+      return base ? filterList(base, atLat != null && atLng != null ? { lat: atLat, lng: atLng } : null, filters, Date.now(), query.trim() !== '' && !forYouNow) : null;
     },
-    [rows, forYou, forYouNow, atLat, atLng, filters],
+    [rows, forYou, forYouNow, atLat, atLng, filters, query],
   );
   // Promoted tasks (task 1.19 row C): the server runs the auction for the posts in this filtered list and says
   // which 2 won the top places; the app lifts exactly those and badges every live promoted post.
@@ -431,7 +431,7 @@ export function FindWork({
       void recordPromoView(id, 'list', false).catch(() => {});
     }
   }, [promo, topIds]);
-  const fairRules = promo && promo.badged.size > 0 ? <FairRulesNote side="earn" text={fairRulesTasks(SORT_PHRASES[filters.sort])} /> : null;
+  const fairRules = promo && promo.badged.size > 0 ? <FairRulesNote side="earn" text={fairRulesTasks(SORT_PHRASES[filters.sort === 'best' && !query.trim() ? 'new' : filters.sort])} /> : null;
 
   // How many a draft of the filters would show, for the sheet's button and the one-tap ways out.
   const countFor = (f: MapFilters) => (rows ? filterList(rows, at, f).length : 0);
@@ -668,7 +668,7 @@ export function FindWork({
         <EmptyState
           icon="compass"
           title={query ? `No tasks match “${query}”` : 'No tasks match these filters'}
-          body={narrowed ? 'One tap loosens a filter:' : 'Try searching for something broader.'}
+          body={narrowed ? 'One tap loosens a filter:' : 'Try a broader word.'}
           actionLabel="Clear filters"
           onAction={clearAll}
         />
@@ -729,9 +729,12 @@ export function FindWork({
               />
             }
           >
-            <View style={{ marginBottom: 20 }}>
-              <JobsNearHero onOpenMap={onMap} />
-            </View>
+            {/* Hidden while searching: its count and pins are for the whole area, not the words typed. */}
+            {query === '' ? (
+              <View style={{ marginBottom: 20 }}>
+                <JobsNearHero onOpenMap={onMap} from={at} />
+              </View>
+            ) : null}
             {tab === 0 && (looksLike || understoodRows) ? <View style={{ marginBottom: 16 }}>{looksLike ?? understoodRows}</View> : null}
             {tab === 0 && aiRow ? <View style={{ marginBottom: 16 }}>{aiRow}</View> : null}
             {tab === 0 ? <View style={{ marginBottom: 12 }}>{chipRow}</View> : null}
@@ -818,9 +821,11 @@ export function FindWork({
         <>
         {titleRow}
         {/* The hero: a short map strip of open jobs round the area you chose. */}
-        <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>
-          <JobsNearHero onOpenMap={onMap} />
-        </View>
+        {query === '' ? (
+          <View style={{ paddingHorizontal: 20, paddingTop: 14 }}>
+            <JobsNearHero onOpenMap={onMap} from={at} />
+          </View>
+        ) : null}
         {searchBox}
         {looksLike || understoodRows ? <View style={{ paddingHorizontal: 20 }}>{looksLike ?? understoodRows}</View> : null}
         {aiRow ? <View style={{ paddingHorizontal: 20, marginTop: 10 }}>{aiRow}</View> : null}
@@ -848,7 +853,7 @@ export function FindWork({
                 </RNText>
                 {clearAllButton}
               </View>
-              <RNText style={tx('500', 12, t.colors.muted, { marginTop: 2 })}>Sorted by {SORT_LABELS[filters.sort].toLowerCase()}</RNText>
+              <RNText style={tx('500', 12, t.colors.muted, { marginTop: 2 })}>Sorted by {SORT_LABELS[filters.sort === 'best' && !query.trim() ? 'new' : filters.sort].toLowerCase()}</RNText>
               {nowNote}
               {areaNote}
 

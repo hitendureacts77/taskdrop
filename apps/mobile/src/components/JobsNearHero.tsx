@@ -11,7 +11,7 @@ import { taskToFeedRow } from '../lib/openTask';
 import { pickedPlaceName } from '../lib/place';
 import { useMyArea } from '../lib/useMyArea';
 import { FIND_WORK_LIMIT, capped } from '../lib/findWorkRead';
-import { KM_STEPS, jobsSummary, matchesJob } from '../lib/mapFilters';
+import { KM_STEPS, filterJobs, jobsSummary } from '../lib/mapFilters';
 import { setJobFilters, useJobFilters } from '../lib/jobFiltersStore';
 import { Icon } from './Icon';
 import { Shimmer, rupees } from './kit';
@@ -35,11 +35,14 @@ export function JobsNearHero({
   onOpenMap,
   hideSetArea,
   withSwitch = false,
+  from,
 }: {
   onOpenMap?: () => void;
   hideSetArea?: boolean;
   /** Earn Home: the "Tasks · N | Workers" switch floats over the map and the map is 300 tall. */
   withSwitch?: boolean;
+  /** Find work: the point its list measures from (picked place, else GPS, else saved area), so the count is the list's. */
+  from?: { lat: number; lng: number } | null;
 }) {
   const t = useTheme();
   const { go } = useNav();
@@ -49,7 +52,9 @@ export function JobsNearHero({
   const filters = useJobFilters();
   const radius = filters.km;
   const [all, setRows] = useState<(TaskWithPoster & { km: number })[] | null>(null);
-  const rows = all ? all.filter((r) => matchesJob(r, filters)) : null;
+  // The list's own filter and distance code, from the same point, so the count is the list's "within N km" number.
+  const centre = from ?? (area ? { lat: area.lat, lng: area.lng } : null);
+  const rows = all ? filterJobs(all, [], centre, { ...filters, work: 'local' }) : null;
   const full = all ? capped(all.length, FIND_WORK_LIMIT) : false;
   const [at, setAt] = useState(0);
   const [pickPlace, setPickPlace] = useState(false);
@@ -81,7 +86,7 @@ export function JobsNearHero({
     let alive = true;
     setRows(null);
     // Posters ride along so the zoomed-in map can show who posted each task.
-    void readNearJobs(area, radius)
+    void readNearJobs(centre ?? area, radius)
       .then((r) => {
         if (alive) {
           setAt(Date.now());
@@ -92,7 +97,7 @@ export function JobsNearHero({
     return () => {
       alive = false;
     };
-  }, [area, radius, loaded]);
+  }, [area, centre?.lat, centre?.lng, radius, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const name = area ? (pickedPlaceName(area.label) ?? area.label) : null;
   const pins = (rows ?? []).map((r) => jobPin(r, at)).filter((x): x is JobPin => x !== null);

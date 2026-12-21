@@ -2,7 +2,7 @@
 // node --experimental-transform-types --no-warnings --test supabase/functions/api/search.cache.test.ts
 import assert from "node:assert/strict";
 import test from "node:test";
-import { RESULTS_KEEP_MS, type RankArgs, embed, fillEmbeddings, rankedSearch, setEmbedder, setResultCache } from "./search.ts";
+import { RESULTS_KEEP_MS, SEMANTIC_MIN, type RankArgs, embed, fillEmbeddings, rankedSearch, setEmbedder, setResultCache } from "./search.ts";
 
 const VECTOR = Array.from({ length: 384 }, () => 0.1);
 
@@ -103,4 +103,11 @@ test("a post's fingerprint does not take a place among the searched words", asyn
   assert.equal(calls, 2);
   await embed("cache test post");
   assert.equal(calls, 2);
+});
+
+test("plan 1.42: the same id twice from the database shows once, and the stricter meaning floor is asked for", async () => {
+  setEmbedder(async () => VECTOR);
+  const f = fakeDb([{ id: "p1", score: 0.9 }, { id: "p1", score: 0.9 }, { id: "p2", score: 0.5 }]);
+  assert.deepEqual(await idsOf(f.db, A), ["p1", "p2"]);
+  assert.equal(f.asked[0].p_semantic_min, SEMANTIC_MIN);
 });

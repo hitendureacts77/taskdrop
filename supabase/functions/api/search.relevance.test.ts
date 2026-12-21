@@ -95,3 +95,14 @@ test("with catalog phrases loaded, a search finds the kind they belong to", () =
   }
   assert.equal(understand("need a mistri").chips.length, 0);
 });
+
+// Plan 1.42 item 7: a title with every word comes first, and the same post twice shows once.
+test("orderRanked: a title holding every word beats a higher meaning score, and a repeat shows once", () => {
+  const u = understand("mount TV");
+  const tyre = { id: "t", poster_id: "a", title: "Tyre puncture repair at my gate", category: null, description: null, loc_lat: null, loc_lng: null };
+  const tv = { id: "v", poster_id: "b", title: "Mount a 55-inch TV on the wall", category: null, description: null, loc_lat: null, loc_lng: null };
+  const tv2 = { ...tv, id: "v2" };
+  const ranked = { u, ids: [{ id: "t", score: 0.7 }, { id: "v", score: 0.5 }, { id: "v2", score: 0.4 }] };
+  const out = orderRanked([tyre, tv, tv2], ranked, null);
+  assert.deepEqual(out.map((t) => t.id), ["v", "t"]);
+});

@@ -24,6 +24,7 @@ import {
 import { pickedPlaceName, roughPlace } from '../lib/place';
 import { useReducedMotion } from '../lib/motion';
 import { TABLET_CONTENT, useLayout } from '../lib/layout';
+import { setReachPoint } from '../lib/reachPoint';
 import { VIEW_FADE_MS, VIEW_FADE_REDUCED_MS, ViewSwap, ViewSwitch } from './explore/ExploreChrome';
 import { ExploreIdeas } from './explore/ExploreIdeas';
 import { FindWork } from './explore/FindWork';
@@ -174,6 +175,12 @@ export function ExploreScreen() {
 
   // The place picked to look around, else where you are, else your saved area; none shows the India map and its card.
   const centre = lookAt ? { lat: lookAt.lat, lng: lookAt.lng } : live ? { lat: live.lat, lng: live.lng } : area ? { lat: area.lat, lng: area.lng } : null;
+  // The task page measures from this same point, so a task says one distance everywhere (plan 1.42 item 11).
+  const centreLat = centre?.lat;
+  const centreLng = centre?.lng;
+  useEffect(() => {
+    setReachPoint(centreLat != null && centreLng != null ? { lat: centreLat, lng: centreLng } : null);
+  }, [centreLat, centreLng]);
   // A picked place keeps the name it was picked by ("Koramangala, Bengaluru"), not its ward.
   const placeLabel = lookAt ? lookAt.label : live ? (roughPlace(live.label) ?? 'Your location') : area ? (pickedPlaceName(area.label) ?? undefined) : undefined; // B176: the place they picked, by its name
   // Launch areas: on a phone's map the note sits under the tab title; everywhere else above the page.
