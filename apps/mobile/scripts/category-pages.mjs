@@ -1,0 +1,718 @@
+/**
+ * The words of the category pages and the Hyderabad page (SEO plan step 2). Data only, no HTML: public-pages.mjs adds
+ * these entries to PUBLIC_PAGES and renders them with the same template as every other public page.
+ *
+ * Rules kept here (docs/SEO_PROMPT.md): task, offer, worker, customer; no rupee amounts, no percentages, no worker
+ * counts, no ratings or "best" claims; only facts the app already says (money held until approval, days to approve
+ * from TIMING, 18 and over, area name only until work starts, people choose by rating and finished tasks, no
+ * verified mark). Work with risk (electrical, gas, heights) says "ask about experience", never that TaskDrop checks it.
+ * This file must not import public-pages.mjs (that file imports this one).
+ */
+import { TIMING } from '../../../packages/rules/src/index.ts';
+import { categorySlug as slugOf } from '../src/lib/taskBrief/categories.ts';
+
+const DAYS = `${TIMING.REVIEW_WINDOW_DAYS} days`;
+
+/** One category's words. `ask`: [title, text] x6; `write`, `price`, `pick`: sentences; `faq`: [q, a] x3; `related`: [category, why] x3. */
+const RAW = [
+  {
+    name: 'Home Services',
+    title: 'Home cleaning, fitting and setup tasks done near you',
+    description: 'Ask for a deep clean, furniture assembly, curtain fitting or a flat set up on TaskDrop. Compare offers nearby; your payment is held until you approve.',
+    h1: 'Home cleaning, fitting and setup tasks',
+    lead: 'Work inside your home is done in person, so these are nearby tasks. Say what needs doing, add photos of the room and let offers come in.',
+    ask: [
+      ['Deep clean', 'Bathrooms, kitchen and floors cleaned before guests arrive for a festival, or after the painters leave.'],
+      ['Flat-pack assembly', 'A wardrobe, bed or shoe rack put together from the box, with the screws counted.'],
+      ['Fit and hang', 'Curtain rods, wall shelves, mirrors and frames put up straight and at the height you want.'],
+      ['Settling in', 'Unpack boxes and arrange the kitchen cupboards in a flat you just moved into.'],
+      ['Sofa and mattress cleaning', 'A shampoo wash for a sofa, a mattress or a carpet that has seen a monsoon.'],
+      ['Balcony and terrace', 'Wash and clear a balcony or terrace before the rains start.'],
+    ],
+    write: [
+      'The size of the home, such as a one-bedroom flat or a three-bedroom house, and which rooms need work.',
+      'Two or three photos of the space, so the worker sees the real condition before sending an offer.',
+      'The floor, whether there is a lift, and how far from the gate the worker must carry things.',
+      'Who supplies cleaning liquids, a drill or screws: you, or the worker.',
+      'Your time window, plus anything the society asks for, like a gate pass or work hours.',
+    ],
+    price: [
+      'How big the home is and how much dirt or clutter there is.',
+      'Whether the worker brings their own materials and machines or uses yours.',
+      'Stairs with no lift, or a long carry from the gate.',
+      'A fixed day close to a festival, when many people want the same slot.',
+    ],
+    pick: [
+      'Open their profile and read the rating and the finished tasks. Look for similar home work.',
+      'Check that the offer mentions your photos or your rooms, not a copy-pasted line.',
+      'Ask what is included: tools, liquids, taking the rubbish away.',
+      'For drilling into walls, ask if they have done it before, because hidden pipes and wires are a risk.',
+    ],
+    faq: [
+      ['Can I ask for a plumber or an electrician here?', 'Fixing a tap, a fan or wiring fits Repairs and Maintenance better. Home services is for cleaning, assembly and setting up.'],
+      ['Do I need to be at home?', 'Agree this in the chat. Only the area name shows until work starts, then your exact address is shared. You can also ask a family member or neighbour to be there.'],
+      ['What if the clean is not good enough?', 'Add photos and tap Report a problem on the task before you release payment. The money stays held while the team looks.'],
+    ],
+    related: [
+      ['Repairs & Maintenance', 'For taps, fans and anything that needs fixing, not only setting up.'],
+      ['Errands & Delivery', 'For pickups and drop-offs around your move.'],
+      ['Events & Planning', 'For a function at home that needs more than a clean.'],
+    ],
+  },
+  {
+    name: 'Repairs & Maintenance',
+    title: 'Repairs and maintenance tasks: fix it with a nearby worker',
+    description: 'Get a leaking tap, wobbling fan, door lock or scooter looked at. Post a repair task on TaskDrop and compare offers nearby. Payment is held until you approve.',
+    h1: 'Home repairs and maintenance',
+    lead: 'Something broke and you want it fixed. Describe the fault, show it in a photo or a short video, and workers nearby send offers. Repairs happen in person.',
+    ask: [
+      ['A dripping tap', 'Change a washer or a whole tap in a kitchen or bathroom.'],
+      ['A wobbling ceiling fan', 'Balance a fan, change its capacitor or take it down for service.'],
+      ['A door lock', 'A lock that sticks, a handle that came off or a latch that no longer catches.'],
+      ['A scooter that will not start', 'A weak battery, a clogged carburettor or a puncture on the road.'],
+      ['Damp patches', 'Seepage on a wall after the monsoon that needs looking at and patching.'],
+      ['Small appliance faults', 'A mixer, an iron or a water filter that has stopped working.'],
+    ],
+    write: [
+      'What it does and when it started. "Drips every few seconds since last week" beats "tap broken".',
+      'A photo or a short video of the fault, and of the brand name or model plate if there is one.',
+      'Whether the water or power can be shut off at the main point before work begins.',
+      'Whether you already have the spare part, or the worker should bring it.',
+      'The floor, the lift and your society rules about repair hours or gate passes.',
+    ],
+    price: [
+      'The part itself, and whether it is common or hard to find for an older model.',
+      'How hard the spot is to reach, such as a high ceiling or a tight cupboard.',
+      'Whether the worker must come twice because a part has to be ordered.',
+      'Urgency: a leak at night costs more attention than a fix next week.',
+    ],
+    pick: [
+      'Look for finished tasks of the same kind of repair on their profile.',
+      'Prefer an offer that names the likely cause, or asks a question about it.',
+      'Ask what happens if the fault comes back soon after, and whether they will return.',
+      'For wiring, gas or work at height, ask what training or experience they have. TaskDrop does not check this for you.',
+    ],
+    faq: [
+      ['Can the worker bring the spare part?', 'Yes, if you say so in the post. Ask in the chat whether the part is included in the offer, and keep the shop bill for it.'],
+      ['Is this only for homes?', 'No. Shops, offices and vehicles count too. The task is still done in person, so it is nearby work.'],
+      ['It still leaks after the repair. What now?', 'Tell the worker first with a photo. If you cannot agree, use Report a problem before you approve. You have ' + DAYS + ' to approve or report.'],
+    ],
+    related: [
+      ['Home Services', 'For cleaning, assembly and setup after the repair is done.'],
+      ['Tech & Websites', 'When the broken thing is a laptop or a website, and not a tap.'],
+      ['Shopping & Sourcing', 'To find a spare part before the repair day.'],
+    ],
+  },
+  {
+    name: 'Errands & Delivery',
+    title: 'Errands and delivery tasks: pickups, queues and drop-offs',
+    description: 'Ask someone nearby to collect a parcel, stand in a queue or drop documents across town. Post an errand on TaskDrop and approve it when it is done.',
+    h1: 'Errands, pickups and drop-offs',
+    lead: 'No time to go yourself? Ask a person nearby to do the running around. Errands are done on foot or by bike, so they are nearby tasks.',
+    ask: [
+      ['Collect a parcel', 'Pick up a courier from a branch office that closes before you leave work.'],
+      ['Stand in a queue', 'Hold your place at a government office, a clinic or a ticket counter until you get there.'],
+      ['Drop documents', 'Take an envelope of papers to a college, a lawyer or a relative across the city.'],
+      ['Pick up a forgotten item', 'Bring the laptop charger you left at home to the office reception.'],
+      ['Return a purchase', 'Hand a boxed item back at a store counter and bring the receipt.'],
+      ['Collect printouts', 'Get documents printed and bound at a shop near you, and carry them over.'],
+    ],
+    write: [
+      'The pickup place and the drop place, by area name. Your exact address is shared when work starts.',
+      'What is being carried, how big it is and roughly how heavy, so the worker picks a bike or a bag.',
+      'Whom to ask for at the counter, and the order or token number written exactly.',
+      'The time window, and what the worker should do if the office is closed.',
+      'A request for a photo of the receipt or the handover as proof.',
+    ],
+    price: [
+      'Distance between the two points, and traffic at that hour.',
+      'How long the queue is likely to be, since waiting is real work.',
+      'The weight and size of what is carried.',
+      'Rain or heat that makes the trip harder.',
+    ],
+    pick: [
+      'Choose someone whose finished tasks include runs of this type, not only one-off favours.',
+      'Ask how they plan to travel and when they can start.',
+      'Check that the offer repeats your pickup and drop, to be sure they read the post.',
+    ],
+    faq: [
+      ['Can the worker pay a shop or a fee for me?', 'No. TaskDrop does not allow handling cash for others, so keep errands to carrying, queueing and collecting. Pay any fee yourself online.'],
+      ['Can I send a sealed parcel I cannot describe?', 'Please do not. Say what is inside. Workers should say no to a package that looks unsafe, and anything illegal is not allowed on TaskDrop at all.'],
+      ['How do I know it arrived?', 'Ask for a photo of the handover in your post. Then approve the task, or report a problem within ' + DAYS + '.'],
+    ],
+    related: [
+      ['Shopping & Sourcing', 'When the errand is finding and comparing an item first.'],
+      ['Local Checks & Info', 'When you need photos of a place, not a delivery.'],
+      ['Admin & Data Entry', 'For paperwork that can be done on a screen instead.'],
+    ],
+  },
+  {
+    name: 'Shopping & Sourcing',
+    title: 'Shopping and sourcing tasks: find it, compare it, check it',
+    description: 'Ask someone to find a hard-to-get part, compare shops or look at an item in person before you buy. Nearby or online, with payment held until you approve.',
+    h1: 'Find and compare things before you buy',
+    lead: 'Some things are hard to find, and some are risky to buy unseen. Ask a worker to search, compare and report back. This can be nearby in a market, or online from anywhere.',
+    ask: [
+      ['A spare part', 'Find the right bearing, switch or gasket for an old mixer in the local market.'],
+      ['Compare three shops', 'Visit three dealers and note the model, the warranty card and what each one says.'],
+      ['Look at a second-hand item', 'Check a used bike, a cupboard or a phone in person, with photos and a short video.'],
+      ['Online price research', 'List the same model on a few websites with delivery dates and return rules.'],
+      ['Find a supplier', 'Look for a wholesale source of packing boxes or bangles for a small business.'],
+      ['Gift ideas in a market', 'Walk a street market and send photos of options that fit your brief.'],
+    ],
+    write: [
+      'The exact item: brand, model number, size, colour. Add a photo of the old part if you have it.',
+      'A limit on what you would spend, written as a range you are comfortable with.',
+      'Whether you want a shortlist with photos, or a single recommended choice and why.',
+      'Which shops, markets or websites to look at, and which to skip.',
+      'Whether the task is in person in your city, or fully online.',
+    ],
+    price: [
+      'How many shops or websites must be checked.',
+      'How far the markets are from each other.',
+      'How rare the item is, since an old model needs more searching.',
+      'Whether a video or a written comparison sheet is needed along with photos.',
+    ],
+    pick: [
+      'Read their offer for a plan: where they will look first and why.',
+      'Look at their finished tasks for research or sourcing work and see what the customers said.',
+      'Agree on the report format before work starts, so the result is easy to compare.',
+    ],
+    faq: [
+      ['Will the worker buy the item for me?', 'This category is for finding, comparing and checking. Because TaskDrop does not allow handling cash for others, you pay the seller yourself.'],
+      ['Can I use this from another city?', 'Yes, for online research. In-person market visits need a worker near the market.'],
+      ['What if the shop says something different later?', 'Prices and stock change. Ask the worker to note the date and the shop name in the report, and keep the photos.'],
+    ],
+    related: [
+      ['Errands & Delivery', 'To carry the item home after you decide.'],
+      ['Local Checks & Info', 'To have a place checked, not just an item.'],
+      ['Admin & Data Entry', 'To turn the findings into a clean sheet.'],
+    ],
+  },
+  {
+    name: 'Local Checks & Info',
+    title: 'Local checks: visit a place and send photos before you decide',
+    description: 'Ask a worker nearby to visit a flat, shop or site and send photos and a video. Lawful checks only. Your payment is held until you approve the report.',
+    h1: 'Local checks and on-the-spot information',
+    lead: 'You are in another city, or simply cannot go. Ask a worker nearby to look at a place and report what is really there. These checks happen on location, so they are nearby tasks.',
+    ask: [
+      ['See a flat before renting', 'Walk through the rooms, test the taps and switches, and film the view and the street.'],
+      ['Check a plot or building', 'Take photos of the outside, the road access and the neighbouring buildings.'],
+      ['Is the shop open?', 'Go to a store and confirm its timings, the board and whether it stocks your item.'],
+      ['Look at a hostel or PG', 'Photos of the rooms, the common kitchen and the water supply.'],
+      ['Check a venue', 'Visit a function hall and report seating, power backup and parking.'],
+      ['Find out how to get there', 'Describe the lane, the landmark and the entry gate for a first-time visit.'],
+    ],
+    write: [
+      'The address area and the exact thing to check. A list of five points is better than "check the flat".',
+      'Photos or video you want: each room, the meter, the water pressure, the street at night.',
+      'Whether you have permission to look inside, and who will open the door.',
+      'The day and time window for the visit.',
+      'How you want the report: photos with short notes, or a video walk-through.',
+    ],
+    price: [
+      'How many places or points there are to check.',
+      'The time spent travelling to the location and waiting for someone to let them in.',
+      'Whether a video, a written sheet or both are needed.',
+      'How many visits, since a night check needs a second trip.',
+    ],
+    pick: [
+      'Choose someone with finished tasks that involved sending photos or reports.',
+      'Check that they understand the points on your list, and ask them to repeat the list in the offer.',
+      'Confirm they will only enter places where they are allowed to enter.',
+    ],
+    faq: [
+      ['What checks are not allowed?', 'Only lawful checks. Never ask for a person to be watched or followed, or for private details about someone. Collecting people’s data without consent is not allowed.'],
+      ['Can I ask about a neighbour or an ex-colleague?', 'No. This category is about places and things, not about tracking a person.'],
+      ['Is the exact address shown to everyone?', 'No. Only the area name shows until a worker is chosen. The exact address is shared when work starts.'],
+    ],
+    related: [
+      ['Home Services', 'To clean or set up the flat after you rent it.'],
+      ['Photo & Video', 'When you need a proper film of the place.'],
+      ['Shopping & Sourcing', 'To check a shop’s stock or compare dealers.'],
+    ],
+  },
+  {
+    name: 'Tech & Websites',
+    title: 'Tech and website tasks: fixes, setups and small builds online',
+    description: 'Get a website bug fixed, a one-page portfolio built or a laptop set up. Online tech tasks on TaskDrop, from anywhere. Payment is held until you approve.',
+    h1: 'Website, app and computer help',
+    lead: 'Most tech tasks are done on a screen, so they are online and work from anywhere in India. Tell the worker what is broken or what you want built.',
+    ask: [
+      ['Fix a website problem', 'A contact form that sends no mail, a page that loads slowly or a broken mobile menu.'],
+      ['One-page portfolio', 'A simple site with your photo, your work and a button for people to reach you.'],
+      ['Shop on a website builder', 'Set up products, a payment page and a delivery note on a hosted store.'],
+      ['Spreadsheet automation', 'A sheet that adds up daily sales or sends a reminder when stock runs low.'],
+      ['Phone or laptop setup', 'Backups, a clean install or moving files from an old machine to a new one.'],
+      ['Small script', 'A tool that renames a folder of photos or joins several PDF files.'],
+    ],
+    write: [
+      'The link to the page or the name of the tool, and what you expected to happen.',
+      'What actually happens, with a screenshot or a screen recording.',
+      'Which builder, language or platform is used, and whether you can share access safely.',
+      'What must not change, like your logo, your colours or your domain name.',
+      'When you need it, and whether you want the steps written down afterwards.',
+    ],
+    price: [
+      'How many pages or features are in the work.',
+      'The platform: some builders are quick, custom code takes longer.',
+      'Whether text, photos and logos are ready or still to be made.',
+      'Whether you want a handover note or a short video showing how to use it.',
+    ],
+    pick: [
+      'Ask for a link to one thing they built, and open it on your phone.',
+      'Look at finished tasks in this category and the words customers used.',
+      'Prefer someone who asks you a question about your goal before suggesting a fix.',
+    ],
+    faq: [
+      ['Should I give my password to the worker?', 'Never share a sign-in code, a bank password or card details. For a website, ask for a temporary staff login with limited rights, and remove it after the task ends.'],
+      ['Can I find a worker in my own city?', 'Online tasks open to people anywhere. Say in your post which language you want to chat in.'],
+      ['Who owns the finished work?', 'Agree this in the chat before work starts, including the files and the login details of anything the worker sets up for you.'],
+    ],
+    related: [
+      ['Design & Creative', 'For the logo and images your new site needs.'],
+      ['Writing & Content', 'For the text that goes on the pages.'],
+      ['Admin & Data Entry', 'For cleaning the data before you load it.'],
+    ],
+  },
+  {
+    name: 'Design & Creative',
+    title: 'Design tasks: logos, invites and banners from creative workers',
+    description: 'Ask for a logo, a wedding invite, a shop banner or social posts. Online design tasks on TaskDrop, from anywhere. Payment is held until you approve.',
+    h1: 'Logos, invites, banners and other design',
+    lead: 'Design is done on screen, so it is online and the worker can be anywhere. Describe the feel you want and share anything you like.',
+    ask: [
+      ['A logo', 'A mark and a wordmark for a home bakery, a tuition class or a small shop.'],
+      ['A wedding or birthday invite', 'A card for print and a version for WhatsApp, in Hindi, Telugu or English.'],
+      ['A shop banner', 'A flex board sized for your shopfront, ready for the printer.'],
+      ['Social media posts', 'A set of posts for a month with the same colours and fonts.'],
+      ['A menu or price list', 'A tidy one-page layout for a cafe or a salon.'],
+      ['Photo touch-ups', 'Remove a background, fix the light or lay out an album page.'],
+    ],
+    write: [
+      'What it is for and who will see it: customers on Instagram, relatives on WhatsApp, or a passer-by on the road.',
+      'The exact text, spelled the way it must appear, in every language you need.',
+      'The size and the use: print, phone screen or a flex board, with the printer’s requirements if known.',
+      'Three examples you like and one you dislike.',
+      'Which file types you want back: image, PDF or the editable source.',
+    ],
+    price: [
+      'The number of pieces and the number of versions.',
+      'How many rounds of changes you expect.',
+      'Whether the worker draws everything new or uses your existing logo and photos.',
+      'Whether you need the editable source files as well as the final image.',
+    ],
+    pick: [
+      'Look at the work shown on their profile and check it is near your taste.',
+      'See whether the offer says how many changes are included.',
+      'Choose someone who asks about print size, since a wrong size is the usual mistake.',
+    ],
+    faq: [
+      ['Can I use a picture I found online?', 'Only if you have the right to use it. Ask the worker to use your own photos or free images they may legally use.'],
+      ['Do I get the source file?', 'Say so in the post. Agree on the file types in the chat before work starts.'],
+      ['Can the design be in my language?', 'Yes. Mention the language, and send the text yourself so that spellings are right.'],
+    ],
+    related: [
+      ['Photo & Video', 'For the pictures that go inside the design.'],
+      ['Writing & Content', 'For the words on the card or the banner.'],
+      ['Events & Planning', 'When the invite is part of a larger function.'],
+    ],
+  },
+  {
+    name: 'Writing & Content',
+    title: 'Writing and content tasks: copy, translation and editing online',
+    description: 'Get product descriptions, a Hindi to English translation or a proofread done by a writer. Online tasks on TaskDrop, with payment held until you approve.',
+    h1: 'Writing, translation and editing',
+    lead: 'Words travel well, so writing tasks are online and open to people anywhere. Send what you have, say who will read it and set a deadline.',
+    ask: [
+      ['Product descriptions', 'Clear text for the items in your online shop, in your tone.'],
+      ['Translation', 'English to Hindi, Telugu or Tamil, or the other way round, for a leaflet or a website.'],
+      ['Proofreading', 'Fix spelling, grammar and punctuation in a report you wrote yourself.'],
+      ['A short bio or about page', 'A few honest lines about you or your business for your profile or site.'],
+      ['Scripts for short videos', 'A 30-second script for a reel that explains your product.'],
+      ['Email and letter drafts', 'A polite complaint, a notice to tenants or a business introduction.'],
+    ],
+    write: [
+      'The purpose and the reader: a customer, a landlord, a visitor to your website.',
+      'The length in words, the language and the tone, such as warm or formal.',
+      'Your own notes, facts and numbers, because the writer cannot guess them.',
+      'A sample of text you like, and words that you never want used.',
+      'The deadline and how many rounds of edits you expect.',
+    ],
+    price: [
+      'Length: a hundred words and ten thousand words are different tasks.',
+      'Research needed, such as reading a long report before summarising it.',
+      'Language pairs that few people can handle well.',
+      'Turnaround time, especially a same-day request.',
+    ],
+    pick: [
+      'Ask for a short sample on your own topic, written in two or three lines.',
+      'Check finished tasks with a similar language or subject.',
+      'Prefer a writer who asks about your reader before starting.',
+    ],
+    faq: [
+      ['Can a writer write my assignment or thesis?', 'No. Writers here edit, polish and explain. Writing graded work for someone else, or passing it off as theirs, is not something to ask for.'],
+      ['Who owns the text?', 'Agree on it before work starts. Ask for the final text in a file you can edit.'],
+      ['Will the translation be exact?', 'Give the writer the context, and ask a second reader you trust to read it before you print or publish.'],
+    ],
+    related: [
+      ['Design & Creative', 'To lay out the text as a card or a notice.'],
+      ['Career & Resume', 'For a resume or a cover letter.'],
+      ['Tutoring & Education', 'To learn to write better yourself.'],
+    ],
+  },
+  {
+    name: 'Photo & Video',
+    title: 'Photo and video tasks: shoots, edits and reels nearby or online',
+    description: 'Hire someone to film a small event, shoot product photos or edit footage into a reel. Nearby shoots and online edits. Payment is held until you approve.',
+    h1: 'Photography, filming and video editing',
+    lead: 'A shoot happens on location, so it is a nearby task. An edit is done on a screen, so it is online and can come from anywhere. You can ask for either, or both.',
+    ask: [
+      ['A small event shoot', 'A housewarming, a birthday or a pooja filmed by someone who stays out of the way.'],
+      ['Product photos', 'Clean pictures of jewellery, pickles or clothes against a plain background.'],
+      ['Edit footage into a reel', 'Cut your clips into thirty seconds with music, text and a vertical frame.'],
+      ['A property video', 'A walk-through of a flat or shop for people who live far away.'],
+      ['Portrait or profile photos', 'A few photos for a resume, a professional profile or an app.'],
+      ['Restore old photos', 'Scan and clean up family pictures that have faded or torn.'],
+    ],
+    write: [
+      'For a shoot: the place, the date, the hours and the shots you must not miss.',
+      'For an edit: the raw files, how long the video should run and where it will be shown.',
+      'Whether any guests should be asked before they are filmed.',
+      'Examples of the look you like, and the music or text you want.',
+      'What you want back: edited photos, a short film, or raw files, and how they will be shared.',
+    ],
+    price: [
+      'Hours on location and the travel to reach it.',
+      'The number of edited photos or minutes of final video.',
+      'Whether lights, a gimbal or a second camera are needed.',
+      'How quickly you want it back after the event.',
+    ],
+    pick: [
+      'Look at sample work on their profile in the same kind of light and setting.',
+      'Ask which camera or phone they use and whether they have backup storage.',
+      'For events, confirm that they have been to a similar one and how they handle crowds.',
+    ],
+    faq: [
+      ['Can I ask for filming in someone’s home without their consent?', 'No. Only shoot where people agree to it, and tell guests that a camera will be there.'],
+      ['Is the video shared with others?', 'Say in your post who may see the files, and whether the worker may show them as sample work.'],
+      ['Can I do the edit with someone in another city?', 'Yes. Edits are online tasks, so the editor can live anywhere. Send the footage through a shared link or the task chat.'],
+    ],
+    related: [
+      ['Design & Creative', 'For cards, thumbnails and album layout.'],
+      ['Events & Planning', 'When the shoot is part of a larger function.'],
+      ['Writing & Content', 'For a script before filming.'],
+    ],
+  },
+  {
+    name: 'Tutoring & Education',
+    title: 'Tutoring tasks: maths, languages and exam revision help',
+    description: 'Ask a tutor for maths, English or coding practice, a revision plan or a doubt class. At home or online on TaskDrop, with payment held until you approve.',
+    h1: 'Tutoring and learning help',
+    lead: 'Lessons can happen in your living room or on a video call, so tutoring is both nearby and online. Say what you find hard and when you can sit.',
+    ask: [
+      ['Maths before an exam', 'Go through the chapters you are stuck on in first-year engineering maths, with worked examples.'],
+      ['A revision plan', 'Plan the weeks before semester exams or an entrance test, subject by subject, with breaks.'],
+      ['Spoken English practice', 'Talk for half an hour a day to build confidence before interviews.'],
+      ['Learn to code', 'First steps in Python or a website, built on a small project of your own.'],
+      ['Music or art lessons', 'A beginner’s guitar, harmonium or drawing class at home or online.'],
+      ['Doubt-clearing sessions', 'Short calls for the one topic that keeps coming up in tests.'],
+    ],
+    write: [
+      'The course and level, such as a college subject, a competitive exam or a language you want to learn.',
+      'The topics that are weak, and a recent mark or mistake that shows it.',
+      'Whether you want lessons at home or on a video call.',
+      'The days, the hour and how long one session should be.',
+      'What good looks like: understanding the idea, finishing homework, or scoring better in the next test.',
+    ],
+    price: [
+      'The level, since college-level subjects need a deeper background.',
+      'The number of sessions and how long each one is.',
+      'Travel time if the tutor comes to the house.',
+      'Special preparation, such as a bespoke practice set.',
+    ],
+    pick: [
+      'Read the finished tasks and ratings, and look for the same subject and class.',
+      'Ask for a short trial or a sample explanation of one topic.',
+      'Choose someone whose style fits you: patient with a new topic, or exam-focused near a test.',
+    ],
+    faq: [
+      ['Can a tutor take my exam or write my assignment?', 'No. Teaching and explaining is the task. Sitting an exam for someone, or doing graded work as theirs, is not allowed.'],
+      ['How long should a trial be?', 'A short first session is enough to see if the style suits you. Say in the post that you want a trial, and agree its length in the chat.'],
+      ['Home visit or video call?', 'Pick what suits you. For a home visit, only the area name shows until work starts. A call needs a steady internet connection and a quiet room.'],
+    ],
+    related: [
+      ['Career & Resume', 'For applying for work after your studies.'],
+      ['Writing & Content', 'For editing an essay you wrote yourself.'],
+      ['Tech & Websites', 'For learning a tool hands-on.'],
+    ],
+  },
+  {
+    name: 'Career & Resume',
+    title: 'Career help: resume review, mock interviews and profile polish',
+    description: 'Get your resume reviewed, a practice interview or a LinkedIn profile polished by someone in the field. Online, with payment held until you approve.',
+    h1: 'Resume review and interview practice',
+    lead: 'Career help is a conversation and a document, so it is online and open to people in any city. Share your resume and say what role you aim for.',
+    ask: [
+      ['Resume review', 'Honest comments on layout, wording and gaps, written down point by point.'],
+      ['Rewrite for a new field', 'Move your story from teaching to HR, or from a shop floor to sales.'],
+      ['A mock interview', 'A practice call with real questions, then feedback on your answers.'],
+      ['A cover letter', 'A short letter fitted to one company and one role.'],
+      ['LinkedIn profile', 'A better headline, summary and list of skills.'],
+      ['A fresher’s plan', 'Where to apply first, and how to ask for a referral politely.'],
+    ],
+    write: [
+      'The role and the type of company you are aiming at, with a link to one posting that fits.',
+      'Your current resume as a file, in the format you use.',
+      'Where you feel stuck: gaps, a change of field, or little experience.',
+      'The language of the interview and how many practice rounds you want.',
+      'Your deadline, such as an application closing date.',
+    ],
+    price: [
+      'How many documents or rounds of feedback you need.',
+      'The seniority of the role and how deep the review should go.',
+      'A live call versus written feedback.',
+      'Turnaround time before an application closes.',
+    ],
+    pick: [
+      'Look for someone with a background close to the role you want.',
+      'Ask what the feedback will look like: a call, comments on your file, or both.',
+      'Be wary of anyone who promises you a position. Nobody can promise that.',
+    ],
+    faq: [
+      ['Can someone change my details to make me look better?', 'No. They can improve wording and order. Fake or altered documents and invented experience are not allowed on TaskDrop.'],
+      ['Is my resume private?', 'Share it in the task chat with the worker you choose, not in the post itself. Remove your Aadhaar number and your full home address before you send it.'],
+      ['Will this get me a position?', 'No one can say. A sharper resume and some practice only make your case stronger.'],
+    ],
+    related: [
+      ['Writing & Content', 'For a cover letter or an about-me text.'],
+      ['Tutoring & Education', 'For skills the interviewer will test.'],
+      ['Business & Consulting', 'If you plan to start something of your own.'],
+    ],
+  },
+  {
+    name: 'Business & Consulting',
+    title: 'Business advice tasks: talk to someone who has done it',
+    description: 'Book advice on starting a small business, pricing a product or planning a launch from someone who has done it. Online consulting tasks on TaskDrop.',
+    h1: 'Advice for small businesses and side projects',
+    lead: 'A one-hour talk with someone who has already been there can save weeks. These are online tasks, so the adviser can be anywhere. Bring your questions.',
+    ask: [
+      ['Start a home business', 'How to begin selling pickles, tiffin or tailoring from home, step by step.'],
+      ['A simple plan on paper', 'Costs, what to sell first and how to find your first ten customers.'],
+      ['Sell on marketplaces', 'Listing, photos and delivery rules for online platforms.'],
+      ['A review of your pricing', 'How to think about price and margin without guessing.'],
+      ['Talk through a launch', 'A checklist for opening a new shop or a new service.'],
+      ['Hiring your first person', 'How to explain the work, pay on time and keep notes.'],
+    ],
+    write: [
+      'What you sell now, or plan to sell, and who buys it.',
+      'Your biggest question, written in one sentence.',
+      'The numbers you already have, such as how many orders in a month, without sharing anything you want kept private.',
+      'The call date and how long you want to talk.',
+      'What you want to walk away with: a plan, a checklist or just clarity.',
+    ],
+    price: [
+      'The length and number of calls.',
+      'How much preparation the adviser must do, such as reading your sheet first.',
+      'How specialised the field is, for example food licences or exports.',
+      'Written notes after the call, if you want them.',
+    ],
+    pick: [
+      'Choose someone with finished tasks and ratings in business advice.',
+      'Ask what they have built or run themselves, in a few lines.',
+      'For tax, GST or legal filings, ask whether the adviser is a qualified professional, and still check with an accountant or lawyer.',
+    ],
+    faq: [
+      ['Is this a replacement for an accountant or a lawyer?', 'No. It is advice from experience. For filings, contracts and tax, use a qualified professional.'],
+      ['Do I share my private numbers?', 'Share only what you need to. Remove bank details and customer names from anything you send.'],
+      ['Can I find advice in my own language?', 'Yes. Write the language in your post, and workers who speak it can send offers.'],
+    ],
+    related: [
+      ['Admin & Data Entry', 'To set up the sheet for your accounts.'],
+      ['Design & Creative', 'For a logo and a price list.'],
+      ['Tech & Websites', 'For a simple online shop.'],
+    ],
+  },
+  {
+    name: 'Events & Planning',
+    title: 'Events and planning tasks: vendors, setup and day-of help',
+    description: 'Ask someone to manage vendors on your wedding day, plan a birthday or run the guest desk. Nearby event tasks on TaskDrop, with money held until you approve.',
+    h1: 'Event planning and day-of support',
+    lead: 'A function needs many people at the right place and time. Events happen on site, so these are nearby tasks. Describe the day and where you need an extra pair of hands.',
+    ask: [
+      ['Manage vendors', 'Be the person who greets the decorator, caterer and sound team and keeps to the schedule.'],
+      ['A guest desk', 'Welcome guests, hand out name tags and guide them to parking.'],
+      ['Plan a birthday party', 'A simple plan for a birthday party at home, with games and a timeline.'],
+      ['Decoration setup', 'Put up the balloons, the backdrop and the flower stands before the guests arrive.'],
+      ['A shopping run for the function', 'Visit the markets for return gifts or flowers and report what is available.'],
+      ['Cleanup after the event', 'Clear the hall, collect the leftover items and restore the room.'],
+    ],
+    write: [
+      'The type of function, the date, the hall or home, and the number of guests roughly.',
+      'The timeline hour by hour, even if it is a draft.',
+      'Who is hiring other vendors, and which ones are already booked.',
+      'Gate and parking rules, and who to call at the venue.',
+      'Anything cultural that matters: rituals, food rules or a quiet hour.',
+    ],
+    price: [
+      'The length of the event and setup time before it.',
+      'The number of guests or vendors to coordinate.',
+      'Travel between more than one venue.',
+      'A late finish or an early start.',
+    ],
+    pick: [
+      'Look for finished tasks that match your kind of event, and read the comments.',
+      'Ask for a call to talk through the timeline before you choose.',
+      'Ask how they will handle a no-show vendor on the day.',
+      'Do not ask for alcohol service. It is not allowed on TaskDrop.',
+    ],
+    faq: [
+      ['Can the worker hold money for vendors?', 'No. Handling cash for others is not allowed. Pay vendors yourself, by UPI or on their invoice.'],
+      ['Can I book far ahead?', 'Yes. Put the date in your post and keep the chat open, so the worker can confirm nearer the day.'],
+      ['What if the worker cannot make it?', 'Use the chat first and report a problem if needed. Cancelling before work starts costs nothing.'],
+    ],
+    related: [
+      ['Photo & Video', 'For a person to film the day.'],
+      ['Design & Creative', 'For invites and signs.'],
+      ['Errands & Delivery', 'For last-minute pickups before the guests arrive.'],
+    ],
+  },
+  {
+    name: 'Admin & Data Entry',
+    title: 'Admin and data entry tasks: typing, sorting and spreadsheets',
+    description: 'Hand over typing, inbox sorting, spreadsheet filling or form entry to someone online. Online tasks on TaskDrop, with payment held until you approve.',
+    h1: 'Typing, spreadsheets and paperwork online',
+    lead: 'Admin work can be done from any home, so these are online tasks open to people everywhere. Send the files or photos and say what the finished sheet must look like.',
+    ask: [
+      ['Type up handwritten notes', 'Turn pages of class notes or a diary into a clean document.'],
+      ['Fill a spreadsheet', 'Move names and numbers from bills or a register into columns.'],
+      ['Sort an inbox', 'Label and file emails, and list the ones that need your reply.'],
+      ['Clean a contact list', 'Remove duplicates and fix phone numbers and spellings.'],
+      ['Fill forms', 'Copy the details you give into an online form that you will then submit yourself.'],
+      ['Make a simple report', 'Add up a month of sales and show the totals in a small table.'],
+    ],
+    write: [
+      'The files or photos, and how many pages or rows there are.',
+      'The exact columns and the order you want, with one filled example row.',
+      'Any spelling rules for names, such as the way a surname is written.',
+      'The file type to return, like a spreadsheet or a document.',
+      'How private the data is, and what must be blurred or left out.',
+    ],
+    price: [
+      'The number of pages, rows or records.',
+      'How readable the source is, since poor handwriting takes longer.',
+      'Whether the work needs checking twice for mistakes.',
+      'The deadline.',
+    ],
+    pick: [
+      'Ask for a small sample of ten rows before the full task starts.',
+      'Read their finished tasks, and prefer someone with steady ratings for careful work.',
+      'Agree how you will check the work: a spot check of every tenth row, for example.',
+    ],
+    faq: [
+      ['Is it safe to send papers with personal details?', 'Blur or remove Aadhaar, PAN and bank numbers if the task does not need them. Never share a sign-in code or a password.'],
+      ['Can the worker log in to my accounts?', 'Avoid this. Share files instead, or add a limited login you can remove afterwards.'],
+      ['How is accuracy handled?', 'Agree a sample first, and keep your original. If many rows are wrong, report a problem before you approve. You have ' + DAYS + '.'],
+    ],
+    related: [
+      ['Writing & Content', 'For editing after typing.'],
+      ['Business & Consulting', 'For deciding what to track.'],
+      ['Tech & Websites', 'For bigger automation.'],
+    ],
+  },
+];
+
+const card = (t, x) => ({ title: t, text: x });
+
+function categoryEntry(c) {
+  const slug = slugOf(c.name);
+  return {
+    path: `/categories/${slug}`,
+    file: `categories/${slug}.html`,
+    nav: c.name,
+    parent: { nav: 'Categories', path: '/categories' },
+    listed: false,
+    tone: 'hire',
+    title: c.title,
+    description: c.description,
+    h1: c.h1,
+    lead: c.lead,
+    ctas: [{ label: 'Post a task', href: '/post' }, { label: 'Find tasks', href: '/find-work', earn: true }],
+    sections: () => [
+      { kind: 'cards', heading: 'What you can ask for', tone: 'hire', cards: c.ask.map(([t, x]) => card(t, x)) },
+      { kind: 'list', heading: 'What to write in your post', band: true, items: c.write },
+      { kind: 'list', heading: 'What changes the price', items: c.price },
+      { kind: 'list', heading: 'How to pick an offer', ordered: true, band: true, items: c.pick },
+      { kind: 'faq', id: 'questions', heading: `Questions about ${c.name.replace(/ & /g, ' and ').toLowerCase()} tasks`, items: c.faq.map(([q, a]) => ({ q, a: [a] })), schema: true },
+      { kind: 'links', heading: 'Related categories', band: true, links: c.related.map(([n, x]) => ({ label: n, text: x, href: `/categories/${slugOf(n)}` })) },
+    ],
+  };
+}
+
+/** The 14 category pages, in the order of the app's category list. */
+export const CATEGORY_PAGES = RAW.map(categoryEntry);
+
+/** /hyderabad: only facts the product already states. Footer only, like /about. */
+export const CITY_PAGE = {
+  path: '/hyderabad',
+  file: 'hyderabad.html',
+  nav: 'Hyderabad',
+  footerOnly: true,
+  tone: 'hire',
+  title: 'Get tasks done in Hyderabad: nearby and online on TaskDrop',
+  description: 'Nearby tasks on TaskDrop start in Hyderabad, area by area. Ask for help close to you, or earn from tasks nearby. Online tasks work from anywhere.',
+  h1: 'Get tasks done in Hyderabad',
+  lead: 'Nearby tasks on TaskDrop start in Hyderabad and open area by area. Online tasks already work from anywhere, in any city.',
+  ctas: [{ label: 'Post a task', href: '/post' }, { label: 'Find tasks', href: '/find-work', earn: true }],
+  sections: () => [
+    {
+      kind: 'cards',
+      heading: 'What you can ask for in Hyderabad',
+      tone: 'hire',
+      cards: [
+        card('Nearby, in person', 'A flat deep-cleaned, a tap fixed, a parcel collected from a branch office or a function set up. These need someone close by.'),
+        card('Online, from anywhere', 'A logo, a website fix, a translation or a resume review. The worker does not have to live in your area, or even in Hyderabad.'),
+        card('Both together', 'A product shoot in person, then the edit online. Post two tasks, or one task that says what is done where.'),
+      ],
+    },
+    {
+      kind: 'list',
+      heading: 'How to describe a place in Hyderabad',
+      band: true,
+      intro: 'A good location line helps workers decide quickly. Write:',
+      items: [
+        'The locality or colony name, such as the area and the nearest main road.',
+        'The society or apartment gate, and whether visitors need a gate pass.',
+        'The floor, and whether there is a lift or only stairs.',
+        'A landmark that a first-time visitor will recognise.',
+        'The hours when a worker may come, since some societies limit work time and noise.',
+      ],
+    },
+    {
+      kind: 'text',
+      heading: 'What stays private',
+      tone: 'hire',
+      paragraphs: [
+        'Only the area name shows on your task until you pick a worker. Your exact address and contact details are shared when work starts, and the worker stops seeing the address once the task is finished and paid.',
+        'TaskDrop holds your money until you approve the work. You have ' + DAYS + ' to approve or report a problem.',
+      ],
+    },
+    {
+      kind: 'text',
+      heading: 'Earning in Hyderabad',
+      tone: 'earn',
+      band: true,
+      paragraphs: [
+        'Open Find work to see tasks near you and tasks you can do online. Send an offer with your own price, and the money is paid to your UPI or bank after the customer approves. People choose by your rating and the tasks you have finished, so start with something you know well.',
+      ],
+      links: [{ label: 'How earning works', href: '/earn' }],
+    },
+    {
+      kind: 'text',
+      heading: 'Not in Hyderabad?',
+      tone: 'hire',
+      paragraphs: ['Nearby tasks come to more cities one by one. Tell us where you live, and keep using online tasks in the meantime.'],
+      links: [{ label: 'Request TaskDrop in your area', href: '/request-your-area' }, { label: 'See every category', href: '/categories' }],
+    },
+  ],
+};

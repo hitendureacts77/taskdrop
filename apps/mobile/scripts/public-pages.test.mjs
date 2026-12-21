@@ -8,7 +8,7 @@ import test from 'node:test';
 import { FEES } from '../../../packages/rules/src/index.ts';
 import { PUBLIC_EMAIL, run as guard } from './web-env-guard.mjs';
 import { APP_ROUTES, ROUTE_PAGES, run } from './web-route-pages.mjs';
-import { CATEGORIES } from '../src/lib/taskBrief/categories.ts';
+import { CATEGORIES, categorySlug } from '../src/lib/taskBrief/categories.ts';
 import { CATEGORY_EXAMPLES, PUBLIC_PAGES, TONES, categoryCards, feeCards, feeExample, pct, renderPublicPage } from './public-pages.mjs';
 import { STATIC_PAGE_PATHS, isKnownPath } from '../src/navigation/webAddress.ts';
 
@@ -30,7 +30,11 @@ const text = (html) =>
 
 test('the page list, the app address list and the files agree', () => {
   assert.deepEqual(PUBLIC_PAGES.map((p) => p.path), STATIC_PAGE_PATHS);
-  assert.deepEqual(PUBLIC_PAGES.map((p) => p.path), ['/how-it-works', '/earn', '/categories', '/pricing', '/safety', '/help-centre', '/about', '/request-your-area']);
+  assert.deepEqual(PUBLIC_PAGES.map((p) => p.path), [
+    '/how-it-works', '/earn', '/categories', '/pricing', '/safety', '/help-centre', '/about', '/request-your-area',
+    ...CATEGORIES.filter((c) => c !== 'Other').map((c) => `/categories/${categorySlug(c)}`),
+    '/hyderabad',
+  ]);
   // none of them shadows an address the app itself answers
   for (const p of PUBLIC_PAGES) {
     assert.ok(!APP_ROUTES.includes(p.path), `${p.path} is an app route`);
@@ -216,7 +220,10 @@ test('vercel.json sends each page address to its file, before the app catch-all 
   const { rewrites } = JSON.parse(readFileSync(new URL('../../../vercel.json', import.meta.url), 'utf8'));
   const all = rewrites.findIndex((r) => r.source === '/(.*)');
   for (const p of PUBLIC_PAGES) {
-    const i = rewrites.findIndex((r) => r.source === p.path && r.destination === `/${p.file}` && !r.has);
+    const slug = /^\/categories\/([a-z0-9-]+)$/.exec(p.path)?.[1];
+    const i = slug
+      ? rewrites.findIndex((r) => r.source === '/categories/:slug' && r.destination === '/categories/:slug.html' && !r.has)
+      : rewrites.findIndex((r) => r.source === p.path && r.destination === `/${p.file}` && !r.has);
     assert.ok(i >= 0 && i < all, p.path);
   }
 });
@@ -224,4 +231,134 @@ test('vercel.json sends each page address to its file, before the app catch-all 
 test('the pages carry the Earn blue for earning and jade for hiring', () => {
   assert.match(renderPublicPage(PUBLIC_PAGES.find((p) => p.path === '/earn')), /<body class="earn">/);
   assert.match(renderPublicPage(PUBLIC_PAGES.find((p) => p.path === '/pricing')), /<body class="hire">/);
+});
+
+// ---- category pages and the Hyderabad page (SEO plan step 2)
+const CATEGORY_ONLY = PUBLIC_PAGES.filter((p) => p.path.startsWith('/categories/'));
+const CITY = PUBLIC_PAGES.find((p) => p.path === '/hyderabad');
+const mainOf = (html) => /<main[\s\S]*?<\/main>/.exec(html)[0];
+const words = (html) => text(mainOf(html)).split(' ').filter(Boolean);
+
+test('a page for every category except Other: unique, url-safe slugs, in the app order', () => {
+  const names = CATEGORIES.filter((c) => c !== 'Other');
+  assert.deepEqual(CATEGORY_ONLY.map((p) => p.nav), names);
+  const slugs = CATEGORY_ONLY.map((p) => p.path.slice('/categories/'.length));
+  assert.equal(new Set(slugs).size, names.length);
+  for (const sl of slugs) assert.match(sl, /^[a-z0-9]+(-[a-z0-9]+)*$/);
+  assert.equal(categorySlug('Repairs & Maintenance'), 'repairs-maintenance');
+  assert.equal(categorySlug('Home Services'), 'home-services');
+  assert.ok(!CATEGORY_ONLY.some((p) => p.path.endsWith('/other')));
+  for (const p of CATEGORY_ONLY) assert.equal(p.file, `categories/${p.path.slice('/categories/'.length)}.html`);
+});
+
+test('category pages: 3-level breadcrumb in the HTML and in the data', () => {
+  const b = build(true);
+  try {
+    for (const p of [...CATEGORY_ONLY, CITY]) {
+      const html = b.read(p.file);
+      const crumb = /<nav class="crumb"[\s\S]*?<\/nav>/.exec(html)[0];
+      const graph = JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html)[1].replace(/\\u003c/g, '<'))['@graph'];
+      const items = graph[0].itemListElement;
+      if (p === CITY) {
+        assert.equal(text(crumb), `Home / ${p.nav}`);
+        assert.deepEqual(items.map((i) => i.name), ['Home', p.nav]);
+      } else {
+        assert.equal(text(crumb), `Home / Categories / ${p.nav}`);
+        assert.ok(crumb.includes('<a href="/categories">Categories</a>'));
+        assert.deepEqual(items.map((i) => [i.position, i.name]), [[1, 'Home'], [2, 'Categories'], [3, p.nav]]);
+        assert.equal(items[1].item, `${SITE}/categories`);
+        assert.equal(items[2].item, `${SITE}${p.path}`);
+      }
+    }
+  } finally {
+    b.done();
+  }
+});
+
+test('/categories links to every category page; the menu does not list them; the footer lists Hyderabad only', () => {
+  const html = renderPublicPage(PUBLIC_PAGES.find((p) => p.path === '/categories'));
+  for (const p of CATEGORY_ONLY) assert.ok(html.includes(`<h3><a href="${p.path}">${p.nav.replace('&', '&amp;')}</a></h3>`), p.path);
+  for (const p of PUBLIC_PAGES) {
+    const page = renderPublicPage(p);
+    const menu = /<nav class="main"[\s\S]*?<\/nav>/.exec(page)[0];
+    const foot = /<footer[\s\S]*<\/footer>/.exec(page)[0];
+    assert.ok(!menu.includes('/categories/') && !menu.includes('/hyderabad'), `${p.path} menu`);
+    assert.ok(!foot.includes('href="/categories/'), `${p.path} footer lists a category page`);
+    assert.ok(foot.includes('href="/hyderabad"'), `${p.path} footer lacks Hyderabad`);
+  }
+});
+
+test('no rupee sign or amount on a category page or the Hyderabad page', () => {
+  for (const p of [...CATEGORY_ONLY, CITY]) {
+    const t = text(renderPublicPage(p));
+    assert.doesNotMatch(t, /₹|\bRs\.?\s?\d|\brupees?\b|\bINR\b/i, p.path);
+  }
+});
+
+test('words: every category page has 300 or more words of its own in main; Hyderabad 250 or more; no em dash', () => {
+  for (const p of CATEGORY_ONLY) assert.ok(words(renderPublicPage(p)).length >= 300, `${p.path} ${words(renderPublicPage(p)).length}`);
+  assert.ok(words(renderPublicPage(CITY)).length >= 250, `${words(renderPublicPage(CITY)).length}`);
+  for (const p of [...CATEGORY_ONLY, CITY]) {
+    assert.doesNotMatch(renderPublicPage(p), /—/, p.path);
+    assert.equal(count(renderPublicPage(p), '<h1'), 1);
+  }
+});
+
+test('each category page has the five parts and three questions and three related categories', () => {
+  for (const p of CATEGORY_ONLY) {
+    const s = p.sections();
+    assert.deepEqual(s.map((x) => x.kind), ['cards', 'list', 'list', 'list', 'faq', 'links'], p.path);
+    assert.equal(s[0].cards.length, 6, p.path);
+    assert.ok(s[1].items.length >= 4 && s[1].items.length <= 6, p.path);
+    assert.ok(s[2].items.length >= 3 && s[2].items.length <= 5, p.path);
+    assert.ok(s[3].items.length >= 3 && s[3].items.length <= 4, p.path);
+    assert.equal(s[4].items.length, 3);
+    assert.equal(s[4].schema, true);
+    assert.equal(s[5].links.length, 3);
+    for (const l of s[5].links) assert.ok(PUBLIC_PAGES.some((x) => x.path === l.href) && l.href !== p.path, `${p.path} -> ${l.href}`);
+  }
+});
+
+test('category pages say where the task happens: nearby, online or both, as CATEGORY_EXAMPLES does', () => {
+  const lower = (p) => text(mainOf(renderPublicPage(p))).toLowerCase();
+  for (const p of CATEGORY_ONLY) {
+    const where = CATEGORY_EXAMPLES[p.nav].where;
+    const t = lower(p);
+    if (where === 'Nearby') assert.ok(t.includes('nearby'), p.path);
+    else if (where === 'Online') assert.ok(t.includes('online'), p.path);
+    else assert.ok(t.includes('nearby') && t.includes('online'), p.path);
+  }
+});
+
+test('overlap guard: no two category pages share more than a third of their five-word sequences', () => {
+  const grams = (p) => {
+    const w = words(renderPublicPage(p)).map((x) => x.toLowerCase().replace(/[^a-z0-9’']/g, ''));
+    const set = new Set();
+    for (let i = 0; i + 5 <= w.length; i++) set.add(w.slice(i, i + 5).join(' '));
+    return set;
+  };
+  const all = CATEGORY_ONLY.map((p) => ({ p, g: grams(p) }));
+  for (const a of all) for (const b of all) {
+    if (a === b) continue;
+    let shared = 0;
+    for (const x of a.g) if (b.g.has(x)) shared++;
+    assert.ok(shared / a.g.size <= 0.33, `${a.p.path} shares ${(shared / a.g.size).toFixed(2)} with ${b.p.path}`);
+  }
+});
+
+test('Hyderabad: only true facts, linked to the area form, not in the menu', () => {
+  const t = text(mainOf(renderPublicPage(CITY))).toLowerCase();
+  assert.ok(t.includes('nearby') && t.includes('online'));
+  assert.ok(renderPublicPage(CITY).includes('href="/request-your-area"'));
+  assert.doesNotMatch(t, /\b(all areas|every area|areas served|we serve|available in)\b/);
+  assert.doesNotMatch(t, /\d[\d,]*\s+(workers|people|users)/);
+  assert.equal(CITY.footerOnly, true);
+});
+
+test('money words: the customer pays when picking an offer and it is held, never "pay after you approve"', () => {
+  const late = /\b(pay|paid)\s+(only\s+)?(after|on|when|once)\s+(you\s+approve|approval|it works|it is done)/i;
+  for (const p of PUBLIC_PAGES) {
+    assert.doesNotMatch(p.description, late, p.path);
+    assert.doesNotMatch(text(renderPublicPage(p)), late, p.path);
+  }
 });

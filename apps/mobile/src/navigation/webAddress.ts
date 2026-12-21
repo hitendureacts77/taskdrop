@@ -9,6 +9,9 @@
  * a chat) keeps the address of the screen under it.
  */
 
+// @ts-expect-error TS5097: the unit tests run this file in plain Node, which needs the .ts extension
+import { CATEGORIES, categorySlug } from '../lib/taskBrief/categories.ts';
+
 export const PUBLIC_PAGES = ['copyright', 'terms', 'privacy', 'support', 'refunds', 'shipping', 'contact-us'] as const;
 export type PublicPage = (typeof PUBLIC_PAGES)[number];
 
@@ -275,6 +278,9 @@ export const STATIC_PAGE_PATHS: readonly string[] = [
   '/help-centre',
   '/about',
   '/request-your-area',
+  // one page per category except Other (plan SEO step 2), then the Hyderabad page: same order as PUBLIC_PAGES
+  ...CATEGORIES.filter((c) => c !== 'Other').map((c) => `/categories/${categorySlug(c)}`),
+  '/hyderabad',
 ];
 
 export const KNOWN_PATHS: readonly string[] = ['/', '/get', ...FILE_APP_PATHS, ...STATIC_PAGE_PATHS, ...PUBLIC_PAGES.map((p) => `/${p}`)];

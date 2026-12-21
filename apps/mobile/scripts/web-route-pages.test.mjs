@@ -73,7 +73,7 @@ test('run writes every page next to index.html', () => {
     writeFileSync(join(dir, 'index.html'), INDEX);
     writeFileSync(join(dir, 'offline.html'), OFFLINE);
     const files = run(dir, { production: false, origin: null });
-    assert.deepEqual(files.sort(), ['404.html', 'about.html', 'categories.html', 'contact-us.html', 'copyright.html', 'earn.html', 'get.html', 'help-centre.html', 'how-it-works.html', 'ideas.html', 'index.html', 'pricing.html', 'privacy.html', 'refunds.html', 'request-your-area.html', 'safety.html', 'shipping.html', 'support.html', 'sw.js', 'terms.html']);
+    assert.deepEqual(files.sort(), [...ROUTE_PAGES, ...PUBLIC_PAGES, NOT_FOUND_PAGE].map((p) => p.file).concat('sw.js').sort());
     assert.match(readFileSync(join(dir, 'index.html'), 'utf8'), new RegExp(`<title>${SITE_TITLE}</title>`));
     assert.match(readFileSync(join(dir, 'privacy.html'), 'utf8'), /<title>Privacy Policy · TaskDrop<\/title>/);
     // Running twice (the build re-run) changes nothing.

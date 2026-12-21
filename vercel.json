@@ -21,6 +21,8 @@
     { "source": "/help-centre", "destination": "/help-centre.html" },
     { "source": "/about", "destination": "/about.html" },
     { "source": "/request-your-area", "destination": "/request-your-area.html" },
+    { "source": "/categories/:slug", "destination": "/categories/:slug.html" },
+    { "source": "/hyderabad", "destination": "/hyderabad.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [

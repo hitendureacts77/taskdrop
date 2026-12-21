@@ -22,7 +22,8 @@
 import { FEES, TIMING, indianDigits } from '../../../packages/rules/src/index.ts';
 import { dark, light } from '../src/theme.ts';
 import { WALK_STEPS } from '../src/lib/walkthrough.ts';
-import { CATEGORIES } from '../src/lib/taskBrief/categories.ts';
+import { CATEGORIES, categorySlug } from '../src/lib/taskBrief/categories.ts';
+import { CATEGORY_PAGES, CITY_PAGE } from './category-pages.mjs';
 import { HELP_ARTICLES, HELP_TOPICS } from '../src/lib/helpArticles.ts';
 import { DISPUTE_ACK_HOURS, DISPUTE_DECIDE_WORKING_DAYS, NOT_ALLOWED, SAFETY_CARD, SAFETY_CARD_TITLE } from '../src/legal/disputePolicy.ts';
 import { PUBLIC_EMAIL } from './web-env-guard.mjs';
@@ -134,7 +135,7 @@ export const categoryCards = () =>
   CATEGORIES.filter((c) => c !== 'Other').map((c) => {
     const e = CATEGORY_EXAMPLES[c];
     if (!e) throw new Error(`category "${c}" has no example in public-pages.mjs`);
-    return { title: c, text: `${e.where}. ${e.examples}.` };
+    return { title: c, text: `${e.where}. ${e.examples}.`, href: `/categories/${categorySlug(c)}` };
   });
 
 // ---------------------------------------------------------------- the pages
@@ -325,7 +326,7 @@ export const PUBLIC_PAGES = [
         cards: [
           { title: 'Say what you need', text: 'Post a task in plain words. It can be nearby, like fixing a tap, or online, like designing a logo.' },
           { title: 'Pick the person', text: 'People send offers with their own price. Choose by their rating and the tasks they have finished.' },
-          { title: 'Pay when it is right', text: 'TaskDrop holds your money until you approve the work, then the worker’s share is released.' },
+          { title: 'Approve when it is right', text: 'TaskDrop holds your money until you approve the work, then the worker’s share is released.' },
         ],
       },
       {
@@ -359,6 +360,9 @@ export const PUBLIC_PAGES = [
     ctas: [],
     sections: () => [{ kind: 'areaForm', heading: 'Where do you want TaskDrop?' }],
   },
+  // the category pages (listed: false keeps them out of the menu and the footer) and the Hyderabad page (footer only)
+  ...CATEGORY_PAGES,
+  CITY_PAGE,
 ];
 
 /** Paths of the public pages, for the places that must agree on them. */
@@ -489,7 +493,7 @@ function renderSection(s, ctx) {
         .map((st, i) => `<div class="card"><div class="num">${i + 1}</div><h3>${esc(st.title)}</h3><p>${esc(st.text)}</p></div>`)
         .join('')}</div>${close}`;
     case 'cards':
-      return `${open()}${head}<div class="grid ${s.tone}">${s.cards.map((c) => `<div class="card tone-card"><h3>${esc(c.title)}</h3><p>${esc(c.text)}</p></div>`).join('')}</div>${close}`;
+      return `${open()}${head}<div class="grid ${s.tone}">${s.cards.map((c) => `<div class="card tone-card"><h3>${c.href ? a(c.href, c.title) : esc(c.title)}</h3><p>${esc(c.text)}</p></div>`).join('')}</div>${close}`;
     case 'feeCards':
       return `${open()}${head}<div class="grid">${s.cards
         .map((c) => `<div class="card ${c.tone === 'plain' ? 'hire' : c.tone} tone-card"><div class="fig">${esc(c.figure)}</div><h3>${esc(c.title)}</h3><p>${esc(c.body)}</p></div>`)
@@ -541,7 +545,8 @@ export function pageData(page, ctx, canonical) {
       '@type': 'BreadcrumbList',
       itemListElement: [
         { '@type': 'ListItem', position: 1, name: 'Home', item: `${canonical}/` },
-        { '@type': 'ListItem', position: 2, name: page.nav, item: url },
+        ...(page.parent ? [{ '@type': 'ListItem', position: 2, name: page.parent.nav, item: `${canonical}${page.parent.path}` }] : []),
+        { '@type': 'ListItem', position: page.parent ? 3 : 2, name: page.nav, item: url },
       ],
     },
   ];
@@ -570,7 +575,7 @@ export function pageData(page, ctx, canonical) {
 export function renderPublicPage(page, { head = '', noindex = false, canonical = null, icon = '', areaEndpoint = null } = {}) {
   const ctx = { faq: [], steps: null, areaEndpoint, script: null };
   const body = page.sections().map((s) => renderSection(s, ctx)).join('');
-  const nav = PUBLIC_PAGES.filter((p) => !p.footerOnly).map((p) => a(p.path, p.nav, p.path === page.path ? ' aria-current="page"' : '')).join('');
+  const nav = PUBLIC_PAGES.filter((p) => !p.footerOnly && p.listed !== false).map((p) => a(p.path, p.nav, p.path === page.path ? ' aria-current="page"' : '')).join('');
   const ctas = (page.ctas ?? []).map((c) => `<a class="btn${c.earn && page.tone === 'hire' ? ' ghost' : ''}" href="${esc(c.href)}">${esc(c.label)}</a>`).join('');
   const data = canonical ? `<script type="application/ld+json">${scriptJson(pageData(page, ctx, canonical))}</script>` : '';
   return `<!DOCTYPE html>
@@ -588,10 +593,10 @@ ${data}${ctx.script ? `<script src="${esc(ctx.script)}" defer></script>` : ''}
 <a class="skip" href="#main">Skip to the page</a>
 <header class="top"><div class="wrap"><div class="bar"><a class="logo" href="/" aria-label="TaskDrop home">${LOGO}<b>taskdrop<span>.</span></b></a><nav class="main" aria-label="Main">${nav}</nav><a class="btn hire" href="/">Open the app</a></div></div></header>
 <main id="main">
-<div class="hero"><div class="wrap"><nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a> / ${esc(page.nav)}</nav><h1>${esc(page.h1)}</h1><p>${esc(page.lead)}</p>${ctas ? `<div class="row">${ctas}</div>` : ''}</div></div>
+<div class="hero"><div class="wrap"><nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a> / ${page.parent ? `${a(page.parent.path, page.parent.nav)} / ` : ''}${esc(page.nav)}</nav><h1>${esc(page.h1)}</h1><p>${esc(page.lead)}</p>${ctas ? `<div class="row">${ctas}</div>` : ''}</div></div>
 ${body}
 </main>
-<footer class="foot"><div class="wrap"><div class="cols"><div><div class="logo" style="font-size:17px">${LOGO}<b>taskdrop<span>.</span></b></div><p>${esc(TAGLINE)}</p><p>Email ${a(`mailto:${PUBLIC_EMAIL}`, PUBLIC_EMAIL)}</p></div><div>${PUBLIC_PAGES.map((p) => a(p.path, p.nav === 'Fees' ? 'Fees' : p.nav === 'Help' ? 'Help centre' : p.nav)).join('')}</div><div>${FOOTER_LINKS.map((l) => a(l.href, l.label)).join('')}</div></div></div></footer>
+<footer class="foot"><div class="wrap"><div class="cols"><div><div class="logo" style="font-size:17px">${LOGO}<b>taskdrop<span>.</span></b></div><p>${esc(TAGLINE)}</p><p>Email ${a(`mailto:${PUBLIC_EMAIL}`, PUBLIC_EMAIL)}</p></div><div>${PUBLIC_PAGES.filter((p) => p.listed !== false).map((p) => a(p.path, p.nav === 'Fees' ? 'Fees' : p.nav === 'Help' ? 'Help centre' : p.nav)).join('')}</div><div>${FOOTER_LINKS.map((l) => a(l.href, l.label)).join('')}</div></div></div></footer>
 </body>
 </html>
 `;
