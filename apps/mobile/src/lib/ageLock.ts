@@ -61,4 +61,3 @@ export function createAgeLock(store: AgeLockStore, now: () => Date = () => new D
   };
 }
 
-export type AgeLock = ReturnType<typeof createAgeLock>;

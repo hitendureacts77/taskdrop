@@ -1,6 +1,6 @@
 # Task 2.20: audit-prompt results (round 1)
 
-Run on 23 Nov 2026 by Claude (Sonnet 5.5), read-only, against origin/redesigned-2.0 of both code folders (user repo: app plus supabase; admin repo: Next.js panel). Prompt: [docs/prompts/AUDIT_PROMPT_2_20.md](prompts/AUDIT_PROMPT_2_20.md), 41 items in 8 sections. No secret value was printed or copied. Items marked "Reasoned, not seen" say what was not checked; everything else was read in the code.
+Run on 23 Nov 2026 by Claude (Sonnet 5.5), read-only, against origin/redesigned-2.0 of both code folders (user repo: app plus supabase; admin repo: Next.js panel). Prompt: docs/prompts/AUDIT_PROMPT_2_20.md (removed 21 Dec 2026, in git history), 41 items in 8 sections. No secret value was printed or copied. Items marked "Reasoned, not seen" say what was not checked; everything else was read in the code.
 
 PARTIAL is not a clean pass but is not a FAIL. Every FAIL carries a severity and a one-line fix. H numbers (from H81) are assigned when the owner adds the findings to the holes table; the plan was not edited by this run.
 
@@ -149,7 +149,7 @@ RLS on every table with an auto-enable trigger; client writes revoked; definer f
 
 # Round 2: 12 Dec 2026 (after the 2.29 refactor)
 
-Run on 12 Dec 2026 by Claude (Opus 5.5), read-only, from a fresh start (point 7 of card 2.20): each folder was audited by a new agent that had not seen round 1, against `origin/redesigned-2.0` of both repos after the 2.29 refactor (user app PRs 1005 to 1015, admin PRs 146 to 148). Same prompt, word for word ([docs/prompts/AUDIT_PROMPT_2_20.md](prompts/AUDIT_PROMPT_2_20.md)). Database facts come from staging only; production was not queried. The full reports (every verdict with its proof) are kept outside the repo in the session notes; this section is the summary.
+Run on 12 Dec 2026 by Claude (Opus 5.5), read-only, from a fresh start (point 7 of card 2.20): each folder was audited by a new agent that had not seen round 1, against `origin/redesigned-2.0` of both repos after the 2.29 refactor (user app PRs 1005 to 1015, admin PRs 146 to 148). Same prompt, word for word (docs/prompts/AUDIT_PROMPT_2_20.md (removed 21 Dec 2026, in git history)). Database facts come from staging only; production was not queried. The full reports (every verdict with its proof) are kept outside the repo in the session notes; this section is the summary.
 
 ## Rating
 

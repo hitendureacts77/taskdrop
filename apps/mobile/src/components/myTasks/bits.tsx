@@ -72,16 +72,6 @@ export function ActionButton({
   );
 }
 
-/** The tinted "Next step" box: one sentence, with the deadline when there is one. */
-export function NextStepBox({ tone, label, children }: { tone: BoxTone; label?: string; children: React.ReactNode }) {
-  const c = useToneSet(tone);
-  return (
-    <View style={{ backgroundColor: c.bg, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 11 }}>
-      {label ? <RNText style={tx('800', 10, c.fg, { letterSpacing: 1.2, marginBottom: 4 })}>{label}</RNText> : null}
-      <RNText style={tx('500', 13, c.fg, { lineHeight: 19 })}>{children}</RNText>
-    </View>
-  );
-}
 
 /** A round initial for a person (no photo is loaded in these lists). */
 export function Initial({ name, size = 36, tinted = false }: { name: string | null | undefined; size?: number; tinted?: boolean }) {
@@ -151,71 +141,7 @@ export function ChatButton({ onPress }: { onPress: () => void }) {
   );
 }
 
-/** The poster's 5-step track: thin segments with the step names under them, the current one in bold. */
-export function SegmentTrack({ stages, stage, compact = false }: { stages: readonly string[]; stage: number; compact?: boolean }) {
-  const t = useTheme();
-  const name = stage > 0 ? stages[stage - 1] : 'Closed';
-  return (
-    <View accessible accessibilityLabel={stage > 0 ? `Step ${stage} of ${stages.length}: ${name}` : 'Closed'}>
-      <View style={{ flexDirection: 'row', gap: 4 }}>
-        {stages.map((s, k) => (
-          <View key={s} style={{ flex: 1, height: compact ? 4 : 3, borderRadius: 2, backgroundColor: k < stage ? t.colors.accent : t.colors.line }} />
-        ))}
-      </View>
-      {compact ? (
-        <RNText style={tx('700', 12.5, stage > 0 ? t.colors.ink : t.colors.muted, { marginTop: 7 })}>{name}</RNText>
-      ) : (
-        <View style={{ flexDirection: 'row', gap: 4, marginTop: 5 }}>
-          {stages.map((s, k) => (
-            <RNText key={s} numberOfLines={1} style={tx(k === stage - 1 ? '800' : '500', 10, k === stage - 1 ? t.colors.ink : t.colors.muted, { flex: 1 })}>
-              {s}
-            </RNText>
-          ))}
-        </View>
-      )}
-    </View>
-  );
-}
 
-/** The worker's track: dots joined by a line, ticked up to the step reached (MyWork board). */
-export function DotTrack({ stages, stage }: { stages: readonly string[]; stage: number }) {
-  const t = useTheme();
-  return (
-    <View accessible accessibilityLabel={`Step ${stage} of ${stages.length}: ${stages[Math.max(0, stage - 1)]}`}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        {stages.map((s, k) => {
-          const on = k < stage;
-          return (
-            <View key={s} style={{ flex: 1, alignItems: 'center' }}>
-              {/* The line runs from the middle of one dot to the middle of the next. */}
-              {k > 0 ? <View style={{ position: 'absolute', left: 0, right: '50%', top: 8, height: 2, backgroundColor: on ? t.colors.accent : t.colors.line }} /> : null}
-              {k < stages.length - 1 ? (
-                <View style={{ position: 'absolute', left: '50%', right: 0, top: 8, height: 2, backgroundColor: k + 1 < stage ? t.colors.accent : t.colors.line }} />
-              ) : null}
-              <View
-                style={{
-                  width: 18,
-                  height: 18,
-                  borderRadius: 9,
-                  backgroundColor: on ? t.colors.accent : t.colors.surface,
-                  borderWidth: on ? 0 : 1.5,
-                  borderColor: t.colors.line,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                {on ? <Icon name="check" size={11} color={t.colors.onAccent} strokeWidth={3} /> : null}
-              </View>
-              <RNText numberOfLines={1} style={tx(on ? '700' : '500', 10, on ? t.colors.ink : t.colors.muted, { marginTop: 5 })}>
-                {s}
-              </RNText>
-            </View>
-          );
-        })}
-      </View>
-    </View>
-  );
-}
 
 /** The desktop page header's button (right of the title): "Post a request" on Hire, "Offer a service" on Earn. */
 export function HeaderButton({ label, onPress }: { label: string; onPress: () => void }) {

@@ -1,6 +1,6 @@
 # Debug round 7 (16 Nov 2026)
 
-Plan task 2.19. You asked for a full pass over the website, the admin, the phone-width view on a computer, **and the Android app on your phone**, always signed in, and later for the map, location and "not smooth" feeling to be found and fixed. The walks and their findings are in `round-7/`: `W1-guest.md`, `W2-signed-in.md`, `W3-golden-path.md`, `A1-admin-live.md`, `P1-phone-signed-in.md`.
+Plan task 2.19. You asked for a full pass over the website, the admin, the phone-width view on a computer, **and the Android app on your phone**, always signed in, and later for the map, location and "not smooth" feeling to be found and fixed. The walks and their findings are in `round-7/` (removed 21 Dec 2026, in git history): `W1-guest.md`, `W2-signed-in.md`, `W3-golden-path.md`, `A1-admin-live.md`, `P1-phone-signed-in.md`.
 
 **The short answer: not clean yet.** About 90 findings were written down (no Critical, 3 High). Most Highs and Mediums are fixed and merged; every fix still needs the live recheck, and a list of Low items and a few decisions are open.
 
@@ -14,7 +14,7 @@ Still open: P1-6 page jump, W3-20 test code auto-fill (owner decision), P1-25, W
 
 ## Every open bug in one list (16 Nov, night): fix them all together at the end
 
-You asked for all the bugs to be written down first and fixed together at the end, then published in one update. This is that list. Nothing in it is being fixed now. The ids point to the walk files in `round-7/` and to `LEDGER.md`.
+You asked for all the bugs to be written down first and fixed together at the end, then published in one update. This is that list. Nothing in it is being fixed now. The ids point to the walk files in `round-7/` (removed 21 Dec 2026, in git history) and to `LEDGER.md`.
 
 **Fixed and merged, but not on your phone yet (needs the one update):**
 

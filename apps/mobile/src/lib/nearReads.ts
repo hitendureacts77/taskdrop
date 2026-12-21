@@ -41,5 +41,3 @@ export const NEAR_PEOPLE_LIMIT = PEOPLE_READ_CAP;
 export const readNearPeople = (at: { lat: number; lng: number }, km: number): Promise<NearbyWorker[]> =>
   shared(`people:${spot(at)}:${km}`, () => workersNear(at, km, NEAR_PEOPLE_LIMIT));
 
-/** For tests: forget everything read. */
-export const clearNearReads = () => cache.clear();

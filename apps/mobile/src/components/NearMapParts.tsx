@@ -9,5 +9,4 @@ export * from './nearMapParts/PanelBits';
 export * from './nearMapParts/ListRows';
 export * from './nearMapParts/JobCard';
 export * from './nearMapParts/Hero';
-export * from './nearMapParts/Reach';
 export * from './nearMapParts/MapChrome';

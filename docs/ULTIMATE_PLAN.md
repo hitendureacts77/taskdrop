@@ -1698,7 +1698,7 @@ This usually takes 1 to 3 weeks. One thing to check with a CA: GST law has speci
 | **Safe either way** | The wallet record list (H34) is safe to build under Plan A or Plan B | Same |
 | **Reverses an old decision** | No | **Yes**, your 29 Sep wallet decision, so it needs your yes first |
 
-**When to switch from A to B:** if the lawyer says Plan A needs an RBI PPI licence, or Razorpay refuses in writing, or the licence is out of reach. Until then, nothing changes. **What to ask first:** (1) Razorpay, in writing: can a new TaskDrop get Route despite the ₹40 lakh turnover rule, and does it allow a hold for a marketplace like TaskDrop? (2) The lawyer: is Plan B enough so TaskDrop never needs a PPI licence? **Plan B chosen (decision 29, 9 Nov):** the sign-up text above uses Plan B wording (Razorpay holds the money until approval). Use the Plan B pitch in the PDF, not its old "the money stays with us" text. **A printable explainer is saved as [`docs/PLAN_A_PLAN_B_RAZORPAY_CASHFREE.pdf`](PLAN_A_PLAN_B_RAZORPAY_CASHFREE.pdf):** 11 pages with a picture of each plan, stage-by-stage flows (how the poster pays, how the helper is paid, top-up or no top-up), the differences table, real examples, questions for customer care and a ready-to-paste Plan B pitch (use the Razorpay half only).
+**When to switch from A to B:** if the lawyer says Plan A needs an RBI PPI licence, or Razorpay refuses in writing, or the licence is out of reach. Until then, nothing changes. **What to ask first:** (1) Razorpay, in writing: can a new TaskDrop get Route despite the ₹40 lakh turnover rule, and does it allow a hold for a marketplace like TaskDrop? (2) The lawyer: is Plan B enough so TaskDrop never needs a PPI licence? **Plan B chosen (decision 29, 9 Nov):** the sign-up text above uses Plan B wording (Razorpay holds the money until approval). Use the Plan B pitch in the PDF, not its old "the money stays with us" text. **A printable explainer is saved as `docs/PLAN_A_PLAN_B_RAZORPAY_CASHFREE.pdf` (removed 21 Dec 2026, in git history):** 11 pages with a picture of each plan, stage-by-stage flows (how the poster pays, how the helper is paid, top-up or no top-up), the differences table, real examples, questions for customer care and a ready-to-paste Plan B pitch (use the Razorpay half only).
 </details>
 
 <details id="tS-5" data-short="Name and trademark">
@@ -4732,7 +4732,7 @@ start debug round
 6. Repeat the run after Step 3 changes the money flow, and once more before Step 5, so the final code gets the same list.
 7. **Run it in rounds, each from a fresh start** (added 14 Nov, from Nick Saraev's course, which uses the same prompt). Every run starts in a new session with no memory of the last one. After the fixes, the same prompt runs again, because a fix can break an item that passed before (in the course, a sign-in check went back to failing in round 2). Stop when no FAIL is left, or after three rounds, whichever comes first, and report what is still open. Every finding is marked **Seen in the code** (file and line) or **Reasoned, not seen**, so a guess is never reported as a fact.
 
-**The prompt** is in [`docs/prompts/AUDIT_PROMPT_2_20.md`](prompts/AUDIT_PROMPT_2_20.md) (moved out of the plan on 11 Nov to keep it short). Claude runs it word for word; you never paste it.
+**The prompt** is in `docs/prompts/AUDIT_PROMPT_2_20.md` (removed 21 Dec 2026, in git history) (moved out of the plan on 11 Nov to keep it short). Claude runs it word for word; you never paste it.
 
 1. SAY:
 

@@ -125,7 +125,3 @@ export function useLayout(): Layout {
   return { desktop, tablet, nativeWide, short, width, height, scale, gutter: 0, contentWidth, twoPane: false, columns };
 }
 
-/** Plain check, for code that runs outside a component. */
-export function isDesktopWidth(width: number): boolean {
-  return Platform.OS === 'web' && width >= DESKTOP_MIN_WIDTH;
-}

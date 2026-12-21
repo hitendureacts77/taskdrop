@@ -109,10 +109,6 @@ export function noRotation(map: Gl.Map) {
   map.once('idle', fold);
 }
 
-/** A point `km` north of `at`, for drawing a ring of that radius in screen pixels. */
-export function kmNorth(at: { lat: number; lng: number }, km: number): [number, number] {
-  return [at.lng, Math.min(85, at.lat + km / 111.32)];
-}
 
 /**
  * Keeps the map sharp on a zoomed desktop page (lib/desktopScale). MapLibre sizes its canvas from the

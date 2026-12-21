@@ -25,10 +25,6 @@ export function markLocationAsked(): void {
   asked = true;
 }
 
-/** Test hook: forget that the sheet was shown. */
-export function resetLocationAsked(): void {
-  asked = false;
-}
 
 /** Where the time of the last "Not now" is kept, so a refresh or the next launch does not ask again at once. */
 export const LOCATION_DISMISSED_KEY = 'taskdrop.locationAsk.dismissedAt.v1';

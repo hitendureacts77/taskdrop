@@ -78,7 +78,3 @@ export function useSeenSyncVersion(inFront: boolean): number {
   return seen.current;
 }
 
-/** Goes up by one each time the server says something changed for this person. */
-export function useSyncVersion(): number {
-  return useContext(SyncCtx);
-}

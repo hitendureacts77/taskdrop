@@ -4,11 +4,11 @@ Plan task 2.19. Pinned commits: user repo `e579a29` (PR 336; `redesigned-2.0` ha
 
 Reports (raw material, one per charter):
 
-- [Web explorer](round-4/web.md): guest and new sign-up on taskdrop.in
-- [Backend collect and recheck](round-4/backend-collect.md): migrations, deploys, advisors, logs, staging recheck of B30-B86
-- [Admin, live walk](round-4/admin-live.md): admin.taskdrop.in as the owner's Admin account, up to "Audit log"
-- [Admin, code review](round-4/admin.md): role matrix, routes, actions, local checks
-- [Sweep](round-4/sweep.md): both repos' checks, contract, audit, build and e2e runs
+- Web explorer (removed 21 Dec 2026, in git history): guest and new sign-up on taskdrop.in
+- Backend collect and recheck (removed 21 Dec 2026, in git history): migrations, deploys, advisors, logs, staging recheck of B30-B86
+- Admin, live walk (removed 21 Dec 2026, in git history): admin.taskdrop.in as the owner's Admin account, up to "Audit log"
+- Admin, code review (removed 21 Dec 2026, in git history): role matrix, routes, actions, local checks
+- Sweep (removed 21 Dec 2026, in git history): both repos' checks, contract, audit, build and e2e runs
 
 ## What was run and what came out
 

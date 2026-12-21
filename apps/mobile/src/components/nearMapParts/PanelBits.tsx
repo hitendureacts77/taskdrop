@@ -1,47 +1,8 @@
 import { View, Text as RNText, Pressable } from 'react-native';
 import { useTheme } from '../../providers/ThemeProvider';
-import { mapWords, type MapTone } from '../JobsMap';
 import { Icon } from '../Icon';
-import { Pressy, tx } from '../primitives';
-import { useTone } from './shared';
+import { tx } from '../primitives';
 
-/** Best offer and nearest (jobs), active now and nearest (helpers): two tiles that pick or filter. */
-export function StatTiles({
-  tiles,
-  tone,
-  summary,
-}: {
-  tiles: { label: string; value: string; sub: string; strong?: boolean; onPress?: () => void }[];
-  tone: MapTone;
-  /** One sentence that says what both tiles say, for screen readers. */
-  summary?: string;
-}) {
-  const t = useTheme();
-  const c = useTone(tone);
-  return (
-    <View accessibilityLabel={summary} style={{ flexDirection: 'row', gap: 8 }}>
-      {tiles.map((s) => (
-        <Pressy
-          key={s.label}
-          onPress={s.onPress}
-          label={`${s.label}: ${s.value}, ${s.sub}`}
-          scaleTo={0.97}
-          style={{ flex: 1, paddingHorizontal: 12, paddingVertical: 10, borderRadius: 14, gap: 2, backgroundColor: s.strong ? c.soft : t.colors.surface2, borderWidth: 1, borderColor: s.strong ? c.border : t.colors.line }}
-        >
-          <RNText style={tx('700', 11, s.strong ? c.ink : t.colors.muted)} numberOfLines={1}>
-            {s.label}
-          </RNText>
-          <RNText style={tx('800', 18, t.colors.ink, { fontVariant: ['tabular-nums'] })} numberOfLines={1}>
-            {s.value}
-          </RNText>
-          <RNText style={tx('600', 11, t.colors.text)} numberOfLines={1}>
-            {s.sub}
-          </RNText>
-        </Pressy>
-      ))}
-    </View>
-  );
-}
 
 /** A row of choices in one pill (the 5 / 10 / 25 km reach, the Jobs / Best-paying areas tabs). */
 export function Segmented<T extends string | number>({
@@ -83,27 +44,3 @@ export function Segmented<T extends string | number>({
   );
 }
 
-/** The two notes that used to sit over the map: privacy, and what a pin means. */
-export function MapNotes({ tone, legend = true }: { tone: MapTone; legend?: boolean }) {
-  const t = useTheme();
-  const c = useTone(tone);
-  const words = mapWords(tone);
-  return (
-    <View style={{ gap: 6 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Icon name="lock" size={12} color={c.ink} />
-        <RNText style={tx('600', 11.5, t.colors.muted, { flexShrink: 1 })}>{words.privacy}</RNText>
-      </View>
-      {legend ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          {tone === 'people' ? (
-            <Icon name="users" size={12} color={c.ink} />
-          ) : (
-            <View style={{ width: 16, height: 10, borderRadius: 5, backgroundColor: t.colors.ink }} />
-          )}
-          <RNText style={tx('600', 11.5, t.colors.muted, { flexShrink: 1 })}>{words.legend}</RNText>
-        </View>
-      ) : null}
-    </View>
-  );
-}

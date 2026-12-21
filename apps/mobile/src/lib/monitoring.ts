@@ -304,8 +304,6 @@ export function showBugReport(): void {
   }
 }
 
-/** Whether bug reports can be sent (a release build with Sentry on). */
-export const bugReportsAvailable = ENABLED;
 
 /** Wrap the root component so Sentry can trace startup and screen renders. */
 export const withMonitoring: SentrySdk['wrap'] = (getSentry()?.wrap ?? ((c: unknown) => c)) as SentrySdk['wrap']; // website: no wrap (the SDK loads later)
