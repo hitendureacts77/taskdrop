@@ -16,3 +16,7 @@ test('no place when none is named', () => {
   assert.equal(placeNamedInText(''), null);
   assert.equal(placeNamedInText(null), null);
 });
+
+test('plan 1.42: a two-word place keeps its ending', () => {
+  assert.equal(placeNamedInText('fix a tap at Hitec City tomorrow'), 'Hitec City');
+});

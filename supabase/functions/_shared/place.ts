@@ -28,6 +28,8 @@ export function roughPlace(label: string | null | undefined): string | null {
     .filter((x) => !/^[\d\s./#-]+$/.test(x))
     // Door-level pieces: house, flat, plot, door, block numbers, "#45", "12/3".
     .filter((x) => !/^(flat|house|h\.?\s?no|door|plot|apt|apartment|block|shop|floor|wing|room|unit)\b|^#|\bfloor\b/i.test(x))
+    // The same, later in the piece: "Green Valley flat 12", "Lake View Block B-4".
+    .filter((x) => !/\b(flat|house|h\.?\s?no|door|plot|apt|apartment|block|shop|wing|room|unit)\b\.?\s*(no\b\.?|number\b)?\s*#?\s*[a-z]?\s*-?\s*\d/i.test(x))
     // "12/3", and a bare door code: "B-402", "402A", "H 12".
     .filter((x) => !/^\d+[a-z]?\s*[/-]|^[a-z]{0,3}\s*[-/]?\s*\d+\s*[-/]?\s*[a-z]?$/i.test(x))
     // A landmark points at the door as well as a number does.

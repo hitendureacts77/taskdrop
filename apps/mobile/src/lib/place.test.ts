@@ -71,3 +71,10 @@ test('plan 1.42: a pin with only coordinates gives no area', () => {
   assert.equal(roughPlace('17.4483, 78.3915'), null);
   assert.equal(roughPlace('500084'), null);
 });
+
+test('plan 1.42: a door number later in the piece is dropped too', () => {
+  assert.equal(roughPlace('TEST flat 1, Kondapur'), 'Kondapur');
+  assert.equal(roughPlace('Green Valley flat no. 12, Kondapur, Hyderabad'), 'Kondapur, Hyderabad');
+  assert.equal(roughPlace('Lake View Block B-4, Madhapur, Hyderabad'), 'Madhapur, Hyderabad');
+  assert.equal(roughPlace('Jayanagar 4th Block, Bengaluru'), 'Jayanagar 4th Block, Bengaluru');
+});
