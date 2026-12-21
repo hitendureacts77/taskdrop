@@ -137,7 +137,7 @@ export function GetApp() {
 
         {apple ? null : (
           <>
-            <RNText accessibilityRole="header" style={tx('800', 18, t.colors.ink, { letterSpacing: -0.35, marginTop: 24, marginBottom: 2 })}>
+            <RNText accessibilityRole="header" {...({ 'aria-level': 2 } as object)} style={tx('800', 18, t.colors.ink, { letterSpacing: -0.35, marginTop: 24, marginBottom: 2 })}>
               Then 3 quick steps
             </RNText>
             {STEPS.map((s, i) => (

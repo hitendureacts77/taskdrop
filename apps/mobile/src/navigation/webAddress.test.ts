@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { feesGoesPublic, finishesForm, isKnownPath, nameForScreen, NOT_FOUND_TITLE, pageFromAddress, pathForEntry, pathForStack, routeFromAddress, SITE_TITLE, titleForScreen } from './webAddress.ts';
+import { FRONT_DOOR_LINKS, STATIC_PAGE_PATHS, tabTitle, feesGoesPublic, finishesForm, isKnownPath, nameForScreen, NOT_FOUND_TITLE, pageFromAddress, pathForEntry, pathForStack, routeFromAddress, SITE_TITLE, titleForScreen } from './webAddress.ts';
 import { WebHistory, type HistoryHost } from './webHistory.ts';
 
 test('B171: /privacy, /terms, /support and /copyright open their page on load', () => {
@@ -182,6 +182,18 @@ test('B179: each main screen has its own tab title', () => {
   assert.equal(titleForScreen('privacy'), 'Privacy Policy · TaskDrop');
   assert.equal(titleForScreen('splash'), SITE_TITLE);
   assert.equal(titleForScreen('swipe'), 'Start the work · TaskDrop');
+});
+
+test('SEO F1: the first screen at "/" keeps the site title; anywhere else it says Sign in', () => {
+  assert.equal(tabTitle('welcome', 'poster', '/'), SITE_TITLE);
+  assert.equal(tabTitle('welcome', 'worker', '/'), SITE_TITLE);
+  assert.equal(tabTitle('welcome', 'poster', '/wallet'), 'Sign in · TaskDrop');
+  assert.equal(tabTitle('money', 'poster', '/'), 'Money · TaskDrop');
+});
+
+test('SEO F2: Home links to real public pages, once each', () => {
+  for (const [path] of FRONT_DOOR_LINKS) assert.ok(STATIC_PAGE_PATHS.includes(path), path);
+  assert.equal(new Set(FRONT_DOOR_LINKS.map(([p]) => p)).size, FRONT_DOOR_LINKS.length);
 });
 
 test('3.6 T13 #5: every registered screen has its own tab title, never bare "TaskDrop"', () => {

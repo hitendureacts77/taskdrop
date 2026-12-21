@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { existsSync } from 'node:fs';
-import { APP_ROUTES, indexingScript, NOT_FOUND_PAGE, pageHtml, preloadList, ROUTE_PAGES, run, SHARE_IMAGE, withFirstFrame, withPreloads } from './web-route-pages.mjs';
+import { APP_ROUTES, indexingScript, NOT_FOUND_PAGE, noscriptBlock, ownershipCode, pageHtml, siteData, preloadList, ROUTE_PAGES, run, SHARE_IMAGE, withFirstFrame, withPreloads } from './web-route-pages.mjs';
 import { PUBLIC_PAGES } from './public-pages.mjs';
 import { namedOrigin, run as guard } from './web-env-guard.mjs';
 import { APP_ROUTE_PATTERNS, isKnownPath, KNOWN_PATHS, NOT_FOUND_TITLE, SITE_TITLE, titleForScreen } from '../src/navigation/webAddress.ts';
@@ -108,12 +108,12 @@ test('J1: every page paints the logo and tagline inside #root before the script 
 const SITE = 'https://example.test';
 
 /** A built dist folder after both scripts, as `web:export` runs them. */
-function build(production, origin) {
+function build(production, origin, extra = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'route-pages-'));
   writeFileSync(join(dir, 'offline.html'), OFFLINE);
   writeFileSync(join(dir, 'index.html'), INDEX.replace(/<meta name="robots"[^>]*>/, '').replace('<body>', '<body><noscript> You need to enable JavaScript to run this app. </noscript>'));
   guard(dir, production ? 'production' : 'staging', undefined, origin ?? 'https://taskdrop.in', '');
-  const options = { production, origin };
+  const options = { production, origin, googleVerification: '', bingVerification: '', ...extra };
   run(dir, options);
   run(dir, options); // a re-run must not double anything
   return { dir, read: (f) => readFileSync(join(dir, f), 'utf8'), done: () => rmSync(dir, { recursive: true, force: true }) };
@@ -243,5 +243,86 @@ test('D15: run writes a service worker named after the build; a new build gets a
     assert.throws(() => run(dir, { production: false, origin: null }), /offline.html not found/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+const GCODE = 'abcDEF123_-xyz789';
+const BCODE = 'BING0123456789ABCDEF';
+
+test('ownership codes: production Home only, from a code or a pasted tag, bad values ignored without printing them', () => {
+  const warn = console.warn;
+  const warnings = [];
+  console.warn = (m) => warnings.push(String(m));
+  try {
+    const b = build(true, SITE, { googleVerification: ` ${GCODE} `, bingVerification: `<meta name="msvalidate.01" content="${BCODE}" />` });
+    try {
+      const home = b.read('index.html');
+      assert.equal(count(home, `<meta name="google-site-verification" content="${GCODE}">`), 1);
+      assert.equal(count(home, `<meta name="msvalidate.01" content="${BCODE}">`), 1);
+      assert.ok(home.indexOf('google-site-verification') > home.indexOf('<!--td-head-->') && home.indexOf('msvalidate.01') < home.indexOf('<!--/td-head-->'));
+      for (const f of ['terms.html', '404.html', 'get.html']) assert.doesNotMatch(b.read(f), /google-site-verification|msvalidate/);
+    } finally {
+      b.done();
+    }
+    const bad = build(true, SITE, { googleVerification: 'short', bingVerification: '"><script>alert(1)</script>' });
+    try {
+      assert.doesNotMatch(bad.read('index.html'), /google-site-verification|msvalidate/);
+    } finally {
+      bad.done();
+    }
+    assert.ok(warnings.length >= 2 && warnings.every((w) => w.startsWith('::warning::') && !w.includes('short') && !w.includes('script')));
+    const none = build(true, SITE);
+    try {
+      assert.doesNotMatch(none.read('index.html'), /google-site-verification|msvalidate/);
+    } finally {
+      none.done();
+    }
+    const staging = build(false, SITE, { googleVerification: GCODE, bingVerification: BCODE });
+    try {
+      for (const f of ['index.html', 'terms.html']) assert.doesNotMatch(staging.read(f), /google-site-verification|msvalidate/);
+    } finally {
+      staging.done();
+    }
+  } finally {
+    console.warn = warn;
+  }
+  assert.equal(ownershipCode(undefined, 'X'), null);
+  assert.equal(ownershipCode('  ', 'X'), null);
+});
+
+test('organisation data: description, email, area and language; no address, phone, ratings or search box', () => {
+  const g = siteData(SITE)['@graph'];
+  const org = g.find((n) => n['@type'] === 'Organization');
+  const site = g.find((n) => n['@type'] === 'WebSite');
+  assert.ok(org.description.length > 10);
+  assert.equal(org.email, 'taskdropsupport@gmail.com');
+  assert.deepEqual(org.areaServed, { '@type': 'Country', name: 'India' });
+  assert.equal(site.alternateName, 'taskdrop');
+  assert.equal(site.inLanguage, 'en-IN');
+  assert.doesNotMatch(JSON.stringify(g), /address|telephone|aggregateRating|sameAs|SearchAction/);
+});
+
+test('Home says Workers send offers, in 70 to 160 characters', () => {
+  const home = ROUTE_PAGES.find((p) => p.path === '/');
+  assert.match(home.description, /Workers send offers/);
+  assert.ok(home.description.length >= 70 && home.description.length <= 160);
+});
+
+test('the no-JavaScript words link the current pages and every listed public page', () => {
+  const block = noscriptBlock(ROUTE_PAGES[0]);
+  for (const href of ['/', '/terms', '/privacy', '/refunds', '/shipping', '/contact-us', '/support', '/ideas']) assert.ok(block.includes(`<a href="${href}">`), href);
+  for (const p of PUBLIC_PAGES.filter((x) => x.listed !== false && x.nav)) assert.ok(block.includes(`<a href="${p.path}">${p.nav}</a>`), p.path);
+  for (const p of PUBLIC_PAGES.filter((x) => x.listed === false)) assert.ok(!block.includes(`<a href="${p.path}">`), p.path);
+});
+
+test('run creates the folder of a page that lives in a sub-folder', () => {
+  // write() is internal: a nested file name only works because run makes the parent folder; check the sitemap still lists every page.
+  const b = build(true, SITE);
+  try {
+    const map = b.read('sitemap.xml');
+    for (const p of [...ROUTE_PAGES, ...PUBLIC_PAGES]) assert.ok(map.includes(`<loc>${SITE}${p.path}</loc>`), p.path);
+    for (const p of PUBLIC_PAGES) assert.ok(existsSync(join(b.dir, p.file)), p.file);
+  } finally {
+    b.done();
   }
 });

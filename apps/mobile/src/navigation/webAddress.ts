@@ -78,6 +78,20 @@ export type WebRoute = { screen: string; params: Record<string, string>; mode?: 
 /** The public fees page: a signed-out visitor to /fees (the signed-in screen) is sent here. */
 export const PUBLIC_FEES_PATH = '/pricing';
 
+/**
+ * The public pages the website's first screen links to, so people and search engines find them from Home. Plain files
+ * (scripts/public-pages.mjs), opened with a full page load, so they work before any sign-in. The website only.
+ */
+export const FRONT_DOOR_LINKS: readonly (readonly [path: string, label: string])[] = [
+  ['/how-it-works', 'How it works'],
+  ['/earn', 'Earn'],
+  ['/categories', 'Categories'],
+  [PUBLIC_FEES_PATH, 'Fees'],
+  ['/safety', 'Safety'],
+  ['/help-centre', 'Help centre'],
+  ['/about', 'About'],
+];
+
 /** Whether a link that waits for sign-in should instead go to the public fees page (nobody signed in, no guest). */
 export function feesGoesPublic(route: Pick<WebRoute, 'screen'> | null, signedOut: boolean): boolean {
   return signedOut && route?.screen === 'pricing';
@@ -235,6 +249,14 @@ export const NOT_FOUND_TITLE = 'Page not found · TaskDrop';
 export function titleForScreen(screen: string, mode: 'poster' | 'worker' = 'poster'): string {
   const name = nameForScreen(screen, mode) ?? TAB_ONLY_TITLES[screen] ?? null;
   return name ? `${name} · TaskDrop` : SITE_TITLE;
+}
+
+/**
+ * The browser tab's title for a screen at an address. The sign-in screen is what a visitor, and Google, meets at "/",
+ * so there it keeps the site's own title: search results showed Home as "Sign in · TaskDrop" (docs/SEO_PROMPT.md, F1).
+ */
+export function tabTitle(screen: string, mode: 'poster' | 'worker', pathname: string): string {
+  return screen === 'welcome' && pathname === '/' ? SITE_TITLE : titleForScreen(screen, mode);
 }
 
 /**
