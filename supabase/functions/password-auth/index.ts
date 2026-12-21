@@ -105,7 +105,7 @@ Deno.serve(guarded("password-auth", async (req: Request) => {
     const waitMin = gate.wait;
     // Someone is guessing passwords; the username stays out of the log.
     background(logServer("warn", "password-auth", "locked out after too many attempts", { wait_minutes: waitMin }));
-    const wait = waitMin >= 60 ? `${Math.round(waitMin / 60)} hours` : `${waitMin} minutes`;
+    const wait = waitMin >= 60 ? `${Math.round(waitMin / 60)} ${Math.round(waitMin / 60) === 1 ? "hour" : "hours"}` : `${waitMin} ${waitMin === 1 ? "minute" : "minutes"}`;
     return json({ error: `Too many attempts. Try again in ${wait}, or sign in with your phone number.` }, 429);
   }
 

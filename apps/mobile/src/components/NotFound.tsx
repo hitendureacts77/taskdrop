@@ -49,7 +49,7 @@ export function NotFound() {
         <Pressable
           {...linkTo('/', () => goTo('/'))}
           accessibilityRole="link"
-          accessibilityLabel="taskdrop. Go to Home"
+          accessibilityLabel="TaskDrop. Go to Home"
           hitSlop={8}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}
         >

@@ -75,7 +75,7 @@ export function AddressPanel({
                     // A browser will not let a page open its own permission
                     // settings, so say where the control actually is.
                     setNote(
-                      'Allow Location for this site in your browser settings, then reload. Some in-app browsers cannot grant it at all — open the site in Chrome or Safari instead.',
+                      'Allow location for this site in your browser settings, then reload. Some in-app browsers cannot grant it at all — open the site in Chrome or Safari instead.',
                     );
                   }
                 });

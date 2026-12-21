@@ -50,7 +50,7 @@ export function SendToRegularsButton({ taskId, flash }: { taskId: string; flash:
       onPress={() => void send()}
       disabled={busy || done}
       accessibilityRole="button"
-      accessibilityLabel={done ? 'Sent to your regulars' : `Send this task to your ${count} regulars`}
+      accessibilityLabel={done ? 'Sent to your regulars' : `Send this task to your ${count} ${count === 1 ? 'regular' : 'regulars'}`}
       accessibilityState={{ disabled: busy || done, busy }}
       style={({ pressed }) => ({
         flexDirection: 'row',

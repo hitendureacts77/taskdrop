@@ -176,7 +176,7 @@ export function buildActiveCards(s: ReturnType<typeof buildActiveFacts>) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 1 }}>
           {other ? <PresenceLabel lastSeen={other.last_seen_at} /> : null}
           {rating && rating.n > 0 ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }} accessibilityLabel={`Rated ${rating.avg.toFixed(1)} from ${rating.n} reviews`}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }} accessibilityLabel={`Rated ${rating.avg.toFixed(1)} from ${rating.n} ${rating.n === 1 ? 'review' : 'reviews'}`}>
               <Icon name="star" size={11} color={t.colors.gold} />
               <RNText style={tx('600', 11, t.colors.muted)}>
                 {rating.avg.toFixed(1)} ({rating.n})

@@ -443,7 +443,7 @@ export function AnalyticsScreen() {
                     label="GOT AN OFFER"
                     value={`${Math.round(stats.quotedRate * 100)}%`}
                     // The number that tells you whether supply is thin.
-                    sub={`${stats.quotesPlaced} offers sent`}
+                    sub={`${stats.quotesPlaced} ${stats.quotesPlaced === 1 ? 'offer' : 'offers'} sent`}
                     t={t}
                   />
                   <Stat

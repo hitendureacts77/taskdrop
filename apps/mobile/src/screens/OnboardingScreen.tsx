@@ -20,6 +20,7 @@ import { getProfile, updateProfile } from '../data/api';
 import { applyReferralCode, updateProfileExtras } from '../data/extras';
 import { UsernameField, useUsernameCheck } from '../components/UsernameField';
 import { cleanUsername } from '../lib/username';
+import { setupDone } from '../navigation/nativeStart';
 import { isPlaceholderName, neighbourName } from '../lib/placeholderName';
 import { SkillPicker } from '../components/SkillPicker';
 import { ActionBar, FormPage } from '../components/FormPage';
@@ -196,6 +197,7 @@ export function OnboardingScreen() {
       }
       if (intent !== 'post' && skills.length > 0) await updateProfile(userId, { skills });
       await updateProfile(userId, { onboarded: true });
+      setupDone();
       // Chose to earn and picked skills: the worker profile is done here, no second setup when they switch to Earn.
       if (intent !== 'post' && skills.length > 0) await updateProfileExtras(userId, { workerOnboarded: true });
       await setNewHereCard(userId, 'show');

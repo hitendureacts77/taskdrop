@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Redirect } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useTheme } from '../../providers/ThemeProvider';
+import { useAuth } from '../../providers/AuthProvider';
 import { useMode } from '../../providers/ModeProvider';
 import { useNav } from '../../providers/NavProvider';
 import { fontFamilyFor } from '../../theme';
@@ -18,8 +19,9 @@ import { takeStart } from '../../navigation/nativeStart';
  */
 export default function TabsLayout() {
   // First time here after the app starts: signed out goes to the splash, an
-  // unfinished sign-in to worker setup.
-  const [start] = useState(takeStart);
+  // unfinished sign-in to worker setup. Here again after the birth-date page: a new account goes on to its setup.
+  const { userId } = useAuth();
+  const [start] = useState(() => takeStart(userId));
   if (start) return <Redirect href={{ pathname: '/screen/[name]', params: { name: start } }} />;
   return <Tabs />;
 }

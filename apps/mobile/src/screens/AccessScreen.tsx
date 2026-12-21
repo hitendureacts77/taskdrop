@@ -26,6 +26,7 @@ import { useActions } from '../providers/AppStateProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { AppleSignInButton } from '../components/AppleSignInButton';
 import { postSignInRoute } from '../data/api';
+import { expectSetup } from '../navigation/nativeStart';
 import { supabase } from '../lib/supabase';
 import { signInWithUsername } from '../data/extras';
 import { MIN_SIGNUP_AGE, parseBirthDate } from '@taskdrop/rules';
@@ -169,7 +170,10 @@ export function AccessScreen() {
     }
     // No username (plan 1.18): Home underneath, and the gate opens over it (components/UsernameGate).
     if (route === 'home' || route === 'username') reset('home');
-    else go('setup');
+    else {
+      expectSetup(user.id);
+      go('setup');
+    }
   };
 
   // On the web this never returns -- the page goes to Google and back, and

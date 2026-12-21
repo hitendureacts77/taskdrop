@@ -63,5 +63,5 @@ export function workerHeldLine(w: Pick<MoneyNow, 'workerHeld' | 'workerHeldCount
 /** The small line under "On its way to your bank". */
 export function onWayLine(w: Pick<MoneyNow, 'onWay' | 'onWayCount'>): string {
   if (w.onWay <= 0) return 'Sent here once the work is approved';
-  return 'Approved · usually 2 working days';
+  return 'Approved · usually within one working day';
 }

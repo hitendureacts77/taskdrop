@@ -214,7 +214,7 @@ export class AmountTooBig extends Error {
 
 /** What the person reads when the payment company refuses an amount as too big for one payment. */
 export const AMOUNT_TOO_BIG_MESSAGE =
-  "This amount is more than one online payment can carry right now. Nothing was charged. Please write to support@taskdrop.in and we will help you pay.";
+  "This amount is more than one online payment can carry right now. Nothing was charged. Please write to taskdropsupport@gmail.com and we will help you pay.";
 export const AMOUNT_TOO_BIG_CODE = "AMOUNT_TOO_BIG";
 
 /**
