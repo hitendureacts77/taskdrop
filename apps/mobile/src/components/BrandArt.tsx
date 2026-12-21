@@ -3,7 +3,6 @@ import { Animated, Easing, Text as RNText, View, type StyleProp, type ViewStyle 
 import { useTheme } from '../providers/ThemeProvider';
 import { LOOP_NATIVE, useReducedMotion } from '../lib/motion';
 import { Icon, type IconName } from './Icon';
-import { Drop } from './Ripples';
 import { tx } from './primitives';
 
 /**
@@ -90,69 +89,3 @@ export function FloatCard({
   );
 }
 
-/**
- * The landing's drop: it falls, lands on elliptical ground rings that spread
- * out, and falls again (wFall / wRing from the design).
- */
-export function FallingDrop({ size = 76 }: { size?: number }) {
-  const t = useTheme();
-  const reduced = useReducedMotion();
-  const fall = useRef(new Animated.Value(reduced ? 1 : 0)).current;
-  const ring = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (reduced) {
-      fall.setValue(1);
-      return;
-    }
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(fall, { toValue: 0, duration: 0, useNativeDriver: LOOP_NATIVE }),
-        Animated.timing(ring, { toValue: 0, duration: 0, useNativeDriver: LOOP_NATIVE }),
-        Animated.timing(fall, { toValue: 1, duration: 1050, easing: Easing.bezier(0.55, 0, 1, 0.45), useNativeDriver: LOOP_NATIVE }),
-        Animated.timing(ring, { toValue: 1, duration: 2200, easing: Easing.out(Easing.quad), useNativeDriver: LOOP_NATIVE }),
-        Animated.delay(600),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [fall, ring, reduced]);
-  return (
-    <View
-      pointerEvents="none"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={{ width: 420, height: 300, alignItems: 'center', justifyContent: 'flex-end' }}
-    >
-      {[0, 1, 2].map((i) => (
-        <Animated.View
-          key={i}
-          style={{
-            position: 'absolute',
-            bottom: 10,
-            width: 360,
-            height: 360,
-            borderRadius: 999,
-            borderWidth: 1.5,
-            borderColor: 'rgba(255,255,255,0.45)',
-            opacity: ring.interpolate({ inputRange: [0, 0.1, 1], outputRange: [0, 0.9 - i * 0.2, 0] }),
-            transform: [
-              { translateY: 180 },
-              { scaleY: 0.3 },
-              { scale: ring.interpolate({ inputRange: [0, 1], outputRange: [0.15 + i * 0.12, 0.7 + i * 0.3] }) },
-              { translateY: -180 },
-            ],
-          }}
-        />
-      ))}
-      <Animated.View
-        style={{
-          marginBottom: 40,
-          opacity: fall.interpolate({ inputRange: [0, 0.1, 1], outputRange: [0, 1, 1] }),
-          transform: [{ translateY: fall.interpolate({ inputRange: [0, 1], outputRange: [-160, 0] }) }],
-        }}
-      >
-        <Drop size={size} fill="rgba(255,255,255,0.88)" tick={t.colors.accentDeep} />
-      </Animated.View>
-    </View>
-  );
-}

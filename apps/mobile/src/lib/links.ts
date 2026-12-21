@@ -1,5 +1,4 @@
 import { Platform } from 'react-native';
-import type { PublicPage } from '../navigation/webAddress';
 import { roughPlace } from './place';
 import { STAGING_SITE, taskLink, taskShare, type TaskShare } from './taskShare';
 
@@ -67,9 +66,4 @@ export function taskShareItem(task: { id: string; title: string; loc_label?: str
   return taskShare(task, appOrigin(), roughPlace);
 }
 
-/** Shareable URL for a public page, e.g. the copyright notice page. */
-export function pageUrl(page: PublicPage): string | null {
-  const origin = appOrigin();
-  return origin ? `${origin}/?page=${page}` : null;
-}
 

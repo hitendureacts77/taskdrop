@@ -145,19 +145,6 @@ export function ProgressList({ steps, when }: { steps: ProgressStep[]; when: (is
   );
 }
 
-/** One fact in Job details: an icon, the fact in bold and a small line under it. */
-export function DetailRow({ icon, value, sub }: { icon: IconName; value: React.ReactNode; sub: string }) {
-  const t = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', gap: 12, paddingVertical: 8 }}>
-      <Icon name={icon} size={16} color={t.colors.ink} />
-      <View style={{ flex: 1 }}>
-        <RNText style={tx('700', 14, t.colors.ink)}>{value}</RNText>
-        <RNText style={tx('400', 11, t.colors.muted, { marginTop: 2 })}>{sub}</RNText>
-      </View>
-    </View>
-  );
-}
 
 /**
  * A person's round face (their initial) in THEIR side's colour, whatever mode the screen is in (V08a, owner rule

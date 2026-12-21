@@ -2,7 +2,7 @@
 
 > **Owner: you do not need this file.** Everything in it is also in `docs/ULTIMATE_PLAN.md` (as tasks, and in its "Reference" section). This file is kept for Claude.
 
-Shortened 2026-10-30. The full audit and layer-by-layer detail are in `docs/archive/2026-10-30-before-simplify/KEY_SECURITY_PLAN.md`.
+Shortened 2026-10-30. The full audit and layer-by-layer detail are in `docs/archive/2026-10-30-before-simplify/KEY_SECURITY_PLAN.md` (removed 21 Dec 2026, in git history).
 
 Big picture: `docs/ULTIMATE_PLAN.md`. **Status: plan only. Nothing here is built unless marked done.**
 

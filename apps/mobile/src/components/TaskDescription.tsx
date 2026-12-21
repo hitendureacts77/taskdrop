@@ -38,21 +38,6 @@ export function parseDescription(text: string | null | undefined): ParsedDescrip
   return { summary: summary.join(' '), facts, steps };
 }
 
-/**
- * One line for a card: the summary when it says something the title doesn't,
- * otherwise the facts and first steps, joined quietly.
- */
-export function descriptionPreview(text: string | null | undefined, title?: string): string {
-  const d = parseDescription(text);
-  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const summaryAddsSomething = d.summary && norm(d.summary) !== norm(title ?? '');
-  const parts = [
-    ...(summaryAddsSomething ? [d.summary.replace(/\.$/, '')] : []),
-    ...d.facts.map((f) => f.value),
-    ...d.steps,
-  ];
-  return parts.join(' · ');
-}
 
 export type ExtraRow = { label: string; value?: string; node?: ReactNode };
 

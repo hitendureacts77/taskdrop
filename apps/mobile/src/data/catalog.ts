@@ -27,7 +27,6 @@ const cache = new Map<CatalogKind, { at: number; items: CatalogItem[] }>();
 const builtin = (kind: CatalogKind): CatalogItem[] =>
   (kind === 'skill' ? SKILL_OPTIONS : [...CATEGORIES]).map((label, i) => ({ id: `builtin:${i}`, label, uses: 0, source: 'builtin' }));
 
-export const forgetCatalog = () => cache.clear();
 
 export async function listCatalog(kind: CatalogKind): Promise<CatalogItem[]> {
   const hit = cache.get(kind);

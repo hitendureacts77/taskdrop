@@ -8,17 +8,17 @@ The owner's order: "check each and every functionality, every corner, except pay
 
 | Job | What | Findings | Critical | High | Medium | Low | Info | Status |
 |---|---|---|---|---|---|---|---|---|
-| [S1](round-8/S1.md) | Code audit: access, sign-up, profile, 18+ | 32 | 0 | 2 | 7 | 18 | 5 | done |
-| [S2](round-8/S2.md) | Code audit: database rules and data | 19 | 0 | 1 | 6 | 9 | 3 | done |
-| [S3](round-8/S3.md) | Code audit: shared app layers | 46 | 0 | 0 | 6 | 28 | 12 | done |
-| [S4](round-8/S4.md) | Code audit: posting, offers, task life | 40 | 0 | 0 | 15 | 22 | 3 | done |
-| [S5](round-8/S5.md) | Code audit: find work, map, Home | 46 | 0 | 1 | 19 | 25 | 1 | done |
-| [S6](round-8/S6.md) | Code audit: messages, notifications, profile, settings | 62 | 0 | 0 | 13 | 42 | 7 | done |
-| [S7](round-8/S7.md) | Code audit: admin | 34 | 0 | 1 | 8 | 22 | 3 | done |
-| [L1](round-8/L1.md) | Live: website, Hire (Asha) | 22 | 0 | 1 | 4 | 12 | 5 | still writing |
-| [L2](round-8/L2.md) | Live: website, Earn (Ravi) | 13 | 0 | 1 | 4 | 7 | 1 | still writing |
-| [L3](round-8/L3.md) | Live: Android phone | 27 | 0 | 0 | 6 | 19 | 2 | in progress |
-| [L4](round-8/L4.md) | Live: admin | 28 | 0 | 0 | 3 | 20 | 5 | done |
+| S1 (removed 21 Dec 2026, in git history) | Code audit: access, sign-up, profile, 18+ | 32 | 0 | 2 | 7 | 18 | 5 | done |
+| S2 (removed 21 Dec 2026, in git history) | Code audit: database rules and data | 19 | 0 | 1 | 6 | 9 | 3 | done |
+| S3 (removed 21 Dec 2026, in git history) | Code audit: shared app layers | 46 | 0 | 0 | 6 | 28 | 12 | done |
+| S4 (removed 21 Dec 2026, in git history) | Code audit: posting, offers, task life | 40 | 0 | 0 | 15 | 22 | 3 | done |
+| S5 (removed 21 Dec 2026, in git history) | Code audit: find work, map, Home | 46 | 0 | 1 | 19 | 25 | 1 | done |
+| S6 (removed 21 Dec 2026, in git history) | Code audit: messages, notifications, profile, settings | 62 | 0 | 0 | 13 | 42 | 7 | done |
+| S7 (removed 21 Dec 2026, in git history) | Code audit: admin | 34 | 0 | 1 | 8 | 22 | 3 | done |
+| L1 (removed 21 Dec 2026, in git history) | Live: website, Hire (Asha) | 22 | 0 | 1 | 4 | 12 | 5 | still writing |
+| L2 (removed 21 Dec 2026, in git history) | Live: website, Earn (Ravi) | 13 | 0 | 1 | 4 | 7 | 1 | still writing |
+| L3 (removed 21 Dec 2026, in git history) | Live: Android phone | 27 | 0 | 0 | 6 | 19 | 2 | in progress |
+| L4 (removed 21 Dec 2026, in git history) | Live: admin | 28 | 0 | 0 | 3 | 20 | 5 | done |
 | **All** | | **369** | 0 | 7 | 91 | 224 | 47 | |
 
 Ids are per helper (S1-1, L3-12, ...), not B numbers. Each finding has Level, Area, Class, Where, Steps, Current, Expected, Proof and Cause in its own file. When the round is merged into the ledger, the ones that are real and new get B numbers from B180.

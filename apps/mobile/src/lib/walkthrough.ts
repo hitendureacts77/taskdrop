@@ -23,9 +23,6 @@ export type WalkStep = { shot: string; title: string; purpose: string; body: str
  * SLOT: paste the YouTube link here (https://youtu.be/... or https://www.youtube.com/watch?v=...).
  */
 export const WALKTHROUGH_VIDEO_URL = '';
-/** Said on the button, so people know what they are opening. */
-export const WALKTHROUGH_VIDEO_LABEL = 'Watch the video';
-export const WALKTHROUGH_VIDEO_NOTE = 'TaskDrop in Telugu · YouTube';
 
 /** Only a real YouTube address opens; anything else (empty, a typo, another site) hides the button. */
 export function videoUrl(raw: string = WALKTHROUGH_VIDEO_URL): string | null {

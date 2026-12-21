@@ -113,5 +113,4 @@ export function reopenDaysLeft(t: Pick<SupportTicket, 'status' | 'resolved_at' |
 export const rating = (t: Pick<SupportTicket, 'status' | 'rating'>): 'ask' | 'thanks' | 'none' =>
   t.status !== 'resolved' ? 'none' : typeof t.rating === 'number' && t.rating >= 1 ? 'thanks' : 'ask';
 
-export const TICKET_PHOTOS_MAX = 3;
 export const REPLY_PROMISE = 'We reply within 24 hours, usually much sooner.';

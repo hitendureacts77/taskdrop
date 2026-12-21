@@ -115,7 +115,7 @@
 
 **Memory.** Claude keeps one small file per lasting fact (who the owner is, rules they gave, project state, where things live) plus a one-line index. A rule the owner repeats twice becomes a memory with **Why** and **How to apply**. Project rules go in `CLAUDE.md` so every session reads them.
 
-**Reusable prompts.** Big checks are written once as prompt files and run again later: full app review, security audit, secrets audit, navigation audit, hardening, refactor, desktop fit (`docs/*_PROMPT.md`, `docs/prompts/`). A review prompt produces a numbered findings report, and the findings become plan lines.
+**Reusable prompts.** Big checks are written once as prompt files and run again later: full app review, security audit, secrets audit, navigation audit, hardening, refactor, desktop fit (`docs/*_PROMPT.md`, `docs/prompts/` (removed 21 Dec 2026, in git history)). A review prompt produces a numbered findings report, and the findings become plan lines.
 
 ---
 
@@ -341,7 +341,7 @@ If in doubt, give it to the cheaper worker; move up only if it fails.
 | `scripts/build-plan-html.mjs` | Turns the plan `.md` into the HTML page with progress and "Waiting on you" |
 | `docs/ULTIMATE_PLAN.md` | A full example of the plan shape, rules, gates, cards, decisions and changelog |
 | `docs/DEBUGGING_PLAN.html`, `docs/debug-loop/` | The debug loop, the ladder, the ledger and bug-prompt templates |
-| `docs/FULL_APP_REVIEW_PROMPT.md`, `docs/SECURITY_AUDIT_PROMPT.md`, `docs/SECRETS_AUDIT_PROMPT.md`, `docs/NAVIGATION_AUDIT_PROMPT.md`, `docs/HARDENING_PROMPT.md`, `docs/REFACTOR_PROMPT.md`, `docs/prompts/` | Reusable review and audit prompts |
+| `docs/FULL_APP_REVIEW_PROMPT.md`, `docs/SECURITY_AUDIT_PROMPT.md`, `docs/SECRETS_AUDIT_PROMPT.md`, `docs/NAVIGATION_AUDIT_PROMPT.md`, `docs/HARDENING_PROMPT.md`, `docs/REFACTOR_PROMPT.md`, `docs/prompts/` (removed 21 Dec 2026, in git history) | Reusable review and audit prompts |
 | `docs/SECURITY_OWASP.md`, `docs/SECURITY_ROLES.md`, `docs/KEY_SECURITY_PLAN.md` | Security templates |
 | `docs/integrations/` | Examples of the one-page provider brief |
 | `docs/RELEASE.md`, `docs/DEPLOY.md`, `docs/RUNBOOK.md` | Release, migration deploy and emergency routines |

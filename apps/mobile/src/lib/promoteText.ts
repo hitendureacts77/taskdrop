@@ -35,12 +35,6 @@ export function whenText(iso: string | null | undefined, now: number = Date.now(
   return `${day} at ${clock(d)}`;
 }
 
-/** Just the clock, for "held until 4:30 pm". */
-export function clockText(iso: string | null | undefined): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  return Number.isFinite(d.getTime()) ? clock(d) : '';
-}
 
 /** "6 pm" or "6:30 pm". */
 function hourClock(d: Date): string {

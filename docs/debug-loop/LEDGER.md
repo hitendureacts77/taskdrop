@@ -113,13 +113,13 @@ Not bugs: migrations 162-166 not on staging yet (they apply when PR 336 merges).
 
 ## Round 4 results (13 Nov 2026)
 
-Details: `docs/debug-loop/ROUND-4.md`. Raw reports: `round-4/web.md`, `round-4/backend-collect.md`, `round-4/admin-live.md`, `round-4/admin.md`, `round-4/sweep.md`. 54 new entries so far: B87-B94 web, B95-B104 backend, B105-B119 admin (live walk), B120-B138 admin (code review), B139-B140 sweep gaps. Every entry below under "Round 4 findings" is "Confirmed" unless it says "New" (needs a live check first), and fix path A unless it says otherwise.
+Details: `docs/debug-loop/ROUND-4.md`. Raw reports: `round-4/web.md`, `round-4/backend-collect.md`, `round-4/admin-live.md`, `round-4/admin.md`, `round-4/sweep.md` (removed 21 Dec 2026, in git history). 54 new entries so far: B87-B94 web, B95-B104 backend, B105-B119 admin (live walk), B120-B138 admin (code review), B139-B140 sweep gaps. Every entry below under "Round 4 findings" is "Confirmed" unless it says "New" (needs a live check first), and fix path A unless it says otherwise.
 
 ### Round 4 summary
 
 - **Counts (B87-B140, 54 entries):** 4 High (B88, B95, B105, B106), 23 Medium, 27 Low. Entries that need the owner or a migration are marked "Owner:" or "Needs migration (owner's yes)".
 - **Covered:** the web app as a guest and as a new sign-up (area, phone box, age gate, post flow, composer, sign-in code); the staging database and Edge Functions against the repo (migrations 162-177, deploy dates, advisors, 24 h of logs, table invariants); a staging recheck of the B30-B86 fixes; the whole admin code (role matrix, routes, 60+ server actions); the live admin walk up to "Audit log"; both repos' check, contract, audit and admin build runs.
-- **NOT covered:** the live admin walk stopped when the browser's Google session switched to a non-admin account; the pages not walked are listed in `round-4/admin-live.md` (My security, Disputes, Reports queue, Alerts, Help requests, Copyright, Feedback board, Promotions, Customer hub, CRM pages, Business reports, Team performance, Devices, non-People exports). No per-role logins (Viewer, Finance, Support, Sales), so R4-X5, X10, X14 and the role matrix are code-only. The admin was seen at 767 px only, never 390 px or desktop width; the web explorer never reached a 1440 px window either. `npm run test:db` could not run (B140), so the money and access SQL tests are unverified this round. Only part of the e2e suite ran (B139). The Platform controls form was not saved (blocked by the session's permission check).
+- **NOT covered:** the live admin walk stopped when the browser's Google session switched to a non-admin account; the pages not walked are listed in `round-4/admin-live.md` (removed 21 Dec 2026, in git history) (My security, Disputes, Reports queue, Alerts, Help requests, Copyright, Feedback board, Promotions, Customer hub, CRM pages, Business reports, Team performance, Devices, non-People exports). No per-role logins (Viewer, Finance, Support, Sales), so R4-X5, X10, X14 and the role matrix are code-only. The admin was seen at 767 px only, never 390 px or desktop width; the web explorer never reached a 1440 px window either. `npm run test:db` could not run (B140), so the money and access SQL tests are unverified this round. Only part of the e2e suite ran (B139). The Platform controls form was not saved (blocked by the session's permission check).
 - Android explorer findings: to be added (B141 onward).
 - **Stop test:** not met. New High found (S1 fails), nothing fixed yet (S2), 54 new (S3), most fixes unchecked on staging (S4), e2e partly run (S5, S6).
 
@@ -268,7 +268,7 @@ Found on 10 Nov 2026 in a sweep after loading the fake city (`supabase/seed/fake
 
 ## Round 4 findings (13 Nov 2026)
 
-Found in round 4. Sources: `round-4/web.md` (B87-B94), `round-4/backend-collect.md` section 4 (B95-B104), `round-4/admin-live.md` (B105-B119), `round-4/admin.md` (B120-B138), `round-4/sweep.md` (B139-B140). "R4-..." is the id used in that report. Fix path A unless stated. Android findings follow from B141 (not added yet).
+Found in round 4. Sources: `round-4/web.md` (B87-B94), `round-4/backend-collect.md` section 4 (B95-B104), `round-4/admin-live.md` (B105-B119), `round-4/admin.md` (B120-B138), `round-4/sweep.md` (removed 21 Dec 2026, in git history) (B139-B140). "R4-..." is the id used in that report. Fix path A unless stated. Android findings follow from B141 (not added yet).
 
 ### Web explorer (taskdrop.in, staging)
 
@@ -292,7 +292,7 @@ Found in round 4. Sources: `round-4/web.md` (B87-B94), `round-4/backend-collect.
 ### B90 · The post flow accepts a price of nearly 10,00,00,00,000 rupees
 - Level: Medium · Status: Verified on staging (14 Nov, round 5; web at 1920 px) · Area: the poster, money (charter A/C) · Repo: app · Class: Both · Fix path: A
 - Current: minus sign and decimals are dropped, but the budget becomes about Rs 9,99,99,99,999 with "Any amount works", Continue enabled, a fee of about Rs 3 crore on Review and an auto-hire line with the same amount. `createTaskSchema.benchmarkMinor` has no upper bound. Expected: a sane maximum on the client and on the server, with a hint above it
-- File: `packages/schemas/src/index.ts`. Related: the admin walk saw a Rs 9,99,99,999 job posted from the Android app the same day (seen in `round-4/admin-live.md`)
+- File: `packages/schemas/src/index.ts`. Related: the admin walk saw a Rs 9,99,99,999 job posted from the Android app the same day (seen in `round-4/admin-live.md` (removed 21 Dec 2026, in git history))
 - Seen first: 13 Nov round 4 (R4-W4)
 
 ### B91 · An "At a place" task can be posted with no place set
@@ -490,7 +490,7 @@ Found in round 4. Sources: `round-4/web.md` (B87-B94), `round-4/backend-collect.
 
 ### B127 · No security events reach Sentry from the admin (H78)
 - Level: Medium · Status: Confirmed (by code) · Area: admin monitoring (H78) · Repo: admin · Class: Backend · Fix path: A
-- Current: only `error.tsx` and `global-error.tsx` call Sentry; failed password sign-ins, wrong codes, forbidden `checkAdmin` results and `staffGate` refusals are not reported. Expected: `security_event` tagged events so the 2.10 alert covers the admin. See also the Sentry warning in `round-4/admin-live.md` (`beforeSendTransaction` ignored with `traceLifecycle: 'stream'`; check whether scrubbing lives there)
+- Current: only `error.tsx` and `global-error.tsx` call Sentry; failed password sign-ins, wrong codes, forbidden `checkAdmin` results and `staffGate` refusals are not reported. Expected: `security_event` tagged events so the 2.10 alert covers the admin. See also the Sentry warning in `round-4/admin-live.md` (removed 21 Dec 2026, in git history) (`beforeSendTransaction` ignored with `traceLifecycle: 'stream'`; check whether scrubbing lives there)
 - Seen first: 13 Nov round 4 (R4-X8)
 
 ### B128 · A broken regex leaves "ERROR:" in two admin messages
@@ -719,7 +719,7 @@ Signed in to `admin.taskdrop.in` with the owner's existing Google session (no pa
 
 ### Round 7 (16 Nov 2026)
 
-Round 7's findings are kept in their own files under `docs/debug-loop/round-7/` with ids W1 (guest, B170 to B179), W2 and W3 (signed in, website), A1 (admin, live) and P1 (Android phone). Summary, fixes and what waits for the owner: `ROUND-7.md`. Bugs that were already in this ledger keep their B numbers: B76 (fixed in PR 380), B97 (PR 376), B100, B145 to B149 (PR 378), B152 (open), B153, B156, B165 (PR 380), B157 (open, needs a migration), B164 and B173 (open, owner look decision).
+Round 7's findings are kept in their own files under `docs/debug-loop/round-7/` (removed 21 Dec 2026, in git history) with ids W1 (guest, B170 to B179), W2 and W3 (signed in, website), A1 (admin, live) and P1 (Android phone). Summary, fixes and what waits for the owner: `ROUND-7.md`. Bugs that were already in this ledger keep their B numbers: B76 (fixed in PR 380), B97 (PR 376), B100, B145 to B149 (PR 378), B152 (open), B153, B156, B165 (PR 380), B157 (open, needs a migration), B164 and B173 (open, owner look decision).
 
 **16 Nov night: one list of every open bug.** `ROUND-7.md` now has "Every open bug in one list" (the owner asked for all bugs to be written down first and fixed together at the end, then one update to the phone). New on the phone that evening: P1-26 (sign-in number box under the keyboard, PR 395) and P1-27 (Test-mode code under the keyboard because `RevealWhen` never scrolled on Android, PR 396). Both are merged and wait for the update to be rechecked on the phone.
 
@@ -728,7 +728,7 @@ Round 7's findings are kept in their own files under `docs/debug-loop/round-7/` 
 - **Medium, open:** W3-3 earnings clearing not shown, W3-5 no way to withdraw an offer, W3-6 the 5% fine named only after it happens, W3-10 sign-out is global, P1-3 the "+" covers Apply, P1-11 web links do not open the app.
 - **Low:** about 55 more; see the walk files. Level, steps and status are in each entry.
 
-**Round 8 (16 to 17 Nov): every bug written down, nothing fixed yet.** The owner asked for every functionality except payments to be checked and every bug noted. Findings live in `docs/debug-loop/round-8/` (S1 to S7 code, L1 to L4 live) and the counted list is `ROUND-8.md` (367 so far: 7 High, 90 Medium, 223 Low, 47 Info). They get B numbers from B180 after duplicates are removed; until then the helper ids (S2-2, L3-12 ...) are the ids. Fixing happens all at once, then one phone update. **29 Nov:** round 9 used B180 to B184 (none of round 8 had been numbered yet), so round 8's real new bugs get numbers from **B185**.
+**Round 8 (16 to 17 Nov): every bug written down, nothing fixed yet.** The owner asked for every functionality except payments to be checked and every bug noted. Findings live in `docs/debug-loop/round-8/` (removed 21 Dec 2026, in git history) (S1 to S7 code, L1 to L4 live) and the counted list is `ROUND-8.md` (367 so far: 7 High, 90 Medium, 223 Low, 47 Info). They get B numbers from B180 after duplicates are removed; until then the helper ids (S2-2, L3-12 ...) are the ids. Fixing happens all at once, then one phone update. **29 Nov:** round 9 used B180 to B184 (none of round 8 had been numbered yet), so round 8's real new bugs get numbers from **B185**.
 
 ### Round 9 (29 Nov 2026): Pin, Collect, Sweep only, nothing fixed
 

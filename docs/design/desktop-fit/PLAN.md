@@ -1,6 +1,6 @@
 # Desktop fit: plan (D1 to D21)
 
-> Planned 15 Nov 2026 from `docs/prompts/DESKTOP_FIT_PROMPT.md` (Phases 1 and 2). Branch `feat/desktop-fit`, worktree
+> Planned 15 Nov 2026 from `docs/prompts/DESKTOP_FIT_PROMPT.md` (removed 21 Dec 2026, in git history) (Phases 1 and 2). Branch `feat/desktop-fit`, worktree
 > `wt-desktop-fit`. Nothing is built yet. Builds on task 1.10 (L1 to L5, 3 Nov), which it does not redo: L1 full-bleed
 > map, L2 card grids, L3 reading width, L4 the 1360 XL feed and L5 buttons under the form all stay; D2 replaces the L3/L4
 > caps with a fluid system.
