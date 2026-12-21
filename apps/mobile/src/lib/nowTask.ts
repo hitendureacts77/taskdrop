@@ -6,7 +6,7 @@
 import type { Pillar } from './taskBrief';
 
 /** Anything that carries a task's flag. */
-type Flagged = { flag?: string | null };
+type Flagged = { flag?: string | null; created_at?: string | null };
 
 /** Whether a task is an emergency task (flag 'emergency'). The one test for red, the badge and "stays on top". */
 export function isNowTask(task: Flagged | null | undefined): boolean {
@@ -18,18 +18,28 @@ export function isUrgentOrEmergency(task: Flagged | null | undefined): boolean {
   return task?.flag === 'urgent' || task?.flag === 'emergency';
 }
 
-/** How many of these are emergency tasks. */
-export function countNow(list: readonly Flagged[]): number {
+/** How long an emergency task keeps its place on top. After a day it is still red, but no longer "now" (plan 1.42). */
+export const NOW_TOP_MS = 24 * 60 * 60 * 1000;
+
+/** An emergency task posted in the last day: the ones kept on top and counted as "needs help now". */
+export function isFreshNow(task: Flagged | null | undefined, now: number = Date.now()): boolean {
+  if (!isNowTask(task)) return false;
+  const at = task?.created_at ? Date.parse(task.created_at) : NaN;
+  return !Number.isFinite(at) || now - at < NOW_TOP_MS;
+}
+
+/** How many of these are emergency tasks posted in the last day. */
+export function countNow(list: readonly Flagged[], at: number = Date.now()): number {
   let n = 0;
-  for (const x of list) if (isNowTask(x)) n++;
+  for (const x of list) if (isFreshNow(x, at)) n++;
   return n;
 }
 
-/** Emergency tasks first, everything else after them; the order inside each group is kept (stable). */
-export function nowFirst<T extends Flagged>(list: readonly T[]): T[] {
+/** Emergency tasks of the last day first, everything else after them; the order inside each group is kept (stable). */
+export function nowFirst<T extends Flagged>(list: readonly T[], at: number = Date.now()): T[] {
   const now: T[] = [];
   const rest: T[] = [];
-  for (const x of list) (isNowTask(x) ? now : rest).push(x);
+  for (const x of list) (isFreshNow(x, at) ? now : rest).push(x);
   return now.length === 0 ? [...list] : [...now, ...rest];
 }
 

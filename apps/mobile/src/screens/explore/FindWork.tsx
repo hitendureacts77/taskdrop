@@ -406,8 +406,14 @@ export function FindWork({
     () => (shown ? pickPromotedItems({ items: shown, live: promoLive, keyOf: (r) => r.id }) : null),
     [shown, promoLive],
   );
-  // Emergency tasks are red and stay on top, above promoted ones; the order inside each group is kept.
-  const ordered = useMemo(() => (shown ? nowFirst(promo ? liftPromoted(shown, promo.top) : shown) : shown), [shown, promo]);
+  // Emergency tasks are red and stay on top, above promoted ones; the order inside each group is kept. With words
+  // searched and Best match chosen, the best match leads instead (plan 1.42): a puncture is no answer to "mount TV".
+  const bySearch = query.trim() !== '' && !forYouNow && filters.sort === 'best';
+  const ordered = useMemo(() => {
+    if (!shown) return shown;
+    const list = promo ? liftPromoted(shown, promo.top) : shown;
+    return bySearch ? list : nowFirst(list);
+  }, [shown, promo, bySearch]);
   // Five tasks first, five more on each tap; emergency ones are already on top of `ordered` (task 1.29).
   const more = useShowMore(5);
   const resetMore = more.reset;
@@ -416,7 +422,7 @@ export function FindWork({
   const moreRow = ordered && ordered.length > 5 ? (
     <ShowMore shown={Math.min(more.count, ordered.length)} total={ordered.length} step={5} onMore={more.more} />
   ) : null;
-  const hasNow = countNow(ordered ?? []) > 0;
+  const hasNow = !bySearch && countNow(ordered ?? []) > 0;
   const nowNote = hasNow ? <RNText style={tx('600', 12, t.colors.muted, { marginTop: 2 })}>{NOW_LIST_NOTE}</RNText> : null;
   const topIds = useMemo(() => new Set((promo?.top ?? []).map((r) => r.id)), [promo]);
   const promoState = (id: string): 'top' | 'badge' | undefined =>

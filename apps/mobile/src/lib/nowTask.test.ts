@@ -98,3 +98,13 @@ test('looksLikeEmergency is false for ordinary tasks and does not match inside w
     assert.equal(looksLikeEmergency(s), false, s);
   }
 });
+
+test('plan 1.42: after a day an emergency task is still red but no longer on top or counted', () => {
+  const now = Date.parse('2026-12-21T10:00:00Z');
+  const old = { id: 'old', flag: 'emergency', created_at: '2026-12-02T10:00:00Z' };
+  const fresh = { id: 'fresh', flag: 'emergency', created_at: '2026-12-21T08:00:00Z' };
+  const plain = { id: 'plain', flag: 'none', created_at: '2026-12-21T09:00:00Z' };
+  assert.deepEqual(nowFirst([plain, old, fresh], now).map((x) => x.id), ['fresh', 'plain', 'old']);
+  assert.equal(countNow([plain, old, fresh], now), 1);
+  assert.equal(isNowTask(old), true);
+});
