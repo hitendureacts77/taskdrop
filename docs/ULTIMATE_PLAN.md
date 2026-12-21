@@ -3186,7 +3186,7 @@ Also fixed: a job page could say "not paid yet" and "Paid and held" at once.
 
 - [x] Your look: you approved the videos on 6 Dec ("start building it"); the five picks went with my defaults (videos before sign-in on phones; the map video right after the side video; "What brings you" dropped; the pointing hand; streamed and kept on the phone).
 - [x] Build (6 Dec): on a phone (the app, and the website at phone width) a new install opens after the splash on "I want to hire / I want to earn", plays that side's video and then the map video, then a start card with real buttons (post or find work as a guest, Create my account, Look around first); Continue jumps to the next part, Skip goes to the start card. Setup is one step (About you): the pick sets the intent and the side. The videos (720x1600, 60 fps) sit in the private bucket app-media (migration 330) and play through the new app-media function (a signed link of at most an hour), kept on the phone by expo-video; only the three poster pictures ship in the app; the pick starts loading both side videos; with no internet the poster and the lines play. Every "?" and Profile replay plays one video. Desktop and tablet keep the walkthrough page. expo-video is a new native module, so phones need a new APK (an OTA cannot add it). The recorder and renderer stay in the design folder (design material is not committed).
-- [ ] At the production release: copy the three videos to the production app-media bucket (the app shows the poster and the lines until they are there).
+- [x] At the production release: the three videos are in the production app-media bucket and play · Done 21 Dec.
 - [x] Your 6 Dec 4:30 PM note "onboarding is not visible" · Done 6 Dec: the demo only opened on a fresh install before sign-in, and your phone kept its sign-in through the update. Now a phone that never played it opens the whole demo (pick, side video, map) once on Home, also when already signed in; the mark is per device.
 - [x] Your 6 Dec evening ask: replace the old onboarding in the app AND on the website with this demo · Done 6 Dec: desktop and tablet web no longer open the old full-page "How TaskDrop works"; they play the same demo (pick, side video, map) in a phone-shaped column, once per device on Home, and every replay (Profile, menu, "?") opens it. Waiting for your look: the phone needs a new APK or update (the installed APK 25acad4b came before PR 922) and the website after staging deploys.
 </details>
@@ -3418,6 +3418,41 @@ flowchart LR
 - [ ] I. Later (Future scope): a "Reopen for new offers" action for staff (decision 2).
 
 **Done when:** all rows are ticked and you can run every job in the control map from admin on staging without help.
+</details>
+
+<details>
+<summary>[CLAUDE] <b>1.42</b> Launch-readiness walkthrough: problems found as a new customer and a new worker, worst first <small>· added 21 Dec · walked 21 Dec · fixes not started</small></summary>
+
+**Walked 21 Dec on staging (taskdrop.in):** signed in on the web layout and at phone width, and signed out on both. Posted one test task, sent and withdrew one offer, stopped before paying. No real payment and no new account. Not walked: paying, approving, a refund, real WhatsApp or Google sign-in, and a real phone.
+
+**Stops launch**
+- [ ] 1. The legal name, grievance officer name and full address with PIN are missing. **Waiting for your details (S.7).** Then Claude sets the three `EXPO_PUBLIC_LEGAL_*` / `EXPO_PUBLIC_GRIEVANCE_*` build settings.
+- [ ] 2. The legal pages do not match the launch: "Draft wording, pending legal review" still shows (`documents.ts:52`), Razorpay is named for payouts, MSG91 text codes and Apple sign-in are described, WhatsApp is not, and the Sentry line says "before launch". Claude rewrites them once the payment company is picked; a lawyer approves (S.3).
+- [ ] 3. Production offers only Google or username sign-in. **Waiting for your SIM (S.6).**
+
+**Fix before launch**
+- [ ] 4. The area picker starts on Bengaluru with "Confirm location" ready to press (`LocationSheet.tsx:55`). Start from the person's own area or a map of India, and lock the button until a place is found or picked.
+- [ ] 5. Posting ignores the price, the time and the area the customer types. Read the price and time (`whenFromText.ts` reads only the day) and ask to check the area.
+- [ ] 6. Medicine: "Urgent medicine" is an Emergency choice and "find this medicine near me" is a Home example, while the rules ban medicines. Needs your choice, then one wording everywhere.
+- [ ] 7. Search: best matches are not first (`mapFilters.ts` sorts by newest), nonsense words still give 13 tasks, and one task shows twice. Sort by best match, raise the match limit, add a "no tasks match" message.
+- [ ] 8. An offer says "done in ~4 hrs" when the worker gave no time (`BidSheet.tsx:231`). Leave it out unless the worker sets it.
+- [ ] 9. "Most replies come within an hour" has no data behind it (`offerSentCopy.ts:30`). Remove it.
+- [ ] 10. The Review step and the post show only "Hyderabad, Telangana", not the locality (`lib/place.ts:34`). Show the locality, and say on the address form who sees the flat number.
+- [ ] 11. The same task shows two distances, 3.4 km and 6.5 km (list and task page measure from different places), and the task counts differ (137, 139, 140).
+- [ ] 12. The task page on a computer shows no title (`useTaskDetailLayout.tsx:81-127`).
+- [ ] 13. The worker hears "customers can hire you after you add UPI" only after sending an offer, and it is out of date since migration 282. Say it before the offer: "You can be hired now, but the customer can pay only once your UPI or bank is added".
+- [ ] 14. Old tasks stay open: 366 of 374 open staging tasks are over 14 days old, and emergencies from 2 Dec are still at the top. Close or hide old tasks.
+- [ ] 15. Test posts ("[e2e] ...") show at the top of staging. Clean them up; nothing copies them to production.
+- [ ] 16. The splash holds sign-in for 3 to 4 seconds (`SplashScreen.tsx:93`). Show it once, about 1 second on the website.
+- [ ] 17. Phone: "+ Post" covers "See all" on Home, and Back becomes a large oval in the Place step.
+- [ ] 18. App Check answers 403 on each load in the automatic browser. Check once in a normal browser before launch.
+
+**Can wait**
+- [ ] 19. Words and small things: "Post" is the name of a step that does not post; "We wrote it from what you told us" also adds safety lines; Accept and Apply are not explained; "Close this task by" next to "stays open after it"; zero counters on an empty Home; two app banners on phones; small tap targets.
+- [ ] 20. Add a Fees link on the sign-in page and send `/fees` to `/pricing`; the copyright page follows US law (lawyer, S.3); reviews show the display name (allowed by the Privacy Policy, your choice).
+- [ ] 21. Swap day: taskdrop.in still points to staging on purpose (decision 28, 5.10), and the "299 open tasks" counter is staging only. The round dark button is Vercel's toolbar: turn it off in the Vercel project settings.
+
+**Works well:** posting, drafts kept after a reload, the fee explained before posting, hiring screen up to paying, sending and withdrawing an offer, sending proof screen, no sideways scrolling, keyboard use, privacy of phone numbers and addresses, and the three intro videos.
 </details>
 
 
@@ -8585,6 +8620,9 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 
 ## Changelog
 
+- **2026-12-21 (Launch-readiness walkthrough · Done 21 Dec)** [x] 1.42 added: 21 problems, worst first, each with its fix. No fix started yet.
+- **2026-12-21 (Production release finished · Done 21 Dec)** [x] You approved the last step. The phone-number accounts needed no moving (0 to move), the three intro videos are in the production `app-media` bucket and play, and the alarm check is clear. Still missing on production: the AI helper keys, the Android download file and WhatsApp sign-in. Your rule: production gets every feature staging has, never staging data.
+- **2026-12-21 (Clean-up list ready, waiting for your yes)** Every branch, closed pull request and unused file in both projects was checked and listed for you. Nothing is deleted yet.
 - **2026-12-21 (Questions for payment companies · Done 21 Dec)** [x] S.4: you asked for a list to use when a payment company calls. It is on your Desktop as "Payment provider questions.txt" (not in this repository): general questions, then one section each for PayU, Easebuzz, Castler, Escrowpay, Open, Decentro, ICICI Bank, Razorpay and Cashfree.
 - **2026-12-21 (PR 1137 merged, staging phone update published, production release started)** [x] PR 1137 merged to `redesigned-2.0` (`d8e69c67`): new sign-ups see setup, 17 English fixes, payment wording; all staging checks green · Done 21 Dec. [x] Staging phone update published · Done 21 Dec: update group 63678ceb-a790-464e-9d4a-781c1ea33732, runtime 3419b38f, served (checked by asking the update server, not yet looked at on the phone). The 20 Dec update build that stopped is replaced by this one (likely the PC sleeping, not proven). [x] The old waiting release 50620659988 (`7b923a77`) was cancelled, never approved · Done 21 Dec. [x] New production release run 50728087508 from `d8e69c67` with 41 database changes; a fresh backup (run 50728276461) was taken first; approved at your instruction in chat. Result · Done 21 Dec: database, server functions, website, admin, checks and tag all passed; tag `production-20261221-0438` = `d8e69c67`; production has 338 migrations, newest 20261219200000 (440); website and admin login answer 200. Safety alarm run 50729658769 passed with one warning (token guard hook off); the Custom Access Token hook was then switched on for production (H107; all 6 accounts tested against it first, 0 refused; not yet tested with a real sign-in on production) and alarm run 50729856542 is all clear. [ ] Still open: the release's last step, moving phone sign-in addresses, waits for your yes (production has 0 phone accounts; while it waits it holds back the next release); the three onboarding videos are not in the production app-media bucket (404); production app-download answers 503 (no Android app file there yet). Still open: the phone check (the three onboarding videos play; a never-used Google account gets setup).
 - **2026-12-20 (New sign-up on your phone, and setup no longer skipped · Done 20 Dec 2026)** [x] R.2 and D16: a new Google account went from sign-in to Home on your phone, and push works. Bug found and fixed: on phones a new person never saw setup (name, hire or earn, referral code), because the birth-date page closed it; they were then also missing from the workers shown nearby. The website was not affected. The login is in "Test logins": username here, Google address only in `.env.all-secrets`, because this plan is public.
