@@ -181,7 +181,7 @@ export function LocationPrompt({
     <View style={{ gap: 16, paddingBottom: 8 }}>
       <PinArt />
       <RNText accessibilityRole="header" style={tx('800', 20, t.colors.ink, { textAlign: 'center' })}>
-        Turn on location for the best Explore experience
+        Turn on location to find work near you
       </RNText>
       <RNText style={tx('400', 14, t.colors.muted, { textAlign: 'center', lineHeight: 21 })}>
         See workers and tasks right around you, and your own spot on the map. We only use it while TaskDrop is open.

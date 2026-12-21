@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { finishesForm, isKnownPath, nameForScreen, NOT_FOUND_TITLE, pageFromAddress, pathForEntry, pathForStack, routeFromAddress, SITE_TITLE, titleForScreen } from './webAddress.ts';
+import { feesGoesPublic, finishesForm, isKnownPath, nameForScreen, NOT_FOUND_TITLE, pageFromAddress, pathForEntry, pathForStack, routeFromAddress, SITE_TITLE, titleForScreen } from './webAddress.ts';
 import { WebHistory, type HistoryHost } from './webHistory.ts';
 
 test('B171: /privacy, /terms, /support and /copyright open their page on load', () => {
@@ -278,4 +278,13 @@ test('R16: signed out on Support, Back never brings back a page from before', ()
   assert.equal(b.urls()[b.at()], '/support');
   assert.equal(h.onPop(b.browserBack()), 'unknown');
   assert.equal(h.onPop(b.browserBack()), 'unknown');
+});
+
+test('task 1.42: /fees goes to the public /pricing page for a signed-out visitor, and stays the screen for anyone in', () => {
+  const route = routeFromAddress('/fees', '');
+  assert.equal(route?.screen, 'pricing');
+  assert.equal(feesGoesPublic(route, true), true);
+  assert.equal(feesGoesPublic(route, false), false);
+  assert.equal(feesGoesPublic(routeFromAddress('/profile', ''), true), false);
+  assert.equal(feesGoesPublic(null, true), false);
 });

@@ -13,6 +13,8 @@ import { HeroBackground } from '../components/Hero';
 import { FloatCard } from '../components/BrandArt';
 import { useLayout } from '../lib/layout';
 import { linkTo } from '../lib/webLink';
+import { goTo } from '../lib/appPrompt';
+import { PUBLIC_FEES_PATH } from '../navigation/webAddress';
 import { normalizeMobileInput, spacedMobile } from '../lib/phone';
 import { Screen } from '../components/ui';
 import { Icon } from '../components/Icon';
@@ -924,6 +926,13 @@ export function AccessScreen() {
                 <RNText style={tx('500', 12, t.colors.muted, { textDecorationLine: 'underline' })}>{label}</RNText>
               </Pressable>
             ))}
+            {/* Fees: the public page, a full page load, so it opens before any sign-in. The website only. */}
+            {Platform.OS === 'web' ? (
+              <Pressable {...linkTo(PUBLIC_FEES_PATH, () => goTo(PUBLIC_FEES_PATH))} hitSlop={{ top: 13, bottom: 13, left: 6, right: 6 }} accessibilityRole="link">
+                <HitArea x={6} y={13} />
+                <RNText style={tx('500', 12, t.colors.muted, { textDecorationLine: 'underline' })}>Fees</RNText>
+              </Pressable>
+            ) : null}
           </View>
         </View>
       </KeyboardScrollView>

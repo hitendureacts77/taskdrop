@@ -6,7 +6,7 @@ test('the plain Offer sent words name the customer by first name', () => {
   const c = offerSentCopy('Meera P', '₹900');
   assert.equal(c.pill, 'Offer sent');
   assert.equal(c.title, '₹900 sent to Meera');
-  assert.equal(c.body, 'You’ll get an alert when Meera replies. Most replies come within an hour.');
+  assert.equal(c.body, 'You’ll get an alert when Meera replies.');
 });
 
 test('a counteroffer says so, and an unknown customer is "the customer"', () => {

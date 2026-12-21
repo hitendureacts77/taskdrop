@@ -102,7 +102,7 @@ export function payeeCard(
   if (!payee) {
     return {
       title: 'Get paid',
-      body: 'Add your UPI or bank once. TaskDrop keeps it privately to send you your share. Customers can hire you after that.',
+      body: 'Add your UPI or bank once. TaskDrop keeps it privately to send you your share. A customer can hire you now, but can pay only once this is added.',
       action: 'Set up',
     };
   }

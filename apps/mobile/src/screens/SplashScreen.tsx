@@ -7,6 +7,20 @@ import { TopInsetUsedCtx } from '../components/topInsetUsed';
 import { tx } from '../components/primitives';
 import { dark } from '../theme';
 import { useReducedMotion } from '../lib/motion';
+import { useAuth } from '../providers/AuthProvider';
+import { SPLASH_SEEN_KEY, leaveDelay, skipSplash, splashScale } from '../lib/splashTiming';
+
+const K = splashScale(Platform.OS);
+
+/** The website shows the splash once per session; the flag lives in sessionStorage. */
+function seenThisSession(): boolean {
+  if (Platform.OS !== 'web') return false;
+  try {
+    return window.sessionStorage.getItem(SPLASH_SEEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 /** Every edge but the top, for when a banner has already used the status-bar gap. */
 const SIDES_AND_BOTTOM: Edge[] = ['right', 'bottom', 'left'];
@@ -69,15 +83,15 @@ export function SplashScreen() {
       Animated.timing(v, { toValue, duration, easing, useNativeDriver: Platform.OS !== 'web' });
     const fall = Animated.sequence([
       Animated.parallel([
-        t(fallY, 0, LAND, Easing.bezier(0.55, 0, 1, 0.45)),
-        t(sy, 1.16, LAND, Easing.linear),
+        t(fallY, 0, LAND * K, Easing.bezier(0.55, 0, 1, 0.45)),
+        t(sy, 1.16, LAND * K, Easing.linear),
       ]),
       // Impact: wide and flat, then a little rebound, then still.
-      Animated.parallel([t(fallY, 5, 250), t(sx, 1.16, 250), t(sy, 0.82, 250)]),
-      Animated.parallel([t(fallY, -3, 350), t(sx, 0.97, 350), t(sy, 1.04, 350)]),
-      Animated.parallel([t(fallY, 0, 400), t(sx, 1, 400), t(sy, 1, 400)]),
+      Animated.parallel([t(fallY, 5, 250 * K), t(sx, 1.16, 250 * K), t(sy, 0.82, 250 * K)]),
+      Animated.parallel([t(fallY, -3, 350 * K), t(sx, 0.97, 350 * K), t(sy, 1.04, 350 * K)]),
+      Animated.parallel([t(fallY, 0, 400 * K), t(sx, 1, 400 * K), t(sy, 1, 400 * K)]),
     ]);
-    const time = Animated.timing(clock, { toValue: 4000, duration: 4000, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' });
+    const time = Animated.timing(clock, { toValue: 4000, duration: 4000 * K, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' });
     fall.start();
     time.start();
     return () => {
@@ -89,10 +103,28 @@ export function SplashScreen() {
   // The design continues on tap, but a splash with no affordance reads as a
   // hung app -- so move on once the drop has landed and the rings are out.
   // Tapping still skips ahead.
+  // The website shows it about a second, on the first visit of a session only, and the phone app 1.6 seconds at most;
+  // either ends as soon as the app is ready once that time has run.
+  const { ready } = useAuth();
+  const startedAt = useRef(Date.now()).current;
   useEffect(() => {
-    const id = setTimeout(leave, 2600);
-    return () => clearTimeout(id);
+    if (skipSplash(Platform.OS, seenThisSession())) {
+      leave();
+      return;
+    }
+    if (Platform.OS === 'web') {
+      try {
+        window.sessionStorage.setItem(SPLASH_SEEN_KEY, '1');
+      } catch {
+        /* a private window keeps no session flag: the splash shows each visit */
+      }
+    }
   }, [leave]);
+  useEffect(() => {
+    const wait = leaveDelay(Platform.OS, Date.now() - startedAt, ready);
+    const id = setTimeout(leave, wait ?? 1500);
+    return () => clearTimeout(id);
+  }, [leave, ready, startedAt]);
 
   const ringEase = Easing.bezier(0.15, 0.6, 0.3, 1);
   const riseEase = Easing.bezier(0.2, 0.8, 0.2, 1);

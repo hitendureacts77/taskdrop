@@ -29,7 +29,7 @@ import { TaskDescription } from '../components/TaskDescription';
 import { TaskMediaThumb } from '../components/TaskMediaThumb';
 import { AvatarPresence, PresenceLabel } from '../components/PresenceDot';
 import { KeyboardSafe } from '../components/KeyboardSafe';
-import { hoursLabel } from '../lib/hoursLabel';
+import { offerTimeLabel } from '../lib/hoursLabel';
 import { countOf } from '../lib/plural';
 import { offerKey, pickOffer } from '../lib/pickOffer';
 import { claimCheckoutWindow, dropCheckoutWindow, handOffCheckoutWindow, newAutoPayToken } from '../lib/checkoutWindow';
@@ -44,7 +44,7 @@ type Quote = {
   pro: boolean;
   meta: string;
   priceMinor: number;
-  eta: string;
+  eta: string | null;
   /** The date the worker says they can finish by (nullable). */
   canFinishBy?: string | null;
   /** The offer's message, for its hours or the reason it asks for more time (plan 1.19 J). */
@@ -146,7 +146,7 @@ export function CompareScreen() {
             pro: false,
             meta: jobsLabel(b.worker_jobs_done),
             priceMinor: b.price_minor,
-            eta: hoursLabel(b.time_limit_minutes),
+            eta: offerTimeLabel(b.time_limit_minutes, b.message),
             canFinishBy: (b as { proposed_due_at?: string | null }).proposed_due_at ?? null,
             message: b.message ?? null,
             lastSeen: b.profiles?.last_seen_at ?? null,
@@ -389,7 +389,7 @@ export function CompareScreen() {
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <RNText style={tx('800', 17, t.colors.ink)}>{formatINR(row.priceMinor)}</RNText>
-                    <RNText style={tx('400', 11, t.colors.muted, { marginTop: 2 })}>{row.eta}</RNText>
+                    {row.eta ? <RNText style={tx('400', 11, t.colors.muted, { marginTop: 2 })}>{row.eta}</RNText> : null}
                   </View>
                 </View>
                 {selected && (

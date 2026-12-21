@@ -210,7 +210,7 @@ const EARN_IDEAS: (PosterIdea & { search: string })[] = [
   { icon: 'camera', title: 'Shoot product photos', problem: 'Small sellers need photos that sell on Instagram, Meesho or Amazon.', price: 'from ₹1,500', prompt: '', search: 'photos' },
   { icon: 'wallet', title: 'Chase a stuck claim', problem: 'PF and insurance claims that need papers filed and follow-ups.', price: 'from ₹800', prompt: '', search: 'claim' },
   { icon: 'wrench', title: 'Weekly site visits', problem: 'Count the material and send photos of a house being built.', price: '₹700 a visit', prompt: '', search: 'site' },
-  { icon: 'heart', title: 'Hospital runner', problem: 'Billing, insurance desk and medicines while the family stays by the bed.', price: '₹1,500 a day', prompt: '', search: 'hospital' },
+  { icon: 'heart', title: 'Hospital runner', problem: 'Billing and the insurance desk while the family stays by the bed.', price: '₹1,500 a day', prompt: '', search: 'hospital' },
   { icon: 'compass', title: 'Flat hunting tours', problem: 'Shortlist, visit and video tour flats for someone moving to your city.', price: 'from ₹1,500', prompt: '', search: 'flat' },
   { icon: 'globe', title: 'Put a shop online', problem: 'Google Maps, food apps and a WhatsApp catalogue for a local shop.', price: 'from ₹2,000', prompt: '', search: 'shop' },
 ];

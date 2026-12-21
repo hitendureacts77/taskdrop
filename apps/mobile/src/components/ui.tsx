@@ -62,9 +62,12 @@ export function Screen({
   onRefresh,
   refreshing = false,
   onScrollY,
+  bottomSpace,
 }: {
   children: React.ReactNode;
   scroll?: boolean;
+  /** Room under the last item of a scrolling screen (a floating button sits there); defaults to the large gap. */
+  bottomSpace?: number;
   /** Told the vertical scroll offset (Home's pill slides away on it). */
   onScrollY?: (y: number) => void;
   padded?: boolean;
@@ -89,7 +92,7 @@ export function Screen({
           scrollEventThrottle={16}
           contentContainerStyle={[
             padded && { paddingHorizontal: t.spacing.gutter },
-            { paddingBottom: t.spacing.xxl },
+            { paddingBottom: bottomSpace ?? t.spacing.xxl },
           ]}
           showsVerticalScrollIndicator={false}
           refreshControl={

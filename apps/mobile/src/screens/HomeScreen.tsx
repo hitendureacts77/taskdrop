@@ -679,7 +679,7 @@ export function HomeScreen() {
   }
 
   return (
-    <Screen scroll padded={false} onRefresh={() => { void refresh(); }} refreshing={refreshing} onScrollY={reportFabScroll}>
+    <Screen scroll padded={false} onRefresh={() => { void refresh(); }} refreshing={refreshing} onScrollY={reportFabScroll} bottomSpace={FAB_HEIGHT + 56}>
       <FadeIn duration={260}>
         <AppHeader />
         {/* D15: Install TaskDrop on the web Home, when the browser offers it (a desktop has it in the side menu). */}

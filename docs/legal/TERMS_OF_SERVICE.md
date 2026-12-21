@@ -22,7 +22,7 @@ Describe jobs and offers honestly, and only post work that is legal and safe. Yo
 
 - anything illegal in India;
 - weapons, explosives, drugs or alcohol;
-- prescription medicines, or medical treatment or advice offered as a task;
+- medicines, or medical treatment or advice offered as a task;
 - adult content or sexual services;
 - handling cash for others (collecting, holding, carrying or lending money), or lending your bank or UPI access;
 - fake or altered documents, exam cheating, or fake reviews;

@@ -121,8 +121,11 @@ export function TrendingSection({ onCategory }: { onCategory?: (category: string
           { label: 'Active today', value: hl?.activeToday, color: t.colors.online },
           { label: 'Open tasks', value: hl?.openTasks, color: t.colors.accentDeep },
           { label: 'Done today', value: hl?.completedToday, color: t.colors.goldInk },
-        ].map((s) => (
-          <View key={s.label} style={{ width: '25%', alignItems: 'center' }}>
+        ]
+          // A zero for "Active now" or "Done today" reads as a dead app, so those two tiles wait until there is one.
+          .filter((s) => !((s.label === 'Active now' || s.label === 'Done today') && s.value === 0))
+          .map((s, _i, shown) => (
+          <View key={s.label} style={{ width: `${100 / shown.length}%`, alignItems: 'center' }}>
             <RNText style={tx('800', 20, s.color)}>{s.value ?? '–'}</RNText>
             <RNText style={tx('500', 10, t.colors.muted, { marginTop: 3, textAlign: 'center' })}>{s.label}</RNText>
           </View>

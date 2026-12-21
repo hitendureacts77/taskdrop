@@ -75,6 +75,14 @@ export const isId = (v: unknown): v is string => typeof v === 'string' && UUID.t
 /** A screen an address opens. `params` holds only ids (taskId, userId); `mode` is set for /find-work. */
 export type WebRoute = { screen: string; params: Record<string, string>; mode?: 'worker' };
 
+/** The public fees page: a signed-out visitor to /fees (the signed-in screen) is sent here. */
+export const PUBLIC_FEES_PATH = '/pricing';
+
+/** Whether a link that waits for sign-in should instead go to the public fees page (nobody signed in, no guest). */
+export function feesGoesPublic(route: Pick<WebRoute, 'screen'> | null, signedOut: boolean): boolean {
+  return signedOut && route?.screen === 'pricing';
+}
+
 const clean = (pathname: string) => `/${(pathname ?? '').replace(/^\/+/, '').replace(/\/+$/, '')}`;
 
 /**
