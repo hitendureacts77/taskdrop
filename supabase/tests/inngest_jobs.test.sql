@@ -112,7 +112,7 @@ begin
   if v_row.data->>'kind' <> 'announcement' or (v_row.data->>'notification_id') is null then
     raise exception 'FAIL: notification.created is missing its kind or id: %', v_row.data;
   end if;
-  if v_row.data::text like '%9921%' or v_row.data ? 'title' or v_row.data ? 'body' then
+  if v_row.data::text like '%Secret%' or v_row.data ? 'title' or v_row.data ? 'body' then
     raise exception 'FAIL: notification.created carries the notification text: %', v_row.data;
   end if;
 
