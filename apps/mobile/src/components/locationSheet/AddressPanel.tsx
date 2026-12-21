@@ -10,7 +10,9 @@ export function AddressPanel({
   setPanelHeight,
   naming,
   pinLabel,
-  pin,
+  picked,
+  locating,
+  canConfirm,
   note,
   setNote,
   blocked,
@@ -22,7 +24,9 @@ export function AddressPanel({
   setPanelHeight: (h: number) => void;
   naming: boolean;
   pinLabel: string;
-  pin: { lat: number; lng: number };
+  picked: boolean;
+  locating: boolean;
+  canConfirm: boolean;
   note: string | null;
   setNote: (n: string | null) => void;
   blocked: boolean;
@@ -58,10 +62,13 @@ export function AddressPanel({
         PIN IS ON
       </RNText>
       <RNText style={tx('800', 17, t.colors.ink, { marginTop: 5, letterSpacing: -0.3 })} numberOfLines={2}>
-        {naming ? 'Working out where that is…' : pinLabel || 'Drag the map to set your spot'}
-      </RNText>
-      <RNText style={tx('400', 11, t.colors.muted, { marginTop: 4 })}>
-        {pin.lat.toFixed(5)}, {pin.lng.toFixed(5)}
+        {naming
+          ? 'Working out where that is…'
+          : !picked
+            ? locating
+              ? 'Locating…'
+              : 'Search for the area, or drag the map to your spot'
+            : pinLabel || 'Drag the map to set your spot'}
       </RNText>
 
       {note && (
@@ -102,18 +109,20 @@ export function AddressPanel({
 
       <Pressable
         onPress={confirmPin}
+        disabled={!canConfirm}
         accessibilityRole="button"
         accessibilityLabel="Confirm this location"
+        accessibilityState={{ disabled: !canConfirm }}
         style={({ pressed }) => ({
           marginTop: 14,
-          backgroundColor: t.colors.btn,
+          backgroundColor: canConfirm ? t.colors.btn : t.colors.surface2,
           borderRadius: 999,
           paddingVertical: 15,
           alignItems: 'center',
           transform: [{ scale: pressed ? 0.97 : 1 }],
         })}
       >
-        <RNText style={tx('700', 15, t.colors.onAccent)}>Confirm location</RNText>
+        <RNText style={tx('700', 15, canConfirm ? t.colors.onAccent : t.colors.muted)}>Confirm location</RNText>
       </Pressable>
     </Animated.View>
   );

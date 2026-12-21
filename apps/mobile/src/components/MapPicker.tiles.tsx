@@ -94,6 +94,10 @@ export function MapPicker({
   const [zoom, setZoom] = useState(initialZoom);
   const [size, setSize] = useState({ w: 0, h: height ?? 0 });
   const [centre, setCentre] = useState({ lat, lng });
+  // The caller can ask for a different zoom (a wide view until a place is picked, then close).
+  useEffect(() => {
+    setZoom(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, initialZoom)));
+  }, [initialZoom]);
 
   // A drag reads and writes these every frame, so they are refs: the
   // PanResponder is built once and would otherwise close over stale values.

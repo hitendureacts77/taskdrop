@@ -263,9 +263,12 @@ export function AddressForm({
             <PinIcon color={t.colors.accentDeep} />
           </View>
           <RNText style={tx('400', 13, t.colors.muted, { flex: 1, lineHeight: 19 })}>
-            {area || `${pin.lat.toFixed(5)}, ${pin.lng.toFixed(5)}`}
+            {area && !/^-?\d+(\.\d+)?,\s*-?\d+(\.\d+)?$/.test(area) ? area : 'Your pinned spot'}
           </RNText>
         </View>
+        <RNText style={tx('400', 12, t.colors.muted, { marginTop: 8, lineHeight: 17 })}>
+          Workers see only the area. The flat number is shared with the person you hire once the task starts.
+        </RNText>
 
         {field('House / Flat / Floor', line1, setLine1, {
           placeholder: 'e.g. Flat 402, 4th floor',

@@ -4,15 +4,17 @@
  * Addresses in TaskDrop are door-level ("2222, Ward 104 Kondapur", "Flat
  * 402, Sai Residency, Madhapur, Hyderabad"). Before someone is hired, only
  * the neighbourhood is shown -- "Kondapur", "Madhapur, Hyderabad" -- never
- * the house, flat or plot number, a PIN code or raw coordinates. The exact
- * address is shared with the person hired, once the job starts.
+ * the house, flat or plot number, a PIN code or raw coordinates. The state is
+ * dropped, so a post reads "Kondapur, Hyderabad". The exact address is shared
+ * with the person hired once they accept (the door part is kept owner-only).
  */
 export function roughPlace(label: string | null | undefined): string | null {
   if (!label) return null;
   if (/^remote$/i.test(label.trim())) return 'Remote';
   const parts = label
     .split(',')
-    .map((x) => x.trim())
+    // A PIN code can sit inside a part ("Karnataka 560038"); it is never shown.
+    .map((x) => x.replace(/\b\d{6}\b/g, '').replace(/\s+/g, ' ').trim())
     .filter(Boolean)
     // Country, PIN codes, bare numbers and coordinates say nothing to a person.
     .filter((x) => !/^india$/i.test(x))
@@ -28,11 +30,25 @@ export function roughPlace(label: string | null | undefined): string | null {
     // "Ward 104 Kondapur" -> "Kondapur"; "5th Cross, ..." is a street, not an area.
     .map((x) => x.replace(/^ward\s*\d+\s*/i, '').trim())
     .filter((x) => x && !/^\d+(st|nd|rd|th)?\s+(cross|main|street|lane|road)\b/i.test(x))
+    // "402 Sai Nagar" -> "Sai Nagar": a leading house number is not part of the name.
+    .map((x) => x.replace(/^#?\d+[a-z]?(?:[/-]\d+[a-z]?)*\s+(?=[a-z])/i, '').trim())
+    // A street, not an area: "Road No 36", "Jubilee Hills Road", "MG Road".
+    .filter((x) => x && !/^(road|rd)\.?\s*(no\.?|number)?\s*\d*$/i.test(x) && !/\b(road|rd|street|st|lane|cross|main|avenue|ave|highway|marg|path)\.?$/i.test(x))
     // A building or society name followed by the area: keep the area.
-    .filter((x) => !/\b(residency|apartments?|towers?|enclave|society|heights|villa|nivas|complex)\b/i.test(x));
-  if (parts.length === 0) return null;
-  return parts.slice(-2).join(', ');
+    .filter((x) => !/\b(residency|residences|apartments?|towers?|enclave|society|heights|villas?|nivas|complex|building|plaza|arcade|chambers|bhavan|mansion|hostel)\b/i.test(x));
+  // The state says nothing a neighbour needs: "Kondapur, Hyderabad, Telangana" is "Kondapur, Hyderabad".
+  const noState = parts.filter((x) => !STATE.test(x));
+  const shown = noState.length > 0 ? noState : parts;
+  if (shown.length === 0) return null;
+  return shown.slice(-2).join(', ');
 }
+
+const STATE = new RegExp(
+  '^(andhra pradesh|arunachal pradesh|assam|bihar|chhattisgarh|goa|gujarat|haryana|himachal pradesh|jharkhand|karnataka|kerala|' +
+    'madhya pradesh|maharashtra|manipur|meghalaya|mizoram|nagaland|odisha|punjab|rajasthan|sikkim|tamil nadu|telangana|tripura|' +
+    'uttar pradesh|uttarakhand|west bengal|delhi|new delhi|chandigarh|puducherry|jammu and kashmir|ladakh)$',
+  'i',
+);
 
 /**
  * One place label, tidy: each part trimmed, empty parts dropped, joined with ", " and no run of spaces

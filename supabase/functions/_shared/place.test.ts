@@ -36,12 +36,12 @@ test("the public label is the map's own name for the pin, and nothing that was t
   assert.equal(server.publicArea("Flat 9, Sector 62, Noida", "Sector 62, Noida"), "Sector 62, Noida");
 });
 
-// supabase/tests/area_only_labels_415.test.sql runs the same lines through private.public_area.
+// supabase/tests/area_only_labels_415.test.sql runs the same lines through private.public_area (the database copy is a migration and keeps the older rule: it still shows the state; plan 1.42 follow-up).
 test("a line sent alone gives its area, or nothing when that cannot be told", () => {
   const cases: [string, string | null][] = [
     ["Flat 402, Test Towers, Madhapur, Hyderabad", "Hyderabad"],
-    ["Flat 402, Test Towers, Hyderabad, Telangana", "Hyderabad, Telangana"],
-    ["B-402, Casa Rouge, opposite the Reliance Fresh, Hyderabad, Telangana 500081, India", "Hyderabad, Telangana 500081"],
+    ["Flat 402, Test Towers, Hyderabad, Telangana", "Hyderabad"],
+    ["B-402, Casa Rouge, opposite the Reliance Fresh, Hyderabad, Telangana 500081, India", "Hyderabad"],
     ["A-402, Casa Rouge, Kondapur", "Kondapur"],
     ["A-402, Casa Rouge, opposite the Reliance Fresh", null],
     ["A-402, Casa Rouge", null],

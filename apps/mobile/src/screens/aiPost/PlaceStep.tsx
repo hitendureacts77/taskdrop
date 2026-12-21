@@ -3,10 +3,13 @@ import { ShakeView } from '../../components/ShakeView';
 import { Icon } from '../../components/Icon';
 import { rupees } from '../../components/kit';
 import { tx } from '../../components/primitives';
+import { placeNamedInText } from '../../lib/placeFromText';
 import type { CtxG } from './useAiPostChrome';
 
 export function renderPlaceStep(s: CtxG) {
-  const { t, mode, place, placeSource, remote, setRemote, setShowLoc, price, chooseMode, placePulse, fieldY, heading, label, choice } = s;
+  const { t, mode, place, placeSource, remote, setRemote, setShowLoc, price, chooseMode, placePulse, fieldY, heading, label, choice, prompt } = s;
+  // The request named a place: no lookup is made, so ask the person to check the area is the right one.
+  const named = remote ? null : placeNamedInText(prompt);
   return (
     <>
       {heading('Where, and how to hire', 'Most tasks are near home. Change it if this one isn’t.')}
@@ -43,6 +46,11 @@ export function renderPlaceStep(s: CtxG) {
           </View>
           <RNText style={tx('700', 13, t.colors.accentDeep)}>{place ? 'Change' : 'Set'}</RNText>
         </Pressable>
+        {named ? (
+          <RNText style={tx('400', 12, t.colors.muted, { marginTop: 8, lineHeight: 17 })}>
+            You wrote “{named}”. Check that the area above is the right one.
+          </RNText>
+        ) : null}
         </ShakeView>
       ) : null}
 
