@@ -33,6 +33,8 @@ function GlPicker({ lib, lat, lng, zoom = 15, onMoved, height, radius = 12, cont
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
   const sentZoom = useRef(zoom);
+  // The zoom we are on the way to. A second move can cut the first one short (a quick fix, then the exact one).
+  const zoomingTo = useRef<number | null>(null);
   const lift = useRef(new Animated.Value(0)).current;
   const landed = useRef(new Animated.Value(reduced ? 1 : 0)).current;
 
@@ -52,13 +54,19 @@ function GlPicker({ lib, lat, lng, zoom = 15, onMoved, height, radius = 12, cont
     const up = (on: boolean) => Animated.spring(lift, { toValue: on ? 1 : 0, useNativeDriver: false, friction: 6, tension: 140 }).start();
     m.on('dragstart', () => {
       dragging.current = true;
+      zoomingTo.current = null;
       up(true);
     });
     m.on('dragend', () => {
       dragging.current = false;
       up(false);
     });
+    // Their own wheel or pinch wins over a zoom still on its way.
+    m.on('zoomstart', (e) => {
+      if (e.originalEvent) zoomingTo.current = null;
+    });
     m.on('moveend', () => {
+      if (zoomingTo.current !== null && Math.abs(m.getZoom() - zoomingTo.current) < 0.01) zoomingTo.current = null;
       if (programmatic.current > 0) {
         programmatic.current -= 1;
         return;
@@ -87,9 +95,9 @@ function GlPicker({ lib, lat, lng, zoom = 15, onMoved, height, radius = 12, cont
     programmatic.current += 1;
     // A new zoom from the caller comes along with the move (a wide view until a place is found, then close); it is
     // never applied on its own, so a person dragging the wide view is not thrown to street level. Their own zoom stays.
-    const asked = zoomRef.current;
-    const zoomTo = asked !== sentZoom.current ? { zoom: asked - GL_TO_TILE } : null;
-    sentZoom.current = asked;
+    if (zoomRef.current !== sentZoom.current) zoomingTo.current = zoomRef.current - GL_TO_TILE;
+    sentZoom.current = zoomRef.current;
+    const zoomTo = zoomingTo.current === null ? null : { zoom: zoomingTo.current };
     map.easeTo({ center: [lng, lat], ...zoomTo, duration: reduced ? 0 : 400 });
   }, [map, lat, lng, reduced]);
 
