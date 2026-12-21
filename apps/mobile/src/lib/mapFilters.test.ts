@@ -22,9 +22,6 @@ import { matchesSearch } from './findWorkRead.ts';
 const KONDAPUR = { lat: 17.4699, lng: 78.3578 };
 const NOW = Date.parse('2026-11-11T08:00:00Z');
 const BY_PAY = { ...DEFAULT_FILTERS, sort: 'pay' as const };
-test('the list starts newest first, so a job posted an hour ago is not buried', () => {
-  assert.equal(DEFAULT_FILTERS.sort, 'new');
-});
 type Extra = { assignment_mode?: string | null; due_at?: string | null; flag?: string | null };
 const job = (id: string, lat: number | null, lng: number | null, rupees: number, created = '2026-11-09T08:00:00Z', extra: Extra = {}) => ({
   id,
@@ -101,7 +98,7 @@ test('price labels and clean ranges', () => {
 test('saved filters are read safely, older saves too', () => {
   assert.deepEqual(parseSavedFilters(null), DEFAULT_FILTERS);
   assert.deepEqual(parseSavedFilters('not json'), DEFAULT_FILTERS);
-  assert.deepEqual(parseSavedFilters('{"km":250,"minPay":777,"work":"remote","sort":"new"}'), { ...DEFAULT_FILTERS, km: 100, minPay: 777, work: 'remote', sort: 'new' });
+  assert.deepEqual(parseSavedFilters('{"km":250,"minPay":777,"work":"remote","sort":"new","v":2}'), { ...DEFAULT_FILTERS, km: 100, minPay: 777, work: 'remote', sort: 'new' });
   assert.deepEqual(parseSavedFilters('{"minPay":900,"maxPay":100,"auto":true,"dueSoon":"yes"}'), { ...DEFAULT_FILTERS, minPay: 100, maxPay: 900, auto: true });
 });
 
@@ -194,4 +191,16 @@ test('1.30 E: the map counts every task the Home card counts, and a search it ke
   const searched = onMap('maths tuition', found);
   assert.equal(searched.line, '3 tasks within 10 km · 1 remote for “maths tuition”');
   assert.equal(searchTail('  '), '');
+});
+test('the list starts on Best match: newest first with no search, the server order while one is active', () => {
+  assert.equal(DEFAULT_FILTERS.sort, 'best');
+  const rows = [job('old', 17.47, 78.36, 100, '2026-11-01T08:00:00Z'), job('new', 17.47, 78.36, 100, '2026-11-09T08:00:00Z')];
+  assert.deepEqual(filterList(rows, KONDAPUR, DEFAULT_FILTERS, NOW).map((j) => j.id), ['new', 'old']);
+  assert.deepEqual(filterList(rows, KONDAPUR, DEFAULT_FILTERS, NOW, true).map((j) => j.id), ['old', 'new']);
+  // An explicit choice still sorts, search or not.
+  assert.deepEqual(filterList(rows, KONDAPUR, { ...DEFAULT_FILTERS, sort: 'new' }, NOW, true).map((j) => j.id), ['new', 'old']);
+});
+test('a save from before Best match keeps its old default as Best match, a new save keeps Newest', () => {
+  assert.equal(parseSavedFilters('{"sort":"new"}').sort, 'best');
+  assert.equal(parseSavedFilters('{"sort":"new","v":2}').sort, 'new');
 });

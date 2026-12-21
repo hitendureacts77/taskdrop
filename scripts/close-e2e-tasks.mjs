@@ -12,16 +12,18 @@
  * accepted (scripts/lib/db.mjs). Without it the script says so and stops without an error.
  */
 import { describeTarget, withDb } from "./lib/db.mjs";
+import { titlePatterns } from "./lib/e2eTitles.mjs";
 
 const url = process.env.DATABASE_URL;
 if (!url) {
-  console.log('DATABASE_URL is not set, so the open "[e2e]" tasks were not closed. Run `npm run e2e:close-tasks` with it set.');
+  console.warn('WARNING: DATABASE_URL is not set, so the open test tasks ("[e2e]", "[flow-13x]", "CSP check test", "Cloudflare staging check") were NOT closed and stay public on staging. Run `npm run e2e:close-tasks` with it set.');
   process.exit(0);
 }
 
 const result = await withDb(url, async (db) => {
   const open = await db.query(
-    "select id, poster_id from public.tasks where title like '[e2e%' and status = 'OPEN' and created_at < now() - interval '10 minutes'",
+    "select id, poster_id from public.tasks where title like any($1::text[]) and status = 'OPEN' and created_at < now() - interval '10 minutes'",
+    [titlePatterns()],
   );
   let closed = 0;
   let failed = 0;
@@ -40,4 +42,4 @@ const result = await withDb(url, async (db) => {
   }
   return { closed, failed };
 });
-console.log(`Closed ${result.closed} open "[e2e]" task(s) on ${describeTarget(url)}${result.failed ? `, ${result.failed} refused` : ""}.`);
+console.log(`Closed ${result.closed} open test task(s) on ${describeTarget(url)}${result.failed ? `, ${result.failed} refused` : ""}.`);

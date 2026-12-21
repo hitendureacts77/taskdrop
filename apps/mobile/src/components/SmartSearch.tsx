@@ -287,7 +287,7 @@ export function SearchEmpty({
         {emptyTitle({ role, chipLabel, query, km })}
       </RNText>
       <RNText style={tx('400', 13, t.colors.muted, { textAlign: 'center', marginTop: 6, lineHeight: 19 })}>
-        None posted near you right now. Try a wider area, or look at close matches.
+        {rows.length > 0 ? 'None posted near you right now. Try a wider area, or look at close matches.' : 'No tasks match. Try a broader word.'}
       </RNText>
       {rows.length > 0 ? (
         <View style={{ ...cardSurface(t, 14), alignSelf: 'stretch', marginTop: 18, overflow: 'hidden' }}>

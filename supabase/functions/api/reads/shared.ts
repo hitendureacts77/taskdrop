@@ -1,6 +1,6 @@
 import { FEES, TIMING, distanceKm } from "../../_shared/rules.ts";
 import { type Args, type CatalogFn, type Ctx, type DbResult, type Op, GENERIC, MONEY_MAX, OpError, bad, int, limit, nowIso, num, oneOf, rows, str, take } from "../core.ts";
-import { type Understanding, fitOf, nearConcepts, nearLine, rankedSearch, refreshCatalogSynonyms, relevantOnly, suggestConcepts, understand, whyLine } from "../search.ts";
+import { type Understanding, fitOf, titleHasAll, nearConcepts, nearLine, rankedSearch, refreshCatalogSynonyms, relevantOnly, suggestConcepts, understand, whyLine } from "../search.ts";
 import { findContactIssue } from "../../_shared/contacts.ts";
 import { embedText, toVectorLiteral } from "../../_shared/meaning.ts";
 import { PROFILE_PUBLIC_SELECT, TASK_PUBLIC_SELECT, redactTask } from "../columns.ts";
@@ -307,6 +307,8 @@ export function orderRanked<T extends { id: string; loc_lat: unknown; loc_lng: u
       let s = score.get(t.id) ?? 0;
       // A close kind of work never outranks a real match.
       if (fit === "near") s -= 10;
+      // A title with every word of the search comes before one that only matched by meaning or in the text.
+      if (titleHasAll(t, ranked.u)) s += 0.6;
       if (near) {
         const km = distanceKm(near, { lat: t.loc_lat as number | null, lng: t.loc_lng as number | null });
         if (km === null || km > near.radius) return null;
@@ -316,7 +318,19 @@ export function orderRanked<T extends { id: string; loc_lat: unknown; loc_lng: u
     })
     .filter((x): x is { t: T & { match_why: string | null }; s: number } => x !== null)
     .sort((x, y) => y.s - x.s)
-    .map((x) => x.t);
+    .map((x) => x.t)
+    .filter(dropRepeats());
+}
+
+/** Keeps the first of two posts that are the same words from the same person (the same task posted twice). */
+function dropRepeats() {
+  const seen = new Set<string>();
+  return (t: { id: string; title?: unknown; description?: unknown; poster_id?: unknown }) => {
+    const key = `${String(t.poster_id ?? t.id)}|${String(t.title ?? "").trim().toLowerCase()}|${String(t.description ?? "").trim().toLowerCase()}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  };
 }
 
 /** The rows for ranked ids, read the way the caller may see them (members: row level security; guests: guest_open_posts). */

@@ -31,6 +31,7 @@ import { fromRate, sendTaskParams, serviceDistance, serviceFactRows } from '../.
 import { isOnlyOnTaskDrop } from '../../lib/onlyOnTaskDrop';
 import { Detail } from './types';
 import { currentPriceMinor } from '../../lib/currentPrice';
+import { measureFrom } from '../../lib/reachPoint';
 
 export function useTaskDetailState() {
   const t = useTheme();
@@ -316,7 +317,8 @@ export function useTaskDetailState() {
   const distanceValue: string | null =
     formatDistance(
       distanceKm(
-        { lat: me?.loc_lat ?? null, lng: me?.loc_lng ?? null },
+        // The same point the list measures from (picked place, else GPS, else saved area), so one task says one km.
+        measureFrom({ lat: me?.loc_lat ?? null, lng: me?.loc_lng ?? null }),
         // Only the job's own place, never the poster's saved home (it said "2368 km" for a job round the
         // corner when the poster's profile was elsewhere; task 1.21 row A: a task is where the work is).
         { lat: live?.lat ?? null, lng: live?.lng ?? null },

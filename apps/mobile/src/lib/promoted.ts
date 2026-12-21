@@ -71,7 +71,7 @@ export function auctionIds(ids: readonly (string | null | undefined)[]): string[
 }
 
 /** How each sort reads in the Fair rules note: "Everything below stays newest first." */
-export const SORT_PHRASES = { pay: 'ordered by best pay', near: 'nearest first', new: 'newest first' } as const;
+export const SORT_PHRASES = { best: 'best match first', pay: 'ordered by best pay', near: 'nearest first', new: 'newest first' } as const;
 export const fairRulesTasks = (phrase: string) =>
   `Customers paid to promote these. At most 2 on top, only ones that suit you, and the same one at most 3 times a day. Everything below stays ${phrase}.`;
 export const FAIR_RULES_HELPERS =

@@ -41,7 +41,7 @@ export function setJobFilters(f: MapFilters) {
   touched = true;
   current = f;
   emit();
-  void AsyncStorage.setItem(FILTERS_KEY, JSON.stringify(f)).catch(() => {});
+  void AsyncStorage.setItem(FILTERS_KEY, JSON.stringify({ ...f, v: 2 })).catch(() => {});
 }
 
 /** The filters in use, for the map and the list alike. */

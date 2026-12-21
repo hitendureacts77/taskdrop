@@ -385,7 +385,7 @@ export function FiltersPanel({
             </View>
           </Section>
           <Section title="Show first">
-            <Choices options={(['new', 'near', 'pay'] as JobSort[]).map((s) => ({ value: s, label: SORT_LABELS[s] }))} value={f.sort} onChange={(sort) => set({ sort })} />
+            <Choices options={(['best', 'new', 'near', 'pay'] as JobSort[]).map((s) => ({ value: s, label: SORT_LABELS[s] }))} value={f.sort} onChange={(sort) => set({ sort })} />
           </Section>
         </>
       ) : null}

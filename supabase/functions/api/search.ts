@@ -319,6 +319,20 @@ export function conceptById(id: string): Concept | undefined {
 
 const wordIn = (text: string, w: string) => new RegExp(`(^|[^a-z0-9])${w.replace(/[^a-z0-9 ]/g, "")}(s|es|ing|ed)?([^a-z0-9]|$)`).test(text);
 
+/**
+ * How close in meaning a post must be when it matches on nothing else. The database default is 0.80 (settings
+ * search_semantic_min), which let nonsense like "qzxwv nonsense" pull in a dozen tasks; this asks for more.
+ * Passed to search_posts as p_semantic_min, so it needs no migration.
+ */
+export const SEMANTIC_MIN = 0.88;
+
+/** True when every word of the search (or its spelling fix) is a word of the post's title: those come first. */
+export function titleHasAll(row: { title?: unknown }, u: Understanding): boolean {
+  if (!u.words.length) return false;
+  const title = normalize(String(row.title ?? ""));
+  return u.words.every((w) => wordIn(title, w));
+}
+
 /** How much of a description the line below reads. */
 export const WHY_READS = 2_000;
 
@@ -513,11 +527,13 @@ export async function rankedSearch(db: RpcDb, a: RankArgs): Promise<{ ids: { id:
     p_min_lng: a.box?.minLng ?? null,
     p_max_lng: a.box?.maxLng ?? null,
     p_limit: a.limit,
+    p_semantic_min: SEMANTIC_MIN,
   });
   if (res.error?.code === "PGRST202" || res.error?.code === "42883") return null;
   if (res.error) throw new Error(res.error.message ?? "search failed");
   const list = (Array.isArray(res.data) ? res.data : []) as { id: string; score: number }[];
-  const ids = list.filter((r) => typeof r?.id === "string").map((r) => ({ id: r.id, score: Number(r.score) || 0 }));
+  const seen = new Set<string>();
+  const ids = list.filter((r) => typeof r?.id === "string" && !seen.has(r.id) && seen.add(r.id)).map((r) => ({ id: r.id, score: Number(r.score) || 0 }));
   if (vector && ids.length) cache?.set(key, ids.slice());
   return { ids, u };
 }
