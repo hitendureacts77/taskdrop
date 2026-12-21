@@ -24,6 +24,7 @@ import { OFFER_COPY, isDuplicateOfferError } from '../lib/offerState';
 import { noteMyOffer } from '../lib/useMyOffers';
 import { wholeDigits, wholeText } from '../lib/rupeeInput';
 import { needsPayoutAsk } from '../lib/payoutAsk';
+import { NO_TIME_GIVEN_MINUTES } from '../lib/hoursLabel';
 import { OfferTimingPicker } from './OfferTimingPicker';
 import { REASON_LINE, initialTiming, timingFields, timingFromOffer, type OfferTiming } from '../lib/offerTiming';
 
@@ -241,7 +242,7 @@ export function BidSheet({
       const fields = {
         priceMinor: Math.round(asked * 100),
         timeLimitMinutes:
-          timed.timeLimitMinutes ?? (Number.isFinite(h) && h > 0 ? Math.round(h * 60) : (existing?.time_limit_minutes ?? 240)),
+          timed.timeLimitMinutes ?? (Number.isFinite(h) && h > 0 ? Math.round(h * 60) : (existing?.time_limit_minutes ?? NO_TIME_GIVEN_MINUTES)),
         message: lines.join('\n'),
         proposedDueAt: timed.proposedDueAt,
       };
