@@ -53,7 +53,7 @@ export const CONCEPTS: Concept[] = [
   { id: "dataentry", label: "Data entry", says: ["data entry", "excel", "spreadsheet", "google sheets", "typing", "copy paste", "pdf to excel"], terms: ["data", "entry", "excel", "spreadsheet", "typing"], near: ["writing"] },
   { id: "beauty", label: "Beauty", says: ["mehndi", "mehendi", "henna", "makeup", "make up", "parlour", "parlor", "facial", "haircut", "salon", "waxing", "threading", "bridal"], terms: ["makeup", "mehndi", "henna", "beauty", "bridal", "salon"], near: ["event", "photo"] },
   { id: "event", label: "Event help", says: ["wedding", "shaadi", "party", "birthday", "decoration", "decor", "event", "function", "catering", "puja", "pooja"], terms: ["event", "party", "decoration", "wedding", "birthday"], near: ["photo", "cook", "beauty"] },
-  { id: "pet", label: "Pet care", says: ["pet", "dog", "kutta", "cat", "dog walk", "dog walking", "pet sitting", "grooming"], terms: ["pet", "dog", "walking", "sitting", "grooming"], near: ["errands"] },
+  { id: "pet", label: "Pet care", says: ["pet", "pets", "dog", "puppy", "kutta", "cat", "kitten", "billi", "dog walk", "dog walking", "pet sitting", "grooming"], terms: ["pet", "dog", "walking", "sitting", "grooming"], near: ["errands"] },
   { id: "tailor", label: "Tailoring", says: ["tailor", "darzi", "stitch", "stitching", "alteration", "blouse", "kurta", "hem"], terms: ["tailor", "stitching", "alteration"], near: ["beauty"] },
   { id: "garden", label: "Gardening", says: ["garden", "gardener", "mali", "plants", "lawn", "grass", "pots", "terrace garden"], terms: ["garden", "gardening", "plants", "lawn"], near: ["cleaning"] },
   { id: "care", label: "Care at home", says: ["nurse", "caretaker", "attendant", "elderly", "old age", "babysitter", "nanny", "aaya", "patient care"], terms: ["care", "caretaker", "nurse", "elderly", "babysitting"], near: ["cook", "cleaning"] },
@@ -72,6 +72,7 @@ const FILLER = new Set([
   "want", "wanted", "looking", "help", "please", "pls", "plz", "urgent", "urgently", "today", "now", "asap", "get", "got",
   "do", "done", "doing", "can", "could", "who", "will", "would", "should", "near", "nearby", "home", "house", "fix", "fixed",
   "repair", "repairs", "work", "job", "jobs", "task", "tasks", "kaam", "ka", "ki", "ke", "ko", "hai", "nahi", "nahin", "kar",
+  "while", "when", "after", "before", "during", "until", "about", "by", "as", "if", "so", "then", "there", "have", "has", "look", "take",
   "raha", "rahi", "karna", "karo", "chahiye", "mera", "meri", "mujhe", "koi", "bhi", "aur", "se", "very", "not", "good",
 ]);
 
@@ -319,13 +320,6 @@ export function conceptById(id: string): Concept | undefined {
 
 const wordIn = (text: string, w: string) => new RegExp(`(^|[^a-z0-9])${w.replace(/[^a-z0-9 ]/g, "")}(s|es|ing|ed)?([^a-z0-9]|$)`).test(text);
 
-/**
- * How close in meaning a post must be when it matches on nothing else. The database default is 0.80 (settings
- * search_semantic_min), which let nonsense like "qzxwv nonsense" pull in a dozen tasks; this asks for more.
- * Passed to search_posts as p_semantic_min, so it needs no migration.
- */
-export const SEMANTIC_MIN = 0.88;
-
 /** True when every word of the search (or its spelling fix) is a word of the post's title: those come first. */
 export function titleHasAll(row: { title?: unknown }, u: Understanding): boolean {
   if (!u.words.length) return false;
@@ -527,7 +521,6 @@ export async function rankedSearch(db: RpcDb, a: RankArgs): Promise<{ ids: { id:
     p_min_lng: a.box?.minLng ?? null,
     p_max_lng: a.box?.maxLng ?? null,
     p_limit: a.limit,
-    p_semantic_min: SEMANTIC_MIN,
   });
   if (res.error?.code === "PGRST202" || res.error?.code === "42883") return null;
   if (res.error) throw new Error(res.error.message ?? "search failed");

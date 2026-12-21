@@ -106,3 +106,9 @@ test("orderRanked: a title holding every word beats a higher meaning score, and 
   const out = orderRanked([tyre, tv, tv2], ranked, null);
   assert.deepEqual(out.map((t) => t.id), ["v", "t"]);
 });
+
+test("plan 1.42: small words never count as a match, and a puppy is pet care", () => {
+  const u = understand("look after my puppy while travelling");
+  assert.deepEqual(u.words, ["puppy", "travelling"]);
+  assert.deepEqual(u.chips.map((c) => c.id), ["pet"]);
+});
