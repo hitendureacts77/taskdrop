@@ -38,19 +38,44 @@ export function roughPlace(label) {
   if (/^remote$/i.test(label.trim())) return 'Remote';
   const parts = label
     .split(',')
-    .map((x) => x.trim())
+    // A PIN code can sit inside a part ("Karnataka 560038"); it is never shown.
+    .map((x) => x.replace(/\b\d{6}\b/g, '').replace(/\s+/g, ' ').trim())
     .filter(Boolean)
+    // Country, PIN codes, bare numbers and coordinates say nothing to a person.
     .filter((x) => !/^india$/i.test(x))
+    // A lone article ("The") is a cut-off building name, not a place (12 Dec phone check).
+    .filter((x) => !/^(the|a|an)$/i.test(x))
     .filter((x) => !/^[\d\s./#-]+$/.test(x))
+    // Door-level pieces: house, flat, plot, door, block numbers, "#45", "12/3".
     .filter((x) => !/^(flat|house|h\.?\s?no|door|plot|apt|apartment|block|shop|floor|wing|room|unit)\b|^#|\bfloor\b/i.test(x))
+    // The same, later in the piece: "Green Valley flat 12", "Lake View Block B-4".
+    .filter((x) => !/\b(flat|house|h\.?\s?no|door|plot|apt|apartment|block|shop|wing|room|unit)\b\.?\s*(no\b\.?|number\b)?\s*#?\s*[a-z]?\s*-?\s*\d/i.test(x))
+    // "12/3", and a bare door code: "B-402", "402A", "H 12".
     .filter((x) => !/^\d+[a-z]?\s*[/-]|^[a-z]{0,3}\s*[-/]?\s*\d+\s*[-/]?\s*[a-z]?$/i.test(x))
+    // A landmark points at the door as well as a number does.
     .filter((x) => !/^(near|opp|opposite|behind|beside|next to|in front of)\b/i.test(x))
+    // "Ward 104 Kondapur" -> "Kondapur"; "5th Cross, ..." is a street, not an area.
     .map((x) => x.replace(/^ward\s*\d+\s*/i, '').trim())
     .filter((x) => x && !/^\d+(st|nd|rd|th)?\s+(cross|main|street|lane|road)\b/i.test(x))
-    .filter((x) => !/\b(residency|apartments?|towers?|enclave|society|heights|villa|nivas|complex)\b/i.test(x));
-  if (parts.length === 0) return null;
-  return parts.slice(-2).join(', ');
+    // "402 Sai Nagar" -> "Sai Nagar": a leading house number is not part of the name.
+    .map((x) => x.replace(/^#?\d+[a-z]?(?:[/-]\d+[a-z]?)*\s+(?=[a-z])/i, '').trim())
+    // A street, not an area: "Road No 36", "Jubilee Hills Road", "MG Road".
+    .filter((x) => x && !/^(road|rd)\.?\s*(no\.?|number)?\s*\d*$/i.test(x) && !/\b(road|rd|street|st|lane|cross|main|avenue|ave|highway|marg|path)\.?$/i.test(x))
+    // A building or society name followed by the area: keep the area.
+    .filter((x) => !/\b(residency|residences|apartments?|towers?|enclave|society|heights|villas?|nivas|complex|building|plaza|arcade|chambers|bhavan|mansion|hostel)\b/i.test(x));
+  // The state says nothing a neighbour needs: "Kondapur, Hyderabad, Telangana" is "Kondapur, Hyderabad".
+  const noState = parts.filter((x) => !STATE.test(x));
+  const shown = noState.length > 0 ? noState : parts;
+  if (shown.length === 0) return null;
+  return shown.slice(-2).join(', ');
 }
+
+const STATE = new RegExp(
+  '^(andhra pradesh|arunachal pradesh|assam|bihar|chhattisgarh|goa|gujarat|haryana|himachal pradesh|jharkhand|karnataka|kerala|' +
+    'madhya pradesh|maharashtra|manipur|meghalaya|mizoram|nagaland|odisha|punjab|rajasthan|sikkim|tamil nadu|telangana|tripura|' +
+    'uttar pradesh|uttarakhand|west bengal|delhi|new delhi|chandigarh|puducherry|jammu and kashmir|ladakh)$',
+  'i',
+);
 
 /** "₹1,500" from paise; null when there is no budget to show. */
 export function budgetText(minor) {

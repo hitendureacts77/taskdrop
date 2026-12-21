@@ -51,8 +51,13 @@ export type { PickedPlace };
  * the form can then pre-fill the street from the pin rather than asking twice.
  */
 
-/** Bengaluru, only ever used when there is nothing at all to centre on. */
-const FALLBACK = { lat: 12.9716, lng: 77.5946 };
+/**
+ * A wide view of India, only ever used when there is nothing at all to centre on. It is not a pick: Confirm stays
+ * off until there is a GPS fix, a saved area, a search result, or the person moved the map (plan 1.42 item 4).
+ */
+const FALLBACK = { lat: 22.9, lng: 79.6 };
+const WIDE_ZOOM = 4;
+const CLOSE_ZOOM = 16;
 
 /** Long enough that typing does not fire a request per keystroke. */
 const TYPING_PAUSE = 350;
@@ -93,6 +98,8 @@ export function LocationSheet({
   const [pin, setPin] = useState<{ lat: number; lng: number }>(FALLBACK);
   const [pinLabel, setPinLabel] = useState('');
   const [naming, setNaming] = useState(false);
+  // True once the pin means something: a GPS fix, a saved area, a search result or a move by hand.
+  const [picked, setPicked] = useState(false);
 
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<PickedPlace[] | null>(null);
@@ -153,6 +160,7 @@ export function LocationSheet({
   /** Move the map somewhere, and work out what is there. */
   const goTo = useCallback(
     (at: { lat: number; lng: number }, label?: string) => {
+      setPicked(true);
       setTarget((prev) => ({ ...at, nonce: prev.nonce + 1 }));
       setPin(at);
       setPinLabel(label ?? '');
@@ -163,7 +171,7 @@ export function LocationSheet({
   );
 
   /** Resolves true when the map was moved to a real fix, false when it could not be. */
-  const findMe = useCallback(async (): Promise<boolean> => {
+  const findMe = useCallback(async (auto = false): Promise<boolean> => {
     setNote(null);
     setBlockedKind(null);
     setLocating(true);
@@ -178,13 +186,14 @@ export function LocationSheet({
         goTo({ lat: place.lat, lng: place.lng }, place.label);
         return true;
       }
-      setNote('Found you, but not precisely — drag the pin to the right spot');
+      if (!auto) setNote('Found you, but not precisely — drag the pin to the right spot');
       return false;
     } catch (e) {
       if (e instanceof LocationError && (e.kind === 'blocked' || e.kind === 'services-off')) {
         setBlockedKind(e.kind);
       }
-      setNote(e instanceof Error ? e.message : 'Could not read your location');
+      // The look that runs by itself on opening must not scold: nobody has asked for their location yet.
+      if (!auto) setNote(e instanceof Error ? e.message : 'Could not read your location');
       return false;
     } finally {
       setLocating(false);
@@ -214,7 +223,7 @@ export function LocationSheet({
   useEffect(() => {
     if (!visible || !blocked || Platform.OS === 'web') return;
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void findMe();
+      if (state === 'active') void findMe(true);
     });
     return () => sub.remove();
   }, [visible, blocked, findMe]);
@@ -237,6 +246,10 @@ export function LocationSheet({
     setNote(null);
     setStep('map');
     setDetails(undefined);
+    setPicked(false);
+    setTarget((prev) => ({ ...FALLBACK, nonce: prev.nonce + 1 }));
+    setPin(FALLBACK);
+    setPinLabel('');
 
     let alive = true;
     let haveRecent = false;
@@ -252,7 +265,7 @@ export function LocationSheet({
       goTo({ lat: last.lat!, lng: last.lng! }, last.area ?? last.label);
       setDetails(last.details);
     });
-    void findMe().then((found) => {
+    void findMe(true).then((found) => {
       // No fix and nothing remembered on this device: start at the area saved
       // on the profile instead of the fallback, which is another city for most.
       if (found || haveRecent || !alive || !userId) return;
@@ -308,9 +321,12 @@ export function LocationSheet({
   };
 
   const area = pinLabel || `${pin.lat.toFixed(4)}, ${pin.lng.toFixed(4)}`;
+  // Confirm waits for a real pick and for the pin's name, so no one confirms the wide view of India.
+  const canConfirm = picked && !naming;
 
   /** The pin is agreed. Now find out which door it is, if the caller needs one. */
   const confirmPin = () => {
+    if (!canConfirm) return;
     if (!askForDetails) {
       const place: PickedPlace = { label: area, lat: pin.lat, lng: pin.lng, area };
       rememberPlace(place);
@@ -380,11 +396,13 @@ export function LocationSheet({
         <MapPicker
           lat={target.lat}
           lng={target.lng}
+          zoom={picked ? CLOSE_ZOOM : WIDE_ZOOM}
           radius={0}
           controlsTop={topInset + 76}
           onMoved={(next) => {
             // Placing the pin by hand answers whatever the note was warning about.
             setNote(null);
+            setPicked(true);
             setPin(next);
             void nameThePin(next);
           }}
@@ -421,7 +439,7 @@ export function LocationSheet({
             locating={locating}
             panelHeight={panelHeight}
             fixLocation={fixLocation}
-            findMe={findMe}
+            findMe={() => findMe()}
           />
         )}
 
@@ -432,7 +450,9 @@ export function LocationSheet({
           setPanelHeight={setPanelHeight}
           naming={naming}
           pinLabel={pinLabel}
-          pin={pin}
+          picked={picked}
+          locating={locating}
+          canConfirm={canConfirm}
           note={note}
           setNote={setNote}
           blocked={blocked}

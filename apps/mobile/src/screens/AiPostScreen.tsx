@@ -126,7 +126,7 @@ export function AiPostScreen() {
         }}
       >
         {topUpBar}
-        <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
         {composing ? (
           <>
             {voice.supported ? speakButton : null}
