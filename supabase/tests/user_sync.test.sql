@@ -140,7 +140,7 @@ begin
   if v_row.data->'changed' <> '["display_name"]'::jsonb then
     raise exception 'FAIL: user.updated lists the wrong fields: %', v_row.data;
   end if;
-  if v_row.data::text like '%7731%' then
+  if v_row.data::text like '%Secret Name%' then
     raise exception 'FAIL: user.updated carries the new value: %', v_row.data;
   end if;
 
@@ -165,7 +165,7 @@ begin
   if v_row.id is null or v_row.data->'changed' <> '["bio", "skills", "intent"]'::jsonb then
     raise exception 'FAIL: the multi-field save listed the wrong fields: %', v_row.data;
   end if;
-  if v_row.data::text like '%5521%' or v_row.data::text like '%cleaning%' then
+  if v_row.data::text like '%new bio%' or v_row.data::text like '%cleaning%' then
     raise exception 'FAIL: user.updated carries a bio or skill value: %', v_row.data;
   end if;
 
@@ -176,7 +176,7 @@ begin
   if v_row.id is null then
     raise exception 'FAIL: an email change queued no user.updated';
   end if;
-  if v_row.data::text like '%4410%' then
+  if v_row.data::text like '%newaddress%' then
     raise exception 'FAIL: user.updated carries the new email address: %', v_row.data;
   end if;
 

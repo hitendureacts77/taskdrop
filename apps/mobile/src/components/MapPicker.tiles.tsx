@@ -94,10 +94,6 @@ export function MapPicker({
   const [zoom, setZoom] = useState(initialZoom);
   const [size, setSize] = useState({ w: 0, h: height ?? 0 });
   const [centre, setCentre] = useState({ lat, lng });
-  // The caller can ask for a different zoom (a wide view until a place is picked, then close).
-  useEffect(() => {
-    setZoom(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, initialZoom)));
-  }, [initialZoom]);
 
   // A drag reads and writes these every frame, so they are refs: the
   // PanResponder is built once and would otherwise close over stale values.
@@ -112,9 +108,17 @@ export function MapPicker({
   // Follow the caller when it repositions us (current location, a search hit),
   // but not while the user's own finger is deciding where to be.
   const draggingRef = useRef(false);
+  const askedZoom = useRef(initialZoom);
+  askedZoom.current = initialZoom;
+  const sentZoom = useRef(initialZoom);
   useEffect(() => {
     if (draggingRef.current) return;
     setCentre({ lat, lng });
+    // A new zoom from the caller comes with the move only (a wide view until a place is found, then close), so a
+    // person dragging the wide view is not thrown to street level.
+    if (askedZoom.current === sentZoom.current) return;
+    sentZoom.current = askedZoom.current;
+    setZoom(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, askedZoom.current)));
   }, [lat, lng]);
 
   const lift = useRef(new Animated.Value(0)).current;

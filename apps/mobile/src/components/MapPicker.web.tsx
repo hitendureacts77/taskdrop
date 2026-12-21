@@ -30,6 +30,9 @@ function GlPicker({ lib, lat, lng, zoom = 15, onMoved, height, radius = 12, cont
   onMovedRef.current = onMoved;
   const dragging = useRef(false);
   const programmatic = useRef(0);
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const sentZoom = useRef(zoom);
   const lift = useRef(new Animated.Value(0)).current;
   const landed = useRef(new Animated.Value(reduced ? 1 : 0)).current;
 
@@ -44,6 +47,7 @@ function GlPicker({ lib, lat, lng, zoom = 15, onMoved, height, radius = 12, cont
       // The picker sits in a sheet that scrolls: the wheel scrolls it, Ctrl + scroll or a pinch zooms the map.
       cooperativeGestures: true,
     });
+    sentZoom.current = zoom;
     noRotation(m);
     const up = (on: boolean) => Animated.spring(lift, { toValue: on ? 1 : 0, useNativeDriver: false, friction: 6, tension: 140 }).start();
     m.on('dragstart', () => {
@@ -81,7 +85,12 @@ function GlPicker({ lib, lat, lng, zoom = 15, onMoved, height, radius = 12, cont
     const c = map.getCenter();
     if (Math.abs(c.lat - lat) < 1e-6 && Math.abs(c.lng - lng) < 1e-6) return;
     programmatic.current += 1;
-    map.easeTo({ center: [lng, lat], duration: reduced ? 0 : 400 });
+    // A new zoom from the caller comes along with the move (a wide view until a place is found, then close); it is
+    // never applied on its own, so a person dragging the wide view is not thrown to street level. Their own zoom stays.
+    const asked = zoomRef.current;
+    const zoomTo = asked !== sentZoom.current ? { zoom: asked - GL_TO_TILE } : null;
+    sentZoom.current = asked;
+    map.easeTo({ center: [lng, lat], ...zoomTo, duration: reduced ? 0 : 400 });
   }, [map, lat, lng, reduced]);
 
   // The pin drops onto the map when it opens.
