@@ -79,8 +79,8 @@ export function PayoutNudge() {
       >
         <RNText style={tx('500', 14, t.colors.ink, { lineHeight: 20 })}>
           {missed
-            ? 'Your offer is sent, but you were not hired automatically. Add your bank or UPI so you can be hired.'
-            : 'Your offer is sent. A customer can hire you once your bank or UPI is added.'}
+            ? 'Your offer is sent, but you were not hired automatically. A customer can hire you, but can pay only once your bank or UPI is added.'
+            : 'Your offer is sent. A customer can hire you now, but can pay only once your bank or UPI is added.'}
         </RNText>
         <Pressable onPress={close} accessibilityRole="button" hitSlop={8} style={{ alignSelf: 'center', paddingVertical: 12, marginTop: 6 }}>
           <RNText style={tx('700', 14, t.colors.muted)}>Later, from Money</RNText>

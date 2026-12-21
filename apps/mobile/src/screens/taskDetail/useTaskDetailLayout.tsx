@@ -124,7 +124,8 @@ export function useTaskDetailLayout(s: ReturnType<typeof useTaskDetailState>) {
   // The one-line header holds the title when it fits; a longer one stays in full on the task card as well.
   const titleInHeader = tabbed && detail.title.length <= 28;
   // The header holds one line: a title too long for it stays in full in the first card as well.
-  const titleInPage = phone ? !titleInHeader : detail.title.length > 56;
+  // Two panes on a computer: the page header holds only the back link and buttons, so the title always sits in the page.
+  const titleInPage = phone ? !titleInHeader : split || detail.title.length > 56;
   const deskCard = { ...cardSurface(t, 18), padding: 22 } as const;
 
   const headerRow = (
@@ -233,7 +234,7 @@ export function useTaskDetailLayout(s: ReturnType<typeof useTaskDetailState>) {
         )}
         {live?.only && !isNow ? <OnlyOnTaskDropPill style={{ marginTop: 8 }} /> : null}
         {titleInPage && !isNow ? (
-          <RNText style={tx('800', 25, t.colors.ink, { letterSpacing: -0.7, marginTop: 8, lineHeight: 30 })}>{detail.title}</RNText>
+          <RNText accessibilityRole="header" style={tx('800', 25, t.colors.ink, { letterSpacing: -0.7, marginTop: 8, lineHeight: 30 })}>{detail.title}</RNText>
         ) : null}
         {body && !isNow ? (
           <View style={{ marginTop: titleInPage ? 14 : 10 }}>
@@ -340,7 +341,7 @@ export function useTaskDetailLayout(s: ReturnType<typeof useTaskDetailState>) {
       (titleInPage && !isNow) || live?.only || optionsRow ? (
         <View style={{ marginBottom: 12 }}>
           {live?.only ? <OnlyOnTaskDropPill style={{ marginBottom: 8 }} /> : null}
-          {titleInPage ? <RNText style={tx('800', 20, t.colors.ink, { letterSpacing: -0.5, lineHeight: 26 })}>{detail.title}</RNText> : null}
+          {titleInPage ? <RNText accessibilityRole="header" style={tx('800', 20, t.colors.ink, { letterSpacing: -0.5, lineHeight: 26 })}>{detail.title}</RNText> : null}
           {optionsRow}
         </View>
       ) : null;

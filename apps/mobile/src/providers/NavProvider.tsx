@@ -4,7 +4,7 @@ import { useSeenSyncVersion } from './SyncProvider';
 import { useAuth } from './AuthProvider';
 import { useMode } from './ModeProvider';
 import type { NavOptions, NavParams, ScreenName } from './navTypes';
-import { finishesForm, FORM_SCREENS, OPEN_TO_ALL, OUTSIDE_APP, pathForStack, routeFromAddress, type WebRoute } from '../navigation/webAddress';
+import { finishesForm, FORM_SCREENS, OPEN_TO_ALL, OUTSIDE_APP, pathForStack, routeFromAddress, feesGoesPublic, PUBLIC_FEES_PATH, type WebRoute } from '../navigation/webAddress';
 import { WebHistory, type HistoryHost } from '../navigation/webHistory';
 import { GoneEntries } from '../lib/goneEntries';
 import { getTask } from '../data/api';
@@ -61,7 +61,7 @@ export function NavProvider({
   children: React.ReactNode;
   initial?: ScreenName;
 }) {
-  const { session, guest } = useAuth();
+  const { session, guest, ready } = useAuth();
   const { mode, setMode } = useMode();
   const inAppRef = useRef(false);
   inAppRef.current = Boolean(session) || guest;
@@ -131,6 +131,13 @@ export function NavProvider({
     }
     openRoute(route, base, how);
   }, [commit, openRoute]);
+
+  // /fees is the signed-in screen; a visitor with no account (and no guest choice) is sent to the public fees page.
+  useEffect(() => {
+    if (!ready || !browser || !feesGoesPublic(waiting.current, !session && !guest)) return;
+    waiting.current = null;
+    browser.location.replace(PUBLIC_FEES_PATH);
+  }, [ready, session, guest]);
 
   // Browser Back and Forward.
   useEffect(() => {

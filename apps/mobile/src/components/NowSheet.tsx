@@ -284,7 +284,7 @@ export function NowSheet({ visible, onClose, initialChoice = null }: { visible: 
               style={{ gap: 10, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: t.colors.signal, backgroundColor: t.colors.signalSoft }}
             >
               <RNText style={tx('700', 13, t.colors.signalDeep, { lineHeight: 18 })}>
-                This does not read like an emergency. Emergency is only for things that cannot wait, like a puncture, a lock-out or urgent medicine.
+                This does not read like an emergency. Emergency is only for things that cannot wait, like a puncture, a lock-out or a water leak.
               </RNText>
               <Pressable
                 onPress={() => {

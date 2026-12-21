@@ -5,14 +5,14 @@ import { useActions } from '../providers/AppStateProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { isNeedsAccount, needAccount, useAccountHold } from '../lib/guest';
 import { noteFirstAction } from '../lib/appPrompt';
-import { canQuoteOn, getMyBid, placeBid, updateBid, type Bid, type Task } from '../data/api';
+import { canQuoteOn, getMoneyMode, getMyBid, placeBid, updateBid, type Bid, type Task } from '../data/api';
 import { MAX_PRICE_INR, MIN_PRICE_INR, maxPriceNote } from '../lib/limits';
 import { maskContacts } from '../lib/mask';
 import { reportError } from '../lib/errors';
 import { DateTimeSheet } from './DateTimeSheet';
 import { BottomSheet, Field, PointList, PrimaryButton, rupees } from './kit';
 import { formatINR } from './ui';
-import { EDIT_ENDS_INVITE, offerPoints } from '../lib/consequences';
+import { EDIT_ENDS_INVITE, NO_PAYEE_POINT, offerPoints } from '../lib/consequences';
 import { useFees } from '../lib/useFees';
 import { offerSentWords, type AutoHire } from '../lib/offerWords';
 import { Icon } from './Icon';
@@ -23,6 +23,8 @@ import { unitLine } from '../lib/priceUnit';
 import { OFFER_COPY, isDuplicateOfferError } from '../lib/offerState';
 import { noteMyOffer } from '../lib/useMyOffers';
 import { wholeDigits, wholeText } from '../lib/rupeeInput';
+import { needsPayoutAsk } from '../lib/payoutAsk';
+import { NO_TIME_GIVEN_MINUTES } from '../lib/hoursLabel';
 import { OfferTimingPicker } from './OfferTimingPicker';
 import { REASON_LINE, initialTiming, timingFields, timingFromOffer, type OfferTiming } from '../lib/offerTiming';
 
@@ -100,6 +102,18 @@ export function BidSheet({
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const sendingRef = useRef(false);
+  // No UPI or bank yet: the offer can still be sent, and the sheet says the customer can pay only after it is added.
+  const [noPayee, setNoPayee] = useState(false);
+  useEffect(() => {
+    if (!visible || !userId) return;
+    let live = true;
+    void getMoneyMode()
+      .then((mode) => live && setNoPayee(needsPayoutAsk(mode, false)))
+      .catch(() => live && setNoPayee(false));
+    return () => {
+      live = false;
+    };
+  }, [visible, userId]);
   // "Staying safe on a job", once before a person's first offer on an in-person job (plan 4.9).
   const [safetyOpen, setSafetyOpen] = useState(false);
 
@@ -228,7 +242,7 @@ export function BidSheet({
       const fields = {
         priceMinor: Math.round(asked * 100),
         timeLimitMinutes:
-          timed.timeLimitMinutes ?? (Number.isFinite(h) && h > 0 ? Math.round(h * 60) : (existing?.time_limit_minutes ?? 240)),
+          timed.timeLimitMinutes ?? (Number.isFinite(h) && h > 0 ? Math.round(h * 60) : (existing?.time_limit_minutes ?? NO_TIME_GIVEN_MINUTES)),
         message: lines.join('\n'),
         proposedDueAt: timed.proposedDueAt,
       };
@@ -387,6 +401,7 @@ export function BidSheet({
               <PointList
                 points={[
                   ...offerPoints({ net: formatINR(Math.round(asked * 100 * (1 - commission))), commission, auto }),
+                  ...(noPayee ? [NO_PAYEE_POINT] : []),
                   ...(existing && inviteLive ? [EDIT_ENDS_INVITE] : []),
                 ]}
                 color={t.colors.accentDeep}
