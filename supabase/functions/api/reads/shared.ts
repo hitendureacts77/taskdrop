@@ -326,6 +326,8 @@ export function orderRanked<T extends { id: string; loc_lat: unknown; loc_lng: u
 function dropRepeats() {
   const seen = new Set<string>();
   return (t: { id: string; title?: unknown; description?: unknown; poster_id?: unknown }) => {
+    // Without words there is nothing to compare, so nothing is a repeat.
+    if (!String(t.title ?? "").trim()) return true;
     const key = `${String(t.poster_id ?? t.id)}|${String(t.title ?? "").trim().toLowerCase()}|${String(t.description ?? "").trim().toLowerCase()}`;
     if (seen.has(key)) return false;
     seen.add(key);
