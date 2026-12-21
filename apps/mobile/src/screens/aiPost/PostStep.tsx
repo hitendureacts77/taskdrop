@@ -12,7 +12,7 @@ export function renderPostStep(s: CtxG) {
   const { t, similar, aiBusy, title, setTitle, description, setDescription, category, setCategory, style, media, setMedia, cancelEnhance, restyle, titleIssue, descIssue, heading, label, chip, card, aiBadge, aiControls } = s;
   return (
     <>
-      {heading('Your post', 'We wrote it from what you told us. Change anything — this is what workers will read.')}
+      {heading('Your post', 'We wrote it from what you told us and added a few safety lines. Change anything. This is what workers will read.')}
       <View style={{ marginTop: 20 }}>
         {card(
           // While the AI writes, the fields stay where they are, only dimmed: nothing moves under a finger, and

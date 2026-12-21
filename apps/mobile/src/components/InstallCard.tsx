@@ -1,7 +1,8 @@
-import { Text as RNText, View } from 'react-native';
+import { Text as RNText, View, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '../providers/ThemeProvider';
 import { useInstallPrompt } from '../lib/serviceWorker';
+import { installCardHidden, useAppBannerShown } from '../lib/installBannerState';
 import { Icon } from './Icon';
 import { Pressy, tx } from './primitives';
 import { cardSurface } from './ui';
@@ -15,7 +16,10 @@ import { cardSurface } from './ui';
 export function InstallCard({ side = false, style }: { side?: boolean; style?: object }) {
   const t = useTheme();
   const { canInstall, install } = useInstallPrompt();
-  if (!canInstall) return null;
+  const narrow = useWindowDimensions().width < 640;
+  const barShown = useAppBannerShown();
+  // A phone never shows two install banners at once: the "Get the app" bar goes first.
+  if (!canInstall || installCardHidden(narrow, barShown)) return null;
   const button = (
     <Pressy
       onPress={() => void install()}

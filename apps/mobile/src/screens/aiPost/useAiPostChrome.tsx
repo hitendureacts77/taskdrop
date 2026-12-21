@@ -191,7 +191,10 @@ export function useAiPostChrome(s: CtxF) {
             accessibilityLabel="Back"
             style={({ pressed }) => ({
               paddingHorizontal: 20,
-              minHeight: 52,
+              // Fixed height, bottom aligned: a two-line hint beside it must not stretch it into an oval (plan 1.42 item 17).
+              height: 52,
+              alignSelf: 'flex-end',
+              flexShrink: 0,
               borderRadius: 999,
               borderWidth: 1.5,
               borderColor: t.colors.line,

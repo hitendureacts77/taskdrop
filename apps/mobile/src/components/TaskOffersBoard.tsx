@@ -7,7 +7,7 @@ import { cardSurface, formatINR } from './ui';
 import { timeAgo } from './kit';
 import { tx } from './primitives';
 import { PersonFace } from './JobPageParts';
-import { hoursLabel } from '../lib/hoursLabel';
+import { offerTimeLabel } from '../lib/hoursLabel';
 
 /** How many offers show before "Show all"; the server sends the cheapest 30 (plus your own). */
 const FIRST = 5;
@@ -110,9 +110,10 @@ function OfferRow({ offer, first }: { offer: TaskOfferPeek; first: boolean }) {
   const rated = (offer.worker_rating_count ?? 0) > 0;
   const name = offer.mine ? 'You' : offer.display_name?.trim() || 'Worker';
   const rating = rated ? `★ ${Number(offer.worker_rating_avg ?? 0).toFixed(1)} (${offer.worker_rating_count})` : 'New worker';
+  const time = offerTimeLabel(offer.time_limit_minutes);
   return (
     <View
-      accessibilityLabel={`${offer.mine ? 'Your offer' : name}: ${formatINR(offer.price_minor)}, ${rating}, done in about ${hoursLabel(offer.time_limit_minutes)}`}
+      accessibilityLabel={`${offer.mine ? 'Your offer' : name}: ${formatINR(offer.price_minor)}, ${rating}${time ? `, done in about ${time}` : ''}`}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
@@ -129,7 +130,7 @@ function OfferRow({ offer, first }: { offer: TaskOfferPeek; first: boolean }) {
         <RNText style={tx('700', 14, t.colors.ink)} numberOfLines={1}>{name}</RNText>
         <RNText style={tx('600', 11.5, rated ? t.colors.goldInk : t.colors.muted, { marginTop: 2 })}>{rating}</RNText>
         <RNText style={tx('400', 11.5, t.colors.muted, { marginTop: 2 })} numberOfLines={1}>
-          {`Offered ${timeAgo(offer.created_at)} · done in ~${hoursLabel(offer.time_limit_minutes)}`}
+          {`Offered ${timeAgo(offer.created_at)}${time ? ` · done in ~${time}` : ''}`}
         </RNText>
       </View>
       <RNText style={tx('800', 16, t.colors.ink, { fontVariant: ['tabular-nums'] })}>{formatINR(offer.price_minor)}</RNText>

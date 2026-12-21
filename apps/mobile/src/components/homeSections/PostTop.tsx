@@ -391,7 +391,7 @@ export function PostTop({ footer }: { footer?: React.ReactNode }) {
       />
     ) : (
       <MapHeroCard
-        live={counts ? `${counts.live} active now` : null}
+        live={counts && counts.live > 0 ? `${counts.live} active now` : null}
         title={
           !counts
             ? `Workers near ${areaName ?? 'you'}`
@@ -493,14 +493,17 @@ export function PostTop({ footer }: { footer?: React.ReactNode }) {
             onPress={openLive}
             a11y={newest ? `Just posted: ${newest.title}. Opens what is live near you` : 'Just posted. Opens what is live near you'}
           />
-          <StatTile
-            label="Done today"
-            big
-            line={areaName ? `near ${areaName}` : 'on TaskDrop'}
-            value={shownPulse ? String(shownPulse.doneToday) : '–'}
-            onPress={openLive}
-            a11y={`${shownPulse ? shownPulse.doneToday : 'No'} ${shownPulse?.doneToday === 1 ? 'task' : 'tasks'} done today. Opens what is live near you`}
-          />
+          {/* Nothing done yet today: the tile is left out rather than showing a 0. */}
+          {shownPulse && shownPulse.doneToday === 0 ? null : (
+            <StatTile
+              label="Done today"
+              big
+              line={areaName ? `near ${areaName}` : 'on TaskDrop'}
+              value={shownPulse ? String(shownPulse.doneToday) : '–'}
+              onPress={openLive}
+              a11y={`${shownPulse ? shownPulse.doneToday : 'No'} ${shownPulse?.doneToday === 1 ? 'task' : 'tasks'} done today. Opens what is live near you`}
+            />
+          )}
           <StatTile
             label="Busy on TaskDrop"
             line={busyLine || 'Quiet right now'}

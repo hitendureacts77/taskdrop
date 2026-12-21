@@ -34,7 +34,7 @@ export const POSTER_IDEAS: { group: string; ideas: PosterIdea[] }[] = [
     ideas: [
       { icon: 'eye', title: 'Watch my plot', problem: 'Monthly photos of your plot or empty flat, and alerts.', price: '₹500 a month', prompt: 'Visit my plot once a month, send photos of the fence and boundary, and tell me if anyone builds near it. The plot is in ' },
       { icon: 'wrench', title: 'Watch my house being built', problem: 'Weekly site visits: material counts and photos.', price: '₹700 a visit', prompt: 'Visit my house construction site every week, count the cement and steel that came in, and send photos. The site is in ' },
-      { icon: 'heart', title: 'Hospital runner', problem: 'Billing, insurance desk and medicines while you stay by the bed.', price: '₹1,500 a day', prompt: 'Someone in my family is in hospital. Handle the billing desk, insurance desk and medicines while I stay with them. Hospital: ' },
+      { icon: 'heart', title: 'Hospital runner', problem: 'Billing and the insurance desk while you stay by the bed.', price: '₹1,500 a day', prompt: 'Someone in my family is in hospital. Handle the billing desk and the insurance desk while I stay with them. Hospital: ' },
       { icon: 'gift', title: 'Surprise them for me', problem: 'Cake, flowers and a midnight surprise in another city.', price: 'from ₹2,000', prompt: 'Plan a midnight birthday surprise with cake, flowers and decoration, and send me a video. It is for my ' },
     ],
   },

@@ -78,7 +78,7 @@ export function useQuickOffer({ onSent, onDuplicate }: { onSent?: () => void; on
       <ConfirmDialog
         visible={confirm !== null}
         {...sendOfferWords({
-          message: confirm ? `${formatINR(confirm.priceMinor)} for “${confirm.title}”.` : '',
+          message: confirm ? `${formatINR(confirm.priceMinor)} for “${confirm.title}”. Accept takes the posted price. To send your own price, close this and use the other button.` : '',
           net: formatINR(Math.round((confirm?.priceMinor ?? 0) * (1 - commission))),
           commission,
           auto: Boolean(confirm?.auto),

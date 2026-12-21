@@ -114,6 +114,12 @@ export function sendOfferWords(x: OfferMoney & { message: string; counter?: bool
   };
 }
 
+/** Shown with the offer points while the worker has no UPI or bank yet: hiring is allowed, paying waits for it (migration 282). */
+export const NO_PAYEE_POINT: Point = {
+  icon: 'card',
+  text: 'You can be hired now, but the customer can pay only once your UPI or bank is added. Add it from Money.',
+};
+
 /** Editing an offer behind a live invite: accept_invite refuses when the price or the finish date changed. */
 export const EDIT_ENDS_INVITE: Point = {
   icon: 'bell',

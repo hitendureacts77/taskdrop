@@ -11,7 +11,7 @@ export const at = (p: Phase) => ORDER.indexOf(p);
 export const STEP_LABEL: Record<Phase, string> = {
   what: 'Ask',
   picks: 'Details',
-  brief: 'Post',
+  brief: 'Your post',
   when: 'When',
   budget: 'Budget',
   providers: 'Place',

@@ -1,6 +1,7 @@
 import { markDraftAiUsed } from '../../lib/drafts';
 import { enhanceOutcome } from '../../lib/postAiOnce';
-import { whenFromText } from '../../lib/whenFromText';
+import { clockFromText, dueAtClock, whenFromText } from '../../lib/whenFromText';
+import { priceFromText } from '../../lib/priceFromText';
 import { aiWritePost, withAllDetails } from '../../lib/aiHelper';
 import { askBrief, answersSayOnline, askQuestions, briefToDescription, linkedQuestions, type Answer, type WritingStyle } from '../../lib/taskBrief';
 import { looksLikeGibberish } from '../../lib/gibberish';
@@ -10,7 +11,7 @@ import { type Phase, ORDER, at } from './constants';
 import type { CtxB } from './useAiPostKeep';
 
 export function useAiPostFlow(s: CtxB) {
-  const { flash, userId, guest, draftOwner, draftId, phase, setPhase, reached, prompt, questions, setQuestions, askedFor, setAskedFor, answers, setAnswers, setOtherOpen, brief, setBrief, writtenFrom, setWrittenFrom, aiBusy, setAiBusy, setByAi, aiUsed, setAiUsed, setAiUsedUp, setAiGone, beforeAi, setBeforeAi, aiReq, aiSending, title, setTitle, description, setDescription, presetCategory, category, setCategory, style, setStyle, whenKey, setWhenKey, whenAuto, setWhenAuto, setRemote, posting, setGuestSheet, setGuestFor, opts, snapshot, cancelSave } = s;
+  const { flash, userId, guest, draftOwner, draftId, phase, setPhase, reached, prompt, questions, setQuestions, askedFor, setAskedFor, answers, setAnswers, setOtherOpen, brief, setBrief, writtenFrom, setWrittenFrom, aiBusy, setAiBusy, setByAi, aiUsed, setAiUsed, setAiUsedUp, setAiGone, beforeAi, setBeforeAi, aiReq, aiSending, title, setTitle, description, setDescription, presetCategory, category, setCategory, style, setStyle, whenKey, setWhenKey, customDue, setCustomDue, whenAuto, setWhenAuto, budget, setBudget, setRemote, posting, setGuestSheet, setGuestFor, opts, snapshot, cancelSave } = s;
   const setAnswer = (question: string, value: string) =>
     setAnswers((cur) => [...cur.filter((a) => a.question !== question), { question, answer: value }]);
   const answerOf = (question: string) => answers.find((a) => a.question === question)?.answer ?? '';
@@ -155,6 +156,18 @@ export function useAiPostFlow(s: CtxB) {
     } else if (!named && whenAuto !== null && whenKey === whenAuto) {
       setWhenKey('open');
       setWhenAuto(null);
+    }
+    // A clock time in the request ("at 6 pm") becomes the due time, never in the past; only while the poster has not picked a date.
+    const clock = clockFromText(req);
+    if (clock && (whenKey === 'open' || (whenAuto !== null && whenKey === whenAuto) || (whenKey === 'custom' && customDue === null))) {
+      setCustomDue(dueAtClock(named, clock));
+      setWhenKey('custom');
+      setWhenAuto(null);
+    }
+    // A price in the request fills the budget, but only while it is still empty and inside the allowed range.
+    if (budget === null || budget === 0) {
+      const typed = priceFromText(req);
+      if (typed !== null) setBudget(typed);
     }
     if (askedFor !== req) {
       const qs = askQuestions(req);

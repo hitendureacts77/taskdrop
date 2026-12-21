@@ -277,8 +277,8 @@ export function LiveSheet({
       <ScrollView style={{ maxHeight: 520 }} showsVerticalScrollIndicator={false}>
         {pulse && (pulse.doneToday > 0 || pulse.activeNow > 0) ? (
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            {stat(pulse.doneToday, 'done near you today')}
-            {stat(pulse.activeNow, helpersWithin ? `active now, of ${peopleCountText(helpersWithin.n)} ${helpersWithin.n === 1 ? 'worker' : 'workers'} within ${helpersWithin.km} km` : pulse.activeNow === 1 ? 'worker active now' : 'workers active now', true)}
+            {pulse.doneToday > 0 ? stat(pulse.doneToday, 'done near you today') : null}
+            {pulse.activeNow > 0 ? stat(pulse.activeNow, helpersWithin ? `active now, of ${peopleCountText(helpersWithin.n)} ${helpersWithin.n === 1 ? 'worker' : 'workers'} within ${helpersWithin.km} km` : pulse.activeNow === 1 ? 'worker active now' : 'workers active now', true) : null}
           </View>
         ) : null}
 
