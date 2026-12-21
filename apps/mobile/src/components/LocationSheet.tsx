@@ -164,8 +164,11 @@ export function LocationSheet({
       setTarget((prev) => ({ ...at, nonce: prev.nonce + 1 }));
       setPin(at);
       setPinLabel(label ?? '');
-      if (label) namingToken.current += 1; // a known name outranks any in-flight lookup
-      else void nameThePin(at);
+      if (label) {
+        // A known name outranks any in-flight lookup, which then never ends "Working out where that is…" itself.
+        namingToken.current += 1;
+        setNaming(false);
+      } else void nameThePin(at);
     },
     [nameThePin],
   );
@@ -247,6 +250,8 @@ export function LocationSheet({
     setStep('map');
     setDetails(undefined);
     setPicked(false);
+    namingToken.current += 1;
+    setNaming(false);
     setTarget((prev) => ({ ...FALLBACK, nonce: prev.nonce + 1 }));
     setPin(FALLBACK);
     setPinLabel('');
