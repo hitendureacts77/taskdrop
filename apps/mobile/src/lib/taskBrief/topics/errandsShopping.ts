@@ -47,7 +47,7 @@ export const ERRANDS_SHOPPING_TOPICS: Topic[] = [
     strong: /\b(buy|purchase|get me|bring me|grocery|groceries|vegetables|medicines?|pharmacy|shopping for|order (some|a))\b/,
     weak: /\b(market|store|shop|items|need some)\b/,
     asks: [
-      { question: 'What should they buy?', label: 'Buying', options: [x('Groceries or vegetables', 1), x('Medicines', 0.8), x('A specific product', 1.2), x('Gifts', 1.3)] },
+      { question: 'What should they buy?', label: 'Buying', options: [x('Groceries or vegetables', 1), x('A specific product', 1.2), x('Gifts', 1.3)] },
       { question: 'How many items?', label: 'Items', options: [x('1–3 items', 0.7), x('A short list', 1), x('A big list', 1.6)] },
       { question: 'How will you pay for the items?', label: 'Payment', options: ['Pay them back on the bill', 'Send money first', 'Pay the shop directly'] },
     ],

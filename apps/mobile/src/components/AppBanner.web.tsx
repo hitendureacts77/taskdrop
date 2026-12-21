@@ -14,6 +14,7 @@ import {
   writeBannerDismissedAt,
 } from '../lib/appDownload';
 import { goTo } from '../lib/appPrompt';
+import { setAppBannerShown } from '../lib/installBannerState';
 import { linkTo } from '../lib/webLink';
 import { AppQrPopover } from './AppQr';
 import { Icon } from './Icon';
@@ -48,6 +49,11 @@ export function AppBanner() {
     document.addEventListener('scroll', onScroll, true);
     return () => document.removeEventListener('scroll', onScroll, true);
   }, []);
+
+  useEffect(() => {
+    setAppBannerShown(kind !== null);
+    return () => setAppBannerShown(false);
+  }, [kind]);
 
   if (!kind) return null;
   const desktop = kind === 'desktop';

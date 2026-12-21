@@ -12,7 +12,7 @@ import { timeAgo } from './kit';
 
 /** Hire Home's ask box rotates between these (review fix I18/A17): unique and online tasks, in plain words. */
 export const ASK_EXAMPLES = [
-  'find this medicine near me',
+  'find a plumber for my kitchen tap',
   'design a logo for my bakery',
   'check this used bike before I buy',
   'get my refund from…',

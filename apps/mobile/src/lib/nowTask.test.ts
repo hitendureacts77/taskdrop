@@ -79,8 +79,8 @@ test('Other emergency needs words, and they become the title', () => {
 test('no choice means nothing to post, and every choice has a category and a title', () => {
   assert.equal(nowDraft(null, 'anything'), null);
   assert.equal(nowDraft('nope', 'anything'), null);
-  assert.deepEqual(NOW_CHOICES.map((c) => c.key), ['puncture', 'locked', 'medicine', 'jump', 'breakdown', 'leak', 'power', 'other']);
-  assert.equal(NOW_CHOICES.length, 8);
+  assert.deepEqual(NOW_CHOICES.map((c) => c.key), ['puncture', 'locked', 'jump', 'breakdown', 'leak', 'power', 'other']);
+  assert.equal(NOW_CHOICES.length, 7);
   assert.equal(NOW_CHOICES.find((c) => c.key === 'queue'), undefined);
   for (const c of NOW_CHOICES) {
     if (c.key !== 'other') assert.equal(nowDraft(c.key, '')?.title, c.label);
@@ -88,7 +88,7 @@ test('no choice means nothing to post, and every choice has a category and a tit
 });
 
 test('looksLikeEmergency spots things that cannot wait', () => {
-  for (const s of ['my bike will not start', 'car stuck in mud', 'need medicine for my mother', 'Locked out of my flat', "Scooter won\u2019t start", 'water leaking from the roof', 'jaldi chahiye', 'Gas cylinder smell', 'TYRE burst on the highway']) {
+  for (const s of ['my bike will not start', 'car stuck in mud', 'need an ambulance for my mother', 'Locked out of my flat', "Scooter won\u2019t start", 'water leaking from the roof', 'jaldi chahiye', 'Gas cylinder smell', 'TYRE burst on the highway']) {
     assert.equal(looksLikeEmergency(s), true, s);
   }
 });

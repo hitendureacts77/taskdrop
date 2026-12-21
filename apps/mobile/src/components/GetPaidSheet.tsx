@@ -221,7 +221,7 @@ export function GetPaidSheet({
             <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
               <RNText style={tx('800', 20, t.colors.ink, { letterSpacing: -0.4 })}>Get paid</RNText>
               <RNText style={tx('400', 13, t.colors.muted, { marginTop: 5, lineHeight: 19 })}>
-                Add where your earnings should go. Customers can hire you once this is done.
+                Add where your earnings should go. A customer can hire you now, but can pay only once this is done.
               </RNText>
 
               {field('Name as on your PAN', name, setName, { placeholder: 'Full name' })}

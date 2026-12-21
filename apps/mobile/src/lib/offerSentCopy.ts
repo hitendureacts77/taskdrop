@@ -27,6 +27,6 @@ export function offerSentCopy(
         ? 'You’re not hired yet. You’ll get an alert if the customer picks you.'
         : autoHire === 'unknown'
           ? 'Check My work to see if you’re hired. You’ll get an alert when the customer replies.'
-          : `You’ll get an alert when ${name} replies. Most replies come within an hour.`;
+          : `You’ll get an alert when ${name} replies.`;
   return { pill, title, body };
 }

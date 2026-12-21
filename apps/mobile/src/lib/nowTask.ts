@@ -50,11 +50,10 @@ export const NOW_LIST_NOTE = 'Emergency tasks are red and stay on top.';
 
 export type NowChoice = { key: string; label: string; category: string };
 
-/** The eight choices on the Emergency sheet. `category` is what the task is filed under. */
+/** The seven choices on the Emergency sheet. `category` is what the task is filed under. */
 export const NOW_CHOICES: readonly NowChoice[] = [
   { key: 'puncture', label: 'Puncture', category: 'Repairs & Maintenance' },
   { key: 'locked', label: 'Locked out', category: 'Home Services' },
-  { key: 'medicine', label: 'Urgent medicine', category: 'Errands & Delivery' },
   { key: 'jump', label: 'Jump start', category: 'Repairs & Maintenance' },
   { key: 'breakdown', label: 'Vehicle breakdown', category: 'Repairs & Maintenance' },
   { key: 'leak', label: 'Water leak', category: 'Home Services' },
@@ -66,12 +65,12 @@ const EMERGENCY_WORDS = [
   'emergency', 'urgent', 'urgently', 'asap', 'immediately', 'right now', 'stuck', 'stranded', 'locked', 'lockout',
   'lost key', 'lost keys', 'lost my key', 'puncture', 'punctured', 'flat tyre', 'flat tire', 'tyre', 'breakdown',
   'broke down', 'broken down', 'not starting', "won't start", 'wont start', 'will not start', 'not start', 'battery',
-  'jump start', 'tow', 'towing', 'out of fuel', 'out of petrol', 'out of diesel', 'ran out', 'medicine', 'medicines',
-  'tablet', 'tablets', 'pharmacy', 'chemist', 'hospital', 'clinic', 'doctor', 'ambulance', 'blood', 'oxygen',
+  'jump start', 'tow', 'towing', 'out of fuel', 'out of petrol', 'out of diesel', 'ran out',
+  'hospital', 'clinic', 'doctor', 'ambulance', 'blood', 'oxygen',
   'injured', 'injury', 'accident', 'bleeding', 'sick', 'fever', 'leak', 'leaking', 'leakage', 'burst', 'flood',
   'flooded', 'flooding', 'overflow', 'overflowing', 'short circuit', 'sparking', 'sparks', 'power cut', 'no power',
   'no electricity', 'no current', 'wiring', 'gas', 'cylinder', 'smoke', 'snake', 'lift stuck', 'jaldi', 'turant',
-  'fatafat', 'abhi', 'dawai', 'dawa', 'bimar', 'aspatal', 'ventane', 'tondaraga', 'mandulu',
+  'fatafat', 'abhi', 'bimar', 'aspatal', 'ventane', 'tondaraga',
 ];
 
 const EMERGENCY_RE = new RegExp(
