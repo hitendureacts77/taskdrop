@@ -23,7 +23,7 @@
     "@firebase/app": "^0.16.7",
     "@firebase/app-check": "^0.13.2",
     "@maplibre/maplibre-react-native": "11.5.1",
-    "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-async-storage/async-storage": "3.2.0",
     "@react-native-firebase/app": "27.1.1",
     "@react-native-firebase/app-check": "27.1.1",
     "@sentry/react-native": "~8.36.0",
