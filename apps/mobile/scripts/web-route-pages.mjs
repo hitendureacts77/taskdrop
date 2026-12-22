@@ -24,10 +24,10 @@
  *
  *   node apps/mobile/scripts/web-route-pages.mjs [distFolder]
  */
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_ORIGIN, NOINDEX_META, isProductionBuild, namedOrigin } from './web-env-guard.mjs';
+import { DEFAULT_ORIGIN, NOINDEX_META, PUBLIC_EMAIL, isProductionBuild, namedOrigin } from './web-env-guard.mjs';
 import { PUBLIC_PAGES, renderPublicPage } from './public-pages.mjs';
 import { OFFLINE_PAGE, buildVersion, serviceWorkerSource } from './service-worker.mjs';
 
@@ -37,7 +37,7 @@ export const ROUTE_PAGES = [
     path: '/',
     file: 'index.html',
     title: 'TaskDrop · Ask for anything. Someone gets it done for you.',
-    description: 'Post any task, nearby or online: repairs, errands, design work and more. Helpers send offers and your payment is held until you approve.',
+    description: 'Post any task, nearby or online: repairs, errands, design work and more. Workers send offers and your payment is held until you approve.',
     heading: 'Ask for anything. Someone gets it done for you.',
   },
   {
@@ -173,10 +173,42 @@ export function siteData(origin) {
   return {
     '@context': 'https://schema.org',
     '@graph': [
-      { '@type': 'Organization', '@id': `${origin}/#organisation`, name: SITE_NAME, url: `${origin}/`, logo: `${origin}/icon-512.png` },
-      { '@type': 'WebSite', '@id': `${origin}/#website`, name: SITE_NAME, url: `${origin}/`, publisher: { '@id': `${origin}/#organisation` } },
+      {
+        '@type': 'Organization',
+        '@id': `${origin}/#organisation`,
+        name: SITE_NAME,
+        url: `${origin}/`,
+        logo: `${origin}/icon-512.png`,
+        description: 'Ask for anything. Someone gets it done for you.',
+        email: PUBLIC_EMAIL,
+        areaServed: { '@type': 'Country', name: 'India' },
+      },
+      {
+        '@type': 'WebSite',
+        '@id': `${origin}/#website`,
+        name: SITE_NAME,
+        alternateName: 'taskdrop',
+        url: `${origin}/`,
+        inLanguage: 'en-IN',
+        publisher: { '@id': `${origin}/#organisation` },
+      },
     ],
   };
+}
+
+const CODE_RE = /^[A-Za-z0-9_-]{10,100}$/;
+/**
+ * A search-engine ownership code, from a plain code or a pasted <meta ... content="..."> tag. Anything else gives
+ * null and a ::warning:: that never prints the value (the value is public, but a typo may hold something else).
+ */
+export function ownershipCode(raw, name) {
+  if (raw == null || String(raw).trim() === '') return null;
+  let v = String(raw).trim();
+  const tag = /<meta\b[^>]*\bcontent\s*=\s*["']([^"']*)["']/i.exec(v);
+  if (tag) v = tag[1].trim();
+  if (CODE_RE.test(v)) return v;
+  console.warn(`::warning:: [web-route-pages] ${name} is not a valid ownership code and was ignored.`);
+  return null;
 }
 
 /**
@@ -212,10 +244,22 @@ export function headTags(page, site, { noindex = false, themeColor = true } = {}
   }
   if (home && site.production) {
     tags.push(indexingScript(site.canonical));
+    if (site.googleVerification) tags.push(meta('name', 'google-site-verification', site.googleVerification));
+    if (site.bingVerification) tags.push(meta('name', 'msvalidate.01', site.bingVerification));
     if (site.canonical) tags.push(`<script type="application/ld+json">${scriptJson(siteData(site.canonical))}</script>`);
   }
   return `${HEAD_START}${tags.join('')}${HEAD_END}`;
 }
+
+/** Plain links for visitors without JavaScript: the fixed ones, then every listed public page (not `listed === false`). */
+const NOSCRIPT_LINKS = [
+  ['/', 'Home'], ['/terms', 'Terms'], ['/privacy', 'Privacy'], ['/refunds', 'Refunds'], ['/shipping', 'Shipping'],
+  ['/contact-us', 'Contact'], ['/support', 'Help and support'], ['/ideas', 'Ideas and feedback'],
+  ...PUBLIC_PAGES.filter((p) => p.listed !== false && p.nav).map((p) => [p.path, p.nav]),
+]
+  .filter(([href], i, all) => all.findIndex(([h]) => h === href) === i)
+  .map(([href, label]) => `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`)
+  .join(' · ');
 
 /** The few words someone (or a crawler) without JavaScript reads, with links to the public pages. */
 export function noscriptBlock({ title, description, heading }) {
@@ -223,7 +267,7 @@ export function noscriptBlock({ title, description, heading }) {
   return (
     `<noscript><h1>${escapeHtml(h)}</h1><p>${escapeHtml(description)}</p>` +
     '<p>You need to enable JavaScript to run this app.</p>' +
-    '<p><a href="/">Home</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/refunds">Refunds</a> · <a href="/shipping">Shipping</a> · <a href="/contact-us">Contact</a> · <a href="/support">Help and support</a> · <a href="/ideas">Ideas and feedback</a></p></noscript>'
+    `<p>${NOSCRIPT_LINKS}</p></noscript>`
   );
 }
 
@@ -340,14 +384,28 @@ export function swVersion(dist, indexHtml) {
  * Writes every page into `dist` from its index.html, and production's robots.txt and sitemap.xml. Returns the
  * files written.
  */
-export function run(dist, { production = isProductionBuild(), origin = namedOrigin(), supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL } = {}) {
+export function run(
+  dist,
+  {
+    production = isProductionBuild(),
+    origin = namedOrigin(),
+    supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL,
+    googleVerification = process.env.GOOGLE_SITE_VERIFICATION,
+    bingVerification = process.env.BING_SITE_VERIFICATION,
+  } = {},
+) {
   const indexFile = join(dist, 'index.html');
   if (!existsSync(indexFile)) throw new Error(`${indexFile} not found; run expo export first`);
   const index = readFileSync(indexFile, 'utf8');
   const base = withPreloads(withFirstFrame(index), preloadList(dist, index));
   const site = { production, origin: origin ?? DEFAULT_ORIGIN, canonical: production ? origin : null };
+  if (production) {
+    site.googleVerification = ownershipCode(googleVerification, 'GOOGLE_SITE_VERIFICATION');
+    site.bingVerification = ownershipCode(bingVerification, 'BING_SITE_VERIFICATION');
+  }
   const written = [];
   const write = (file, text) => {
+    mkdirSync(dirname(join(dist, file)), { recursive: true });
     writeFileSync(join(dist, file), text);
     written.push(file);
   };

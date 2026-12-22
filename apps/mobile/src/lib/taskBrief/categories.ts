@@ -30,6 +30,15 @@ export const TOP_CATEGORIES: readonly Category[] = [
   'Tutoring & Education',
 ];
 
+/** The address part of a category: 'Repairs & Maintenance' -> 'repairs-maintenance' (the /categories/<slug> pages). */
+export function categorySlug(category: string): string {
+  return category
+    .toLowerCase()
+    .replace(/&/g, ' ')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
 export function pillarFor(category: string): Pillar {
   if (category === 'Shopping & Sourcing') return 'procurement';
   if (category === 'Local Checks & Info') return 'local_intel';

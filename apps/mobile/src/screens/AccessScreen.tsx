@@ -14,7 +14,7 @@ import { FloatCard } from '../components/BrandArt';
 import { useLayout } from '../lib/layout';
 import { linkTo } from '../lib/webLink';
 import { goTo } from '../lib/appPrompt';
-import { PUBLIC_FEES_PATH } from '../navigation/webAddress';
+import { FRONT_DOOR_LINKS } from '../navigation/webAddress';
 import { normalizeMobileInput, spacedMobile } from '../lib/phone';
 import { Screen } from '../components/ui';
 import { Icon } from '../components/Icon';
@@ -908,6 +908,17 @@ export function AccessScreen() {
             <Icon name="shield" size={desktop ? u(14) : 13} color={t.colors.muted} />
             <RNText style={tx('400', desktop ? u(12.5) : 12, t.colors.muted)}>One account for hiring and earning.</RNText>
           </View>
+          {/* The public pages: a full page load, so they open before any sign-in. The website only. */}
+          {Platform.OS === 'web' ? (
+            <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: desktop ? u(15) : 14, marginTop: 10 }}>
+              {FRONT_DOOR_LINKS.map(([path, label]) => (
+                <Pressable key={path} {...linkTo(path, () => goTo(path))} hitSlop={{ top: 13, bottom: 13, left: 6, right: 6 }} accessibilityRole="link">
+                  <HitArea x={6} y={13} />
+                  <RNText style={tx('600', 12, t.colors.text, { textDecorationLine: 'underline' })}>{label}</RNText>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
           <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: desktop ? u(15) : 14, marginTop: 10 }}>
             {(
               [
@@ -926,13 +937,6 @@ export function AccessScreen() {
                 <RNText style={tx('500', 12, t.colors.muted, { textDecorationLine: 'underline' })}>{label}</RNText>
               </Pressable>
             ))}
-            {/* Fees: the public page, a full page load, so it opens before any sign-in. The website only. */}
-            {Platform.OS === 'web' ? (
-              <Pressable {...linkTo(PUBLIC_FEES_PATH, () => goTo(PUBLIC_FEES_PATH))} hitSlop={{ top: 13, bottom: 13, left: 6, right: 6 }} accessibilityRole="link">
-                <HitArea x={6} y={13} />
-                <RNText style={tx('500', 12, t.colors.muted, { textDecorationLine: 'underline' })}>Fees</RNText>
-              </Pressable>
-            ) : null}
           </View>
         </View>
       </KeyboardScrollView>

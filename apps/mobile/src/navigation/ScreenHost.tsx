@@ -4,7 +4,7 @@ import { useTheme } from '../providers/ThemeProvider';
 import { ScreenScope, useNav, type NavParams, type ScreenName } from '../providers/NavProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { usesAuthFrame, usesFullPage } from './frame';
-import { titleForScreen } from './webAddress';
+import { tabTitle } from './webAddress';
 import { useMode } from '../providers/ModeProvider';
 import { BottomTabBar, TAB_BAR_HEIGHT } from '../components/BottomTabBar';
 import { SideNav } from '../components/SideNav';
@@ -96,7 +96,7 @@ export function ScreenHost() {
   // Web: each screen names the browser tab (B179). ScreenHost only runs on web.
   const { mode } = useMode();
   useEffect(() => {
-    if (typeof document !== 'undefined') document.title = titleForScreen(screen, mode);
+    if (typeof document !== 'undefined') document.title = tabTitle(screen, mode, window.location.pathname);
   }, [screen, mode]);
   useFocusMainOnChange(screen);
   const still = useReducedMotion();
