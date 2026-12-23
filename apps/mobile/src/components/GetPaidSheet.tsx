@@ -11,19 +11,21 @@ import {
 } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import { tx } from './primitives';
+import { TickBox } from './TickBox';
+import { recordConsent } from '../data/privacy';
 import { moneyPayoutSetup, type PayeeStatus } from '../data/api';
 import { useKeyboardClearance } from '../lib/useKeyboardClearance';
 import { useMoneyMode } from '../lib/useMoneyMode';
 import { paymentsOff, paymentsOffCard } from '../lib/moneyText';
 
 /**
- * "Get paid": a worker adds the name on their PAN, the PAN, and a UPI id or bank account once.
+ * "Get paid": a worker adds their name and a UPI id or bank account once, and says yes to TaskDrop using it.
+ * No PAN: nothing we do today needs it, so it is not asked (23 Dec 2026).
  * TaskDrop keeps the UPI ID or bank details privately on the server, only to send the worker's money. Nothing typed here is
  * kept in the app: the fields live in this sheet's own state, are cleared the moment they are sent, and are never
  * logged or put in a store. The format lines are hints only; the server decides what is accepted.
  */
 
-const PAN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 const UPI = /^[a-z0-9._-]{2,}@[a-z][a-z0-9.-]{1,}$/i;
 const IFSC = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 const ACCOUNT = /^[0-9]{9,18}$/;
@@ -42,7 +44,7 @@ export function GetPaidSheet({
 }) {
   const t = useTheme();
   const [name, setName] = useState('');
-  const [pan, setPan] = useState('');
+  const [agreed, setAgreed] = useState(false);
   const [method, setMethod] = useState<Method>('upi');
   const [upi, setUpi] = useState('');
   const [account, setAccount] = useState('');
@@ -59,7 +61,7 @@ export function GetPaidSheet({
 
   const clear = () => {
     setName('');
-    setPan('');
+    setAgreed(false);
     setUpi('');
     setAccount('');
     setIfsc('');
@@ -74,11 +76,10 @@ export function GetPaidSheet({
 
   const ready =
     name.trim().length > 1 &&
-    pan.trim().length > 0 &&
+    agreed &&
     (method === 'upi' ? upi.trim().length > 0 : account.trim().length > 0 && ifsc.trim().length > 0);
 
   // Hints only: a line under a box that looks off. They never block the button.
-  const panHint = pan.length > 0 && !PAN.test(pan.trim().toUpperCase()) ? 'A PAN looks like ABCDE1234F.' : null;
   const upiHint = upi.length > 0 && !UPI.test(upi.trim()) ? 'A UPI ID looks like name@bank.' : null;
   const accountHint = account.length > 0 && !ACCOUNT.test(account.trim()) ? 'An account number is 9 to 18 digits.' : null;
   const ifscHint = ifsc.length > 0 && !IFSC.test(ifsc.trim().toUpperCase()) ? 'An IFSC looks like HDFC0001234.' : null;
@@ -90,10 +91,10 @@ export function GetPaidSheet({
     try {
       const out = await moneyPayoutSetup({
         name: name.trim(),
-        pan: pan.trim().toUpperCase(),
         method,
         ...(method === 'upi' ? { upi: upi.trim() } : { accountNumber: account.trim(), ifsc: ifsc.trim().toUpperCase() }),
       });
+      void recordConsent(['payout_details'], 'agreed').catch(() => {});
       clear(); // Sent. Nothing stays in the app.
       setResult({ status: out.status, hint: out.hint ?? null });
       onDone?.(out.status, out.hint ?? null);
@@ -224,8 +225,7 @@ export function GetPaidSheet({
                 Add where your earnings should go. A customer can hire you now, but can pay only once this is done.
               </RNText>
 
-              {field('Name as on your PAN', name, setName, { placeholder: 'Full name' })}
-              {field('PAN', pan, setPan, { placeholder: 'ABCDE1234F', caps: true, hint: panHint })}
+              {field('Name on your bank account', name, setName, { placeholder: 'Full name' })}
 
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 18 }}>{[chip('upi', 'UPI'), chip('bank', 'Bank account')]}</View>
 
@@ -239,8 +239,12 @@ export function GetPaidSheet({
               )}
 
               <RNText style={tx('400', 12, t.colors.muted, { marginTop: 14, lineHeight: 18 })}>
-                TaskDrop keeps your UPI ID or bank details privately, only to send you your money. Nobody else sees them.
+                TaskDrop keeps your UPI ID or bank details privately, only to send you your money. No other user sees them. You can remove them
+                in Account & settings, Privacy & data.
               </RNText>
+              <View style={{ marginTop: 8 }}>
+                <TickBox checked={agreed} onChange={setAgreed} label="I agree to TaskDrop using these details to pay me" size={13} />
+              </View>
 
               {error ? <RNText style={tx('600', 12, t.colors.signalDeep, { marginTop: 12, lineHeight: 18 })}>{error}</RNText> : null}
 

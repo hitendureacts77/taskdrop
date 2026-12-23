@@ -8,11 +8,10 @@ import { cardSurface } from './ui';
 import { tx } from './primitives';
 import { currentConsent, subscribeConsent, writeConsent, type Consent } from '../lib/consent';
 
-/** The saved choice, kept fresh as it changes (the banner, or the settings row). Web only; null elsewhere. */
+/** The saved crash report choice, kept fresh as it changes (the banner, the consent page, or the settings row). */
 export function useConsent(): Consent | null {
-  const [c, setC] = useState<Consent | null>(() => (Platform.OS === 'web' ? currentConsent() : null));
+  const [c, setC] = useState<Consent | null>(() => currentConsent());
   useEffect(() => {
-    if (Platform.OS !== 'web') return;
     setC(currentConsent());
     return subscribeConsent(setC);
   }, []);
@@ -96,11 +95,11 @@ function Bar() {
   );
 }
 
-/** Settings row (web only): change the choice made on the banner. */
+/** Settings row: change the crash report choice. */
 export function ConsentSetting({ style }: { style?: object }) {
   const t = useTheme();
   const consent = useConsent();
-  if (Platform.OS !== 'web') return null;
+  const web = Platform.OS === 'web';
   const on = consent?.analytics === true;
   const pick = (analytics: boolean, label: string) => (
     <Pressable
@@ -108,7 +107,7 @@ export function ConsentSetting({ style }: { style?: object }) {
       onPress={() => writeConsent(analytics)}
       accessibilityRole="button"
       accessibilityState={{ selected: on === analytics }}
-      accessibilityLabel={analytics ? 'Allow crash reports' : 'Essential only, no crash reports'}
+      accessibilityLabel={analytics ? 'Allow crash reports' : web ? 'Essential only, no crash reports' : 'No crash reports'}
       style={{
         flex: 1,
         paddingVertical: 10,
@@ -124,12 +123,13 @@ export function ConsentSetting({ style }: { style?: object }) {
   );
   return (
     <View style={style}>
-      <RNText style={tx('800', 15, t.colors.ink)}>Cookies and crash reports</RNText>
+      <RNText style={tx('800', 15, t.colors.ink)}>{web ? 'Cookies and crash reports' : 'Crash reports'}</RNText>
       <RNText style={tx('400', 12, t.colors.muted, { marginTop: 4, lineHeight: 18 })}>
-        Browser storage that keeps you signed in is always on. Crash reports help us fix problems and are sent only if you allow them.
+        {web ? 'Browser storage that keeps you signed in is always on. ' : ''}A crash report holds the error, the screen, your device type and your
+        account id, never your name, phone number or address. Sent only if you allow it.
       </RNText>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-        {pick(false, 'Essential only')}
+        {pick(false, web ? 'Essential only' : 'No thanks')}
         {pick(true, 'Allow crash reports')}
       </View>
     </View>

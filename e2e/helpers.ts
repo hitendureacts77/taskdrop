@@ -52,6 +52,19 @@ export async function answerConsent(page: Page): Promise<void> {
 }
 
 /**
+ * Says yes on the "Your data on TaskDrop" page (components/ConsentGate.tsx) when it shows, the way a person does. An
+ * account answers it once per version of the notice, so for a seed account it usually does not show.
+ */
+export async function agreeToNotice(page: Page, timeout = 8_000): Promise<void> {
+  const box = page.getByRole("checkbox", { name: /^I agree to TaskDrop using my data/ });
+  if (!(await box.waitFor({ timeout }).then(() => true, () => false))) return;
+  await box.click();
+  await page.getByRole("checkbox", { name: /^I have read and accept the Terms/ }).click();
+  await page.getByRole("button", { name: "Agree and continue" }).click();
+  await expect(box).toHaveCount(0);
+}
+
+/**
  * Opens the front door at the number box. Since 26 Nov the front door is the number box itself (sign-in first);
  * "Create my account" is still handled for a build that opens on the walkthrough. The number decides the door.
  */
@@ -83,7 +96,8 @@ export async function signInWithPhone(page: Page, phone: string): Promise<void> 
     await page.getByPlaceholder("98765 43210").fill(phone);
     await page.getByText("Text me a code").click();
     // A refusal (the one-a-minute cooldown) shows no code box; the wait below then ends and it tries again.
-    await typeTestCode(page, 10_000).catch(() => null);
+    const typed = await typeTestCode(page, 10_000).then(() => true, () => false);
+    if (typed) await agreeToNotice(page);
     // The menu item, exactly: the sign-in page itself says "money held until you approve".
     const signedIn = page.getByText("Money", { exact: true }).first();
     await Promise.race([signedIn.waitFor({ timeout: 30_000 }).catch(() => null), page.waitForTimeout(30_000)]);

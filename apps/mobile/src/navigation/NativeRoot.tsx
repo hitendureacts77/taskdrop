@@ -8,6 +8,7 @@ import { TopInsetUsedCtx } from '../components/topInsetUsed';
 import { useTheme } from '../providers/ThemeProvider';
 import { useAuth } from '../providers/AuthProvider';
 import { AgeGate } from '../components/AgeGate';
+import { ConsentGate } from '../components/ConsentGate';
 import { ResumePost } from '../components/ResumePost';
 import { Overlays } from '../components/Overlays';
 import { AccountPrompt } from '../components/AccountPrompt';
@@ -62,6 +63,7 @@ export function NativeRoot() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <ScreenBoundary home={session || guest ? 'home' : 'splash'}>
         <AgeGate>
+        <ConsentGate>
           <NavThemeProvider value={navTheme}>
             <EdgeInsetApplicationContext.Provider value={edgeInsets}>
               <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
@@ -94,6 +96,7 @@ export function NativeRoot() {
                 <WalkthroughHost />
                 <OfferWonLazy />
           </ErrorBoundary>
+        </ConsentGate>
         </AgeGate>
       </ScreenBoundary>
       <ErrorBoundary silent>

@@ -83,7 +83,7 @@ will run at launch. Rows marked **not live yet** are built but not switched on.
 | Videos, documents (video ≤60 s, files ≤50 MB) | Supabase Storage | `docs/MEDIA.md`; `AGENTS.md` |
 | Payments, refunds, payouts | `payments`, `task_holds`, `platform_ledger`; Razorpay holds the card/UPI data (7 Dec 2026: no wallet, `339_no_wallet.sql`; `wallets` and `payouts` hold only old test rows) | `195_plan_b_money`; `functions/money/index.ts` |
 | UPI id / bank account, IFSC, holder name | `payout_destinations` | `026_payout_destinations.sql` |
-| **Legal name, PAN, UPI or bank** to get paid: sent to Razorpay, not kept; we keep status and a masked hint | `payout_accounts` (`status`, `method`, `method_hint`) | `components/GetPaidSheet.tsx`; `plan_b_save_payee` |
+| **Name, UPI or bank** to get paid: kept in a private table only the server reads; no PAN is asked (23 Dec 2026) | `private.payout_destinations`, `payout_accounts` (`status`, `method`, `method_hint`) | `components/GetPaidSheet.tsx`; `plan_b_save_payee` |
 | Presence ("Active now") | `profiles.last_seen_at/live_until` | `048_marketplace_features.sql:23` |
 | Saved tasks, referrals (who referred whom, no reward), promoted-post views/taps | `saved_tasks`, `referrals`, `ad_events` | `048:464-473`; `045_ads_auction_delivery_and_events.sql` |
 | Reports, blocks | `reports`, `blocks` | `093_moderation.sql:1-45`; block enforced on bids `097_closeout.sql:249` |
@@ -108,7 +108,7 @@ will run at launch. Rows marked **not live yet** are built but not switched on.
 | Apple | Sign in with Apple; iPhone map | `app.json:19`; `MapPicker.native.tsx:149` (provider undefined on iOS) |
 | OpenStreetMap | search words, pin position, tile requests (IP) | `lib/location.ts:239, 329`; `MapPicker.tiles.tsx` |
 | Expo | push messages | `functions/inngest/jobs.ts:159, 196` |
-| Sentry | crash reports, logs, counters, 5% session replay (all text/images/icons masked; web has no replay), `sendDefaultPii:false` | `lib/monitoring.ts:21, 40-61` |
+| Sentry | crash reports, logs, counters, 5% session replay (all text/images/icons masked; web has no replay), `sendDefaultPii:false`; phones and web only after a yes (`lib/consent.ts`) | `lib/monitoring.ts:21, 40-61` |
 | Inngest | names and amounts, never phone/email/bank/UPI | `functions/inngest/jobs.ts:47, 274`; `103_user_sync.sql:8-14` |
 | Not found (so not claimed): advertising networks, analytics SDKs, cookies other than session storage, email-sending service. | grep of `apps/mobile/src`, `package.json` |
 
@@ -118,7 +118,7 @@ will run at launch. Rows marked **not live yet** are built but not switched on.
 | Poster pays the offer + hiring fee for each job through Razorpay; held until approval. | `packages/rules/src/index.ts`; `339_no_wallet.sql` |
 | Review window then auto-release, sent to the worker's UPI or bank. No clearing period, no balance. | `packages/rules/src/index.ts:TIMING`; `339_no_wallet.sql` |
 | Cancel after start: worker is paid the fine, rest refunded. | `079_cancellation_fine_and_clearing.sql:5-15, 89-103` |
-| Getting paid: name + PAN + UPI or bank first, checked by Razorpay. | `components/GetPaidSheet.tsx`; migration 281 |
+| Getting paid: name + UPI or bank first. | `components/GetPaidSheet.tsx`; migration 281 |
 | Disputes decided by the team. | `DisputesScreen.tsx:13-14`; `068_admin_dispute_and_money_position.sql` |
 | Promotion: paid up front, runs to the end, no refund; a staff stop refunds the unused part. | `cancel_promotion`, `private.settle_campaign` (257, 333); `lib/promoteText.ts` |
 | Payments (pause) and promotions can each be switched off by staff. | `092_app_controls.sql`; `money_paused` (256) |
@@ -171,8 +171,8 @@ Note: several prunes (101) switch from pg_cron to Inngest at the cutover (`AGENT
 | Turn off location / notifications | Phone settings only (no in-app switch) |
 | Block / unblock | Implemented |
 | Correct data | Profile fields in-app; the rest by contact |
-| **Export / "summary of my data"** | **Not implemented.** Policy says to contact us. |
-| Withdraw consent | By contact or by deleting the account |
+| **Export / "summary of my data"** | Implemented (`PrivacyDataScreen.tsx`, `my_data_summary`, migration 442) |
+| Withdraw consent | Account & settings, Privacy & data (`PrivacyDataScreen.tsx`, `consent_records`, migration 442) |
 | Cookie banner | None; none needed (no ad/analytics cookies found) |
 
 ## 4. Reviewer notes for the lawyer

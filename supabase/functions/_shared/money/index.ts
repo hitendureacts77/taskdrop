@@ -343,6 +343,8 @@ export function fundSyncStatus(res: unknown, after: AfterRead): string {
 export const SIGN_IN_AGAIN_CODE = "SIGN_IN_AGAIN";
 export const SIGN_IN_AGAIN_MESSAGE =
   "To keep your money safe, sign out and sign in again. Then change your details within 15 minutes.";
+export const SIGN_IN_AGAIN_REMOVE_MESSAGE =
+  "To keep your money safe, sign out and sign in again. Then remove your details within 15 minutes.";
 
 /**
  * Whether the person must sign in again before this set-up is saved: yes when details are already there, because
@@ -372,23 +374,26 @@ const ACCOUNT = /^[0-9]{9,18}$/;
 /**
  * Check what a worker typed in "Get paid" before it goes to the payment company. Returns the cleaned
  * input, or a plain message saying which field is wrong. The values are never logged.
+ * A PAN is read only when the payment company needs one (Razorpay Route). TaskDrop's own account has no use for it,
+ * so it is not asked, and one sent by an older app is dropped here.
  */
-export function readPayee(userId: string, raw: Record<string, unknown>): PayeeInput | { error: string } {
+export function readPayee(userId: string, raw: Record<string, unknown>, opts: { needsPan?: boolean } = {}): PayeeInput | { error: string } {
   const text = (k: string) => (typeof raw[k] === "string" ? (raw[k] as string).trim() : "");
   const name = text("name").replace(/\s+/g, " ");
-  const pan = text("pan").toUpperCase();
   const method = raw.method === "bank" ? "bank" : raw.method === "upi" ? "upi" : null;
-  if (name.length < 4 || name.length > 120) return { error: "Write your name as it is on your PAN card." };
-  if (!PAN.test(pan)) return { error: "That PAN does not look right. It is 10 letters and numbers, like ABCPE1234F." };
+  if (name.length < 4 || name.length > 120) return { error: "Write your full name as it is on your bank account." };
+  const pan = text("pan").toUpperCase();
+  const kyc = opts.needsPan ? { pan } : {};
+  if (opts.needsPan && !PAN.test(pan)) return { error: "That PAN does not look right. It is 10 letters and numbers, like ABCPE1234F." };
   if (!method) return { error: "Choose UPI or bank account." };
   if (method === "upi") {
     const upi = text("upi").toLowerCase();
     if (!UPI.test(upi)) return { error: "That UPI ID does not look right. It looks like name@bank." };
-    return { userId, name, pan, method, upi };
+    return { userId, name, ...kyc, method, upi };
   }
   const accountNumber = text("accountNumber").replace(/\s/g, "");
   const ifsc = text("ifsc").toUpperCase();
   if (!ACCOUNT.test(accountNumber)) return { error: "The account number should be 9 to 18 digits." };
   if (!IFSC.test(ifsc)) return { error: "That IFSC does not look right. It is 11 characters, like HDFC0001234." };
-  return { userId, name, pan, method, accountNumber, ifsc };
+  return { userId, name, ...kyc, method, accountNumber, ifsc };
 }

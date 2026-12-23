@@ -266,8 +266,8 @@ test("a. the worker adds Get paid details on the Money screen", async () => {
   const status = must(await worker<Mode>("getMoneyMode"), "getMoneyMode").payee?.status;
   if (status !== "active") {
     await page.getByText("Set up", { exact: true }).click();
-    await page.getByLabel("Name as on your PAN").fill("Test Worker");
-    await page.getByLabel("PAN", { exact: true }).fill("ABCPE1234F");
+    await page.getByLabel("Name on your bank account").fill("Test Worker");
+    await page.getByLabel("I agree to TaskDrop using these details to pay me").click();
     await page.getByLabel("UPI ID").fill("success@razorpay");
     await page.getByRole("button", { name: "Save payout details" }).click();
     await expect(page.getByText("You are set up to get paid")).toBeVisible();

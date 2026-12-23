@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated 7 December 2026._
+_Last updated 23 December 2026._
 
 [LEGAL ENTITY NAME] runs TaskDrop, an app where people post jobs they need done and others offer to do them, in person nearby or online from anywhere. This policy explains what we collect, why, who it goes to, and the choices you have. It covers the TaskDrop apps and the TaskDrop website.
 
@@ -12,11 +12,11 @@ _Last updated 7 December 2026._
 - Location, only if you allow it and only while the app is open (TaskDrop never asks for background location). Your exact position is kept private. Other people see an area rounded to about 1 km. The exact place of a job is shared only with the worker hired for it. Place searches you make, and the spot you drag a map pin to, are sent to the place-search services listed below.
 - What you post and send: job posts, the photos, videos and files you attach, offers, chat messages and chat photos, proof of finished work, reviews, disputes, reports, help requests and feedback. The camera, microphone and photo library are used only when you choose to attach something.
 - Payments: Razorpay processes card, UPI and net-banking payments on its own page; we never see or store your card number. We keep the amounts, dates, status and Razorpay reference of payments, refunds and payouts.
-- Getting paid: to earn, you give your full name as on your PAN card, your PAN, and the UPI ID, or bank account number and IFSC, you choose to be paid to. We keep them privately, in a store only our servers can read, so that TaskDrop can send you your money when a task is approved. We do not show them to other users. Draft wording, pending legal review.
+- Getting paid: to earn, you give the name on your bank account, and the UPI ID, or bank account number and IFSC, you choose to be paid to. We keep them privately, in a store only our servers can read, so that TaskDrop can send you your money when a task is approved. We do not show them to other users. Draft wording, pending legal review.
 - Activity: when you were last active (shown to others as “Active now” or “Away”), tasks you saved, views and taps on promoted posts, who referred you, and people you blocked or reported.
 - Device and connection: the kind of device (web, Android or iPhone), the app version, the operating system version, and a random install ID that tells one installation of the app from another. A push-notification token if you allow notifications. Your IP address, when you ask for a sign-in code or try a password, so we can stop abuse. Like any online service, the companies that host TaskDrop see your IP address when your phone or browser connects.
-- Crash reports: if crash reporting is on, a report holds the error, the part of the app it happened in, your platform and the app version, and nothing about your account. On phones it can also record how you move through the app, with all text, pictures and icons hidden, so a name, address, amount or message is never in it.
-- On the web, the TaskDrop site keeps your sign-in in your browser’s storage so you stay signed in. On phones it is kept in the phone’s secure storage. We do not use advertising cookies or trackers. On the website we ask before turning on crash reports; you can change this any time in Settings.
+- Crash reports: sent only if you turn them on. A report holds the error, the part of the app it happened in, your platform, the app version and your account id, never your name, phone number or address. On phones it can also record how you move through the app, with all text, pictures and icons hidden, so a name, address, amount or message is never in it.
+- On the web, the TaskDrop site keeps your sign-in in your browser’s storage so you stay signed in. On phones it is kept in the phone’s secure storage. We do not use advertising cookies or trackers. We ask before turning on crash reports, on the website and in the app; you can change this any time in Account & settings, Privacy & data.
 
 ## 2. How we use it
 
@@ -43,7 +43,7 @@ Companies that run parts of TaskDrop for us, each receiving only what its job ne
 - Apple: Sign in with Apple, if you use it, and the map on iPhone.
 - OpenStreetMap (Nominatim and map tiles): place search when Google Places is not used, turning a map pin into an address, and the map pictures on the web. It receives the words you search or the pin’s position, and, for map pictures, your device’s IP address. Kept in Europe.
 - Expo: delivers push notifications to your phone and sends app updates. Kept in the United States.
-- Sentry: crash reports, error logs and usage counts (for example, tasks posted), so we can find and fix problems. It is used only if monitoring is on, and on the website only if you allow it. Kept in the United States today, moving to the European Union (Frankfurt, Germany) before launch; it never receives your name, phone number or address.
+- Sentry: crash reports, error logs and usage counts (for example, tasks posted), so we can find and fix problems. Reports from your phone or browser are sent only if you allow it; errors on our own servers are always recorded. Kept in the United States today, moving to the European Union (Frankfurt, Germany) before launch; it never receives your name, phone number or address.
 - Inngest, which runs our background jobs and alerts our team (for example about a new help request). Kept in the United States; it receives only account numbers (ids) and amounts, never your name, phone number or address, and never email addresses, bank details or UPI IDs.
 
 Our staff can see account and job details when they handle help requests, reports, disputes, payouts and takedowns. They keep private notes and tags on accounts to do this work. Their actions on accounts and money are recorded in an audit log, and sensitive money actions need a second sign-in step.
@@ -66,13 +66,13 @@ You can delete your account once nothing is still in progress: no money on its w
 
 ## 5. Your rights
 
-Under India’s Digital Personal Data Protection Act, 2023, you can ask us for a summary of the personal data we hold about you, have it corrected or completed, have it erased, withdraw your consent, and nominate someone to act for you if you die or cannot act yourself. You can delete your account yourself in the app (see above) and change your profile details under Account & settings. To do any of the others, email taskdropsupport@gmail.com or write to us through Help & support in the app. We will delete what we are not required by law to keep.
+Under India’s Digital Personal Data Protection Act, 2023, you can ask us for a summary of the personal data we hold about you, have it corrected or completed, have it erased, withdraw your consent, and nominate someone to act for you if you die or cannot act yourself. In Account & settings, Privacy & data, you can download your data, correct it, remove your payout details, turn off crash reports, nominate someone and delete your account. For anything else, email taskdropsupport@gmail.com or write to us through Help & support in the app. We will delete what we are not required by law to keep.
 
 You can also turn off location, camera, photos and notifications at any time in your phone’s settings.
 
 ## 6. Children
 
-TaskDrop is only for people aged 18 or over. If we learn that someone under 18 has an account, we close it and delete their information, except records we must keep because they involve other people’s payments. So the same phone number or Google or Apple account cannot simply sign up again with a different birth date, we keep a scrambled code made from it (never the number, the email or the birth date itself), and the device remembers the refusal. If you think we got this wrong, contact support.
+TaskDrop is only for people aged 18 or over. If we learn that someone under 18 has an account, we close it and delete their information, except records we must keep because they involve other people’s payments. So that the same phone number or Google or Apple account cannot simply sign up again with a different birth date, we keep a scrambled code made from it (never the number, the email or the birth date itself), and the device remembers the refusal. If you think we got this wrong, contact support.
 
 ## 7. Security
 

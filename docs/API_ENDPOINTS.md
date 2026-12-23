@@ -47,7 +47,7 @@ endpoint (`/api/wallet/listOpenTasks`, `/api/tasks/noSuchOp`) answers **404 UNKN
 | `/api/platform/…` | `platformFees`, `platformStats`, `platformHighlights`, `trendingCategories` | – |
 | `/api/messages/…` | `listThreads`, `listMessages` | `sendMessage` |
 | `/api/notifications/…` | `listNotifications`, `getNotification`, `countUnreadNotifications`, `countUnreadFor`, `notificationSides` | `markNotificationsRead`, `registerPushToken`, `forgetPushToken` |
-| `/api/account/…` | `accountDeletionCheck` | `touchPresence`, `recordDevice`, `deleteMyAccount`, `endMySessions` |
+| `/api/account/…` | `accountDeletionCheck`, `myConsents`, `myDataCopy`, `myNominee` (migration 442) | `touchPresence`, `recordDevice`, `deleteMyAccount`, `endMySessions`, `recordConsent`, `setMyNominee` |
 | `/api/safety/…` | `listBlockedUsers` | `blockUser`, `unblockUser`, `reportContent` |
 | `/api/feedback/…` | `listFeedbackBoard`, `getFeedbackPost` | `sendFeedback`, `postFeedbackIdea`, `voteFeedbackIdea`, `commentFeedbackIdea` |
 | `/api/support/…` | `listTickets`, `getTicket` | `openTicket`, `replyTicket`, `resolveTicket` |

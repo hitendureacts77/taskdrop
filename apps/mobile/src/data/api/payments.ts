@@ -70,7 +70,7 @@ export async function callMoney<T>(body: Record<string, unknown>, failed: string
   // Money may have moved: what other screens read before is out of date (lib/freshness.ts).
   noteChange();
   if (error) {
-    // Never log the body: payout set-up carries a PAN and a bank or UPI id.
+    // Never log the body: payout set-up carries a name and a bank or UPI id.
     log.error('money request failed', { action: String(body.action) });
     throw await functionError(error, failed);
   }
@@ -120,7 +120,6 @@ export const moneySync = (taskId: string, simulate = false) =>
 
 export type PayoutSetupInput = {
   name: string;
-  pan: string;
   method: 'upi' | 'bank';
   upi?: string;
   accountNumber?: string;

@@ -6,7 +6,8 @@ import { scrubEvent, scrubText, scrubValue } from './scrub';
 import { cleanTapCrumb } from './tapCrumbs';
 import { sentryRelease } from './sentryRelease';
 import { PROFILE_RATE, replayRates } from './sentryRates';
-import { analyticsAllowed, subscribeConsent } from './consent';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { analyticsAllowed, keepOnDevice, subscribeConsent } from './consent';
 import { afterFirstPaint, getSentry, loadSentry, type SentrySdk } from './sentrySdk';
 
 /**
@@ -46,8 +47,8 @@ function sentryEnvironment(): string {
 }
 
 /**
- * Whether Sentry is running right now. On phones that is simply ENABLED. On the website it also needs the
- * person's OK (lib/consent.ts): nothing is initialised and nothing is sent until they accept.
+ * Whether Sentry is running right now. It needs the person's OK (lib/consent.ts), on the website and on phones
+ * (23 Dec 2026): nothing is initialised and nothing is sent until they accept.
  */
 let active = false;
 const IS_WEB = Platform.OS === 'web';
@@ -137,9 +138,8 @@ function runInit(Sentry: SentrySdk): void {
   }
 }
 
-/** Website only: the person said yes to crash reports, so start Sentry now (no-op if already on). */
+/** The person said yes to crash reports, so start Sentry now (no-op if already on). */
 export function enableOptionalMonitoring(): void {
-  if (!IS_WEB) return;
   try {
     initSentry(true);
   } catch {
@@ -147,9 +147,8 @@ export function enableOptionalMonitoring(): void {
   }
 }
 
-/** Website only: the person turned crash reports off, so stop Sentry and stop sending. */
+/** The person turned crash reports off, so stop Sentry and stop sending. */
 export function disableOptionalMonitoring(): void {
-  if (!IS_WEB) return;
   wanted = false;
   queued = [];
   if (!active) return;
@@ -161,20 +160,19 @@ export function disableOptionalMonitoring(): void {
   }
 }
 
-/** Whether a bug report can be sent right now (a release build with Sentry on, and on the web, the OK given). */
+/** Whether a bug report can be sent right now (a release build with Sentry on, and the OK given). */
 export function bugReportsOn(): boolean {
-  return ENABLED && (!IS_WEB || active);
+  return ENABLED && active;
 }
 
 /** Call once at startup, before the app registers. */
 export function installMonitoring(): void {
-  if (!IS_WEB || analyticsAllowed()) initSentry();
-  if (IS_WEB) {
-    subscribeConsent((c) => {
-      if (c?.analytics) enableOptionalMonitoring();
-      else disableOptionalMonitoring();
-    });
-  }
+  subscribeConsent((c) => {
+    if (c?.analytics) enableOptionalMonitoring();
+    else disableOptionalMonitoring();
+  });
+  if (!IS_WEB) void keepOnDevice(AsyncStorage);
+  else if (analyticsAllowed()) initSentry();
 
   setErrorReporter((err, context) => {
     warnDevError(err, context);

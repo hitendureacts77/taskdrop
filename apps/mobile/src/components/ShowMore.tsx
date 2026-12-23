@@ -4,11 +4,13 @@ import { useTheme } from '../providers/ThemeProvider';
 import { Icon } from './Icon';
 import { tx } from './primitives';
 import { useShowMore } from '../lib/useShowMore';
+import { useLayout } from '../lib/layout';
 
 export { useShowMore };
 
 /**
- * The one "Show more" for long lists (task 1.29): a full-width outlined button, "Show N more · M left", and a small
+ * The one "Show more" for long lists (task 1.29): an outlined button, full width on a phone and
+ * in the middle at its own width on desktop (rule 2: no page-wide buttons), "Show N more · M left", and a small
  * "Showing X of Y" line under it. Each tap reveals `step` more. Uses the side's accent (jade on Hire, royal blue on
  * Earn) through the theme.
  */
@@ -32,6 +34,8 @@ export function ShowMore({
   style?: React.ComponentProps<typeof View>['style'];
 }) {
   const t = useTheme();
+  const { desktop } = useLayout();
+  const width = desktop ? ({ alignSelf: 'center', minWidth: 260, paddingHorizontal: 28 } as const) : null;
   const left = Math.max(0, total - shown);
   if (left === 0 && !onLess) return null;
   const words = label ?? (step >= left && step > 1 ? `Show ${left} more` : `Show ${step} more`);
@@ -48,6 +52,7 @@ export function ShowMore({
           justifyContent: 'center',
           gap: 6,
           paddingVertical: 14,
+          ...width,
           borderRadius: 999,
           borderWidth: 1,
           borderColor: t.colors.line,
@@ -72,6 +77,7 @@ export function ShowMore({
             justifyContent: 'center',
             gap: 6,
             paddingVertical: left > 0 ? 10 : 14,
+            ...width,
             marginTop: left > 0 ? 4 : 0,
             borderRadius: 999,
             ...(left > 0 ? {} : { borderWidth: 1, borderColor: t.colors.line, backgroundColor: t.colors.surface }),

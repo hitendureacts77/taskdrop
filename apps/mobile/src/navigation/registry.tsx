@@ -40,6 +40,7 @@ import { MyTasksScreen } from '../screens/MyTasksScreen';
 import { TaskManageScreen } from '../screens/TaskManageScreen';
 import { NotificationsScreen } from '../screens/NotificationsScreen';
 import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen';
+import { PrivacyDataScreen } from '../screens/PrivacyDataScreen';
 import { InboxScreen } from '../screens/InboxScreen';
 import { AccountScreen } from '../screens/AccountScreen';
 import { HelpScreen } from '../screens/HelpScreen';
@@ -105,6 +106,7 @@ export const REGISTRY: Partial<Record<ScreenName, ComponentType>> = {
   get taskManage() { return TaskManageScreen; },
   get notifications() { return NotificationsScreen; },
   get notificationSettings() { return NotificationSettingsScreen; },
+  get privacyData() { return PrivacyDataScreen; },
   get inbox() { return InboxScreen; },
   get account() { return AccountScreen; },
   get help() { return HelpScreen; },
