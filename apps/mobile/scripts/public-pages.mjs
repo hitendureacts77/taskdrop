@@ -24,6 +24,7 @@ import { dark, light } from '../src/theme.ts';
 import { WALK_STEPS } from '../src/lib/walkthrough.ts';
 import { CATEGORIES, categorySlug } from '../src/lib/taskBrief/categories.ts';
 import { CATEGORY_PAGES, CITY_PAGE } from './category-pages.mjs';
+import { GUIDES_HUB, GUIDE_PAGES, guideLinks } from './guide-pages.mjs';
 import { HELP_ARTICLES, HELP_TOPICS } from '../src/lib/helpArticles.ts';
 import { DISPUTE_ACK_HOURS, DISPUTE_DECIDE_WORKING_DAYS, NOT_ALLOWED, SAFETY_CARD, SAFETY_CARD_TITLE } from '../src/legal/disputePolicy.ts';
 import { PUBLIC_EMAIL } from './web-env-guard.mjs';
@@ -199,6 +200,7 @@ export const PUBLIC_PAGES = [
         paragraphs: ['Taken from the task’s price when the customer releases payment. Joining and making offers is free.', article('setup-get-paid').body[0]],
         links: [{ label: 'See the fees', href: '/pricing' }],
       },
+      guideLinks('Guides for earning', ['earn-money-hyderabad-without-investment', 'online-task-scam'], { band: true }),
     ],
   },
   {
@@ -221,6 +223,7 @@ export const PUBLIC_PAGES = [
         paragraphs: ['Ask anyway. If it is legal and safe, you can post it under “Other”.'],
         links: [{ label: 'What tasks are not allowed', href: '/safety' }],
       },
+      guideLinks('Guides for hiring', ['pay-someone-to-stand-in-queue', 'house-shifting-checklist', 'urban-company-alternative-hyderabad', 'taskrabbit-alternative-india']),
     ],
   },
   {
@@ -273,6 +276,7 @@ export const PUBLIC_PAGES = [
         links: [{ label: 'Help centre', href: '/help-centre' }],
       },
       { kind: 'list', heading: 'What tasks are not allowed', intro: 'You cannot post, offer or ask for:', items: NOT_ALLOWED.map((x) => x.replace(/[;.]$/, '')), band: true },
+      guideLinks('Guide', ['online-task-scam']),
       { kind: 'alert', heading: 'In danger right now?', text: article('danger').body[0], link: { label: 'Call 112', href: 'tel:112' } },
     ],
   },
@@ -316,7 +320,7 @@ export const PUBLIC_PAGES = [
     title: 'About TaskDrop: ask for anything, nearby or online',
     description: 'TaskDrop is an app and website where you ask for anything in plain words, people send offers, and your money is held until you approve the work.',
     h1: 'What TaskDrop is',
-    lead: TAGLINE,
+    lead: 'TaskDrop is an Indian app and website for getting any task done, nearby or online. You say what you need, people send offers, and your money is held until you approve the work.',
     ctas: [{ label: 'Post a task', href: '/post' }, { label: 'Find tasks', href: '/find-work', earn: true }],
     sections: () => [
       {
@@ -343,6 +347,19 @@ export const PUBLIC_PAGES = [
           { label: 'How it works', text: 'Each step, for customers and workers.', href: '/how-it-works' },
           { label: 'Categories', text: 'The kinds of tasks people post.', href: '/categories' },
           { label: 'Request your area', text: 'Tell us where you want TaskDrop.', href: '/request-your-area' },
+          { label: 'Guides', text: 'Hiring, earning and staying safe.', href: '/guides' },
+        ],
+      },
+      {
+        kind: 'faq',
+        id: 'questions',
+        heading: 'Questions about TaskDrop',
+        band: true,
+        schema: true,
+        items: [
+          { q: 'Is TaskDrop a to-do list app?', a: ['No. Other products use a similar name for lists and team planning. This TaskDrop is where people in India ask for a real task to be done and pay the person who does it.'] },
+          { q: 'Where does TaskDrop work?', a: ['Online tasks work from anywhere. Nearby tasks start in Hyderabad and open in more places one by one.'] },
+          { q: 'What does TaskDrop cost?', a: [`Joining, posting and sending offers is free. A customer pays a ${SERVICE} service fee on top of the offer they accept, and ${COMMISSION} is taken from the worker’s price when it is paid.`] },
         ],
       },
     ],
@@ -363,6 +380,9 @@ export const PUBLIC_PAGES = [
   // the category pages (listed: false keeps them out of the menu and the footer) and the Hyderabad page (footer only)
   ...CATEGORY_PAGES,
   CITY_PAGE,
+  // the guides (plan 4.12): the hub is in the footer, each guide is linked from the hub and from related pages
+  GUIDES_HUB,
+  ...GUIDE_PAGES,
 ];
 
 /** Paths of the public pages, for the places that must agree on them. */
@@ -374,6 +394,8 @@ const FOOTER_LINKS = [
   { label: 'Refunds', href: '/refunds' },
   { label: 'Contact us', href: '/contact-us' },
   { label: 'Help and support', href: '/support' },
+  { label: 'Copyright', href: '/copyright' },
+  { label: 'Get the Android app', href: '/get' },
 ];
 
 // ---------------------------------------------------------------- the look
@@ -453,6 +475,15 @@ ol.plain li,ul.plain li{margin-bottom:8px}
 .qa h3{font-size:17px;margin:18px 0 6px}
 .qa h3:first-of-type{margin-top:0}
 .qa p{max-width:720px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:16px;background:var(--bg)}
+.scroll:focus-visible{outline:3px solid var(--t);outline-offset:2px}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:12px 14px;border-bottom:1px solid var(--line)}
+thead th{color:var(--ink);background:var(--surface2)}
+tbody th{color:var(--ink);font-weight:700}
+tbody tr:last-child>*{border-bottom:0}
+.after{margin:14px 0 0}
+.hero .by{font-size:14px;margin-top:14px}
 .alert{border:1px solid var(--signal);background:var(--signalSoft);border-radius:16px;padding:16px}
 .alert h2{font-size:18px;margin-bottom:6px}
 .alert a{color:var(--signal);font-weight:800}
@@ -479,8 +510,13 @@ const LOGO = '<svg width="28" height="28" viewBox="0 0 100 100" aria-hidden="tru
 const a = (href, text, extra = '') => `<a href="${esc(href)}"${extra}>${esc(text)}</a>`;
 const paras = (list) => list.map((p) => `<p>${esc(p)}</p>`).join('');
 
+/** 2026-12-23 -> "23 December 2026". */
+const longDate = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
 /** The visible text of a Q and A answer: its paragraphs joined by a blank line. FAQ data uses exactly this. */
 export const answerText = (paragraphs) => paragraphs.join('\n');
+
+const listLinks = (s) => (s.links ?? []).map((l) => `<p class="after">${a(l.href, l.label)}</p>`).join('');
 
 function renderSection(s, ctx) {
   const open = (extraClass = '') => `<section class="sec${s.band ? ' band' : ''}${extraClass}"${s.id ? ` id="${esc(s.id)}"` : ''}><div class="wrap">`;
@@ -506,8 +542,13 @@ function renderSection(s, ctx) {
       return `${open()}${head}${s.figure ? `<div class="fig ${s.tone}">${esc(s.figure)}</div>` : ''}<div class="intro">${paras(s.paragraphs)}${(s.links ?? []).map((l) => `<p>${a(l.href, l.label)}</p>`).join('')}</div>${close}`;
     case 'list': {
       const tag = s.ordered ? 'ol' : 'ul';
-      return `${open()}${head}${s.intro ? `<p>${esc(s.intro)}</p>` : ''}<${tag} class="plain">${s.items.map((i) => `<li>${esc(i)}</li>`).join('')}</${tag}>${close}`;
+      return `${open()}${head}${s.intro ? `<p>${esc(s.intro)}</p>` : ''}<${tag} class="plain">${s.items.map((i) => `<li>${esc(i)}</li>`).join('')}</${tag}>${listLinks(s)}${close}`;
     }
+    case 'table':
+      // The first column names the row; on a phone the table scrolls sideways inside its own box, never the page.
+      return `${open()}${head}${s.intro ? `<p class="intro">${esc(s.intro)}</p>` : ''}<div class="scroll" role="region" aria-label="${esc(s.heading)}" tabindex="0"><table><thead><tr>${s.head
+        .map((h) => (h ? `<th scope="col">${esc(h)}</th>` : '<td></td>'))
+        .join('')}</tr></thead><tbody>${s.rows.map(([first, ...rest]) => `<tr><th scope="row">${esc(first)}</th>${rest.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${listLinks(s)}${close}`;
     case 'faq':
       if (s.schema) ctx.faq.push(...s.items);
       return `${open()}${head}<div class="qa">${s.items.map((i) => `<h3>${esc(i.q)}</h3>${paras(i.a)}`).join('')}</div>${close}`;
@@ -563,6 +604,20 @@ export function pageData(page, ctx, canonical) {
       mainEntity: ctx.faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: answerText(f.a) } })),
     });
   }
+  if (page.published) {
+    graph.push({
+      '@type': 'Article',
+      headline: page.h1,
+      description: page.description,
+      image: `${canonical}/og.jpg`,
+      datePublished: page.published,
+      dateModified: page.updated,
+      inLanguage: 'en-IN',
+      mainEntityOfPage: url,
+      author: { '@type': 'Organization', name: 'TaskDrop', url: `${canonical}/about` },
+      publisher: { '@id': `${canonical}/#organisation` },
+    });
+  }
   if (page.path === '/help-centre') graph.push({ '@type': 'ContactPage', name: page.title, url });
   return { '@context': 'https://schema.org', '@graph': graph };
 }
@@ -593,7 +648,7 @@ ${data}${ctx.script ? `<script src="${esc(ctx.script)}" defer></script>` : ''}
 <a class="skip" href="#main">Skip to the page</a>
 <header class="top"><div class="wrap"><div class="bar"><a class="logo" href="/" aria-label="TaskDrop home">${LOGO}<b>taskdrop<span>.</span></b></a><nav class="main" aria-label="Main">${nav}</nav><a class="btn hire" href="/">Open the app</a></div></div></header>
 <main id="main">
-<div class="hero"><div class="wrap"><nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a> / ${page.parent ? `${a(page.parent.path, page.parent.nav)} / ` : ''}${esc(page.nav)}</nav><h1>${esc(page.h1)}</h1><p>${esc(page.lead)}</p>${ctas ? `<div class="row">${ctas}</div>` : ''}</div></div>
+<div class="hero"><div class="wrap"><nav class="crumb" aria-label="Breadcrumb"><a href="/">Home</a> / ${page.parent ? `${a(page.parent.path, page.parent.nav)} / ` : ''}${esc(page.nav)}</nav><h1>${esc(page.h1)}</h1><p>${esc(page.lead)}</p>${page.updated ? `<p class="by">By the TaskDrop team · Updated <time datetime="${esc(page.updated)}">${esc(longDate(page.updated))}</time></p>` : ''}${ctas ? `<div class="row">${ctas}</div>` : ''}</div></div>
 ${body}
 </main>
 <footer class="foot"><div class="wrap"><div class="cols"><div><div class="logo" style="font-size:17px">${LOGO}<b>taskdrop<span>.</span></b></div><p>${esc(TAGLINE)}</p><p>Email ${a(`mailto:${PUBLIC_EMAIL}`, PUBLIC_EMAIL)}</p></div><div>${PUBLIC_PAGES.filter((p) => p.listed !== false).map((p) => a(p.path, p.nav === 'Fees' ? 'Fees' : p.nav === 'Help' ? 'Help centre' : p.nav)).join('')}</div><div>${FOOTER_LINKS.map((l) => a(l.href, l.label)).join('')}</div></div></div></footer>

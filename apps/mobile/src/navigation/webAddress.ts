@@ -92,6 +92,7 @@ export const FRONT_DOOR_LINKS: readonly (readonly [path: string, label: string])
   [PUBLIC_FEES_PATH, 'Fees'],
   ['/safety', 'Safety'],
   ['/help-centre', 'Help centre'],
+  ['/guides', 'Guides'],
   ['/about', 'About'],
 ];
 
@@ -281,6 +282,14 @@ export const STATIC_PAGE_PATHS: readonly string[] = [
   // one page per category except Other (plan SEO step 2), then the Hyderabad page: same order as PUBLIC_PAGES
   ...CATEGORIES.filter((c) => c !== 'Other').map((c) => `/categories/${categorySlug(c)}`),
   '/hyderabad',
+  // the guides (plan 4.12, scripts/guide-pages.mjs)
+  '/guides',
+  '/guides/taskrabbit-alternative-india',
+  '/guides/urban-company-alternative-hyderabad',
+  '/guides/earn-money-hyderabad-without-investment',
+  '/guides/online-task-scam',
+  '/guides/pay-someone-to-stand-in-queue',
+  '/guides/house-shifting-checklist',
 ];
 
 export const KNOWN_PATHS: readonly string[] = ['/', '/get', ...FILE_APP_PATHS, ...STATIC_PAGE_PATHS, ...PUBLIC_PAGES.map((p) => `/${p}`)];
