@@ -19,7 +19,7 @@ will run at launch. Rows marked **not live yet** are built but not switched on.
 | D1 | **The Terms said wallet credits "cannot be withdrawn". They can.** Since migration 066 top-ups, earnings and refunds are one balance that is spendable and withdrawable. | `supabase/migrations/20260929163637_066_single_wallet_pool.sql:1-12`; `WalletScreen.tsx:70-73` | Terms "Your wallet" |
 | D2 | Privacy omitted the **PAN and legal name** asked before a first withdrawal (it appeared only in the deletion paragraph). | `20260929150000_066_razorpayx_hardening.sql:133-138, 335` | Privacy "What we collect" |
 | D3 | Privacy omitted **device records** (platform, app and OS version, install ID), **IP addresses** (sign-in throttling), **staff notes/tags** on accounts, and **reports/blocks**. | `092_app_controls.sql:286`; `088_sign_in_throttle_hardening.sql:55-141`; `045_otp_send_throttling.sql:27`; `071_crm.sql:38, 68`; `093_moderation.sql:1-15` | Privacy |
-| D4 | Provider list was missing **ImageKit, Vercel, Apple**, and wrongly implied nothing else touched maps. Android uses Google Maps, iPhone Apple Maps, web OpenStreetMap tiles. | `docs/MEDIA.md`; `MapPicker.native.tsx:149`; `MapPicker.tsx:1-3` | Privacy "Who sees it" |
+| D4 | Provider list was missing **ImageKit, Vercel, Apple**, and wrongly implied nothing else touched maps. Since plan 1.20 every map is MapLibre with OpenFreeMap (OpenStreetMap tiles as fallback), no Google or Apple maps (corrected 23 Dec 2026). | `docs/MEDIA.md`; `MapPicker.native.tsx:149`; `MapPicker.tsx:1-3` | Privacy "Who sees it" |
 | D5 | Privacy said sign-in is kept in secure storage "on Android". `expo-secure-store` also covers iPhone; the web keeps it in browser storage. | `lib/secureStorage.ts:1-14`; `lib/supabase.ts:16` | Privacy |
 | D6 | Privacy said codes are "deleted once used". Code only proves expiry (10 min) and a daily clean-up of expired rows. | `phone-auth/index.ts:52`; `101_inngest_background_jobs.sql:239` | Privacy "How long" |
 | D7 | Retention was missing the 30-day password-attempt log, 90-day notifications, 30-day live feed, 1-day IP counter. | see section 3.J | Privacy |
@@ -101,12 +101,17 @@ will run at launch. Rows marked **not live yet** are built but not switched on.
 |---|---|---|
 | Supabase | everything above; Mumbai region | `AGENTS.md` |
 | ImageKit | photos | `docs/MEDIA.md` |
-| Vercel | hosts web app and admin | `AGENTS.md` |
-| Razorpay | payment, refund, payout details | `functions/money/index.ts`; `functions/razorpay/index.ts` |
+| Cloudflare | hosts the website (visitor IP) | `wrangler.production.jsonc`; `.github/workflows/web-deploy.yml` |
+| Vercel | hosts the admin | `release-production.yml` |
+| Razorpay | payment and refund details | `functions/money/index.ts`; `functions/razorpay/index.ts` |
+| TaskDrop's bank | worker's name, UPI ID or bank account, amount | `docs/design/plan-b-money/DESIGN.md` (`manual_bank`) |
 | MSG91 | phone number + code text | `phone-auth/index.ts:174` |
-| Google | sign-in; Places search (called **directly from the device** with the `EXPO_PUBLIC` key, not via the `places-search` function, which no screen calls); Android map; Chrome speech for web voice typing | `lib/location.ts:293`; `MapPicker.native.tsx:149`; `lib/speech.ts:1-15` |
-| Apple | Sign in with Apple; iPhone map | `app.json:19`; `MapPicker.native.tsx:149` (provider undefined on iOS) |
-| OpenStreetMap | search words, pin position, tile requests (IP) | `lib/location.ts:239, 329`; `MapPicker.tiles.tsx` |
+| WhatsApp (Meta) | the sign-in message, phone number, our reply; rows cleared after a day. Off on production on 23 Dec 2026 | `functions/whatsapp-webhook/index.ts`; migration 281 |
+| Google | sign-in; Places search and area names, asked **by our server** (`places-search`), point rounded to about 1 km; App Check; Chrome and Android speech | `functions/places-search/index.ts`; `lib/placesServerOnly.test.ts`; `lib/speech.ts` |
+| Google Gemini (free tier) | AI helper text, chat messages about money, daily totals for staff; contacts masked, length capped | `functions/ai-helper/index.ts`; `functions/api/chatGuard.ts`; `_shared/aiCheck.ts` |
+| Apple | Sign in with Apple; iPhone speech (iOS app not live) | `app.json`; `lib/speechNative.ts` |
+| OpenFreeMap, OpenStreetMap tiles | map area and device IP | `lib/mapStyle.ts`; `MapPicker.tiles.tsx` |
+| Nominatim, Photon (komoot) | search words or a rounded point, from our server | `functions/places-search/index.ts` |
 | Expo | push messages | `functions/inngest/jobs.ts:159, 196` |
 | Sentry | crash reports, logs, counters, 5% session replay (all text/images/icons masked; web has no replay), `sendDefaultPii:false`; phones and web only after a yes (`lib/consent.ts`) | `lib/monitoring.ts:21, 40-61` |
 | Inngest | names and amounts, never phone/email/bank/UPI | `functions/inngest/jobs.ts:47, 274`; `103_user_sync.sql:8-14` |
