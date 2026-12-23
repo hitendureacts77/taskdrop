@@ -1611,6 +1611,7 @@ If Razorpay says no to 1, the direct-pay pilot stays the way to start.
 
 **Waiting for replies from these companies (checked 19 Dec: no real answers yet, only automatic ones).**
 
+- **Kotak Mahindra Bank** (escrow): details emailed 22 Dec; they asked for a document about TaskDrop. The general proposal PDF is ready (23 Dec), waiting for your sending it.
 - **Castler** (escrow): emailed 19 Dec; contact form 18 Dec. No reply yet.
 - **Decentro** (escrow and UPI payouts): emailed 18 and 19 Dec. No reply yet.
 - **ICICI Bank** (escrow and bulk payouts): emailed 18 and 19 Dec. Received the 18 Dec emails and promised a reply within 1 working day.
@@ -8624,6 +8625,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 
 ## Changelog
 
+- **2026-12-23 (Escrow and payment proposal PDF · Done 23 Dec 2026; waiting for your sending it and the replies)** [x] S.4: Kotak asked for a document that explains TaskDrop, and you want one PDF for every bank and payment provider. The 6-page PDF names no bank: how the app works, how the money would move, release and refund rules, controls, business details and questions for the provider. It is kept outside this repository because it holds business contact details.
 - **2026-12-22 (Search optimisation is live on staging · Done 22 Dec)** [x] PR 1149 merged; the 14 category pages, Hyderabad and the new Home title and links were checked on taskdrop.in and the Cloudflare staging site. The code check went red after the merge for another reason: a new security notice for `plist`, an Expo build tool. Our copy does not contain the flawed part, so it is recorded as a dated exception (review by 17 Jan 2027).
 - **2026-12-21 (Search optimisation · Done 21 Dec 2026; staging, production with the next release)** [x] Google now sees the real Home page (it was showing "Sign in · TaskDrop"), 14 category pages plus Hyderabad were added, and Home links to every public page. All 33 sitemap addresses were checked for one heading, own title and description, and a canonical link; business data for Google is fuller. Waiting for you: Approve the release, a yes to switch off the old Vercel copy (taskdrop-production.vercel.app), and task 6.4 after the address move (5.10).
 - **2026-12-21 (Walkthrough fixes · Done 21 Dec)** [x] 1.42 items 4 to 19 are fixed on staging (PRs 1141, 1142, 1143, 1145 to 1148) and tried in Chrome. Two database tests that could fail by chance on a random ID are fixed too. The phone app gets them with the next app update; production with the next release.
