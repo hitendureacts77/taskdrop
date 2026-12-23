@@ -154,7 +154,7 @@ test('security.txt names the support address and page, an expiry and the canonic
   assert.ok(withMail.split(NL).includes('Contact: mailto:taskdropsupport@gmail.com'));
   assert.ok(withMail.split(NL).includes(`Contact: ${SUPPORT_URL}`));
   assert.ok(withMail.split(NL).includes(`Expires: ${SECURITY_TXT_EXPIRES}`));
-  assert.ok(withMail.split(NL).includes('Canonical: https://taskdrop.in/.well-known/security.txt'));
+  assert.ok(withMail.split(NL).includes('Canonical: https://staging.taskdrop.in/.well-known/security.txt'));
   const noMail = securityTxt('', new Date('2026-11-03'));
   assert.ok(noMail.split(NL).includes(`Contact: mailto:${PUBLIC_EMAIL}`));
   assert.ok(noMail.split(NL).includes(`Contact: ${SUPPORT_URL}`));
@@ -173,7 +173,7 @@ test('security.txt names the address the build is served from (production has it
   const prod = securityTxt('help@example.in', new Date('2026-11-03'), 'https://taskdrop-production.vercel.app');
   assert.ok(prod.split(NL).includes('Canonical: https://taskdrop-production.vercel.app/.well-known/security.txt'));
   assert.ok(prod.split(NL).includes('Contact: https://taskdrop-production.vercel.app/?page=support'));
-  assert.ok(!prod.includes('https://taskdrop.in'), 'no staging address in the production file');
+  assert.ok(!prod.includes('https://staging.taskdrop.in'), 'no staging address in the production file');
 });
 
 test('originOf: EXPO_PUBLIC_APP_URL wins when it is a plain https address, otherwise staging\'s', () => {

@@ -213,7 +213,7 @@ export async function previewFor({ kind = 'task', id, origin, index }, env = {},
 // fetch to somewhere else. taskdrop.in, www, the Vercel project addresses, the two Cloudflare Workers' workers.dev
 // addresses, and localhost for tests.
 const HOST =
-  /^(?:(?:www\.)?taskdrop\.in|taskdrop[a-z0-9-]*\.vercel\.app|taskdrop-(?:staging|production)\.hitendureacts\.workers\.dev|localhost(?::\d+)?|127\.0\.0\.1(?::\d+)?)$/i;
+  /^(?:(?:(?:www|staging)\.)?taskdrop\.in|taskdrop[a-z0-9-]*\.vercel\.app|taskdrop-(?:staging|production)\.hitendureacts\.workers\.dev|localhost(?::\d+)?|127\.0\.0\.1(?::\d+)?)$/i;
 export const isOwnHost = (host) => HOST.test(String(host ?? ''));
 
 /**

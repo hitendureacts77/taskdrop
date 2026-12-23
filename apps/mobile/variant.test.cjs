@@ -99,9 +99,10 @@ test('the guard refuses test shortcuts and test keys in production', () => {
 test('the guard refuses staging settings in production and production settings in staging', () => {
   assert.equal(v.checkVariant({ ...PROD_OK, EXPO_PUBLIC_SENTRY_ENVIRONMENT: 'beta' }, { androidBuild: true }).length, 1);
   assert.equal(v.checkVariant({ ...PROD_OK, EXPO_PUBLIC_APP_ENV: 'staging' }, { androidBuild: true }).length, 1);
-  assert.equal(v.checkVariant({ ...PROD_OK, EXPO_PUBLIC_APP_URL: 'https://taskdrop.in' }, { androidBuild: true }).length, 1);
+  assert.equal(v.checkVariant({ ...PROD_OK, EXPO_PUBLIC_APP_URL: 'https://staging.taskdrop.in' }, { androidBuild: true }).length, 1);
   assert.equal(v.checkVariant({ ...PROD_OK, EXPO_PUBLIC_APP_URL: 'https://taskdrop-staging.hitendureacts.workers.dev' }, { androidBuild: true }).length, 1);
-  assert.equal(v.checkVariant({ ...PROD_OK, EXPO_PUBLIC_APP_URL: 'https://www.taskdrop.in/' }, { androidBuild: true }).length, 1);
+  // production's own names since the swap (plan 5.10)
+  for (const url of ['https://taskdrop.in', 'https://www.taskdrop.in/']) assert.deepEqual(v.checkVariant({ ...PROD_OK, EXPO_PUBLIC_APP_URL: url }, { androidBuild: true }), []);
   assert.equal(v.checkVariant({ APP_VARIANT: 'staging', EXPO_PUBLIC_SUPABASE_URL: PROD_URL }).length, 1);
   // the staging website's Vercel project labels its error reports "production" (a label only): not a mix-up
   assert.deepEqual(v.checkVariant({ APP_VARIANT: 'staging', EXPO_PUBLIC_SENTRY_ENVIRONMENT: 'production' }), []);

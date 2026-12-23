@@ -9,7 +9,7 @@ import { SHARE_ASK, STAGING_SITE, taskLink, taskShare } from './taskShare.ts';
 test('taskLink: the website address /task/<id> from the origin', () => {
   assert.equal(taskLink('https://taskdrop.in', 'abc-123'), 'https://taskdrop.in/task/abc-123');
   assert.equal(taskLink('https://taskdrop.in/', 'abc'), 'https://taskdrop.in/task/abc');
-  assert.equal(taskLink(STAGING_SITE, 'a b/c'), 'https://taskdrop.in/task/a%20b%2Fc');
+  assert.equal(taskLink(STAGING_SITE, 'a b/c'), 'https://staging.taskdrop.in/task/a%20b%2Fc');
 });
 
 test('taskLink: no link without a real origin or an id', () => {

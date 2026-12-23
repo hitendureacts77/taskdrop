@@ -75,6 +75,7 @@ test('people, other methods, bad ids and unknown hosts get the plain files, with
     req('/task/not-a-uuid'),
     req(`/profile/${ID}`, { host: 'evil.example.com' }),
     req(`/profile/${ID}`, { host: 'taskdrop.in.evil.com' }),
+    req(`/profile/${ID}`, { host: 'evil-staging.taskdrop.in' }),
   ];
   for (const r of cases) {
     const seen = [];
@@ -103,4 +104,10 @@ test('when the files do not answer with the app page, it is passed on as it is',
   assert.equal(res.status, 404);
   const img = await respond(req(`/task/${ID}`), { ...env, ...assets({ type: 'image/png' }) }, api());
   assert.equal(img.headers.get('content-type'), 'image/png');
+});
+
+test('link previews answer on both web addresses since the swap (plan 5.10)', async () => {
+  const { isOwnHost } = await import('../api/_taskOg.mjs');
+  for (const h of ['taskdrop.in', 'www.taskdrop.in', 'staging.taskdrop.in']) assert.equal(isOwnHost(h), true, h);
+  for (const h of ['x.taskdrop.in', 'staging.taskdrop.in.evil.com', 'evil-staging.taskdrop.in']) assert.equal(isOwnHost(h), false, h);
 });

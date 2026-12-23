@@ -52,7 +52,7 @@ jobs:
       - name: the test site stays hidden
         if: always()
         env:
-          SITE: ${{ vars.STAGING_WEB_URL || 'https://taskdrop.in' }}
+          SITE: ${{ vars.STAGING_WEB_URL || 'https://staging.taskdrop.in' }}
         run: node scripts/seo-check.mjs "$SITE" --hidden
 
   # Review H18: the weekly look at what runs out. Prints docs/USAGE_LIMITS.md in the run summary, with the one
