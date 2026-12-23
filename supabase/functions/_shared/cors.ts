@@ -11,12 +11,14 @@
  * The list is the `ALLOWED_ORIGINS` secret (comma-separated, exact origins). When it is not set, the
  * default is the STAGING list below. Production sets it in Step 5 (5.9, 5.10) to its own web addresses
  * only (the addresses Vercel makes for the production projects), with no taskdrop.in, no localhost and
- * no staging address. taskdrop.in is staging's since 5 Nov 2026 (plan decision 1).
+ * no staging address. taskdrop.in was staging's from 5 Nov to 23 Dec 2026, then production's (plan 5.10).
  */
 
 /** Staging: the website's own addresses, the two addresses Vercel makes, and a dev server on this computer. */
 export const STAGING_ORIGINS = [
-  "https://taskdrop.in", // staging's own name (plan 5.0b); production uses Vercel's addresses (5.10)
+  "https://staging.taskdrop.in", // staging's own name since the swap of 23 Dec 2026 (plan 5.10)
+  // Until the swap is proven the old staging names stay too; they come out in the next change (docs/ADDRESS_SWAP.md).
+  "https://taskdrop.in",
   "https://www.taskdrop.in",
   "https://taskdrop-five.vercel.app",
   "https://taskdrop-git-redesigned-20-hitenduteam.vercel.app",

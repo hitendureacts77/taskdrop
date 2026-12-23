@@ -22,9 +22,9 @@ const STAGING_SUPABASE_REF = 'wjxvingpfbfvkfqhrguj';
 const STAGING_EAS_PROJECT_ID = '08aa002b-4eea-4952-a62a-ec9245e77953';
 /**
  * Web addresses that belong to staging. A production build may not use one as its app address.
- * Plan task 5.10, option B (swapping taskdrop.in onto production) means removing the first two here.
+ * taskdrop.in and www.taskdrop.in are production's since the swap of 23 Dec 2026 (plan 5.10, docs/ADDRESS_SWAP.md).
  */
-const STAGING_HOSTS = ['taskdrop.in', 'www.taskdrop.in', 'admin.taskdrop.in', 'taskdrop-five.vercel.app',
+const STAGING_HOSTS = ['staging.taskdrop.in', 'admin.staging.taskdrop.in', 'admin.taskdrop.in', 'taskdrop-five.vercel.app',
   'taskdrop-staging.hitendureacts.workers.dev'];
 
 const VARIANTS = {
