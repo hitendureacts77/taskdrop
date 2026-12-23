@@ -25,7 +25,7 @@ const UPDATED = '23 December 2026';
 const TERMS_UPDATED = '23 December 2026';
 const who = company.entity;
 // "Acme Pvt Ltd runs TaskDrop", or just "TaskDrop" until the entity is set.
-const named = who !== 'TaskDrop';
+const named = who.toLowerCase() !== 'taskdrop';
 const reach = contactLine(company.email);
 const officer = [
   company.grievanceName ? `Grievance Officer: ${company.grievanceName}` : 'Grievance Officer',
