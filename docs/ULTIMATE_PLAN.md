@@ -5966,6 +5966,8 @@ draft the dispute policy and safety rules
 - [x] `/about` says what TaskDrop is and that it is not a to-do list app. Home, Earn, Categories, Safety and the footer link to the guides.
 - [x] `scripts/seo-check.mjs`, every Monday: reads the live site like a search engine and names any page that is blocked, broken or linked from nowhere.
 
+- [x] Real app pictures with alt text on How it works, Earn and About, from the SEO checklist you sent on 23 Dec. Everything else on that list was already done, or needs the swap (Search Console, links from other sites).
+
 **Next, after the swap:** Search Console (6.4), then one improved or new page a week from real numbers.
 </details>
 
@@ -8641,6 +8643,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 
 ## Changelog
 
+- **2026-12-23 (App pictures on the public pages · Done 23 Dec 2026)** [x] 4.12: six real app screens with alt text on How it works, Earn and About.
 - **2026-12-23 (SEO engine · Done 23 Dec 2026; waiting for your "swap now" so Google can see it)** [x] 4.12: the RomeoSEO skills installed, six guides, a clearer About page and a weekly SEO check. `taskdrop.in` is still hidden from Google because it is the test site (5.10).
 - **2026-12-23 (Escrow and payment proposal PDF · Done 23 Dec 2026; waiting for your sending it and the replies)** [x] S.4: Kotak asked for a document that explains TaskDrop, and you want one PDF for every bank and payment provider. The 6-page PDF names no bank: how the app works, how the money would move, release and refund rules, controls, business details and questions for the provider. It is kept outside this repository because it holds business contact details.
 - **2026-12-22 (Search optimisation is live on staging · Done 22 Dec)** [x] PR 1149 merged; the 14 category pages, Hyderabad and the new Home title and links were checked on taskdrop.in and the Cloudflare staging site. The code check went red after the merge for another reason: a new security notice for `plist`, an Expo build tool. Our copy does not contain the flawed part, so it is recorded as a dated exception (review by 17 Jan 2027).
