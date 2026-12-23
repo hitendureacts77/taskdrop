@@ -58,6 +58,10 @@ export async function answerConsent(page: Page): Promise<void> {
 export async function agreeToNotice(page: Page, timeout = 8_000): Promise<void> {
   const box = page.getByRole("checkbox", { name: /^I agree to TaskDrop using my data/ });
   if (!(await box.waitFor({ timeout }).then(() => true, () => false))) return;
+  // On a fresh browser "How staging works" opens over the notice, sometimes a moment later: close it first.
+  const staging = page.getByRole("button", { name: "Got it", exact: true });
+  await staging.waitFor({ timeout: 4_000 }).then(() => staging.click(), () => undefined);
+  await expect(staging).toHaveCount(0);
   await box.click();
   await page.getByRole("checkbox", { name: /^I have read and accept the Terms/ }).click();
   await page.getByRole("button", { name: "Agree and continue" }).click();
@@ -99,7 +103,8 @@ export async function signInWithPhone(page: Page, phone: string): Promise<void> 
     const typed = await typeTestCode(page, 10_000).then(() => true, () => false);
     if (typed) await agreeToNotice(page);
     // The menu item, exactly: the sign-in page itself says "money held until you approve".
-    const signedIn = page.getByText("Money", { exact: true }).first();
+    // On a fresh browser "How TaskDrop works" may already be open over the menu; closeStagingCard skips it.
+    const signedIn = page.getByText("Money", { exact: true }).or(page.getByRole("heading", { name: "How TaskDrop works", exact: true })).first();
     await Promise.race([signedIn.waitFor({ timeout: 30_000 }).catch(() => null), page.waitForTimeout(30_000)]);
     page.off("response", watch);
     if (await signedIn.isVisible().catch(() => false)) {
