@@ -35,11 +35,14 @@ test("payeeChangeRefusal: only working details wait, and only while a payment is
 });
 
 test("readPayee: checks every field and keeps only what was asked for", () => {
-  const upi = readPayee(USER, { name: " Asha  Rao ", pan: "abcpe1234f", method: "upi", upi: "Asha@okhdfc" });
+  const upi = readPayee(USER, { name: " Asha  Rao ", pan: "abcpe1234f", method: "upi", upi: "Asha@okhdfc" }, { needsPan: true });
   assert.deepEqual(upi, { userId: USER, name: "Asha Rao", pan: "ABCPE1234F", method: "upi", upi: "asha@okhdfc" });
-  const bank = readPayee(USER, { name: "Ravi Kumar", pan: "ABCPK1234F", method: "bank", accountNumber: "1234 5678 9012", ifsc: "hdfc0001234" });
+  const bank = readPayee(USER, { name: "Ravi Kumar", pan: "ABCPK1234F", method: "bank", accountNumber: "1234 5678 9012", ifsc: "hdfc0001234" }, { needsPan: true });
+  // TaskDrop's own account: no PAN is asked, and one an older app sends is dropped.
+  assert.deepEqual(readPayee(USER, { name: "Asha Rao", pan: "ABCPE1234F", method: "upi", upi: "asha@okhdfc" }), { userId: USER, name: "Asha Rao", method: "upi", upi: "asha@okhdfc" });
+  assert.ok(!("error" in readPayee(USER, { name: "Asha Rao", method: "upi", upi: "asha@okhdfc" })));
   assert.deepEqual(bank, { userId: USER, name: "Ravi Kumar", pan: "ABCPK1234F", method: "bank", accountNumber: "123456789012", ifsc: "HDFC0001234" });
-  assert.ok("error" in readPayee(USER, { name: "Asha Rao", pan: "ABCCE1234F", method: "upi", upi: "a@okhdfc" }), "a company PAN (4th letter not P) is refused");
+  assert.ok("error" in readPayee(USER, { name: "Asha Rao", pan: "ABCCE1234F", method: "upi", upi: "a@okhdfc" }, { needsPan: true }), "a company PAN (4th letter not P) is refused");
   assert.ok("error" in readPayee(USER, { name: "Asha Rao", pan: "ABCPE1234F", method: "upi", upi: "not-an-id" }));
   assert.ok("error" in readPayee(USER, { name: "Asha Rao", pan: "ABCPE1234F", method: "bank", accountNumber: "12", ifsc: "HDFC0001234" }));
   assert.ok("error" in readPayee(USER, { name: "Asha Rao", pan: "ABCPE1234F", method: "bank", accountNumber: "123456789", ifsc: "HDFC1001234" }));

@@ -6,6 +6,7 @@ import { useAuth } from './src/providers/AuthProvider';
 import { NavProvider } from './src/providers/NavProvider';
 import { ScreenHost } from './src/navigation/ScreenHost';
 import { AgeGate } from './src/components/AgeGate';
+import { ConsentGate } from './src/components/ConsentGate';
 import { ResumePost } from './src/components/ResumePost';
 import { Overlays } from './src/components/Overlays';
 import { AccountPrompt } from './src/components/AccountPrompt';
@@ -54,6 +55,7 @@ function Routes() {
         >
           <ScreenBoundary home={session || guest ? 'home' : 'splash'}>
             <AgeGate>
+            <ConsentGate>
               <ScreenHost />
               <ResumePost />
               {/* Inside AgeGate, like the phone apps (NativeRoot): it opens only once the screens are really there. */}
@@ -62,6 +64,7 @@ function Routes() {
                 <WalkthroughHost />
                 <OfferWonLazy />
               </ErrorBoundary>
+            </ConsentGate>
             </AgeGate>
           </ScreenBoundary>
           <ErrorBoundary silent>

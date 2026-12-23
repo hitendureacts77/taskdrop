@@ -154,7 +154,6 @@ function AgeCheck({
   // Desktop (task 1.27): the frame's plain 440 px column, centred, one 48 px Continue, Sign out as a text button.
   if (desktop) {
     return (
-      <Screen padded={false}>
         <DesktopSetupPanel
           bare
           actions={
@@ -174,7 +173,6 @@ function AgeCheck({
             <BirthDateField value={dob} onChange={setDob} onSubmit={() => void submit()} autoFocus />
           </View>
         </DesktopSetupPanel>
-      </Screen>
     );
   }
 

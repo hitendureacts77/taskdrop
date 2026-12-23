@@ -40,12 +40,12 @@ export const ACCOUNT_WRITES: ReadonlySet<string> = new Set([
   'sendMessage', 'setDefaultPayoutDestination', 'setPromoAlerts', 'setNotificationSettings', 'setRepeat', 'setTaskDue', 'setTaskClosed', 'raiseTopUp', 'setSaved', 'setWeeklyGoal', 'startPromotion', 'startTask',
   'submitProof', 'submitReview', 'unblockUser', 'updateBid', 'updateListing', 'updateProfile', 'updateProfileExtras',
   'voteFeedbackIdea', 'huntLook', 'huntSendFind', 'huntAcceptFind', 'huntDeclineFind', 'huntAskPart', 'setMapSharing', 'setMapAudience', 'clearMapSpot',
-  'hideLearnedSkill',
+  'hideLearnedSkill', 'setMyNominee',
 ]);
 
 /** Writes the app makes on its own (presence, ad counters, devices): signed out they simply do not happen. */
 export const QUIET_WRITES: ReadonlySet<string> = new Set([
-  'markNotificationsRead', 'recordAdClick', 'recordAdImpression', 'recordPromoView', 'recordBirthDate', 'useAgeFix', 'recordDevice', 'registerPushToken', 'forgetPushToken',
+  'markNotificationsRead', 'recordAdClick', 'recordAdImpression', 'recordPromoView', 'recordBirthDate', 'useAgeFix', 'recordConsent', 'recordDevice', 'registerPushToken', 'forgetPushToken',
   'settleClearedEarnings', 'touchPresence',
 ]);
 

@@ -40,6 +40,7 @@ export type ScreenName =
   | 'taskManage'
   | 'notifications'
   | 'notificationSettings'
+  | 'privacyData'
   | 'inbox'
   | 'account'
   | 'help'

@@ -14,7 +14,6 @@ import {
 } from 'react-native';
 import { Screen, cardSurface } from '../components/ui';
 import { Icon } from '../components/Icon';
-import { ConsentSetting } from '../components/ConsentBanner';
 import { BlockedPeopleCard } from '../components/BlockedPeopleCard';
 import { Badge, ConfirmDialog, Field, PrimaryButton, SwipeTabs, TopBar, UnderlineTabs } from '../components/kit';
 import { nameCarriesContact } from '../lib/mask';
@@ -547,7 +546,20 @@ export function AccountScreen() {
                 <Icon name="chevronRight" size={16} color={t.colors.muted} />
               </Pressable>
             </View>
-            <ConsentSetting style={card} />
+            <View style={card}>
+              <Pressable
+                onPress={() => go('privacyData')}
+                accessibilityRole="button"
+                testID="account-privacy-data"
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 44, opacity: pressed ? 0.7 : 1 })}
+              >
+                <View style={{ flex: 1 }}>
+                  <RNText style={tx('800', 15, t.colors.ink)}>Privacy & data</RNText>
+                  <RNText style={tx('400', 12, t.colors.muted, { marginTop: 2 })}>What you agreed to, your data, and a nominee</RNText>
+                </View>
+                <Icon name="chevronRight" size={16} color={t.colors.muted} />
+              </Pressable>
+            </View>
             <View style={card}>
               <RNText style={tx('800', 15, t.colors.ink)}>Mode</RNText>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>

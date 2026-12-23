@@ -1,6 +1,6 @@
 # Terms of Service
 
-_Last updated 19 December 2026._
+_Last updated 23 December 2026._
 
 These terms are an agreement between you and [LEGAL ENTITY NAME], which runs TaskDrop. By creating an account or using TaskDrop you agree to them, to the Privacy Policy, and to the copyright rules on the Copyright page.
 
@@ -49,7 +49,7 @@ You can report a person or a post from the app, and block a person. Our team rev
 - Payment is held. When a customer accepts an offer, they pay the price plus the Service fee, through Razorpay. Each job is paid for on its own. TaskDrop holds the money until the job is approved.
 - Approval. When the worker marks the job done, the customer approves it or asks for changes within the review period shown on the job. If they do neither, the payment is released to the worker automatically.
 - Earnings. When a job is approved, the price less the TaskDrop fee is sent by TaskDrop to the worker’s UPI ID or bank account, usually within one working day.
-- Getting paid. TaskDrop keeps no balance for you. To be paid for a job you must first give your full name as on your PAN card, your PAN, and a UPI ID or bank account, which TaskDrop keeps privately to send you the money. We may hold, delay or refuse a payout that looks like fraud or that the law requires us to stop, and payments and payouts can be paused for a while.
+- Getting paid. TaskDrop keeps no balance for you. To be paid for a job you must first give the name on your bank account and a UPI ID or bank account, which TaskDrop keeps privately to send you the money. We may hold, delay or refuse a payout that looks like fraud or that the law requires us to stop, and payments and payouts can be paused for a while.
 - Cancelling. If a job is cancelled before work starts, the customer gets their money back the way the app shows when cancelling. If the customer cancels after the worker has started, the worker is paid the cancellation fee for the time they put in, and the rest is refunded.
 - Chat. The chat for a job opens once the job is locked with a helper and closes 2 days after the job is finished. Its messages and photos are then deleted, unless a dispute or a report is still open, in which case they are kept until it is decided.
 - Disputes. Either side can report a problem on a job, and the held money stays held until TaskDrop decides. TaskDrop looks at the job, its chat and the proof of work, and decides who receives the held money: either the worker is paid, or the customer is refunded what they paid for the job, or the money is split between them. We aim to acknowledge a report within 24 hours and decide within 3 working days. That decides the held money on TaskDrop; it does not take away any other legal right you have. Reporting a job without a real reason, again and again, may lead us to limit your account.

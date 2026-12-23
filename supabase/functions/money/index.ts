@@ -14,7 +14,7 @@ import { PLATFORM_HEADER, VERSION_HEADER } from "../_shared/controls.ts";
 import {
   AMOUNT_TOO_BIG_CODE, AMOUNT_TOO_BIG_MESSAGE, AmountTooBig, MONEY_PAUSED_CODE, MONEY_PAUSED_MESSAGE, refusedWhilePaused,
   type Environment, fundSyncStatus, holdSyncStatus, makeProvider, type MoneyProvider, mustSignInAgain, payeeChangeRefusal, readPayee, runCapture, runMoves, UnknownOutcome,
-  SIGN_IN_AGAIN_CODE, SIGN_IN_AGAIN_MESSAGE, usesRazorpayKeys,
+  SIGN_IN_AGAIN_CODE, SIGN_IN_AGAIN_MESSAGE, SIGN_IN_AGAIN_REMOVE_MESSAGE, usesRazorpayKeys,
 } from "../_shared/money/index.ts";
 
 /**
@@ -25,7 +25,8 @@ import {
  *   checkout       the poster's payment page for a hired task (one Razorpay Order per hire, re-used)
  *   sync           ask the provider whether that payment arrived (the webhook usually got there first);
  *                  on staging with the simulated provider, `simulate: true` is the test payment itself
- *   payout-setup   a worker's "Get paid": name, PAN and UPI or bank go straight to Razorpay, never stored
+ *   payout-setup   a worker's "Get paid": name and UPI or bank, kept in a private table only the server reads (341)
+ *   payout-remove  (442) remove those details, unless money still needs them
  *   payout-status  re-read a pending payee account
  *   settle         run a task's waiting release or refund now, so people see it happen (Inngest retries)
  *   fund-checkout  (292) the poster's payment for an invite round: authorised now, collected on accept
@@ -124,7 +125,7 @@ Deno.serve(guarded("money", async (req: Request) => {
   if (body.action === "payout-setup") {
     // Typing bank details again and again is not a normal flow: 5 a minute is plenty.
     if (!(await withinRate(admin, userId, "payee", 5))) return json(refuse(TOO_FAST, "RATE_LIMITED", { retryable: true }), 429);
-    const input = readPayee(userId, body as Record<string, unknown>);
+    const input = readPayee(userId, body as Record<string, unknown>, { needsPan: cfg.provider === "razorpay_route" });
     if ("error" in input) return json(refuse(input.error, "INVALID"), 400);
     input.email = ownEmail(user.email);
     input.phone = user.phone ? `+${user.phone.replace(/^\+/, "")}` : null;
@@ -189,6 +190,24 @@ Deno.serve(guarded("money", async (req: Request) => {
     }
     await logServer("info", "money", "payee account saved", { user_id: userId, provider: provider.name, status: result.status });
     return json({ ok: true, status: result.status, hint: result.hint });
+  }
+
+  // Works while money is paused: taking your own details back moves no money.
+  if (body.action === "payout-remove") {
+    if (!(await withinRate(admin, userId, "payee", 5))) return json(refuse(TOO_FAST, "RATE_LIMITED", { retryable: true }), 429);
+    // Always a fresh sign-in: adding new details after a removal counts as a first set-up, which needs none.
+    const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    if (!freshSignIn(tokenAmr(jwt), Math.floor(Date.now() / 1000))) {
+      return json(refuse(SIGN_IN_AGAIN_REMOVE_MESSAGE, SIGN_IN_AGAIN_CODE), 409);
+    }
+    const { data: why, error } = await admin.rpc("plan_b_remove_payee", { p_user: userId });
+    if (error) {
+      await captureServerError(error, { fn: "money", step: "payout-remove" });
+      return json(refuse("Could not remove your details. Nothing was changed. Please try again.", "SAVE_FAILED", { retryable: true }), 500);
+    }
+    if (typeof why === "string") return json(refuse(why, "PAYMENT_OPEN"), 409);
+    await logServer("info", "money", "payee details removed", { user_id: userId });
+    return json({ ok: true });
   }
 
   if (body.action === "payout-status") {

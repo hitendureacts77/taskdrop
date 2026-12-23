@@ -63,6 +63,8 @@ export function PrimaryButton({
       accessibilityRole="button"
       accessibilityLabel={explained ? `${label}. ${disabledReason}` : label}
       accessibilityState={{ disabled: Boolean(off) }}
+      // On the website only this tells a screen reader it is off. Not while the reason shows: that button answers a tap.
+      disabled={Boolean(off) && !explained}
       style={({ pressed, hovered }: PressState) => [
         {
           borderRadius: 999,

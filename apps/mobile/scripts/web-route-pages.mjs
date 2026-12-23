@@ -115,6 +115,7 @@ export const APP_ROUTES = [
   '/notifications/settings',
   '/profile',
   '/account',
+  '/account/privacy',
   '/post',
   '/saved',
   '/help',

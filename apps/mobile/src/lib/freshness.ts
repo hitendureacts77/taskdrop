@@ -52,7 +52,7 @@ export const NEVER_REUSE: ReadonlySet<string> = new Set([
   // people map (migration 159): a spot and a consent choice are never shown from a stale copy
   'mapPeople', 'mapSharing',
   // account state and admin numbers
-  'accountDeletionCheck', 'ageStatus', 'isAdmin', 'platformStats',
+  'accountDeletionCheck', 'ageStatus', 'myConsents', 'myDataCopy', 'myNominee', 'isAdmin', 'platformStats',
 ]);
 
 /**

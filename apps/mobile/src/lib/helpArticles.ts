@@ -181,9 +181,9 @@ export const HELP_ARTICLES: HelpArticle[] = [
     topic: 'earning',
     title: 'Setting up Get paid',
     body: [
-      'Set up Get paid once, from Money on the Earn side: your name as on your PAN card, your PAN, and a UPI ID or bank account.',
+      'Set up Get paid once, from Money on the Earn side: the name on your bank account, and a UPI ID or bank account.',
     ],
-    keywords: 'pan bank account upi details kyc payout setup',
+    keywords: 'bank account upi details kyc payout setup',
     link: { label: 'Open Money', to: 'money', signedIn: true },
   },
   {

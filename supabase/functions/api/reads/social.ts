@@ -86,4 +86,13 @@ export const SOCIAL_OPS: Record<string, Op> = {
     const res = await ctx.db.from("age_checks").select("passed").eq("user_id", ctx.userId).maybeSingle();
     return Boolean((take(res) as { passed?: boolean } | null)?.passed);
   },
+
+  // ------------------------------------------------- privacy choices (migration 442) ----
+  /** The latest answer to each privacy notice: { signup: { version, choice, at }, ... }. */
+  myConsents: rpcOp("my_consents"),
+  /** What TaskDrop holds about the caller, for "Download my data". */
+  myDataCopy: rpcOp("my_data_summary"),
+  /** Who may act for the caller if they die or cannot act, or null. */
+  myNominee: async (ctx) =>
+    take(await ctx.db.from("data_nominees").select("name, contact, relation").eq("user_id", ctx.userId).maybeSingle()),
 };

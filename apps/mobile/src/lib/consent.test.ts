@@ -5,6 +5,7 @@ import {
   CONSENT_KEY,
   analyticsAllowed,
   currentConsent,
+  keepOnDevice,
   parseConsent,
   readConsent,
   resetConsentForTests,
@@ -93,5 +94,22 @@ test('a throwing listener does not stop the others', () => {
   });
   writeConsent(false, fakeStore());
   assert.equal(ok, true);
+  resetConsentForTests();
+});
+
+test('phones: the saved choice arrives through the listeners, and a new one is kept in the same place', async () => {
+  resetConsentForTests();
+  const data: Record<string, string> = { [CONSENT_KEY]: '{"analytics":true,"at":"x","v":1}' };
+  const store = { getItem: async (k: string) => data[k] ?? null, setItem: async (k: string, v: string) => void (data[k] = v) };
+  const heard: (boolean | undefined)[] = [];
+  subscribeConsent((c) => heard.push(c?.analytics));
+  await keepOnDevice(store);
+  assert.deepEqual(heard, [true]);
+  writeConsent(false, null);
+  assert.equal(parseConsent(data[CONSENT_KEY])?.analytics, false);
+  assert.deepEqual(heard, [true, false]);
+  resetConsentForTests();
+  await keepOnDevice({ getItem: async () => null, setItem: async () => undefined });
+  assert.equal(analyticsAllowed(null), false, 'no saved choice means no crash reports');
   resetConsentForTests();
 });

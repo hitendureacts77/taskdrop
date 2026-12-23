@@ -19,7 +19,8 @@ export type PayeeStatus = "pending" | "active" | "rejected" | "suspended";
 export type PayeeInput = {
   userId: string;
   name: string;
-  pan: string;
+  /** Only Razorpay Route needs it. TaskDrop's own account never asks for it (23 Dec 2026). */
+  pan?: string;
   method: "upi" | "bank";
   upi?: string;
   accountNumber?: string;

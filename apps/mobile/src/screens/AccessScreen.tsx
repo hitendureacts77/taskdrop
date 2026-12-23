@@ -263,8 +263,7 @@ export function AccessScreen() {
               : 'Enter the code we just texted. Your account is made the moment it matches.',
         };
 
-  // Said where the account is made (the code button, and Google beside it), so
-  // agreeing is a clear act rather than a link in a footer.
+  // Only the links: agreeing is its own page with unticked boxes, right after sign-in (components/ConsentGate.tsx).
   const consent = (
     <RNText
       style={tx('400', desktop ? u(13) : 12, t.colors.muted, {
@@ -273,11 +272,11 @@ export function AccessScreen() {
         textAlign: 'center',
       })}
     >
-      By continuing you agree to TaskDrop’s{' '}
+      We ask for your OK on the next page. Read the{' '}
       <RNText {...linkTo('/terms', () => go('terms'))} accessibilityRole="link" style={tx('700', desktop ? u(13) : 12, t.colors.accentDeep)}>
         Terms
       </RNText>{' '}
-      and confirm you have read the{' '}
+      and the{' '}
       <RNText {...linkTo('/privacy', () => go('privacy'))} accessibilityRole="link" style={tx('700', desktop ? u(13) : 12, t.colors.accentDeep)}>
         Privacy Policy
       </RNText>

@@ -61,7 +61,7 @@ test.beforeAll(async ({ playwright }) => {
   const payee = must(await worker<{ payee: { status: string } | null }>("getMoneyMode"), "getMoneyMode").payee;
   if (payee?.status !== "active") {
     const out = await moneyCall(request, workerToken, {
-      action: "payout-setup", name: swap ? "Test Poster" : "Test Worker", pan: swap ? "ABCPP1234F" : "ABCPE1234F", method: "upi", upi: "success@razorpay",
+      action: "payout-setup", name: swap ? "Test Poster" : "Test Worker", method: "upi", upi: "success@razorpay",
     });
     expect(String(out.status ?? out.error), "payout set-up").toBe("active");
   }

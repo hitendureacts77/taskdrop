@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { ANON_KEY, RAVI, SUPABASE_URL, accessToken, apiAs, closeStagingCard, continueAsGuest, expectSignedIn, must, openPhoneBox, tidyE2eTasks, typeTestCode } from "./helpers";
+import { agreeToNotice, ANON_KEY, RAVI, SUPABASE_URL, accessToken, apiAs, closeStagingCard, continueAsGuest, expectSignedIn, must, openPhoneBox, tidyE2eTasks, typeTestCode } from "./helpers";
 
 /**
  * Phase 4: sign-up and sign-in methods, on the web, against the cloud test project.
@@ -62,6 +62,8 @@ test("a new phone number is asked its birth date, signs up, sets a username and 
   await expect(page.getByText("New account").first()).toBeVisible();
   await fillBirthDate(page, "15", "6", "1995");
   await typeTestCode(page);
+  // Everyone says yes to the sign-up notice once, before anything else (migration 442).
+  await agreeToNotice(page, 20_000);
 
   // First-run setup in two steps (review fix I15/A3). 1 of 2, About you: name, a username made from the name (free), and a
   // referral code only behind the "Add it" link. The birth date was taken at sign-up, so it shows as saved.

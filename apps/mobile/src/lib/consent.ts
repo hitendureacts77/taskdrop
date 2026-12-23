@@ -1,7 +1,8 @@
 /**
- * The website's cookie / crash-report choice. Web only: the Android app does not use this.
+ * The crash-report choice, on the website and on phones: nothing is sent until the person says yes.
  *
- * Stored in localStorage under `taskdrop.consent.v1` as { analytics, at, v: 1 }. Nothing here touches
+ * Stored under `taskdrop.consent.v1` as { analytics, at, v: 1 }: localStorage on the website; on phones AsyncStorage,
+ * which answers later, so monitoring.ts hands it over with keepOnDevice() and the choice arrives through the listeners. Nothing here touches
  * the DOM or React Native, so it can be tested on its own. Every storage access is wrapped, so a
  * browser that blocks storage simply behaves as "essential only" and shows the bar each visit.
  */
@@ -46,6 +47,28 @@ const listeners = new Set<Listener>();
 // Kept in memory too, so a choice made while storage is blocked still holds for this visit.
 let memory: Consent | null = null;
 
+type DeviceStore = { getItem: (k: string) => Promise<string | null>; setItem: (k: string, v: string) => Promise<unknown> };
+let device: DeviceStore | null = null;
+
+/** Phones: keep the choice in this store, and read the saved one. A choice made before the read ends wins. */
+export async function keepOnDevice(store: DeviceStore): Promise<void> {
+  device = store;
+  const saved = parseConsent(await store.getItem(CONSENT_KEY).catch(() => null));
+  if (memory || !saved) return;
+  memory = saved;
+  tell(saved);
+}
+
+function tell(c: Consent): void {
+  for (const l of [...listeners]) {
+    try {
+      l(c);
+    } catch {
+      /* one bad listener must not stop the rest */
+    }
+  }
+}
+
 /** The current choice: memory first (set this visit), then storage. */
 export function currentConsent(store: Store | null = defaultStore()): Consent | null {
   return memory ?? readConsent(store);
@@ -65,13 +88,8 @@ export function writeConsent(analytics: boolean, store: Store | null = defaultSt
   } catch {
     /* storage blocked: the choice still holds until the page is closed */
   }
-  for (const l of [...listeners]) {
-    try {
-      l(c);
-    } catch {
-      /* one bad listener must not stop the rest */
-    }
-  }
+  void device?.setItem(CONSENT_KEY, JSON.stringify(c)).catch(() => {});
+  tell(c);
   return c;
 }
 
@@ -86,5 +104,6 @@ export function subscribeConsent(fn: Listener): () => void {
 /** For tests only: forget the in-memory choice and listeners. */
 export function resetConsentForTests(): void {
   memory = null;
+  device = null;
   listeners.clear();
 }
