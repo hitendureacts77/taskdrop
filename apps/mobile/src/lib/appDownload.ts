@@ -18,6 +18,33 @@
 export function apkDownloadUrl(base: string | null | undefined): string {
   return `${(base ?? '').replace(/\/+$/, '')}/functions/v1/app-download`;
 }
+
+/** The newest Android build this site can give: its version (may be unknown), or null when there is none. */
+export type ApkBuild = { version: string | null };
+
+/**
+ * Asks once whether there is an Android app to download. The real site had none on 23 Dec 2026 and its
+ * "Get app" button led to an error, so nothing offers the app until this says yes. No answer counts as none.
+ */
+export async function askApkBuild(base: string | null | undefined, ask: typeof fetch = fetch): Promise<ApkBuild | null> {
+  if (!base) return null;
+  try {
+    const r = await ask(`${apkDownloadUrl(base)}?json=1`);
+    if (!r.ok) return null;
+    const j = (await r.json()) as { version?: string | null } | null;
+    return { version: j?.version ? String(j.version).slice(0, 20) : null };
+  } catch {
+    return null;
+  }
+}
+
+let build: Promise<ApkBuild | null> | null = null;
+/** The same answer for the bar, the sheet and /get: one request a page load. */
+export function apkBuild(): Promise<ApkBuild | null> {
+  build ??= askApkBuild(process.env.EXPO_PUBLIC_SUPABASE_URL);
+  return build;
+}
+
 /** The fixed address of the download page on the website. */
 export const GET_PATH = '/get';
 

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   apkDownloadUrl,
+  askApkBuild,
   bannerKind,
   bannerWaits,
   BANNER_HIDE_DAYS,
@@ -135,4 +136,20 @@ test('J4: the bar waits only on a phone-width first visit', () => {
   assert.equal(bannerWaits(375, 2), false);
   assert.equal(bannerWaits(600, 1), false);
   assert.equal(bannerWaits(1440, 1), false);
+});
+
+test('askApkBuild: only a real answer means there is an app to offer', async () => {
+  const asked: string[] = [];
+  const answer = (status: number, body: string) => (async (u: unknown) => {
+    asked.push(String(u));
+    return new Response(body, { status });
+  }) as typeof fetch;
+  const base = 'https://abc.supabase.co';
+  assert.deepEqual(await askApkBuild(base, answer(200, '{"version":"1.2.0"}')), { version: '1.2.0' });
+  assert.equal(asked[0], 'https://abc.supabase.co/functions/v1/app-download?json=1');
+  assert.deepEqual(await askApkBuild(base, answer(200, '{"version":null}')), { version: null });
+  assert.equal(await askApkBuild(base, answer(503, 'not available')), null, 'no build yet (the real site)');
+  assert.equal(await askApkBuild(base, answer(200, 'not json')), null);
+  assert.equal(await askApkBuild(base, (async () => { throw new Error('offline'); }) as typeof fetch), null);
+  assert.equal(await askApkBuild('', answer(200, '{}')), null);
 });

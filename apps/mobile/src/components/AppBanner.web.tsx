@@ -4,6 +4,7 @@ import { useTheme } from '../providers/ThemeProvider';
 import {
   BANNER_SCROLL_PX,
   GET_PATH,
+  apkBuild,
   bannerKind,
   bannerWaits,
   countVisit,
@@ -38,16 +39,25 @@ export function AppBanner() {
     const { ua, touch } = browserInfo();
     const k = bannerKind(ua, touch, window.location.pathname);
     if (!k || !shouldShowBanner(Date.now(), readBannerDismissedAt())) return;
-    if (!bannerWaits(window.innerWidth, countVisit())) return setKind(k);
+    let alive = true;
+    // Only when there is an app to get.
+    const show = () => void apkBuild().then((b) => { if (alive && b) setKind(k); });
+    if (!bannerWaits(window.innerWidth, countVisit())) {
+      show();
+      return () => { alive = false; };
+    }
     // A phone's first visit: after the first scroll down. Screens scroll inside their own boxes, hence `capture`.
     const onScroll = (e: Event) => {
       const box = e.target instanceof Element ? e.target.scrollTop : window.scrollY;
       if (box <= BANNER_SCROLL_PX) return;
       document.removeEventListener('scroll', onScroll, true);
-      setKind(k);
+      show();
     };
     document.addEventListener('scroll', onScroll, true);
-    return () => document.removeEventListener('scroll', onScroll, true);
+    return () => {
+      alive = false;
+      document.removeEventListener('scroll', onScroll, true);
+    };
   }, []);
 
   useEffect(() => {

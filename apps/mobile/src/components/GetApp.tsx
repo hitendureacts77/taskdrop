@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text as RNText, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../providers/ThemeProvider';
-import { apkDownloadUrl, browserInfo, isAppleMobile } from '../lib/appDownload';
+import { apkBuild, apkDownloadUrl, browserInfo, isAppleMobile } from '../lib/appDownload';
 import { goTo } from '../lib/appPrompt';
 import { Icon } from './Icon';
 import { HeroCard } from './Hero';
@@ -35,25 +35,26 @@ export function GetApp() {
   const apple = isAppleMobile(ua, touch);
   const downloadUrl = apkDownloadUrl(process.env.EXPO_PUBLIC_SUPABASE_URL);
   const [version, setVersion] = useState<string | null>(null);
+  const [missing, setMissing] = useState(false);
 
   useEffect(() => {
     if (typeof document !== 'undefined') document.title = 'Get TaskDrop for Android';
   }, []);
 
-  // Show which version the button will give. Best effort: with no answer the line just omits it.
+  // Which version the button will give, or that there is no Android app to download yet.
   useEffect(() => {
-    if (apple || !process.env.EXPO_PUBLIC_SUPABASE_URL) return;
+    if (apple) return;
     let alive = true;
-    fetch(`${downloadUrl}?json=1`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j: { version?: string | null } | null) => {
-        if (alive && j?.version) setVersion(String(j.version).slice(0, 20));
-      })
-      .catch(() => {});
+    void apkBuild().then((b) => {
+      if (!alive) return;
+      setVersion(b?.version ?? null);
+      setMissing(b === null);
+    });
     return () => {
       alive = false;
     };
-  }, [apple, downloadUrl]);
+  }, [apple]);
+  const noDownload = apple || missing;
 
   const toWebsite = () => goTo('/');
 
@@ -83,12 +84,12 @@ export function GetApp() {
             accessibilityRole="header"
             style={tx('800', 26, '#FFFFFF', { lineHeight: 31, letterSpacing: -0.7, marginTop: 14 })}
           >
-            Install TaskDrop on your Android phone
+            {missing ? 'The Android app is coming soon' : 'Install TaskDrop on your Android phone'}
           </RNText>
-          {apple ? (
+          {noDownload ? (
             <>
               <RNText style={tx('600', 14, 'rgba(255,255,255,0.92)', { lineHeight: 20, marginTop: 8 })}>
-                On an iPhone? Use the website. It works in your browser, with nothing to install.
+                {missing ? 'Use the website for now.' : 'On an iPhone? Use the website.'} It works in your browser, with nothing to install.
               </RNText>
               <Pressable
                 onPress={toWebsite}
@@ -135,7 +136,7 @@ export function GetApp() {
           )}
         </HeroCard>
 
-        {apple ? null : (
+        {noDownload ? null : (
           <>
             <RNText accessibilityRole="header" {...({ 'aria-level': 2 } as object)} style={tx('800', 18, t.colors.ink, { letterSpacing: -0.35, marginTop: 24, marginBottom: 2 })}>
               Then 3 quick steps
@@ -166,7 +167,7 @@ export function GetApp() {
           </>
         )}
 
-        {apple ? null : (
+        {noDownload ? null : (
         <View
           style={{
             marginTop: 14,
@@ -190,7 +191,7 @@ export function GetApp() {
 
         <View style={{ flex: 1, minHeight: 20 }} />
         <View style={{ alignItems: 'center', paddingTop: 20, gap: 2 }}>
-          {apple ? null : (
+          {noDownload ? null : (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
               <RNText style={tx('400', 13, t.colors.muted, { lineHeight: 20 })}>On an iPhone? </RNText>
               <Pressable onPress={toWebsite} accessibilityRole="link" accessibilityLabel="On an iPhone? Use the website" hitSlop={8}>
