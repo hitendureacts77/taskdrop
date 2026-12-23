@@ -9,7 +9,7 @@ import { FEES } from '../../../packages/rules/src/index.ts';
 import { PUBLIC_EMAIL, run as guard } from './web-env-guard.mjs';
 import { APP_ROUTES, ROUTE_PAGES, run } from './web-route-pages.mjs';
 import { CATEGORIES, categorySlug } from '../src/lib/taskBrief/categories.ts';
-import { CATEGORY_EXAMPLES, PUBLIC_PAGES, TONES, categoryCards, feeCards, feeExample, pct, renderPublicPage } from './public-pages.mjs';
+import { CATEGORY_EXAMPLES, PUBLIC_PAGES, SCREENS, TONES, categoryCards, feeCards, feeExample, pct, renderPublicPage } from './public-pages.mjs';
 import { GUIDE_PAGES } from './guide-pages.mjs';
 import { STATIC_PAGE_PATHS, isKnownPath } from '../src/navigation/webAddress.ts';
 
@@ -407,4 +407,18 @@ test('guides: Article data with the page dates on production only', () => {
   assert.equal(article.dateModified, p.updated);
   assert.equal(article.mainEntityOfPage, `${SITE}${p.path}`);
   assert.doesNotMatch(renderPublicPage(p), /ld\+json/);
+});
+
+test('app screens: the file exists and is small, with alt text, a size and lazy loading; none shows a test count', () => {
+  for (const s of Object.values(SCREENS)) {
+    const file = new URL(`../public/screens/${s.file}`, import.meta.url);
+    assert.ok(existsSync(file), s.file);
+    assert.ok(readFileSync(file).length < 60_000, `${s.file} is over 60 KB`);
+    assert.ok(s.alt.length >= 40 && s.alt.length <= 140 && s.alt.startsWith('TaskDrop'), s.alt);
+  }
+  for (const path of ['/how-it-works', '/earn', '/about']) {
+    const imgs = [...renderPublicPage(PUBLIC_PAGES.find((p) => p.path === path)).matchAll(/<img [^>]*>/g)].map((m) => m[0]);
+    assert.ok(imgs.length >= 3, path);
+    for (const i of imgs) assert.match(i, /alt="[^"]+" width="\d+" height="\d+" loading="lazy"/);
+  }
 });

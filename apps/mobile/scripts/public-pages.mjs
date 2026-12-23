@@ -139,6 +139,21 @@ export const categoryCards = () =>
     return { title: c, text: `${e.where}. ${e.examples}.`, href: `/categories/${categorySlug(c)}` };
   });
 
+/**
+ * Real app screens (from assets/walkthrough, names and prices are made up), as files in public/screens. Not used: the
+ * screens that show how many workers or tasks are near, because those counts come from the test site,
+ * and screens with the old Wallet tab.
+ */
+export const SCREENS = {
+  post: { file: 'taskdrop-post-a-task.webp', alt: 'TaskDrop new task screen with the words "Kitchen tap is leaking, need a plumber today"', caption: 'Say what you need in your own words.' },
+  offers: { file: 'taskdrop-compare-offers.webp', alt: 'TaskDrop offers screen listing workers with their price, rating and a Choose this offer button', caption: 'Compare price, rating and time.' },
+  approve: { file: 'taskdrop-approve-work.webp', alt: 'TaskDrop review screen with Approve and release payment, Ask for changes and Report a problem', caption: 'Approve, ask for changes or report a problem.' },
+  price: { file: 'taskdrop-send-your-price.webp', alt: 'TaskDrop offer screen where a worker accepts the posted price or sends a counteroffer', caption: 'Accept the price or send your own.' },
+  earnings: { file: 'taskdrop-see-what-you-earn.webp', alt: 'TaskDrop task screen for a worker showing the offer, the fee and what the worker earns', caption: 'See what you earn after the fee.' },
+  proof: { file: 'taskdrop-send-proof.webp', alt: 'TaskDrop screen where a worker writes what was done, adds photos and marks the work done', caption: 'Say what you did and add photos.' },
+};
+const screens = (heading, keys, extra = {}) => ({ kind: 'screens', heading, screens: keys.map((k) => SCREENS[k]), ...extra });
+
 // ---------------------------------------------------------------- the pages
 
 /**
@@ -158,7 +173,9 @@ export const PUBLIC_PAGES = [
     ctas: [{ label: 'Post a task', href: '/post' }, { label: 'Find tasks', href: '/find-work', earn: true }],
     sections: () => [
       { kind: 'steps', id: 'hire', heading: 'If you need something done', tone: 'hire', steps: WALK_STEPS.hire.map((s) => ({ title: s.title, text: s.body })), howTo: 'How to get a task done on TaskDrop' },
+      screens('What hiring looks like in the app', ['post', 'offers', 'approve']),
       { kind: 'steps', id: 'earn', heading: 'If you want to earn', tone: 'earn', band: true, steps: WALK_STEPS.earn.map((s) => ({ title: s.title, text: s.body })) },
+      screens('What earning looks like in the app', ['price', 'earnings', 'proof']),
       {
         kind: 'links',
         heading: 'More',
@@ -192,6 +209,7 @@ export const PUBLIC_PAGES = [
         ],
       },
       { kind: 'steps', id: 'steps', heading: 'How earning works', tone: 'earn', band: true, steps: WALK_STEPS.earn.map((s) => ({ title: s.title, text: s.body })) },
+      screens('What it looks like in the app', ['price', 'earnings', 'proof']),
       {
         kind: 'text',
         heading: 'What it costs',
@@ -333,6 +351,7 @@ export const PUBLIC_PAGES = [
           { title: 'Approve when it is right', text: 'TaskDrop holds your money until you approve the work, then the worker’s share is released.' },
         ],
       },
+      screens('What it looks like', ['post', 'offers', 'approve']),
       {
         kind: 'text',
         heading: 'One account does both',
@@ -483,6 +502,11 @@ thead th{color:var(--ink);background:var(--surface2)}
 tbody th{color:var(--ink);font-weight:700}
 tbody tr:last-child>*{border-bottom:0}
 .after{margin:14px 0 0}
+.note{font-size:14px;color:var(--muted)}
+.screens{display:grid;gap:20px 16px;grid-template-columns:repeat(auto-fill,minmax(min(46%,210px),1fr));max-width:920px}
+.screens figure{margin:0;min-width:0}
+.screens img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:18px}
+.screens figcaption{margin-top:8px;font-size:14px;color:var(--text)}
 .hero .by{font-size:14px;margin-top:14px}
 .alert{border:1px solid var(--signal);background:var(--signalSoft);border-radius:16px;padding:16px}
 .alert h2{font-size:18px;margin-bottom:6px}
@@ -544,6 +568,10 @@ function renderSection(s, ctx) {
       const tag = s.ordered ? 'ol' : 'ul';
       return `${open()}${head}${s.intro ? `<p>${esc(s.intro)}</p>` : ''}<${tag} class="plain">${s.items.map((i) => `<li>${esc(i)}</li>`).join('')}</${tag}>${listLinks(s)}${close}`;
     }
+    case 'screens':
+      return `${open()}${head}<div class="screens">${s.screens
+        .map((x) => `<figure><img src="/screens/${esc(x.file)}" alt="${esc(x.alt)}" width="488" height="830" loading="lazy" decoding="async"><figcaption>${esc(x.caption)}</figcaption></figure>`)
+        .join('')}</div><p class="after note">Names and prices in these pictures are examples.</p>${close}`;
     case 'table':
       // The first column names the row; on a phone the table scrolls sideways inside its own box, never the page.
       return `${open()}${head}${s.intro ? `<p class="intro">${esc(s.intro)}</p>` : ''}<div class="scroll" role="region" aria-label="${esc(s.heading)}" tabindex="0"><table><thead><tr>${s.head
