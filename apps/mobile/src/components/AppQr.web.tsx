@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, Text as RNText, View } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
-import { GET_PATH, browserInfo, isAppleMobile } from '../lib/appDownload';
+import { GET_PATH, apkBuild, browserInfo, isAppleMobile } from '../lib/appDownload';
 import { Icon } from './Icon';
 import { lazyPart } from './lazyPart';
 import { tx } from './primitives';
@@ -19,10 +19,22 @@ function getUrl(): { url: string; shown: string } {
   return { url: `${origin}${GET_PATH}`, shown: `${host}${GET_PATH}` };
 }
 
-/** The app is Android-only for now, so Apple devices are not offered it. */
-function useAppleDevice(): boolean {
+/** Nothing to offer: an Apple device (the app is Android-only for now), or no Android app to download yet. */
+function useNoApp(): boolean {
   const { ua, touch } = browserInfo();
-  return isAppleMobile(ua, touch);
+  const apple = isAppleMobile(ua, touch);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (apple) return;
+    let alive = true;
+    void apkBuild().then((b) => {
+      if (alive) setReady(b !== null);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [apple]);
+  return apple || !ready;
 }
 
 /**
@@ -31,9 +43,9 @@ function useAppleDevice(): boolean {
  */
 export function SideNavAppCard() {
   const t = useTheme();
-  const apple = useAppleDevice();
+  const noApp = useNoApp();
   const [open, setOpen] = useState(false);
-  if (apple) return null;
+  if (noApp) return null;
   return (
     <>
       <Pressable
@@ -63,9 +75,9 @@ export function SideNavAppCard() {
 /** A "Get the app" pill for the top right of Home; opens a popover with a larger code. */
 export function GetAppButton() {
   const t = useTheme();
-  const apple = useAppleDevice();
+  const noApp = useNoApp();
   const [open, setOpen] = useState(false);
-  if (apple) return null;
+  if (noApp) return null;
   return (
     <>
       <Pressable

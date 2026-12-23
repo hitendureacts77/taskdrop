@@ -3,6 +3,7 @@ import { Pressable, Text as RNText, View } from 'react-native';
 import { useTheme } from '../providers/ThemeProvider';
 import {
   GET_PATH,
+  apkBuild,
   browserInfo,
   isAppleMobile,
   isGetPath,
@@ -33,6 +34,7 @@ export function AppSheet() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
+    let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const unsubscribe = subscribeFirstAction(() => {
       if (timer) return;
@@ -47,11 +49,16 @@ export function AppSheet() {
       if (!ok) return;
       // A beat after the results appear, so it does not cover them while they load.
       timer = setTimeout(() => {
-        writeSheetShown();
-        setOpen(true);
+        // Only when there is an app to get.
+        void apkBuild().then((b) => {
+          if (!alive || !b) return;
+          writeSheetShown();
+          setOpen(true);
+        });
       }, 900);
     });
     return () => {
+      alive = false;
       unsubscribe();
       if (timer) clearTimeout(timer);
     };
