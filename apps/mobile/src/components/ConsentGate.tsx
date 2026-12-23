@@ -23,9 +23,12 @@ import { agreeToNotice, noticeAgreed, syncCrashChoice } from '../data/privacy';
 /** The way in, and the pages the notice links to. */
 const OPEN: ScreenName[] = ['splash', 'welcome', 'signup', 'copyright', 'terms', 'privacy', 'support', 'refunds', 'shipping', 'contact-us'];
 
+/** How long the app waits for the answer before it opens anyway: a hung request must never leave an empty screen. */
+const WAIT_MS = 4_000;
+
 /**
  * Everyone signed in says yes to the sign-up notice once, whichever way they signed in, and again when the notice changes
- * (lib/privacyNotice.ts). The answer is stored on the server (migration 442). If the server cannot be asked the app
+ * (lib/privacyNotice.ts). The answer is stored on the server (migration 442). If the server cannot be asked, or is slow, the app
  * opens, and it is asked again on the next screen. Sits inside AgeGate, so the age question always comes first.
  */
 export function ConsentGate({ children }: { children: React.ReactNode }) {
@@ -45,8 +48,10 @@ export function ConsentGate({ children }: { children: React.ReactNode }) {
     noticeAgreed(userId)
       .then((ok) => live && setAnswer({ user: userId, status: ok ? 'ok' : 'needed' }))
       .catch(() => live && setAnswer({ user: userId, status: 'unreachable' }));
+    const timer = setTimeout(() => setAnswer((a) => (a?.user === userId ? a : { user: userId, status: 'unreachable' })), WAIT_MS);
     return () => {
       live = false;
+      clearTimeout(timer);
     };
   }, [userId, retry]);
 

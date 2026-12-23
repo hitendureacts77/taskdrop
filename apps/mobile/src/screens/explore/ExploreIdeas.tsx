@@ -25,6 +25,7 @@ import { ExploreHeader, ViewSwitch } from './ExploreChrome';
 
 export function ExploreIdeas({ onMap }: { onMap: () => void }) {
   const t = useTheme();
+  const { desktop } = useLayout();
   const { go } = useNav();
   const { flash } = useActions();
   const { userId } = useAuth();
@@ -125,7 +126,7 @@ export function ExploreIdeas({ onMap }: { onMap: () => void }) {
               <Pressy
                 onPress={() => go('intro', { replay: true, side: 'hire' })}
                 label="How TaskDrop works"
-                style={{ ...cardSurface(t, 18), marginTop: 20, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}
+                style={{ ...cardSurface(t, 18), marginTop: 20, padding: 14, flexDirection: 'row', alignItems: 'center', gap: 12, ...(desktop ? { alignSelf: 'flex-start', width: 420 } : null) }}
               >
                 <View style={{ width: 34, height: 34, borderRadius: 999, backgroundColor: t.colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name="help" size={18} color={t.colors.accentDeep} />

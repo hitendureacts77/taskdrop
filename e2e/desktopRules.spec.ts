@@ -56,8 +56,11 @@ async function headerButton(page: Page, label: string) {
 }
 async function openFeedList(page: Page) {
   await tab(page, "(Explore|Find work)");
-  const list = page.getByRole("button", { name: "Show the list" });
-  if (await list.isVisible({ timeout: 4000 }).catch(() => false)) await list.click();
+  // isVisible never waits, so without this wait the map was measured instead of the list.
+  const list = page.getByRole("button", { name: "Show the list" }).filter({ visible: true }).first();
+  const inList = page.getByRole("button", { name: "List view, selected" }).filter({ visible: true }).first();
+  await list.or(inList).waitFor({ timeout: 15_000 }).catch(() => {});
+  if (await list.isVisible().catch(() => false)) await list.click();
 }
 
 const SCREENS: Screen[] = [

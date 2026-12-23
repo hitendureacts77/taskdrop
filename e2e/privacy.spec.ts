@@ -96,6 +96,13 @@ test("a server that cannot answer never locks anyone out", async ({ page }) => {
   await expect(page.getByText("Money", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
 });
 
+test("a server that never answers does not leave an empty screen", async ({ page }) => {
+  await forget(page);
+  await page.route(/myConsents/, () => {}); // left hanging on purpose
+  await page.goto("/");
+  await expect(page.getByText("Money", { exact: true }).first()).toBeVisible({ timeout: 12_000 });
+});
+
 test("Privacy & data: crash reports, a copy of my data and a nominee", async ({ page }) => {
   const at = "2026-12-23T05:00:00.000Z";
   const sent = await standIn(page, { signup: { version: "2026-12-23", choice: "agreed", at }, terms: { version: "2026-12-23", choice: "agreed", at } });
