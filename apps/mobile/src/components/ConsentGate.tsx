@@ -112,7 +112,7 @@ function Notice({ userId, onAgreed, onSignOut }: { userId: string; onAgreed: () 
         Your data on TaskDrop
       </RNText>
       <RNText style={tx('400', size, t.colors.muted, { marginTop: 8, lineHeight: size * 1.5 })}>
-        {company.entity === 'TaskDrop' ? 'We use:' : `TaskDrop is run by ${company.entity}. We use:`}
+        {company.entity.trim().toLowerCase() === 'taskdrop' ? 'We use:' : `TaskDrop is run by ${company.entity}. We use:`}
       </RNText>
       <View style={{ marginTop: 12, gap: 10 }}>
         {NOTICE_POINTS.map((p) => (
