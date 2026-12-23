@@ -981,7 +981,7 @@ What the guide asks for and what our code does is checked line by line in [NOTIO
 ```steps
 # A · Staging, the test copy | Runs today on taskdrop.in. Finish these four now: they are free and do not wait for any gate.
 5.0a | Make the code know which copy it is | One switch sets the app name, package, icon, server and update channel. A build guard refuses a build that mixes the two copies.
-5.0b | Confirm taskdrop.in is staging, and name the staging admin | Claude checks the Staging ribbon and that Google cannot list it. Optional: point admin.taskdrop.in at the staging admin.
+5.0b | Confirm the staging address (staging.taskdrop.in since 23 Dec 2026), and name the staging admin | Claude checks the Staging ribbon and that Google cannot list it. Optional: point admin.taskdrop.in at the staging admin.
 5.0c | Install the staging Android app, TaskDrop Staging | Register com.taskdrop.app.staging in Firebase, allow it on the maps key, one build, install from the link, move testers to it.
 5.0e | Learn the release routine | Every merge into redesigned-2.0 reaches taskdrop.in and the staging app by itself. Production only gets code that ran a quiet day on staging.
 # B · Before production | Production costs money, so it waits for the gates and the paperwork.
@@ -1000,7 +1000,7 @@ What the guide asks for and what our code does is checked line by line in [NOTIO
 5.8 | Vercel: taskdrop-production and taskdrop-admin-production | Pro ($20 a month), built from main, every variable set, every secret marked Sensitive. Replaced 27 Nov by 5.12: Vercel Pro is not bought (decision 56).
 5.8b | Harden the two Vercel projects | A $50 spending stop, previews with nothing real and a login, the firewall and an admin sign-in limit. Replaced 27 Nov by 5.12 (decision 56).
 5.9 | Claude connects everything | An empty database from the migrations, every test shortcut off, a safety alarm, a nightly copy, main protected, your admin account.
-5.10 | Production web addresses | Vercel's addresses written into Supabase, reCAPTCHA and Firebase. Production open to Google. Decision 28 (decided 11 Nov): `taskdrop.in` moves to production here and staging moves to `staging.taskdrop.in`. Since 27 Nov the addresses are Cloudflare's and this is done inside 5.12 steps 7 and 9.
+5.10 | Production web addresses · website done 23 Dec 2026, admin address still to move | Vercel's addresses written into Supabase, reCAPTCHA and Firebase. Production open to Google. Decision 28 (decided 11 Nov): `taskdrop.in` moves to production here and staging moves to `staging.taskdrop.in`. Since 27 Nov the addresses are Cloudflare's and this is done inside 5.12 steps 7 and 9.
 5.0d | Production Android app | Rehearse with a production APK and Google sign-in (or WhatsApp sign-in once S.6 is live in production), then the store file; App Check is switched on after the Play internal test.
 5.11 | Monitors, and prove the two copies are separate | Three uptime monitors; Claude proves no data, key, push, update or sign-in crosses between the copies.
 5.12 | Move web hosting from Vercel to Cloudflare (restarted 27 Nov, three days) | Free business-use hosting for the user web, $0 for the admin until money day (it stays on Vercel Hobby), then $5 a month, instead of Vercel Pro ($20 a month). Day by day in "The 3-day finish".
@@ -1026,7 +1026,7 @@ What the guide asks for and what our code does is checked line by line in [NOTIO
 | | Staging (the test copy) | Production (the real copy) |
 |---|---|---|
 | Money and data | Fake. Razorpay test mode; test accounts | Real. Live keys; starts empty |
-| Website | `taskdrop.in` until launch, hidden from Google; `staging.taskdrop.in` from launch (decision 28, decided 11 Nov) | Cloudflare Worker `taskdrop-production`: its workers.dev address until launch, then `taskdrop.in` (decision 28, task 5.12) |
+| Website | `staging.taskdrop.in` since 23 Dec 2026, hidden from Google (decision 28) | `taskdrop.in` and `www.taskdrop.in` since 23 Dec 2026, open to Google: Cloudflare Worker `taskdrop-production` (decision 28) |
 | Admin | Cloudflare Worker `taskdrop-admin-staging`, at `admin.taskdrop.in` | Cloudflare Worker `taskdrop-admin-production`, then `admin.taskdrop.in` at launch |
 | Android app | TaskDrop Staging, `com.taskdrop.app.staging` | TaskDrop, `com.taskdrop.app` on Google Play |
 | Code branch | `redesigned-2.0` (automatic on every merge) | `redesigned-2.0` too, but only when "Release to production" is run (decision 57) |
@@ -1128,7 +1128,7 @@ You use **two Google accounts**, plus one email alias. When Google shows an acco
 ```html
 <div class="fig">
 <div class="fig-title"><span class="pill stg">Staging</span> Fake money, fake data, testers only</div>
-<div class="fig-sub">Web address: <code>taskdrop.in</code> and <code>www.taskdrop.in</code> (decided 5 Nov), Cloudflare Worker <code>taskdrop-staging</code> for the app and <code>taskdrop-admin-staging</code> for the admin (<code>admin.taskdrop.in</code>). Moves to <code>staging.taskdrop.in</code> at launch (decision 28). Built from branch <code>redesigned-2.0</code> on every merge. Hidden from Google. Android app: <b>TaskDrop Staging</b>, <code>com.taskdrop.app.staging</code> (task 5.0c). Names marked "today" get the ending <code>-staging</code> later (future scope F.12).</div>
+<div class="fig-sub">Web address: <code>staging.taskdrop.in</code> (since 23 Dec 2026), Cloudflare Worker <code>taskdrop-staging</code> for the app and <code>taskdrop-admin-staging</code> for the admin (<code>admin.taskdrop.in</code>). Built from branch <code>redesigned-2.0</code> on every merge. Hidden from Google. Android app: <b>TaskDrop Staging</b>, <code>com.taskdrop.app.staging</code> (task 5.0c). Names marked "today" get the ending <code>-staging</code> later (future scope F.12).</div>
 
 <div class="am-band g1">
 <div class="am-owner"><span class="am-ic">1</span><div><b>hitendureacts@gmail.com</b><small>Chrome profile /u/2 · owns every staging tool below</small></div></div>
@@ -1144,7 +1144,7 @@ You use **two Google accounts**, plus one email alias. When Google shows an acco
 <div class="am-card"><div class="am-tool">ImageKit <span>photos</span></div><dl><dt>Account</dt><dd>"Hitendu"</dd><dt>ImageKit ID</dt><dd>not written down yet (Claude reads it in task 2.3)</dd></dl></div>
 <div class="am-card"><div class="am-tool">Razorpay <span>payments</span></div><dl><dt>Account</dt><dd>your business account</dd><dt>Mode</dt><dd><b>Test mode</b> only</dd></dl></div>
 <div class="am-card"><div class="am-tool">Uptime Robot <span>"site is down" emails</span></div><dl><dt>Monitors</dt><dd>website and admin (renamed "staging website", "staging admin" in 5.11)</dd></dl></div>
-<div class="am-card shared"><div class="am-tool">Spaceship <span>owns taskdrop.in</span></div><dl><dt>Domain</dt><dd><code>taskdrop.in</code>, used by staging (5 Nov)</dd><dt>Staging names</dt><dd><code>taskdrop.in</code>, <code>www</code> and <code>admin</code> until launch, then <code>staging.taskdrop.in</code>. DNS moves to Cloudflare (5.12 step 9)</dd></dl></div>
+<div class="am-card shared"><div class="am-tool">Spaceship <span>owns taskdrop.in</span></div><dl><dt>Domain</dt><dd><code>taskdrop.in</code>, the real site since 23 Dec 2026</dd><dt>Staging names</dt><dd><code>staging.taskdrop.in</code>, and <code>admin.taskdrop.in</code> until the admin moves. DNS is on Cloudflare</dd></dl></div>
 <div class="am-card"><div class="am-tool">Admin website <span>run TaskDrop</span></div><dl><dt>Address</dt><dd>Cloudflare Worker <code>taskdrop-admin-staging</code>, at <code>admin.taskdrop.in</code></dd><dt>Who signs in</dt><dd>only this Gmail. Dummy staff Priya, Kiran, Neha</dd></dl></div>
 <div class="am-card shared new"><div class="am-tool">.env.all-secrets <span>secrets file on your PC</span></div><dl><dt>Status</dt><dd>protected in task 2.1</dd><dt>Holds</dt><dd>every login, key, recovery code, account detail and the keystore passwords, staging and production. It is the only copy: there is no password manager (one-file rule)</dd></dl></div>
 </div>
@@ -1176,7 +1176,7 @@ Everything here is **new and separate** and is made in Step 5. Nothing is copied
 ```html
 <div class="fig">
 <div class="fig-title"><span class="pill prd">Production</span> Real money, real customers</div>
-<div class="fig-sub">Web address: Cloudflare Workers <code>taskdrop-production</code> and <code>taskdrop-admin-production</code> (their workers.dev addresses until launch, then <code>taskdrop.in</code> and <code>admin.taskdrop.in</code>; decision 28). Built from branch <code>redesigned-2.0</code> like staging, but production gets a commit only through the "Release to production" button (decision 57); <code>main</code> is an untouched copy. Android app: <b>TaskDrop</b>, <code>com.taskdrop.app</code>. Green dashed box = a new account or project you create.</div>
+<div class="fig-sub">Web address: Cloudflare Workers <code>taskdrop-production</code> and <code>taskdrop-admin-production</code> (the website is on <code>taskdrop.in</code> since 23 Dec 2026; the admin gets <code>admin.taskdrop.in</code> later; decision 28). Built from branch <code>redesigned-2.0</code> like staging, but production gets a commit only through the "Release to production" button (decision 57); <code>main</code> is an untouched copy. Android app: <b>TaskDrop</b>, <code>com.taskdrop.app</code>. Green dashed box = a new account or project you create.</div>
 
 <div class="am-band g1">
 <div class="am-owner"><span class="am-ic">1</span><div><b>hitendureacts@gmail.com</b><small>Chrome profile /u/2 · owns almost every production tool, as new projects</small></div></div>
@@ -1238,7 +1238,7 @@ Everything here is **new and separate** and is made in Step 5. Nothing is copied
 1. Make every new account with **hitendureacts@gmail.com**. If a tool ever needs a different email for its production account, the plus form **hitendureacts+prod@gmail.com** (same inbox) is a fallback idea only: ImageKit rejected it, so that account uses the dotted form hitendure.acts@gmail.com (15 Nov). Google Play stays on narasimharaju7c@gmail.com, because your developer account lives there.
 2. **The one-file rule (owner decision, 31 Oct 2026).** Every secret you hold lives in one place: `C:\complete taskdrop\Taskdrop user\.env.all-secrets`. There is no password manager. It holds keys, passwords, account details (email and username), 2-step recovery codes and the keystore passwords, staging and production alike. Wherever a task below says "save it in the secrets file", add it the same day. In the file, production values sit in their own section and every name starts with `PROD_`; Claude keeps `PROD_` names out of anything that copies the file's values to staging. The file is plain text and the only copy, so task 2.1 makes device encryption required and adds an encrypted backup. Never in the chat. (Task 2.1 sets this up.)
 3. Names: staging names end in `-staging`, production names end in `-production`. Today's staging tools keep their old names until future task F.12. Never renamed: the GitHub repositories, the Supabase project ID and the Firebase project ID.
-4. **Addresses and apps (5 Nov 2026).** `taskdrop.in` is staging until launch, then moves to production (decision 28); production starts on its Cloudflare workers.dev addresses. Staging's Android app is `com.taskdrop.app.staging` ("TaskDrop Staging"); production's is `com.taskdrop.app`. The full plan is the section "The two copies, side by side" at the start of Step 5. Where an older task below says `taskdrop.in` for the public or production site, read it as "the production web address" (5.10).
+4. **Addresses and apps (5 Nov 2026).** Since 23 Dec 2026 `taskdrop.in` is production and `staging.taskdrop.in` is staging (decision 28). Staging's Android app is `com.taskdrop.app.staging` ("TaskDrop Staging"); production's is `com.taskdrop.app`. The full plan is the section "The two copies, side by side" at the start of Step 5. Where an older task below says `taskdrop.in` for the public or production site, read it as "the production web address" (5.10).
 
 
 
@@ -5957,7 +5957,7 @@ draft the dispute policy and safety rules
 </details>
 
 <details id="t4-12" data-short="SEO engine">
-<summary>[CLAUDE] <b>4.12</b> The SEO engine: guides, the RomeoSEO skills and a weekly check <small>· Done 23 Dec 2026 · Google can only show it once the real site is on taskdrop.in: waiting for your "swap now" (5.10)</small></summary>
+<summary>[CLAUDE] <b>4.12</b> The SEO engine: guides, the RomeoSEO skills and a weekly check <small>· Done 23 Dec 2026 · the real site is on taskdrop.in and open to Google since 23 Dec (5.10)</small></summary>
 
 **Why:** you searched "taskdrop.in" on 23 Dec and Google said "No information is available". The cause: `taskdrop.in` is the test site and is hidden from Google on purpose, and the newest pages wait in a production release for your Approve.
 
@@ -8646,6 +8646,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 
 ## Changelog
 
+- **2026-12-23 (taskdrop.in is now the real site · Done 23 Dec 2026)** [x] 5.10 (website): on your "swap now" the real site moved to `taskdrop.in` and `www.taskdrop.in`, open to Google; the test site moved to `staging.taskdrop.in`, still hidden. Sign-in lists, Google keys, the server list and the staging phone app were updated first. All 40 public pages pass the SEO check. Payments still refuse the test key on the real site until a live Razorpay key is in. Still open: the admin address, and waiting for your Google Search Console sign-in.
 - **2026-12-23 (App pictures on the public pages · Done 23 Dec 2026)** [x] 4.12: six real app screens with alt text on How it works, Earn and About.
 - **2026-12-23 (SEO engine · Done 23 Dec 2026; waiting for your "swap now" so Google can see it)** [x] 4.12: the RomeoSEO skills installed, six guides, a clearer About page and a weekly SEO check. `taskdrop.in` is still hidden from Google because it is the test site (5.10).
 - **2026-12-23 (Escrow and payment proposal PDF · Done 23 Dec 2026; waiting for your sending it and the replies)** [x] S.4: Kotak asked for a document that explains TaskDrop, and you want one PDF for every bank and payment provider. The 6-page PDF names no bank: how the app works, how the money would move, release and refund rules, controls, business details and questions for the provider. It is kept outside this repository because it holds business contact details.
