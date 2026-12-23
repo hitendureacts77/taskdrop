@@ -14,6 +14,8 @@ test("any other website is refused, however close its name", () => {
     "https://taskdrop.in.evil.example",
     "https://eviltaskdrop.in",
     "http://taskdrop.in",
+    "https://taskdrop.in", // the real site since 23 Dec 2026: never on the staging list
+    "https://www.taskdrop.in",
     "https://other-app.vercel.app",
     "https://taskdrop-staging.evil.workers.dev",
     "https://taskdrop-production.hitendureacts.workers.dev", // production's site is never on the staging list
@@ -39,11 +41,11 @@ test("a configured list replaces the default completely (production: no localhos
 
 test("the answer names the caller's own origin, never *, and varies by Origin", () => {
   const ok = applyCors(
-    new Request("https://x.test/", { headers: { Origin: "https://taskdrop.in" } }),
+    new Request("https://x.test/", { headers: { Origin: "https://staging.taskdrop.in" } }),
     new Response("{}", { headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json" } }),
     undefined,
   );
-  assert.equal(ok.headers.get("Access-Control-Allow-Origin"), "https://taskdrop.in");
+  assert.equal(ok.headers.get("Access-Control-Allow-Origin"), "https://staging.taskdrop.in");
   assert.match(ok.headers.get("Vary") ?? "", /Origin/);
   assert.equal(ok.headers.get("Content-Type"), "application/json");
 

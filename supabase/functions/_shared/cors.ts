@@ -17,9 +17,6 @@
 /** Staging: the website's own addresses, the two addresses Vercel makes, and a dev server on this computer. */
 export const STAGING_ORIGINS = [
   "https://staging.taskdrop.in", // staging's own name since the swap of 23 Dec 2026 (plan 5.10)
-  // Until the swap is proven the old staging names stay too; they come out in the next change (docs/ADDRESS_SWAP.md).
-  "https://taskdrop.in",
-  "https://www.taskdrop.in",
   "https://taskdrop-five.vercel.app",
   "https://taskdrop-git-redesigned-20-hitenduteam.vercel.app",
   "https://taskdrop-staging.hitendureacts.workers.dev", // Cloudflare Worker taskdrop-staging (plan 5.12, decision 56)
