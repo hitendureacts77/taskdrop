@@ -40,7 +40,8 @@ test.describe("signed out", { tag: "@smoke" }, () => {
   test("a number that is too short does not get a code", async ({ page }) => {
     await page.goto("/");
     await page.getByPlaceholder("98765 43210").fill("12345");
-    await page.getByText("Text me a code").click();
+    // On a phone the button is really off until the number is complete, so a normal click would wait forever: press it anyway.
+    await page.getByText("Text me a code").click({ force: true });
     await expect(page.getByText("Enter the code we just texted")).toHaveCount(0);
   });
 
