@@ -40,7 +40,11 @@ test.describe("signed out", { tag: "@smoke" }, () => {
   test("a number that is too short does not get a code", async ({ page }) => {
     await page.goto("/");
     await page.getByPlaceholder("98765 43210").fill("12345");
-    await page.getByText("Text me a code").click();
+    const send = page.getByRole("button", { name: "Text me a code" });
+    // A phone keeps the button off; desktop keeps it on, and a press only says what is missing.
+    if (await send.isDisabled()) return;
+    await send.click();
+    await expect(page.getByText("Enter a 10-digit mobile number").first()).toBeVisible();
     await expect(page.getByText("Enter the code we just texted")).toHaveCount(0);
   });
 
