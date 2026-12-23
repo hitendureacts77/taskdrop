@@ -159,7 +159,7 @@ begin
     'reviews_written', (select coalesce(jsonb_agg(jsonb_build_object('rating', r.rating, 'comment', r.comment, 'created_at', r.created_at) order by r.created_at desc), '[]'::jsonb)
                           from public.reviews r where r.author_id = v_me),
     'reviews_about_me', (select coalesce(jsonb_agg(jsonb_build_object('rating', r.rating, 'comment', r.comment, 'created_at', r.created_at) order by r.created_at desc), '[]'::jsonb)
-                           from public.reviews r where r.subject_id = v_me),
+                           from public.reviews r where r.subject_id = v_me and not private.review_is_hidden(r.id)),
     'payments', (select coalesce(jsonb_agg(jsonb_build_object('task_id', h.task_id, 'charged_paise', h.charged_minor, 'refund_paise', h.refund_minor,
                          'status', h.status, 'reference', h.provider_payment_id, 'paid_at', h.paid_at) order by h.created_at desc), '[]'::jsonb)
                    from public.task_holds h where h.poster_id = v_me and h.paid_at is not null),
@@ -224,12 +224,13 @@ begin
   perform private.assert_account_open(p_user);
   -- The same row plan_b_save_destination and plan_b_claim_payout lock or read.
   perform 1 from private.payout_destinations where user_id = p_user for update;
-  if exists (select 1 from public.worker_payouts w where w.worker_id = p_user and w.status in ('due', 'sending', 'failed')) then
-    return 'We still have money to send to these details. You can remove them once it has reached you.';
-  end if;
+  -- Holds first, payouts last: a release that lands in between turns a hold into a payout, and is then still seen.
   if exists (select 1 from public.task_holds h where h.worker_id = p_user and h.status not in ('released', 'refunded', 'split', 'expired'))
      or exists (select 1 from public.task_funds f where f.winner_id = p_user and f.status = 'capture_asked') then
     return 'You have a task with a payment in progress. You can remove your details once it is finished.';
+  end if;
+  if exists (select 1 from public.worker_payouts w where w.worker_id = p_user and w.status in ('due', 'sending', 'failed')) then
+    return 'We still have money to send to these details. You can remove them once it has reached you.';
   end if;
   delete from private.payout_destinations where user_id = p_user;
   delete from public.payout_accounts where user_id = p_user;
