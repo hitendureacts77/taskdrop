@@ -5956,6 +5956,22 @@ draft the dispute policy and safety rules
 **Built 3 Nov (you said "Use my defaults", so A to E went the recommended way: all-or-nothing, 24 hours and 3 working days, the list as drafted, no share button, admin and finance decide).** One file holds the wording, `apps/mobile/src/legal/disputePolicy.ts`, so every place says the same thing. **Where it shows:** the **Support** page has three new answers ("If something goes wrong on a job", "Staying safe on a job", "What tasks are not allowed?"); the **Terms** reword the dispute line to "decides who receives the held money" (no more "split"), say the 24-hour and 3-day aims, and carry the not-allowed list (Terms updated 3 November 2026; `docs/legal/TERMS_OF_SERVICE.md` re-exported); the **Report a problem** sheet says "We aim to look within 24 hours. The payment stays on hold until we decide."; the **last posting step** has the one line "Not allowed: ..." with a **See all** link to Support; and the **4-line safety card** shows once, before a person's first in-person job (when posting a job at a place, and when sending the first offer on one), remembered per account on that phone. **Checked:** typecheck and all unit tests pass (5 new copy tests: payment stays held, no split, 24 hours and 3 days, no compliance claim, no Safety Shield or Live Track wording, the list covers your items). **Not seen on screen:** the web preview could not start from a temporary worktree, so look at it on staging after the merge. **No server or money code changed:** the report button, the held payment and the two outcomes are exactly as before. **Still yours:** send the policy and the Terms to your lawyer in S.3 (the 24-hour and 3-day numbers are marked as aims until they confirm), then TELL Claude "done 4.9".
 </details>
 
+<details id="t4-12" data-short="SEO engine">
+<summary>[CLAUDE] <b>4.12</b> The SEO engine: guides, the RomeoSEO skills and a weekly check <small>· Done 23 Dec 2026 · Google can only show it once the real site is on taskdrop.in: waiting for your "swap now" (5.10)</small></summary>
+
+**Why:** you searched "taskdrop.in" on 23 Dec and Google said "No information is available". The cause: `taskdrop.in` is the test site and is hidden from Google on purpose, and the newest pages wait in a production release for your Approve.
+
+**The skills:** all 52 skills of github.com/RomeoSEO/seo-skills were read, then installed on this PC. The method follows the video you sent ("My App Makes $12K/Month: This Is My SEO Playbook"): give the agent real knowledge of the customers, then research, write, check and improve every week, and be patient for three to six months.
+
+**Built:**
+- [x] `docs/SEO_CONTEXT.md`: the customers, what they really type into Google, which page answers what, and the weekly loop.
+- [x] Six guides at `/guides`: Taskrabbit in India, Urban Company alternatives in Hyderabad, earning without investment, online task scams, paying someone to stand in a queue, and a house shifting checklist. Each gives the answer first and shows its date.
+- [x] `/about` says what TaskDrop is and that it is not a to-do list app. Home, Earn, Categories, Safety and the footer link to the guides.
+- [x] `scripts/seo-check.mjs`, every Monday: reads the live site like a search engine and names any page that is blocked, broken or linked from nowhere.
+
+**Next, after the swap:** Search Console (6.4), then one improved or new page a week from real numbers.
+</details>
+
 <details id="t4-10" data-short="Email sequences">
 <summary>[LATER] <b>4.10</b> Email sequences: welcome and nudge emails that stop when the person acts <small>· Parked 9 Nov (CEO review): start in month 2, once there are users to welcome · design first, then build</small></summary>
 
@@ -8628,6 +8644,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 
 ## Changelog
 
+- **2026-12-23 (SEO engine · Done 23 Dec 2026; waiting for your "swap now" so Google can see it)** [x] 4.12: the RomeoSEO skills installed, six guides, a clearer About page and a weekly SEO check. `taskdrop.in` is still hidden from Google because it is the test site (5.10).
 - **2026-12-23 (Escrow and payment proposal PDF · Done 23 Dec 2026; waiting for your sending it and the replies)** [x] S.4: Kotak asked for a document that explains TaskDrop, and you want one PDF for every bank and payment provider. The 6-page PDF names no bank: how the app works, how the money would move, release and refund rules, controls, business details and questions for the provider. It is kept outside this repository because it holds business contact details.
 - **2026-12-22 (Search optimisation is live on staging · Done 22 Dec)** [x] PR 1149 merged; the 14 category pages, Hyderabad and the new Home title and links were checked on taskdrop.in and the Cloudflare staging site. The code check went red after the merge for another reason: a new security notice for `plist`, an Expo build tool. Our copy does not contain the flawed part, so it is recorded as a dated exception (review by 17 Jan 2027).
 - **2026-12-21 (Search optimisation · Done 21 Dec 2026; staging, production with the next release)** [x] Google now sees the real Home page (it was showing "Sign in · TaskDrop"), 14 category pages plus Hyderabad were added, and Home links to every public page. All 33 sitemap addresses were checked for one heading, own title and description, and a canonical link; business data for Google is fuller. Waiting for you: Approve the release, a yes to switch off the old Vercel copy (taskdrop-production.vercel.app), and task 6.4 after the address move (5.10).

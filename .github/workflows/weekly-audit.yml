@@ -31,6 +31,30 @@ jobs:
 
       - run: npm run audit:gate
 
+  # Plan 4.12: can Google find and read every public page of the live site? A red run names the page and the reason.
+  # When taskdrop.in becomes the real site (docs/ADDRESS_SWAP.md), PRODUCTION_WEB_URL and STAGING_WEB_URL change with it.
+  seo:
+    name: SEO check of the live site
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: production is open to search engines
+        if: always() && vars.PRODUCTION_WEB_URL != ''
+        env:
+          SITE: ${{ vars.PRODUCTION_WEB_URL }}
+        run: node scripts/seo-check.mjs "$SITE"
+      - name: the test site stays hidden
+        if: always()
+        env:
+          SITE: ${{ vars.STAGING_WEB_URL || 'https://taskdrop.in' }}
+        run: node scripts/seo-check.mjs "$SITE" --hidden
+
   # Review H18: the weekly look at what runs out. Prints docs/USAGE_LIMITS.md in the run summary, with the one
   # figure readable here without any secret (the size of this repository's Actions caches).
   limits:

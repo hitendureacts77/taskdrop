@@ -10,6 +10,7 @@ import { PUBLIC_EMAIL, run as guard } from './web-env-guard.mjs';
 import { APP_ROUTES, ROUTE_PAGES, run } from './web-route-pages.mjs';
 import { CATEGORIES, categorySlug } from '../src/lib/taskBrief/categories.ts';
 import { CATEGORY_EXAMPLES, PUBLIC_PAGES, TONES, categoryCards, feeCards, feeExample, pct, renderPublicPage } from './public-pages.mjs';
+import { GUIDE_PAGES } from './guide-pages.mjs';
 import { STATIC_PAGE_PATHS, isKnownPath } from '../src/navigation/webAddress.ts';
 
 const SITE = 'https://example.test';
@@ -34,6 +35,8 @@ test('the page list, the app address list and the files agree', () => {
     '/how-it-works', '/earn', '/categories', '/pricing', '/safety', '/help-centre', '/about', '/request-your-area',
     ...CATEGORIES.filter((c) => c !== 'Other').map((c) => `/categories/${categorySlug(c)}`),
     '/hyderabad',
+    '/guides',
+    ...GUIDE_PAGES.map((p) => p.path),
   ]);
   // none of them shadows an address the app itself answers
   for (const p of PUBLIC_PAGES) {
@@ -103,6 +106,8 @@ test('staging is not indexable: noindex, no canonical, no data, no sitemap, robo
   }
 });
 
+const OUTSIDE = ['https://www.taskrabbit.com/locations', 'https://www.urbancompany.com/hyderabad', 'https://cybercrime.gov.in/'];
+
 test('every link resolves to a page, an app screen, an anchor, the public email or the phone', () => {
   const ok = new Set(['/', ...ROUTE_PAGES.map((p) => p.path), ...PUBLIC_PAGES.map((p) => p.path)]);
   const appOk = (h) => APP_ROUTES.some((r) => r === h || (r.endsWith('/*') && h.startsWith(r.slice(0, -1))));
@@ -112,7 +117,9 @@ test('every link resolves to a page, an app screen, an anchor, the public email 
     for (const m of html.matchAll(/<a\b[^>]*href="([^"]+)"/g)) {
       const h = m[1];
       if (h.startsWith('mailto:')) assert.equal(h, `mailto:${PUBLIC_EMAIL}`);
-      else if (h === 'tel:112') continue;
+      else if (h === 'tel:112' || h === 'tel:1930') continue;
+      // the only other websites the pages link to: the source of a fact, or the place to report a fraud
+      else if (OUTSIDE.includes(h)) continue;
       else if (h.startsWith('#')) assert.ok(ids.has(h.slice(1)), `${p.path} ${h}`);
       else assert.ok(ok.has(h) || appOk(h), `${p.path} links to ${h}`);
     }
@@ -220,9 +227,9 @@ test('vercel.json sends each page address to its file, before the app catch-all 
   const { rewrites } = JSON.parse(readFileSync(new URL('../../../vercel.json', import.meta.url), 'utf8'));
   const all = rewrites.findIndex((r) => r.source === '/(.*)');
   for (const p of PUBLIC_PAGES) {
-    const slug = /^\/categories\/([a-z0-9-]+)$/.exec(p.path)?.[1];
-    const i = slug
-      ? rewrites.findIndex((r) => r.source === '/categories/:slug' && r.destination === '/categories/:slug.html' && !r.has)
+    const dir = /^\/(categories|guides)\/[a-z0-9-]+$/.exec(p.path)?.[1];
+    const i = dir
+      ? rewrites.findIndex((r) => r.source === `/${dir}/:slug` && r.destination === `/${dir}/:slug.html` && !r.has)
       : rewrites.findIndex((r) => r.source === p.path && r.destination === `/${p.file}` && !r.has);
     assert.ok(i >= 0 && i < all, p.path);
   }
@@ -361,4 +368,43 @@ test('money words: the customer pays when picking an offer and it is held, never
     assert.doesNotMatch(p.description, late, p.path);
     assert.doesNotMatch(text(renderPublicPage(p)), late, p.path);
   }
+});
+
+// ---- the guides (plan 4.12)
+test('guides: answer first, dated, 450 or more words, questions, linked from the hub and from a page with links', () => {
+  const hub = renderPublicPage(PUBLIC_PAGES.find((p) => p.path === '/guides'));
+  const others = PUBLIC_PAGES.filter((p) => !p.path.startsWith('/guides')).map((p) => mainOf(renderPublicPage(p))).join('');
+  for (const p of GUIDE_PAGES) {
+    const html = renderPublicPage(p);
+    const s = p.sections();
+    assert.equal(s[0].id, 'in-short', p.path);
+    assert.ok(s.some((x) => x.kind === 'faq' && x.items.length >= 3), p.path);
+    assert.ok(words(html).length >= 450, `${p.path} ${words(html).length}`);
+    assert.match(p.updated, /^\d{4}-\d{2}-\d{2}$/);
+    assert.ok(p.updated >= p.published, p.path);
+    assert.ok(html.includes(`<time datetime="${p.updated}">`), p.path);
+    assert.ok(hub.includes(`href="${p.path}"`), `${p.path} is not on /guides`);
+    assert.ok(others.includes(`href="${p.path}"`), `${p.path} is linked only from guides`);
+    assert.doesNotMatch(html, /—/, p.path);
+    assert.doesNotMatch(text(html), /₹|\bRs\.?\s?\d|\brupees?\b|\bINR\b/i, p.path);
+    assert.doesNotMatch(text(html), /\b(No\. ?1|number one|leading|top-rated|cheapest)\b/i, p.path);
+  }
+});
+
+test('guides that compare companies say we make TaskDrop and when the facts were checked', () => {
+  for (const slug of ['taskrabbit-alternative-india', 'urban-company-alternative-hyderabad']) {
+    const t = text(mainOf(renderPublicPage(GUIDE_PAGES.find((p) => p.path === `/guides/${slug}`))));
+    assert.ok(t.includes('We make TaskDrop'), slug);
+    assert.match(t, /checked on \d{1,2} [A-Z][a-z]+ \d{4}/, slug);
+  }
+});
+
+test('guides: Article data with the page dates on production only', () => {
+  const p = GUIDE_PAGES[0];
+  const data = JSON.parse(/ld\+json">([\s\S]*?)<\/script>/.exec(renderPublicPage(p, { canonical: SITE }))[1])['@graph'];
+  const article = data.find((d) => d['@type'] === 'Article');
+  assert.equal(article.datePublished, p.published);
+  assert.equal(article.dateModified, p.updated);
+  assert.equal(article.mainEntityOfPage, `${SITE}${p.path}`);
+  assert.doesNotMatch(renderPublicPage(p), /ld\+json/);
 });

@@ -23,6 +23,8 @@
     { "source": "/request-your-area", "destination": "/request-your-area.html" },
     { "source": "/categories/:slug", "destination": "/categories/:slug.html" },
     { "source": "/hyderabad", "destination": "/hyderabad.html" },
+    { "source": "/guides", "destination": "/guides.html" },
+    { "source": "/guides/:slug", "destination": "/guides/:slug.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [
