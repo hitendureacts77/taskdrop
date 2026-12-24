@@ -5819,7 +5819,7 @@ build smart alerts
 </details>
 
 <details id="t4-7" data-short="Real-people video tests">
-<summary>[BOTH] <b>4.7</b> Test 10 short videos with real people, and record 4 explainers <small>· 2 weeks, 1 to 2 hours a week · free · main launch film made 24 Dec, waiting for your look</small></summary>
+<summary>[BOTH] <b>4.7</b> Test 10 short videos with real people, and record 4 explainers <small>· 2 weeks, 1 to 2 hours a week · free · main launch film version 2 made 24 Dec, waiting for your look</small></summary>
 
 **Why:** short videos are free to post, and they tell you which message makes people care before you spend any money. This is the "silent video" method from the videos you saved, done honestly: real people, real tasks.
 
@@ -5866,7 +5866,9 @@ write the explainer script for episode 1
 
 **Part C: the main launch film** (added 24 Dec, from the three YouTube videos you shared)
 
-- [x] Film made by Claude from code, 43 seconds, English words on screen, original music and sounds, no voice, no AI people: "Some things need a person. So ask." → a task is typed and posted → offers come → money held until you approve → proof and approve → "Or be that person" → get paid → taskdrop.in. Two files in `C:\complete taskdrop\launch-video`: `taskdrop-launch-wide.mp4` (1920x1080: Product Hunt, LinkedIn, YouTube, website) and `taskdrop-launch-tall.mp4` (1080x1920: Reels, Shorts, WhatsApp). App screens are our own recordings with sample names; the end card says so · Done 24 Dec
+- [x] Version 1 (kept in the `v1` folder): made by Claude from code, 43 seconds, English words on screen, original music and sounds, no voice, no AI people: "Some things need a person. So ask." → a task is typed and posted → offers come → money held until you approve → proof and approve → "Or be that person" → get paid → taskdrop.in. Two files in `C:\complete taskdrop\launch-video`: `taskdrop-launch-wide.mp4` (1920x1080: Product Hunt, LinkedIn, YouTube, website) and `taskdrop-launch-tall.mp4` (1080x1920: Reels, Shorts, WhatsApp). App screens are our own recordings with sample names; the end card says so · Done 24 Dec
+- [x] Version 2, 60 seconds, made to sell (your words, 24 Dec: "top pay near you, best pay near you, work near you"). New scenes: "Posting is free", "Workers near you", "Work near you", "Top pay near you" (the list sorts itself by best pay), "Name your price", then "In person in Hyderabad. Online across India." and a last screen with Post a task and Find work. Same two file names, plus a small WhatsApp copy · Done 24 Dec
+- **Where it can promise work (your question, 24 Dec):** the map and online tasks work anywhere, but in-person tasks need workers living there, so the film says Hyderabad for in person (decision 38) and India for online. When a new city opens, change one line and render again.
 - [ ] Waiting for your look at both films, with sound. If the money flow changes before launch, the "Held safely until you approve" scene must change with it.
 
 **Done when:** you know your 2 best hooks, and explainers 1 to 4 are recorded and posted.
@@ -8655,6 +8657,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 
 ## Changelog
 
+- **2026-12-24 (launch film version 2 · Done 24 Dec 2026)** [x] 4.7 Part C: a 60-second film with near-you and top-pay scenes for both sides; says in person in Hyderabad, online across India; not posted anywhere, waiting for your look.
 - **2026-12-24 (launch film · Done 24 Dec 2026)** [x] 4.7 Part C: a 43-second launch film, wide and vertical, made from code with our own app recordings; not posted anywhere, waiting for your look.
 - **2026-12-24 (hosting decided · Done 24 Dec 2026)** [x] 5.12: you said yes to staying on free Cloudflare for now and moving the real website to Vercel Pro just before real customers. Added as 5.12 step 11, in decision 56, in the monthly costs, and in the launch-day prompt.
 - **2026-12-23 (release 24 is live, and the site is served from far away)** 5.10 / 5.12: release 24 is on `taskdrop.in` (consent, Privacy & data, no PAN, the hidden "Get app"; run 51393085058, all jobs green). Checked after it: 40 pages open for Google with 0 problems, "Get app" gone, `/get` says "coming soon". Found while checking: Cloudflare serves `taskdrop.in` and `staging.taskdrop.in` from Paris on the connection tested in India (about 180 ms each way there and back, with rare stalls of 10 seconds or more), while Vercel answers the same connection from Mumbai in about 40 ms. It is the free plan's route, not our code. Your decision (24 Dec): stay on free Cloudflare now, move the website to Vercel Pro just before real customers (5.12).
