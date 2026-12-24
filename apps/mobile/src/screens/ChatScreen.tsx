@@ -51,6 +51,9 @@ import { workerEarnsMinor } from '../lib/heldWords';
 import { chatMoneyLine } from '../lib/chatMoney';
 import { useFees } from '../lib/useFees';
 import { useLayout } from '../lib/layout';
+import { exactPlace, type ExactPlace } from '../lib/exactPlace';
+import { roughPlace } from '../lib/place';
+import { ChatPlace } from '../components/ExactPlaceBox';
 
 /**
  * Per-task chat: header with the other person and a call button, the task
@@ -168,6 +171,10 @@ export function ChatScreen() {
   const [escrowMinor, setEscrowMinor] = useState<number | null>(null);
   const [holdStatus, setHoldStatus] = useState<TaskHoldStatus | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  // Where the hired worker has to go; null for the customer, an online task, and outside the job (the server decides).
+  const [place, setPlace] = useState<ExactPlace | null>(null);
+  // While typing on a phone the place steps aside, so the keyboard leaves room for the messages.
+  const [typing, setTyping] = useState(false);
   // Whether I posted this task, from the task itself (null until it loads). Chat opens from
   // notifications and Messages in either mode, so the Hire/Earn switch cannot say who the
   // other person is.
@@ -227,6 +234,11 @@ export function ChatScreen() {
       setOther(detail ? (detail.task.poster_id === userId ? detail.worker : detail.poster) : null);
       setEscrowMinor(detail?.assignment?.escrow_minor ?? null);
       setStatus(detail?.task.status ?? null);
+      setPlace(
+        detail
+          ? exactPlace({ worker: detail.task.poster_id !== userId, address: detail.address, pin: detail.pin, area: roughPlace(detail.task.loc_label) })
+          : null,
+      );
       statusNow.current = detail?.task.status ?? null;
     };
 
@@ -634,6 +646,8 @@ export function ChatScreen() {
           </View>
         </Pressable>
 
+        {place && (desktop || !typing) ? <ChatPlace place={place} /> : null}
+
         {/* ---- thread: a virtualised list drawn bottom-up, so a long chat opens at the newest message (B4, C9) ---- */}
         <FlatList
           ref={listRef}
@@ -798,6 +812,8 @@ export function ChatScreen() {
               setDraft(v);
               if (warning) setWarning(null);
             }}
+            onFocus={() => setTyping(true)}
+            onBlur={() => setTyping(false)}
             placeholder="Type a message"
             placeholderTextColor={t.colors.muted}
             multiline

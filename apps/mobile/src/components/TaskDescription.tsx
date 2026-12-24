@@ -39,7 +39,13 @@ export function parseDescription(text: string | null | undefined): ParsedDescrip
 }
 
 
-export type ExtraRow = { label: string; value?: string; node?: ReactNode };
+export type ExtraRow = {
+  label: string;
+  value?: string;
+  node?: ReactNode;
+  /** Drawn full width under the row, inside the same hairlines (buttons for that fact). */
+  below?: ReactNode;
+};
 
 export function TaskDescription({
   text,
@@ -94,14 +100,17 @@ export function TaskDescription({
               </View>
             ))}
             {extraRows.map((r) => (
+              // `below` stays outside the row's own accessible group, so a screen reader can reach its buttons.
+              <View key={'x' + r.label} style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.colors.line }}>
               <View
-                key={'x' + r.label}
                 accessible
                 accessibilityLabel={r.value != null ? `${r.label}: ${r.value}` : r.label}
-                style={{ flexDirection: 'row', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.colors.line }}
+                style={{ flexDirection: 'row', gap: 12 }}
               >
                 <RNText style={tx('500', body - 0.5, t.colors.muted, { width: '36%', lineHeight: Math.round(body * 1.45) })}>{r.label}</RNText>
                 {r.node ?? <RNText style={tx('700', body, t.colors.ink, { flex: 1, lineHeight: Math.round(body * 1.45) })}>{r.value}</RNText>}
+              </View>
+              {r.below}
               </View>
             ))}
           </View>
