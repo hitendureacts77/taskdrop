@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clampReach, parseReachKm, parseSavedReach, postedToday, reachChoices, reachWords, withinReach, zoomToFit } from './mapReach.ts';
+import { clampReach, oneWorldZoom, parseReachKm, parseSavedReach, postedToday, reachChoices, reachWords, withinReach, zoomToFit } from './mapReach.ts';
 
 test('a wider reach never zooms in further', () => {
   const z5 = zoomToFit(5, 17.4, 700);
@@ -86,4 +86,13 @@ test('postedToday counts the same calendar day', () => {
   const at = (d: number, h: number) => ({ created_at: new Date(2026, 10, d, h).toISOString() });
   assert.equal(postedToday([at(8, 1), at(8, 14), at(7, 23)], now), 2);
   assert.equal(postedToday([], now), 0);
+});
+
+test('zoomed right out, a map of any width shows the world once', () => {
+  for (const px of [320, 390, 768, 1024, 1366, 1847, 2560, 3840]) {
+    const world = 512 * 2 ** oneWorldZoom(px);
+    assert.ok(world >= px - 0.001, `${px}: ${world}`);
+  }
+  assert.equal(oneWorldZoom(390), 1);
+  assert.equal(oneWorldZoom(0), 1);
 });

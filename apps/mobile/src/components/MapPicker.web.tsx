@@ -6,7 +6,7 @@ import { useReducedMotion } from '../lib/motion';
 import { tx } from './primitives';
 import { Ripples } from './Ripples';
 import { MapPicker as TileMapPicker } from './MapPicker.tiles';
-import { GL_TO_TILE, baseOptions, glStyleUrl, noRotation, useMapLib, useSharpMap, type MapLib } from './GlMap.web';
+import { GL_TO_TILE, baseOptions, glStyleUrl, keepOneWorld, noRotation, useMapLib, useSharpMap, type MapLib } from './GlMap.web';
 
 type Props = Parameters<typeof TileMapPicker>[0];
 
@@ -51,6 +51,7 @@ function GlPicker({ lib, lat, lng, zoom = 15, onMoved, height, radius = 12, cont
     });
     sentZoom.current = zoom;
     noRotation(m);
+    keepOneWorld(m);
     const up = (on: boolean) => Animated.spring(lift, { toValue: on ? 1 : 0, useNativeDriver: false, friction: 6, tension: 140 }).start();
     m.on('dragstart', () => {
       dragging.current = true;

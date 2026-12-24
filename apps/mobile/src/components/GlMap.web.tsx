@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type * as Gl from 'maplibre-gl';
 import { useLayout } from '../lib/layout';
 import { pageZoom } from '../lib/desktopScale';
+import { oneWorldZoom } from '../lib/mapReach';
 import { glStyleUrl, guardLabelNumbers } from '../lib/mapStyle';
 import { BASE_VECTOR_SOURCE, SRC, buildingLayer, shapeLayers, type LayerColours, type LayerSpec, type Shapes } from '../lib/mapLayers';
 
@@ -30,7 +31,7 @@ export const INDIA_BOUNDS: [[number, number], [number, number]] = [
 
 /** GL zoom counts 512-px tiles; the rest of the app (and lib/mapLayout) counts 256-px ones, one level higher. */
 export const GL_TO_TILE = 1;
-/** Far enough out to see the whole world (owner video, 9 Nov: the map must move over the whole globe). */
+/** Far enough out to see the whole world (owner video, 9 Nov: the map must move over the whole globe). A wide map stops sooner: keepOneWorld. */
 export const GL_MIN_ZOOM = 1;
 export const GL_MAX_ZOOM = 17;
 
@@ -109,6 +110,13 @@ export function noRotation(map: Gl.Map) {
   map.once('idle', fold);
 }
 
+
+/** Zooming out stops when one world fills the map's width; dragging still goes all the way round. */
+export function keepOneWorld(map: Gl.Map) {
+  const fit = () => map.setMinZoom(oneWorldZoom(map.getContainer().clientWidth, GL_MIN_ZOOM));
+  fit();
+  map.on('resize', fit);
+}
 
 /**
  * Keeps the map sharp on a zoomed desktop page (lib/desktopScale). MapLibre sizes its canvas from the
