@@ -210,6 +210,10 @@ const undo = r => { const o = []; let x = 0, y = 0; for (let i = 0; i < r.length
   let y0 = null; $('grip').onpointerdown = e => { y0 = e.clientY; $('grip').setPointerCapture(e.pointerId); };
   $('grip').onpointerup = e => { if (y0 === null) return; const d = e.clientY - y0; y0 = null; if (S.pick) { if (d > 20) choose(null); return; } lift(Math.abs(d) < 8 ? !$('sheet').classList.contains('up') : d < 0); };
   $('grip').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); lift(!$('sheet').classList.contains('up')); } };
-  wide.addEventListener('change', () => overview(0));
+  let size = ''; const fit = () => { // some viewers open the page before its frame has a size, so follow the size ourselves
+    const now = $('map').clientWidth + 'x' + $('map').clientHeight, c = map.getCanvas(), off = Math.abs(c.clientWidth - $('map').clientWidth) > 1 || Math.abs(c.clientHeight - $('map').clientHeight) > 1;
+    if (now === size && !off) return; const moved = size || off; size = now; if (!$('map').clientWidth) return; map.resize(); if (moved && !S.pick && S.area === null) overview(0);
+  };
+  const frame = new ResizeObserver(fit); frame.observe($('map')); addEventListener('resize', fit); fit();
 })().catch(e => { console.error(e); $('wait').textContent = 'The map could not load. Reload the page to try again.'; $('wait').classList.remove('gone'); });
 }
