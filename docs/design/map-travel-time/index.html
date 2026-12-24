@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TaskDrop new map preview</title>
+<meta name="claude:search" content="Clickable design preview of a new TaskDrop map of Hyderabad. Switch between Earn (blue) and Hire (green), choose a place, a vehicle and how many minutes, and the streets you can reach light up. Towers show how many tasks or helpers each area has; tap one to zoom in. All tasks and people are samples.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map" role="application" aria-label="Map of Hyderabad"></div>
+
+<main id="app">
+  <header id="top">
+    <div class="row">
+      <h1 id="title">Find work</h1>
+      <div class="seg" id="modes" role="group" aria-label="Hire or Earn">
+        <button data-v="hire">Hire</button><button data-v="earn">Earn</button>
+      </div>
+    </div>
+    <div class="row">
+      <label class="place"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.500-6-6.500-11a6.500 6.500 0 0 1 13 0c0 5-6.500 11-6.500 11ZM9.800 10a2.200 2.200 0 1 0 4.400 0 2.200 2.200 0 1 0-4.400 0"/></svg><select id="place" aria-label="Your area"></select></label>
+      <div class="seg" id="rides" role="group" aria-label="How you travel">
+        <button data-v="bike">Bike</button><button data-v="auto">Auto</button><button data-v="walk">Walk</button>
+      </div>
+    </div>
+    <div class="reach">
+      <input id="mins" type="range" min="0" max="30" step="5" value="20" aria-label="Minutes away">
+      <output id="minsOut" for="mins">20 min</output>
+    </div>
+  </header>
+
+  <section id="sheet" aria-label="Results">
+    <button id="grip" aria-expanded="false" aria-label="Show the full list"></button>
+    <div id="body"></div>
+  </section>
+
+  <nav id="tabs" aria-label="App tabs"></nav>
+</main>
+
+<div id="tools">
+  <button id="tilt" aria-label="Switch between 2D and 3D">2D</button>
+  <button id="look" aria-label="Switch between day and night"></button>
+  <button id="replay" aria-label="Play the opening again"></button>
+  <button id="home" aria-label="Back to my area"></button>
+</div>
+<p id="credit">Preview, sample data. © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p>
+<p id="toast" role="status"></p>
+<p id="wait" role="status">Loading the map…</p>
+
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+<script src="sample.js"></script>
+<script src="reach.js"></script>
+<script src="map.js"></script>
+</body>
+</html>
