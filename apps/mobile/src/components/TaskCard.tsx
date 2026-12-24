@@ -55,6 +55,7 @@ export function TaskCard({
   base,
   topGap,
   lead,
+  placeButtons,
   testID,
 }: {
   viewer: 'poster' | 'worker';
@@ -69,6 +70,8 @@ export function TaskCard({
   topGap: number;
   /** Drawn at the top of the card, above the description (the worker's long title, badges). */
   lead?: ReactNode;
+  /** Drawn under the Location row, or under the details when the description already says the place. */
+  placeButtons?: ReactNode;
   testID?: string;
 }) {
   const t = useTheme();
@@ -88,6 +91,8 @@ export function TaskCard({
         }
       : { label: r.label, value: r.value ?? '' },
   );
+  const placeRow = extraRows.find((r) => r.label === 'Location' || r.label === 'Address');
+  if (placeRow && placeButtons) placeRow.below = placeButtons;
   return (
     <View testID={testID}>
       <View accessibilityRole="header" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: topGap }}>
@@ -97,6 +102,7 @@ export function TaskCard({
       <View style={{ ...cardSurface(t, 18), padding: 16, marginTop: 10 }}>
         {lead}
         <TaskDescription text={description} title={title} size="sm" extraRows={extraRows} />
+        {placeRow ? null : placeButtons}
         {media ? (
           <View style={{ marginTop: 12 }}>
             <TaskMediaThumb path={media.path} kind={media.kind} seconds={media.seconds} size={84} />

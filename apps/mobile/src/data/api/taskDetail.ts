@@ -6,6 +6,8 @@ export type TaskDetail = {
   task: Task;
   /** The typed address (flat, building, landmark). Only the poster and the person hired get it; everyone else gets null. */
   address?: string | null;
+  /** The exact spot on the map, for the same people as the address. The task's own loc_lat/loc_lng is only the area. */
+  pin?: { lat: number; lng: number } | null;
   assignment: Assignment | null;
   poster: Profile | null;
   worker: Profile | null;
