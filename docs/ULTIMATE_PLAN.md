@@ -8660,6 +8660,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 
 ## Changelog
 
+- **2026-12-24 (1.20: the map shows one world, not several)** [ ] Your recording: zoomed right out on a wide screen, the same world showed two or three times side by side. Fixed for Find work, Home and the location picker on the website; checked at three screen sizes; waiting for your OK to put it on staging.
 - **2026-12-24 (launch film version 5 · Done 24 Dec 2026)** [x] 4.7 Part C: the Hire example is now "Scooter repair at home" (words only), everything else stays as version 4; tall video only for now; not posted anywhere, waiting for your look.
 - **2026-12-24 (launch film version 4 · Done 24 Dec 2026)** [x] 4.7 Part C: 75 seconds; Hire is now Post, Offers, Pick, Done with no map, Earn is Find, Offer, Do it, Get paid with a clean full-screen map, the free-time slide is one question at a time, and the Hyderabad / India scene is out; not posted anywhere, waiting for your look.
 - **2026-12-24 (launch film version 3 · Done 24 Dec 2026)** [x] 4.7 Part C: a 70-second film that shows the two sides and the Hire / Earn switch, a hospital-visit story in place of the video-call example, and earning in free time; not posted anywhere, waiting for your look.

@@ -16,7 +16,7 @@ import { JobsMap as TileJobsMap, YouMarker, type JobsMapProps } from './JobsMap.
 import { CALLOUT_LIFT, MapPinLayer, controlsRect, type LayoutFrame, type Scene } from './MapPinLayer';
 import { sideHue } from './MapMarkers';
 import type { Rect } from '../lib/mapLabels';
-import { GL_TO_TILE, MAX_PITCH, baseOptions, ctrlDragPitch, glStyleUrl, installLayers, noRotation, setShapes, useMapLib, useSharpMap, type MapLib } from './GlMap.web';
+import { GL_TO_TILE, MAX_PITCH, baseOptions, ctrlDragPitch, glStyleUrl, installLayers, keepOneWorld, noRotation, setShapes, useMapLib, useSharpMap, type MapLib } from './GlMap.web';
 
 export { mapWords, type JobPin, type JobsMapProps, type MapTone } from './JobsMap.tiles';
 
@@ -119,6 +119,7 @@ function GlJobsMap({
       maxPitch: MAX_PITCH,
     });
     noRotation(m);
+    keepOneWorld(m);
     const stopPitch = ctrlDragPitch(m);
     // Our layers go in once the style is there, and again after a light/dark swap replaces it.
     m.on('style.load', () => {
