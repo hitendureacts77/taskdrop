@@ -8658,7 +8658,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 ## Changelog
 
 - **2026-12-24 (launch film version 2 · Done 24 Dec 2026)** [x] 4.7 Part C: a 60-second film with near-you and top-pay scenes for both sides; says in person in Hyderabad, online across India; not posted anywhere, waiting for your look.
-- **2026-12-24 (1.20: fresh look for today's map, D36 · preview shown, Done 24 Dec 2026; waiting for your yes before anything is built)** [x] Show only: TaskDrop keeps its old map. The preview has fresh colours, less clutter, a pin shaped like the logo's drop, and new tasks that fall like a drop with one small ripple. One set of colours for all of India, nothing set up per city, same free map data. The preview page is kept outside the app code.
+- **2026-12-24 (1.20: fresh map look D36 dropped, Done 24 Dec 2026)** [x] You chose to keep the existing map: tasks and prices stand out more on it. The preview page is deleted; nothing was built in the app.
 - **2026-12-24 (1.20: 3D map ideas D35 dropped)** [x] You did not like the three 3D ideas; the preview page is deleted.
 - **2026-12-24 (1.20: map look D34 dropped)** [x] You did not want the travel-time map or the glowing map; both designs are deleted.
 - **2026-12-24 (launch film · Done 24 Dec 2026)** [x] 4.7 Part C: a 43-second launch film, wide and vertical, made from code with our own app recordings; not posted anywhere, waiting for your look.
