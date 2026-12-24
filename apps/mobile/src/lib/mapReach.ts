@@ -21,6 +21,14 @@ export function zoomToFit(km: number, lat: number, px: number, pad = 0.85): numb
   return Math.min(FIT_MAX_ZOOM, Math.max(FIT_MIN_ZOOM, z));
 }
 
+/**
+ * How far out a map `px` wide may zoom, in GL zoom (512 px tiles): the world is never narrower than the map,
+ * so no country shows twice (owner recording, 24 Dec: three worlds side by side on a wide screen).
+ */
+export function oneWorldZoom(px: number, floor = 1): number {
+  return px > 0 ? Math.max(floor, Math.log2(px / 512)) : floor;
+}
+
 function haversineKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const rad = Math.PI / 180;
   const dLat = (b.lat - a.lat) * rad;
