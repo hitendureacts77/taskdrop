@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TaskDrop map 3D ideas</title>
+<!-- Ideas only, not in the app. The map TaskDrop uses today, plus three 3D ideas on top of it.
+     One rule for all of India: nothing here is set up for a single city. Tasks and prices are made up. -->
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+<style>
+:root{--ink:#14171c;--soft:#5b6370;--card:#fff;--fill:#eeeff1;--brand:#2f5bea;--shade:rgba(20,24,33,.16)}
+:root[data-look=night]{--ink:#f3f4f2;--soft:#a3abb8;--card:#16191e;--fill:#262a31;--brand:#4f73f2;--shade:rgba(0,0,0,.5)}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 'Plus Jakarta Sans',system-ui,sans-serif;color:var(--ink);overflow:hidden}
+button,input{font:inherit;color:inherit;border:0;background:none}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+#map{position:fixed;inset:0;background:var(--fill)}
+.card{position:fixed;z-index:2;background:var(--card);border-radius:20px;box-shadow:0 6px 24px var(--shade)}
+#top{left:16px;top:16px;width:min(404px,calc(100vw - 32px));padding:16px}
+h1{font-size:22px;line-height:1.15;margin:0 0 4px;letter-spacing:-.02em}
+#say{margin:0;color:var(--soft)}
+#ideas{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--fill);padding:4px;border-radius:14px;margin:0 0 14px}
+#ideas button{height:44px;border-radius:11px;font-weight:700;font-size:14px}
+[aria-pressed=true]{background:var(--brand)!important;color:#fff}
+#places{position:fixed;z-index:2;left:0;right:0;bottom:36px;display:flex;gap:8px;overflow-x:auto;padding:6px 16px;scrollbar-width:none;justify-content:safe center}
+#places button,#look{height:44px;padding:0 16px;border-radius:99px;background:var(--card);font-weight:700;font-size:14px;flex:none;box-shadow:0 3px 12px var(--shade)}
+#look{position:fixed;z-index:2;right:16px;top:16px}
+#find{display:flex;margin-top:12px;background:var(--fill);border-radius:12px}
+#find input{flex:1;min-width:0;height:44px;padding:0 14px;font-size:16px;outline:0}#find button{padding:0 16px;font-weight:700;color:var(--brand)}
+#credit{position:fixed;z-index:1;right:8px;bottom:6px;margin:0;font-size:12px;color:var(--soft);background:var(--card);padding:2px 8px;border-radius:8px;max-width:calc(100vw - 16px)}#credit a{color:inherit}
+.pin{display:flex;flex-direction:column;align-items:center;pointer-events:none}
+.pin b{display:flex;align-items:center;gap:6px;height:34px;padding:0 12px 0 4px;border-radius:99px;background:#14171c;color:#fff;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,.28)}
+.pin.best b{background:var(--brand)}
+.pin i{display:grid;place-items:center;width:27px;height:27px;border-radius:50%;background:#fff;color:#2f5bea}
+.pin svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pin u{width:2px;height:10px;background:#14171c}.pin s{width:8px;height:8px;margin-top:-1px;border-radius:50%;background:#14171c;border:1.5px solid #fff}
+.up .pin u{height:64px;background:linear-gradient(#14171c,rgba(20,23,28,.55))}.up .pin s{width:14px;height:6px;border:0;background:rgba(10,12,16,.38)}
+:root[data-look=night] .pin b{border:1px solid #3a4150}:root[data-look=night] .pin u{background:#a3abb8}
+.photo .pin u{background:#fff}.photo .pin b{outline:1.5px solid rgba(255,255,255,.8)}
+@media(max-width:600px){#top{padding:12px}h1{font-size:19px}#look{top:auto;bottom:96px}#say{font-size:14px}}
+</style>
+</head>
+<body>
+<div id="map" role="application" aria-label="Map of India"></div>
+<section id="top" class="card">
+  <div id="ideas" role="group" aria-label="Choose a look"></div>
+  <h1 id="name"></h1><p id="say"></p>
+  <form id="find"><input id="q" aria-label="Any village, town or city" placeholder="Any village, town or city" autocomplete="off"><button>Go</button></form>
+</section>
+<button id="look"></button>
+<div id="places" role="group" aria-label="Try a place"></div>
+<p id="credit"></p>
+<script crossorigin src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+<script>
+{
+const ICONS = {
+  plug: 'M9 3.5v4M15 3.5v4M6.5 7.5h11v3a5.5 5.5 0 0 1-11 0v-3ZM12 16v4.5',
+  wrench: 'M14.5 4a4.5 4.5 0 0 0-4.2 6.1L4 16.4 7.6 20l6.3-6.3A4.5 4.5 0 0 0 20 9.5l-2.7 2.7-2.8-.7-.7-2.8L16.5 6A4.5 4.5 0 0 0 14.5 4Z',
+  broom: 'M19 3.5l-6 7.5M8.5 11h7.5l1.8 3.3-1.1 6.2H7.8l-1.1-6.2L8.5 11ZM10.3 20.5v-3.3M13.7 20.5v-3.3',
+  truck: 'M2.5 6.5h11.5v9.5H2.5zM14 9.5h3.8l3.2 3.5V16h-7M4.6 18a1.9 1.9 0 1 0 3.8 0 1.9 1.9 0 1 0-3.8 0M15.1 18a1.9 1.9 0 1 0 3.8 0 1.9 1.9 0 1 0-3.8 0',
+  school: 'M2.5 9.5 12 5l9.5 4.5L12 14 2.5 9.5ZM6.5 11.6v4.4c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5v-4.4M21.5 9.5v5',
+  roller: 'M4.5 4.5h12.5v4.5H4.5zM17 6.75h2.5v5.25H11v3M9.5 15h3v5.5h-3z',
+  camera: 'M3.5 8h3.5l2-2.5h6l2 2.5h3.5v11h-17zM8.5 13a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0',
+  car: 'M4 16.5v-4.2L6.2 7h11.6l2.2 5.3v4.2H4ZM4 12.3h16M6.5 16.5v2.3M17.5 16.5v2.3M7.5 14.4h.01M16.5 14.4h.01',
+  utensils: 'M6.5 3.5v6a2.3 2.3 0 0 0 4.6 0v-6M8.8 3.5v17M17 20.5v-17c-2.2 1.1-3.3 3.6-3.3 6.8v4.2H17',
+  scissors: 'M3.8 6.5a2.6 2.6 0 1 0 5.2 0 2.6 2.6 0 1 0-5.2 0M3.8 17.5a2.6 2.6 0 1 0 5.2 0 2.6 2.6 0 1 0-5.2 0M8.4 8.2 20 18M8.4 15.8 20 6',
+  leaf: 'M5 19.5C5 11.5 10 6 19.5 4.5c.6 9.5-4.6 15-12.7 15ZM5 19.5l7.5-7.5',
+  phone: 'M8.5 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM11 17.5h2',
+  gift: 'M4 10h16v3.5H4zM5.5 13.5V20h13v-6.5M12 10v10M12 10c-1.5-3.5-5.5-4-5.5-1.5S12 10 12 10Zm0 0c1.5-3.5 5.5-4 5.5-1.5S12 10 12 10Z',
+  close: 'M6 6l12 12M18 6 6 18', back: 'M15 6l-6 6 6 6',
+  sun: 'M8 12a4 4 0 1 0 8 0 4 4 0 1 0-8 0M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4',
+  moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.500 0 1 0 10.500 10.500Z', play: 'M8 5v14l11-7z',
+  locate: 'M6 12a6 6 0 1 0 12 0 6 6 0 1 0-12 0M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M10.6 12a1.4 1.4 0 1 0 2.8 0 1.4 1.4 0 1 0-2.8 0',
+  home: 'M4 11 12 4l8 7v9h-5.500v-5.500h-5V20H4v-9Z', map: 'M3.5 6.5 9 4.5l6 2 5.5-2v13l-5.5 2-6-2-5.5 2v-13ZM9 4.5v13M15 6.5v13',
+  work: 'M9 3.6h6v2.8H9zM6.4 5h11.2v15.4H6.4zM9.6 11h5M9.6 15h5', wallet: 'M3.5 7.5h17v11h-17zM3.5 10.5h17M16 14h2',
+  person: 'M8.500 8a3.500 3.500 0 1 0 7 0 3.500 3.500 0 1 0-7 0M5.500 20a6.500 6.500 0 0 1 13 0'
+};
+const $ = i => document.getElementById(i), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const IDEAS = [['Today', 'The map you have now', 'Flat, clean and light. This is the map TaskDrop uses today.'],
+  ['Idea 1', 'Soft 3D', 'The same map, leaned back, with real hills, greener land, bluer water and pins that stand up.'],
+  ['Idea 2', 'Little India', 'Idea 1, plus tiny 3D homes at every village, small blocks at every town and towers at every city.'],
+  ['Idea 3', 'Real photo 3D', 'A satellite photo laid over the real shape of the land.']];
+/* Only shortcuts for the camera. No place has any data of its own. */
+const GO = { 'Hyderabad (city)': [17.4300, 78.4100], 'Siddipet (town)': [18.1018, 78.8520], 'Pochampally (village)': [17.3460, 78.8130], 'Araku (hills)': [18.3273, 82.8775], 'Hampi (village)': [15.3350, 76.4600], 'Khimsar (desert)': [26.9800, 73.4000], 'Mawlynnong (village)': [25.2018, 91.9160], 'Malana (mountains)': [32.0630, 77.2600] };
+const S = { idea: 2, night: false }, up = () => S.idea > 0, wide = () => innerWidth > 900;
+const FREE = { dem: { type: 'raster-dem', tiles: ['https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'], encoding: 'terrarium', tileSize: 512, maxzoom: 9 }, sat: { type: 'raster', tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'], tileSize: 256, maxzoom: 14 } };
+const cache = {}, base = n => cache[n] ??= fetch('https://tiles.openfreemap.org/styles/' + (n ? 'dark' : 'positron')).then(r => r.json());
+const EMPTY = { type: 'FeatureCollection', features: [] };
+
+async function look() {
+  const s = structuredClone(await base(S.night)), n = S.night, photo = S.idea === 3;
+  for (const l of s.layers) if (l.id === 'landcover_wood' && l.paint?.['fill-pattern']) delete l.paint['fill-pattern'];
+  if (up()) {
+    /* Fewer names, so the 3D can breathe. */
+    for (const l of s.layers) if (/^label_(other|village|town|city)/.test(l.id)) { l.layout = { ...l.layout, 'text-padding': l.id === 'label_city' ? 6 : 22 }; if (l.id === 'label_other') l.minzoom = 13; }
+    s.sources.dem = FREE.dem; s.sources.shade = { ...FREE.dem }; s.sources.mini = { type: 'geojson', data: EMPTY };
+    s.light = { anchor: 'viewport', position: [1.3, 210, 40], intensity: n ? .3 : .42 };
+    s.sky = n ? { 'sky-color': '#0b1220', 'horizon-color': '#26314a', 'fog-color': '#12161f', 'sky-horizon-blend': .7, 'horizon-fog-blend': .6, 'fog-ground-blend': .8 } : { 'sky-color': '#8fc1ee', 'horizon-color': '#eaf3fb', 'fog-color': '#f1f4f6', 'sky-horizon-blend': .7, 'horizon-fog-blend': .6, 'fog-ground-blend': .8 };
+    if (photo) {
+      s.sources.sat = FREE.sat; s.layers = s.layers.filter(l => l.type === 'symbol' || l.type === 'line' && /highway_(minor|major_inner|motorway_inner)|boundary/.test(l.id));
+      for (const l of s.layers) if (l.type === 'line') l.paint = { ...l.paint, 'line-color': '#fff', 'line-opacity': /minor/.test(l.id) ? .18 : .5 }; else l.paint = { ...l.paint, 'text-color': '#fff', 'text-halo-color': 'rgba(8,12,18,.85)', 'text-halo-width': 1.6 };
+      s.layers.unshift({ id: 'bg', type: 'background', paint: { 'background-color': '#1c2a22' } }, { id: 'sat', type: 'raster', source: 'sat', paint: { 'raster-saturation': .12, 'raster-contrast': .12, 'raster-brightness-max': n ? .55 : 1 } });
+    } else {
+      const tint = (id, c) => { const l = s.layers.find(l => l.id === id); if (l) { l.paint = { ...l.paint, 'fill-color': c, 'fill-opacity': 1 }; delete l.paint['fill-pattern']; } };
+      tint('water', n ? '#1b3350' : '#b5d3ea'); tint('landcover_wood', n ? '#17231d' : '#dcead2'); tint('park', n ? '#17231d' : '#dcead2');
+      const at = s.layers.findIndex(l => l.id === 'waterway'); s.layers.splice(at < 0 ? 3 : at, 0, { id: 'hills', type: 'hillshade', source: 'shade', paint: { 'hillshade-exaggeration': n ? .32 : .5, 'hillshade-shadow-color': n ? '#060910' : '#7f8ea3', 'hillshade-highlight-color': n ? '#5a7196' : '#fff', 'hillshade-accent-color': n ? '#0a0e16' : '#a9b6a4' } });
+    }
+  }
+  const sym = s.layers.findIndex(l => l.type === 'symbol');
+  s.layers.splice(sym, 0, ...(photo ? [] : [{ id: 'td-buildings-3d', type: 'fill-extrusion', source: 'openmaptiles', 'source-layer': 'building', minzoom: 15, paint: { 'fill-extrusion-color': n ? '#2B303B' : '#D9DCE2', 'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 15, 0, 15.5, ['coalesce', ['get', 'render_height'], 8]], 'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0], 'fill-extrusion-opacity': .75 } }]),
+    ...(S.idea === 2 ? [{ id: 'mini', type: 'fill-extrusion', source: 'mini', maxzoom: 15.2, paint: { 'fill-extrusion-color': ['get', 'c'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': ['get', 'b'], 'fill-extrusion-opacity': 1 } }] : []));
+  return s;
+}
+
+/* One rule for every place in India: the name on the map decides what stands there. */
+const RANK = { city: 0, town: 1, suburb: 2, village: 3, hamlet: 4 };
+const TASKS = [['plug', 250, 600], ['wrench', 300, 700], ['broom', 900, 2400], ['truck', 600, 1500], ['school', 500, 1200], ['roller', 2500, 4800], ['car', 700, 1200], ['leaf', 400, 900], ['phone', 200, 450], ['gift', 1000, 3200]];
+const dice = t => { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ h >>> 15, 2246822507) + 0x9E3779B9 | 0; let x = Math.imul(h ^ h >>> 13, 3266489909); return ((x ^ x >>> 16) >>> 0) / 4294967296; }; };
+function seen() {
+  const box = map.getContainer().getBoundingClientRect(), top = $('top').getBoundingClientRect(), got = [], names = new Set();
+  const all = map.querySourceFeatures('openmaptiles', { sourceLayer: 'place' }).filter(f => f.properties.class in RANK && f.geometry.type === 'Point').map(f => ({ r: RANK[f.properties.class], k: f.properties.rank ?? 20, n: f.properties['name:en'] || f.properties.name, at: f.geometry.coordinates })).filter(f => f.n).sort((a, b) => a.r - b.r || a.k - b.k || (a.n < b.n ? -1 : 1));
+  for (const f of all) {
+    if (got.length > 30) break; const p = map.project(f.at); if (p.x < -40 || p.y < box.height * (up() ? .16 : 0) || p.x > box.width + 40 || p.y > box.height + 60) continue;
+    const key = f.n + f.at[0].toFixed(1); if (names.has(key)) continue; const gap = 104 * (.5 + p.y / box.height * .7); if (got.some(o => Math.abs(o.p.x - p.x) < gap * 1.25 && Math.abs(o.p.y - p.y) < gap * .8)) continue;
+    names.add(key); f.p = p; f.hid = p.x < top.right + 60 && p.y < top.bottom + 90; got.push(f);
+  }
+  return got;
+}
+const DAY = { wall: ['#FFF7EA', '#FCEBD3', '#F4F1EC', '#E9F1F6'], roof: ['#D9724F', '#C95F45', '#E08E5C', '#5C86B8'], tower: ['#EEF2F8', '#D5DFEF', '#B9CBE8', '#F6EFE4'], cap: '#8FA8D6', leaf: ['#6FAF6B', '#8CC27E'], trunk: '#9A7455' }, NIGHT = { wall: ['#F3CF8E', '#E8BC78', '#CFC4B0', '#D9C9A6'], roof: ['#8C4A3A', '#7A4136', '#935C3F', '#3F5C86'], tower: ['#53678F', '#465A82', '#6A80AD', '#E0BD7E'], cap: '#A9C1F2', leaf: ['#2F5B3D', '#3A6B47'], trunk: '#4A3A2E' };
+function little(places) {
+  const out = [], C = S.night ? NIGHT : DAY, u = 1.75 * 40075016 * Math.cos(map.getCenter().lat * Math.PI / 180) / 512 / 2 ** (Math.round(map.getZoom() * 2) / 2);
+  for (const { n, r, at: [lng, lat] } of places) {
+    const d = dice(n), pick = a => a[Math.floor(d() * a.length)], mx = u / (111320 * Math.cos(lat * Math.PI / 180)), my = u / 110650;
+    const ring = (x, y, w, l, t, sides) => { const q = sides ? Array.from({ length: sides + 1 }, (_, i) => [Math.cos(i / sides * 6.2832) * w, Math.sin(i / sides * 6.2832) * w]) : [[-w, -l], [w, -l], [w, l], [-w, l], [-w, -l]]; return [q.map(([a, b]) => [lng + (x + a * Math.cos(t) - b * Math.sin(t)) * mx, lat + (y + 16 + a * Math.sin(t) + b * Math.cos(t)) * my])]; };
+    const put = (x, y, w, l, t, b, h, c, sides) => out.push({ type: 'Feature', properties: { c, b: b * u, h: h * u }, geometry: { type: 'Polygon', coordinates: ring(x, y, w, l, t, sides) } });
+    const home = (x, y, k) => { const t = d() * 1.2 - .6, w = (4.4 + d() * 1.2) * k, l = w * .78, h = (6.5 + d() * 2) * k; put(x, y, w, l, t, 0, h, pick(C.wall)); const c = pick(C.roof); for (let i = 0; i < 4; i++) put(x, y, w * (1.12 - i * .1), l * (1.18 - i * .3), t, h + i * 1.25 * k, h + (i + 1) * 1.25 * k, c); };
+    const tree = (x, y, k) => { put(x, y, .8 * k, 0, 0, 0, 3 * k, C.trunk, 6); const c = pick(C.leaf); [3.4, 3.9, 3, 1.7].forEach((w, i) => put(x, y, w * k, 0, 0, (2.6 + i * 2) * k, (4.6 + i * 2) * k, c, 8)); };
+    const block = (x, y, w, h) => { const t = d() * .5 - .25, c = pick(C.tower); put(x, y, w, w * .85, t, 0, h, c); put(x, y, w * .72, w * .6, t, h, h + 2.2, C.cap); };
+    const spot = (i, m, far) => { const a = i / m * 6.283 + d() * .7, q = far * (.7 + d() * .4); return [Math.cos(a) * q, Math.sin(a) * q * .8]; };
+    if (r === 0) { for (let i = 0; i < 6; i++) block(...spot(i, 6, 12), 4 + d() * 1.6, 24 + d() * 24); block(0, 0, 5.4, 60); for (let i = 0; i < 7; i++) home(...spot(i, 7, 26), .85); for (let i = 0; i < 6; i++) tree(...spot(i, 6, 34), 1); }
+    else if (r < 3) { for (let i = 0; i < 3; i++) block(...spot(i, 3, 8), 4.2, 14 + d() * 12); for (let i = 0; i < 5; i++) home(...spot(i, 5, 20), .85); for (let i = 0; i < 4; i++) tree(...spot(i, 4, 28), .95); }
+    else { const m = r === 3 ? 4 : 2; for (let i = 0; i < m; i++) home(...spot(i, m, m > 2 ? 13 : 8), 1); for (let i = 0; i < m - 1; i++) tree(...spot(i + .5, m - 1, m > 2 ? 21 : 15), 1); }
+  }
+  return { type: 'FeatureCollection', features: out };
+}
+let pins = [], drawn = '';
+function scene() {
+  if (!map.getSource('openmaptiles') || map.isMoving()) return; const got = map.getZoom() < 8 ? [] : seen();
+  const key = [S.idea, S.night, Math.round(map.getZoom() * 2), map.getBearing() | 0, map.getCenter().toArray().map(v => v.toFixed(3)), got.map(f => f.n)].join(); if (key === drawn) return; drawn = key;
+  pins.forEach(p => p.remove()); pins = []; if (S.idea === 2) map.getSource('mini')?.setData(little(got));
+  const show = got.filter(f => !f.hid), some = [];
+  for (const f of show) { if (some.length > 8) break; if (some.some(o => Math.abs(o.p.x - f.p.x) < 150 && Math.abs(o.p.y - f.p.y) < 120)) continue; const d = dice(f.n + 'task'), [icon, lo, hi] = TASKS[Math.floor(d() * TASKS.length)]; f.icon = icon; f.price = Math.round((lo + (hi - lo) * d()) / 50) * 50; some.push(f); }
+  const best = Math.max(...some.map(f => f.price));
+  for (const f of some) { const e = document.createElement('div'); e.className = 'pin' + (f.price === best ? ' best' : ''); e.innerHTML = `<b><i><svg viewBox="0 0 24 24"><path d="${ICONS[f.icon]}"/></svg></i>₹${f.price.toLocaleString('en-IN')}</b><u></u><s></s>`; pins.push(new maplibregl.Marker({ element: e, anchor: 'bottom', opacityWhenCovered: '1' }).setLngLat(f.at).addTo(map)); }
+}
+const cam = () => ({ pitch: up() ? 62 : 0, bearing: up() ? -14 : 0, padding: { left: wide() ? 200 : 0, top: wide() ? 60 : 200, right: 0, bottom: 40 } });
+function words() {
+  document.documentElement.dataset.look = S.night ? 'night' : 'day'; document.body.classList.toggle('up', up()); document.body.classList.toggle('photo', S.idea === 3); const [, n, t] = IDEAS[S.idea]; $('name').textContent = n; $('say').textContent = t; $('look').textContent = S.night ? 'Day' : 'Night';
+  $('ideas').innerHTML = IDEAS.map(([l], i) => `<button data-i="${i}" aria-pressed="${i === S.idea}">${l}</button>`).join('');
+  $('credit').innerHTML = 'Ideas only, sample tasks. <a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' + (up() ? ', <a href="https://mapterhorn.com/attribution">Mapterhorn</a>' : '') + (S.idea === 3 ? ', <a href="https://s2maps.eu">Sentinel-2 cloudless 2016</a> by EOX (modified Copernicus data)' : '');
+}
+let map, wait, turn = 0;
+async function change(ease = true) { words(); const me = ++turn, s = await look(); if (me !== turn) return; drawn = ''; map.setTerrain(null); map.setStyle(s, { diff: false }); if (ease) map.easeTo({ ...cam(), duration: calm ? 0 : 1400 }); }
+const travel = ([lat, lng], zoom = 11.8) => map.flyTo({ center: [lng, lat], zoom, ...cam(), duration: calm ? 0 : 3500 });
+$('places').innerHTML = Object.keys(GO).map(g => `<button data-g="${g}">${g}</button>`).join('');
+$('places').onclick = e => { const g = e.target.dataset.g; if (g) travel(GO[g]); };
+$('ideas').onclick = e => { const i = e.target.dataset.i; if (i !== undefined && +i !== S.idea) { S.idea = +i; change(); } };
+$('look').onclick = () => { S.night = !S.night; change(false); };
+$('find').onsubmit = async e => { e.preventDefault(); const q = $('q').value.trim(); if (!q) return; $('q').blur(); try { const [p] = await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=in&q=' + encodeURIComponent(q))).json(); if (p) travel([+p.lat, +p.lon]); else $('say').textContent = 'No place in India found with that name.'; } catch { $('say').textContent = 'Search did not work. Drag the map there.'; } };
+words();
+look().then(style => {
+  map = window.map = new maplibregl.Map({ container: 'map', style, center: [78.41, 17.43], zoom: 11.2, minZoom: 4, maxZoom: 17.5, maxPitch: 70, attributionControl: false, ...{ pitch: cam().pitch, bearing: cam().bearing }, canvasContextAttributes: { antialias: true } });
+  map.on('style.load', () => { if (map.getSource('dem')) map.setTerrain({ source: 'dem', exaggeration: 1.5 }); }); map.setPadding(cam().padding); map.on('moveend', scene); map.on('idle', scene); map.on('sourcedata', e => { if (e.sourceId === 'openmaptiles' && e.tile) { clearTimeout(wait); wait = setTimeout(scene, 150); } });
+  new ResizeObserver(() => map.resize()).observe($('map'));
+});
+}
+</script>
+</body>
+</html>
