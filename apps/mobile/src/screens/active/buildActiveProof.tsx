@@ -22,6 +22,8 @@ import { TaskCard, milestonesOf } from '../../components/TaskCard';
 import { parseDescription } from '../../components/TaskDescription';
 import { categoryLabel } from '../../components/WorkCard';
 import { taskCardLocation, taskCardRows, type CardRow } from '../../lib/taskCardRows';
+import { exactPlace } from '../../lib/exactPlace';
+import { PlaceButtons } from '../../components/ExactPlaceBox';
 import { roughPlace } from '../../lib/place';
 import { span, when } from './helpers';
 import { PrimaryAction } from './PrimaryAction';
@@ -188,6 +190,8 @@ export function buildActiveProof(s: ReturnType<typeof buildActiveCards>) {
   // tasks I can't see the poster task description here"). The deadline joins its rows unless the banner's clock
   // already says it; the exact address shows only to the customer and the person hired (the database decides).
   const viewer = worker ? 'worker' : 'poster';
+  // Where the hired worker has to go: the server sends it only while they are on the job (null for an online task).
+  const place = exactPlace({ worker, address: detail.address, pin: detail.pin, area: roughPlace(task.loc_label) });
   const cardRows: CardRow[] = taskCardRows({
     viewer,
     descFacts: parseDescription(task.description).facts,
@@ -195,7 +199,7 @@ export function buildActiveProof(s: ReturnType<typeof buildActiveCards>) {
     closes: null,
     category: categoryLabel(task),
     difficulty: task.difficulty,
-    location: taskCardLocation(viewer, { address: detail.address, locLabel: task.loc_label, hasPin: task.loc_lat != null, rough: roughPlace }),
+    location: place?.text ?? taskCardLocation(viewer, { address: detail.address, locLabel: task.loc_label, hasPin: task.loc_lat != null, rough: roughPlace }),
     skills: task.skills ?? [],
   });
   if (!(running && startedAt && clockDeadline !== null)) {
@@ -212,6 +216,7 @@ export function buildActiveProof(s: ReturnType<typeof buildActiveCards>) {
         steps={milestonesOf(task.milestones)}
         base={task.benchmark_minor}
         topGap={split ? 4 : 22}
+        placeButtons={place ? <PlaceButtons place={place} /> : undefined}
         testID="active-task-card"
       />
       {detail.address ? (

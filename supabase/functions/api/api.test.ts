@@ -307,6 +307,27 @@ await t("chat: a file path is only the name an upload makes, with nothing after 
   assert.equal(f.calls.filter((c) => c.table === "messages").length, 1);
 });
 
+await t("the task page passes on the exact address and pin only as the database gives them (24 Dec 2026)", async () => {
+  const task = { id: TASK, poster_id: OTHER, status: "TASK_STARTED", loc_lat: 17.45, loc_lng: 78.39 };
+  const read = async (row: Record<string, unknown> | null) => {
+    const f = fake((c) => {
+      if (c.table === "tasks") return { data: task, error: null };
+      if (c.table === "task_private") return { data: row, error: null };
+      return { data: c.table === "assignments" ? [] : null, error: null };
+    });
+    const r = await runOp("getTaskDetail", { taskId: TASK }, ctx(f));
+    assert.ok(r.ok);
+    const d = r.data as { address: unknown; pin: unknown; task: Record<string, unknown> };
+    assert.equal(d.task.loc_lat, 17.45, "the task keeps its rounded place");
+    return [d.address, d.pin];
+  };
+  assert.deepEqual(await read({ address: "Flat 302", loc_lat: 17.450612, loc_lng: 78.392845 }), ["Flat 302", { lat: 17.450612, lng: 78.392845 }]);
+  assert.deepEqual(await read({ address: null, loc_lat: 17.450612, loc_lng: 78.392845 }), [null, { lat: 17.450612, lng: 78.392845 }]);
+  assert.deepEqual(await read({ address: "Flat 302", loc_lat: null, loc_lng: null }), ["Flat 302", null]);
+  // Row-level security hides the row (not hired, not started, finished and paid) or there is none (online): nothing.
+  assert.deepEqual(await read(null), [null, null]);
+});
+
 await t("task reads: only a live hold counts as hired, so a dropped worker gets no money fields (H91)", async () => {
   const task = { id: TASK, poster_id: OTHER, status: "LOCKED", locked_minor: 50000, funding_payment_id: "pay_x" };
   const f = fake((c) => {
@@ -2888,6 +2909,7 @@ await t("guest: the task page has no address, no hired helper and no poster insi
   assert.ok(r.ok);
   const d = (r as { data: { task: Record<string, unknown>; address: unknown; assignment: unknown; worker: unknown; poster: { id: string } } }).data;
   assert.equal(d.address, null);
+  assert.equal((d as { pin?: unknown }).pin, null);
   assert.equal(d.assignment, null);
   assert.equal(d.worker, null);
   assert.equal(d.poster.id, HELPER1);

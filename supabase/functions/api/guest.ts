@@ -370,7 +370,7 @@ export const GUEST_OPS: Record<string, Op> = {
   getTaskDetail: async (ctx, a) => {
     const [p] = await posts(ctx, { kind: null, ids: [uuid(a, "taskId")], limit: 1 });
     if (!p) return null;
-    return { task: bare(p), address: null, assignment: null, poster: p.poster ?? null, worker: null };
+    return { task: bare(p), address: null, pin: null, assignment: null, poster: p.poster ?? null, worker: null };
   },
 
   countBidsByTask: async (ctx, a) => {

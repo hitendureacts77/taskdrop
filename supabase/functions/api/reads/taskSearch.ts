@@ -65,9 +65,10 @@ export const TASK_SEARCH_OPS: Record<string, Op> = {
     const [taskRes, assignmentsRes, privateRow, onIt, money] = await Promise.all([
       ctx.db.from("tasks").select(TASK_PARTY_SELECT).eq("id", taskId).maybeSingle(),
       ctx.db.from("assignments").select(ASSIGNMENT_SELECT).eq("task_id", taskId).order("created_at", { ascending: false }),
-      // The typed address (migration 126): row-level security lets only the poster, the hired worker and staff read it.
+      // The typed address (migration 126) and the exact pin (074): row-level security lets only the poster, the hired
+      // worker (from the start of the work until it is finished and paid, 438) and staff read them.
       // A failed read (migration not applied yet) is just "no address", never a failed task page.
-      ctx.db.from("task_private").select("address").eq("task_id", taskId).maybeSingle(),
+      ctx.db.from("task_private").select("address, loc_lat, loc_lng").eq("task_id", taskId).maybeSingle(),
       peopleOfTasks(ctx, [taskId], true),
       taskMoney(ctx, [taskId]),
     ]);
@@ -83,9 +84,12 @@ export const TASK_SEARCH_OPS: Record<string, Op> = {
     // A task can carry stale holds from workers who lost the race to start.
     const assignment = list.find((x) => x.status === "started" || x.status === "released") ?? list[0] ?? null;
     const people = await withProfiles(ctx, onIt, [task.poster_id, assignment?.worker_id]);
+    const exact = privateRow.data as { address?: string | null; loc_lat?: number | null; loc_lng?: number | null } | null;
     return {
       task: money[task.id] ? { ...task, money: money[task.id] } : task,
-      address: (privateRow.data as { address?: string | null } | null)?.address ?? null,
+      address: exact?.address ?? null,
+      // The public pin is rounded to the area, so a customer who set only a pin never reached the worker (24 Dec 2026).
+      pin: exact?.loc_lat != null && exact.loc_lng != null ? { lat: exact.loc_lat, lng: exact.loc_lng } : null,
       assignment,
       poster: people.get(task.poster_id) ?? null,
       worker: assignment ? (people.get(assignment.worker_id) ?? null) : null,
