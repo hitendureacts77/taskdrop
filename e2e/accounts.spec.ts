@@ -57,6 +57,7 @@ test("a new phone number is asked its birth date, signs up, sets a username and 
   const username = `e2e${phone.slice(4)}`;
   const password = `Pw-${phone}-ok`;
 
+  const codeAt = Date.now();
   // Sign up: the number is new, so the birth date comes before any code; the app shows the test code and it is typed in.
   await askForCode(page, phone);
   await expect(page.getByText("New account").first()).toBeVisible();
@@ -116,10 +117,9 @@ test("a new phone number is asked its birth date, signs up, sets a username and 
   expect(kept.ok, "the other device is still signed in").toBe(true);
 
   // Sign back in with the username and password.
-  await page.getByLabel("Sign in with username and password").click();
-  await page.getByPlaceholder("yourname").fill(username);
+  await page.getByRole("textbox", { name: "Username", exact: true }).fill(username);
   await page.locator('input[type="password"]').fill(password);
-  await page.getByRole("button", { name: "Sign in", exact: true }).last().click(); // the dialog's button, not the words "Sign in" on the page
+  await page.getByRole("button", { name: "Sign in", exact: true }).last().click();
   await expect(page.getByText("Money", { exact: true }).first()).toBeVisible();
 
   // "Sign out of all devices" still ends the other device's session too.
@@ -130,8 +130,26 @@ test("a new phone number is asked its birth date, signs up, sets a username and 
   await expect(page.getByPlaceholder("98765 43210")).toBeVisible();
   expect((await refresh(request, kept.refresh_token)).ok, "the other device is signed out").toBe(false);
 
-  // Clean up: the same call the Delete account button makes.
-  const call = apiAs(request, (await passwordSession(request, username, password)).access_token);
+  // Forgot password: a sign-in that is not a password (here the test code, the same kind of proof as WhatsApp) is asked
+  // for a new password straight away, without the old one. The mark is what the "Use WhatsApp" button leaves.
+  await page.getByRole("button", { name: "Forgot password?", exact: true }).click();
+  await expect(page.getByText("Get back into your account")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Get back into your account")).toHaveCount(0);
+  await page.waitForTimeout(Math.max(0, codeAt + 65_000 - Date.now())); // one code a minute for a number
+  await askForCode(page, phone);
+  await page.evaluate(() => sessionStorage.setItem("td:forgot-password", String(Date.now())));
+  await typeTestCode(page);
+  await expect(page.getByText("Choose a new password")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(`For @${username}`)).toBeVisible();
+  const renewed = `${password}-renewed`;
+  await page.locator('input[type="password"]').fill(renewed);
+  await page.getByRole("button", { name: "Save and continue", exact: true }).click();
+  await expect(page.getByText("Choose a new password")).toHaveCount(0);
+  await expectSignedIn(page);
+
+  // Clean up: the same call the Delete account button makes. Signing in with the new password proves it was saved.
+  const call = apiAs(request, (await passwordSession(request, username, renewed)).access_token);
   must(await call("deleteMyAccount", { confirm: "DELETE MY ACCOUNT" }), "delete the e2e account");
 });
 
