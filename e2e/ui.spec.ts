@@ -32,8 +32,8 @@ test.describe("signed out", { tag: "@smoke" }, () => {
     await page.goto("/");
     // The front door is the number box itself: sign-in comes first, "How TaskDrop works" after it (task 1.19 row N).
     await expect(page.getByText("Text me a code")).toBeVisible();
-    await expect(page.getByText("Google", { exact: true })).toBeVisible();
-    await expect(page.getByText("Username", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Continue with Google", exact: true })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Username", exact: true })).toBeVisible();
     await expect(page.getByText("Terms").first()).toBeVisible();
   });
 

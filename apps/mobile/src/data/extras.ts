@@ -572,9 +572,12 @@ export async function signInWithUsername(username: string, password: string): Pr
   if (error) throw apiError(error);
 }
 
-/** A refused password change. `needCurrent`: the server wants the current password first (H30). */
+/**
+ * A refused password change. `needCurrent`: the server wants the current password first (H30). `saved`: the password was
+ * changed, only this device could not be signed back in.
+ */
 export class PasswordChangeError extends Error {
-  constructor(message: string, readonly needCurrent: boolean) {
+  constructor(message: string, readonly needCurrent: boolean, readonly saved = false) {
     super(message);
   }
 }
@@ -615,7 +618,7 @@ export async function changePassword(newPassword: string, currentPassword?: stri
     const { error } = await supabase.auth.setSession({ access_token: out.access_token, refresh_token: out.refresh_token });
     if (!error) return;
   }
-  throw new PasswordChangeError('Password set. Please sign in again with your new password.', false);
+  throw new PasswordChangeError('Password set. Please sign in again with your new password.', false, true);
 }
 
 /**

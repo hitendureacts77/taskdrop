@@ -297,7 +297,7 @@ async function changePassword(req: Request, body: Record<string, unknown>): Prom
   if (!hasOwn && !fresh) {
     // Nothing to type that proves who this is, so it takes a sign-in from the last 15 minutes.
     return json({
-      error: "To set a password, sign out, sign in again with your mobile number or Google, then set it within 15 minutes.",
+      error: "To set a password, sign out, sign in again with WhatsApp or Google, then set it within 15 minutes.",
       needSignIn: true,
     }, 403);
   }
@@ -313,7 +313,7 @@ async function changePassword(req: Request, body: Record<string, unknown>): Prom
     }
     if (gate.wait > 0) {
       return json({
-        error: "Too many wrong passwords. Sign in again with your mobile number, then set a new password within 15 minutes.",
+        error: "Too many wrong passwords. Sign out, then tap Forgot password? on the sign-in page.",
         needCurrent: true,
       }, 429);
     }
@@ -355,7 +355,7 @@ async function changePassword(req: Request, body: Record<string, unknown>): Prom
     user_id: user.id,
     kind: "security",
     title: hasOwn ? "Your password was changed" : "A password was set on your account",
-    body: "Not you? Sign in with your mobile number, set a new password and sign out of all devices.",
+    body: "Not you? Tap Forgot password? on the sign-in page, set a new password and sign out of all devices.",
   });
   if (noteErr) background(logServer("error", "password-auth", "could not send the change notice", { error: noteErr.message }));
   background(logServer("info", "password-auth", hasOwn ? "password changed" : "password set", { fresh }));

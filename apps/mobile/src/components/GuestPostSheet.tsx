@@ -30,6 +30,7 @@ import { useReducedMotion } from '../lib/motion';
 import { normalizeMobileInput, spacedMobile } from '../lib/phone';
 import { maskedMobile } from '../lib/whatsappSignIn';
 import { useSignInFlow } from '../lib/useSignInFlow';
+import { forgotPassword } from '../lib/forgotPassword';
 import { phoneCodeOffered } from '../lib/phoneCodeDoor';
 import { ACCOUNT_COPY, clearGuestHandoff, markGuestHandoff } from '../lib/guest';
 import { autoUsername } from '../lib/autoUsername';
@@ -129,6 +130,7 @@ export function GuestPostSheet({
 
   // On the web the page goes to Google and back; the kept post then waits on Review for one more tap.
   const googleSignIn = async () => {
+    forgotPassword.clear();
     setGoogleBusy(true);
     try {
       await signInWithGoogle('signin');

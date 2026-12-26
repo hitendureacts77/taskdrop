@@ -6,6 +6,7 @@ import { AuthError, useAuth, type WhatsAppStart } from '../providers/AuthProvide
 import { EMPTY_BIRTH_DATE, type BirthDateParts } from '../components/BirthDateField';
 import { ageLock, claimSupportFix, recordBirthDate } from '../data/age';
 import { birthStep } from './ageLock';
+import { forgotPassword } from './forgotPassword';
 import { isReadyMobile, spacedMobile } from './phone';
 import { listenForSmsCode } from './webOtp';
 import { onBackInFront } from './inFront';
@@ -101,6 +102,7 @@ export function useSignInFlow({ onSignedIn }: { onSignedIn: (via: 'code' | 'what
   // Back to the number step, forgetting the WhatsApp attempt (the server row just runs out).
   const cancelWa = () => {
     waSession.current = null;
+    forgotPassword.clear();
     setWaInfo(null);
     setWaBirth(false);
     setWaLast4(null);
@@ -112,9 +114,12 @@ export function useSignInFlow({ onSignedIn }: { onSignedIn: (via: 'code' | 'what
     if (link) void Linking.openURL(link).catch(() => flash('Could not open WhatsApp'));
   };
 
-  // Tap "Continue with WhatsApp": get the message, open WhatsApp with it typed, and wait here.
-  const startWa = async () => {
+  // Tap "Continue with WhatsApp": get the message, open WhatsApp with it typed, and wait here. `forgot`: the same proof,
+  // on the way to a new password (lib/forgotPassword).
+  const startWa = async ({ forgot = false }: { forgot?: boolean } = {}) => {
     if (waStarting.current) return;
+    if (forgot) forgotPassword.mark();
+    else forgotPassword.clear();
     waStarting.current = true;
     setWaBusy(true);
     try {
@@ -125,6 +130,7 @@ export function useSignInFlow({ onSignedIn }: { onSignedIn: (via: 'code' | 'what
       setStage('whatsapp');
       void Linking.openURL(s.waLink).catch(() => flash('Could not open WhatsApp. Tap Open WhatsApp again.'));
     } catch (e) {
+      forgotPassword.clear();
       flash(e instanceof Error ? e.message : 'Could not start WhatsApp sign-in');
     } finally {
       waStarting.current = false;
@@ -145,6 +151,10 @@ export function useSignInFlow({ onSignedIn }: { onSignedIn: (via: 'code' | 'what
       if (waSession.current !== s || !mounted.current) return;
       if (step.kind === 'expired') {
         flash(step.message);
+        cancelWa();
+      } else if (step.kind === 'ask-birth' && forgotPassword.pending()) {
+        // They came for an account they already have: never make a new one here.
+        flash('No TaskDrop account uses that WhatsApp number. Try your Google email.');
         cancelWa();
       } else if (step.kind === 'ask-birth') {
         setWaLast4(step.phoneLast4);

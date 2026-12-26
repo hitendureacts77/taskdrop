@@ -399,7 +399,7 @@ export function AccountScreen() {
                   style={{ marginTop: 14, ...narrow }}
                   autoCapitalize="none"
                   autoComplete="current-password"
-                  hint="Forgot it? Sign out, sign in with your mobile number, then set a new one here within 15 minutes."
+                  hint="Forgot it? Sign out, then tap Forgot password? on the sign-in page."
                 />
               ) : null}
               <AField
