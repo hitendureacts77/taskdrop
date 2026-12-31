@@ -6702,6 +6702,8 @@ Add a Vercel firewall rule on taskdrop-admin-production that rate-limits POST /a
 | Supabase's own phone sign-up and anonymous sign-in (the hook lets both through) | **Off** (Auth → Sign In / Providers). Check with `node scripts/security-round2.mjs signupguard`: all refused | off |
 | Sign-ups, posting, offers, top-ups, withdrawals, promotions, chat photos | **On** | on |
 
+Before launch, also do the [admin access procedures](#t5-9-admin).
+
 1. SAY:
 
 ```say
@@ -6779,6 +6781,24 @@ Set up production.
 | Your admin account on production and a Google sign-in test | **Done** 17 Nov: Google sign-in on `taskdrop-admin-production.vercel.app` reaches Google with the production client and callback (no address mismatch) and creates the account; production was empty, so the admin role for `hitendureacts@gmail.com` was added by a database write and the panel then opened. A second Google account that also signed in stays a normal user |
 | Inngest synced (16 Nov), then push through Inngest | **Done** 17 Nov: the production Vault got `inngest_event_url` (from the production event key); Inngest's own run log showed `housekeeping`, `overdue-tasks` and `safety-alarm` finishing green; then `push_via_inngest` = true and the two prune cron jobs were removed (`supabase/cutover/inngest_background_jobs.sql`). Read back: setting true, only the three money sweeps left on pg_cron. **Not tested:** a real push to a phone (production has no devices until a production build). To go back: set `push_via_inngest` to false and re-add the two prune jobs from the script |
 | App Check debug token (H56), production side | **Checked** 17 Nov: the `taskdrop-production` Vercel project has no debug-token variable, the build guard refuses one in a production build, and the hourly alarm watches production's function secrets. **Left for launch:** deleting the token in Firebase (App Check → `taskdrop Android` → Manage debug tokens), because it is the one the staging beta APKs use and deleting it now breaks testers; and reading the production Expo project's variables once 5.7 exists |
+
+</details>
+
+<details id="t5-9-admin" data-short="Admin access procedures">
+<summary>[BOTH] <b>Admin access: production procedures (checked 29 Dec 2026)</b> <small>· before launch · waiting for your migration file</small></summary>
+
+**What was checked:** the code and permissions of all 224 database functions that Supabase's security check flagged. It was done by reading only. Every admin function checks inside that the caller is staff, and a normal user cannot make themselves an admin.
+
+**Procedures, in this order, before launch.** The file `taskdrop-admin-functions-fix.md` is kept outside the repo, in your Claude Duet chat.
+
+- [ ] **1.** Apply the staff live feed access fix (migration A in `taskdrop-admin-functions-fix.md`) and run its tests, first on staging.
+- [ ] **2.** Apply migration B from the same file, so suspending people, sending broadcasts and ending all staff sessions also ask for the authenticator code.
+- [ ] **3.** Check that no test staff accounts exist in production beyond the ones the plan allows ([test logins](#test-logins-username-password-added-9-dec-2026)). Staging has test staff accounts, and none of them may cross over.
+- [ ] **4.** Set up an authenticator for each real staff account, then confirm that `admin_require_mfa` is on in production. Do it in this order so nobody is locked out. (The plan already records it as on: [5.9](#t5-9), and H99 in [Security](#security-your-shield-and-the-holes-found-today).)
+- [ ] **5.** Confirm that `dev_otp_for_all` is off in production (set in [5.9](#t5-9)).
+- [ ] **6.** Turn on leaked password protection when production moves to Supabase Pro (H11; the click is in [5.2](#t5-2)).
+- [ ] **7.** Check whether anything still uses the old `admin_payout_queue` function. If nothing does, retire it.
+- [ ] **8.** Run Supabase's security check again on production after the last migration, and read any newly flagged function.
 
 </details>
 
@@ -8667,6 +8687,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 
 ## Changelog
 
+- **2026-12-31 (Admin access: production procedures added to the plan)** [ ] You asked for the check of 29 Dec to be written down as [production procedures](#t5-9-admin) beside 5.9: 8 steps to do before launch. The check was done by reading only. Plan text only: no app code, database change or setting touched. Waiting for your migration file, and none of the 8 steps is done yet.
 - **2026-12-27 (Production release: new sign-in page · Done 27 Dec 2026)** [x] You said "release it to live" and approved it. Run 51886727757, tag `production-20261227-1052`, commit `16546615`; every release step passed and the website and admin answer. The new sign-in page was seen on taskdrop.in with no page errors. The same release carries the exact place for the hired worker and the map that shows one world. No database changes. Waiting for your yes: the phone app update.
 - **2026-12-26 (New sign-in page and Forgot password · Done 26 Dec 2026)** [x] You approved the design ("yes build it and merge to staging"). WhatsApp and Google are the two big buttons, with Google's real logo; username and password are typed on the page itself, no pop-up; soft rings sit behind the form on a computer. "Forgot password?" asks for WhatsApp or the Google email, then a new password. It never makes a new account for a WhatsApp number we do not know. On production WhatsApp stays hidden until S.6 (your new SIM); the phone app gets the page with its next update.
 - **2026-12-24 (1.20: the exact place reaches the hired worker · Done 24 Dec 2026)** [x] You approved the design ("Build it", "also deploy it"). The map does not change: its pin always shows only the area. From the moment work starts, the same moment phone numbers open, the hired worker sees "Where to go" at the top of the chat, with "Open in Google Maps" and Copy; the task page has the same two buttons under the address. Online tasks show no place, and it closes when the task is finished and paid. Also fixed: when a customer only dropped a pin and typed no address, the worker got just the area; now the exact pin opens in their map. Staging; the live site gets it with the next production release.
