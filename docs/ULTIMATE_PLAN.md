@@ -1546,7 +1546,7 @@ Here is the lawyer's answer:
 </details>
 
 <details id="tS-4" data-short="Payment quotes">
-<summary>[YOU] <b>S.4</b> Ask Razorpay in writing about Route <small>· Decision 3 decided 19 Nov: Razorpay · free · asked 8 companies by 19 Dec, waiting for their replies</small></summary>
+<summary>[YOU] <b>S.4</b> Ask Razorpay in writing about Route <small>· Decision 3 decided 19 Nov: Razorpay · free · replies checked 1 Jan 2027: no affordable yes yet · waiting for your call with NxtBanking and Cashfree's written OneEscrow answer</small></summary>
 
 **Why:** you decided on 19 Nov to use Razorpay for Plan B (Cashfree is dropped). Razorpay's documented rule for Route needs more than ₹40 lakh of domestic turnover, which a new TaskDrop will not have. So this task asks Razorpay alone, in writing, whether TaskDrop can get Route anyway (an exception, or a path for a new business) and approves TaskDrop's way of handling money.
 
@@ -1619,19 +1619,31 @@ If Razorpay says no to 1, the direct-pay pilot stays the way to start.
 - **If PayU says yes:** decision 3 (Razorpay) needs your change, then Claude adds PayU beside Razorpay. Nothing is built before that.
 - **If PayU says no:** Castler and Decentro (bank escrow), then TaskDrop Guarantee with automatic payouts.
 
-**Waiting for replies from these companies (checked 19 Dec: no real answers yet, only automatic ones).**
+**What the companies answered (your emails checked 1 Jan 2027 · Done 1 Jan).** Two things close most doors: the business is a sole proprietorship, and it has no turnover yet.
 
-- **Kotak Mahindra Bank** (escrow): details emailed 22 Dec; they asked for a document about TaskDrop. The general proposal PDF is ready (23 Dec), waiting for your sending it.
-- **Castler** (escrow): emailed 19 Dec; contact form 18 Dec. No reply yet.
-- **Decentro** (escrow and UPI payouts): emailed 18 and 19 Dec. No reply yet.
-- **ICICI Bank** (escrow and bulk payouts): emailed 18 and 19 Dec. Received the 18 Dec emails and promised a reply within 1 working day.
-- **Escrowpay** (escrow): emailed 19 Dec. No reply yet; the company is not verified.
-- **Open** (UPI payouts): emailed 18 and 19 Dec. Tickets 1056553, 1056554 and 1056608 received.
-- **Easebuzz** (UPI payouts): contact form sent 18 and 19 Dec. The form was accepted; no reply yet.
-- **PayU** (UPI payouts): help ticket HR0160171885. Reply seen 20 Dec: PayU can't confirm Payouts for a new sole proprietorship with no turnover, nor UPI IDs, bulk files with one OTP, name checks or fees; a specialist must confirm. The other ticket from your personal Gmail did go in: XN1234516279 (Split settlement).
-- **Razorpay** (options below the Route limit): emailed 19 Dec, ticket 22380045. Automatic reply only.
+| Company | Answer so far | Next |
+|---|---|---|
+| **Cashfree OneEscrow** (bank escrow) | Not for a sole proprietorship. A private limited company can apply with no minimum turnover, but approval is not promised. **Warning, 1 Jan:** a separate ticket refused the current account for **Easy Split** on internal policy. That reply did not answer the OneEscrow question | Get a written OneEscrow answer for this business model before registering a company for it |
+| **NxtBanking nxtEscrow** | Offered a call on eligibility, cost and time. Its bank and licence position are not answered yet | Waiting for your call |
+| **Decentro** (bank escrow with a trustee) | Possible after bank and risk checks. Fees are due only after the bank approves | Too costly before there are customers |
+| **PaySprint SprintEXcrow** (bank escrow) | Possible, 8 to 12 weeks. Full payment is due before the bank looks at the case | You declined on 31 Dec; talk again once there are customers |
+| **PayU Split Settlements** | No written answer to the 8 questions | Ask once more for a named person |
+| **Razorpay Route** | No exception to the turnover rule: over ₹40 lakh in India, or over ₹5 lakh from exports | Later, once turnover passes the limit |
+| **Castler** | No: it does not offer the collection and payout part | Closed |
+| **Paywize** | No escrow; payouts from a connected bank account only | Only useful for payouts |
+| **ICICI Bank** | No product offered yet; the last reply only says to visit a branch | Ask for the escrow or transaction banking team |
+| **Kotak, Easebuzz, Open, EXCRO, Escrowpay** | No real answer yet. Escrowpay is not verified | Wait |
 
-When a reply comes, Claude notes it here and compares turnover limit, fees, UPI support and whether a sole proprietorship is accepted. Until then nothing changes: TaskDrop Guarantee stays the launch plan and payouts are made by hand.
+**What the quotes mean.** The two bank escrow quotes were about ₹2.5 lakh to ₹4 lakh plus GST upfront. At the launch-month estimate (₹1.2 to ₹1.9 lakh of customer payments), TaskDrop's share is about ₹15,000 to ₹24,000 a month, so setup alone would take about 10 to 26 months to earn back.
+
+**Recommended order (Claude, 1 Jan; waiting for your decision):**
+
+1. Get the two open answers, NxtBanking and Cashfree OneEscrow, in writing. Pay nothing before a bank says yes.
+2. Register a private limited company, with a CA, only after one company confirms in writing that it fits.
+3. Until then TaskDrop Guarantee stays the launch plan, **only after the CA and the lawyer (S.3) say yes in writing**. Collecting into TaskDrop's own account and paying workers is safe only if TaskDrop is truly the seller of the task.
+4. Move to Razorpay Route once turnover passes its limit.
+
+Decision 3 (Razorpay) is unchanged, and nothing is built for another company until you change it. When a reply comes, Claude notes it here.
 
 **How TaskDrop uses a payment company (ready to copy).** Use this when a form, a sales call or a person asks "How will you use our payments for your business?". It was written for a payment company's sign-up form on 4 Nov and now names Razorpay. If the form allows only 300 characters, use the short version below it.
 
@@ -8667,6 +8679,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 
 ## Changelog
 
+- **2027-01-01 (Escrow answers recorded, S.4 · Done 1 Jan):** the replies from the payment companies and banks are in S.4 with what each one needs, what the quotes mean against launch income, and a recommended order. Plan only: nothing in the app, database or settings changed.
 - **2026-12-27 (Production release: new sign-in page · Done 27 Dec 2026)** [x] You said "release it to live" and approved it. Run 51886727757, tag `production-20261227-1052`, commit `16546615`; every release step passed and the website and admin answer. The new sign-in page was seen on taskdrop.in with no page errors. The same release carries the exact place for the hired worker and the map that shows one world. No database changes. Waiting for your yes: the phone app update.
 - **2026-12-26 (New sign-in page and Forgot password · Done 26 Dec 2026)** [x] You approved the design ("yes build it and merge to staging"). WhatsApp and Google are the two big buttons, with Google's real logo; username and password are typed on the page itself, no pop-up; soft rings sit behind the form on a computer. "Forgot password?" asks for WhatsApp or the Google email, then a new password. It never makes a new account for a WhatsApp number we do not know. On production WhatsApp stays hidden until S.6 (your new SIM); the phone app gets the page with its next update.
 - **2026-12-24 (1.20: the exact place reaches the hired worker · Done 24 Dec 2026)** [x] You approved the design ("Build it", "also deploy it"). The map does not change: its pin always shows only the area. From the moment work starts, the same moment phone numbers open, the hired worker sees "Where to go" at the top of the chat, with "Open in Google Maps" and Copy; the task page has the same two buttons under the address. Online tasks show no place, and it closes when the task is finished and paid. Also fixed: when a customer only dropped a pin and typed no address, the worker got just the area; now the exact pin opens in their map. Staging; the live site gets it with the next production release.
