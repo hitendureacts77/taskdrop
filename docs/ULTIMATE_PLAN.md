@@ -1645,6 +1645,14 @@ If Razorpay says no to 1, the direct-pay pilot stays the way to start.
 
 Decision 3 (Razorpay) is unchanged, and nothing is built for another company until you change it. When a reply comes, Claude notes it here.
 
+**How to build it (checked in the code 1 Jan 2027).** The money movement is built and was tested on staging with Razorpay test keys (2.21b): pay, hold, approve, payout row, refund. **The seller side of TaskDrop Guarantee is not built.** The Terms still say TaskDrop is a marketplace and not a party to the job, and that it "holds the money until the job is approved". That is the middleman model, so real money must not start on it. Showing the money as a liability in the books does not change that.
+
+1. [ ] [YOU] Ask the lawyer and the CA for a written yes on the seller model (S.2, S.3).
+2. [ ] [opus] After the yes: new Terms (TaskDrop sells the service), a worker contractor agreement, and a short list of task types TaskDrop may sell.
+3. [ ] [sonnet] Checkout, receipt and refund wording to match; end-to-end test again on staging.
+4. [ ] [YOU] A separate current account for this money, and Razorpay live approval (S.8).
+5. [ ] [BOTH] Start small in Hyderabad, with payouts by hand from admin Payouts.
+
 **How TaskDrop uses a payment company (ready to copy).** Use this when a form, a sales call or a person asks "How will you use our payments for your business?". It was written for a payment company's sign-up form on 4 Nov and now names Razorpay. If the form allows only 300 characters, use the short version below it.
 
 ```say
@@ -8680,6 +8688,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 ## Changelog
 
 - **2027-01-01 (Escrow answers recorded, S.4 · Done 1 Jan):** the replies from the payment companies and banks are in S.4 with what each one needs, what the quotes mean against launch income, and a recommended order. Plan only: nothing in the app, database or settings changed.
+- **2027-01-01 (how to build the payment hold, S.4):** [x] code and Terms checked: the money flow is ready on staging, but the Terms still describe a middleman, so the seller side of TaskDrop Guarantee is listed as 5 open steps. Waiting for your CA and lawyer.
 - **2026-12-27 (Production release: new sign-in page · Done 27 Dec 2026)** [x] You said "release it to live" and approved it. Run 51886727757, tag `production-20261227-1052`, commit `16546615`; every release step passed and the website and admin answer. The new sign-in page was seen on taskdrop.in with no page errors. The same release carries the exact place for the hired worker and the map that shows one world. No database changes. Waiting for your yes: the phone app update.
 - **2026-12-26 (New sign-in page and Forgot password · Done 26 Dec 2026)** [x] You approved the design ("yes build it and merge to staging"). WhatsApp and Google are the two big buttons, with Google's real logo; username and password are typed on the page itself, no pop-up; soft rings sit behind the form on a computer. "Forgot password?" asks for WhatsApp or the Google email, then a new password. It never makes a new account for a WhatsApp number we do not know. On production WhatsApp stays hidden until S.6 (your new SIM); the phone app gets the page with its next update.
 - **2026-12-24 (1.20: the exact place reaches the hired worker · Done 24 Dec 2026)** [x] You approved the design ("Build it", "also deploy it"). The map does not change: its pin always shows only the area. From the moment work starts, the same moment phone numbers open, the hired worker sees "Where to go" at the top of the chat, with "Open in Google Maps" and Copy; the task page has the same two buttons under the address. Online tasks show no place, and it closes when the task is finished and paid. Also fixed: when a customer only dropped a pin and typed no address, the worker got just the area; now the exact pin opens in their map. Staging; the live site gets it with the next production release.
