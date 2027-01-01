@@ -1657,7 +1657,7 @@ Decision 3 (Razorpay) is unchanged, and nothing is built for another company unt
 | [**ExHub**](https://exhub.in) (Kannur, Kerala) | Says the money sits in a "Razorpay vault". Waitlist only, not open yet | Not checked |
 | [**Thenee**](https://thenee.app) (Chennai) | Says escrow, then a wallet. Waitlist only, not open yet | Private limited |
 
-**Who built Helpora's app:** [Softivum](https://www.softivum.com/portfolio/helpora-hyperlocal-marketplace), a software company that lists Cashfree and Razorpay for it. Worth asking about the technical side.
+**Who built Helpora's app:** [Softivum](https://www.softivum.com/portfolio/helpora-hyperlocal-marketplace), a software company that lists Cashfree and Razorpay for it. Worth asking about the technical side. **Call booked and confirmed: Friday 1 Jan 2027, 8:30 to 9:00 PM.** Waiting for your notes from the call.
 
 **Other names to look at later (checked less, payment company not confirmed):** local work: Idho, WorkMart, Qwikyo, GiGy, Presto (Chennai). Freelance work: HYVE and Forke (both mention Razorpay), Khaliwork, Truelancer.
 
