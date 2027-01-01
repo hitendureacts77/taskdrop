@@ -1645,6 +1645,18 @@ If Razorpay says no to 1, the direct-pay pilot stays the way to start.
 
 Decision 3 (Razorpay) is unchanged, and nothing is built for another company until you change it. When a reply comes, Claude notes it here.
 
+**Similar startups that say they hold the money (own websites read 1 Jan 2027 · Done 1 Jan).** These are their own claims; none was confirmed with a payment company.
+
+| Startup | What its site says | Company |
+|---|---|---|
+| **Helpora** (Hyderabad, local tasks) | The helper is paid after the customer shares a 4-digit finish code. Its software maker lists Cashfree and Razorpay | Private limited, Aug 2026 |
+| **Pikando** (Bengaluru, local tasks) | An RBI-licensed payment company holds the money; released on approval or after 48 hours; bank credit in about 2 working days | Private limited, May 2025 |
+| **HSTLE** (Mumbai, local tasks) | A regulated payment partner holds it; the worker appoints HSTLE as "limited payment collection agent". Its policy also mentions a cash pilot, so ask if the hold is live | Private limited, Aug 2026 |
+| **TaskTeddy** (Chandigarh, home tasks) | RBI-authorised partners hold it until the customer confirms. App not open yet | Private limited, Oct 2026 |
+| **GigOrbit**, **InterJob** (freelance work) | GigOrbit names Razorpay; InterJob names Razorpay Route | InterJob: private limited |
+
+**What this changes:** very new private limited companies say a licensed payment company holds their money. Ask them which one, and whether it asked for turnover. **Waiting for your** talks with them, Helpora first because it is in Hyderabad.
+
 **How to build it (checked in the code 1 Jan 2027).** The money movement is built and was tested on staging with Razorpay test keys (2.21b): pay, hold, approve, payout row, refund. **The seller side of TaskDrop Guarantee is not built.** The Terms still say TaskDrop is a marketplace and not a party to the job, and that it "holds the money until the job is approved". That is the middleman model, so real money must not start on it. Showing the money as a liability in the books does not change that.
 
 1. [ ] [YOU] Ask the lawyer and the CA for a written yes on the seller model (S.2, S.3).
@@ -8688,6 +8700,7 @@ The best practice everywhere is the same: **one owner login with 2-step sign-in,
 ## Changelog
 
 - **2027-01-01 (Escrow answers recorded, S.4 · Done 1 Jan):** the replies from the payment companies and banks are in S.4 with what each one needs, what the quotes mean against launch income, and a recommended order. Plan only: nothing in the app, database or settings changed.
+- **2027-01-01 (similar startups, S.4 · Done 1 Jan):** [x] read the websites of startups that say they hold the customer's money and listed them in S.4. Waiting for your talks with their founders.
 - **2027-01-01 (how to build the payment hold, S.4):** [x] code and Terms checked: the money flow is ready on staging, but the Terms still describe a middleman, so the seller side of TaskDrop Guarantee is listed as 5 open steps. Waiting for your CA and lawyer.
 - **2026-12-27 (Production release: new sign-in page · Done 27 Dec 2026)** [x] You said "release it to live" and approved it. Run 51886727757, tag `production-20261227-1052`, commit `16546615`; every release step passed and the website and admin answer. The new sign-in page was seen on taskdrop.in with no page errors. The same release carries the exact place for the hired worker and the map that shows one world. No database changes. Waiting for your yes: the phone app update.
 - **2026-12-26 (New sign-in page and Forgot password · Done 26 Dec 2026)** [x] You approved the design ("yes build it and merge to staging"). WhatsApp and Google are the two big buttons, with Google's real logo; username and password are typed on the page itself, no pop-up; soft rings sit behind the form on a computer. "Forgot password?" asks for WhatsApp or the Google email, then a new password. It never makes a new account for a WhatsApp number we do not know. On production WhatsApp stays hidden until S.6 (your new SIM); the phone app gets the page with its next update.

@@ -1878,6 +1878,18 @@ ___</pre><button type="button" class="copy">Copy</button></div>
 <li>Move to Razorpay Route once turnover passes its limit.</li>
 </ol>
 <p>Decision 3 (Razorpay) is unchanged, and nothing is built for another company until you change it. When a reply comes, Claude notes it here.</p>
+<p><strong>Similar startups that say they hold the money (own websites read 1 Jan 2027 · Done 1 Jan).</strong> These are their own claims; none was confirmed with a payment company.</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Startup</th><th>What its site says</th><th>Company</th></tr></thead>
+<tbody>
+<tr><td><strong>Helpora</strong> (Hyderabad, local tasks)</td><td>The helper is paid after the customer shares a 4-digit finish code. Its software maker lists Cashfree and Razorpay</td><td>Private limited, Aug 2026</td></tr>
+<tr><td><strong>Pikando</strong> (Bengaluru, local tasks)</td><td>An RBI-licensed payment company holds the money; released on approval or after 48 hours; bank credit in about 2 working days</td><td>Private limited, May 2025</td></tr>
+<tr><td><strong>HSTLE</strong> (Mumbai, local tasks)</td><td>A regulated payment partner holds it; the worker appoints HSTLE as "limited payment collection agent". Its policy also mentions a cash pilot, so ask if the hold is live</td><td>Private limited, Aug 2026</td></tr>
+<tr><td><strong>TaskTeddy</strong> (Chandigarh, home tasks)</td><td>RBI-authorised partners hold it until the customer confirms. App not open yet</td><td>Private limited, Oct 2026</td></tr>
+<tr><td><strong>GigOrbit</strong>, <strong>InterJob</strong> (freelance work)</td><td>GigOrbit names Razorpay; InterJob names Razorpay Route</td><td>InterJob: private limited</td></tr>
+</tbody>
+</table></div>
+<p><strong>What this changes:</strong> very new private limited companies say a licensed payment company holds their money. Ask them which one, and whether it asked for turnover. <strong>Waiting for your</strong> talks with them, Helpora first because it is in Hyderabad.</p>
 <p><strong>How to build it (checked in the code 1 Jan 2027).</strong> The money movement is built and was tested on staging with Razorpay test keys (2.21b): pay, hold, approve, payout row, refund. <strong>The seller side of TaskDrop Guarantee is not built.</strong> The Terms still say TaskDrop is a marketplace and not a party to the job, and that it "holds the money until the job is approved". That is the middleman model, so real money must not start on it. Showing the money as a liability in the books does not change that.</p>
 <ol start="1">
 <li class="gate-item"><label><input type="checkbox"> <span>[YOU] Ask the lawyer and the CA for a written yes on the seller model (S.2, S.3).</span></label></li>
@@ -8080,6 +8092,7 @@ Show me your plan before you build it.</pre><button type="button" class="copy">C
 <h2 id="changelog">Changelog</h2>
 <ul>
 <li><strong>2027-01-01 (Escrow answers recorded, S.4 · Done 1 Jan):</strong> the replies from the payment companies and banks are in S.4 with what each one needs, what the quotes mean against launch income, and a recommended order. Plan only: nothing in the app, database or settings changed.</li>
+<li><strong>2027-01-01 (similar startups, S.4 · Done 1 Jan):</strong> [x] read the websites of startups that say they hold the customer's money and listed them in S.4. Waiting for your talks with their founders.</li>
 <li><strong>2027-01-01 (how to build the payment hold, S.4):</strong> [x] code and Terms checked: the money flow is ready on staging, but the Terms still describe a middleman, so the seller side of TaskDrop Guarantee is listed as 5 open steps. Waiting for your CA and lawyer.</li>
 <li><strong>2026-12-27 (Production release: new sign-in page · Done 27 Dec 2026)</strong> [x] You said "release it to live" and approved it. Run 51886727757, tag <code>production-20261227-1052</code>, commit <code>16546615</code>; every release step passed and the website and admin answer. The new sign-in page was seen on taskdrop.in with no page errors. The same release carries the exact place for the hired worker and the map that shows one world. No database changes. Waiting for your yes: the phone app update.</li>
 <li><strong>2026-12-26 (New sign-in page and Forgot password · Done 26 Dec 2026)</strong> [x] You approved the design ("yes build it and merge to staging"). WhatsApp and Google are the two big buttons, with Google's real logo; username and password are typed on the page itself, no pop-up; soft rings sit behind the form on a computer. "Forgot password?" asks for WhatsApp or the Google email, then a new password. It never makes a new account for a WhatsApp number we do not know. On production WhatsApp stays hidden until S.6 (your new SIM); the phone app gets the page with its next update.</li>
