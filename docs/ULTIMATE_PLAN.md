@@ -1649,11 +1649,19 @@ Decision 3 (Razorpay) is unchanged, and nothing is built for another company unt
 
 | Startup | What its site says | Company |
 |---|---|---|
-| **Helpora** (Hyderabad, local tasks) | The helper is paid after the customer shares a 4-digit finish code. Its software maker lists Cashfree and Razorpay | Private limited, Aug 2026 |
-| **Pikando** (Bengaluru, local tasks) | An RBI-licensed payment company holds the money; released on approval or after 48 hours; bank credit in about 2 working days | Private limited, May 2025 |
-| **HSTLE** (Mumbai, local tasks) | A regulated payment partner holds it; the worker appoints HSTLE as "limited payment collection agent". Its policy also mentions a cash pilot, so ask if the hold is live | Private limited, Aug 2026 |
-| **TaskTeddy** (Chandigarh, home tasks) | RBI-authorised partners hold it until the customer confirms. App not open yet | Private limited, Oct 2026 |
-| **GigOrbit**, **InterJob** (freelance work) | GigOrbit names Razorpay; InterJob names Razorpay Route | InterJob: private limited |
+| [**Helpora**](https://www.helpora.app) (Hyderabad, local tasks) | The helper is paid after the customer shares a 4-digit finish code. Its software maker lists Cashfree and Razorpay | Private limited, Aug 2026 |
+| [**Pikando**](https://www.pikando.com) (Bengaluru, local tasks) | An RBI-licensed payment company holds the money; released on approval or after 48 hours; bank credit in about 2 working days | Private limited, May 2025 |
+| [**HSTLE**](https://hstle.in) (Mumbai, local tasks) | A regulated payment partner holds it; the worker appoints HSTLE as "limited payment collection agent". Its policy also mentions a cash pilot, so ask if the hold is live | Private limited, Aug 2026 |
+| [**TaskTeddy**](https://taskteddy.com) (Chandigarh, home tasks) | RBI-authorised partners hold it until the customer confirms. App not open yet | Private limited, Oct 2026 |
+| [**GigOrbit**](https://gigorbit.co), [**InterJob**](https://interjob.in) (freelance work) | GigOrbit names Razorpay; InterJob names Razorpay Route | InterJob: private limited |
+| [**ExHub**](https://exhub.in) (Kannur, Kerala) | Says the money sits in a "Razorpay vault". Waitlist only, not open yet | Not checked |
+| [**Thenee**](https://thenee.app) (Chennai) | Says escrow, then a wallet. Waitlist only, not open yet | Private limited |
+
+**Who built Helpora's app:** [Softivum](https://www.softivum.com/portfolio/helpora-hyperlocal-marketplace), a software company that lists Cashfree and Razorpay for it. Worth asking about the technical side.
+
+**Other names to look at later (checked less, payment company not confirmed):** local work: Idho, WorkMart, Qwikyo, GiGy, Presto (Chennai). Freelance work: HYVE and Forke (both mention Razorpay), Khaliwork, Truelancer.
+
+**Big companies to learn features from:** Urban Company (home services), Upwork, Fiverr and Freelancer.com (freelance work, they hold the money through their own licensed companies or partners).
 
 **What this changes:** very new private limited companies say a licensed payment company holds their money. Ask them which one, and whether it asked for turnover. **Waiting for your** talks with them, Helpora first because it is in Hyderabad.
 
