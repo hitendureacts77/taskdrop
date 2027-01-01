@@ -1657,6 +1657,8 @@ Decision 3 (Razorpay) is unchanged, and nothing is built for another company unt
 
 **What this changes:** very new private limited companies say a licensed payment company holds their money. Ask them which one, and whether it asked for turnover. **Waiting for your** talks with them, Helpora first because it is in Hyderabad.
 
+**1 Jan 2027: emails sent to HSTLE and Pikando**, asking which payment company holds the money, whether it wanted a minimum turnover, and whether a private limited company was needed first. Waiting for their replies. Helpora and TaskTeddy: waiting for your message to them.
+
 **How to build it (checked in the code 1 Jan 2027).** The money movement is built and was tested on staging with Razorpay test keys (2.21b): pay, hold, approve, payout row, refund. **The seller side of TaskDrop Guarantee is not built.** The Terms still say TaskDrop is a marketplace and not a party to the job, and that it "holds the money until the job is approved". That is the middleman model, so real money must not start on it. Showing the money as a liability in the books does not change that.
 
 1. [ ] [YOU] Ask the lawyer and the CA for a written yes on the seller model (S.2, S.3).
